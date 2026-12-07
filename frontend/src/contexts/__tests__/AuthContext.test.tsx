@@ -11,24 +11,21 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AuthProvider, useAuth } from '../AuthContext';
 import { tokenStore } from '../../services/tokenStore';
-import api from '../../services/api';
 
 // El bootstrap del provider llama a authService.refreshAccessToken(); lo mockeamos
 // para no hacer llamadas reales y controlar el resultado del silent refresh.
+// logout llama a authService.revokeSession (POST /auth/logout con la cookie y el Bearer).
+// Las carreras con refrescos en curso se prueban con los servicios reales en
+// AuthContext.logoutRaces.test.tsx.
 jest.mock('../../services/auth', () => ({
   authService: {
     refreshAccessToken: jest.fn(),
+    revokeSession: jest.fn(),
   },
 }));
 import { authService } from '../../services/auth';
 const mockRefresh = authService.refreshAccessToken as jest.Mock;
-
-// logout llama a POST /auth/logout con el cliente de la API (Bearer + cookie).
-jest.mock('../../services/api', () => ({
-  __esModule: true,
-  default: { post: jest.fn() },
-}));
-const mockPost = api.post as jest.Mock;
+const mockRevoke = authService.revokeSession as jest.Mock;
 
 // Test component that uses the auth context
 const TestComponent: React.FC = () => {
@@ -68,8 +65,8 @@ describe('AuthContext', () => {
     mockRefresh.mockReset();
     // Por defecto, sin sesión válida en el servidor.
     mockRefresh.mockRejectedValue(new Error('no session'));
-    mockPost.mockReset();
-    mockPost.mockResolvedValue({ data: { success: true } });
+    mockRevoke.mockReset();
+    mockRevoke.mockResolvedValue(undefined);
   });
 
   it('should provide default values when not authenticated', () => {
@@ -142,12 +139,7 @@ describe('AuthContext', () => {
   });
 
   // L-06: cerrar sesión no avisaba al backend y el refresh token seguía valiendo 7 días.
-  it('asks the server to revoke the session before clearing the access token', async () => {
-    let tokenWhenCalled: string | null = 'not called';
-    mockPost.mockImplementation(async () => {
-      tokenWhenCalled = tokenStore.get();
-      return { data: { success: true } };
-    });
+  it('asks the server to revoke the session with the access token it had', async () => {
     const user = userEvent.setup();
 
     render(
@@ -160,14 +152,14 @@ describe('AuthContext', () => {
     await user.click(screen.getByTestId('logout-btn'));
 
     await waitFor(() => expect(screen.getByTestId('authenticated')).toHaveTextContent('no'));
-    expect(mockPost).toHaveBeenCalledWith('/auth/logout');
-    expect(tokenWhenCalled).toBe('test-token-123');
+    expect(mockRevoke).toHaveBeenCalledTimes(1);
+    expect(mockRevoke).toHaveBeenCalledWith('test-token-123');
     expect(tokenStore.get()).toBeNull();
     expect(localStorage.getItem('user')).toBeNull();
   });
 
   it('clears the local session even when the logout request fails', async () => {
-    mockPost.mockRejectedValue(new Error('Network Error'));
+    mockRevoke.mockRejectedValue(new Error('Network Error'));
     const user = userEvent.setup();
 
     render(
@@ -184,10 +176,9 @@ describe('AuthContext', () => {
     expect(localStorage.getItem('user')).toBeNull();
   });
 
-  // Cuando el interceptor de api.ts da la sesión por caducada ya ha borrado el token y emite
-  // session-expired, que llama a logout: llamar al servidor daría otro 401, otro refresh
-  // fallido y otro session-expired, en bucle.
-  it('does not call the server when no access token is left in memory', async () => {
+  // Sin access token en memoria (al recargar, o en session-expired) la cookie basta para
+  // revocar. revokeSession no pasa por el interceptor de 401, así que no hay bucle.
+  it('still asks the server to revoke the session when no access token is in memory', async () => {
     const user = userEvent.setup();
 
     render(
@@ -201,126 +192,13 @@ describe('AuthContext', () => {
     await user.click(screen.getByTestId('logout-btn'));
 
     await waitFor(() => expect(screen.getByTestId('authenticated')).toHaveTextContent('no'));
-    expect(mockPost).not.toHaveBeenCalled();
-  });
-
-  // Al recargar, el marcador user existe pero el access token no vuelve a memoria hasta que
-  // termina el silent refresh de arranque. Un logout en ese intervalo debe esperar al refresh,
-  // revocar la sesión con el token obtenido y no dejar que el refresh la restaure después.
-  describe('logout while the startup refresh is pending', () => {
-    const startPendingRefresh = () => {
-      let settle: { resolve: (token: string) => void; reject: (error: Error) => void } = {
-        resolve: () => {},
-        reject: () => {},
-      };
-      // Como authService.refreshAccessToken real: guarda el token en tokenStore y lo devuelve.
-      mockRefresh.mockImplementation(
-        () =>
-          new Promise<string>((resolve, reject) => {
-            settle = {
-              resolve: token => {
-                tokenStore.set(token);
-                resolve(token);
-              },
-              reject,
-            };
-          })
-      );
-      localStorage.setItem(
-        'user',
-        JSON.stringify({ id: 'user-2', username: 'saveduser', email: 'saved@example.com' })
-      );
-      return () => settle;
-    };
-
-    it('waits for the refresh and revokes the session with the refreshed token', async () => {
-      const refresh = startPendingRefresh();
-      let tokenWhenCalled: string | null = 'not called';
-      mockPost.mockImplementation(async () => {
-        tokenWhenCalled = tokenStore.get();
-        return { data: { success: true } };
-      });
-      const user = userEvent.setup();
-
-      render(
-        <AuthProvider>
-          <TestComponent />
-        </AuthProvider>
-      );
-
-      await user.click(screen.getByTestId('logout-btn'));
-      expect(mockPost).not.toHaveBeenCalled();
-
-      await act(async () => {
-        refresh().resolve('refreshed-token');
-      });
-
-      await waitFor(() => expect(screen.getByTestId('authenticated')).toHaveTextContent('no'));
-      expect(mockPost).toHaveBeenCalledWith('/auth/logout');
-      expect(tokenWhenCalled).toBe('refreshed-token');
-      expect(screen.getByTestId('token')).toHaveTextContent('none');
-      expect(tokenStore.get()).toBeNull();
-      expect(localStorage.getItem('user')).toBeNull();
-    });
-
-    it('only clears local state when that refresh fails (no session left to revoke)', async () => {
-      const refresh = startPendingRefresh();
-      const user = userEvent.setup();
-
-      render(
-        <AuthProvider>
-          <TestComponent />
-        </AuthProvider>
-      );
-
-      await user.click(screen.getByTestId('logout-btn'));
-      await act(async () => {
-        refresh().reject(new Error('expired'));
-      });
-
-      await waitFor(() => expect(screen.getByTestId('authenticated')).toHaveTextContent('no'));
-      expect(mockPost).not.toHaveBeenCalled();
-      expect(tokenStore.get()).toBeNull();
-      expect(localStorage.getItem('user')).toBeNull();
-    });
-
-    // Revisión de calidad de Codex: una petición que no responde no puede impedir el logout local.
-    it('clears the session after the deadline and ignores a refresh that answers later', async () => {
-      jest.useFakeTimers();
-      try {
-        const refresh = startPendingRefresh();
-        const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
-
-        render(
-          <AuthProvider>
-            <TestComponent />
-          </AuthProvider>
-        );
-
-        await user.click(screen.getByTestId('logout-btn'));
-        await act(async () => {
-          jest.advanceTimersByTime(5000);
-        });
-
-        expect(screen.getByTestId('authenticated')).toHaveTextContent('no');
-        expect(localStorage.getItem('user')).toBeNull();
-
-        await act(async () => {
-          refresh().resolve('late-token');
-        });
-
-        expect(screen.getByTestId('token')).toHaveTextContent('none');
-        expect(tokenStore.get()).toBeNull();
-      } finally {
-        jest.useRealTimers();
-      }
-    });
+    expect(mockRevoke).toHaveBeenCalledWith(null);
   });
 
   it('clears the local session after the deadline when the logout request never settles', async () => {
     jest.useFakeTimers();
     try {
-      mockPost.mockReturnValue(new Promise(() => {}));
+      mockRevoke.mockReturnValue(new Promise(() => {}));
       const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
 
       render(
@@ -331,7 +209,7 @@ describe('AuthContext', () => {
 
       await user.click(screen.getByTestId('login-btn'));
       await user.click(screen.getByTestId('logout-btn'));
-      expect(mockPost).toHaveBeenCalledWith('/auth/logout');
+      expect(mockRevoke).toHaveBeenCalledWith('test-token-123');
 
       await act(async () => {
         jest.advanceTimersByTime(5000);

@@ -2,7 +2,6 @@ import React, { createContext, useContext, useState, useEffect, useRef, ReactNod
 import { User } from '../types';
 import { authService } from '../services/auth';
 import { tokenStore } from '../services/tokenStore';
-import api from '../services/api';
 
 interface AuthContextType {
   user: User | null;
@@ -17,8 +16,8 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// Plazo para el intento de revocar en el servidor (incluye esperar al bootstrap y el refresh
-// que pueda hacer el interceptor); pasado el plazo, la sesión local se cierra igualmente.
+// Plazo para el intento de revocar en el servidor; pasado el plazo, la sesión local se cierra
+// igualmente.
 const LOGOUT_DEADLINE_MS = 3000;
 
 interface AuthProviderProps {
@@ -42,8 +41,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   // una recarga aún no se ha repoblado en memoria).
   const isAuthenticated = Boolean(user);
 
-  // Bootstrap silent refresh en curso (resuelve también si falla); logout lo espera.
-  const bootstrapRef = useRef<Promise<void>>(Promise.resolve());
   // Se marca al cerrar la sesión local: un refresh de arranque que responda después no la restaura.
   const sessionClosedRef = useRef(false);
 
@@ -69,24 +66,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   };
 
   // logout function: primero pide al backend que revoque la sesión (borra el refresh token
-  // de la BD y la cookie), con el access token aún en memoria; los errores se ignoran.
-  // Antes espera al bootstrap: mientras corre, la sesión es válida pero el token aún no está
-  // en memoria, y su refresh no debe restaurar la sesión después de cerrarla.
-  // Terminado el bootstrap, sin access token no hay sesión que revocar (refresh fallido): es
-  // el caso de session-expired, donde llamar daría otro 401, otro refresh fallido y otro
-  // session-expired, en bucle.
-  // Todo el intento tiene un plazo: una petición que no responde no impide el cierre local.
+  // de la BD y la cookie, y el access token si lo hay); los errores se ignoran. No espera al
+  // bootstrap: la cookie basta para revocar, también mientras el access token aún no está.
+  // La petición tiene un plazo: si no responde, la sesión local se cierra igualmente.
   const logout = async () => {
-    const revoke = async () => {
-      await bootstrapRef.current;
-      if (tokenStore.get()) {
-        await api.post('/auth/logout');
-      }
-    };
     let deadline: ReturnType<typeof setTimeout> | undefined;
     try {
       await Promise.race([
-        revoke(),
+        authService.revokeSession(tokenStore.get()),
         new Promise<void>(resolve => {
           deadline = setTimeout(resolve, LOGOUT_DEADLINE_MS);
         }),
@@ -133,7 +120,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       }
     };
 
-    bootstrapRef.current = bootstrap();
+    bootstrap();
     return () => {
       cancelled = true;
     };

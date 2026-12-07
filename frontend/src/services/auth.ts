@@ -101,6 +101,17 @@ export const authService = {
     }
   },
 
+  // Pide al backend que revoque la sesión: borra el refresh token de la cookie (que va sola)
+  // e invalida el access token si se envía. Esta instancia no tiene el interceptor de 401 de
+  // api.ts: un fallo aquí no lanza otro refresh ni otro session-expired.
+  revokeSession: async (accessToken: string | null): Promise<void> => {
+    await api.post(
+      '/auth/logout',
+      {},
+      accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : undefined
+    );
+  },
+
   logout: () => {
     themeService.resetToDefault();
     tokenStore.clear();
