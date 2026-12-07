@@ -239,8 +239,9 @@ export const refreshAccessToken = async (
  * - Si el access token es válido, lo añade a `revoked_tokens` (blacklist) hasta su expiración.
  * - Si el access token es inválido o expirado, el logout continúa sin error (fail-open).
  * - Elimina el refresh token de `refresh_tokens` si se proporciona.
+ * - No exige access token: la sesión se revoca con la cookie del refresh token.
  *
- * @param req - Request autenticado (Bearer token en header). Body opcional: `{ refreshToken }`
+ * @param req - Cookie `refresh_token`; Bearer token opcional. Body opcional: `{ refreshToken }`
  * @param res - Express Response
  * @param next - Manejador de errores de Express
  * @returns 200 con `{ success, message }`
@@ -250,11 +251,13 @@ export const logout = async (req: Request, res: Response, next: NextFunction): P
     // Acepta cookie (preferente) o body (compatibilidad hacia atrás)
     const refreshToken = req.cookies?.refresh_token || req.body?.refreshToken;
     const token = req.headers.authorization?.split(' ')[1];
+    let userId: string | undefined;
 
     // Revoke access token (add to blacklist)
     if (token) {
       try {
         const decoded = jwt.verify(token, process.env.JWT_SECRET!) as { id?: string; exp?: number };
+        userId = decoded?.id;
         if (decoded && decoded.exp && decoded.id) {
           const expiresAt = new Date(decoded.exp * 1000);
           await pool.query(
@@ -272,7 +275,7 @@ export const logout = async (req: Request, res: Response, next: NextFunction): P
       await pool.query('DELETE FROM refresh_tokens WHERE token = $1', [refreshToken]);
     }
 
-    log.auth('Logout exitoso', (req as Request & { user?: { id: string } }).user?.id);
+    log.auth('Logout exitoso', userId);
 
     // Limpiar la cookie del refresh token
     res.clearCookie('refresh_token', { path: '/api/auth' });
