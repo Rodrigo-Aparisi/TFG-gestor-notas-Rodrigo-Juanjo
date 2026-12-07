@@ -283,6 +283,67 @@ describe('AuthContext', () => {
       expect(tokenStore.get()).toBeNull();
       expect(localStorage.getItem('user')).toBeNull();
     });
+
+    // Revisión de calidad de Codex: una petición que no responde no puede impedir el logout local.
+    it('clears the session after the deadline and ignores a refresh that answers later', async () => {
+      jest.useFakeTimers();
+      try {
+        const refresh = startPendingRefresh();
+        const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+
+        render(
+          <AuthProvider>
+            <TestComponent />
+          </AuthProvider>
+        );
+
+        await user.click(screen.getByTestId('logout-btn'));
+        await act(async () => {
+          jest.advanceTimersByTime(5000);
+        });
+
+        expect(screen.getByTestId('authenticated')).toHaveTextContent('no');
+        expect(localStorage.getItem('user')).toBeNull();
+
+        await act(async () => {
+          refresh().resolve('late-token');
+        });
+
+        expect(screen.getByTestId('token')).toHaveTextContent('none');
+        expect(tokenStore.get()).toBeNull();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+  });
+
+  it('clears the local session after the deadline when the logout request never settles', async () => {
+    jest.useFakeTimers();
+    try {
+      mockPost.mockReturnValue(new Promise(() => {}));
+      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+
+      render(
+        <AuthProvider>
+          <TestComponent />
+        </AuthProvider>
+      );
+
+      await user.click(screen.getByTestId('login-btn'));
+      await user.click(screen.getByTestId('logout-btn'));
+      expect(mockPost).toHaveBeenCalledWith('/auth/logout');
+
+      await act(async () => {
+        jest.advanceTimersByTime(5000);
+      });
+
+      expect(screen.getByTestId('authenticated')).toHaveTextContent('no');
+      expect(screen.getByTestId('token')).toHaveTextContent('none');
+      expect(tokenStore.get()).toBeNull();
+      expect(localStorage.getItem('user')).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('should update user profile', async () => {

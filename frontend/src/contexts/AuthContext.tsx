@@ -17,6 +17,10 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+// Plazo para el intento de revocar en el servidor (incluye esperar al bootstrap y el refresh
+// que pueda hacer el interceptor); pasado el plazo, la sesión local se cierra igualmente.
+const LOGOUT_DEADLINE_MS = 3000;
+
 interface AuthProviderProps {
   children: ReactNode;
 }
@@ -40,6 +44,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   // Bootstrap silent refresh en curso (resuelve también si falla); logout lo espera.
   const bootstrapRef = useRef<Promise<void>>(Promise.resolve());
+  // Se marca al cerrar la sesión local: un refresh de arranque que responda después no la restaura.
+  const sessionClosedRef = useRef(false);
 
   // setUser function
   const setUser = (newUser: User) => {
@@ -69,15 +75,28 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   // Terminado el bootstrap, sin access token no hay sesión que revocar (refresh fallido): es
   // el caso de session-expired, donde llamar daría otro 401, otro refresh fallido y otro
   // session-expired, en bucle.
+  // Todo el intento tiene un plazo: una petición que no responde no impide el cierre local.
   const logout = async () => {
-    await bootstrapRef.current;
-    if (tokenStore.get()) {
-      try {
+    const revoke = async () => {
+      await bootstrapRef.current;
+      if (tokenStore.get()) {
         await api.post('/auth/logout');
-      } catch {
-        // La sesión local se cierra igualmente
       }
+    };
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        revoke(),
+        new Promise<void>(resolve => {
+          deadline = setTimeout(resolve, LOGOUT_DEADLINE_MS);
+        }),
+      ]);
+    } catch {
+      // La sesión local se cierra igualmente
+    } finally {
+      clearTimeout(deadline);
     }
+    sessionClosedRef.current = true;
     setUserState(null);
     setTokenState(null);
     tokenStore.clear();
@@ -96,6 +115,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       }
       try {
         const newToken = await authService.refreshAccessToken();
+        if (sessionClosedRef.current) {
+          // Llegó después de un logout ya cerrado: descartar el token (refreshAccessToken lo guardó)
+          if (tokenStore.get() === newToken) tokenStore.clear();
+          return;
+        }
         if (!cancelled) setTokenState(newToken);
       } catch {
         if (!cancelled) {
