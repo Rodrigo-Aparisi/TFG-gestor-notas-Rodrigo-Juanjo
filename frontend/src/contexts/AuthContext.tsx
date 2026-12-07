@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, ReactNode } from
 import { User } from '../types';
 import { authService } from '../services/auth';
 import { tokenStore } from '../services/tokenStore';
+import api from '../services/api';
 
 interface AuthContextType {
   user: User | null;
@@ -11,7 +12,7 @@ interface AuthContextType {
   setUser: (user: User) => void;
   setToken: (token: string) => void;
   updateUserProfile: (updates: Partial<User>) => void;
-  logout: () => void;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -58,8 +59,18 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
-  // logout function
-  const logout = () => {
+  // logout function: primero pide al backend que revoque la sesión (borra el refresh token
+  // de la BD y la cookie), con el access token aún en memoria; los errores se ignoran.
+  // Sin access token no llama: es el caso de session-expired, donde el 401 provocaría otro
+  // refresh fallido y otro session-expired, en bucle.
+  const logout = async () => {
+    if (tokenStore.get()) {
+      try {
+        await api.post('/auth/logout');
+      } catch {
+        // La sesión local se cierra igualmente
+      }
+    }
     setUserState(null);
     setTokenState(null);
     tokenStore.clear();

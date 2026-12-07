@@ -11,6 +11,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AuthProvider, useAuth } from '../AuthContext';
 import { tokenStore } from '../../services/tokenStore';
+import api from '../../services/api';
 
 // El bootstrap del provider llama a authService.refreshAccessToken(); lo mockeamos
 // para no hacer llamadas reales y controlar el resultado del silent refresh.
@@ -21,6 +22,13 @@ jest.mock('../../services/auth', () => ({
 }));
 import { authService } from '../../services/auth';
 const mockRefresh = authService.refreshAccessToken as jest.Mock;
+
+// logout llama a POST /auth/logout con el cliente de la API (Bearer + cookie).
+jest.mock('../../services/api', () => ({
+  __esModule: true,
+  default: { post: jest.fn() },
+}));
+const mockPost = api.post as jest.Mock;
 
 // Test component that uses the auth context
 const TestComponent: React.FC = () => {
@@ -60,6 +68,8 @@ describe('AuthContext', () => {
     mockRefresh.mockReset();
     // Por defecto, sin sesión válida en el servidor.
     mockRefresh.mockRejectedValue(new Error('no session'));
+    mockPost.mockReset();
+    mockPost.mockResolvedValue({ data: { success: true } });
   });
 
   it('should provide default values when not authenticated', () => {
@@ -129,6 +139,69 @@ describe('AuthContext', () => {
     expect(screen.getByTestId('token')).toHaveTextContent('none');
     expect(tokenStore.get()).toBeNull();
     expect(localStorage.getItem('user')).toBeNull();
+  });
+
+  // L-06: cerrar sesión no avisaba al backend y el refresh token seguía valiendo 7 días.
+  it('asks the server to revoke the session before clearing the access token', async () => {
+    let tokenWhenCalled: string | null = 'not called';
+    mockPost.mockImplementation(async () => {
+      tokenWhenCalled = tokenStore.get();
+      return { data: { success: true } };
+    });
+    const user = userEvent.setup();
+
+    render(
+      <AuthProvider>
+        <TestComponent />
+      </AuthProvider>
+    );
+
+    await user.click(screen.getByTestId('login-btn'));
+    await user.click(screen.getByTestId('logout-btn'));
+
+    await waitFor(() => expect(screen.getByTestId('authenticated')).toHaveTextContent('no'));
+    expect(mockPost).toHaveBeenCalledWith('/auth/logout');
+    expect(tokenWhenCalled).toBe('test-token-123');
+    expect(tokenStore.get()).toBeNull();
+    expect(localStorage.getItem('user')).toBeNull();
+  });
+
+  it('clears the local session even when the logout request fails', async () => {
+    mockPost.mockRejectedValue(new Error('Network Error'));
+    const user = userEvent.setup();
+
+    render(
+      <AuthProvider>
+        <TestComponent />
+      </AuthProvider>
+    );
+
+    await user.click(screen.getByTestId('login-btn'));
+    await user.click(screen.getByTestId('logout-btn'));
+
+    await waitFor(() => expect(screen.getByTestId('authenticated')).toHaveTextContent('no'));
+    expect(tokenStore.get()).toBeNull();
+    expect(localStorage.getItem('user')).toBeNull();
+  });
+
+  // Cuando el interceptor de api.ts da la sesión por caducada ya ha borrado el token y emite
+  // session-expired, que llama a logout: llamar al servidor daría otro 401, otro refresh
+  // fallido y otro session-expired, en bucle.
+  it('does not call the server when no access token is left in memory', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <AuthProvider>
+        <TestComponent />
+      </AuthProvider>
+    );
+
+    await user.click(screen.getByTestId('login-btn'));
+    tokenStore.clear();
+    await user.click(screen.getByTestId('logout-btn'));
+
+    await waitFor(() => expect(screen.getByTestId('authenticated')).toHaveTextContent('no'));
+    expect(mockPost).not.toHaveBeenCalled();
   });
 
   it('should update user profile', async () => {

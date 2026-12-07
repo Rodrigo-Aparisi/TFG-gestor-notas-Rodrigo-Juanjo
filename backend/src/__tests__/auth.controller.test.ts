@@ -358,6 +358,31 @@ describe('Auth Controller', () => {
       );
     });
 
+    // L-06: el frontend ya llama a /api/auth/logout; la sesión debe quedar revocada en la BD
+    // (el refresh token de la cookie deja de valer) y la cookie borrada en su misma ruta.
+    it('revokes the refresh token from the cookie and clears the cookie', async () => {
+      const userId = 'test-user-id-123';
+      const accessToken = generateTestToken(userId);
+      const refreshToken = generateTestRefreshToken(userId);
+
+      mockReq.body = {};
+      mockReq.cookies = { refresh_token: refreshToken };
+      mockReq.headers = { authorization: `Bearer ${accessToken}` };
+      (mockPool.query as jest.Mock).mockResolvedValue({ rows: [], rowCount: 1 });
+
+      await logout(mockReq as Request, mockRes as Response, mockNext);
+
+      expect(mockPool.query).toHaveBeenCalledWith(
+        expect.stringMatching(/DELETE FROM refresh_tokens WHERE token = \$1/),
+        [refreshToken]
+      );
+      expect(mockRes.clearCookie).toHaveBeenCalledWith(
+        'refresh_token',
+        expect.objectContaining({ path: '/api/auth' })
+      );
+      expect(mockNext).not.toHaveBeenCalled();
+    });
+
     it('should logout successfully without refresh token', async () => {
       const userId = 'test-user-id-123';
       const accessToken = generateTestToken(userId);
