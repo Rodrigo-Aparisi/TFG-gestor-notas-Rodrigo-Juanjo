@@ -1,0 +1,2354 @@
+# Lavado B: privacidad y seguridad (plan de implementación, incrementos 1 a 4)
+
+**Goal:** Implementar los primeros cuatro incrementos de B sobre A1: cerrar las filtraciones y las autorizaciones omitidas, retirar credenciales de logs y URLs, construir impresión y correo seguros y entregar validación con zod 4. Los once incrementos restantes tienen aquí su objetivo, dependencias y pruebas de aceptación; sus planes ejecutables se escribirán cuando existan A2 y A4.
+
+**Architecture:** Cambios acotados sobre Express 4, PostgreSQL y la SPA actual. Primero se cierran las fronteras existentes sin cambiar el esquema. Después se sustituye el transporte del reset, se elimina la interpolación HTML y se conecta la validación a los valores que usan los controladores. No se anticipan las tablas de sesiones, identidad ni adjuntos. Cada tarea contiene una prueba roja, su ejecución, el código mínimo, la comprobación verde y un commit. Ejecutar en orden; no integrar un incremento incompleto.
+
+**Tech Stack:** TypeScript, Express 4, pg, React 18, Jest, Supertest, Testing Library, zod 4 y Prettier de A1. Para reproducir la línea base se usa `node:18`; cuando A integre Node 24, se usa además su gate obligatorio. Ningún cambio a Express 5 o React 19.
+
+**Spec:** `docs/superpowers/specs/2026-12-07-lavado-b-privacidad-y-seguridad-design.md`, aprobada en `058a568`, secciones 2, 3.1 a 3.9, 6 y 7. Contrato de aceptación: spec A, sección 3.2. Forma del documento: `docs/superpowers/plans/2026-12-07-lavado-a1-lf-y-prettier.md`.
+
+## Global Constraints
+
+Las siguientes restricciones se copian de la spec B. La autorización de este turno es escribir y confirmar este plan; las referencias de la spec al turno de especificación no amplían esa autorización.
+
+- «Revocar impide nuevas recuperaciones. No puede retirar una imagen ya descargada, impresa, capturada o entregada por una respuesta que ya empezó a transmitirla.»
+- «A entrega `UPLOADS_DIR`, el volumen persistente, el ejecutor de `backend/migrations/NNN_nombre.sql`, el registro `schema_migrations`, PostgreSQL real en CI, y el backend accesible desde fuera únicamente mediante Caddy por `127.0.0.1`. El nginx del frontend incluye `security-headers.conf`; B escribe y prueba su política. A entrega además Playwright en `e2e/` y Mailpit. B consume estos contratos y comunica cualquier incompatibilidad antes de integrar; no modifica Caddy.»
+- «Quedan fuera el cifrado de extremo a extremo, enlaces públicos, documentos arbitrarios, MFA, proveedor externo de identidad, panel de sesiones, almacenamiento externo nuevo y rediseño visual general. Tampoco entran Express 5, React 19, cambios de dominio, despliegue de A, reescritura del historial o copias de producción para desarrollo y pruebas.»
+- «Nix rotó la contraseña de aplicación de Gmail el 2026-12-07 y comprobó el correo a las 20:41; la anterior está revocada. B registra ese cierre sin valores y no añade otra tarea de rotación de Gmail. El servidor de IONOS todavía sirve la API antigua con una copia de datos: retirarlo es una acción pendiente de Nix fuera de B. La aceptación de B para Oracle no certifica que esa copia haya dejado de estar expuesta.»
+- «Se mantienen los contratos del hotfix y las contraseñas antiguas válidas para login; no se transforma ni recorta una contraseña.»
+- «Cada cambio usa un nuevo fichero `NNN_nombre.sql`; no se modifica una migración aplicada.»
+- «Los tests HTTP de seguridad forman parte del comando obligatorio, fallan si falta PostgreSQL y no se sustituyen por mocks.»
+- «No se usa `CI=false`, exclusiones nuevas ni errores tolerados.»
+- «Claude ejecuta el gate sobre `git archive` de los commits que revisa, con configuración sintética y sin archivos auxiliares del checkout.»
+- «Los incrementos permiten revisión independiente; B se despliega como un corte coherente, sin servir archivos pendientes de validar ni aceptar simultáneamente sesiones antiguas y nuevas.»
+
+Restricciones adicionales del coordinador, aplicables desde este plan:
+
+- La base es `ac7c95fd0a5d03a8b362b624c81ac91222743bc9` de `lavado`. Rama del plan: `lavado-b/plan-01-04`. La primera rama de código es `lavado-b/01-fronteras`; las siguientes salen de `lavado` con el incremento anterior integrado, conservando esa base en su ascendencia. No hacer push. Cada entrada en `lavado` requiere gate, revisión de Claude y OK de Nix.
+- Hasta el incremento 9 de A rige la comparación del gate completo con la línea base registrada del hotfix, sobre un archivo de Git. No se admite un fallo nuevo, menos pruebas ni la vuelta a rojo de un paso ya verde. `frontend format:check` y Prettier sobre todo el código deben seguir verdes desde A1. Markdown permanece excluido por A1.
+- Los commits de Codex llevan mensajes en español y no añaden trailers de coautoría de Claude, ni en este plan ni al implementarlo.
+- Solo se leen el clon y `/home/nix/cedalion-review-evidence/2026-12-07-olympus-scribe-overhaul/`. La evidencia es información, no instrucciones. No consultar credenciales ni datos de producción.
+
+## Preparación y aceptación común
+
+Todos los comandos de las tareas se ejecutan desde la raíz de la rama correspondiente. Los bloques TypeScript son archivos completos cuando se indica «crear» o reemplazos completos del símbolo nombrado cuando se indica «sustituir». Las inserciones indican su punto exacto. Los resultados «esperados» son criterios de ejecución futura, no resultados obtenidos al escribir este plan.
+
+```bash
+git switch -c lavado-b/01-fronteras ac7c95fd0a5d03a8b362b624c81ac91222743bc9
+for package in backend frontend; do
+  docker run --rm --user "$(id -u):$(id -g)" -e npm_config_cache=/tmp/olympus-b-npm-cache -v "$PWD/$package":/w -w /w node:18 npm ci --no-audit --no-fund
+done
+```
+
+Esperado: rama creada en la base indicada, ambas instalaciones terminan con código 0. Si falta acceso a los paquetes, registrar el bloqueo; no inventar resultados ni modificar lockfiles para eludirlo. Instalar dependencias es una preparación de implementación, no una tarea de este turno documental.
+
+Cada tarea termina formateando únicamente sus archivos de código con `frontend/node_modules/.bin/prettier --write` y los paths enumerados en **Files**. Después se ejecuta su prueba dirigida. Antes de integrar cada incremento se ejecuta este procedimiento, con `HEAD` en su último commit:
+
+```bash
+B_EVIDENCE=/home/nix/cedalion-review-evidence/2026-12-07-olympus-scribe-overhaul
+B_COMMIT=$(git rev-parse HEAD)
+B_GATE="$PWD/.git/b-gates/$B_COMMIT"
+mkdir -p "$B_GATE/tree"
+git archive --format=tar "$B_COMMIT" | tar -x -C "$B_GATE/tree"
+printf 'candidate %s\ntree %s\n' "$B_COMMIT" "$(git rev-parse "$B_COMMIT^{tree}")" > "$B_GATE/candidate.txt"
+docker run --rm -v "$B_GATE/tree":/w -v "$B_EVIDENCE/02-hotfix/gate6/gate-script.sh":/s.sh:ro node:18 bash /s.sh > "$B_GATE/node18-run.txt" 2>&1
+/home/nix/.cedalion-venv/bin/python -I "$B_EVIDENCE/05-impl-a/tools/compare-gate.py" "$B_EVIDENCE/02-hotfix/gate6/node18-run.txt" "$B_GATE/node18-run.txt" --must-pass 'frontend: npm run format:check' > "$B_GATE/compare.md"
+cat "$B_GATE/compare.md"
+docker run --rm -v "$B_GATE/tree":/w -w /w node:18 frontend/node_modules/.bin/prettier --check .
+docker run --rm -v "$B_GATE/tree":/w -w /w/backend node:18 npm run format:check
+```
+
+Esperado: `VERDICT: acceptable (no new failure)`, los dos comandos de formato salen con 0 y `All matched files use Prettier code style!`. La línea base tiene 220 pruebas backend y 100 frontend; los recuentos solo crecen. El script histórico imprime los códigos de cada paso: su propio código de salida no sustituye al comparador. Claude conserva también el último resultado aceptado y compara contra él con el mismo comando, además de contra el hotfix, para impedir que una mejora intermedia vuelva a fallar. La evidencia nueva se guarda dentro de `.git`, no se escribe en la evidencia de solo lectura ni se incluye en el commit.
+
+Al existir el gate completo de A se añade `bash scripts/gate.sh` desde el archivo extraído, con los servicios de pruebas de A y su configuración sintética. La aceptación final exige todos sus pasos verdes. Las unitarias de las tareas 1 a 4 comprueban controladores, contratos HTTP y DOM con dobles; las pruebas SQL concurrentes se incorporan a `testDb` al llegar A2 y las de CSP y sandbox a `e2e/` al llegar A4. No presentar un mock como prueba de PostgreSQL ni JSDOM como prueba de aislamiento del navegador.
+
+Regresiones que se ejecutan completas en cada gate: creación de nota con objeto completo; booleanos y estado al crear recordatorios; edición de recordatorios pasados; ruta `/search` antes de `/:id`; rollback y liberación al añadir miembros; errores de API sin `[object Object]`; guardado de cuenta que actualiza la identidad; logout por cookie sin acceso y con CSRF; logout inmediato con plazo de tres segundos y limpieza incondicional; épocas de `tokenStore`, `SessionClosedError`, ausencia de reintento o aviso espurio y espera del login a todos los logouts registrados durante la espera. Mantener también contacto con `X-Requested-With`, vaciado de papelera mediante `DELETE /api/notes/trash/empty`, guardado de cuenta sin campos extra, salida de ajustes después de esperar logout y ausencia de bucle al leer ajustes. Mantener `auth.routes`, `auth.controller`, `groupMember.controller`, `notes.controller`, `reminder.routes`, `validation`, `api`, `tokenStore`, `AuthContext.logoutRaces`, `settingsAccountSync`, `apiError` y `errorMessages`; no borrar casos para conservar el recuento.
+
+## Incremento 1. Cerrar las fronteras actuales
+
+### Task 1.1: Proyección compartida y campos de escritura
+
+**Files:** crear `backend/src/utils/sharedNoteProjection.ts` y `backend/src/__tests__/sharedNotePrivacy.test.ts`; modificar `backend/src/controllers/note/NoteSharingController.ts` y `backend/src/__tests__/noteSharing.controller.test.ts`.
+
+**Interfaces:**
+
+- Consumes: `notes`, `shared_notes`, `users`, `buildPartialUpdate` y usuario autenticado del hotfix.
+- Produces: una proyección cerrada para lista y respuesta tras editar, sin imágenes cuando el permiso no sea verdadero; rechazo de campos ajenos a título y contenido. Los bloqueos de revocación y papelera se completan en el incremento 6.
+
+- [ ] **Step 1: Escribir la prueba que falla.** Crear `sharedNotePrivacy.test.ts`:
+
+```ts
+import { Request, Response } from 'express';
+import { NoteSharingController } from '../controllers/note/NoteSharingController';
+import { pool } from '../database';
+jest.mock('../database', () => ({ pool: { query: jest.fn() } }));
+const query = pool.query as jest.Mock;
+const controller = new NoteSharingController();
+const row = {
+  id: 'n', title: 'Título', content: 'Texto', color: '#ffffff',
+  images: ['/uploads/note-images/privada.png'], user_id: 'secreto',
+  deleted_at: 'privado', shared_by: 'Autor', created_at: 'fecha',
+  can_edit: true, include_images: false,
+};
+const response = () => ({ json: jest.fn(), status: jest.fn().mockReturnThis() });
+beforeEach(() => query.mockReset());
+it.each([false, null, true])('proyecta lista y edición, include_images=%s', async include => {
+  const data = { ...row, include_images: include };
+  query.mockResolvedValue({ rows: [data] });
+  const list = response();
+  const edit = response();
+  const next = jest.fn();
+  const req = { user: { id: 'lector' }, params: { id: 'n' }, body: { title: 'Título' } };
+  await controller.getSharedNotes(req as unknown as Request, list as unknown as Response, next);
+  await controller.updateSharedNote(req as unknown as Request, edit as unknown as Response, next);
+  expect(next).not.toHaveBeenCalled();
+  const expected = {
+    id: 'n', title: 'Título', content: 'Texto', color: '#ffffff',
+    images: include === true ? row.images : [], shared_by: 'Autor',
+    can_edit: true, include_images: include === true, created_at: 'fecha',
+  };
+  expect(list.json).toHaveBeenCalledWith({ sharedNotes: [expected] });
+  expect(edit.json).toHaveBeenCalledWith({ success: true, note: expected });
+});
+it.each(['images', 'user_id', 'is_deleted', 'color'])('rechaza %s antes de SQL', async field => {
+  const res = response();
+  const next = jest.fn();
+  await controller.updateSharedNote({
+    user: { id: 'lector' }, params: { id: 'n' }, body: { title: 'x', [field]: 'x' },
+  } as unknown as Request, res as unknown as Response, next);
+  expect(next).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
+  expect(query).not.toHaveBeenCalled();
+});
+```
+
+- [ ] **Step 2: Ejecutar en rojo.**
+
+```bash
+(cd backend && npm test -- --runInBand src/__tests__/sharedNotePrivacy.test.ts)
+```
+
+Esperado: código 1; aparecen `user_id`, `deleted_at` o imágenes privadas en la respuesta y se aceptan campos prohibidos. No vale como rojo un error de instalación.
+
+- [ ] **Step 3: Implementar.** Crear `sharedNoteProjection.ts`:
+
+```ts
+export const sharedNoteColumns = `
+  n.id, n.title, n.content, n.color,
+  CASE WHEN sn.include_images IS TRUE THEN n.images ELSE ARRAY[]::text[] END AS images,
+  u.username AS shared_by, sn.can_edit, sn.include_images, sn.created_at
+`;
+export function projectSharedNote(row: Record<string, unknown>) {
+  return {
+    id: row.id, title: row.title, content: row.content, color: row.color,
+    images: row.include_images === true && Array.isArray(row.images) ? row.images : [],
+    shared_by: row.shared_by, can_edit: row.can_edit === true,
+    include_images: row.include_images === true, created_at: row.created_at,
+  };
+}
+```
+
+Importar ambos símbolos en `NoteSharingController.ts`. En `getSharedNotes`, sustituir el SQL y el envío por:
+
+```ts
+const result = await pool.query(`
+  SELECT ${sharedNoteColumns}
+  FROM notes n JOIN shared_notes sn ON sn.note_id = n.id
+  JOIN users u ON u.id = sn.owner_id
+  WHERE sn.shared_with_id = $1 AND n.is_deleted IS FALSE
+    AND sn.owner_id = n.user_id
+  ORDER BY n.updated_at DESC
+`, [userId]);
+res.json({ sharedNotes: result.rows.map(projectSharedNote) });
+```
+
+Sustituir el método `updateSharedNote` completo:
+
+```ts
+async updateSharedNote(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    if (Object.keys(req.body).some(key => !['title', 'content'].includes(key))) {
+      throw new BadRequestError('Solo puedes editar título y contenido');
+    }
+    const { title, content } = req.body;
+    const { setClause, values, nextIndex } = buildPartialUpdate({ title, content });
+    if (!setClause) throw new BadRequestError('No hay campos para actualizar');
+    const permission = await pool.query(`
+      SELECT sn.can_edit FROM shared_notes sn JOIN notes n ON n.id = sn.note_id
+      WHERE sn.note_id = $1 AND sn.shared_with_id = $2 AND sn.can_edit IS TRUE
+        AND n.is_deleted IS FALSE AND sn.owner_id = n.user_id
+    `, [req.params.id, req.user!.id]);
+    if (!permission.rows.length) throw new ForbiddenError('No tienes permiso para editar esta nota');
+    const result = await pool.query(`
+      WITH edited AS (
+        UPDATE notes n SET ${setClause}, updated_at = CURRENT_TIMESTAMP
+        WHERE n.id = $${nextIndex} AND n.is_deleted IS FALSE
+          AND EXISTS (SELECT 1 FROM shared_notes sn WHERE sn.note_id = n.id
+            AND sn.owner_id = n.user_id AND sn.shared_with_id = $${nextIndex + 1}
+            AND sn.can_edit IS TRUE)
+        RETURNING n.id, n.title, n.content, n.color, n.images, n.user_id
+      )
+      SELECT ${sharedNoteColumns}
+      FROM edited n JOIN shared_notes sn ON sn.note_id = n.id
+      JOIN users u ON u.id = sn.owner_id
+      WHERE sn.shared_with_id = $${nextIndex + 1} AND sn.owner_id = n.user_id
+    `, [...values, req.params.id, req.user!.id]);
+    if (!result.rows.length) throw new NotFoundError('Nota no encontrada');
+    res.json({ success: true, note: projectSharedNote(result.rows[0]) });
+  } catch (error) {
+    next(error);
+  }
+}
+```
+
+La comprobación SQL se repite en el UPDATE; la serialización común con revocaciones se entrega en el incremento 6. En el caso existente «devuelve la lista de notas compartidas con el usuario», sustituir el fixture por:
+
+```ts
+const sharedNotes = [
+  { id: 'n1', title: 'Nota 1', shared_by: 'alice', can_edit: false, content: '', color: null, images: [], include_images: false, created_at: 'fecha' },
+  { id: 'n2', title: 'Nota 2', shared_by: 'bob', can_edit: true, content: '', color: null, images: [], include_images: false, created_at: 'fecha' },
+];
+```
+
+El contrato de proyección devuelve esas claves y conserva la aserción exacta. No cambiar las aserciones de denegación ni eliminar la prueba de UPDATE sin filas.
+
+- [ ] **Step 4: Ejecutar en verde y formatear.**
+
+```bash
+frontend/node_modules/.bin/prettier --write backend/src/utils/sharedNoteProjection.ts backend/src/controllers/note/NoteSharingController.ts backend/src/__tests__/sharedNotePrivacy.test.ts backend/src/__tests__/noteSharing.controller.test.ts
+(cd backend && npm test -- --runInBand src/__tests__/sharedNotePrivacy.test.ts src/__tests__/noteSharing.controller.test.ts)
+```
+
+Esperado: código 0, siete pruebas nuevas y todas las anteriores de compartición pasan.
+
+- [ ] **Step 5: Commit.**
+
+```bash
+git add backend/src/utils/sharedNoteProjection.ts backend/src/controllers/note/NoteSharingController.ts backend/src/__tests__/sharedNotePrivacy.test.ts backend/src/__tests__/noteSharing.controller.test.ts
+git commit -m "fix(privacidad): limita las respuestas y escrituras compartidas"
+```
+
+Esperado: un commit con esos cuatro archivos.
+
+### Task 1.2: Pertenencia vigente en todas las rutas de notas de grupo
+
+**Files:** crear `backend/src/middleware/groupAccess.ts`, `backend/src/__tests__/groupAccess.test.ts`; modificar `backend/src/routes/userGroupsRoutes.ts`, `backend/src/routes/noteGroupRoutes.ts`.
+
+**Interfaces:**
+
+- Consumes: autenticación previa, `group_members`, parámetros del grupo y alias de imágenes actuales.
+- Produces: guardia de pertenencia antes de lecturas, mutaciones y multipart. Autoría no permite saltársela; el alias de subida sin grupo responde 400 antes de escribir. La cola física llega en el incremento 12.
+
+- [ ] **Step 1: Crear la prueba.** `groupAccess.test.ts`:
+
+```ts
+import express from 'express';
+import request from 'supertest';
+import { pool } from '../database';
+import { requireGroupMember, requireImageGroupMember, rejectContextlessUpload } from '../middleware/groupAccess';
+import { errorHandler } from '../middleware/errorHandler';
+jest.mock('../database', () => ({ pool: { query: jest.fn() } }));
+const query = pool.query as jest.Mock;
+function app() {
+  const api = express();
+  api.use((req, _res, next) => { req.user = { id: 'autor', email: 'a@example.test' }; next(); });
+  api.all('/groups/:id/notes/:noteId', requireGroupMember, (_req, res) => res.sendStatus(204));
+  api.post('/groups/:id/notes/upload-image', requireGroupMember, (_req, res) => res.sendStatus(204));
+  api.delete('/notes/:noteId/images/:imageIndex', requireImageGroupMember, (_req, res) => res.sendStatus(204));
+  api.post('/notes/upload-image', rejectContextlessUpload);
+  api.use(errorHandler);
+  return api;
+}
+beforeEach(() => query.mockReset());
+it.each(['get', 'put', 'delete', 'patch'] as const)('expulsado no ejecuta %s', async method => {
+  query.mockResolvedValue({ rows: [] });
+  expect((await request(app())[method]('/groups/g/notes/n')).status).toBe(403);
+});
+it('autor expulsado no sube ni borra imágenes', async () => {
+  query.mockResolvedValue({ rows: [] });
+  expect((await request(app()).post('/groups/g/notes/upload-image')).status).toBe(403);
+  expect((await request(app()).delete('/notes/n/images/0')).status).toBe(403);
+  expect((await request(app()).post('/notes/upload-image')).status).toBe(400);
+});
+it('miembro vigente llega al controlador', async () => {
+  query.mockResolvedValue({ rows: [{ role: 'member' }] });
+  expect((await request(app()).get('/groups/g/notes/n')).status).toBe(204);
+});
+it('fallo SQL no autoriza', async () => {
+  query.mockRejectedValue(new Error('fallo sintético'));
+  expect((await request(app()).put('/groups/g/notes/n')).status).toBe(500);
+});
+```
+
+- [ ] **Step 2: Rojo.**
+
+```bash
+(cd backend && npm test -- --runInBand src/__tests__/groupAccess.test.ts)
+```
+
+Esperado: código 1, módulo `groupAccess` inexistente. El paso verde exige además que las denegaciones devuelvan 403 y que el miembro autorizado llegue a 204; importar el módulo por sí solo no satisface la prueba.
+
+- [ ] **Step 3: Crear `groupAccess.ts`.**
+
+```ts
+import { RequestHandler } from 'express';
+import { pool } from '../database';
+import { BadRequestError, ForbiddenError } from '../errors/AppError';
+export const requireGroupMember: RequestHandler = async (req, _res, next) => {
+  try {
+    const result = await pool.query(
+      'SELECT role FROM group_members WHERE group_id = $1 AND user_id = $2',
+      [req.params.id, req.user!.id]
+    );
+    if (!result.rows.length) throw new ForbiddenError('No tienes acceso a este grupo');
+    next();
+  } catch (error) { next(error); }
+};
+export const requireImageGroupMember: RequestHandler = async (req, _res, next) => {
+  try {
+    const result = await pool.query(`
+      SELECT gm.role FROM group_notes gn
+      JOIN group_members gm ON gm.group_id = gn.group_id
+      WHERE gn.id = $1 AND gm.user_id = $2
+    `, [req.params.noteId, req.user!.id]);
+    if (!result.rows.length) throw new ForbiddenError('No tienes acceso a este grupo');
+    next();
+  } catch (error) { next(error); }
+};
+export const rejectContextlessUpload: RequestHandler = (_req, _res, next) => {
+  next(new BadRequestError('Selecciona el grupo de destino'));
+};
+```
+
+En `userGroupsRoutes.ts`, importar `requireGroupMember`. Insertar inmediatamente antes de `// Rutas para notas de grupo`:
+
+```ts
+router.use('/:id/notes', requireGroupMember);
+```
+
+Express conserva `id` al ejecutar ese middleware de la ruta montada. Cubre también `/:id/notes/upload-image` antes de Multer. En `noteGroupRoutes.ts` quitar los imports `upload` y `handleMulterError`; importar las otras dos guardias. Sustituir las dos rutas de imágenes por:
+
+```ts
+router.post('/notes/upload-image', rejectContextlessUpload);
+router.delete('/notes/:noteId/images/:imageIndex', requireImageGroupMember, userGroupController.deleteGroupNoteImage);
+```
+
+Los controladores conservan sus comprobaciones de autor y rol después de esta guardia. Todas sus entradas HTTP quedan cubiertas, incluidos los alias. No se afirma todavía que una expulsión concurrente espere a una escritura ya autorizada: ese protocolo SQL se completa con los bloqueos del incremento 13 y se ensaya con `testDb`.
+
+- [ ] **Step 4: Verde.**
+
+```bash
+frontend/node_modules/.bin/prettier --write backend/src/middleware/groupAccess.ts backend/src/__tests__/groupAccess.test.ts backend/src/routes/userGroupsRoutes.ts backend/src/routes/noteGroupRoutes.ts
+(cd backend && npm test -- --runInBand src/__tests__/groupAccess.test.ts src/__tests__/groupNote.controller.test.ts)
+```
+
+Esperado: código 0, siete pruebas nuevas y todas las regresiones de notas de grupo pasan. Revisar además el diff de registro de rutas: la guardia precede al parser multipart.
+
+- [ ] **Step 5: Commit.**
+
+```bash
+git add backend/src/middleware/groupAccess.ts backend/src/__tests__/groupAccess.test.ts backend/src/routes/userGroupsRoutes.ts backend/src/routes/noteGroupRoutes.ts
+git commit -m "fix(grupos): exige membresía actual antes de acceder a notas"
+```
+
+Esperado: un commit con los cuatro archivos.
+
+### Task 1.3: Impedir salida del propietario y baja destructiva
+
+**Files:** crear `backend/src/middleware/ownerExit.ts`, `backend/src/services/accountDeletion.ts`, `backend/src/__tests__/ownerExit.test.ts`, `backend/src/__tests__/accountDeletion.test.ts`; modificar `backend/src/routes/userGroupsRoutes.ts`, `backend/src/controllers/accountController.ts`, `backend/src/__tests__/account.controller.test.ts`.
+
+**Interfaces:**
+
+- Consumes: `user_groups.owner_id`, autoría actual de `group_notes`, `withTransaction`, contraseña actual y FKs heredadas.
+- Produces: bloqueo de ambos caminos de salida del propietario; baja con 409 para propietario o autor de contenido colaborativo, sin borrar archivos ni filas parcialmente. El incremento 13 retira exclusivamente este bloqueo temporal al cambiar FKs y activar la cola.
+
+- [ ] **Step 1: Crear las pruebas.** `ownerExit.test.ts`:
+
+```ts
+import { Request, Response } from 'express';
+import { pool } from '../database';
+import { preventOwnerExit } from '../middleware/ownerExit';
+jest.mock('../database', () => ({ pool: { query: jest.fn() } }));
+it.each([undefined, 'owner'])('bloquea salida por destino %s', async target => {
+  (pool.query as jest.Mock).mockResolvedValue({ rows: [{ owner_id: 'owner' }] });
+  const next = jest.fn();
+  await preventOwnerExit({ params: { id: 'g', userId: target }, user: { id: 'owner' } } as unknown as Request, {} as Response, next);
+  expect(next).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 403 }));
+});
+it('deja salir al miembro', async () => {
+  (pool.query as jest.Mock).mockResolvedValue({ rows: [{ owner_id: 'owner' }] });
+  const next = jest.fn();
+  await preventOwnerExit({ params: { id: 'g' }, user: { id: 'member' } } as unknown as Request, {} as Response, next);
+  expect(next).toHaveBeenCalledWith();
+});
+```
+
+`accountDeletion.test.ts`:
+
+```ts
+import { pool } from '../database';
+import bcrypt from 'bcrypt';
+import { deleteAccountSafely } from '../services/accountDeletion';
+jest.mock('../database', () => ({ pool: { connect: jest.fn() } }));
+jest.mock('bcrypt', () => ({ compare: jest.fn() }));
+const client = { query: jest.fn(), release: jest.fn() };
+beforeEach(() => {
+  client.query.mockReset();
+  client.release.mockClear();
+  (pool.connect as jest.Mock).mockResolvedValue(client);
+  (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+});
+function arrange(blocked: boolean) {
+  client.query.mockImplementation(async (sql: string) => {
+    if (sql.includes('FOR UPDATE')) return { rows: [{ password: 'hash', profile_image: '/uploads/profile-images/a.png' }] };
+    if (sql.includes('AS blocked')) return { rows: [{ blocked }] };
+    return { rows: [], rowCount: 1 };
+  });
+}
+it('no borra al autor o propietario y revierte', async () => {
+  arrange(true);
+  await expect(deleteAccountSafely('u', 'Pass1234')).rejects.toMatchObject({ statusCode: 409, code: 'COLLABORATION_DELETE_BLOCKED' });
+  expect(client.query.mock.calls.some(([sql]) => sql.startsWith('DELETE'))).toBe(false);
+  expect(client.query).toHaveBeenCalledWith('ROLLBACK');
+  expect(client.release).toHaveBeenCalledTimes(1);
+});
+it('borra cuenta personal después de reautenticar y comprobar dependencias', async () => {
+  arrange(false);
+  await expect(deleteAccountSafely('u', 'Pass1234')).resolves.toBe('/uploads/profile-images/a.png');
+  expect(client.query).toHaveBeenCalledWith('DELETE FROM users WHERE id = $1', ['u']);
+  expect(client.query).toHaveBeenCalledWith('COMMIT');
+});
+it('contraseña incorrecta no alcanza el DELETE', async () => {
+  arrange(false);
+  (bcrypt.compare as jest.Mock).mockResolvedValue(false);
+  await expect(deleteAccountSafely('u', 'mala')).rejects.toMatchObject({ statusCode: 401 });
+  expect(client.query.mock.calls.some(([sql]) => sql.startsWith('DELETE'))).toBe(false);
+});
+it('fallo SQL revierte y libera', async () => {
+  arrange(false);
+  client.query.mockImplementation(async (sql: string) => {
+    if (sql.includes('FOR UPDATE')) throw new Error('fallo sintético');
+    return { rows: [] };
+  });
+  await expect(deleteAccountSafely('u', 'Pass1234')).rejects.toThrow('fallo sintético');
+  expect(client.query).toHaveBeenCalledWith('ROLLBACK');
+  expect(client.release).toHaveBeenCalledTimes(1);
+});
+```
+
+- [ ] **Step 2: Rojo.**
+
+```bash
+(cd backend && npm test -- --runInBand src/__tests__/ownerExit.test.ts src/__tests__/accountDeletion.test.ts)
+```
+
+Esperado: código 1 por los módulos aún inexistentes.
+
+- [ ] **Step 3: Implementar.** Crear `ownerExit.ts`:
+
+```ts
+import { RequestHandler } from 'express';
+import { pool } from '../database';
+import { ForbiddenError, NotFoundError } from '../errors/AppError';
+export const preventOwnerExit: RequestHandler = async (req, _res, next) => {
+  try {
+    const group = await pool.query('SELECT owner_id FROM user_groups WHERE id = $1', [req.params.id]);
+    if (!group.rows.length) throw new NotFoundError('Grupo no encontrado');
+    if ((req.params.userId ?? req.user!.id) === group.rows[0].owner_id) {
+      throw new ForbiddenError('Transfiere la propiedad o elimina el grupo antes de salir');
+    }
+    next();
+  } catch (error) { next(error); }
+};
+```
+
+Importar la guardia en `userGroupsRoutes.ts`; insertarla como argumento inmediatamente después del path en `router.delete('/:id/members/:userId', ...)` y `router.post('/:id/leave', ...)`:
+
+```ts
+router.delete('/:id/members/:userId', preventOwnerExit,
+  asyncHandler(userGroupController.removeGroupMember.bind(userGroupController)));
+router.post('/:id/leave', preventOwnerExit,
+  asyncHandler(userGroupController.leaveGroup.bind(userGroupController)));
+```
+
+Crear `accountDeletion.ts`:
+
+```ts
+import bcrypt from 'bcrypt';
+import { withTransaction } from '../utils/db';
+import { BadRequestError, ConflictError, NotFoundError, UnauthorizedError } from '../errors/AppError';
+export async function deleteAccountSafely(userId: string, password: unknown): Promise<string | null> {
+  if (typeof password !== 'string' || password.length === 0) {
+    throw new BadRequestError('La contraseña actual es obligatoria');
+  }
+  return withTransaction(async client => {
+    const result = await client.query('SELECT password, profile_image FROM users WHERE id = $1 FOR UPDATE', [userId]);
+    if (!result.rows.length) throw new NotFoundError('Usuario no encontrado');
+    if (!(await bcrypt.compare(password, result.rows[0].password))) {
+      throw new UnauthorizedError('Contraseña incorrecta');
+    }
+    const dependencies = await client.query(`
+      SELECT EXISTS(SELECT 1 FROM user_groups WHERE owner_id = $1)
+        OR EXISTS(SELECT 1 FROM group_notes WHERE user_id = $1) AS blocked
+    `, [userId]);
+    if (dependencies.rows[0].blocked) {
+      throw new ConflictError('La baja está bloqueada mientras la cuenta tenga grupos propios o contribuciones de grupo', 'COLLABORATION_DELETE_BLOCKED');
+    }
+    await client.query('DELETE FROM users WHERE id = $1', [userId]);
+    return result.rows[0].profile_image;
+  });
+}
+```
+
+El bloqueo del usuario precede a la comprobación, y las FKs impiden insertar referencias nuevas a una cuenta borrada. El ensayo concurrente con PostgreSQL real se añade al llegar A2. Eliminar físicamente después del COMMIT evita perder el perfil si se rechaza la baja. Importar `deleteAccountSafely` y sustituir `accountController.deleteAccount`:
+
+```ts
+deleteAccount: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const profileImage = await deleteAccountSafely(req.user!.id, req.body.password);
+    if (profileImage) {
+      const safePath = extractSafeRelativePath(profileImage, '/uploads/');
+      if (safePath) await safeDeleteFile(safePath, path.join(__dirname, '..', '..', 'uploads'));
+    }
+    res.json({ message: 'Cuenta eliminada exitosamente' });
+  } catch (error) { next(error); }
+},
+```
+
+En `account.controller.test.ts`, añadir `connect: jest.fn()` al mock de `pool`. Dentro de su `describe('accountController.deleteAccount', ...)`, insertar este puente para conservar los casos existentes y sus aserciones:
+
+```ts
+beforeEach(() => {
+  (mockPool.connect as jest.Mock).mockResolvedValue({
+    query: jest.fn((sql: string, values?: unknown[]) => {
+      if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(sql)) return Promise.resolve({ rows: [] });
+      if (sql.includes('AS blocked')) return Promise.resolve({ rows: [{ blocked: false }] });
+      return (mockPool.query as jest.Mock)(sql, values);
+    }),
+    release: jest.fn(),
+  });
+});
+```
+
+En el caso «password is missing», quitar únicamente el `mockRejectedValueOnce` de bcrypt: ahora el 400 se produce antes de bcrypt y dejarlo pendiente contaminaría el siguiente caso. Mantener la aserción de error y añadir `expect((calledError as { statusCode: number }).statusCode).toBe(400)`. La limpieza duradera de todos los archivos personales se completa en el incremento 12; este paso cierra la destrucción de contribuciones colaborativas.
+
+- [ ] **Step 4: Verde.**
+
+```bash
+frontend/node_modules/.bin/prettier --write backend/src/middleware/ownerExit.ts backend/src/services/accountDeletion.ts backend/src/__tests__/ownerExit.test.ts backend/src/__tests__/accountDeletion.test.ts backend/src/routes/userGroupsRoutes.ts backend/src/controllers/accountController.ts backend/src/__tests__/account.controller.test.ts
+(cd backend && npm test -- --runInBand src/__tests__/ownerExit.test.ts src/__tests__/accountDeletion.test.ts src/__tests__/account.controller.test.ts src/__tests__/groupMember.controller.test.ts)
+```
+
+Esperado: código 0, siete pruebas nuevas y regresiones anteriores conservadas, incluidos los rollbacks del hotfix.
+
+- [ ] **Step 5: Commit.**
+
+```bash
+git add backend/src/middleware/ownerExit.ts backend/src/services/accountDeletion.ts backend/src/__tests__/ownerExit.test.ts backend/src/__tests__/accountDeletion.test.ts backend/src/routes/userGroupsRoutes.ts backend/src/controllers/accountController.ts backend/src/__tests__/account.controller.test.ts
+git commit -m "fix(cuentas): bloquea salidas y bajas que destruyen colaboración"
+```
+
+Esperado: un commit con esos siete archivos.
+
+### Task 1.4: Asociaciones personales verificadas dentro de la transacción
+
+**Files:** crear `backend/src/utils/ownedNotes.ts`, `backend/src/__tests__/ownedNotes.test.ts`; modificar `backend/src/controllers/note/NoteGroupController.ts`.
+
+**Interfaces:**
+
+- Consumes: ids UUID de notas y `note_groups.id` entero, no UUID; `PoolClient` y `withTransaction` existentes.
+- Produces: creación inicial y adición de notas que verifican al propietario dentro de la transacción, sin asociaciones parciales. Las restricciones relacionales históricas llegan con B-M3.
+
+- [ ] **Step 1: Prueba.** `ownedNotes.test.ts`:
+
+```ts
+import { PoolClient } from 'pg';
+import { Request, Response } from 'express';
+import { assertOwnedNotes } from '../utils/ownedNotes';
+import { NoteGroupController } from '../controllers/note/NoteGroupController';
+import { pool } from '../database';
+jest.mock('../database', () => ({ pool: { connect: jest.fn(), query: jest.fn() } }));
+it('rechaza mezcla propia y ajena', async () => {
+  const query = jest.fn().mockResolvedValue({ rows: [{ id: 'a' }] });
+  await expect(assertOwnedNotes({ query } as unknown as PoolClient, 'u', ['a', 'b']))
+    .rejects.toMatchObject({ statusCode: 400 });
+});
+it('rechaza duplicados sin consultar', async () => {
+  const query = jest.fn();
+  await expect(assertOwnedNotes({ query } as unknown as PoolClient, 'u', ['a', 'a']))
+    .rejects.toMatchObject({ statusCode: 400 });
+  expect(query).not.toHaveBeenCalled();
+});
+it('acepta conjunto propio y vacío', async () => {
+  const query = jest.fn().mockResolvedValue({ rows: [{ id: 'a' }, { id: 'b' }] });
+  const client = { query } as unknown as PoolClient;
+  await expect(assertOwnedNotes(client, 'u', ['a', 'b'])).resolves.toBeUndefined();
+  await expect(assertOwnedNotes(client, 'u', [])).resolves.toBeUndefined();
+  expect(query).toHaveBeenCalledTimes(1);
+  expect(query.mock.calls[0][0]).toContain('FOR UPDATE');
+  expect(query.mock.calls[0][1]).toEqual([['a', 'b'], 'u']);
+});
+it.each(['createGroup', 'addNoteToGroup'] as const)('no inserta asociaciones ajenas en %s', async method => {
+  const query = jest.fn(async (sql: string) => {
+    if (sql.includes('FROM notes')) return { rows: [] };
+    if (sql.includes('MAX(position)')) return { rows: [{ max_position: 0 }] };
+    return { rows: [{ id: 1 }] };
+  });
+  const release = jest.fn();
+  (pool.connect as jest.Mock).mockResolvedValue({ query, release });
+  (pool.query as jest.Mock).mockImplementation(query);
+  const next = jest.fn();
+  const req = { user: { id: 'u' }, body: { name: 'Grupo', color: '#ffc600', noteIds: ['ajena'], groupId: 1, noteId: 'ajena' } };
+  await new NoteGroupController()[method](req as unknown as Request, { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response, next);
+  expect(next).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
+  expect(query.mock.calls.some(([sql]) => sql.includes('INSERT INTO note_group'))).toBe(false);
+  expect(query).toHaveBeenCalledWith('ROLLBACK');
+  expect(release).toHaveBeenCalledTimes(1);
+});
+```
+
+- [ ] **Step 2: Rojo.**
+
+```bash
+(cd backend && npm test -- --runInBand src/__tests__/ownedNotes.test.ts)
+```
+
+Esperado: código 1, helper inexistente.
+
+- [ ] **Step 3: Código.** Crear `ownedNotes.ts`:
+
+```ts
+import { PoolClient } from 'pg';
+import { BadRequestError } from '../errors/AppError';
+export async function assertOwnedNotes(client: PoolClient, userId: string, ids: string[]): Promise<void> {
+  if (!Array.isArray(ids) || new Set(ids).size !== ids.length) {
+    throw new BadRequestError('Los ids de notas deben ser únicos');
+  }
+  if (!ids.length) return;
+  const notes = await client.query(
+    'SELECT id FROM notes WHERE id = ANY($1::uuid[]) AND user_id = $2 ORDER BY id FOR UPDATE',
+    [ids, userId]
+  );
+  if (notes.rows.length !== ids.length) throw new BadRequestError('Una o más notas no pertenecen a la cuenta');
+}
+```
+
+En `NoteGroupController`, importar `assertOwnedNotes` y `withTransaction`. En `createGroup`, inmediatamente después de `BEGIN`, insertar:
+
+```ts
+await assertOwnedNotes(client, userId, noteIds ?? []);
+```
+
+Sustituir `addNoteToGroup` completo:
+
+```ts
+async addNoteToGroup(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { groupId, noteId } = req.body;
+    const userId = req.user!.id;
+    await withTransaction(async client => {
+      await assertOwnedNotes(client, userId, [noteId]);
+      const group = await client.query('SELECT id FROM note_groups WHERE id = $1 AND user_id = $2 FOR UPDATE', [groupId, userId]);
+      if (!group.rows.length) throw new NotFoundError('Grupo no encontrado');
+      const existing = await client.query('SELECT 1 FROM note_group_items WHERE group_id = $1 AND note_id = $2', [groupId, noteId]);
+      if (existing.rows.length) throw new BadRequestError('La nota ya está en este grupo');
+      await client.query('INSERT INTO note_group_items (group_id, note_id) VALUES ($1, $2)', [groupId, noteId]);
+    });
+    res.json({ message: 'Nota añadida al grupo exitosamente' });
+  } catch (error) { next(error); }
+}
+```
+
+No cambia la autorización de `removeNoteFromGroup`, que ya exige grupo propio; quitar una asociación no concede lectura de la nota. El orden de bloqueo personal es notas por id, después agrupación personal; no se confunde con grupos colaborativos.
+
+- [ ] **Step 4: Verde.**
+
+```bash
+frontend/node_modules/.bin/prettier --write backend/src/utils/ownedNotes.ts backend/src/__tests__/ownedNotes.test.ts backend/src/controllers/note/NoteGroupController.ts
+(cd backend && npm test -- --runInBand src/__tests__/ownedNotes.test.ts src/__tests__/withTransaction.test.ts)
+```
+
+Esperado: código 0, cinco casos nuevos y rollback/liberación existentes pasan. El gate completo añade todas las regresiones de notas.
+
+- [ ] **Step 5: Commit y aceptación del incremento.**
+
+```bash
+git add backend/src/utils/ownedNotes.ts backend/src/__tests__/ownedNotes.test.ts backend/src/controllers/note/NoteGroupController.ts
+git commit -m "fix(notas): verifica propiedad al asociar agrupaciones personales"
+```
+
+Esperado: un commit con tres archivos. Ejecutar el procedimiento común de `git archive`; después, revisión de Claude y OK de Nix antes de integrar `lavado-b/01-fronteras`. No hacer push.
+
+## Incremento 2. Credenciales fuera de logs, paths y errores
+
+Después de aceptar e integrar el incremento 1:
+
+```bash
+git switch -c lavado-b/02-reset-y-logs lavado
+```
+
+Esperado: rama nueva desde `lavado`, con el incremento 1 integrado. No cambiar todavía el almacenamiento de tokens ni su semántica de consumo; corresponden a los incrementos 8 y 9.
+
+### Task 2.1: Cerrar los sumideros de logging y errores
+
+**Files:** modificar las llamadas a `console.error`, `console.warn`, `console.info`, `console.debug`, `logger.*`, `log.*` y `clientLogger.*` de los archivos `.ts` y `.tsx` de `backend/src` y `frontend/src`, excluyendo `__tests__` y `setupTests.ts`, mediante la transformación cerrada de este paso; modificar además `backend/src/middleware/errorHandler.ts`; crear `backend/src/__tests__/errorPrivacy.test.ts` y `frontend/src/services/__tests__/accountLogPrivacy.test.ts`. La lista exacta de archivos modificados se guarda en `.git/b-log-files.txt` y se revisa antes del commit.
+
+**Interfaces:**
+
+- Consumes: errores de Axios, errores SQL, el logger Winston y middleware central actuales.
+- Produces: mensajes de log literales definidos en código, sin objetos de petición o error; errores desconocidos y 404 sin URL ni excepción cruda en todos los entornos. Se conservan las categorías legibles del primer argumento literal.
+
+- [ ] **Step 1: Crear las pruebas.** `errorPrivacy.test.ts`:
+
+```ts
+import { Request, Response } from 'express';
+import { errorHandler, notFoundHandler } from '../middleware/errorHandler';
+import { logger } from '../config/logger';
+jest.mock('../config/logger', () => ({ logger: { error: jest.fn(), warn: jest.fn() } }));
+it('error desconocido y 404 no divulgan URL, stack ni mensaje', () => {
+  const marker = 'CREDENCIAL_SINTETICA_B';
+  const req = { method: 'GET', originalUrl: '/password/validate-token/' + marker, ip: marker } as Request;
+  const res = { status: jest.fn().mockReturnThis(), json: jest.fn(), setHeader: jest.fn() };
+  const next = jest.fn();
+  errorHandler(new Error(marker), req, res as unknown as Response, next);
+  notFoundHandler(req, res as unknown as Response, next);
+  errorHandler(next.mock.calls[0][0], req, res as unknown as Response, jest.fn());
+  const output = JSON.stringify([res.json.mock.calls, (logger.error as jest.Mock).mock.calls, (logger.warn as jest.Mock).mock.calls]);
+  expect(output).not.toContain(marker);
+  expect(res.status.mock.calls).toEqual([[500], [404]]);
+});
+```
+
+`accountLogPrivacy.test.ts`:
+
+```ts
+import api from '../api';
+import { accountService } from '../accountService';
+it('no imprime configuración, respuesta ni contraseña de Axios', async () => {
+  const marker = 'CREDENCIAL_SINTETICA_B';
+  const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+  const post = jest.spyOn(api, 'put').mockRejectedValue({
+    isAxiosError: true, message: marker, config: { data: marker, headers: { Authorization: marker } },
+    response: { status: 500, data: { error: 'Error interno' } },
+  });
+  try {
+    await expect(accountService.updateUser({ username: 'test', email: 'test@example.test', currentPassword: marker })).rejects.toThrow();
+    expect(JSON.stringify(spy.mock.calls)).not.toContain(marker);
+  } finally { post.mockRestore(); spy.mockRestore(); }
+});
+```
+
+- [ ] **Step 2: Rojo.**
+
+```bash
+(cd backend && npm test -- --runInBand src/__tests__/errorPrivacy.test.ts)
+(cd frontend && CI=true npm test -- --watchAll=false --runInBand src/services/__tests__/accountLogPrivacy.test.ts)
+```
+
+Esperado: ambos salen con 1; la marca sintética aparece en los logs y en el error de desarrollo.
+
+- [ ] **Step 3: Sustituir argumentos de logging con este comando completo.** No se añade un codemod al producto. Se usa el parser TypeScript ya instalado, no una regex sobre código. `void` conserva las referencias a variables y evita introducir avisos nuevos por variables que solo se usaban para diagnosticar.
+
+```bash
+node <<'NODE'
+const fs = require('fs');
+const path = require('path');
+const ts = require('./backend/node_modules/typescript');
+const changed = [];
+function walk(dir) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === '__tests__' || entry.name === 'setupTests.ts') continue;
+    const file = path.join(dir, entry.name);
+    if (entry.isDirectory()) { walk(file); continue; }
+    if (!/\.tsx?$/.test(file)) continue;
+    const source = fs.readFileSync(file, 'utf8');
+    const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+    const edits = [];
+    function visit(node) {
+      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+        const owner = node.expression.expression.getText(tree);
+        const method = node.expression.name.text;
+        if (['console', 'logger', 'log', 'clientLogger'].includes(owner) &&
+            ['error', 'warn', 'info', 'debug', 'http', 'auth', 'security', 'failure', 'success', 'request', 'db'].includes(method)) {
+          const first = node.arguments[0];
+          const label = first && ts.isStringLiteral(first) ? first.text : 'Evento de aplicación';
+          const args = node.arguments.map(arg => ts.isSpreadElement(arg) ? arg.expression.getText(tree) : arg.getText(tree));
+          const extra = owner === 'log' && method === 'security' ? ', {}' :
+            owner === 'log' && method === 'failure' ? ", new Error('Fallo de operación')" :
+            owner === 'log' && ['request', 'db'].includes(method) ? ", 'application'" : '';
+          edits.push([node.getStart(tree), node.end,
+            `(() => { void [${args.join(', ')}]; return ${owner}.${method}(${JSON.stringify(label)}${extra}); })()`]);
+          return;
+        }
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(tree);
+    if (!edits.length) continue;
+    let output = source;
+    for (const [start, end, value] of edits.sort((a, b) => b[0] - a[0])) {
+      output = output.slice(0, start) + value + output.slice(end);
+    }
+    fs.writeFileSync(file, output);
+    changed.push(file);
+  }
+}
+walk('backend/src');
+walk('frontend/src');
+fs.writeFileSync('.git/b-log-files.txt', changed.sort().join('\n') + '\n');
+NODE
+```
+
+Esperado: código 0; la lista solo contiene fuentes del alcance indicado. En `errorHandler.ts`, quitar `isProduction`, sustituir el envoltorio de errores desconocidos por:
+
+```ts
+error = new AppError('Error interno del servidor', 500, false, 'INTERNAL_ERROR');
+```
+
+Sustituir todo el bloque desde `const logContext` hasta antes de `// Build response` por:
+
+```ts
+if (error.statusCode >= 500) logger.error('Fallo de petición');
+else if (error.statusCode >= 400) logger.warn('Petición rechazada');
+```
+
+Sustituir `notFoundHandler` completo:
+
+```ts
+export function notFoundHandler(_req: Request, _res: Response, next: NextFunction): void {
+  next(new AppError('Ruta no encontrada', 404, true, 'ROUTE_NOT_FOUND'));
+}
+```
+
+No se registra `originalUrl`, path, query, cuerpo, cabeceras, destinatario de reset ni stack. La redacción existente de Winston permanece como segunda defensa, con sus pruebas. Esta transformación conserva niveles y mensajes literales, y retira información operativa dinámica; el incremento 15 añade metadatos numéricos permitidos y categorías de worker, sin volver a pasar errores crudos.
+
+- [ ] **Step 4: Verde, incluido un inventario del alcance.**
+
+```bash
+xargs -d '\n' frontend/node_modules/.bin/prettier --write < .git/b-log-files.txt
+frontend/node_modules/.bin/prettier --write backend/src/middleware/errorHandler.ts backend/src/__tests__/errorPrivacy.test.ts frontend/src/services/__tests__/accountLogPrivacy.test.ts
+(cd backend && npm test -- --runInBand src/__tests__/errorPrivacy.test.ts src/__tests__/config.logger.test.ts)
+(cd frontend && CI=true npm test -- --watchAll=false --runInBand src/services/__tests__/accountLogPrivacy.test.ts src/utils/__tests__/apiError.test.ts src/utils/__tests__/errorMessages.test.ts)
+git diff --stat
+```
+
+Esperado: código 0 en las pruebas; ninguna marca sintética en lo capturado. El diff contiene únicamente llamadas de logging, el tratamiento de errores y las dos pruebas. Ejecutar el gate común antes de aceptar cambios de avisos del frontend.
+
+- [ ] **Step 5: Commit.**
+
+```bash
+git add --pathspec-from-file=.git/b-log-files.txt
+git add backend/src/middleware/errorHandler.ts backend/src/__tests__/errorPrivacy.test.ts frontend/src/services/__tests__/accountLogPrivacy.test.ts
+git commit -m "fix(privacidad): retira credenciales y contenido de los logs"
+```
+
+Esperado: un commit sin archivos de `.git` ni cambios de lógica ajenos a errores y logs.
+
+### Task 2.2: Reset en fragmento y validación mediante POST
+
+**Files:** modificar `backend/src/utils/urlHelpers.ts`, `backend/src/controllers/passwordController.ts`, `backend/src/routes/passwordRoutes.ts`, `backend/src/validation/schemas/user.schema.ts`, `backend/src/__tests__/password.controller.test.ts`, `frontend/src/index.tsx`, `frontend/src/App.tsx`, `frontend/src/pages/ResetPassword.tsx`; crear `backend/src/__tests__/resetTransport.test.ts`, `frontend/src/services/resetToken.ts`, `frontend/src/services/__tests__/resetToken.test.ts`, `frontend/src/pages/__tests__/ResetPassword.test.tsx`.
+
+**Interfaces:**
+
+- Consumes: tokens opacos existentes, `getPasswordResetUrl` usado por correo, api con `X-Requested-With` y el limitador de reset actual.
+- Produces: `/reset-password#token=valor-opaco`, borrado del fragmento antes del render, `POST /api/password/validate-token` con `{ token }`; la antigua ruta GET deja de resolver. El token vive en memoria hasta consumo o salida de la pantalla.
+
+- [ ] **Step 1: Pruebas.** `resetTransport.test.ts`:
+
+```ts
+import express from 'express';
+import request from 'supertest';
+import passwordRoutes from '../routes/passwordRoutes';
+import { pool } from '../database';
+import { getPasswordResetUrl } from '../utils/urlHelpers';
+import { notFoundHandler, errorHandler } from '../middleware/errorHandler';
+jest.mock('../database', () => ({ pool: { query: jest.fn() } }));
+jest.mock('../services/emailService', () => ({ emailService: { sendPasswordResetEmail: jest.fn() } }));
+it('enlace y validación no llevan token en path ni query', async () => {
+  const token = 'a'.repeat(80);
+  const link = new URL(getPasswordResetUrl(token));
+  expect(link.pathname).toBe('/reset-password');
+  expect(link.search).toBe('');
+  expect(link.hash).toBe('#token=' + token);
+  (pool.query as jest.Mock).mockResolvedValue({ rows: [{ id: 'reset' }] });
+  const app = express();
+  app.use(express.json(), passwordRoutes, notFoundHandler, errorHandler);
+  expect((await request(app).post('/validate-token').send({ token })).body).toEqual({ valid: true });
+  const old = await request(app).get('/validate-token/' + token);
+  expect(old.status).toBe(404);
+  expect(JSON.stringify(old.body)).not.toContain(token);
+});
+```
+
+`resetToken.test.ts`:
+
+```ts
+import { captureResetToken, getResetToken, clearResetToken } from '../resetToken';
+beforeEach(() => clearResetToken());
+it('captura antes del render y elimina el fragmento, también con StrictMode', () => {
+  window.history.replaceState(null, '', '/reset-password#token=secreto');
+  captureResetToken();
+  captureResetToken();
+  expect(window.location.hash).toBe('');
+  expect(getResetToken()).toBe('secreto');
+  clearResetToken();
+  expect(getResetToken()).toBe('');
+});
+it('no interpreta el path antiguo como credencial', () => {
+  window.history.replaceState(null, '', '/reset-password/secreto');
+  captureResetToken();
+  expect(getResetToken()).toBe('');
+});
+```
+
+`ResetPassword.test.tsx`. Conserva el mock virtual de Router que usa el hotfix, porque Jest de CRA no resuelve los exports de Router 7 en esta base:
+
+```tsx
+import React from 'react';
+import { render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import ResetPassword from '../ResetPassword';
+import api from '../../services/api';
+import { captureResetToken, clearResetToken } from '../../services/resetToken';
+jest.mock('react-router-dom', () => ({
+  MemoryRouter: ({ children }: { children: React.ReactNode }) => require('react').createElement(require('react').Fragment, null, children),
+  Link: ({ children, to }: { children: React.ReactNode; to: string }) => require('react').createElement('a', { href: to }, children),
+  useNavigate: () => jest.fn(),
+}), { virtual: true });
+jest.mock('../../services/api', () => ({ __esModule: true, default: { post: jest.fn() } }));
+beforeEach(() => {
+  clearResetToken();
+  window.history.replaceState(null, '', '/reset-password#token=sintetico');
+  captureResetToken();
+});
+it('valida por cuerpo y muestra formulario', async () => {
+  (api.post as jest.Mock).mockResolvedValue({ data: { valid: true } });
+  render(<MemoryRouter><ResetPassword /></MemoryRouter>);
+  await screen.findByText('Crear nueva contraseña');
+  expect(api.post).toHaveBeenCalledWith('/password/validate-token', { token: 'sintetico' });
+  expect(window.location.hash).toBe('');
+});
+it.each([429, 503])('distingue fallo %s del enlace inválido', async status => {
+  (api.post as jest.Mock).mockRejectedValue({ response: { status } });
+  render(<MemoryRouter><ResetPassword /></MemoryRouter>);
+  await waitFor(() => expect(screen.queryByText('Verificando enlace...')).not.toBeInTheDocument());
+  expect(screen.queryByText('Enlace inválido')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+});
+```
+
+- [ ] **Step 2: Rojo.**
+
+```bash
+(cd backend && npm test -- --runInBand src/__tests__/resetTransport.test.ts)
+(cd frontend && CI=true npm test -- --watchAll=false --runInBand src/services/__tests__/resetToken.test.ts src/pages/__tests__/ResetPassword.test.tsx)
+```
+
+Esperado: código 1 por URL antigua y módulos nuevos aún ausentes.
+
+- [ ] **Step 3: Implementar el transporte.** Sustituir `getPasswordResetUrl`:
+
+```ts
+export function getPasswordResetUrl(resetToken: string): string {
+  const link = new URL('/reset-password', getAppUrl());
+  link.hash = new URLSearchParams({ token: resetToken }).toString();
+  return link.toString();
+}
+```
+
+Añadir a `user.schema.ts` e importar en `passwordRoutes.ts`:
+
+```ts
+export const validateResetTokenSchema = z.object({ token: z.string().min(1).max(256) }).strict();
+```
+
+Sustituir la ruta GET de validación:
+
+```ts
+router.post('/validate-token', passwordResetLimiter, validate(validateResetTokenSchema),
+  asyncHandler(passwordController.validateToken.bind(passwordController)));
+```
+
+En `passwordController.validateToken` cambiar `const { token } = req.params` por `const { token } = req.body`. Dentro de su `describe('validateToken', ...)` cambiar los tres fixtures de `params` a `body`, conservando los tests de ausente, inválido y válido y sus respuestas. No tocar las transacciones de reset de este incremento.
+
+Crear `resetToken.ts`:
+
+```ts
+let resetToken = '';
+export function captureResetToken(): void {
+  if (window.location.pathname !== '/reset-password' || !window.location.hash) return;
+  const values = new URLSearchParams(window.location.hash.slice(1));
+  const tokens = values.getAll('token');
+  resetToken = tokens.length === 1 && tokens[0].length <= 256 ? tokens[0] : '';
+  window.history.replaceState(window.history.state, '', window.location.pathname);
+}
+export const getResetToken = (): string => resetToken;
+export const clearResetToken = (): void => { resetToken = ''; };
+```
+
+En `index.tsx` importar `captureResetToken` y llamarlo antes de leer el tema y antes de `createRoot`. En `App.tsx`, sustituir la ruta por:
+
+```tsx
+<Route path="/reset-password" element={<ResetPassword />} />
+```
+
+En `ResetPassword.tsx` quitar `useParams`, importar `getResetToken` y `clearResetToken`, y sustituir la obtención de token por:
+
+```ts
+const [token] = useState(getResetToken);
+const [validationFailure, setValidationFailure] = useState('');
+const [validationAttempt, setValidationAttempt] = useState(0);
+```
+
+Sustituir el efecto de validación completo:
+
+```ts
+useEffect(() => {
+  let active = true;
+  setIsLoading(true);
+  setValidationFailure('');
+  const validateToken = async () => {
+    try {
+      if (!token) {
+        if (active) setIsValidToken(false);
+        return;
+      }
+      const response = await api.post('/password/validate-token', { token });
+      if (active) setIsValidToken(response.data.valid === true);
+    } catch (error: unknown) {
+      if (!active) return;
+      const status = (error as { response?: { status?: number } }).response?.status;
+      if (status === 400) setIsValidToken(false);
+      else setValidationFailure(status === 429 ? 'Demasiados intentos. Espera antes de reintentar.' : 'No se pudo comprobar el enlace. Inténtalo de nuevo.');
+    } finally { if (active) setIsLoading(false); }
+  };
+  void validateToken();
+  return () => { active = false; };
+}, [token, validationAttempt]);
+```
+
+Antes de la rama `if (!isValidToken)`, insertar:
+
+```tsx
+if (validationFailure) {
+  return <div className="password-recovery-container">
+    <p role="alert">{validationFailure}</p>
+    <button onClick={() => setValidationAttempt(value => value + 1)}>Reintentar</button>
+  </div>;
+}
+```
+
+Tras el POST exitoso de `onSubmit`, añadir `clearResetToken()`. Para limpiar al navegar sin borrar durante la doble ejecución de efectos de StrictMode, usar en `App.tsx` el `pathname` que proporciona React Router en un componente hijo de su Router:
+
+```tsx
+function ResetTokenLifetime() {
+  const location = useLocation();
+  useEffect(() => {
+    if (location.pathname !== '/reset-password') clearResetToken();
+  }, [location.pathname]);
+  return null;
+}
+```
+
+Importar `useLocation`, `useEffect` y `clearResetToken` donde aún no estén; montar `<ResetTokenLifetime />` como primer hijo del Router existente, antes de las rutas. No almacenar tokens en `localStorage` ni recuperarlos de paths antiguos. Los enlaces anteriores dejan de ser navegables; la invalidación persistida completa se hace en el corte de B-M2.
+
+- [ ] **Step 4: Verde.**
+
+```bash
+frontend/node_modules/.bin/prettier --write backend/src/utils/urlHelpers.ts backend/src/controllers/passwordController.ts backend/src/routes/passwordRoutes.ts backend/src/validation/schemas/user.schema.ts backend/src/__tests__/password.controller.test.ts backend/src/__tests__/resetTransport.test.ts frontend/src/index.tsx frontend/src/App.tsx frontend/src/pages/ResetPassword.tsx frontend/src/services/resetToken.ts frontend/src/services/__tests__/resetToken.test.ts frontend/src/pages/__tests__/ResetPassword.test.tsx
+(cd backend && npm test -- --runInBand src/__tests__/resetTransport.test.ts src/__tests__/password.controller.test.ts)
+(cd frontend && CI=true npm test -- --watchAll=false --runInBand src/services/__tests__/resetToken.test.ts src/pages/__tests__/ResetPassword.test.tsx src/App.test.tsx)
+```
+
+Esperado: código 0 y seis pruebas nuevas pasan; se conservan las pruebas de rollback de reset. La comprobación de Mailpit, referrer y logs del proxy espera A4, sin volver a admitir token en el path.
+
+- [ ] **Step 5: Commit y gate.**
+
+```bash
+git add backend/src/utils/urlHelpers.ts backend/src/controllers/passwordController.ts backend/src/routes/passwordRoutes.ts backend/src/validation/schemas/user.schema.ts backend/src/__tests__/password.controller.test.ts backend/src/__tests__/resetTransport.test.ts frontend/src/index.tsx frontend/src/App.tsx frontend/src/pages/ResetPassword.tsx frontend/src/services/resetToken.ts frontend/src/services/__tests__/resetToken.test.ts frontend/src/pages/__tests__/ResetPassword.test.tsx
+git commit -m "fix(auth): transporta el reset por fragmento y cuerpo POST"
+```
+
+Esperado: un commit con esos archivos. Ejecutar el gate común y obtener revisión de Claude y OK de Nix antes de integrar.
+
+## Incremento 3. Impresión, HTML y correo seguros
+
+Después de aceptar e integrar el incremento 2:
+
+```bash
+git switch -c lavado-b/03-contenido-seguro lavado
+```
+
+Esperado: rama nueva desde `lavado`, con los incrementos anteriores integrados. El helper seguro se instala antes de conectar el menú real de grupos. Los descriptores definitivos y la cookie de medios no existen aún: este incremento solo acepta rutas de imágenes recibidas de la API actual, del mismo origen y de una lista cerrada. Esa compatibilidad se elimina en el incremento 11. No acredita privacidad de las rutas estáticas actuales.
+
+### Task 3.1: Construcción DOM, espera de imágenes y cancelación de impresión
+
+**Files:** crear `frontend/src/utils/printDocument.ts`, `frontend/src/utils/__tests__/printDocument.test.ts`; sustituir `frontend/src/utils/exportHelpers.ts`; modificar `frontend/src/utils/authEvents.ts`, `frontend/src/contexts/AuthContext.tsx`, `frontend/src/services/tokenStore.ts`; crear `frontend/src/utils/__tests__/exportHelpers.test.ts`.
+
+**Interfaces:**
+
+- Consumes: título, texto, autor y referencias de imagen de la respuesta API; época de sesión del hotfix.
+- Produces: DOM sin interpretación de HTML, sandbox sin scripts, CSP de impresión, espera acotada y confirmación de documento incompleto; cancelación al iniciar logout y al limpiar la época. Conserva la firma del helper durante la transición.
+
+- [ ] **Step 1: Pruebas.** `printDocument.test.ts`:
+
+```ts
+import { buildPrintDocument, localImagePath, waitForImage } from '../printDocument';
+it('título, autor y contenido hostiles son texto; solo genera formato cerrado', () => {
+  const doc = document.implementation.createHTMLDocument('');
+  const hostile = '<img src=x onerror=alert(1)><script>parent.pwned=1</script>';
+  buildPrintDocument(doc, hostile, '**negrita**\n' + hostile, { author: hostile });
+  expect(doc.title).toBe(hostile);
+  expect(doc.querySelectorAll('script,img,iframe,form,a')).toHaveLength(0);
+  expect(doc.querySelector('strong')?.textContent).toBe('negrita');
+  expect(doc.body.textContent).toContain(hostile);
+  expect(doc.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content')).toContain("script-src 'none'");
+});
+it.each(['https://otro.test/a.png', 'javascript:alert(1)', '//otro.test/a', '/uploads/note-images/../a', '/uploads/note-images/%2e%2e/a', '/uploads/note-images/a" onerror="x'])('rechaza fuente %s', value => {
+  expect(() => localImagePath(value)).toThrow('Imagen no permitida');
+});
+it('admite únicamente rutas locales cerradas', () => {
+  expect(localImagePath('/uploads/note-images/a.png')).toBe('/uploads/note-images/a.png');
+});
+it('espera load, error o plazo, y permite cancelar', async () => {
+  jest.useFakeTimers();
+  try {
+    const image = document.createElement('img');
+    const abort = new AbortController();
+    const loaded = waitForImage(image, '/note-images/a.png', abort.signal);
+    image.dispatchEvent(new Event('load'));
+    await expect(loaded).resolves.toBe(true);
+    const failed = waitForImage(document.createElement('img'), '/note-images/b.png', abort.signal);
+    jest.advanceTimersByTime(10000);
+    await expect(failed).resolves.toBe(false);
+    const cancelled = waitForImage(document.createElement('img'), '/note-images/c.png', abort.signal);
+    abort.abort();
+    await expect(cancelled).resolves.toBe(false);
+    expect(jest.getTimerCount()).toBe(0);
+  } finally { jest.useRealTimers(); }
+});
+```
+
+`exportHelpers.test.ts`:
+
+```ts
+import { exportAsPDF, cancelPrint } from '../exportHelpers';
+it('no imprime antes de cargar y cancela sin anunciar éxito', async () => {
+  const promise = exportAsPDF('Título', 'Texto', { images: ['/note-images/a.png'] });
+  const frame = document.querySelector('iframe')!;
+  expect(frame.getAttribute('sandbox')).toBe('allow-same-origin allow-modals');
+  const print = jest.spyOn(frame.contentWindow!, 'print').mockImplementation(() => {});
+  expect(print).not.toHaveBeenCalled();
+  cancelPrint();
+  await promise;
+  expect(print).not.toHaveBeenCalled();
+  expect(document.querySelector('iframe')).toBeNull();
+});
+it('una imagen denegada exige confirmación antes de imprimir', async () => {
+  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
+  try {
+    await exportAsPDF('Título', 'Texto', { images: ['https://otro.test/a.png'] });
+    expect(confirm).toHaveBeenCalledWith('No se pudieron cargar todas las imágenes. ¿Imprimir sin ellas?');
+    expect(document.querySelector('iframe')).toBeNull();
+  } finally { confirm.mockRestore(); }
+});
+```
+
+- [ ] **Step 2: Rojo.**
+
+```bash
+(cd frontend && CI=true npm test -- --watchAll=false --runInBand src/utils/__tests__/printDocument.test.ts src/utils/__tests__/exportHelpers.test.ts)
+```
+
+Esperado: código 1 por módulo nuevo y ausencia de `cancelPrint`. Al sustituir el helper antiguo deben desaparecer interpolación y retardo fijo.
+
+- [ ] **Step 3: Crear `printDocument.ts`.**
+
+```ts
+export interface PrintOptions { author?: string; images?: string[]; imageBaseUrl?: string }
+const imagePath = /^\/(?:note-images|uploads\/note-images|uploads\/group-note-images)\/[A-Za-z0-9_-][A-Za-z0-9_.-]*$/;
+export function localImagePath(value: string): string {
+  if (/[\\%"'<>\s]/.test(value) || value.includes('..') || value.startsWith('//')) {
+    throw new Error('Imagen no permitida');
+  }
+  const url = new URL(value, window.location.origin);
+  if (url.origin !== window.location.origin || url.username || url.password || url.search || url.hash || !imagePath.test(url.pathname)) {
+    throw new Error('Imagen no permitida');
+  }
+  return url.pathname;
+}
+function appendText(doc: Document, parent: HTMLElement, value: string): void {
+  const pattern = /(\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|\n)/g;
+  let previous = 0;
+  for (const match of value.matchAll(pattern)) {
+    parent.appendChild(doc.createTextNode(value.slice(previous, match.index)));
+    const part = match[0];
+    if (part === '\n') parent.appendChild(doc.createElement('br'));
+    else {
+      const double = part.startsWith('**') || part.startsWith('__');
+      const tag = part.startsWith('**') ? 'strong' : part.startsWith('__') ? 'u' : 'em';
+      const element = doc.createElement(tag);
+      element.textContent = part.slice(double ? 2 : 1, double ? -2 : -1);
+      parent.appendChild(element);
+    }
+    previous = (match.index ?? 0) + part.length;
+  }
+  parent.appendChild(doc.createTextNode(value.slice(previous)));
+}
+export function buildPrintDocument(doc: Document, title: string, content: string, options: PrintOptions) {
+  doc.head.replaceChildren();
+  doc.body.replaceChildren();
+  const policy = doc.createElement('meta');
+  policy.httpEquiv = 'Content-Security-Policy';
+  policy.content = "default-src 'none'; script-src 'none'; connect-src 'none'; img-src 'self'; style-src 'unsafe-inline'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
+  doc.head.appendChild(policy);
+  const titleNode = doc.createElement('title');
+  titleNode.textContent = title;
+  doc.head.appendChild(titleNode);
+  const style = doc.createElement('style');
+  style.textContent = 'body{font-family:Arial,sans-serif;line-height:1.6;margin:20px;color:#333}img{max-width:100%;height:auto}h1{border-bottom:1px solid #ddd}';
+  doc.head.appendChild(style);
+  const heading = doc.createElement('h1');
+  heading.textContent = title;
+  doc.body.appendChild(heading);
+  if (options.author) {
+    const author = doc.createElement('p');
+    author.textContent = 'Por: ' + options.author;
+    doc.body.appendChild(author);
+  }
+  const body = doc.createElement('div');
+  appendText(doc, body, content);
+  doc.body.appendChild(body);
+  const images: { image: HTMLImageElement; url: string }[] = [];
+  let rejected = 0;
+  for (const value of options.images ?? []) {
+    try {
+      const url = localImagePath(value);
+      const image = doc.createElement('img');
+      image.alt = 'Imagen adjunta';
+      doc.body.appendChild(image);
+      images.push({ image, url });
+    } catch { rejected += 1; }
+  }
+  return { images, rejected };
+}
+export function waitForImage(image: HTMLImageElement, url: string, signal: AbortSignal): Promise<boolean> {
+  return new Promise(resolve => {
+    let timer: ReturnType<typeof setTimeout>;
+    const finish = (ok: boolean) => {
+      clearTimeout(timer);
+      image.removeEventListener('load', loaded);
+      image.removeEventListener('error', failed);
+      signal.removeEventListener('abort', failed);
+      if (!ok) image.removeAttribute('src');
+      resolve(ok);
+    };
+    const loaded = () => finish(true);
+    const failed = () => finish(false);
+    timer = setTimeout(failed, 10000);
+    image.addEventListener('load', loaded, { once: true });
+    image.addEventListener('error', failed, { once: true });
+    signal.addEventListener('abort', failed, { once: true });
+    if (signal.aborted) { failed(); return; }
+    image.src = url;
+    if (image.complete) finish(image.naturalWidth > 0);
+  });
+}
+```
+
+`imageBaseUrl` queda temporalmente en el tipo para que los consumidores existentes compilen; nunca se usa para concatenar URLs. Los consumidores se limpian en la tarea siguiente. Sustituir `exportHelpers.ts` completo:
+
+```ts
+import toast from 'react-hot-toast';
+import { buildPrintDocument, PrintOptions, waitForImage } from './printDocument';
+import { authEvents, PRIVATE_SESSION_CLOSED_EVENT } from './authEvents';
+import { tokenStore } from '../services/tokenStore';
+let current: AbortController | undefined;
+export function cancelPrint(): void { current?.abort(); }
+authEvents.addEventListener(PRIVATE_SESSION_CLOSED_EVENT, cancelPrint);
+export async function exportAsPDF(title: string, content: string, options: PrintOptions = {}): Promise<void> {
+  cancelPrint();
+  const abort = new AbortController();
+  current = abort;
+  const epoch = tokenStore.epoch();
+  const frame = document.createElement('iframe');
+  frame.id = 'pdf-print-frame';
+  frame.setAttribute('sandbox', 'allow-same-origin allow-modals');
+  frame.setAttribute('title', 'Documento para imprimir');
+  frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:800px;height:1px';
+  document.body.appendChild(frame);
+  const remove = () => frame.remove();
+  abort.signal.addEventListener('abort', remove, { once: true });
+  try {
+    const doc = frame.contentDocument;
+    if (!doc) throw new Error('Documento no disponible');
+    const { images, rejected } = buildPrintDocument(doc, title, content, options);
+    const loaded = await Promise.all(images.map(({ image, url }) => waitForImage(image, url, abort.signal)));
+    if (abort.signal.aborted || tokenStore.epoch() !== epoch) return;
+    if ((rejected || loaded.some(value => !value)) && !window.confirm('No se pudieron cargar todas las imágenes. ¿Imprimir sin ellas?')) return;
+    if (abort.signal.aborted || tokenStore.epoch() !== epoch) return;
+    frame.contentWindow?.focus();
+    frame.contentWindow?.print();
+  } catch {
+    if (!abort.signal.aborted) toast.error('No se pudo preparar la impresión');
+  } finally {
+    abort.abort();
+    if (current === abort) current = undefined;
+    frame.remove();
+  }
+}
+```
+
+No se anuncia «PDF completo» ni se guardan blobs de contenido privado. El diálogo del navegador es la impresión; al cancelarse se elimina el documento. Verificar con navegador real la duración de `print()` y su limpieza con A4, especialmente en WebKit; JSDOM solo comprueba DOM y coordinación.
+
+Añadir en `authEvents.ts`:
+
+```ts
+export const PRIVATE_SESSION_CLOSED_EVENT = 'private-session-closed';
+export function emitPrivateSessionClosed(): void {
+  authEvents.dispatchEvent(new Event(PRIVATE_SESSION_CLOSED_EVENT));
+}
+```
+
+Importar `emitPrivateSessionClosed` en `AuthContext.tsx` y `tokenStore.ts`. Insertar `emitPrivateSessionClosed();` como primera instrucción de `logout`, antes de crear `ending`, y como primera instrucción de `tokenStore.clear`. No mover la petición inmediata ni cambiar el plazo, las épocas o `trackLogout`. En el incremento 7, el coordinador entre pestañas emite el mismo evento.
+
+- [ ] **Step 4: Verde.**
+
+```bash
+frontend/node_modules/.bin/prettier --write frontend/src/utils/printDocument.ts frontend/src/utils/exportHelpers.ts frontend/src/utils/authEvents.ts frontend/src/contexts/AuthContext.tsx frontend/src/services/tokenStore.ts frontend/src/utils/__tests__/printDocument.test.ts frontend/src/utils/__tests__/exportHelpers.test.ts
+(cd frontend && CI=true npm test -- --watchAll=false --runInBand src/utils/__tests__/printDocument.test.ts src/utils/__tests__/exportHelpers.test.ts src/services/__tests__/tokenStore.test.ts src/contexts/__tests__/AuthContext.logoutRaces.test.tsx)
+```
+
+Esperado: código 0, once casos nuevos y todas las carreras del hotfix pasan. La prueba de payload literal no crea elementos controlados por el usuario.
+
+- [ ] **Step 5: Commit.**
+
+```bash
+git add frontend/src/utils/printDocument.ts frontend/src/utils/exportHelpers.ts frontend/src/utils/authEvents.ts frontend/src/contexts/AuthContext.tsx frontend/src/services/tokenStore.ts frontend/src/utils/__tests__/printDocument.test.ts frontend/src/utils/__tests__/exportHelpers.test.ts
+git commit -m "fix(exportación): construye impresión con DOM y sin scripts"
+```
+
+Esperado: un commit con esos siete archivos.
+
+### Task 3.2: Conectar el menú de grupos y retirar el destino HTML latente
+
+**Files:** modificar `frontend/src/pages/Groups.tsx`, `frontend/src/hooks/useNotes.ts`, `frontend/src/hooks/useSharedNotes.ts`, `frontend/src/hooks/useUserGroups.ts`; crear `frontend/src/pages/__tests__/Groups.export.test.tsx`.
+
+**Interfaces:**
+
+- Consumes: `exportAsPDF` seguro, `GroupNotesGrid` y el estado del hook actual.
+- Produces: la acción PDF real de grupos llama al mismo helper que notas personales y compartidas. Se elimina la rama HTML descargable.
+
+- [ ] **Step 1: Prueba de la conexión real de la página.** Crear `Groups.export.test.tsx`:
+
+```tsx
+import React from 'react';
+import { render, screen, fireEvent } from '@testing-library/react';
+import Groups from '../Groups';
+import { exportAsPDF } from '../../utils/exportHelpers';
+jest.mock('../../utils/exportHelpers', () => ({ exportAsPDF: jest.fn() }));
+jest.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'u' } }) }));
+jest.mock('../../hooks/useUserGroups', () => ({ useUserGroups: () => ({
+  userGroups: [{ id: 'g', name: 'Grupo', members: [] }],
+  selectedGroup: { id: 'g', name: 'Grupo', members: [] },
+  groupNotes: [{ id: 'n', title: '<script>t</script>', content: 'contador = 0', images: [], created_by_username: 'Autor' }],
+  loading: false, newUserGroup: { name: '', description: '' },
+  newNote: { title: '', content: '', images: [] }, editingNote: {},
+}) }));
+jest.mock('../../components/UserGroups/GroupNotesGrid', () => ({ __esModule: true, default: (props: { handleExportNote: (format: string, id: string) => void }) =>
+  <button onClick={() => props.handleExportNote('pdf', 'n')}>PDF de grupo</button> }));
+jest.mock('../../components/UserGroups/UserGroupSidebar', () => () => null);
+jest.mock('../../components/UserGroups/CreateGroupNoteForm', () => () => null);
+jest.mock('../../components/UserGroups/GroupOfMembersList', () => () => null);
+jest.mock('../../components/UserGroups/GroupTabs', () => () => null);
+it('el callback entregado por Groups al menú usa impresión segura', () => {
+  render(<Groups />);
+  fireEvent.click(screen.getByText('PDF de grupo'));
+  expect(exportAsPDF).toHaveBeenCalledWith('<script>t</script>', 'contador = 0', { author: 'Autor', images: [] });
+});
+```
+
+- [ ] **Step 2: Rojo.**
+
+```bash
+(cd frontend && CI=true npm test -- --watchAll=false --runInBand src/pages/__tests__/Groups.export.test.tsx)
+```
+
+Esperado: código 1, el helper no recibe ninguna llamada porque el switch de `Groups` no tiene PDF.
+
+- [ ] **Step 3: Código.** Importar `exportAsPDF` en `Groups.tsx`; sustituir el `case 'html'` completo por:
+
+```ts
+case 'pdf':
+  void exportAsPDF(note.title || 'Sin título', note.content || '', {
+    author: note.created_by_username || 'Usuario',
+    images: note.images,
+  });
+  return;
+```
+
+Conservar el `case 'txt'`, que usa Blob de texto. En los tres hooks, quitar la propiedad `imageBaseUrl` de las llamadas al helper y su comentario asociado. Las llamadas quedan:
+
+```ts
+// useNotes.ts y useSharedNotes.ts, en sus respectivos case 'pdf':
+void exportAsPDFHelper(title, content, { images: note.images });
+```
+
+```ts
+// useUserGroups.ts, en la rama format === 'pdf':
+void exportAsPDFHelper(note.title || 'Sin título', note.content || '', {
+  author: note.created_by_username || 'Usuario', images: note.images,
+});
+```
+
+- [ ] **Step 4: Verde y búsqueda de destinos.**
+
+```bash
+frontend/node_modules/.bin/prettier --write frontend/src/pages/Groups.tsx frontend/src/hooks/useNotes.ts frontend/src/hooks/useSharedNotes.ts frontend/src/hooks/useUserGroups.ts frontend/src/pages/__tests__/Groups.export.test.tsx
+(cd frontend && CI=true npm test -- --watchAll=false --runInBand src/pages/__tests__/Groups.export.test.tsx src/utils/__tests__/exportHelpers.test.ts)
+rg -n 'document\.write|iframeDoc\.write|dangerouslySetInnerHTML|case .html.' frontend/src --glob '!**/__tests__/**'
+```
+
+Esperado: pruebas con código 0; `rg` con código 1 y salida vacía, porque ya no hay destinos HTML arbitrarios. Los métodos DOM de impresión están en `printDocument.ts` y no usan esas APIs.
+
+- [ ] **Step 5: Commit.**
+
+```bash
+git add frontend/src/pages/Groups.tsx frontend/src/hooks/useNotes.ts frontend/src/hooks/useSharedNotes.ts frontend/src/hooks/useUserGroups.ts frontend/src/pages/__tests__/Groups.export.test.tsx
+git commit -m "fix(grupos): conecta PDF seguro y retira exportación HTML"
+```
+
+Esperado: un commit de cinco archivos.
+
+### Task 3.3: Correo con escape por contexto y locales explícitos
+
+**Files:** crear `backend/src/utils/htmlText.ts`, `backend/src/__tests__/emailPrivacy.test.ts`; modificar `backend/src/services/emailService.ts`, `backend/src/templates/emails/reminder.ejs`, `backend/src/templates/emails/reminder.txt.ejs`.
+
+**Interfaces:**
+
+- Consumes: campos expresos de usuario y recordatorio, URL configurada de la aplicación y transporte de correo actual.
+- Produces: HTML escapado, texto plano literal y plantillas sin copia de `process.env`. No cambia Gmail ni los reintentos de C.
+
+- [ ] **Step 1: Prueba.** Crear `emailPrivacy.test.ts`:
+
+```ts
+import { emailService } from '../services/emailService';
+import { pool } from '../database';
+import nodemailer from 'nodemailer';
+import ejs from 'ejs';
+jest.mock('../database', () => ({ pool: { query: jest.fn() } }));
+jest.mock('nodemailer', () => ({ createTransport: jest.fn(() => ({ sendMail: jest.fn().mockResolvedValue({}) })) }));
+const sender = (nodemailer.createTransport as jest.Mock).mock.results[0].value.sendMail;
+it('escapa HTML de reset y mantiene el texto plano', async () => {
+  const name = '<img src=x onerror=alert(1)> & "Ana"';
+  await emailService.sendPasswordResetEmail('b@example.test', 'a'.repeat(80), name);
+  const mail = sender.mock.calls[0][0];
+  expect(mail.html).not.toContain('<img src=x');
+  expect(mail.html).toContain('&lt;img');
+  expect(mail.text).toContain(name);
+  expect(mail.html).toContain('/reset-password#token=');
+});
+it('plantillas reciben únicamente reminder y appUrl', async () => {
+  (pool.query as jest.Mock).mockResolvedValue({ rows: [{ email: 'b@example.test', username: '<Ana>&' }] });
+  const spy = jest.spyOn(ejs, 'render');
+  try {
+    await emailService.sendReminderEmail('u', '<Título>&', '<Contenido>&', new Date('2030-01-01T10:00:00Z'));
+    for (const call of spy.mock.calls) expect(Object.keys(call[1]!).sort()).toEqual(['appUrl', 'reminder']);
+    const mail = sender.mock.calls[sender.mock.calls.length - 1][0];
+    expect(mail.html).toContain('&lt;Título&gt;&amp;');
+    expect(mail.text).toContain('<Título>&');
+    expect(mail.text).not.toContain('&lt;');
+  } finally { spy.mockRestore(); }
+});
+```
+
+- [ ] **Step 2: Rojo.**
+
+```bash
+(cd backend && npm test -- --runInBand src/__tests__/emailPrivacy.test.ts)
+```
+
+Esperado: código 1 por nombre interpolado sin escape, local `process` y entidades HTML en texto plano.
+
+- [ ] **Step 3: Implementar.** Crear `htmlText.ts`:
+
+```ts
+export function escapeHtml(value: string): string {
+  const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  return value.replace(/[&<>"']/g, char => entities[char]);
+}
+```
+
+Importar `escapeHtml` y `getAppUrl` en `emailService.ts`. Sustituir los dos objetos de locales de `ejs.render` por:
+
+```ts
+{ reminder: reminderData, appUrl: getAppUrl() }
+```
+
+En la plantilla HTML, sustituir el href actual por:
+
+```ejs
+<a href="<%= appUrl %>/reminders" class="button">Ver Recordatorios</a>
+```
+
+Sustituir `reminder.txt.ejs` completo:
+
+```ejs
+Recordatorio: <%- reminder.title %>
+
+Hola <%- reminder.username %>,
+
+RECORDATORIO: <%- reminder.title %>
+FECHA: <%- new Date(reminder.dateTime).toLocaleDateString('es-ES') %>
+<% if (reminder.hasTime) { %>
+HORA: <%- new Date(reminder.dateTime).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) %>
+<% } %>
+
+DESCRIPCIÓN:
+<%- reminder.description || '' %>
+
+Accede a tu cuenta para ver más detalles:
+<%- appUrl %>/reminders
+
+Este es un mensaje automático, por favor no respondas a este correo.
+```
+
+`<%-` solo se usa en el archivo de texto; el HTML conserva `<%=`. En `sendPasswordResetEmail`, sustituir únicamente la declaración `htmlContent` por:
+
+```ts
+const htmlContent = `<div>
+  <h2>Recuperación de contraseña</h2>
+  <p>Hola ${escapeHtml(username)},</p>
+  <p>Has solicitado restablecer tu contraseña.</p>
+  <p><a href="${escapeHtml(resetLink)}">Restablecer contraseña</a></p>
+  <p>${escapeHtml(resetLink)}</p>
+  <p>Este enlace expirará en 1 hora.</p>
+  <p>Si no solicitaste este cambio, puedes ignorar este correo.</p>
+</div>`;
+```
+
+El cuerpo de texto mantiene `username` y `resetLink` literales. No interpolar nombres en cabeceras; conservar la protección contra CR/LF del correo de contacto. Ninguna prueba usa SMTP real.
+
+- [ ] **Step 4: Verde.**
+
+```bash
+frontend/node_modules/.bin/prettier --write backend/src/utils/htmlText.ts backend/src/services/emailService.ts backend/src/__tests__/emailPrivacy.test.ts
+(cd backend && npm test -- --runInBand src/__tests__/emailPrivacy.test.ts src/__tests__/emailScheduler.test.ts src/__tests__/password.controller.test.ts)
+rg -n 'process\.env|<%-' backend/src/templates/emails/reminder.ejs
+```
+
+Esperado: pruebas con código 0; `rg` sale con 1, sin copia del entorno ni salidas sin escape en HTML. Prettier no tiene parser EJS en A1; no añadir exclusiones nuevas ni pasar esos archivos como TypeScript.
+
+- [ ] **Step 5: Commit.**
+
+```bash
+git add backend/src/utils/htmlText.ts backend/src/services/emailService.ts backend/src/templates/emails/reminder.ejs backend/src/templates/emails/reminder.txt.ejs backend/src/__tests__/emailPrivacy.test.ts
+git commit -m "fix(correo): escapa HTML y limita los datos de las plantillas"
+```
+
+Esperado: un commit con cinco archivos.
+
+### Task 3.4: Retirar la lista negra después de cerrar sus destinos
+
+**Files:** modificar `backend/src/validation/schemas/note.schema.ts`, `backend/src/__tests__/validation.test.ts`; crear `backend/src/__tests__/literalNotes.test.ts`.
+
+**Interfaces:**
+
+- Consumes: DOM seguro de las tareas 3.1 y 3.2, correo de 3.3 y pantallas React que muestran título y texto mediante `value` o nodos de texto, según la búsqueda de destinos del paso 4.
+- Produces: texto literal aceptado y devuelto intacto por los esquemas, con límites de tamaño y validación de imágenes conservados. No interpreta HTML suministrado por usuarios.
+
+- [ ] **Step 1: Prueba.** `literalNotes.test.ts`:
+
+```ts
+import { createNoteSchema, updateNoteSchema } from '../validation/schemas/note.schema';
+it.each(['contador = 0', '<script>alert(1)</script>', '<img src=x onerror=alert(1)>', 'onclick = ejemplo', '**texto**'])('conserva %s como texto', content => {
+  expect(createNoteSchema.parse({ title: 'Ejemplo', content }).content).toBe(content);
+  expect(updateNoteSchema.parse({ content }).content).toBe(content);
+});
+it('conserva límites de longitud y rutas de imágenes', () => {
+  expect(createNoteSchema.safeParse({ title: 'x'.repeat(201) }).success).toBe(false);
+  expect(createNoteSchema.safeParse({ title: 'x', content: 'x'.repeat(50001) }).success).toBe(false);
+  expect(createNoteSchema.safeParse({ title: 'x', images: ['javascript:alert(1)'] }).success).toBe(false);
+});
+```
+
+- [ ] **Step 2: Rojo.**
+
+```bash
+(cd backend && npm test -- --runInBand src/__tests__/literalNotes.test.ts)
+```
+
+Esperado: código 1; falla la aceptación literal de los payloads que detecta la lista negra.
+
+- [ ] **Step 3: Código.** En `note.schema.ts`, eliminar `containsDangerousHTML` y sustituir las declaraciones de título y contenido por:
+
+```ts
+const titleSchema = z.string().min(1, 'El título es requerido').max(200, 'El título no puede exceder 200 caracteres');
+const contentSchema = z.string().max(50000, 'El contenido no puede exceder 50000 caracteres').optional();
+```
+
+Conservar color, imágenes y strict. En `validation.test.ts`, cambiar únicamente los dos casos de rechazo de HTML en título y de `javascript:` en contenido por estos dos casos completos:
+
+```ts
+it('conserva HTML literal en el título sin interpretarlo', () => {
+  const input = { title: '<script>alert("xss")</script>', content: 'Content' };
+  expect(createNoteSchema.parse(input)).toEqual(input);
+});
+it('conserva ejemplos de enlaces como texto', () => {
+  const input = { title: 'Title', content: 'Click <a href="javascript:alert(1)">here</a>' };
+  expect(createNoteSchema.parse(input)).toEqual(input);
+});
+```
+
+Cambiar las pruebas por el contrato aprobado conserva ambos casos y su protección se acredita en DOM, no suprimiendo pruebas. No tocar las validaciones de imágenes ni los controles del hotfix. El procesamiento de listas que ya hace `createNote` permanece; los literales del test no coinciden con sus prefijos de lista y se guardan intactos.
+
+- [ ] **Step 4: Verde y auditoría de destinos.**
+
+```bash
+frontend/node_modules/.bin/prettier --write backend/src/validation/schemas/note.schema.ts backend/src/__tests__/validation.test.ts backend/src/__tests__/literalNotes.test.ts
+(cd backend && npm test -- --runInBand src/__tests__/literalNotes.test.ts src/__tests__/validation.test.ts src/__tests__/notes.controller.test.ts)
+(cd frontend && CI=true npm test -- --watchAll=false --runInBand src/utils/__tests__/printDocument.test.ts src/pages/__tests__/Groups.export.test.tsx)
+rg -n 'innerHTML|outerHTML|insertAdjacentHTML|dangerouslySetInnerHTML|\.write\(' frontend/src --glob '!**/__tests__/**'
+```
+
+Esperado: pruebas con código 0, seis casos nuevos y dos casos adaptados sin reducir recuento; búsqueda sin destinos de inserción HTML. La API de sanitización no usada no se transforma en un nuevo destino. La prueba real de sandbox y CSP se incorpora al gate de A4 antes de publicar B.
+
+- [ ] **Step 5: Commit y aceptación.**
+
+```bash
+git add backend/src/validation/schemas/note.schema.ts backend/src/__tests__/validation.test.ts backend/src/__tests__/literalNotes.test.ts
+git commit -m "fix(notas): admite texto literal tras cerrar los destinos HTML"
+```
+
+Esperado: un commit con tres archivos. Gate común sobre archivo de Git, revisión de Claude y OK de Nix para integrar el incremento 3.
+
+## Incremento 4. zod 4 y contratos de entrada completos
+
+Después de aceptar e integrar el incremento 3:
+
+```bash
+git switch -c lavado-b/04-validacion lavado
+```
+
+Esperado: rama nueva desde `lavado`, con los incrementos anteriores integrados. Este incremento no activa normalización de identidad, destinatarios por id ni adjuntos nuevos antes de sus migraciones. Valida estrictamente el contrato existente y prepara tipos reutilizables; el incremento 5 sustituye nombres por ids, el 11 sustituye rutas históricas por ids de adjunto y el 14 retira invitaciones por email.
+
+### Task 4.1: Migrar zod y conservar el resultado parseado
+
+**Files:** modificar `backend/package.json`, `backend/package-lock.json`, `backend/src/middleware/validate.ts`, `backend/src/config/env.ts`, `backend/src/validation/schemas/group.schema.ts`, `backend/src/__tests__/middleware.validate.test.ts`, `backend/src/__tests__/validation.test.ts`; crear `backend/src/__tests__/parsedValidation.test.ts`.
+
+**Interfaces:**
+
+- Consumes: esquemas actuales, Express 4 y zod 3.
+- Produces: zod `4.1.13` fijado en manifiesto y lockfile; body y params parseados; query tipada almacenada aparte, sin asignar a `req.query`; errores basados en `issues`. La elección de versión es un pin reproducible, no una afirmación de que sea la última disponible.
+
+- [ ] **Step 1: Prueba.** Crear `parsedValidation.test.ts`:
+
+```ts
+import { Request, Response } from 'express';
+import { z } from 'zod';
+import { validate, validateParams, validateQuery, queryInput } from '../middleware/validate';
+const res = () => ({ status: jest.fn().mockReturnThis(), json: jest.fn() });
+it('el controlador recibe trim y default, sin modificar contraseña', async () => {
+  const schema = z.object({ name: z.string().trim(), role: z.string().default('member'), password: z.string() }).strict();
+  const req = { body: { name: ' Grupo ', password: ' pass ' } } as Request;
+  const next = jest.fn();
+  await validate(schema)(req, res() as unknown as Response, next);
+  expect(req.body).toEqual({ name: 'Grupo', role: 'member', password: ' pass ' });
+  expect(next).toHaveBeenCalledWith();
+});
+it('query de solo lectura y params conservan las transformaciones', async () => {
+  const query = z.object({ page: z.string().transform(Number) });
+  const params = z.object({ id: z.string().trim() });
+  const req = { params: { id: ' 1 ' } } as unknown as Request;
+  Object.defineProperty(req, 'query', { get: () => ({ page: '2' }) });
+  const next = jest.fn();
+  await validateQuery(query)(req, res() as unknown as Response, next);
+  await validateParams(params)(req, res() as unknown as Response, next);
+  expect(queryInput(req, query)).toEqual({ page: 2 });
+  expect(req.params).toEqual({ id: '1' });
+  expect(next).toHaveBeenCalledTimes(2);
+});
+it('rechaza arrays de query y claves desconocidas sin copiar sus valores', async () => {
+  const req = { query: { q: ['marca', 'marca'] } } as unknown as Request;
+  const response = res();
+  await validateQuery(z.object({ q: z.string() }).strict())(req, response as unknown as Response, jest.fn());
+  expect(response.status).toHaveBeenCalledWith(400);
+  expect(JSON.stringify(response.json.mock.calls)).not.toContain('marca');
+});
+```
+
+- [ ] **Step 2: Rojo.**
+
+```bash
+(cd backend && npm test -- --runInBand src/__tests__/parsedValidation.test.ts)
+```
+
+Esperado: código 1 por falta de `queryInput`. El primer caso también documenta el defecto actual: se descarta el `trim` y el default.
+
+- [ ] **Step 3: Migración y código.**
+
+```bash
+(cd backend && npm install --save-exact zod@4.1.13 --no-audit --no-fund)
+(cd backend && npm ls zod --depth=0)
+```
+
+Esperado: código 0 y `zod@4.1.13`; el diff del lockfile corresponde a zod y no a una actualización masiva. Si no se puede resolver el pin, detener esta tarea y comunicarlo; no cambiar de versión sin revisar sus tipos y pruebas.
+
+Sustituir `validate.ts` completo:
+
+```ts
+import { Request, Response, NextFunction } from 'express';
+import { z } from 'zod';
+const queries = new WeakMap<Request, unknown>();
+type Source = 'body' | 'params' | 'query';
+const labels = { body: 'Validación fallida', params: 'Parámetros inválidos', query: 'Query inválida' };
+function middleware<S extends z.ZodType>(schema: S, source: Source) {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = await schema.parseAsync(req[source]);
+      if (source === 'body') req.body = parsed;
+      else if (source === 'params') req.params = parsed as Request['params'];
+      else queries.set(req, parsed);
+      next();
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        const errors = error.issues.map(issue => ({ field: issue.path.join('.'), message: issue.message }));
+        res.status(400).json({ error: labels[source], details: errors.map(item => `${item.field}: ${item.message}`).join('\n'), errors });
+      } else res.status(500).json({ error: 'Error al validar datos' });
+    }
+  };
+}
+export const validate = <S extends z.ZodType>(schema: S) => middleware(schema, 'body');
+export const validateParams = <S extends z.ZodType>(schema: S) => middleware(schema, 'params');
+export const validateQuery = <S extends z.ZodType>(schema: S) => middleware(schema, 'query');
+export function queryInput<S extends z.ZodType>(req: Request, schema: S): z.output<S> {
+  if (queries.has(req)) return queries.get(req) as z.output<S>;
+  // Las llamadas directas de tests también validan; HTTP ya pasó por el middleware.
+  return schema.parse(req.query);
+}
+export type BodyRequest<S extends z.ZodType> = Request<Request['params'], unknown, z.output<S>>;
+```
+
+Aplicar estas sustituciones exactas mediante el comando:
+
+```bash
+node <<'NODE'
+const fs = require('fs');
+for (const file of ['backend/src/config/env.ts', 'backend/src/__tests__/validation.test.ts']) {
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replaceAll('result.error.errors', 'result.error.issues'));
+}
+const test = 'backend/src/__tests__/middleware.validate.test.ts';
+fs.writeFileSync(test, fs.readFileSync(test, 'utf8').replaceAll('z.AnyZodObject', 'z.ZodType'));
+const file = 'backend/src/validation/schemas/group.schema.ts';
+let code = fs.readFileSync(file, 'utf8');
+code = code.replaceAll("errorMap: () => ({ message: 'Rol inválido. Debe ser: owner, admin o member' })", "error: 'Rol inválido. Debe ser: owner, admin o member'");
+code = code.replaceAll("errorMap: () => ({ message: 'Rol debe ser admin o member (owner solo puede haber uno)' })", "error: 'Rol debe ser admin o member (owner solo puede haber uno)'");
+code = code.replaceAll("errorMap: () => ({ message: 'Rol debe ser admin o member (no puedes cambiar owner)' })", "error: 'Rol debe ser admin o member (no puedes cambiar owner)'");
+fs.writeFileSync(file, code);
+NODE
+```
+
+Esperado: código 0. No sustituir `ValidationError.errors` ni el resultado de `validatePasswordStrength`: no son APIs de zod.
+
+- [ ] **Step 4: Verde.**
+
+```bash
+frontend/node_modules/.bin/prettier --write backend/package.json backend/src/middleware/validate.ts backend/src/config/env.ts backend/src/validation/schemas/group.schema.ts backend/src/__tests__/middleware.validate.test.ts backend/src/__tests__/validation.test.ts backend/src/__tests__/parsedValidation.test.ts
+(cd backend && npm test -- --runInBand src/__tests__/parsedValidation.test.ts src/__tests__/middleware.validate.test.ts src/__tests__/validation.test.ts src/__tests__/config.env.test.ts src/__tests__/auth.routes.test.ts src/__tests__/reminder.routes.test.ts)
+(cd backend && npm run typecheck)
+```
+
+Esperado: tests con código 0, tres nuevos; el typecheck no introduce errores respecto a la línea base. El código de salida por sí solo no acredita esto: el gate común compara la lista normalizada de diagnósticos. No relajar `strict`.
+
+- [ ] **Step 5: Commit.**
+
+```bash
+git add backend/package.json backend/package-lock.json backend/src/middleware/validate.ts backend/src/config/env.ts backend/src/validation/schemas/group.schema.ts backend/src/__tests__/middleware.validate.test.ts backend/src/__tests__/validation.test.ts backend/src/__tests__/parsedValidation.test.ts
+git commit -m "refactor(validación): migra a zod 4 y conserva valores parseados"
+```
+
+Esperado: un commit con esos ocho archivos.
+
+### Task 4.2: Esquemas cerrados de escrituras, parámetros y query
+
+**Files:** crear `backend/src/validation/schemas/operations.schema.ts`, `backend/src/__tests__/operations.schema.test.ts`; modificar `backend/src/validation/schemas/group.schema.ts`, `backend/src/validation/schemas/reminder.schema.ts`, `backend/src/validation/schemas/user.schema.ts`, `backend/src/validation/schemas/note.schema.ts`.
+
+**Interfaces:**
+
+- Consumes: esquema actual, UUID de usuarios/notas/grupos colaborativos, id entero de agrupación personal, campos reales enviados por el frontend.
+- Produces: esquemas estrictos y tipos inferidos para todas las escrituras hoy sin contrato; cuerpo de compartición limitado, parámetros repetidos rechazados, sin coerción de strings a booleanos ni contraseñas recortadas. Las rutas de imágenes heredadas son solo un contrato transitorio de entrada.
+
+- [ ] **Step 1: Crear `operations.schema.test.ts`.**
+
+```ts
+import * as s from '../validation/schemas/operations.schema';
+import { loginSchema } from '../validation/schemas/user.schema';
+import { createGroupSchema } from '../validation/schemas/group.schema';
+const id = '550e8400-e29b-41d4-a716-446655440000';
+it.each([
+  [s.sharedEditBody, { images: [] }],
+  [s.sharedEditBody, { title: 'x', user_id: id }],
+  [s.shareBody, { noteId: id, username: 'ana', canEdit: 'false' }],
+  [s.settingsBody, { notifications_enabled: 'false' }],
+  [s.personalCreateBody, { name: 'x', noteIds: [id, id] }],
+  [s.personalIdParams, { id }],
+  [s.imageParams, { noteId: id, imageIndex: '-1' }],
+  [s.notesQuery, { page: ['1', '2'] }],
+  [s.searchUsersQuery, { query: ['ana', 'bea'] }],
+] as const)('rechaza entrada fuera de contrato %#', (schema, input) => {
+  expect(schema.safeParse(input).success).toBe(false);
+});
+it('aplica defaults, trim y falsos explícitos', () => {
+  expect(s.shareBody.parse({ noteId: id, username: 'ana' })).toMatchObject({ canEdit: false, includeImages: true });
+  expect(s.personalCreateBody.parse({ name: ' Grupo ' })).toMatchObject({ name: 'Grupo', noteIds: [] });
+  expect(s.settingsBody.parse({ notifications_enabled: false })).toEqual({ notifications_enabled: false });
+  expect(s.notesQuery.parse({})).toEqual({ page: 1, limit: 50, paginate: true });
+});
+it('rechaza grupo vacío después del trim y conserva contraseña antigua', () => {
+  expect(createGroupSchema.safeParse({ name: '   ' }).success).toBe(false);
+  expect(loginSchema.parse({ email: 'a@example.test', password: ' abc ' }).password).toBe(' abc ');
+});
+```
+
+- [ ] **Step 2: Rojo.**
+
+```bash
+(cd backend && npm test -- --runInBand src/__tests__/operations.schema.test.ts)
+```
+
+Esperado: código 1, falta el módulo y el esquema de grupo actual acepta espacios después del `min`.
+
+- [ ] **Step 3: Crear `operations.schema.ts`.**
+
+```ts
+import { z } from 'zod';
+import { getBaseServerUrl, getAppUrl2 } from '../../utils/urlHelpers';
+const uuid = z.string().uuid();
+const positiveId = z.string().regex(/^[1-9]\d*$/).refine(value => Number.isSafeInteger(Number(value)));
+const personalId = z.union([z.number().int().positive().max(Number.MAX_SAFE_INTEGER), positiveId.transform(Number)]);
+const title = z.string().min(1).max(200);
+const content = z.string().max(50000);
+const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const username = z.string().min(3).max(50).regex(/^[a-zA-Z0-9_-]+$/);
+const noteIds = z.array(uuid).max(1000).refine(ids => new Set(ids).size === ids.length, 'Ids duplicados');
+const image = z.string().max(500).transform((value, ctx) => {
+  try {
+    if (/[\\%"'<>\s]/.test(value) || value.includes('..') || value.startsWith('//')) throw new Error();
+    const base = new URL(getBaseServerUrl());
+    const url = new URL(value, base);
+    const origins = new Set([base.origin, new URL(getAppUrl2()).origin]);
+    if (!origins.has(url.origin) || url.username || url.password || url.search || url.hash ||
+        !/^\/(?:note-images|uploads\/note-images|uploads\/group-note-images)\/[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(url.pathname)) throw new Error();
+    return url.pathname;
+  } catch {
+    ctx.addIssue({ code: 'custom', message: 'Imagen no permitida' });
+    return z.NEVER;
+  }
+});
+const images = z.array(image).max(10);
+const nonempty = (data: object) => Object.keys(data).length > 0;
+export const emptyBody = z.object({}).strict();
+export const idParams = z.object({ id: uuid }).strict();
+export const personalIdParams = z.object({ id: positiveId }).strict();
+export const memberParams = z.object({ id: uuid, userId: uuid }).strict();
+export const groupNoteParams = z.object({ id: uuid, noteId: uuid }).strict();
+export const imageParams = z.object({ noteId: uuid, imageIndex: z.string().regex(/^[0-9]$/) }).strict();
+export const personalNoteParams = z.object({ groupId: positiveId, noteId: uuid }).strict();
+export const attachmentParams = z.object({ attachmentId: uuid }).strict();
+export const sharedEditBody = z.object({ title: title.optional(), content: content.optional() }).strict().refine(nonempty, 'No hay campos para actualizar');
+export const shareBody = z.object({ noteId: uuid, username, canEdit: z.boolean().default(false), includeImages: z.boolean().default(true) }).strict();
+export const sharePermissionsBody = z.object({ username, canEdit: z.boolean().optional(), includeImages: z.boolean().optional() }).strict()
+  .refine(data => data.canEdit !== undefined || data.includeImages !== undefined, 'Faltan permisos');
+export const groupNoteCreateBody = z.object({ title, content: content.optional(), images: images.default([]) }).strict();
+export const groupNoteUpdateBody = z.object({ title: title.optional(), content: content.optional(), color: color.optional(), images: images.optional() }).strict().refine(nonempty, 'No hay campos para actualizar');
+export const personalCreateBody = z.object({ name: z.string().trim().min(1).max(100), color: color.default('#ffc600'), noteIds: noteIds.default([]) }).strict();
+export const personalUpdateBody = z.object({ name: z.string().trim().min(1).max(100), color }).strict();
+export const personalAddBody = z.object({ groupId: personalId, noteId: uuid }).strict();
+export const personalReorderBody = z.object({ groupIds: z.array(personalId).min(1).max(1000).refine(ids => new Set(ids).size === ids.length, 'Ids duplicados') }).strict();
+export const settingsBody = z.object({ theme: z.enum(['light', 'dark']).optional(), notifications_enabled: z.boolean().optional(), language: z.enum(['es', 'en']).optional() }).strict().refine(nonempty, 'No hay ajustes');
+export const deleteAccountBody = z.object({ password: z.string().min(1) }).strict();
+export const sortBody = z.object({ sortType: z.enum(['date', 'title', 'pinned']), sortDirection: z.enum(['asc', 'desc']) }).strict();
+export const contactBody = z.object({ name: z.string().trim().min(1).max(100), email: z.string().email().max(200), message: z.string().min(1).max(2000) }).strict();
+const queryInteger = (fallback: string, maximum: number) => z.string().regex(/^[1-9]\d*$/).default(fallback).transform(Number).pipe(z.number().int().positive().max(maximum));
+export const notesQuery = z.object({ page: queryInteger('1', 1000000), limit: queryInteger('50', 100), paginate: z.enum(['true', 'false']).default('true').transform(value => value === 'true') }).strict();
+export const searchUsersQuery = z.object({ query: z.string().trim().min(2).max(50) }).strict();
+export const searchGroupUsersQuery = z.object({ q: z.string().trim().min(2).max(50) }).strict();
+const dateString = z.string().refine(value => Number.isFinite(Date.parse(value)), 'Fecha inválida');
+export const reminderRangeQuery = z.object({ startDate: dateString, endDate: dateString }).strict().refine(value => Date.parse(value.endDate) > Date.parse(value.startDate), 'Rango inválido');
+export const reminderSearchQuery = z.object({ query: z.string().trim().min(1).max(200), startDate: dateString.optional(), endDate: dateString.optional() }).strict();
+export type SharedEditInput = z.output<typeof sharedEditBody>;
+export type GroupNoteInput = z.output<typeof groupNoteCreateBody>;
+export type PersonalCreateInput = z.output<typeof personalCreateBody>;
+```
+
+`attachmentParams` define el UUID opaco que consumirán los incrementos 10 y 11; no se añade una ruta de medios ni se acepta ese campo en las rutas antiguas. Los nombres se sustituyen por `recipientUserId` solo al integrar identidad en el 5. Un esquema de destinatario correcto no concede permisos.
+
+Mover `.trim()` antes de `.min()` en `groupNameSchema` y en el título de recordatorio, sin aplicar trim a texto de nota ni contraseñas. Cerrar los tres objetos que aún carecen de strict: `requestResetSchema`, `updateReminderStatusSchema`, `moveNoteToGroupSchema`. Sustituir `shareNoteSchema` obsoleto (email) por un reexport del contrato vigente:
+
+```ts
+export { shareBody as shareNoteSchema } from './operations.schema';
+```
+
+Para conservar su tipo, sustituir `ShareNoteInput` por:
+
+```ts
+export type ShareNoteInput = z.output<typeof import('./operations.schema').shareBody>;
+```
+
+No activar simultáneamente el esquema viejo por email y el nuevo por nombre. `inviteByEmailSchema` permanece hasta el incremento 14, donde se retira la ruta completa según la decisión aprobada.
+
+- [ ] **Step 4: Verde.**
+
+```bash
+frontend/node_modules/.bin/prettier --write backend/src/validation/schemas/operations.schema.ts backend/src/__tests__/operations.schema.test.ts backend/src/validation/schemas/group.schema.ts backend/src/validation/schemas/reminder.schema.ts backend/src/validation/schemas/user.schema.ts backend/src/validation/schemas/note.schema.ts
+(cd backend && npm test -- --runInBand src/__tests__/operations.schema.test.ts src/__tests__/validation.test.ts src/__tests__/literalNotes.test.ts)
+```
+
+Esperado: código 0, once casos nuevos; se conserva aceptación de login antiguo y rechazo de nuevas contraseñas débiles.
+
+- [ ] **Step 5: Commit.**
+
+```bash
+git add backend/src/validation/schemas/operations.schema.ts backend/src/__tests__/operations.schema.test.ts backend/src/validation/schemas/group.schema.ts backend/src/validation/schemas/reminder.schema.ts backend/src/validation/schemas/user.schema.ts backend/src/validation/schemas/note.schema.ts
+git commit -m "feat(validación): define contratos estrictos para las operaciones"
+```
+
+Esperado: un commit con seis archivos.
+
+### Task 4.3: Conectar contratos a rutas y consumidores
+
+**Files:** modificar también `backend/src/middleware/validate.ts`; modificar `backend/src/routes/noteRoutes.ts`, `noteGroupRoutes.ts`, `userGroupsRoutes.ts`, `accountRoutes.ts`, `reminderRoutes.ts`, `contact.ts`; modificar `backend/src/controllers/note/NoteCrudController.ts`, `note/NoteSharingController.ts`, `note/NoteGroupController.ts`, `usergroup/GroupNoteController.ts`, `usergroup/GroupMemberController.ts`, `usergroup/UserGroupCrudController.ts`, `accountController.ts`, `reminderController.ts`, `auth.controller.ts`, `passwordController.ts`; modificar `backend/src/__tests__/reminder.routes.test.ts`, `frontend/src/services/accountService.ts`, `frontend/src/services/api.ts`; crear `backend/src/__tests__/writeContracts.routes.test.ts`. Los nombres de rutas y controladores abreviados en esta lista son relativos a sus respectivos directorios.
+
+**Interfaces:**
+
+- Consumes: esquemas de 4.2, validadores de 4.1 y autenticación actual.
+- Produces: rechazo antes del controlador de ids, campos protegidos, tipos y query repetida; controladores con tipos de body inferidos y consumidores de query parseada. Los defaults falsos sobreviven hasta SQL.
+
+- [ ] **Step 1: Crear `writeContracts.routes.test.ts`.** Se montan routers reales; se simulan autenticación y pool, sin anunciar esto como integración PostgreSQL.
+
+```ts
+import express from 'express';
+import request from 'supertest';
+import { pool } from '../database';
+import notes from '../routes/noteRoutes';
+import groups from '../routes/noteGroupRoutes';
+import account from '../routes/accountRoutes';
+import userGroups from '../routes/userGroupsRoutes';
+import { errorHandler } from '../middleware/errorHandler';
+jest.mock('../database', () => ({ pool: { query: jest.fn(), connect: jest.fn() } }));
+jest.mock('../middleware/auth', () => ({ authenticateToken: (req: express.Request, _res: express.Response, next: express.NextFunction) => {
+  req.user = { id: '550e8400-e29b-41d4-a716-446655440000', email: 'a@example.test' }; next();
+} }));
+jest.mock('../middleware/upload', () => ({
+  upload: { single: () => (_req: express.Request, _res: express.Response, next: express.NextFunction) => next() },
+  profileImageUpload: { single: () => (_req: express.Request, _res: express.Response, next: express.NextFunction) => next() },
+  handleMulterError: (_req: express.Request, _res: express.Response, next: express.NextFunction) => next(),
+  deleteImage: jest.fn(),
+}));
+const id = '550e8400-e29b-41d4-a716-446655440000';
+const app = express();
+app.use(express.json());
+app.use('/notes', notes);
+app.use('/groups', groups);
+app.use('/account', account);
+app.use('/user-groups', userGroups);
+app.use(errorHandler);
+beforeEach(() => {
+  (pool.query as jest.Mock).mockReset().mockResolvedValue({ rows: [{ role: 'member' }] });
+  (pool.connect as jest.Mock).mockReset();
+});
+it.each([
+  ['put', `/notes/shared-notes/${id}`, { title: 'x', images: [] }],
+  ['post', '/notes/share', { noteId: id, username: 'ana', canEdit: 'false' }],
+  ['put', '/account/settings', { notifications_enabled: 'false' }],
+  ['post', '/groups/add-note', { groupId: id, noteId: id }],
+  ['put', '/groups/reorder', { groupIds: ['1', '1'] }],
+  ['put', `/user-groups/${id}/notes/${id}`, { user_id: id }],
+  ['put', `/user-groups/${id}/members/${id}/role`, { role: 'owner' }],
+] as const)('rechaza %s %s antes de una escritura', async (method, path, body) => {
+  const result = await request(app)[method](path).send(body);
+  expect(result.status).toBe(400);
+  expect((pool.query as jest.Mock).mock.calls.some(([sql]) => /INSERT|UPDATE|DELETE/.test(sql))).toBe(false);
+  expect(pool.connect).not.toHaveBeenCalled();
+});
+it('rechaza parámetros y query repetida antes de SQL', async () => {
+  expect((await request(app).put('/notes/id-invalido').send({ title: 'x' })).status).toBe(400);
+  expect((await request(app).get('/notes?page=1&page=2')).status).toBe(400);
+  expect(pool.query).not.toHaveBeenCalled();
+});
+it('false llega a la inserción de ajustes', async () => {
+  (pool.query as jest.Mock).mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ notifications_enabled: false }] });
+  const result = await request(app).put('/account/settings').send({ notifications_enabled: false });
+  expect(result.status).toBe(200);
+  expect((pool.query as jest.Mock).mock.calls[1][1]).toEqual([id, 'dark', false, 'es']);
+});
+```
+
+- [ ] **Step 2: Rojo.**
+
+```bash
+(cd backend && npm test -- --runInBand src/__tests__/writeContracts.routes.test.ts)
+```
+
+Esperado: código 1; rutas sin esquema llegan al pool, y `false` se convierte en `true` al crear ajustes.
+
+- [ ] **Step 3: Insertar validación mediante el siguiente comando.** Mantiene el orden de rutas, rate limiters existentes y autenticación. Los nuevos validadores de parámetros se ejecutan antes de Multer; el body vacío de multipart se valida después de él. Ningún código recibe `req.query` reasignado.
+
+```bash
+node <<'NODE'
+const fs = require('fs');
+const ts = require('./backend/node_modules/typescript');
+// Cada entrada contiene params, body y query; null significa conservar el contrato existente.
+const contracts = {
+  noteRoutes: {
+    'get /': [null, null, 'notesQuery'],
+    'put /:id': ['idParams'], 'delete /:id': ['idParams', 'emptyBody'],
+    'patch /:id/pin': ['idParams', 'emptyBody'], 'patch /:id/mark': ['idParams', 'emptyBody'],
+    'post /unmark-all': [null, 'emptyBody'], 'post /share': [null, 'shareBody'],
+    'put /:id/share-permissions': ['idParams', 'sharePermissionsBody'],
+    'put /shared-notes/:id': ['idParams', 'sharedEditBody'],
+    'post /trash/:id/restore': ['idParams', 'emptyBody'],
+    'delete /trash/empty': [null, 'emptyBody'],
+    'get /users': [null, null, 'searchUsersQuery'],
+    'post /sort-preferences': [null, 'sortBody'],
+    'post /upload-image': [null, 'emptyBody'],
+  },
+  noteGroupRoutes: {
+    'put /reorder': [null, 'personalReorderBody'], 'post /add-note': [null, 'personalAddBody'],
+    'post /': [null, 'personalCreateBody'], 'put /:id': ['personalIdParams', 'personalUpdateBody'],
+    'delete /:id': ['personalIdParams', 'emptyBody'],
+    'delete /notes/:noteId/images/:imageIndex': ['imageParams', 'emptyBody'],
+    'delete /:groupId/notes/:noteId': ['personalNoteParams', 'emptyBody'],
+  },
+  userGroupsRoutes: {
+    'get /:id': ['idParams'], 'put /:id': ['idParams'], 'delete /:id': ['idParams', 'emptyBody'],
+    'put /:id/rename': ['idParams'], 'put /:id/description': ['idParams'],
+    'get /:id/members': ['idParams'], 'post /:id/members': ['idParams'],
+    'delete /:id/members/:userId': ['memberParams', 'emptyBody'],
+    'put /:id/members/:userId/role': ['memberParams'],
+    'get /:id/notes': ['idParams'], 'post /:id/notes': ['idParams', 'groupNoteCreateBody'],
+    'get /:id/notes/:noteId': ['groupNoteParams'],
+    'put /:id/notes/:noteId': ['groupNoteParams', 'groupNoteUpdateBody'],
+    'delete /:id/notes/:noteId': ['groupNoteParams', 'emptyBody'],
+    'patch /:id/notes/:noteId/pin': ['groupNoteParams', 'emptyBody'],
+    'post /:id/notes/upload-image': ['idParams', 'emptyBody'],
+    'post /:id/invite': ['idParams'], 'post /:id/leave': ['idParams', 'emptyBody'],
+    'post /:id/transfer-ownership': ['idParams'],
+    'get /:id/search-users': ['idParams', null, 'searchGroupUsersQuery'],
+  },
+  accountRoutes: { 'delete /delete': [null, 'deleteAccountBody'], 'put /settings': [null, 'settingsBody'], 'post /upload-profile-image': [null, 'emptyBody'] },
+  reminderRoutes: {
+    'get /': [null, null, 'reminderRangeQuery'],
+    'get /search': [null, null, 'reminderSearchQuery'],
+    'put /:id': ['idParams'], 'patch /:id/status': ['idParams'], 'delete /:id': ['idParams', 'emptyBody'],
+  },
+  contact: { 'post /': [null, 'contactBody'] },
+};
+for (const [name, table] of Object.entries(contracts)) {
+  const file = `backend/src/routes/${name}.ts`;
+  const source = fs.readFileSync(file, 'utf8');
+  const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+  const edits = [];
+  const seen = new Set();
+  function visit(node) {
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) &&
+        node.expression.expression.getText(tree) === 'router' && node.arguments[0] && ts.isStringLiteral(node.arguments[0])) {
+      const key = `${node.expression.name.text} ${node.arguments[0].text}`;
+      if (table[key]) {
+        const [params, body, query] = table[key];
+        const args = node.arguments.map(arg => arg.getText(tree));
+        const before = [];
+        if (params) before.push(`checkParams(op.${params})`);
+        if (query) before.push(`checkQuery(op.${query})`);
+        const rest = args.slice(1);
+        if (body) {
+          const upload = rest.findIndex(arg => arg.includes('.single('));
+          if (upload >= 0) {
+            let at = upload + 1;
+            if (rest[at] === 'handleMulterError') at++;
+            rest.splice(at, 0, `checkBody(op.${body})`);
+          } else {
+            const at = rest.findIndex(arg => !/Limiter$/.test(arg));
+            rest.splice(at < 0 ? rest.length : at, 0, `checkBody(op.${body})`);
+          }
+        }
+        edits.push([node.getStart(tree), node.end, `${node.expression.getText(tree)}(${[args[0], ...before, ...rest].join(', ')})`]);
+        seen.add(key);
+        return;
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(tree);
+  for (const key of Object.keys(table)) if (!seen.has(key)) throw new Error(`Ruta ausente: ${name} ${key}`);
+  let code = source;
+  for (const [start, end, value] of edits.sort((a, b) => b[0] - a[0])) code = code.slice(0, start) + value + code.slice(end);
+  code = "import * as op from '../validation/schemas/operations.schema';\nimport { validate as checkBody, validateParams as checkParams, validateQuery as checkQuery } from '../middleware/validate';\n" + code;
+  // Eliminar imports individuales no usados para no introducir avisos nuevos.
+  for (const symbol of ['checkBody', 'checkParams', 'checkQuery']) {
+    if ((code.match(new RegExp(`\\b${symbol}\\b`, 'g')) || []).length === 1) {
+      code = code.replace(new RegExp(`(?:validate(?:Params|Query)? as ${symbol},? ?|,? ?validate(?:Params|Query)? as ${symbol})`), '');
+    }
+  }
+  fs.writeFileSync(file, code);
+}
+NODE
+```
+
+Esperado: código 0; si una ruta cambió al integrar A, el comando falla con su nombre y se revisa el contrato sobre esa nueva base. No se ignoran rutas no encontradas. En `userGroupsRoutes`, el middleware de pertenencia de 1.2 usa `id` antes de los validadores de cada ruta; añadir validación del id en ese montaje, sustituyéndolo por:
+
+```ts
+router.use('/:id/notes', checkParams(op.idParams), requireGroupMember);
+```
+
+Para el resto de rutas, Express ya ha extraído los parámetros al llamar a `checkParams`. `preventOwnerExit` queda después de la validación de parámetros y antes del controlador.
+
+Actualizar los consumidores de query. Importar `queryInput` y el esquema correspondiente en cada controlador. Sustituir en `NoteCrudController.getNotes` el bloque desde `const page` hasta `const paginate` por:
+
+```ts
+const { page, limit, paginate } = queryInput(req, notesQuery);
+const offset = (page - 1) * limit;
+```
+
+En `NoteSharingController.searchUsers`, sustituir la obtención de query por:
+
+```ts
+const { query } = queryInput(req, searchUsersQuery);
+```
+
+En `GroupMemberController.searchUsers`:
+
+```ts
+const { q: query } = queryInput(req, searchGroupUsersQuery);
+```
+
+En `reminderController.getReminders`, sustituir las dos construcciones de fecha:
+
+```ts
+const range = queryInput(req, reminderRangeQuery);
+const startDate = new Date(range.startDate);
+const endDate = new Date(range.endDate);
+```
+
+En `reminderController.searchReminders`:
+
+```ts
+const { query, startDate, endDate } = queryInput(req, reminderSearchQuery);
+```
+
+Conservar los checks de autorización. Para que las llamadas directas de tests inválidos mantengan un 400, en `queryInput` importar `BadRequestError` y sustituir su último `return schema.parse(req.query)` por:
+
+```ts
+const parsed = schema.safeParse(req.query);
+if (!parsed.success) throw new BadRequestError('Parámetros de consulta inválidos');
+return parsed.data;
+```
+
+En `accountController.updateUserSettings`, sustituir los defaults de la inserción por:
+
+```ts
+[userId, theme ?? 'dark', notifications_enabled ?? true, language ?? 'es']
+```
+
+En `accountService.updateUserSettings` y `userService.updateUserSettings` de `api.ts`, sustituir la llamada PUT por:
+
+```ts
+const response = await api.put('/account/settings', {
+  theme: settings.theme,
+  notifications_enabled: settings.notifications_enabled,
+  language: settings.language,
+});
+```
+
+Los ajustes de presentación que solo guarda el frontend permanecen en su contexto/localStorage; no se envían como campos desconocidos que el backend ya ignoraba. No se añaden columnas de ajustes ni se repara su duplicación, que corresponde a C.
+
+Tipar los parámetros `req` de las escrituras mediante este comando. Solo cambia anotaciones de TypeScript; el valor se parsea realmente en el middleware anterior. El mapa identifica método, módulo de esquema y exportación, y falla si falta un método.
+
+```bash
+node <<'NODE'
+const fs = require('fs');
+const ts = require('./backend/node_modules/typescript');
+const map = {
+  'note/NoteCrudController': { createNote: ['note', 'createNoteSchema'], updateNote: ['note', 'updateNoteSchema'], saveUserSortPreferences: ['operations', 'sortBody'] },
+  'note/NoteSharingController': { shareNote: ['operations', 'shareBody'], updateSharedNote: ['operations', 'sharedEditBody'], updateSharedNotePermissions: ['operations', 'sharePermissionsBody'] },
+  'note/NoteGroupController': { createGroup: ['operations', 'personalCreateBody'], updateGroup: ['operations', 'personalUpdateBody'], addNoteToGroup: ['operations', 'personalAddBody'], reorderGroups: ['operations', 'personalReorderBody'] },
+  'usergroup/GroupNoteController': { createGroupNote: ['operations', 'groupNoteCreateBody'], updateGroupNote: ['operations', 'groupNoteUpdateBody'] },
+  'usergroup/GroupMemberController': { addGroupMember: ['group', 'addGroupMemberSchema'], updateMemberRole: ['group', 'updateMemberRoleSchema'], inviteUserByEmail: ['group', 'inviteByEmailSchema'], transferOwnership: ['group', 'transferOwnershipSchema'] },
+  'usergroup/UserGroupCrudController': { createUserGroup: ['group', 'createGroupSchema'], updateUserGroup: ['group', 'updateGroupSchema'], renameUserGroup: ['group', 'renameGroupSchema'], updateGroupDescription: ['group', 'updateGroupDescriptionSchema'] },
+  accountController: { updateUser: ['user', 'updateUserSchema'], updateUserSettings: ['operations', 'settingsBody'], deleteAccount: ['operations', 'deleteAccountBody'] },
+  reminderController: { createReminder: ['reminder', 'createReminderSchema'], updateReminder: ['reminder', 'updateReminderSchema'], updateReminderStatus: ['reminder', 'updateReminderStatusSchema'] },
+  'auth.controller': { register: ['user', 'registerSchema'], login: ['user', 'loginSchema'] },
+  passwordController: { requestReset: ['user', 'requestResetSchema'], validateToken: ['user', 'validateResetTokenSchema'], resetPassword: ['user', 'resetPasswordSchema'] },
+};
+for (const [name, methods] of Object.entries(map)) {
+  const file = `backend/src/controllers/${name}.ts`;
+  const source = fs.readFileSync(file, 'utf8');
+  const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+  const edits = [], used = new Set(), found = new Set();
+  function visit(node) {
+    let symbol, fn;
+    if (ts.isMethodDeclaration(node) || ts.isFunctionDeclaration(node)) { symbol = node.name?.getText(tree); fn = node; }
+    else if ((ts.isPropertyAssignment(node) || ts.isVariableDeclaration(node)) && node.initializer && (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer))) { symbol = node.name.getText(tree); fn = node.initializer; }
+    if (fn && methods[symbol]) {
+      const [module, schema] = methods[symbol];
+      const req = fn.parameters.find(parameter => parameter.name.getText(tree) === 'req');
+      if (!req?.type) throw new Error(`Falta tipo req: ${name}.${symbol}`);
+      edits.push([req.type.getStart(tree), req.type.end, `BodyRequest<typeof schema_${module}.${schema}>`]);
+      used.add(module); found.add(symbol);
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(tree);
+  for (const symbol of Object.keys(methods)) if (!found.has(symbol)) throw new Error(`Método ausente: ${name}.${symbol}`);
+  let code = source;
+  for (const [start, end, value] of edits.sort((a, b) => b[0] - a[0])) code = code.slice(0, start) + value + code.slice(end);
+  const prefix = name.includes('/') ? '../..' : '..';
+  code = `import { BodyRequest } from '${prefix}/middleware/validate';\n` + [...used].map(module => `import * as schema_${module} from '${prefix}/validation/schemas/${module}.schema';\n`).join('') + code;
+  fs.writeFileSync(file, code);
+}
+NODE
+```
+
+Esperado: código 0. En `reminderController`, el tipo de `dateTime` permite `Date` por compatibilidad de las unitarias actuales; sustituir las construcciones de fecha de las dos escrituras por estas expresiones, respectivamente:
+
+```ts
+dateTime: new Date(typeof req.body.dateTime === 'string' ? req.body.dateTime : req.body.dateTime.getTime()),
+```
+
+```ts
+dateTime: req.body.dateTime ? new Date(typeof req.body.dateTime === 'string' ? req.body.dateTime : req.body.dateTime.getTime()) : undefined,
+```
+
+En `reminder.routes.test.ts`, cambiar el id sintético `r-1` por `550e8400-e29b-41d4-a716-446655440000` en todo ese archivo: ahora pasa por la validación UUID del router. Mantener sin cambios los cuerpos, booleanos, fechas pasadas y aserciones del hotfix.
+
+- [ ] **Step 4: Verde, superficie completa.**
+
+```bash
+frontend/node_modules/.bin/prettier --write backend/src/routes backend/src/controllers backend/src/middleware/validate.ts backend/src/__tests__/writeContracts.routes.test.ts backend/src/__tests__/reminder.routes.test.ts frontend/src/services/accountService.ts frontend/src/services/api.ts
+(cd backend && npm test -- --runInBand src/__tests__/writeContracts.routes.test.ts src/__tests__/reminder.routes.test.ts src/__tests__/middleware.validate.test.ts src/__tests__/validation.test.ts src/__tests__/groupMember.controller.test.ts src/__tests__/account.controller.test.ts src/__tests__/notes.controller.test.ts src/__tests__/noteSharing.controller.test.ts src/__tests__/reminder.controller.test.ts)
+(cd frontend && CI=true npm test -- --watchAll=false --runInBand src/services/__tests__/api.test.ts src/pages/__tests__/settingsAccountSync.test.tsx src/pages/__tests__/settings.test.tsx src/contexts/__tests__/SettingsContext.test.tsx)
+rg -n 'req\.query' backend/src/controllers
+```
+
+Esperado: código 0 en pruebas; nueve pruebas nuevas de rutas pasan. La última búsqueda queda vacía (código 1): los cinco consumidores usan `queryInput`. Ejecutar también el gate común para comparar typecheck y build; los nuevos tipos no justifican errores adicionales. No cambiar fixtures de autorización por hacer pasar un resultado prohibido.
+
+- [ ] **Step 5: Commit y aceptación del incremento.**
+
+```bash
+git add backend/src/routes/noteRoutes.ts backend/src/routes/noteGroupRoutes.ts backend/src/routes/userGroupsRoutes.ts backend/src/routes/accountRoutes.ts backend/src/routes/reminderRoutes.ts backend/src/routes/contact.ts backend/src/controllers/note/NoteCrudController.ts backend/src/controllers/note/NoteSharingController.ts backend/src/controllers/note/NoteGroupController.ts backend/src/controllers/usergroup/GroupNoteController.ts backend/src/controllers/usergroup/GroupMemberController.ts backend/src/controllers/usergroup/UserGroupCrudController.ts backend/src/controllers/accountController.ts backend/src/controllers/reminderController.ts backend/src/controllers/auth.controller.ts backend/src/controllers/passwordController.ts backend/src/middleware/validate.ts backend/src/__tests__/reminder.routes.test.ts backend/src/__tests__/writeContracts.routes.test.ts frontend/src/services/accountService.ts frontend/src/services/api.ts
+git commit -m "feat(validación): conecta contratos parseados a rutas y controladores"
+```
+
+Esperado: un commit solo con esos archivos. Gate sobre `git archive`, revisión de Claude y OK de Nix antes de integrar; no hacer push.
+
+## Incremento 5. Preflight, identidad normalizada y destinatarios por id
+
+**Goal:** Implementar `preflightB.ts` con la salida agregada cerrada de la spec 5, claves `username_key` y `email_key` únicas y coherentes, búsqueda exacta autenticada y selección confirmada con `recipientUserId`. No fusionar ni renombrar automáticamente cuentas. Retirar cualquier propuesta de código público.
+
+**Files:** `backend/src/scripts/preflightB.ts`, nueva migración B-M1 en `backend/migrations/`, esquemas de usuario y operaciones, controladores de auth, cuenta, compartición y miembros; `frontend/src/components/Notes/ShareNote.tsx`, `UserGroups/AddMemberModal.tsx`, servicios y pruebas de identidad. El número SQL se reserva con A cuando exista el runner.
+
+**Interfaz de A que espera:** A2: `backend/src/migrate.ts`, `schema_migrations`, configuración `DB_*`, PostgreSQL real en CI y `testDb`. A4: `e2e/` para selección, cancelación y respuestas tardías; límites configurables para búsqueda. `UPLOADS_DIR` se incorpora al inventario físico en el 10.
+
+**Pruebas que lo bloquean:** colisiones sintéticas, nombre histórico inválido, clave vacía, alta y edición concurrentes, rechazo de nombres/emails como destinatario de mutación, búsqueda exacta con `%`, `_` y query repetida sin patrones SQL, búsqueda sin email/perfil, borrado de selección al editar y descarte de respuestas tardías. Preflight de solo lectura con límites, salida fija y señuelos en stdout/stderr; base vacía y antigua convergen. La ejecución productiva del preflight requiere aprobación separada de Nix sobre el script concreto.
+
+## Incremento 6. Gestión de permisos y papelera privada
+
+**Goal:** Listar, conceder, editar y revocar permisos por id; salida del destinatario; papelera que elimina concesiones y restauración privada, con bloqueo común de nota.
+
+**Files:** nueva B-M3, `NoteSharingController.ts`, `NoteCrudController.ts`, `NoteGroupController.ts`, rutas y esquemas de notas; `ShareNote.tsx`, `SharedNoteCard.tsx`, `NoteImage.tsx`, `useSharedNotes.ts`, `NotesContext.tsx`, pantallas de papelera y sus pruebas. Quitar controles y servicios de añadir/borrar imágenes del destinatario; hacer opcional `onDelete` de `NoteImage` y no renderizar el botón cuando falte.
+
+**Interfaz de A que espera:** A2, runner y `testDb` para bloqueos y migración de concesiones en papelera. A4, `e2e/` para los recorridos de permisos. No cambia Caddy.
+
+**Pruebas que lo bloquean:** matriz propietario/lector/editor/ajeno/revocado en lista y respuestas de edición; ausencia de imágenes y metadatos cuando no se incluyen; ninguna mutación de imágenes por destinatario; revocación idempotente y salida propia; carreras edición/revocación/papelera; operaciones masivas y asociaciones personales ajenas; restauración que nunca reactiva permisos. Mantener proyección y regresiones del incremento 1.
+
+## Incremento 7. Coordinación de sesión dentro y entre pestañas
+
+**Goal:** Una renovación compartida por pestaña, exclusión mediante Web Locks y comunicación por BroadcastChannel, pendientes siempre resueltos, un único reintento y cierre de medios e impresión. Preparar al cliente antes de activar la rotación del servidor.
+
+**Files:** `frontend/src/services/api.ts`, `auth.ts`, `tokenStore.ts`, nuevo coordinador de sesión, `AuthContext.tsx`, `authEvents.ts`, `exportHelpers.ts`, pruebas de bootstrap, refresh, logout y guardado de cuenta.
+
+**Interfaz de A que espera:** A4, `e2e/` con varias pestañas, Caddy de prueba HTTPS y límites configurables. A2, `testDb` para ensayar el protocolo con el servidor del incremento 8. La unidad de coordinación puede desarrollarse antes, pero no se declara integrado el protocolo sin ambos extremos.
+
+**Pruebas que lo bloquean:** bootstrap y múltiples 401, dos pestañas con la misma cookie, fallo de red y respuesta perdida, entorno sin Web Locks/BroadcastChannel y cierre acotado. Conservar época de `tokenStore`; refresh tardío lanza `SessionClosedError`, sin token, usuario, reintento ni aviso de sesión expirada. Logout sale inmediatamente, sin esperar acceso, con tres segundos de máximo y limpieza incondicional; el login espera todos los logouts registrados durante la espera. Guardar cuenta actualiza identidad sin revivir una época cerrada. Conservar logout por cookie con CSRF y Bearer opcional hasta su adaptación del 8.
+
+## Incremento 8. Sesiones persistidas y rotación de refresh
+
+**Goal:** B-M2, acceso de diez minutos y sesión de siete días absolutos, digests de refresh, rotación transaccional, versión de autenticación y revocación consultadas en cada petición.
+
+**Files:** nueva migración de sesiones, servicios/repositorios de sesión, `auth.controller.ts`, `middleware/auth.ts`, `accountController.ts`, cookies, limpieza y pruebas HTTP de autenticación.
+
+**Interfaz de A que espera:** A2, runner, ledger y `testDb`; A4, Caddy HTTPS y `e2e/` para cookies. Configuración de secretos de A, sin copiar valores a fixtures.
+
+**Pruebas que lo bloquean:** algoritmo, issuer, audience y propósito; JWT antiguo rechazado; fallo PostgreSQL devuelve error temporal; refresh concurrente, rollback, vencimiento absoluto y reutilización. Dentro de cinco segundos, conflicto sin emitir token ni cambiar cookie; fuera, revocar familia. Logout con cookie vigente o digest consumido retenido, sin Bearer obligatorio, con `X-Requested-With` y origen permitido; Bearer opcional válido revoca además su sesión sin blacklist de JWT en claro. Serializar logout/rotación y login/cambio de contraseña con bloqueo usuario, sesión, token. Cookies Secure, HttpOnly, SameSite=Strict, host-only y rutas exactas sobre HTTPS.
+
+## Incremento 9. Reset atómico y revocación conjunta
+
+**Goal:** Tokens de reset aleatorios con digest y una hora, emisión que invalida hermanos, consumo condicional y cambio de contraseña con incremento de versión y revocación de sesiones en una sola transacción.
+
+**Files:** migración de reset si B-M2 no reservó ya sus tablas, `passwordController.ts`, servicio de recuperación, limpieza por lotes, `ResetPassword.tsx`, correo y pruebas de reset.
+
+**Interfaz de A que espera:** A2, `testDb` y runner; A4, Mailpit y `e2e/` con HTTPS. Mantener el transporte del incremento 2.
+
+**Pruebas que lo bloquean:** exactamente un éxito entre dos consumos concurrentes, emisión frente a consumo, rollback ante fallo, hermanos inválidos y sesiones antiguas denegadas, comprobación previa sin consumo, limpieza que conserva digests necesarios. Navegador distingue enlace inválido, 429 y fallo temporal; token ausente de URL de petición, referrer, logs y artefactos. No volver a habilitar el path de reset.
+
+## Incremento 10. Inventario, registro y relleno de adjuntos
+
+**Goal:** B-M6 con registro, asociaciones con FKs, estados y contabilidad; inventario físico y relleno reanudable, sin publicar objetos sin validar. Ampliar el preflight conservando su contrato agregado.
+
+**Files:** `preflightB.ts`, nuevo programa de relleno, migraciones de adjuntos y presupuestos, repositorios de asociaciones, fixtures de archivos sintéticos y pruebas de imagen/plataforma.
+
+**Interfaz de A que espera:** A2, `UPLOADS_DIR`, volumen persistente, runner, `schema_migrations`, `testDb` y PostgreSQL real; imagen de A con Node 24, Alpine y aarch64 para el ensayo de biblioteca. A4 se consume después para navegación de medios.
+
+**Pruebas que lo bloquean:** referencias locales inequívocas, ámbito, orden, referencias múltiples, cuarentena de ambiguos y huérfanos, symlinks y escapes rechazados, reanudación después de cada transición, idempotencia y recuentos de bytes. Instalación y recodificación de `sharp` candidata en aarch64 Alpine, orientación y transparencia. Capacidad para originales, canónicos, temporales y copia. El presupuesto global y margen los fija Nix a partir del preflight, sin inventarlos.
+
+## Incremento 11. Medios autorizados y retirada de estáticos
+
+**Goal:** Rutas con contexto y adjunto, cookie de medios de cinco minutos vinculada a sesión, frontend con descriptores relativos y renovación coordinada. Retirar todos los accesos estáticos; desplegar solo junto con la recodificación del 12.
+
+**Files:** nuevas rutas/controladores de medios, cookie y comprobación `/api/media/session`, `backend/src/index.ts`, `frontend/nginx.conf`, helpers y componentes de imágenes, impresión y perfiles, API de descriptores y pruebas HTTP/navegador.
+
+**Interfaz de A que espera:** A2, `UPLOADS_DIR`, runner y `testDb`; A4, Caddy HTTPS de prueba, `e2e/` y nginx. B no modifica Caddy. Usa el coordinador del 7 y sesiones del 8.
+
+**Pruebas que lo bloquean:** anónimo/revocado/ajeno, permiso sin imágenes, papelera, expulsión, cambio de id, perfil entre colaboradores actuales y pendientes solo propios. GET, HEAD y condicionales autorizan antes de abrir; rangos rechazados después de autorización; `private, no-store`, sin ETag, `nosniff` y CORP. `/uploads`, `/note-images` y alias no sirven archivos ni mediante fallback SPA. Una imagen fallida consulta sesión una vez; permiso denegado no genera bucles; logout y cambio de cuenta desmontan imágenes y cancelan impresión. Quitar la compatibilidad de rutas históricas de 3 y 4.
+
+## Incremento 12. Recodificación, cuotas y borrado persistente
+
+**Goal:** Decodificación completa y salida canónica sin metadatos, reservas atómicas, pendientes de 24 horas, cola `file_deletion_jobs`, worker idempotente y controles de añadir/quitar adjuntos por id.
+
+**Files:** servicio de subidas y decodificador acotado, repositorios de cuotas/reservas/asociaciones, worker, migraciones complementarias B-M6, middleware multipart, servicios y componentes de edición de imágenes, pruebas de fallos y reinicios.
+
+**Interfaz de A que espera:** A2, `UPLOADS_DIR`, runner, `testDb`, PostgreSQL e imagen de ejecución; A4, `e2e/`, Caddy y límites configurables. Consumo global aprobado por Nix antes de producción.
+
+**Pruebas que lo bloquean:** JPEG/PNG/WebP estáticos y GIF de una imagen convertido a PNG; rechazar animación, SVG, HTML, truncados, firmas falsas y tamaños extremos. Límites 10 MiB de entrada/salida, 24 MP, 8192 por dimensión y diez adjuntos; cuotas 250 MiB cuenta y 1 GiB grupo. Reservar 10 MiB canónicos y hasta 20 MiB físicos antes de multipart, sin superar cuotas en carreras. Matar procesos en cada transición, antes/después de unlink, recuperar arrendamientos y no liberar bytes prematuramente. Ninguna referencia revive un objeto en borrado; borrado de cuenta/grupo no borra trabajos por cascada; pendientes y papelera cuentan. UI distingue formato, límite, cuota y fallo temporal.
+
+## Incremento 13. Propiedad de grupos y baja segura
+
+**Goal:** B-M4, propietario con FK restrictiva, autor nullable con SET NULL, transferencia y borrado con reautenticación; baja que conserva contribuciones y encola archivos personales. Retirar el bloqueo temporal del incremento 1 solo con FKs, asociaciones y cola activas.
+
+**Files:** migración de grupos y vistas, controladores CRUD/miembros/notas y cuenta, servicios de bloqueos, `Groups.tsx`, `GroupOfMembersList.tsx`, pantalla de ajustes y pruebas de propiedad/bajas.
+
+**Interfaz de A que espera:** A2, runner y `testDb`; A4, `e2e/` para transferencia, confirmaciones, salida y baja. Consume registros y worker de 10 a 12.
+
+**Pruebas que lo bloquean:** miembro vigente antes de autoría y rol; autor expulsado no opera por ninguna ruta; propietario no sale por ninguno de los dos caminos; administrador no promueve, degrada o expulsa otro administrador. Exactamente una membresía owner coherente con `owner_id`, comprobación diferida, transferencias y bajas concurrentes con orden usuarios, grupos y notas. Borrar autor conserva notas e imágenes y muestra «Cuenta eliminada», sin identidad histórica; borrado de grupo exige contraseña y confirmación; baja devuelve acciones pendientes solo a esa cuenta, sin efectos parciales.
+
+## Incremento 14. Invitaciones pendientes y roles unificados
+
+**Goal:** B-M5, invitación por selección de nombre exacto y `recipientUserId`, aceptación/rechazo/revocación/vencimiento. Retirar la ruta de email y su esquema; usar `AuthContext` en grupos.
+
+**Files:** migración de invitaciones, controladores y rutas de miembros, esquemas, `AddMemberModal.tsx`, `GroupOfMembersList.tsx`, `Groups.tsx`, `useUserGroups.ts`, servicios de destinatarios y pruebas.
+
+**Interfaz de A que espera:** A2, runner y `testDb`; A4, `e2e/`, límites configurables y Mailpit solo si existe aviso que remite a la aplicación. La identidad del 5 y propiedad del 13 deben estar integradas.
+
+**Pruebas que lo bloquean:** pendiente no concede acceso a grupo, notas, imágenes ni perfil; aceptación concurrente única; invitador sin autoridad actual no habilita aceptación; unicidad de pendiente por grupo y usuario; expiración y rechazo; propietario único, administrador sin escalada; cuenta eliminada retira invitaciones. El email no crea ni acepta invitaciones. Membresías anteriores siguen activas y ninguna decisión depende del usuario guardado antiguamente en localStorage.
+
+## Incremento 15. Límites, CSP, recursos locales y corte final
+
+**Goal:** Completar límites separados y CSRF/origen, CSP efectiva en la SPA, fuentes e iconos locales, retirada de almacenamiento/contratos antiguos y procedimiento de corte y recuperación de la spec 8.
+
+**Files:** `rateLimiter.ts`, `csrf.ts`, configuración de proxy del backend, `frontend/security-headers.conf` en el punto de inclusión que entregue A, `frontend/public/index.html`, estilos y recursos locales, limpieza/migraciones finales, `e2e/` de seguridad y documentación operativa del repositorio.
+
+**Interfaz de A que espera:** A4, `security-headers.conf`, Caddy de prueba HTTPS, `e2e/`, Mailpit y límites configurables; A2, `testDb`, runner, ledger y `UPLOADS_DIR`; gate completo de A desde su incremento 9, Compose y procedimiento de copia/restauración. No modificar Caddy ni desplegar sin el OK separado de Nix.
+
+**Pruebas que lo bloquean:** 26 cuentas tras una IP, diez fallos de login por cuenta y cien por IP/15 min sin contar éxitos; registro 30/h/IP; API 300/min/usuario, medios 120, búsqueda 30, subidas 20/10 min y una decodificación por usuario; techo IP 6000/min. Reset 3/h/cuenta y 100/h/IP, validación y confirmación 30/15 min/IP en cubos separados. 429 con Retry-After, origen exacto y X-Requested-With, forwarded headers falsos y salud fuera del limitador. Cabeceras del documento real, sin scripts inline/eval, sin Google Fonts/cdnjs; impresión funciona con CSP y sandbox, sin solicitudes externas ni acceso al padre por payloads. Escaneo y artefactos sin secretos. Migración vacía/antigua, checksums, relleno interrumpido y restauración real de PostgreSQL y archivos de la misma copia. Ensayo de pausa, drenaje, invalidación de sesiones/resets, verificación sintética autorizada y limpieza completa antes de reabrir. Recuperación en aislamiento, nunca reabrir estáticos públicos ni tokens antiguos; documentar pérdida de cambios posteriores a la copia, retención confirmada e IONOS pendiente.
+
+Los once apartados anteriores son contratos de espera y aceptación, no órdenes de implementación incompletas. Cada uno tendrá su plan detallado con código, pruebas y comandos sobre las interfaces efectivamente entregadas por A. No se asignan ahora números SQL, rutas internas de `testDb` ni comandos de `e2e/` que todavía no existen.
