@@ -1,0 +1,7 @@
+# Commits de solo formato que `git blame` debe saltarse.
+# Uso: git config blame.ignoreRevsFile .git-blame-ignore-revs (GitHub lo aplica solo).
+
+# chore(git): finales de línea LF en el repositorio (.gitattributes)
+8b99437a5a8b72d28647b3da2f185e2c319d3ffb
+# style: Prettier en todo el código con una sola configuración
+45f417bca717e4ed8df4fed864f437b0a3cb6f70
