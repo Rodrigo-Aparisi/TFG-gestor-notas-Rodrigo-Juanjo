@@ -1,0 +1,44 @@
+/**
+ * UserGroupCrudController Tests
+ *
+ * createUserGroup: un nombre vacío tras BEGIN debe hacer ROLLBACK antes de liberar el
+ * cliente (L-07: si no, el cliente vuelve al pool "idle in transaction").
+ */
+
+import { Request, Response, NextFunction } from 'express';
+import { UserGroupCrudController } from '../controllers/usergroup/UserGroupCrudController';
+import { pool } from '../database';
+
+jest.mock('../database', () => ({
+  pool: {
+    query: jest.fn(),
+    connect: jest.fn(),
+  },
+}));
+
+const mockConnect = pool.connect as jest.Mock;
+
+describe('UserGroupCrudController.createUserGroup', () => {
+  it.each(['', '   '])(
+    'rolls back before releasing the client when the name is blank (%p)',
+    async name => {
+      const client = { query: jest.fn().mockResolvedValue({ rows: [] }), release: jest.fn() };
+      mockConnect.mockResolvedValueOnce(client);
+      const next = jest.fn();
+      const req = {
+        body: { name, description: 'Grupo de prueba' },
+        user: { id: 'owner-user-id', email: 'owner@example.com' },
+      } as unknown as Request;
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
+
+      await new UserGroupCrudController().createUserGroup(req, res, next as NextFunction);
+
+      expect(next).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
+      const statements = client.query.mock.calls.map(([sql]) => sql);
+      expect(statements).toEqual(['BEGIN', 'ROLLBACK']);
+      expect(client.query.mock.invocationCallOrder[1]).toBeLessThan(
+        client.release.mock.invocationCallOrder[0]
+      );
+    }
+  );
+});

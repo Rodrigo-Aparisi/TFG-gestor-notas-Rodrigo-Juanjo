@@ -60,6 +60,7 @@ export class UserGroupCrudController {
       const ownerId = req.user!.id;
 
       if (!name || name.trim() === "") {
+        await client.query('ROLLBACK'); // no devolver el cliente al pool con la transacción abierta
         return next(new BadRequestError("El nombre del grupo es obligatorio"));
       }
 

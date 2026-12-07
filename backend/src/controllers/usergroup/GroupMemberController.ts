@@ -66,16 +66,20 @@ export class GroupMemberController {
 
     try {
       await client.query("BEGIN");
+      // Toda salida anticipada hace ROLLBACK: si no, el cliente vuelve al pool con la
+      // transacción abierta ("idle in transaction") y otras peticiones la heredan.
 
       const groupId = req.params.id;
       const userId = req.user!.id;
       const { username, role = "member" } = req.body;
 
       if (!username) {
+        await client.query('ROLLBACK');
         return next(new BadRequestError("El nombre de usuario es obligatorio"));
       }
 
       if (!["admin", "member"].includes(role)) {
+        await client.query('ROLLBACK');
         return next(new BadRequestError("Rol no válido"));
       }
 
@@ -89,16 +93,19 @@ export class GroupMemberController {
       );
 
       if (roleCheckResult.rows.length === 0) {
+        await client.query('ROLLBACK');
         return next(new ForbiddenError("No tienes acceso a este grupo"));
       }
 
       const currentUserRole = roleCheckResult.rows[0].role;
       if (currentUserRole !== "owner" && currentUserRole !== "admin") {
+        await client.query('ROLLBACK');
         return next(new ForbiddenError("No tienes permisos para añadir miembros"));
       }
 
       // Only owner can add admins
       if (role === "admin" && currentUserRole !== "owner") {
+        await client.query('ROLLBACK');
         return next(new ForbiddenError("Solo el propietario puede añadir administradores"));
       }
 
@@ -111,6 +118,7 @@ export class GroupMemberController {
       );
 
       if (findUserResult.rows.length === 0) {
+        await client.query('ROLLBACK');
         return next(new NotFoundError("Usuario no encontrado"));
       }
 
@@ -130,6 +138,7 @@ export class GroupMemberController {
       const memberExists = memberExistsResult.rows[0].exists;
 
       if (memberExists) {
+        await client.query('ROLLBACK');
         return next(new BadRequestError("El usuario ya es miembro del grupo"));
       }
 
