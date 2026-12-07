@@ -36,3 +36,14 @@ export const sessionClosedError = (): Error => {
 
 export const isSessionClosedError = (error: unknown): boolean =>
   error instanceof Error && error.name === SESSION_CLOSED;
+
+// Logouts en curso (petición y limpieza local). El login los espera antes de enviar
+// credenciales: así ni la limpieza ni la respuesta de un logout (que borra la cookie del refresh
+// token) caen sobre la sesión nueva. La espera está acotada por el plazo del logout.
+let logoutsInFlight: Promise<void> = Promise.resolve();
+
+export const trackLogout = (logout: Promise<void>): void => {
+  logoutsInFlight = Promise.all([logoutsInFlight, logout]).then(() => undefined);
+};
+
+export const logoutsSettled = (): Promise<void> => logoutsInFlight;

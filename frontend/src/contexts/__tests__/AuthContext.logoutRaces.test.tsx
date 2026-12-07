@@ -14,6 +14,8 @@ import { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { AuthProvider, useAuth } from '../AuthContext';
 import PrivateRoute from '../../components/PrivateRoute';
 import { useNotes } from '../../hooks/useNotes';
+import { SessionGuard } from '../../App';
+import Login from '../../pages/Login';
 import { tokenStore } from '../../services/tokenStore';
 import api from '../../services/api';
 import { authEvents, SESSION_EXPIRED_EVENT } from '../../utils/authEvents';
@@ -27,6 +29,9 @@ jest.mock(
   () => ({
     Navigate: () => require('react').createElement('p', null, 'Redirigido a /login'),
     useNavigate: () => mockNavigate,
+    useLocation: () => ({ state: undefined }),
+    Link: ({ to, children, ...rest }: { to: string; children?: unknown }) =>
+      require('react').createElement('a', { href: to, ...rest }, children),
   }),
   { virtual: true }
 );
@@ -47,6 +52,7 @@ interface Deferred {
 
 let sent: InternalAxiosRequestConfig[];
 let refreshReplies: Deferred[];
+let logoutReplies: Deferred[];
 
 const respond = (config: InternalAxiosRequestConfig, data: unknown = {}): AxiosResponse => ({
   data,
@@ -121,6 +127,7 @@ describe('logout while a token refresh is in flight', () => {
     tokenStore.clear();
     sent = [];
     refreshReplies = [];
+    logoutReplies = [];
     // Cada /auth/refresh queda pendiente hasta que el test lo resuelve; logout responde 200.
     mockTransport = async config => {
       sent.push(config);
@@ -304,4 +311,138 @@ describe('logout while a token refresh is in flight', () => {
       expect(mockNavigate).not.toHaveBeenCalled();
     }
   );
+});
+
+// Revisión de calidad de Codex (ronda 5): ni la limpieza ni la respuesta de un logout pueden
+// afectar a una sesión iniciada después de que ese logout empezara.
+describe('a login made while a logout is still in flight', () => {
+  const newUser = { id: 'user-2', username: 'bea', email: 'bea@example.test' };
+
+  // La página de Login real: sus campos no tienen <label> asociada, se localizan por name.
+  const submitLogin = async (user: ReturnType<typeof userEvent.setup>) => {
+    const field = (name: string) => {
+      const input = screen.getAllByDisplayValue('').find(el => el.getAttribute('name') === name);
+      if (!input) throw new Error(`No se encontró el campo ${name}`);
+      return input;
+    };
+    await user.type(field('email'), newUser.email);
+    await user.type(field('password'), 'Clave1234');
+    await user.click(screen.getByRole('button', { name: 'Iniciar Sesión' }));
+  };
+
+  const app = (page?: React.ReactNode) => (
+    <AuthProvider>
+      <SessionGuard>
+        <Probe />
+        {page}
+      </SessionGuard>
+    </AuthProvider>
+  );
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    localStorage.clear();
+    tokenStore.clear();
+    sent = [];
+    refreshReplies = [];
+    logoutReplies = [];
+    // La sesión vieja arranca con token; luego su refresh falla (caducada). El logout queda
+    // retenido hasta que el test lo suelta; el login responde con la sesión nueva.
+    mockTransport = async config => {
+      sent.push(config);
+      if (config.url === '/auth/refresh') {
+        if (requestsTo('/auth/refresh').length === 1) {
+          return respond(config, { token: 'old-token' });
+        }
+        throw unauthorized(config);
+      }
+      if (config.url === '/auth/logout') {
+        const reply = deferredReply(config);
+        logoutReplies.push(reply);
+        return reply.promise;
+      }
+      if (config.url === '/auth/login') {
+        return respond(config, { token: 'login-token', user: newUser });
+      }
+      throw unauthorized(config);
+    };
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const expectNewSession = () => {
+    expect(tokenStore.get()).toBe('login-token');
+    expect(JSON.parse(localStorage.getItem('user') as string)).toMatchObject({ id: 'user-2' });
+    expect(screen.getByTestId('authenticated')).toHaveTextContent('yes');
+  };
+
+  it.each([['the held logout response arrives'], ['the logout deadline passes']])(
+    'session expired in Notes, new login, then %s: the new session survives',
+    async ending => {
+      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+      localStorage.setItem(
+        'user',
+        JSON.stringify({ id: 'user-1', username: 'ana', email: 'ana@example.test' })
+      );
+      const { rerender } = render(app());
+      await waitFor(() => expect(screen.getByTestId('token')).toHaveTextContent('old-token'));
+
+      // Notas da 401 y el refresh falla: session-expired, SessionGuard llama a logout (POST
+      // retenido) y lleva a /login; el interceptor ya borró el usuario guardado.
+      rerender(app(<NotesProbe />));
+      await waitFor(() => expect(logoutReplies).toHaveLength(1));
+      expect(localStorage.getItem('user')).toBeNull();
+
+      rerender(app(<Login />));
+      await submitLogin(user);
+      const loginsWhileLogoutPending = requestsTo('/auth/login').length;
+
+      await act(async () => {
+        if (ending === 'the held logout response arrives') {
+          logoutReplies[0].resolve({ success: true });
+        } else {
+          jest.advanceTimersByTime(3000);
+        }
+      });
+      await waitFor(() => expect(screen.getByTestId('token')).toHaveTextContent('login-token'));
+      await act(async () => {
+        jest.advanceTimersByTime(5000);
+      });
+
+      expectNewSession();
+      // El login no envía credenciales mientras el logout sigue en curso.
+      expect(loginsWhileLogoutPending).toBe(0);
+    }
+  );
+
+  it('aborts a logout request that outlives the deadline, so its late response cannot reach a new login', async () => {
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    localStorage.setItem(
+      'user',
+      JSON.stringify({ id: 'user-1', username: 'ana', email: 'ana@example.test' })
+    );
+    const { rerender } = render(app());
+    await waitFor(() => expect(screen.getByTestId('token')).toHaveTextContent('old-token'));
+
+    await user.click(screen.getByRole('button', { name: 'Salir' }));
+    await act(async () => {
+      jest.advanceTimersByTime(3000);
+    });
+    expect(screen.getByTestId('authenticated')).toHaveTextContent('no');
+    const [oldLogout] = requestsTo('/auth/logout');
+    // Cancelada de verdad: una respuesta posterior (con su Set-Cookie que borra la cookie del
+    // refresh token) ya no llegaría a aplicarse.
+    expect(oldLogout.signal?.aborted).toBe(true);
+
+    rerender(app(<Login />));
+    await submitLogin(user);
+    await waitFor(() => expect(screen.getByTestId('token')).toHaveTextContent('login-token'));
+
+    await act(async () => {
+      logoutReplies[0].resolve({ success: true });
+    });
+    expectNewSession();
+  });
 });

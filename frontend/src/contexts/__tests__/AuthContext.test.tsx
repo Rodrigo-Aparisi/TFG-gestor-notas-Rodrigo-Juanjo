@@ -153,7 +153,7 @@ describe('AuthContext', () => {
 
     await waitFor(() => expect(screen.getByTestId('authenticated')).toHaveTextContent('no'));
     expect(mockRevoke).toHaveBeenCalledTimes(1);
-    expect(mockRevoke).toHaveBeenCalledWith('test-token-123');
+    expect(mockRevoke.mock.calls[0][0]).toBe('test-token-123');
     expect(tokenStore.get()).toBeNull();
     expect(localStorage.getItem('user')).toBeNull();
   });
@@ -192,7 +192,7 @@ describe('AuthContext', () => {
     await user.click(screen.getByTestId('logout-btn'));
 
     await waitFor(() => expect(screen.getByTestId('authenticated')).toHaveTextContent('no'));
-    expect(mockRevoke).toHaveBeenCalledWith(null);
+    expect(mockRevoke.mock.calls[0][0]).toBeNull();
   });
 
   it('clears the local session after the deadline when the logout request never settles', async () => {
@@ -209,7 +209,7 @@ describe('AuthContext', () => {
 
       await user.click(screen.getByTestId('login-btn'));
       await user.click(screen.getByTestId('logout-btn'));
-      expect(mockRevoke).toHaveBeenCalledWith('test-token-123');
+      expect(mockRevoke.mock.calls[0][0]).toBe('test-token-123');
 
       await act(async () => {
         jest.advanceTimersByTime(5000);

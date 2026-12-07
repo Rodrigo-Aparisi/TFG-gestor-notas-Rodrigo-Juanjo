@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { User } from '../types';
 import { themeService } from './themeService';
-import { tokenStore, sessionClosedError } from './tokenStore';
+import { tokenStore, sessionClosedError, logoutsSettled } from './tokenStore';
 import { getFriendlyErrorMessage } from '../utils/errorMessages';
 
 const api = axios.create({
@@ -44,6 +44,8 @@ interface UpdateResponse {
 
 export const authService = {
   login: async (credentials: LoginCredentials): Promise<AuthResponse> => {
+    // Antes, que termine cualquier logout en curso (como mucho, su plazo de 3 s).
+    await logoutsSettled();
     try {
       const response = await api.post<AuthResponse>('/auth/login', credentials);
       if (response.data && response.data.token) {
@@ -103,12 +105,15 @@ export const authService = {
 
   // Pide al backend que revoque la sesión: borra el refresh token de la cookie (que va sola)
   // e invalida el access token si se envía. Esta instancia no tiene el interceptor de 401 de
-  // api.ts: un fallo aquí no lanza otro refresh ni otro session-expired.
-  revokeSession: async (accessToken: string | null): Promise<void> => {
+  // api.ts: un fallo aquí no lanza otro refresh ni otro session-expired. `signal` la cancela.
+  revokeSession: async (accessToken: string | null, signal?: AbortSignal): Promise<void> => {
     await api.post(
       '/auth/logout',
       {},
-      accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : undefined
+      {
+        signal,
+        ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}),
+      }
     );
   },
 
