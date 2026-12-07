@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
 import { User } from '../types';
 import { authService } from '../services/auth';
 import { tokenStore } from '../services/tokenStore';
@@ -38,6 +38,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   // una recarga aún no se ha repoblado en memoria).
   const isAuthenticated = Boolean(user);
 
+  // Bootstrap silent refresh en curso (resuelve también si falla); logout lo espera.
+  const bootstrapRef = useRef<Promise<void>>(Promise.resolve());
+
   // setUser function
   const setUser = (newUser: User) => {
     setUserState(newUser);
@@ -61,9 +64,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   // logout function: primero pide al backend que revoque la sesión (borra el refresh token
   // de la BD y la cookie), con el access token aún en memoria; los errores se ignoran.
-  // Sin access token no llama: es el caso de session-expired, donde el 401 provocaría otro
-  // refresh fallido y otro session-expired, en bucle.
+  // Antes espera al bootstrap: mientras corre, la sesión es válida pero el token aún no está
+  // en memoria, y su refresh no debe restaurar la sesión después de cerrarla.
+  // Terminado el bootstrap, sin access token no hay sesión que revocar (refresh fallido): es
+  // el caso de session-expired, donde llamar daría otro 401, otro refresh fallido y otro
+  // session-expired, en bucle.
   const logout = async () => {
+    await bootstrapRef.current;
     if (tokenStore.get()) {
       try {
         await api.post('/auth/logout');
@@ -102,7 +109,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       }
     };
 
-    bootstrap();
+    bootstrapRef.current = bootstrap();
     return () => {
       cancelled = true;
     };

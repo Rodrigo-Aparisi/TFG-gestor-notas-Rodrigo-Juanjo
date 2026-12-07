@@ -7,7 +7,7 @@
  */
 
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AuthProvider, useAuth } from '../AuthContext';
 import { tokenStore } from '../../services/tokenStore';
@@ -202,6 +202,87 @@ describe('AuthContext', () => {
 
     await waitFor(() => expect(screen.getByTestId('authenticated')).toHaveTextContent('no'));
     expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  // Al recargar, el marcador user existe pero el access token no vuelve a memoria hasta que
+  // termina el silent refresh de arranque. Un logout en ese intervalo debe esperar al refresh,
+  // revocar la sesión con el token obtenido y no dejar que el refresh la restaure después.
+  describe('logout while the startup refresh is pending', () => {
+    const startPendingRefresh = () => {
+      let settle: { resolve: (token: string) => void; reject: (error: Error) => void } = {
+        resolve: () => {},
+        reject: () => {},
+      };
+      // Como authService.refreshAccessToken real: guarda el token en tokenStore y lo devuelve.
+      mockRefresh.mockImplementation(
+        () =>
+          new Promise<string>((resolve, reject) => {
+            settle = {
+              resolve: token => {
+                tokenStore.set(token);
+                resolve(token);
+              },
+              reject,
+            };
+          })
+      );
+      localStorage.setItem(
+        'user',
+        JSON.stringify({ id: 'user-2', username: 'saveduser', email: 'saved@example.com' })
+      );
+      return () => settle;
+    };
+
+    it('waits for the refresh and revokes the session with the refreshed token', async () => {
+      const refresh = startPendingRefresh();
+      let tokenWhenCalled: string | null = 'not called';
+      mockPost.mockImplementation(async () => {
+        tokenWhenCalled = tokenStore.get();
+        return { data: { success: true } };
+      });
+      const user = userEvent.setup();
+
+      render(
+        <AuthProvider>
+          <TestComponent />
+        </AuthProvider>
+      );
+
+      await user.click(screen.getByTestId('logout-btn'));
+      expect(mockPost).not.toHaveBeenCalled();
+
+      await act(async () => {
+        refresh().resolve('refreshed-token');
+      });
+
+      await waitFor(() => expect(screen.getByTestId('authenticated')).toHaveTextContent('no'));
+      expect(mockPost).toHaveBeenCalledWith('/auth/logout');
+      expect(tokenWhenCalled).toBe('refreshed-token');
+      expect(screen.getByTestId('token')).toHaveTextContent('none');
+      expect(tokenStore.get()).toBeNull();
+      expect(localStorage.getItem('user')).toBeNull();
+    });
+
+    it('only clears local state when that refresh fails (no session left to revoke)', async () => {
+      const refresh = startPendingRefresh();
+      const user = userEvent.setup();
+
+      render(
+        <AuthProvider>
+          <TestComponent />
+        </AuthProvider>
+      );
+
+      await user.click(screen.getByTestId('logout-btn'));
+      await act(async () => {
+        refresh().reject(new Error('expired'));
+      });
+
+      await waitFor(() => expect(screen.getByTestId('authenticated')).toHaveTextContent('no'));
+      expect(mockPost).not.toHaveBeenCalled();
+      expect(tokenStore.get()).toBeNull();
+      expect(localStorage.getItem('user')).toBeNull();
+    });
   });
 
   it('should update user profile', async () => {
