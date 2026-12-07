@@ -1,7 +1,7 @@
-import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { User } from '../types';
 import { authService } from '../services/auth';
-import { tokenStore } from '../services/tokenStore';
+import { tokenStore, isSessionClosedError } from '../services/tokenStore';
 
 interface AuthContextType {
   user: User | null;
@@ -40,9 +40,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   // isAuthenticated se deriva del marcador de sesión, no del token (que en
   // una recarga aún no se ha repoblado en memoria).
   const isAuthenticated = Boolean(user);
-
-  // Se marca al cerrar la sesión local: un refresh de arranque que responda después no la restaura.
-  const sessionClosedRef = useRef(false);
 
   // setUser function
   const setUser = (newUser: User) => {
@@ -83,7 +80,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     } finally {
       clearTimeout(deadline);
     }
-    sessionClosedRef.current = true;
     setUserState(null);
     setTokenState(null);
     tokenStore.clear();
@@ -102,14 +98,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       }
       try {
         const newToken = await authService.refreshAccessToken();
-        if (sessionClosedRef.current) {
-          // Llegó después de un logout ya cerrado: descartar el token (refreshAccessToken lo guardó)
-          if (tokenStore.get() === newToken) tokenStore.clear();
-          return;
-        }
         if (!cancelled) setTokenState(newToken);
-      } catch {
-        if (!cancelled) {
+      } catch (error) {
+        // Si un logout cerró la sesión durante el refresh, no tocar el usuario: ya está
+        // limpio y puede haber otra sesión iniciada.
+        if (!cancelled && !isSessionClosedError(error)) {
           // Refresh inválido/expirado: limpiar sesión.
           setUserState(null);
           tokenStore.clear();

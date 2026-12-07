@@ -2,6 +2,7 @@ import axios from 'axios';
 import { authService } from './auth';
 import { User, UpdateReminderData, CreateReminderData } from '../types';
 import { emitSessionExpired } from '../utils/authEvents';
+import { isSessionClosedError } from './tokenStore';
 
 // Interfaces para el servicio de cuenta
 interface UpdateUserData {
@@ -84,11 +85,14 @@ api.interceptors.response.use(
         isRefreshing = false;
         originalRequest.headers.Authorization = `Bearer ${newToken}`;
         return api(originalRequest);
-      } catch {
+      } catch (refreshError) {
         isRefreshing = false;
         refreshSubscribers = [];
-        authService.logout();
-        emitSessionExpired();
+        // Si un logout cerró la sesión durante el refresh, ya está limpia: no avisar de nada
+        if (!isSessionClosedError(refreshError)) {
+          authService.logout();
+          emitSessionExpired();
+        }
         return Promise.reject(error);
       }
     }

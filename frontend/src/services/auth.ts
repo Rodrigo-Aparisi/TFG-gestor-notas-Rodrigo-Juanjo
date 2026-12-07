@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { User } from '../types';
 import { themeService } from './themeService';
-import { tokenStore } from './tokenStore';
+import { tokenStore, sessionClosedError } from './tokenStore';
 import { getFriendlyErrorMessage } from '../utils/errorMessages';
 
 const api = axios.create({
@@ -147,10 +147,19 @@ export const authService = {
 
   refreshAccessToken: async (): Promise<string> => {
     // No necesita leer refreshToken de localStorage — la cookie se envía automáticamente
-    const response = await api.post<{ token: string }>('/auth/refresh', {});
-    const newToken = response.data.token;
-    tokenStore.set(newToken);
-    return newToken;
+    const epoch = tokenStore.epoch();
+    try {
+      const response = await api.post<{ token: string }>('/auth/refresh', {});
+      if (tokenStore.epoch() === epoch) {
+        const newToken = response.data.token;
+        tokenStore.set(newToken);
+        return newToken;
+      }
+    } catch (error) {
+      if (tokenStore.epoch() === epoch) throw error;
+    }
+    // La sesión se cerró mientras tanto (logout): ni su token ni su fallo deben tocarla.
+    throw sessionClosedError();
   },
 
   getCurrentUser: (): User | null => {

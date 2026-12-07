@@ -12,6 +12,8 @@ import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { AuthProvider, useAuth } from '../AuthContext';
 import { tokenStore } from '../../services/tokenStore';
+import api from '../../services/api';
+import { authEvents, SESSION_EXPIRED_EVENT } from '../../utils/authEvents';
 
 type Transport = (config: InternalAxiosRequestConfig) => Promise<AxiosResponse>;
 
@@ -46,6 +48,13 @@ const deferredReply = (config: InternalAxiosRequestConfig): Deferred => {
   });
   return { promise, resolve };
 };
+
+const unauthorized = (config: InternalAxiosRequestConfig) =>
+  new AxiosError('Unauthorized', 'ERR_BAD_REQUEST', config, null, {
+    ...respond(config),
+    status: 401,
+    statusText: 'Unauthorized',
+  });
 
 const requestsTo = (url: string) => sent.filter(config => config.url === url);
 
@@ -128,11 +137,7 @@ describe('logout while a token refresh is in flight', () => {
     mockTransport = async config => {
       sent.push(config);
       if (config.url === '/auth/refresh') return respond(config, { token: 'boot-token' });
-      throw new AxiosError('Unauthorized', 'ERR_BAD_REQUEST', config, null, {
-        ...respond(config),
-        status: 401,
-        statusText: 'Unauthorized',
-      });
+      throw unauthorized(config);
     };
     const user = userEvent.setup();
     renderWithSession();
@@ -145,5 +150,43 @@ describe('logout while a token refresh is in flight', () => {
     expect(logouts).toHaveLength(1);
     expect(logouts[0].headers.Authorization).toBe('Bearer boot-token');
     expect(requestsTo('/auth/refresh')).toHaveLength(1); // solo el de arranque
+  });
+
+  it('a refresh started by the 401 interceptor that finishes after logout leaves no token', async () => {
+    mockTransport = async config => {
+      sent.push(config);
+      if (config.url === '/auth/refresh') {
+        // El de arranque responde ya; el del interceptor queda pendiente.
+        if (requestsTo('/auth/refresh').length === 1) {
+          return respond(config, { token: 'boot-token' });
+        }
+        const reply = deferredReply(config);
+        refreshReplies.push(reply);
+        return reply.promise;
+      }
+      if (config.url === 'notes') throw unauthorized(config);
+      return respond(config, { success: true });
+    };
+    const sessionExpired = jest.fn();
+    authEvents.addEventListener(SESSION_EXPIRED_EVENT, sessionExpired);
+    const user = userEvent.setup();
+    renderWithSession();
+    await waitFor(() => expect(screen.getByTestId('token')).toHaveTextContent('boot-token'));
+
+    const notes = api.get('notes').catch(error => error);
+    await waitFor(() => expect(refreshReplies).toHaveLength(1));
+    await user.click(screen.getByRole('button', { name: 'Salir' }));
+    await waitFor(() => expect(screen.getByTestId('authenticated')).toHaveTextContent('no'));
+
+    await act(async () => {
+      refreshReplies[0].resolve({ token: 'interceptor-token' });
+      await notes;
+    });
+
+    expect(tokenStore.get()).toBeNull();
+    expect(screen.getByTestId('token')).toHaveTextContent('none');
+    expect(requestsTo('notes')).toHaveLength(1); // no se reintenta con la sesión cerrada
+    expect(sessionExpired).not.toHaveBeenCalled(); // ni se avisa de una sesión caducada
+    authEvents.removeEventListener(SESSION_EXPIRED_EVENT, sessionExpired);
   });
 });
