@@ -22,7 +22,18 @@ describe('UserGroupCrudController.createUserGroup', () => {
   it.each(['', '   '])(
     'rolls back before releasing the client when the name is blank (%p)',
     async name => {
-      const client = { query: jest.fn().mockResolvedValue({ rows: [] }), release: jest.fn() };
+      // El ROLLBACK queda pendiente hasta finishRollback(): release debe esperar a que termine.
+      let finishRollback: () => void = () => undefined;
+      const client = {
+        query: jest.fn((sql: string) =>
+          sql === 'ROLLBACK'
+            ? new Promise(resolve => {
+                finishRollback = () => resolve({ rows: [] });
+              })
+            : Promise.resolve({ rows: [] })
+        ),
+        release: jest.fn(),
+      };
       mockConnect.mockResolvedValueOnce(client);
       const next = jest.fn();
       const req = {
@@ -31,14 +42,17 @@ describe('UserGroupCrudController.createUserGroup', () => {
       } as unknown as Request;
       const res = { status: jest.fn().mockReturnThis(), json: jest.fn() } as unknown as Response;
 
-      await new UserGroupCrudController().createUserGroup(req, res, next as NextFunction);
+      const done = new UserGroupCrudController().createUserGroup(req, res, next as NextFunction);
+      await new Promise(resolve => setImmediate(resolve));
 
+      expect(client.query.mock.calls.map(([sql]) => sql)).toEqual(['BEGIN', 'ROLLBACK']);
+      expect(client.release).not.toHaveBeenCalled();
+
+      finishRollback();
+      await done;
+
+      expect(client.release).toHaveBeenCalledTimes(1);
       expect(next).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
-      const statements = client.query.mock.calls.map(([sql]) => sql);
-      expect(statements).toEqual(['BEGIN', 'ROLLBACK']);
-      expect(client.query.mock.invocationCallOrder[1]).toBeLessThan(
-        client.release.mock.invocationCallOrder[0]
-      );
     }
   );
 });

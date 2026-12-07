@@ -301,25 +301,36 @@ describe('GroupMemberController', () => {
       it.each(cases)('%s', async (_label, reqOverrides, queryResults, statusCode) => {
         const client = makeMockClient();
         (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
-        client.query.mockResolvedValueOnce({ rows: [] }); // BEGIN
-        queryResults.forEach(result => client.query.mockResolvedValueOnce(result));
-        client.query.mockResolvedValue({ rows: [] });
+        // El ROLLBACK queda pendiente hasta finishRollback(): release debe esperar a que termine,
+        // no solo llamarse después de iniciarlo.
+        let finishRollback: () => void = () => undefined;
+        const results = [{ rows: [] }, ...queryResults]; // BEGIN y las consultas del caso
+        client.query.mockImplementation((sql: string) =>
+          sql === 'ROLLBACK'
+            ? new Promise(resolve => {
+                finishRollback = () => resolve({ rows: [] });
+              })
+            : Promise.resolve(results.shift() ?? { rows: [] })
+        );
 
-        await controller.addGroupMember(
+        const done = controller.addGroupMember(
           makeReq(reqOverrides) as Request,
           makeRes() as Response,
           mockNext as unknown as NextFunction
         );
+        await new Promise(resolve => setImmediate(resolve));
 
-        expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode }));
         const statements = client.query.mock.calls.map(([sql]) => sql);
         expect(statements[0]).toBe('BEGIN');
-        expect(statements).not.toContain('COMMIT');
-        const rollback = statements.indexOf('ROLLBACK');
-        expect(rollback).toBeGreaterThan(0);
-        expect(client.query.mock.invocationCallOrder[rollback]).toBeLessThan(
-          client.release.mock.invocationCallOrder[0]
-        );
+        expect(statements).toContain('ROLLBACK');
+        expect(client.release).not.toHaveBeenCalled();
+
+        finishRollback();
+        await done;
+
+        expect(client.release).toHaveBeenCalledTimes(1);
+        expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode }));
+        expect(client.query.mock.calls.map(([sql]) => sql)).not.toContain('COMMIT');
       });
     });
   });
