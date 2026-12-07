@@ -22,7 +22,7 @@ export const formatDate = (dateString: string): string => {
     month: 'long',
     day: 'numeric',
     hour: '2-digit',
-    minute: '2-digit'
+    minute: '2-digit',
   };
 
   return date.toLocaleDateString('es-ES', options);
@@ -121,9 +121,11 @@ export const isToday = (dateString: string): boolean => {
   if (isNaN(date.getTime())) return false;
 
   const today = new Date();
-  return date.getDate() === today.getDate() &&
-         date.getMonth() === today.getMonth() &&
-         date.getFullYear() === today.getFullYear();
+  return (
+    date.getDate() === today.getDate() &&
+    date.getMonth() === today.getMonth() &&
+    date.getFullYear() === today.getFullYear()
+  );
 };
 
 /**
@@ -134,6 +136,6 @@ export const isToday = (dateString: string): boolean => {
 export const formatDateShort = (date: Date): string => {
   return date.toLocaleDateString('es-ES', {
     day: 'numeric',
-    month: 'short'
+    month: 'short',
   });
 };

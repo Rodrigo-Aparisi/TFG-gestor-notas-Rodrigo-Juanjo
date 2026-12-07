@@ -35,12 +35,10 @@ const Notes: React.FC = () => {
     setNewNote,
     setMarkedNotes,
     handleFilteredNotes,
-    handleExportNote
+    handleExportNote,
   } = useNotes();
 
-  const {
-    autoResizeTextarea
-  } = useTextareaResize();
+  const { autoResizeTextarea } = useTextareaResize();
 
   const {
     groups,
@@ -55,7 +53,7 @@ const Notes: React.FC = () => {
     handleMoveGroup,
     handleAddNoteToGroup,
     handleRemoveNoteFromGroup,
-    handleUpdateGroup
+    handleUpdateGroup,
   } = useGroups();
 
   const {
@@ -65,7 +63,7 @@ const Notes: React.FC = () => {
     handleTabChange: handleTabChangeBase,
     handleDeleteSharedImage,
     handleAddSharedImage,
-    handleExportSharedNote
+    handleExportSharedNote,
   } = useSharedNotes();
 
   const {
@@ -76,13 +74,13 @@ const Notes: React.FC = () => {
     handleBlur,
     handleFocusIndicatorClick,
     setSharingNoteId,
-    setIsExpanded
+    setIsExpanded,
   } = useUIEffects();
 
   // Custom hooks for text editing and group actions
   const { handleKeyDown, insertList } = useTextEditor({
     setNewNote,
-    handleNoteChange
+    handleNoteChange,
   });
 
   const {
@@ -92,7 +90,7 @@ const Notes: React.FC = () => {
     handleSaveGroup,
     handleDeleteMarkedNotesWithClear,
     handleAddNotesToGroup,
-    handleRemoveNotesFromGroup
+    handleRemoveNotesFromGroup,
   } = useGroupActions({
     markedNotes,
     setMarkedNotes,
@@ -104,7 +102,7 @@ const Notes: React.FC = () => {
     setShowGroupModal,
     setNoteNewGroup,
     newNoteGroup,
-    handleDeleteMarkedNotes
+    handleDeleteMarkedNotes,
   });
 
   // Tab change handler
@@ -138,10 +136,8 @@ const Notes: React.FC = () => {
         }
       } else {
         // Filtrar las notas que pertenecen al grupo
-        const groupNotes = notes.filter(note => 
-          currentGroup.noteIds.includes(note.id.toString())
-        );
-        
+        const groupNotes = notes.filter(note => currentGroup.noteIds.includes(note.id.toString()));
+
         // Solo actualizar si realmente hay un cambio
         if (JSON.stringify(filteredNotes) !== JSON.stringify(groupNotes)) {
           handleFilteredNotes(groupNotes);
@@ -151,41 +147,60 @@ const Notes: React.FC = () => {
   }, [activeGroup, groups, notes]);
 
   // Create context value for NotesProvider - eliminates prop drilling
-  const notesContextValue = useMemo(() => ({
-    // Shared state
-    editingNote,
-    markedNotes,
-    activeGroup,
-    groups,
-    // Note manipulation
-    handleNoteChange,
-    handleUpdateNote,
-    handleDeleteNote,
-    handleToggleMark,
-    handleTogglePin,
-    // Image functions
-    handleImageUpload,
-    handleDeleteImage,
-    // Export
-    handleExportNote,
-    // Text editing
-    handleKeyDown,
-    insertList,
-    autoResizeTextarea,
-    // UI state
-    focusedNoteId,
-    sharingNoteId,
-    setSharingNoteId,
-    handleFocus,
-    handleFocusIndicatorClick,
-    handleBlur
-  }), [
-    editingNote, markedNotes, activeGroup, groups,
-    handleNoteChange, handleUpdateNote, handleDeleteNote, handleToggleMark, handleTogglePin,
-    handleImageUpload, handleDeleteImage, handleExportNote,
-    handleKeyDown, insertList, autoResizeTextarea,
-    focusedNoteId, sharingNoteId, setSharingNoteId, handleFocus, handleFocusIndicatorClick, handleBlur
-  ]);
+  const notesContextValue = useMemo(
+    () => ({
+      // Shared state
+      editingNote,
+      markedNotes,
+      activeGroup,
+      groups,
+      // Note manipulation
+      handleNoteChange,
+      handleUpdateNote,
+      handleDeleteNote,
+      handleToggleMark,
+      handleTogglePin,
+      // Image functions
+      handleImageUpload,
+      handleDeleteImage,
+      // Export
+      handleExportNote,
+      // Text editing
+      handleKeyDown,
+      insertList,
+      autoResizeTextarea,
+      // UI state
+      focusedNoteId,
+      sharingNoteId,
+      setSharingNoteId,
+      handleFocus,
+      handleFocusIndicatorClick,
+      handleBlur,
+    }),
+    [
+      editingNote,
+      markedNotes,
+      activeGroup,
+      groups,
+      handleNoteChange,
+      handleUpdateNote,
+      handleDeleteNote,
+      handleToggleMark,
+      handleTogglePin,
+      handleImageUpload,
+      handleDeleteImage,
+      handleExportNote,
+      handleKeyDown,
+      insertList,
+      autoResizeTextarea,
+      focusedNoteId,
+      sharingNoteId,
+      setSharingNoteId,
+      handleFocus,
+      handleFocusIndicatorClick,
+      handleBlur,
+    ]
+  );
 
   return (
     <NotesProvider value={notesContextValue}>
@@ -201,10 +216,7 @@ const Notes: React.FC = () => {
         />
 
         {/* Overlay for focused notes */}
-        <div
-          className={`overlay ${focusedNoteId ? 'active' : ''}`}
-          onClick={handleOverlayClick}
-        />
+        <div className={`overlay ${focusedNoteId ? 'active' : ''}`} onClick={handleOverlayClick} />
 
         {/* Main content */}
         <NotesContent

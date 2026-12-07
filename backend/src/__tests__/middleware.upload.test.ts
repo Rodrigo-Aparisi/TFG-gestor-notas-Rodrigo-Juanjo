@@ -57,7 +57,9 @@ describe('handleMulterError', () => {
     const err = new Error('Solo se permiten imágenes JPEG, PNG, GIF y WEBP');
     handleMulterError(err, {} as Request, res as Response, next);
     expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({ error: 'Solo se permiten imágenes JPEG, PNG, GIF y WEBP' });
+    expect(res.json).toHaveBeenCalledWith({
+      error: 'Solo se permiten imágenes JPEG, PNG, GIF y WEBP',
+    });
   });
 
   it('calls next() when err is null/undefined', () => {

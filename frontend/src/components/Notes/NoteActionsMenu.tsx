@@ -13,7 +13,7 @@ interface NoteActionsMenuProps {
 // Preserved for backward compatibility with consumers that import this variable
 export let savedSelection: { start: number; end: number; textareaId: string } | null = null;
 
-const NoteActionsMenu: React.FC<NoteActionsMenuProps> = (props) => {
+const NoteActionsMenu: React.FC<NoteActionsMenuProps> = props => {
   return <NoteActionsMenuBase {...props} closeAfterAction={false} />;
 };
 

@@ -86,7 +86,10 @@ describe('GroupMemberController', () => {
       const req = makeReq({ user: { id: 'outsider-id', email: 'out@example.com' } }) as Request;
       const res = makeRes() as Response;
 
-      (mockPool.query as jest.Mock).mockResolvedValueOnce({ rows: [{ is_member: false }], rowCount: 1 });
+      (mockPool.query as jest.Mock).mockResolvedValueOnce({
+        rows: [{ is_member: false }],
+        rowCount: 1,
+      });
 
       await controller.getGroupMembers(req, res, mockNext as unknown as NextFunction);
 
@@ -115,23 +118,26 @@ describe('GroupMemberController', () => {
       const req = makeReq({ body: { username: 'newmember', role: 'member' } }) as Request;
       const res = makeRes() as Response;
 
-      const newMember = { id: 'nm1', user_id: 'new-user-id', username: 'newmember', role: 'member' };
+      const newMember = {
+        id: 'nm1',
+        user_id: 'new-user-id',
+        username: 'newmember',
+        role: 'member',
+      };
 
       client.query
-        .mockResolvedValueOnce({ rows: [] })                                      // BEGIN
-        .mockResolvedValueOnce({ rows: [{ role: 'owner' }], rowCount: 1 })        // rol del solicitante
-        .mockResolvedValueOnce({ rows: [{ id: 'new-user-id' }], rowCount: 1 })    // usuario encontrado
-        .mockResolvedValueOnce({ rows: [{ exists: false }], rowCount: 1 })        // no es miembro aún
-        .mockResolvedValueOnce({ rows: [{ id: 'nm1' }], rowCount: 1 })            // INSERT
-        .mockResolvedValueOnce({ rows: [newMember], rowCount: 1 })                // datos del miembro
-        .mockResolvedValueOnce({ rows: [] });                                     // COMMIT
+        .mockResolvedValueOnce({ rows: [] }) // BEGIN
+        .mockResolvedValueOnce({ rows: [{ role: 'owner' }], rowCount: 1 }) // rol del solicitante
+        .mockResolvedValueOnce({ rows: [{ id: 'new-user-id' }], rowCount: 1 }) // usuario encontrado
+        .mockResolvedValueOnce({ rows: [{ exists: false }], rowCount: 1 }) // no es miembro aún
+        .mockResolvedValueOnce({ rows: [{ id: 'nm1' }], rowCount: 1 }) // INSERT
+        .mockResolvedValueOnce({ rows: [newMember], rowCount: 1 }) // datos del miembro
+        .mockResolvedValueOnce({ rows: [] }); // COMMIT
 
       await controller.addGroupMember(req, res, mockNext as unknown as NextFunction);
 
       expect(res.status).toHaveBeenCalledWith(201);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({ member: newMember })
-      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ member: newMember }));
       expect(client.release).toHaveBeenCalled();
     });
 
@@ -239,9 +245,7 @@ describe('GroupMemberController', () => {
       const req = makeReq({ body: { username: 'someone', role: 'member' } }) as Request;
       const res = makeRes() as Response;
 
-      client.query
-        .mockResolvedValueOnce({ rows: [] })
-        .mockRejectedValueOnce(new Error('DB crash'));
+      client.query.mockResolvedValueOnce({ rows: [] }).mockRejectedValueOnce(new Error('DB crash'));
 
       await controller.addGroupMember(req, res, mockNext as unknown as NextFunction);
 
@@ -411,7 +415,10 @@ describe('GroupMemberController', () => {
       const req = makeReq() as Request;
       const res = makeRes() as Response;
 
-      (mockPool.query as jest.Mock).mockResolvedValueOnce({ rows: [{ role: 'owner' }], rowCount: 1 });
+      (mockPool.query as jest.Mock).mockResolvedValueOnce({
+        rows: [{ role: 'owner' }],
+        rowCount: 1,
+      });
 
       await controller.leaveGroup(req, res, mockNext as unknown as NextFunction);
 
@@ -441,13 +448,13 @@ describe('GroupMemberController', () => {
       const res = makeRes() as Response;
 
       client.query
-        .mockResolvedValueOnce({ rows: [] })                                          // BEGIN
-        .mockResolvedValueOnce({ rows: [{ owner_id: OWNER_ID }], rowCount: 1 })       // SELECT FOR UPDATE
-        .mockResolvedValueOnce({ rows: [{ is_member: true }], rowCount: 1 })          // nuevo owner es miembro
-        .mockResolvedValueOnce({ rows: [], rowCount: 1 })                             // UPDATE user_groups
-        .mockResolvedValueOnce({ rows: [], rowCount: 1 })                             // UPDATE viejo owner → admin
-        .mockResolvedValueOnce({ rows: [], rowCount: 1 })                             // UPDATE nuevo owner → owner
-        .mockResolvedValueOnce({ rows: [] });                                         // COMMIT
+        .mockResolvedValueOnce({ rows: [] }) // BEGIN
+        .mockResolvedValueOnce({ rows: [{ owner_id: OWNER_ID }], rowCount: 1 }) // SELECT FOR UPDATE
+        .mockResolvedValueOnce({ rows: [{ is_member: true }], rowCount: 1 }) // nuevo owner es miembro
+        .mockResolvedValueOnce({ rows: [], rowCount: 1 }) // UPDATE user_groups
+        .mockResolvedValueOnce({ rows: [], rowCount: 1 }) // UPDATE viejo owner → admin
+        .mockResolvedValueOnce({ rows: [], rowCount: 1 }) // UPDATE nuevo owner → owner
+        .mockResolvedValueOnce({ rows: [] }); // COMMIT
 
       await controller.transferOwnership(req, res, mockNext as unknown as NextFunction);
 
@@ -553,14 +560,19 @@ describe('GroupMemberController', () => {
       }) as Request;
       const res = makeRes() as Response;
 
-      const updatedMember = { id: 'm1', user_id: 'admin-id', username: 'formeradmin', role: 'member' };
+      const updatedMember = {
+        id: 'm1',
+        user_id: 'admin-id',
+        username: 'formeradmin',
+        role: 'member',
+      };
 
       (mockPool.query as jest.Mock)
         .mockResolvedValueOnce({ rows: [{ owner_id: OWNER_ID }], rowCount: 1 }) // grupo existe
-        .mockResolvedValueOnce({ rows: [{ role: 'owner' }], rowCount: 1 })      // rol del solicitante
-        .mockResolvedValueOnce({ rows: [{ role: 'admin' }], rowCount: 1 })      // rol actual del target
-        .mockResolvedValueOnce({ rows: [{ id: 'm1' }], rowCount: 1 })           // UPDATE
-        .mockResolvedValueOnce({ rows: [updatedMember], rowCount: 1 });         // datos actualizados
+        .mockResolvedValueOnce({ rows: [{ role: 'owner' }], rowCount: 1 }) // rol del solicitante
+        .mockResolvedValueOnce({ rows: [{ role: 'admin' }], rowCount: 1 }) // rol actual del target
+        .mockResolvedValueOnce({ rows: [{ id: 'm1' }], rowCount: 1 }) // UPDATE
+        .mockResolvedValueOnce({ rows: [updatedMember], rowCount: 1 }); // datos actualizados
 
       await controller.updateMemberRole(req, res, mockNext as unknown as NextFunction);
 

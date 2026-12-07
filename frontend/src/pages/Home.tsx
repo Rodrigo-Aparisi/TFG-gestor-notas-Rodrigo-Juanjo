@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import '../styles/home.css';
-import config from "../config/config";
+import config from '../config/config';
 
 const Home: React.FC = () => {
   const navigate = useNavigate();
@@ -12,75 +12,78 @@ const Home: React.FC = () => {
   const [submitMessage, setSubmitMessage] = useState({ type: '', text: '' });
   // Estado para controlar el carrusel de testimonios
   const [activeTestimonial, setActiveTestimonial] = useState(0);
-  
+
   // Refs para animaciones
   const heroRef = useRef<HTMLDivElement>(null);
   const featuresRef = useRef<HTMLDivElement>(null);
   const testimonialsRef = useRef<HTMLDivElement>(null);
   const contactRef = useRef<HTMLDivElement>(null);
   const getStartedRef = useRef<HTMLDivElement>(null);
-  
+
   // Testimonios como datos estructurados
   const testimonials = [
     {
       id: 1,
-      text: "Una herramienta perfecta para organizar mis ideas, proyectos, tareas y con la posibilidad de trabajar con compañeros.",
-      author: "Juan José Muñoz",
-      role: "Coautor de esta página y usuario."
+      text: 'Una herramienta perfecta para organizar mis ideas, proyectos, tareas y con la posibilidad de trabajar con compañeros.',
+      author: 'Juan José Muñoz',
+      role: 'Coautor de esta página y usuario.',
     },
     {
       id: 2,
-      text: "La mejor aplicación para mantener organizados todos mis proyectos. La interfaz es intuitiva y el sistema de recordatorios es excepcional.",
-      author: "Rodrigo Aparisi",
-      role: "Coautor de esta página y usuario."
-    }
+      text: 'La mejor aplicación para mantener organizados todos mis proyectos. La interfaz es intuitiva y el sistema de recordatorios es excepcional.',
+      author: 'Rodrigo Aparisi',
+      role: 'Coautor de esta página y usuario.',
+    },
   ];
-  
+
   // Efecto para detectar elementos visibles y animarlos con threshold mejorado
   useEffect(() => {
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('animate');
-        }
-      });
-    }, { threshold: 0.15, rootMargin: '0px 0px -100px 0px' });
-    
+    const observer = new IntersectionObserver(
+      entries => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('animate');
+          }
+        });
+      },
+      { threshold: 0.15, rootMargin: '0px 0px -100px 0px' }
+    );
+
     const sections = [
-      heroRef.current, 
-      featuresRef.current, 
-      testimonialsRef.current, 
+      heroRef.current,
+      featuresRef.current,
+      testimonialsRef.current,
       contactRef.current,
-      getStartedRef.current
+      getStartedRef.current,
     ];
-    
+
     sections.forEach(section => {
       if (section) observer.observe(section);
     });
-    
+
     return () => {
       sections.forEach(section => {
         if (section) observer.unobserve(section);
       });
     };
   }, []);
-  
+
   // Auto-rotación de testimonios con pausa al hover
   useEffect(() => {
     const interval = setInterval(() => {
       setActiveTestimonial(prev => (prev === testimonials.length - 1 ? 0 : prev + 1));
     }, 5000);
-    
+
     const testimonialCards = document.querySelectorAll('.testimonial-card');
-    
+
     const pauseRotation = () => clearInterval(interval);
-    const resumeRotation = () => {};  // La rotación se reanudará cuando se cree un nuevo intervalo
-    
+    const resumeRotation = () => {}; // La rotación se reanudará cuando se cree un nuevo intervalo
+
     testimonialCards.forEach(card => {
       card.addEventListener('mouseenter', pauseRotation);
       card.addEventListener('mouseleave', resumeRotation);
     });
-    
+
     return () => {
       clearInterval(interval);
       testimonialCards.forEach(card => {
@@ -89,35 +92,35 @@ const Home: React.FC = () => {
       });
     };
   }, [testimonials.length]);
-  
+
   // Manejar envío del formulario de contacto
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
-    
+
     try {
       const response = await fetch(`${config.API_URL}/contact`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'X-Requested-With': 'XMLHttpRequest', // Defensa CSRF: el backend la exige en POST
-          'Accept': 'application/json'
+          Accept: 'application/json',
         },
         body: JSON.stringify({
           name,
           email,
-          message
+          message,
         }),
       });
-      
+
       const contentType = response.headers.get('content-type');
       if (contentType && contentType.indexOf('application/json') !== -1) {
         const data = await response.json();
-        
+
         if (response.ok) {
-          setSubmitMessage({ 
-            type: 'success', 
-            text: '¡Mensaje enviado correctamente! Nos pondremos en contacto contigo pronto.' 
+          setSubmitMessage({
+            type: 'success',
+            text: '¡Mensaje enviado correctamente! Nos pondremos en contacto contigo pronto.',
           });
           setName('');
           setEmail('');
@@ -132,9 +135,12 @@ const Home: React.FC = () => {
       }
     } catch (error) {
       console.error('Error en la solicitud:', error);
-      setSubmitMessage({ 
-        type: 'error', 
-        text: error instanceof Error ? error.message : 'Hubo un problema al enviar el mensaje. Por favor, inténtalo de nuevo.' 
+      setSubmitMessage({
+        type: 'error',
+        text:
+          error instanceof Error
+            ? error.message
+            : 'Hubo un problema al enviar el mensaje. Por favor, inténtalo de nuevo.',
       });
     } finally {
       setIsSubmitting(false);
@@ -155,16 +161,18 @@ const Home: React.FC = () => {
       <section className="hero-section" ref={heroRef}>
         <div className="hero-content">
           <h1 className="hero-title">Tu espacio para organizar ideas</h1>
-          <p className="hero-subtitle">Captura, organiza y comparte notas de forma rápida y sencilla</p>
+          <p className="hero-subtitle">
+            Captura, organiza y comparte notas de forma rápida y sencilla
+          </p>
           <div className="hero-buttons">
-            <button 
+            <button
               className="cta-button primary-button"
               onClick={() => navigate('/notes')}
               aria-label="Comenzar a usar la aplicación"
             >
               Comenzar ahora
             </button>
-            <button 
+            <button
               className="cta-button secondary-button"
               onClick={() => scrollToSection(contactRef)}
               aria-label="Más información sobre la aplicación"
@@ -232,7 +240,7 @@ const Home: React.FC = () => {
         <h2 className="section-title">Lo que dicen nuestros usuarios</h2>
         <div className="testimonials-carousel">
           {testimonials.map((testimonial, index) => (
-            <div 
+            <div
               key={testimonial.id}
               className={`testimonial-card ${index === activeTestimonial ? 'active' : ''}`}
             >
@@ -254,7 +262,6 @@ const Home: React.FC = () => {
             </div>
           ))}
         </div>
-        
       </section>
 
       {/* Contact Section con animación */}
@@ -263,7 +270,9 @@ const Home: React.FC = () => {
         <div className="contact-container">
           <div className="contact-info">
             <h3>¿Tienes alguna pregunta?</h3>
-            <p>Estamos aquí para ayudarte. Envíanos un mensaje y te responderemos lo antes posible.</p>
+            <p>
+              Estamos aquí para ayudarte. Envíanos un mensaje y te responderemos lo antes posible.
+            </p>
             <div className="contact-methods">
               <div className="contact-method">
                 <i className="fas fa-envelope" aria-hidden="true"></i>
@@ -284,39 +293,39 @@ const Home: React.FC = () => {
           <form className="contact-form" onSubmit={handleSubmit}>
             <div className="form-group">
               <label htmlFor="name">Nombre</label>
-              <input 
-                type="text" 
-                id="name" 
+              <input
+                type="text"
+                id="name"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
-                required 
+                onChange={e => setName(e.target.value)}
+                required
                 aria-required="true"
               />
             </div>
             <div className="form-group">
               <label htmlFor="email">Email</label>
-              <input 
-                type="email" 
-                id="email" 
+              <input
+                type="email"
+                id="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required 
+                onChange={e => setEmail(e.target.value)}
+                required
                 aria-required="true"
               />
             </div>
             <div className="form-group">
               <label htmlFor="message">Mensaje</label>
-              <textarea 
-                id="message" 
-                rows={4} 
+              <textarea
+                id="message"
+                rows={4}
                 value={message}
-                onChange={(e) => setMessage(e.target.value)}
+                onChange={e => setMessage(e.target.value)}
                 required
                 aria-required="true"
               ></textarea>
             </div>
-            <button 
-              type="submit" 
+            <button
+              type="submit"
               className="submit-button"
               disabled={isSubmitting}
               aria-busy={isSubmitting}
@@ -324,10 +333,7 @@ const Home: React.FC = () => {
               {isSubmitting ? 'Enviando...' : 'Enviar Mensaje'}
             </button>
             {submitMessage.text && (
-              <div 
-                className={`submit-message ${submitMessage.type}`}
-                role="alert"
-              >
+              <div className={`submit-message ${submitMessage.type}`} role="alert">
                 {submitMessage.text}
               </div>
             )}
@@ -340,14 +346,14 @@ const Home: React.FC = () => {
         <h2>¿Listo para empezar?</h2>
         <p>Únete a miles de usuarios que ya organizan sus ideas con nosotros</p>
         <div className="action-buttons">
-          <button 
+          <button
             className="primary-button"
             onClick={() => navigate('/login')}
             aria-label="Iniciar sesión en la aplicación"
           >
             Iniciar Sesión
           </button>
-          <button 
+          <button
             className="secondary-button"
             onClick={() => navigate('/login')}
             aria-label="Registrarse en la aplicación"

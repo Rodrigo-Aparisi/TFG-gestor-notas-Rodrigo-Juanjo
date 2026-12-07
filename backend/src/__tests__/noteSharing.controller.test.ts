@@ -59,16 +59,14 @@ describe('NoteSharingController', () => {
       const res = makeRes() as Response;
 
       (mockPool.query as jest.Mock)
-        .mockResolvedValueOnce({ rows: [{ id: NOTE_ID }], rowCount: 1 })   // nota existe y es del owner
+        .mockResolvedValueOnce({ rows: [{ id: NOTE_ID }], rowCount: 1 }) // nota existe y es del owner
         .mockResolvedValueOnce({ rows: [{ id: OTHER_USER_ID }], rowCount: 1 }) // usuario destino
-        .mockResolvedValueOnce({ rows: [], rowCount: 0 })                   // no existe share previo
-        .mockResolvedValueOnce({ rows: [], rowCount: 1 });                  // INSERT
+        .mockResolvedValueOnce({ rows: [], rowCount: 0 }) // no existe share previo
+        .mockResolvedValueOnce({ rows: [], rowCount: 1 }); // INSERT
 
       await controller.shareNote(req, res, mockNext as unknown as NextFunction);
 
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({ success: true })
-      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
       expect(mockNext).not.toHaveBeenCalled();
     });
 
@@ -82,13 +80,11 @@ describe('NoteSharingController', () => {
         .mockResolvedValueOnce({ rows: [{ id: NOTE_ID }], rowCount: 1 })
         .mockResolvedValueOnce({ rows: [{ id: OTHER_USER_ID }], rowCount: 1 })
         .mockResolvedValueOnce({ rows: [{ note_id: NOTE_ID }], rowCount: 1 }) // share ya existe
-        .mockResolvedValueOnce({ rows: [], rowCount: 1 });                     // UPDATE
+        .mockResolvedValueOnce({ rows: [], rowCount: 1 }); // UPDATE
 
       await controller.shareNote(req, res, mockNext as unknown as NextFunction);
 
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({ success: true })
-      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
     });
 
     it('llama a next(400) cuando falta username', async () => {
@@ -97,9 +93,7 @@ describe('NoteSharingController', () => {
 
       await controller.shareNote(req, res, mockNext as unknown as NextFunction);
 
-      expect(mockNext).toHaveBeenCalledWith(
-        expect.objectContaining({ statusCode: 400 })
-      );
+      expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
     });
 
     it('llama a next(404) cuando la nota no pertenece al usuario', async () => {
@@ -112,9 +106,7 @@ describe('NoteSharingController', () => {
 
       await controller.shareNote(req, res, mockNext as unknown as NextFunction);
 
-      expect(mockNext).toHaveBeenCalledWith(
-        expect.objectContaining({ statusCode: 404 })
-      );
+      expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 404 }));
     });
 
     it('llama a next(404) cuando el usuario destino no existe', async () => {
@@ -129,9 +121,7 @@ describe('NoteSharingController', () => {
 
       await controller.shareNote(req, res, mockNext as unknown as NextFunction);
 
-      expect(mockNext).toHaveBeenCalledWith(
-        expect.objectContaining({ statusCode: 404 })
-      );
+      expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 404 }));
     });
 
     it('llama a next(400) cuando se intenta compartir consigo mismo', async () => {
@@ -146,9 +136,7 @@ describe('NoteSharingController', () => {
 
       await controller.shareNote(req, res, mockNext as unknown as NextFunction);
 
-      expect(mockNext).toHaveBeenCalledWith(
-        expect.objectContaining({ statusCode: 400 })
-      );
+      expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
     });
 
     it('llama a next(error) ante fallo de BD', async () => {
@@ -178,9 +166,7 @@ describe('NoteSharingController', () => {
 
       await controller.getSharedNotes(req, res, mockNext as unknown as NextFunction);
 
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({ sharedNotes })
-      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ sharedNotes }));
       expect(mockNext).not.toHaveBeenCalled();
     });
 
@@ -192,9 +178,7 @@ describe('NoteSharingController', () => {
 
       await controller.getSharedNotes(req, res, mockNext as unknown as NextFunction);
 
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({ sharedNotes: [] })
-      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ sharedNotes: [] }));
     });
 
     it('llama a next(error) ante fallo de BD', async () => {
@@ -226,9 +210,7 @@ describe('NoteSharingController', () => {
 
       await controller.updateSharedNote(req, res, mockNext as unknown as NextFunction);
 
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({ success: true })
-      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
     });
 
     it('llama a next(403) cuando el usuario no tiene permiso de edición', async () => {
@@ -243,9 +225,7 @@ describe('NoteSharingController', () => {
 
       await controller.updateSharedNote(req, res, mockNext as unknown as NextFunction);
 
-      expect(mockNext).toHaveBeenCalledWith(
-        expect.objectContaining({ statusCode: 403 })
-      );
+      expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 403 }));
     });
 
     it('llama a next(400) cuando no hay campos que actualizar', async () => {
@@ -260,9 +240,7 @@ describe('NoteSharingController', () => {
 
       await controller.updateSharedNote(req, res, mockNext as unknown as NextFunction);
 
-      expect(mockNext).toHaveBeenCalledWith(
-        expect.objectContaining({ statusCode: 400 })
-      );
+      expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
     });
 
     it('llama a next(404) cuando la nota no se encuentra tras el UPDATE', async () => {
@@ -279,9 +257,7 @@ describe('NoteSharingController', () => {
 
       await controller.updateSharedNote(req, res, mockNext as unknown as NextFunction);
 
-      expect(mockNext).toHaveBeenCalledWith(
-        expect.objectContaining({ statusCode: 404 })
-      );
+      expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 404 }));
     });
   });
 
@@ -303,8 +279,9 @@ describe('NoteSharingController', () => {
 
       expect(res.json).toHaveBeenCalledWith({ users });
 
-      const returnedUsers: { id: string; username: string; email?: string }[] =
-        (res.json as jest.Mock).mock.calls[0][0].users;
+      const returnedUsers: { id: string; username: string; email?: string }[] = (
+        res.json as jest.Mock
+      ).mock.calls[0][0].users;
       returnedUsers.forEach(u => {
         expect(u.email).toBeUndefined();
       });
@@ -316,9 +293,7 @@ describe('NoteSharingController', () => {
 
       await controller.searchUsers(req, res, mockNext as unknown as NextFunction);
 
-      expect(mockNext).toHaveBeenCalledWith(
-        expect.objectContaining({ statusCode: 400 })
-      );
+      expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
     });
 
     it('llama a next(400) cuando la query está ausente', async () => {
@@ -327,9 +302,7 @@ describe('NoteSharingController', () => {
 
       await controller.searchUsers(req, res, mockNext as unknown as NextFunction);
 
-      expect(mockNext).toHaveBeenCalledWith(
-        expect.objectContaining({ statusCode: 400 })
-      );
+      expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
     });
 
     it('devuelve array vacío cuando ningún usuario coincide', async () => {
@@ -367,8 +340,8 @@ describe('NoteSharingController', () => {
 
       (mockPool.query as jest.Mock)
         .mockResolvedValueOnce({ rows: [{ id: OTHER_USER_ID }], rowCount: 1 }) // usuario encontrado
-        .mockResolvedValueOnce({ rows: [{ 1: 1 }], rowCount: 1 })              // es el owner
-        .mockResolvedValueOnce({ rows: [], rowCount: 1 });                     // UPDATE
+        .mockResolvedValueOnce({ rows: [{ 1: 1 }], rowCount: 1 }) // es el owner
+        .mockResolvedValueOnce({ rows: [], rowCount: 1 }); // UPDATE
 
       await controller.updateSharedNotePermissions(req, res, mockNext as unknown as NextFunction);
 
@@ -388,9 +361,7 @@ describe('NoteSharingController', () => {
 
       await controller.updateSharedNotePermissions(req, res, mockNext as unknown as NextFunction);
 
-      expect(mockNext).toHaveBeenCalledWith(
-        expect.objectContaining({ statusCode: 404 })
-      );
+      expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 404 }));
     });
 
     it('llama a next(403) cuando el solicitante no es el owner', async () => {
@@ -407,9 +378,7 @@ describe('NoteSharingController', () => {
 
       await controller.updateSharedNotePermissions(req, res, mockNext as unknown as NextFunction);
 
-      expect(mockNext).toHaveBeenCalledWith(
-        expect.objectContaining({ statusCode: 403 })
-      );
+      expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 403 }));
     });
   });
 });

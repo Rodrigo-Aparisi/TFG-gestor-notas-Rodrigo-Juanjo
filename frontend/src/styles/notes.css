@@ -117,167 +117,167 @@
   outline: none;
   color: var(--note-input-color);
 }
-  .create-note textarea:focus::placeholder {
-    opacity: 1;
-  }
-  
-  .note-actions {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    display: flex;
-    gap: 8px;
-    opacity: 0;
-    transition: opacity 0.2s ease;
-  }
-  
-  .note-card:hover .note-actions {
-    opacity: 1;
-  }
+.create-note textarea:focus::placeholder {
+  opacity: 1;
+}
 
-  /* Estilo para la fecha de creación */
-  .note-date {
-    font-size: 12px;
-    color: #999;
-    margin-top: -10px;
-    margin-bottom: 15px;
-    padding-left: 2px;
-    font-style: italic;
-  }
+.note-actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 8px;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
 
-  /* Ajuste para la fecha en notas enfocadas */
-  .note-card.focused .note-date {
-    text-align: center;
-    font-size: 13px;
-    margin-top: -8px;
-  }
-  
-  /* Focus Indicator */
-  .focus-indicator {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    width: 30px;
-    height: 30px;
-    background-color: transparent;
-    transition: background-color 0.3s ease;
-    cursor: pointer;
-    border-bottom-left-radius: 8px;
-    z-index: 2;
-  }
-  
-  .note-card:hover .focus-indicator {
-    background-color: #f1c40f;
-  }
-  
-  .note-card.focused .focus-indicator {
-    background-color: #f1c40f;
-    position: absolute;
-    top: 0px;
-    left: 0px;
-    width: 30px;
-    height: 30px;
-    z-index: 1001;
-    border-top-left-radius: 8px;
-    border-bottom-left-radius: 0px;
-  }
-  
-  .focus-indicator:hover {
-    background-color: #e1b40f !important;
-  }
-  
-  .note-card .note-content {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    width: 100%;
-  }
-  
-  .note-card.focusing {
-    position: fixed;
-    z-index: 1000;
-    margin: 0;
-    width: var(--original-width);
-    height: var(--original-height);
-    top: var(--original-top);
-    left: var(--original-left);
-    transform: none;
-    transition: none;
-  }
-  
-  /* Animación desde la izquierda */
-  .note-card.focusing[data-column-position="left"].focused {
-    transform-origin: left center;
-    animation: none;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  }
-  
-  .note-card.focusing[data-column-position="left"] {
-    transform-origin: left center;
-  }
-  
-  /* Animación desde la derecha */
-  .note-card.focusing[data-column-position="right"].focused {
-    transform-origin: right center;
-    animation: none;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  }
-  
-  .note-card.focusing[data-column-position="right"] {
-    transform-origin: right center;
-  }
-  
-  /* === INPUTS Y TEXTAREAS === */
-  .note-card input,
-  .note-card textarea {
-    width: 100%;
-    border: 1px solid;
-    border-radius: 4px;
-    padding: 8px;
-    transition: all 0.2s ease;
-    tab-size: 4;
-    margin-top: 10px;
-    background: transparent;
-    color: var(--note-input-color);
-  }
-  
-  .note-card input {
-    width: 100%;
-    margin-bottom: 15px;
-    font-size: 16px;
-    font-weight: 500;
-    border: none;
-    padding: 8px 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  
-  .note-card textarea {
-    width: 100%;
-    min-height: 10px;
-    resize: none;
-    overflow-y: auto;
-    line-height: 1.5;
-    font-size: 14px;
-    padding: 8px 8px;
-    border: none;
-    background-color: var(--note-textarea-bg);
-    transition: height 0.2s ease;
-    word-wrap: break-word;
-    overflow-wrap: break-word;
-    white-space: pre-wrap;
-    margin-bottom: 10px;
-    max-height: 500px;
-    box-sizing: border-box;
-    padding-left: 20px; 
-  }
-  
-  .note-card textarea::placeholder {
-    color: var(--note-placeholder-color);
-  }
-  
-  /* === ESTADOS FOCUSED === */
+.note-card:hover .note-actions {
+  opacity: 1;
+}
+
+/* Estilo para la fecha de creación */
+.note-date {
+  font-size: 12px;
+  color: #999;
+  margin-top: -10px;
+  margin-bottom: 15px;
+  padding-left: 2px;
+  font-style: italic;
+}
+
+/* Ajuste para la fecha en notas enfocadas */
+.note-card.focused .note-date {
+  text-align: center;
+  font-size: 13px;
+  margin-top: -8px;
+}
+
+/* Focus Indicator */
+.focus-indicator {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 30px;
+  height: 30px;
+  background-color: transparent;
+  transition: background-color 0.3s ease;
+  cursor: pointer;
+  border-bottom-left-radius: 8px;
+  z-index: 2;
+}
+
+.note-card:hover .focus-indicator {
+  background-color: #f1c40f;
+}
+
+.note-card.focused .focus-indicator {
+  background-color: #f1c40f;
+  position: absolute;
+  top: 0px;
+  left: 0px;
+  width: 30px;
+  height: 30px;
+  z-index: 1001;
+  border-top-left-radius: 8px;
+  border-bottom-left-radius: 0px;
+}
+
+.focus-indicator:hover {
+  background-color: #e1b40f !important;
+}
+
+.note-card .note-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+}
+
+.note-card.focusing {
+  position: fixed;
+  z-index: 1000;
+  margin: 0;
+  width: var(--original-width);
+  height: var(--original-height);
+  top: var(--original-top);
+  left: var(--original-left);
+  transform: none;
+  transition: none;
+}
+
+/* Animación desde la izquierda */
+.note-card.focusing[data-column-position='left'].focused {
+  transform-origin: left center;
+  animation: none;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.note-card.focusing[data-column-position='left'] {
+  transform-origin: left center;
+}
+
+/* Animación desde la derecha */
+.note-card.focusing[data-column-position='right'].focused {
+  transform-origin: right center;
+  animation: none;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.note-card.focusing[data-column-position='right'] {
+  transform-origin: right center;
+}
+
+/* === INPUTS Y TEXTAREAS === */
+.note-card input,
+.note-card textarea {
+  width: 100%;
+  border: 1px solid;
+  border-radius: 4px;
+  padding: 8px;
+  transition: all 0.2s ease;
+  tab-size: 4;
+  margin-top: 10px;
+  background: transparent;
+  color: var(--note-input-color);
+}
+
+.note-card input {
+  width: 100%;
+  margin-bottom: 15px;
+  font-size: 16px;
+  font-weight: 500;
+  border: none;
+  padding: 8px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-card textarea {
+  width: 100%;
+  min-height: 10px;
+  resize: none;
+  overflow-y: auto;
+  line-height: 1.5;
+  font-size: 14px;
+  padding: 8px 8px;
+  border: none;
+  background-color: var(--note-textarea-bg);
+  transition: height 0.2s ease;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+  margin-bottom: 10px;
+  max-height: 500px;
+  box-sizing: border-box;
+  padding-left: 20px;
+}
+
+.note-card textarea::placeholder {
+  color: var(--note-placeholder-color);
+}
+
+/* === ESTADOS FOCUSED === */
 .note-card.focused {
   position: fixed;
   width: min(800px, 90vw);
@@ -293,9 +293,10 @@
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
   pointer-events: auto;
   will-change: transform;
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), 
-              width 0.3s cubic-bezier(0.4, 0, 0.2, 1), 
-              height 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    width 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    height 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   display: flex;
   flex-direction: column;
   overflow-y: auto;
@@ -306,7 +307,7 @@
   width: 8px;
 }
 
-.note-card.focused::-webkit-scrollbar-track{
+.note-card.focused::-webkit-scrollbar-track {
   background: rgba(54, 54, 54, 0.8);
   border-radius: 4px;
   margin: 2px;
@@ -319,24 +320,48 @@
   background-clip: padding-box;
 }
 
-  /* Modificar las animaciones para evitar el movimiento con el cursor */
-  @keyframes expandFromLeft {
-    0% { transform: translate(0, 0) scale(1); opacity: 1; }
-    50% { transform: translate(10%, -25%) scale(1.1); opacity: 0.9; }
-    100% { transform: translate(-50%, -50%) scale(1); top: 50%; left: 50%; width: min(800px, 90vw); opacity: 1; }
+/* Modificar las animaciones para evitar el movimiento con el cursor */
+@keyframes expandFromLeft {
+  0% {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
   }
+  50% {
+    transform: translate(10%, -25%) scale(1.1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    top: 50%;
+    left: 50%;
+    width: min(800px, 90vw);
+    opacity: 1;
+  }
+}
 
-  @keyframes expandFromRight {
-    0% { transform: translate(0, 0) scale(1); opacity: 1; }
-    50% { transform: translate(-10%, -25%) scale(1.1); opacity: 0.9; }
-    100% { transform: translate(-50%, -50%) scale(1); top: 50%; left: 50%; width: min(800px, 90vw); opacity: 1; }
+@keyframes expandFromRight {
+  0% {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
   }
+  50% {
+    transform: translate(-10%, -25%) scale(1.1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    top: 50%;
+    left: 50%;
+    width: min(800px, 90vw);
+    opacity: 1;
+  }
+}
 
-  /* Añadir esta regla para prevenir que el foco se mueva con el cursor */
-  .note-card.focused:hover {
-    transform: translate(-50%, -50%);
-  }
-  
+/* Añadir esta regla para prevenir que el foco se mueva con el cursor */
+.note-card.focused:hover {
+  transform: translate(-50%, -50%);
+}
+
 .note-card.focused .note-content {
   width: 100%;
   height: auto;
@@ -350,568 +375,570 @@
   z-index: 1;
   padding-bottom: 20px;
 }
-  
-  .note-card.focused input {
-    text-align: center;
-    font-size: 1.5em;
-    margin-bottom: 10px;
-    width: 100%;
-    white-space: normal;
-    text-overflow: clip;
-    overflow: visible;
-  }
-  
-  .note-card.focused textarea {
-    max-height: 60vh;
-    resize: none;
-    overflow: auto;
-    padding: 20px;
-    width: 100%;
-    border-radius: 8px;
-    background-color: var(--note-textarea-bg);
-    font-size: 1.2em;
-    line-height: 1.6;
-    margin-bottom: 45px;
-    transition: height 0.2s ease;
-    word-wrap: break-word;
-    overflow-wrap: break-word;
-    white-space: pre-wrap;
-    padding-right: calc(20px + 8px);
-    box-sizing: border-box;
-  }
-  
-  /* === BOTONES === */
-  button {
-    background: #f1c40f;
-    color: #000;
-    border: none;
-    padding: 8px 16px;
-    border-radius: 4px;
-    cursor: pointer;
-    transition: all 0.3s ease;
-    font-weight: 600;
-  }
-  
-  button:hover {
-    opacity: 0.9;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-  }
-  
-  button:focus {
-    outline: 2px solid #f1c40f;
-    outline-offset: 2px;
-  }
-  
-  .create-note .button-container {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-top: 10px;
-    padding-top: 10px;
-    border-top: 1px solid #eee;
-  }
-  
-  .button-container {
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-  }
-  
-  .cancel-button {
-    background: #e0e0e0;
-    color: #333;
-  }
-  
-  .create-button {
-    background: #f1c40f;
-    color: #000;
-  }
-  
-  .create-note .left-actions {
-    display: flex;
-    gap: 8px;
-  }
-  
-  .create-note .right-actions {
-    display: flex;
-    gap: 8px;
-  }
-  
-  .action-button {
-    background: transparent;
-    border: none;
-    padding: 5px;
-    cursor: pointer;
-    color: #666;
-    transition: all 0.2s ease;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  
-  .action-button:hover {
-    color: #000;
-    transform: scale(1.1);
-  }
-  
-  .action-button.marked {
-    color: #f1c40f;
-  }
-  
-  .action-button.pinned {
-    color: #2ecc71;
-  }
-  
-  .action-button i {
-    font-size: 1.2rem;
-  }
-  
-  .note-actions-bottom {
-    bottom: 10px;
-    left: 0;
-    right: 0;
-    padding: 0 15px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    opacity: 0;
-    transition: opacity 0.3s ease;
-  }
-  
-  .note-card.focused .note-actions-bottom {
-    bottom: 20px;
-    left: 20px;
-    padding: 0 20px;
-  }
-  
-  .note-card.focused .delete-button {
-    bottom: 20px;
-    right: 20px;
-    margin: 0;
-    padding: 10px 20px;
-    font-size: 0.9em;
-  }
-  
-  
-  .note-card:hover .note-actions-bottom,
-  .note-card:hover .delete-button,
-  .note-card.focused .note-actions-bottom,
-  .note-card.focused .delete-button {
-    opacity: 1;
-  }
-  
-  /* === BOTÓN DE LISTA === */
-  .list-buttons {
-    display: flex;
-    gap: 8px;
-  }
-  
-  .list-button {
-    background: transparent;
-    border: none;
-    padding: 8px;
-    cursor: pointer;
-    color: #f1c40f;
-    transition: all 0.2s ease;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    border-radius: 4px;
-  }
-  
-  .list-button:hover {
-    color: var(--dorado);
-    transform: scale(1.1);
-    background-color: rgba(241, 196, 15, 0.1);
-  }
-  
-  .list-button i {
-    font-size: 1.1rem;
-  }
-  
-  /* === BOTÓN DE ELIMINAR === */
-  .delete-button {
-    bottom: 10px;
-    right: 10px;
-    background: #ff4757;
-    color: white;
-    border: none;
-    padding: 6px 12px;
-    border-radius: 4px;
-    cursor: pointer;
-    opacity: 0;
-    transition: opacity 0.3s ease;
-    font-size: 0.9em;
-  }
-  
-  .delete-button:hover {
-    background: #c0392b;
-  }
-  
-  .note-card:hover .delete-button,
-  .note-card.focused .delete-button {
-    opacity: 1;
-  }
-  
-  /* === IMAGEN DE NOTAS === */
-  /* Contenedor de imágenes */
-  .note-images {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  
-  .note-image-container {
-    position: relative;
-    width: 100%;
-    border-radius: 8px;
-    overflow: hidden;
-  }
-  
-  .note-image-container img {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-  }
-  
-  .note-image-container::before {
-    content: "";
-    display: block;
-    padding-top: 56.25%;
-  }
-  
-  .note-image {
-    width: 100%;
-    height: auto;
-    display: block;
-    object-fit: contain;
-  }
-  
-  .note-image:hover {
-    transform: scale(1.02);
-  }
-  
-  .image-loading {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    height: 200px;
-    background-color: #f5f5f5;
-  }
-  
-  .image-error {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    height: 100px;
-    background-color: #fee;
-    color: #c00;
-  }
-  
-  /* Ajustes para notas enfocadas */
-  .note-card.focused .note-images {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 12px;
-    padding: 12px;
-    max-width: 800px;
-    margin: 0 auto;
-  }
-  
-  .note-card.focused .note-images:has(.note-image-container:only-child) {
-    display: flex;
-    justify-content: center;
-    max-width: 400px;
-    margin: 0 auto;
-  }
-  
-  .note-card.focused .note-image-container:only-child {
-    width: 100%;
-    max-width: 400px;
-    max-height: 300px;
-  }
-  
-  .note-card.focused .note-image-container:only-child .note-image {
-    width: 100%;
-    height: 100%;
-    max-height: 300px;
-    object-fit: contain;
-  }
-  
-  .note-card.focused .note-image-container {
-    margin: 0;
-    height: 100%;
-    aspect-ratio: 1;
-    max-height: 300px;
-  }
-  
-  .note-image img {
-    width: 100%;
-    height: auto;
-    display: block;
-    object-fit: cover;
-  }
-  
-  .list-button i.fa-image {
-    color: #f1c40f;
-  }
-  
-  .note-card.focused .note-image,
-  .note-card.focused .note-image-container:only-child .note-image {
-    width: 100%;
-    height: 100%;
-    max-height: 300px;
-    object-fit: contain;
-  }
-  
-  .note-image.loaded {
-    opacity: 1;
-  }
-  
-  /* Boton de eliminar notas */
-  .delete-image-button {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    background: rgba(0, 0, 0, 0.5);
-    color: white;
-    border: none;
-    border-radius: 50%;
-    width: 24px;
-    height: 24px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    opacity: 0;
-    transition: opacity 0.2s ease, background-color 0.2s ease;
-  }
-  
-  .note-image-container:hover .delete-image-button {
-    opacity: 1;
-  }
-  
-  .delete-image-button:hover {
-    background-color: rgba(0, 0, 0, 0.7);
-  }
-  
-  /* === OVERLAY === */
-  .overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: rgba(0, 0, 0, 0);
-    z-index: 999;
-    visibility: hidden;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  }
-  
-  .overlay.active {
-    opacity: 1;
-    background-color: rgba(0, 0, 0, 0.7);
-    visibility: visible;
-  }
-  
-  /* === ESTADOS DE CARGA === */
-  .loading {
-    opacity: 0.7;
-    cursor: not-allowed;
-  }
-  
-  /* === FEEDBACK === */
-  .feedback-message {
-    position: fixed;
-    top: 20px;
-    right: 20px;
-    padding: 10px 20px;
-    background-color: #4CAF50;
-    color: white;
-    border-radius: 4px;
-    z-index: 1000;
-    animation: fadeIn 0.3s ease-in;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-  }
-  
-  /* === MENU SUPERIOR === */
-  .bulk-actions-menu {
-    position: relative;
-    width: 100%;
-    min-width: 450px;
-    background-color: #1e1e1e;
-    border-radius: 8px;
-    padding: 15px 20px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-    opacity: 0;
-    max-height: 0;
-    overflow: hidden;
-    margin-bottom: 0;
-    transform-origin: top;
-    transition: all 0.3s ease-in-out;
-  }
-  
-  .bulk-actions-menu.visible {
-    opacity: 1;
-    max-height: 60px;
-    margin-bottom: 20px;
-    transform: scaleY(1);
-  }
-  
-  .bulk-actions-menu .left-section {
-    color: #fff;
-    font-size: 16px;
-    font-weight: 500;
-  }
-  
-  .bulk-actions-menu .right-section {
-    display: flex;
-    gap: 15px;
-  }
-  
-  .bulk-delete-button {
-    background-color: #ff4757;
-    color: white;
-    border: none;
-    padding: 8px 16px;
-    border-radius: 4px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: 500;
-    transition: background-color 0.2s ease;
-  }
-  
-  .bulk-delete-button:hover {
-    background-color: #ff6b81;
-  }
-  
-  .has-marked-notes .note-actions {
-    opacity: 1;
-  }
-  
-  .create-note,
-  .bulk-actions-menu {
-    z-index: 2;
-  }
-  
-  .bulk-actions-menu.visible ~ .masonry-grid .note-actions {
-    opacity: 1;
-  }
-  
-  /* Sidebar Styles */
-  .notes-layout {
-    display: flex;
-    width: 100%;
-    min-height: 100vh;
-  }
-  
-  .notes-sidebar {
-    width: 250px;
-    min-height: 100vh;
-    background: #1e1e1e;
-    padding: 20px;
-    color: #fff;
-    flex-shrink: 0;
-  }
-  
-  .notes-main {
-    flex-grow: 1;
-    padding: 20px;
-  }
-  
-  /* Grupos */
-  .group-list {
-    margin-top: 20px;
-  }
-  
-  .group-item {
-    display: flex;
-    align-items: center;
-    padding: 10px;
-    margin-bottom: 8px;
-    border-radius: 6px;
-    cursor: pointer;
-    transition: background-color 0.2s ease, border-color 0.2s ease;
-    border-left: 3px solid transparent;
-  }
-  
-  .group-item:hover {
-    background-color: rgba(255, 255, 255, 0.1);
-  }
-  
-  .group-item.active {
-    background-color: rgba(255, 255, 255, 0.1);
-    border-left-color: currentColor;
-    color: inherit;
-  }
-  
-  .group-color {
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    margin-right: 10px;
-  }
-  
-  .group-name {
-    flex-grow: 1;
-    font-size: 14px;
-  }
-  
-  .active-group-header {
-    font-size: 24px;
-    font-weight: bold;
-    margin-bottom: 20px;
-    padding: 10px 0;
-    text-align: center;
-    border-bottom: 2px solid;
-    width: 100%;
-  }
-  
-  .note-card.group-note {
-    border-width: 2px;
-  }
-  
-  .notes-container.group-active {
-    border-top: 2px solid;
-    border-color: inherit;
-  }
-  
-  
-  /* Modal */
-  .modal-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: rgba(0, 0, 0, 0.7);
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    z-index: 1000;
-  }
-  
-  .modal-content {
-    background: #fff;
-    padding: 20px;
-    border-radius: 8px;
-    width: 400px;
-    max-width: 90%;
-    color: #333;
-  }
-  
-  /* === FORMULARIO DE GRUPO === */
+
+.note-card.focused input {
+  text-align: center;
+  font-size: 1.5em;
+  margin-bottom: 10px;
+  width: 100%;
+  white-space: normal;
+  text-overflow: clip;
+  overflow: visible;
+}
+
+.note-card.focused textarea {
+  max-height: 60vh;
+  resize: none;
+  overflow: auto;
+  padding: 20px;
+  width: 100%;
+  border-radius: 8px;
+  background-color: var(--note-textarea-bg);
+  font-size: 1.2em;
+  line-height: 1.6;
+  margin-bottom: 45px;
+  transition: height 0.2s ease;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+  padding-right: calc(20px + 8px);
+  box-sizing: border-box;
+}
+
+/* === BOTONES === */
+button {
+  background: #f1c40f;
+  color: #000;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-weight: 600;
+}
+
+button:hover {
+  opacity: 0.9;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+button:focus {
+  outline: 2px solid #f1c40f;
+  outline-offset: 2px;
+}
+
+.create-note .button-container {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #eee;
+}
+
+.button-container {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.cancel-button {
+  background: #e0e0e0;
+  color: #333;
+}
+
+.create-button {
+  background: #f1c40f;
+  color: #000;
+}
+
+.create-note .left-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.create-note .right-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.action-button {
+  background: transparent;
+  border: none;
+  padding: 5px;
+  cursor: pointer;
+  color: #666;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.action-button:hover {
+  color: #000;
+  transform: scale(1.1);
+}
+
+.action-button.marked {
+  color: #f1c40f;
+}
+
+.action-button.pinned {
+  color: #2ecc71;
+}
+
+.action-button i {
+  font-size: 1.2rem;
+}
+
+.note-actions-bottom {
+  bottom: 10px;
+  left: 0;
+  right: 0;
+  padding: 0 15px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.note-card.focused .note-actions-bottom {
+  bottom: 20px;
+  left: 20px;
+  padding: 0 20px;
+}
+
+.note-card.focused .delete-button {
+  bottom: 20px;
+  right: 20px;
+  margin: 0;
+  padding: 10px 20px;
+  font-size: 0.9em;
+}
+
+.note-card:hover .note-actions-bottom,
+.note-card:hover .delete-button,
+.note-card.focused .note-actions-bottom,
+.note-card.focused .delete-button {
+  opacity: 1;
+}
+
+/* === BOTÓN DE LISTA === */
+.list-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.list-button {
+  background: transparent;
+  border: none;
+  padding: 8px;
+  cursor: pointer;
+  color: #f1c40f;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+}
+
+.list-button:hover {
+  color: var(--dorado);
+  transform: scale(1.1);
+  background-color: rgba(241, 196, 15, 0.1);
+}
+
+.list-button i {
+  font-size: 1.1rem;
+}
+
+/* === BOTÓN DE ELIMINAR === */
+.delete-button {
+  bottom: 10px;
+  right: 10px;
+  background: #ff4757;
+  color: white;
+  border: none;
+  padding: 6px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  font-size: 0.9em;
+}
+
+.delete-button:hover {
+  background: #c0392b;
+}
+
+.note-card:hover .delete-button,
+.note-card.focused .delete-button {
+  opacity: 1;
+}
+
+/* === IMAGEN DE NOTAS === */
+/* Contenedor de imágenes */
+.note-images {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.note-image-container {
+  position: relative;
+  width: 100%;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.note-image-container img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.note-image-container::before {
+  content: '';
+  display: block;
+  padding-top: 56.25%;
+}
+
+.note-image {
+  width: 100%;
+  height: auto;
+  display: block;
+  object-fit: contain;
+}
+
+.note-image:hover {
+  transform: scale(1.02);
+}
+
+.image-loading {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 200px;
+  background-color: #f5f5f5;
+}
+
+.image-error {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100px;
+  background-color: #fee;
+  color: #c00;
+}
+
+/* Ajustes para notas enfocadas */
+.note-card.focused .note-images {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  padding: 12px;
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.note-card.focused .note-images:has(.note-image-container:only-child) {
+  display: flex;
+  justify-content: center;
+  max-width: 400px;
+  margin: 0 auto;
+}
+
+.note-card.focused .note-image-container:only-child {
+  width: 100%;
+  max-width: 400px;
+  max-height: 300px;
+}
+
+.note-card.focused .note-image-container:only-child .note-image {
+  width: 100%;
+  height: 100%;
+  max-height: 300px;
+  object-fit: contain;
+}
+
+.note-card.focused .note-image-container {
+  margin: 0;
+  height: 100%;
+  aspect-ratio: 1;
+  max-height: 300px;
+}
+
+.note-image img {
+  width: 100%;
+  height: auto;
+  display: block;
+  object-fit: cover;
+}
+
+.list-button i.fa-image {
+  color: #f1c40f;
+}
+
+.note-card.focused .note-image,
+.note-card.focused .note-image-container:only-child .note-image {
+  width: 100%;
+  height: 100%;
+  max-height: 300px;
+  object-fit: contain;
+}
+
+.note-image.loaded {
+  opacity: 1;
+}
+
+/* Boton de eliminar notas */
+.delete-image-button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: rgba(0, 0, 0, 0.5);
+  color: white;
+  border: none;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.note-image-container:hover .delete-image-button {
+  opacity: 1;
+}
+
+.delete-image-button:hover {
+  background-color: rgba(0, 0, 0, 0.7);
+}
+
+/* === OVERLAY === */
+.overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0);
+  z-index: 999;
+  visibility: hidden;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.overlay.active {
+  opacity: 1;
+  background-color: rgba(0, 0, 0, 0.7);
+  visibility: visible;
+}
+
+/* === ESTADOS DE CARGA === */
+.loading {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* === FEEDBACK === */
+.feedback-message {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  padding: 10px 20px;
+  background-color: #4caf50;
+  color: white;
+  border-radius: 4px;
+  z-index: 1000;
+  animation: fadeIn 0.3s ease-in;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+/* === MENU SUPERIOR === */
+.bulk-actions-menu {
+  position: relative;
+  width: 100%;
+  min-width: 450px;
+  background-color: #1e1e1e;
+  border-radius: 8px;
+  padding: 15px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  opacity: 0;
+  max-height: 0;
+  overflow: hidden;
+  margin-bottom: 0;
+  transform-origin: top;
+  transition: all 0.3s ease-in-out;
+}
+
+.bulk-actions-menu.visible {
+  opacity: 1;
+  max-height: 60px;
+  margin-bottom: 20px;
+  transform: scaleY(1);
+}
+
+.bulk-actions-menu .left-section {
+  color: #fff;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.bulk-actions-menu .right-section {
+  display: flex;
+  gap: 15px;
+}
+
+.bulk-delete-button {
+  background-color: #ff4757;
+  color: white;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  transition: background-color 0.2s ease;
+}
+
+.bulk-delete-button:hover {
+  background-color: #ff6b81;
+}
+
+.has-marked-notes .note-actions {
+  opacity: 1;
+}
+
+.create-note,
+.bulk-actions-menu {
+  z-index: 2;
+}
+
+.bulk-actions-menu.visible ~ .masonry-grid .note-actions {
+  opacity: 1;
+}
+
+/* Sidebar Styles */
+.notes-layout {
+  display: flex;
+  width: 100%;
+  min-height: 100vh;
+}
+
+.notes-sidebar {
+  width: 250px;
+  min-height: 100vh;
+  background: #1e1e1e;
+  padding: 20px;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.notes-main {
+  flex-grow: 1;
+  padding: 20px;
+}
+
+/* Grupos */
+.group-list {
+  margin-top: 20px;
+}
+
+.group-item {
+  display: flex;
+  align-items: center;
+  padding: 10px;
+  margin-bottom: 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+  border-left: 3px solid transparent;
+}
+
+.group-item:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.group-item.active {
+  background-color: rgba(255, 255, 255, 0.1);
+  border-left-color: currentColor;
+  color: inherit;
+}
+
+.group-color {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  margin-right: 10px;
+}
+
+.group-name {
+  flex-grow: 1;
+  font-size: 14px;
+}
+
+.active-group-header {
+  font-size: 24px;
+  font-weight: bold;
+  margin-bottom: 20px;
+  padding: 10px 0;
+  text-align: center;
+  border-bottom: 2px solid;
+  width: 100%;
+}
+
+.note-card.group-note {
+  border-width: 2px;
+}
+
+.notes-container.group-active {
+  border-top: 2px solid;
+  border-color: inherit;
+}
+
+/* Modal */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.7);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+}
+
+.modal-content {
+  background: #fff;
+  padding: 20px;
+  border-radius: 8px;
+  width: 400px;
+  max-width: 90%;
+  color: #333;
+}
+
+/* === FORMULARIO DE GRUPO === */
 .form-group {
   margin-bottom: 20px;
   width: 100%;
@@ -1009,204 +1036,251 @@
   .form-group label {
     font-size: 13px;
   }
-  
+
   .form-group input {
     padding: 12px;
     font-size: 16px; /* Evita zoom en iOS */
   }
-  
+
   .modal-actions {
     flex-direction: column;
     gap: 12px;
   }
-  
+
   .modal-actions button {
     width: 100%;
     padding: 12px;
   }
 }
 
-  
-  /* Botón de crear grupo */
-  .create-group-button {
-    background-color: var(--dorado);
-    color: #000;
-    border: none;
-    padding: 8px 16px;
-    border-radius: 4px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: 500;
+/* Botón de crear grupo */
+.create-group-button {
+  background-color: var(--dorado);
+  color: #000;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.create-group-button:hover {
+  opacity: 0.9;
+}
+
+.create-group-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.note-tools-container {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 20px;
+  position: relative;
+}
+
+.create-note:focus-within {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.note-sort-tools {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-top: -10px;
+}
+
+@media (max-width: 768px) {
+  .note-tools-container {
+    flex-direction: column;
   }
-  
-  .create-group-button:hover {
+
+  .note-sort-tools {
+    width: 100%;
+    margin-top: 10px;
+  }
+}
+
+/* === ANIMACIONES === */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes expandFromLeft {
+  0% {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: translate(10%, -25%) scale(1.1);
     opacity: 0.9;
   }
-  
-  .create-group-button:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
+  100% {
+    transform: translate(-50%, -50%);
+    top: 50%;
+    left: 50%;
+    width: min(800px, 90vw);
+    opacity: 1;
   }
-  
-  
-  
-  .note-tools-container {
-    display: flex;
-    flex-direction: column;
-    margin-bottom: 20px;
-    position: relative;
-  }
-  
-  .create-note:focus-within {
-    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-  }
-  
-  .note-sort-tools {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    margin-top: -10px;
-  }
-  
-  @media (max-width: 768px) {
-    .note-tools-container {
-      flex-direction: column;
-    }
-    
-    .note-sort-tools {
-      width: 100%;
-      margin-top: 10px;
-    }
-  }
-  
-  
-  /* === ANIMACIONES === */
-  @keyframes fadeIn {
-    from { opacity: 0; transform: translateY(-20px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
+}
 
-  @keyframes expandFromLeft {
-    0% { transform: translate(0, 0) scale(1); opacity: 1; }
-    50% { transform: translate(10%, -25%) scale(1.1); opacity: 0.9; }
-    100% { transform: translate(-50%, -50%); top: 50%; left: 50%; width: min(800px, 90vw); opacity: 1; }
+@keyframes expandFromRight {
+  0% {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
   }
+  50% {
+    transform: translate(-10%, -25%) scale(1.1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-50%, -50%);
+    top: 50%;
+    left: 50%;
+    width: min(800px, 90vw);
+    opacity: 1;
+  }
+}
 
-  @keyframes expandFromRight {
-    0% { transform: translate(0, 0) scale(1); opacity: 1; }
-    50% { transform: translate(-10%, -25%) scale(1.1); opacity: 0.9; }
-    100% { transform: translate(-50%, -50%); top: 50%; left: 50%; width: min(800px, 90vw); opacity: 1; }
+@keyframes collapseToLeft {
+  0% {
+    transform: translate(-50%, -50%);
+    top: 50%;
+    left: 50%;
+    width: min(800px, 90vw);
+    opacity: 1;
   }
+  50% {
+    transform: translate(10%, -25%) scale(1.1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
+  }
+}
 
-  @keyframes collapseToLeft {
-    0% { transform: translate(-50%, -50%); top: 50%; left: 50%; width: min(800px, 90vw); opacity: 1; }
-    50% { transform: translate(10%, -25%) scale(1.1); opacity: 0.9; }
-    100% { transform: translate(0, 0) scale(1); opacity: 1; }
+@keyframes collapseToRight {
+  0% {
+    transform: translate(-50%, -50%);
+    top: 50%;
+    left: 50%;
+    width: min(800px, 90vw);
+    opacity: 1;
   }
+  50% {
+    transform: translate(-10%, -25%) scale(1.1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
+  }
+}
 
-  @keyframes collapseToRight {
-    0% { transform: translate(-50%, -50%); top: 50%; left: 50%; width: min(800px, 90vw); opacity: 1; }
-    50% { transform: translate(-10%, -25%) scale(1.1); opacity: 0.9; }
-    100% { transform: translate(0, 0) scale(1); opacity: 1; }
+/* === ANIMACIONES FOCUS === */
+/* Animaciones para la entrada */
+@keyframes expandFromLeft {
+  0% {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
   }
-  
-  /* === ANIMACIONES FOCUS === */
-  /* Animaciones para la entrada */
-  @keyframes expandFromLeft {
-    0% {
-      transform: translate(0, 0) scale(1);
-      opacity: 1;
-    }
-    50% {
-      transform: translate(10%, -25%) scale(1.1);
-      opacity: 0.9;
-    }
-    100% {
-      transform: translate(-50%, -50%);
-      top: 50%;
-      left: 50%;
-      width: min(800px, 90vw);
-      opacity: 1;
-    }
+  50% {
+    transform: translate(10%, -25%) scale(1.1);
+    opacity: 0.9;
   }
-  
-  @keyframes expandFromRight {
-    0% {
-      transform: translate(0, 0) scale(1);
-      opacity: 1;
-    }
-    50% {
-      transform: translate(-10%, -25%) scale(1.1);
-      opacity: 0.9;
-    }
-    100% {
-      transform: translate(-50%, -50%);
-      top: 50%;
-      left: 50%;
-      width: min(800px, 90vw);
-      opacity: 1;
-    }
+  100% {
+    transform: translate(-50%, -50%);
+    top: 50%;
+    left: 50%;
+    width: min(800px, 90vw);
+    opacity: 1;
   }
-  
-  /* Animaciones para la salida */
-  @keyframes collapseToLeft {
-    0% {
-      transform: translate(-50%, -50%);
-      top: 50%;
-      left: 50%;
-      width: min(800px, 90vw);
-      opacity: 1;
-    }
-    50% {
-      transform: translate(10%, -25%) scale(1.1);
-      opacity: 0.9;
-    }
-    100% {
-      transform: translate(0, 0) scale(1);
-      opacity: 1;
-    }
-  }
-  
-  @keyframes collapseToRight {
-    0% {
-      transform: translate(-50%, -50%);
-      top: 50%;
-      left: 50%;
-      width: min(800px, 90vw);
-      opacity: 1;
-    }
-    50% {
-      transform: translate(-10%, -25%) scale(1.1);
-      opacity: 0.9;
-    }
-    100% {
-      transform: translate(0, 0) scale(1);
-      opacity: 1;
-    }
-  }
-  
-  
-  /* === RESPONSIVE === */
-  @media (max-width: 1200px) {
-    .note-card {
-      flex: 0 0 calc(50% - 10px);
-    }
-  }
-  
-  @media (max-width: 768px) {
-    .notes-grid {
-      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    }
-  }
+}
 
+@keyframes expandFromRight {
+  0% {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: translate(-10%, -25%) scale(1.1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-50%, -50%);
+    top: 50%;
+    left: 50%;
+    width: min(800px, 90vw);
+    opacity: 1;
+  }
+}
+
+/* Animaciones para la salida */
+@keyframes collapseToLeft {
+  0% {
+    transform: translate(-50%, -50%);
+    top: 50%;
+    left: 50%;
+    width: min(800px, 90vw);
+    opacity: 1;
+  }
+  50% {
+    transform: translate(10%, -25%) scale(1.1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes collapseToRight {
+  0% {
+    transform: translate(-50%, -50%);
+    top: 50%;
+    left: 50%;
+    width: min(800px, 90vw);
+    opacity: 1;
+  }
+  50% {
+    transform: translate(-10%, -25%) scale(1.1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+/* === RESPONSIVE === */
+@media (max-width: 1200px) {
+  .note-card {
+    flex: 0 0 calc(50% - 10px);
+  }
+}
+
+@media (max-width: 768px) {
+  .notes-grid {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  }
+}
 
 .note-card .flex.space-x-2 {
   display: flex;
   gap: 10px;
 }
-
 
 .create-note .left-actions,
 .create-note .right-actions {
@@ -1232,7 +1306,6 @@
 .remove-from-group-button:hover {
   background-color: #d35400;
 }
-
 
 /* Para la nota completa cuando está marcada */
 .note-card.marked {
@@ -1283,7 +1356,7 @@
   position: absolute;
   background-color: #f9f9f9;
   min-width: 160px;
-  box-shadow: 0px 8px 16px 0px rgba(0,0,0,0.2);
+  box-shadow: 0px 8px 16px 0px rgba(0, 0, 0, 0.2);
   z-index: 1000;
   border-radius: 4px;
   overflow: hidden;
@@ -1320,9 +1393,15 @@
 }
 
 @keyframes fadeInOut {
-  0% { opacity: 0.7; }
-  50% { opacity: 1; }
-  100% { opacity: 0.7; }
+  0% {
+    opacity: 0.7;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.7;
+  }
 }
 
 .group-actions-left,
@@ -1374,7 +1453,8 @@
 }
 
 /* Estilos para mensajes de estado */
-.no-notes, .loading {
+.no-notes,
+.loading {
   text-align: center;
   padding: 20px;
   color: #666;
@@ -1406,7 +1486,7 @@
   top: 0;
   background-color: #f9f9f9;
   min-width: 120px;
-  box-shadow: 0px 8px 16px 0px rgba(0,0,0,0.2);
+  box-shadow: 0px 8px 16px 0px rgba(0, 0, 0, 0.2);
   z-index: 2;
   padding: 8px;
 }
@@ -1472,7 +1552,6 @@
   width: 100%;
   height: 10px;
 }
-
 
 .menu-section {
   padding: 8px 0;
@@ -1567,14 +1646,14 @@
   background-color: #fff;
   padding: 16px;
   border-radius: 8px;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
   margin-bottom: 16px;
   position: relative;
   transition: all 0.2s ease-in-out;
 }
 
 .trash-note-card:hover {
-  box-shadow: 0 4px 6px rgba(0,0,0,0.15);
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.15);
 }
 
 .trash-note-card .note-content {
@@ -1609,7 +1688,6 @@
   border-radius: 4px;
   max-height: 120px;
 }
-
 
 /* Ajustar la posición del NoteSort en la papelera */
 .note-tools-container .note-sort-container {
@@ -1697,7 +1775,7 @@ button.px-4.py-2.bg-red-500:hover {
   position: fixed;
   background-color: #ffffff;
   min-width: 160px;
-  box-shadow: 0px 8px 16px 0px rgba(0,0,0,0.2);
+  box-shadow: 0px 8px 16px 0px rgba(0, 0, 0, 0.2);
   z-index: 9999;
   border-radius: 4px;
   overflow: hidden;
@@ -1850,7 +1928,6 @@ button.px-4.py-2.bg-red-500:hover {
   background-color: rgba(255, 71, 87, 0.1);
 }
 
-
 /* Estilos para la sección de filtrado */
 .filter-section {
   display: flex;
@@ -1882,7 +1959,6 @@ button.px-4.py-2.bg-red-500:hover {
   background-color: #f1c40f;
   border-radius: 1px;
 }
-
 
 /* ===== ESTILOS PARA NOTAS COMPARTIDAS ===== */
 
@@ -2003,7 +2079,7 @@ button.px-4.py-2.bg-red-500:hover {
 }
 
 /* Checkbox personalizado */
-.share-option-label input[type="checkbox"] {
+.share-option-label input[type='checkbox'] {
   -webkit-appearance: none;
   -moz-appearance: none;
   appearance: none;
@@ -2018,12 +2094,12 @@ button.px-4.py-2.bg-red-500:hover {
   position: relative;
 }
 
-.share-option-label input[type="checkbox"]:checked {
+.share-option-label input[type='checkbox']:checked {
   background-color: #f1c40f;
   border-color: #f1c40f;
 }
 
-.share-option-label input[type="checkbox"]:checked::after {
+.share-option-label input[type='checkbox']:checked::after {
   content: '';
   position: absolute;
   left: 4px;
@@ -2155,9 +2231,15 @@ button.px-4.py-2.bg-red-500:hover {
 }
 
 @keyframes fadeInOut {
-  0% { opacity: 0.7; }
-  50% { opacity: 1; }
-  100% { opacity: 0.7; }
+  0% {
+    opacity: 0.7;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.7;
+  }
 }
 
 /* Feedback de nota */
@@ -2201,7 +2283,9 @@ button.px-4.py-2.bg-red-500:hover {
 .tabs-container {
   margin-bottom: 15px;
   break-inside: avoid;
-  transition: transform 0.2s ease, border-color 0.3s ease;
+  transition:
+    transform 0.2s ease,
+    border-color 0.3s ease;
   padding-right: calc(15px + 8px);
   box-sizing: border-box;
 }
@@ -2244,9 +2328,18 @@ button.px-4.py-2.bg-red-500:hover {
 }
 
 @keyframes pulse {
-  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 71, 87, 0.7); }
-  70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(255, 71, 87, 0); }
-  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 71, 87, 0); }
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(255, 71, 87, 0.7);
+  }
+  70% {
+    transform: scale(1);
+    box-shadow: 0 0 0 6px rgba(255, 71, 87, 0);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(255, 71, 87, 0);
+  }
 }
 
 /* ===== GRID DE NOTAS COMPARTIDAS ===== */
@@ -2262,7 +2355,6 @@ button.px-4.py-2.bg-red-500:hover {
   font-size: 16px;
   margin-top: 20px;
 }
-
 
 /* === MEDIA QUERIES PARA DISPOSITIVOS MÓVILES === */
 
@@ -2434,8 +2526,6 @@ button.px-4.py-2.bg-red-500:hover {
   .note-card {
     margin-bottom: 15px;
   }
-
-
 }
 
 /* === FORMULARIO Y PAPELERA RESPONSIVE === */
@@ -2446,13 +2536,13 @@ button.px-4.py-2.bg-red-500:hover {
     width: 100% !important;
     padding: 0 10px;
   }
-  
+
   /* Ajuste del contenedor principal */
   .notes-main {
     padding: 10px !important;
     width: 100% !important;
   }
-  
+
   /* Corrección del formulario */
   .create-note {
     width: 100% !important;
@@ -2461,7 +2551,7 @@ button.px-4.py-2.bg-red-500:hover {
     margin: 0 0 15px 0 !important;
     box-sizing: border-box !important;
   }
-  
+
   /* Corrección para el input y textarea del formulario */
   .create-note input,
   .create-note textarea {
@@ -2469,13 +2559,13 @@ button.px-4.py-2.bg-red-500:hover {
     box-sizing: border-box !important;
     font-size: 16px !important; /* Evita zoom en iOS */
   }
-  
+
   /* Ajuste para el contenedor de botones */
   .create-note .button-container {
     flex-direction: column !important;
     gap: 10px !important;
   }
-  
+
   /* Ajuste para grupos de botones */
   .create-note .left-actions,
   .create-note .right-actions {
@@ -2483,11 +2573,11 @@ button.px-4.py-2.bg-red-500:hover {
     display: flex !important;
     align-items: center !important;
   }
-  
+
   .create-note .right-actions {
     justify-content: space-between !important;
   }
-  
+
   /* Aseguramos que los botones tengan el mismo ancho */
   .create-note .right-actions button {
     flex: 1 !important;
@@ -2496,11 +2586,11 @@ button.px-4.py-2.bg-red-500:hover {
     padding: 12px 0 !important;
     font-size: 14px !important;
   }
-  
+
   .create-note .right-actions button:first-child {
     margin-left: 0 !important;
   }
-  
+
   .create-note .right-actions button:last-child {
     margin-right: 0 !important;
   }
@@ -2515,7 +2605,7 @@ button.px-4.py-2.bg-red-500:hover {
     gap: 15px !important;
     margin-bottom: 15px !important;
   }
-  
+
   /* Mensaje de advertencia */
   .note-tools-container .text-red-500 {
     width: 100% !important;
@@ -2528,7 +2618,7 @@ button.px-4.py-2.bg-red-500:hover {
     line-height: 1.4 !important;
     margin: 0 !important;
   }
-  
+
   /* Contenedor de botones */
   .note-tools-container .flex.items-center {
     width: 100% !important;
@@ -2536,13 +2626,13 @@ button.px-4.py-2.bg-red-500:hover {
     flex-direction: column !important;
     gap: 10px !important;
   }
-  
+
   /* Eliminar margen derecho */
   .note-tools-container .mr-4 {
     margin-right: 0 !important;
     width: 100% !important;
   }
-  
+
   /* Botón de vaciar papelera */
   button.px-4.py-2.bg-red-500 {
     width: 100% !important;
@@ -2551,19 +2641,19 @@ button.px-4.py-2.bg-red-500:hover {
     font-size: 14px !important;
     margin-top: 0 !important;
   }
-  
+
   /* Ajuste para el grid de notas */
   .masonry-grid {
     margin-left: 0 !important;
     width: 100% !important;
     display: block !important; /* Cambia a bloque en móviles */
   }
-  
+
   .masonry-grid_column {
     width: 100% !important;
     padding-left: 0 !important;
   }
-  
+
   /* Tarjetas de papelera */
   .trash-note-card {
     width: 100% !important;
@@ -2571,35 +2661,35 @@ button.px-4.py-2.bg-red-500:hover {
     padding: 15px !important;
     box-sizing: border-box !important;
   }
-  
+
   /* Contenido de las tarjetas */
   .trash-note-card .note-content {
     margin-bottom: 15px !important;
   }
-  
+
   /* Título de la nota */
   .trash-note-card h3 {
     font-size: 16px !important;
     margin-bottom: 8px !important;
   }
-  
+
   /* Texto de la nota */
   .trash-note-card .note-text {
     max-height: 80px !important;
     font-size: 14px !important;
   }
-  
+
   /* Fila de fecha y botones */
   .trash-note-card .flex.justify-between {
     flex-direction: column !important;
     gap: 12px !important;
   }
-  
+
   /* Fecha */
   .trash-note-card .flex.justify-between .text-xs.text-gray-500 {
     font-size: 12px !important;
   }
-  
+
   /* Contenedor de botones */
   .trash-note-card .flex.space-x-2 {
     width: 100% !important;
@@ -2607,7 +2697,7 @@ button.px-4.py-2.bg-red-500:hover {
     justify-content: space-between !important;
     gap: 10px !important;
   }
-  
+
   /* Botones de acción */
   .trash-note-card .flex.space-x-2 button {
     flex: 1 !important;
@@ -2628,34 +2718,34 @@ button.px-4.py-2.bg-red-500:hover {
   .create-note {
     padding: 12px !important;
   }
-  
+
   /* Ajuste para botones más pequeños */
   .create-note .left-actions .menu-toggle-button {
     padding: 8px !important;
   }
-  
+
   /* Mensaje de advertencia en papelera */
   .note-tools-container .text-red-500 {
     font-size: 13px !important;
     line-height: 1.3 !important;
   }
-  
+
   /* Botón de vaciar papelera */
   button.px-4.py-2.bg-red-500 {
     font-size: 13px !important;
   }
-  
+
   /* Tarjetas de papelera */
   .trash-note-card {
     padding: 12px !important;
   }
-  
+
   /* Botones de acción en papelera */
   .trash-note-card .flex.space-x-2 button {
     height: 36px !important;
     font-size: 12px !important;
   }
-  
+
   /* Mensaje de papelera vacía */
   .no-notes {
     padding: 30px 15px !important;
@@ -2668,7 +2758,7 @@ button.px-4.py-2.bg-red-500:hover {
   .note-actions-menu {
     position: static !important;
   }
-  
+
   .menu-dropdown {
     position: fixed !important;
     bottom: 0 !important;
@@ -2683,11 +2773,11 @@ button.px-4.py-2.bg-red-500:hover {
     z-index: 1010 !important;
     margin-top: 0 !important;
   }
-  
+
   .menu-section {
     padding: 12px 0 !important;
   }
-  
+
   .menu-item {
     padding: 12px 16px !important;
   }
@@ -2698,12 +2788,12 @@ button.px-4.py-2.bg-red-500:hover {
   .create-note .button-container {
     margin-top: 15px !important;
   }
-  
+
   .create-note .left-actions,
   .create-note .right-actions {
     margin-bottom: 5px !important;
   }
-  
+
   /* Estilos para botones específicos */
   .cancel-button,
   .create-button {
@@ -2713,7 +2803,7 @@ button.px-4.py-2.bg-red-500:hover {
     align-items: center !important;
     justify-content: center !important;
   }
-  
+
   /* Estilo para el botón de menú */
   .menu-toggle-button {
     padding: 10px !important;
@@ -2731,13 +2821,13 @@ button.px-4.py-2.bg-red-500:hover {
     box-sizing: border-box !important;
     margin: 20px 0 !important;
   }
-  
+
   /* Ajuste para el texto de advertencia en la papelera */
   .note-tools-container .flex.justify-between p {
     display: block !important;
     width: 100% !important;
   }
-  
+
   /* Ajuste para el mensaje de papelera vacía */
   .masonry-grid .no-notes {
     margin: 20px 0 !important;
@@ -2751,17 +2841,16 @@ button.px-4.py-2.bg-red-500:hover {
     background-color: #10b981 !important;
     color: white !important;
   }
-  
+
   .trash-note-card .flex.space-x-2 button.px-2.py-1.bg-red-500 {
     background-color: #ef4444 !important;
     color: white !important;
   }
-  
+
   .trash-note-card .flex.space-x-2 button:hover {
     opacity: 0.9 !important;
   }
 }
-
 
 /* === AJUSTES DE IMÁGENES PARA DISPOSITIVOS MÓVILES === */
 
@@ -2771,30 +2860,30 @@ button.px-4.py-2.bg-red-500:hover {
   .note-card .note-images {
     gap: 5px !important;
   }
-  
+
   /* Ajustes para el contenedor de imagen */
   .note-image-container {
     max-height: 120px !important;
   }
-  
+
   .note-image-container::before {
     padding-top: 75% !important; /* Relación de aspecto más compacta */
   }
-  
+
   /* Ajustes para imágenes individuales */
   .note-image {
     max-height: 120px !important;
   }
-  
+
   /* Ajustes para imágenes en la papelera */
   .trash-note-card .note-images {
     gap: 5px !important;
   }
-  
+
   .trash-note-card .note-image {
     max-height: 100px !important;
   }
-  
+
   /* Botón de eliminar imágenes más visible */
   .delete-image-button {
     opacity: 1 !important;
@@ -2809,24 +2898,24 @@ button.px-4.py-2.bg-red-500:hover {
   .note-card .note-images {
     gap: 3px !important;
   }
-  
+
   /* Altura máxima reducida */
   .note-image-container {
     max-height: 100px !important;
   }
-  
+
   /* Relación de aspecto más cuadrada */
   .note-image-container::before {
     padding-top: 90% !important;
   }
-  
+
   /* Ajuste para el grid de imágenes en notas enfocadas */
   .note-card.focused .note-images {
     grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)) !important;
     gap: 8px !important;
     padding: 8px !important;
   }
-  
+
   /* Ajuste para imágenes únicas en notas enfocadas */
   .note-card.focused .note-image-container:only-child {
     max-width: 250px !important;
@@ -2842,22 +2931,22 @@ button.px-4.py-2.bg-red-500:hover {
     gap: 10px !important;
     padding: 10px !important;
   }
-  
+
   .note-card.focused .note-image-container {
     max-height: 150px !important;
     margin: 0 !important;
   }
-  
+
   /* Ajustes para imágenes únicas */
   .note-card.focused .note-images:has(.note-image-container:only-child) {
     max-width: 300px !important;
   }
-  
+
   .note-card.focused .note-image-container:only-child {
     max-width: 300px !important;
     max-height: 200px !important;
   }
-  
+
   .note-card.focused .note-image-container:only-child .note-image {
     max-height: 200px !important;
   }
@@ -2868,11 +2957,11 @@ button.px-4.py-2.bg-red-500:hover {
   .create-note .note-images {
     gap: 5px !important;
   }
-  
+
   .create-note .note-image-container {
     max-height: 100px !important;
   }
-  
+
   .create-note .note-image {
     max-height: 100px !important;
   }

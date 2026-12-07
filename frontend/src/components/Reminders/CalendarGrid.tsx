@@ -20,7 +20,7 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
   focusedReminder,
   onDateSelect,
   onReminderClick,
-  onShowMore
+  onShowMore,
 }) => {
   const generateCalendarDays = () => {
     const days: React.ReactElement[] = [];
@@ -28,16 +28,16 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
     const lastDay = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0);
     const startingDayIndex = (firstDay.getDay() + 6) % 7; // Ajuste para que la semana empiece en lunes
     const daysInMonth = lastDay.getDate();
-    
+
     const totalCells = 42;
-  
+
     // Días del mes anterior
     const prevMonthLastDay = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 0);
     for (let i = 0; i < startingDayIndex; i++) {
       const day = prevMonthLastDay.getDate() - (startingDayIndex - i - 1);
       const date = new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, day);
       const dayReminders = getDayReminders(reminders, date);
-      
+
       days.push(
         <div key={`prev-${i}`} className="day other-month">
           <div className="day-header">
@@ -59,14 +59,14 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
         </div>
       );
     }
-  
+
     // Días del mes actual
     for (let day = 1; day <= daysInMonth; day++) {
       const date = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), day);
       const isCurrentDay = date.toDateString() === new Date().toDateString();
       const isSelected = date.toDateString() === selectedDate.toDateString();
       const dayReminders = getDayReminders(reminders, date);
-  
+
       days.push(
         <div
           key={`day-${day}`}
@@ -92,14 +92,14 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
         </div>
       );
     }
-  
+
     // Días del mes siguiente
     const remainingCells = totalCells - days.length;
     for (let i = 1; i <= remainingCells; i++) {
       const nextMonthDate = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, i);
       const dayReminders = getDayReminders(reminders, nextMonthDate);
       const dayIndex = (startingDayIndex + daysInMonth + i - 1) % 7;
-    
+
       days.push(
         <div key={`next-${i}`} className="day other-month">
           <div className="day-header">
@@ -121,19 +121,11 @@ const CalendarGrid: React.FC<CalendarGridProps> = ({
         </div>
       );
     }
-  
-    return (
-      <div className="calendar-days-grid">
-        {days}
-      </div>
-    );
+
+    return <div className="calendar-days-grid">{days}</div>;
   };
 
-  return (
-    <div className="calendar-grid">
-      {generateCalendarDays()}
-    </div>
-  );
+  return <div className="calendar-grid">{generateCalendarDays()}</div>;
 };
 
 export default CalendarGrid;

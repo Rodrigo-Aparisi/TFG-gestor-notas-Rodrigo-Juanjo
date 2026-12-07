@@ -23,7 +23,7 @@ const menuItemStyle: React.CSSProperties = {
   transition: 'background-color 0.2s',
   background: 'none',
   border: 'none',
-  textAlign: 'left'
+  textAlign: 'left',
 };
 
 const dropdownStyle: React.CSSProperties = {
@@ -35,7 +35,7 @@ const dropdownStyle: React.CSSProperties = {
   minWidth: '180px',
   overflow: 'hidden',
   color: '#333',
-  padding: '5px 0'
+  padding: '5px 0',
 };
 
 // Shared module-level selection state per instance isn't possible with a single variable;
@@ -52,7 +52,7 @@ const NoteActionsMenuBase: React.FC<NoteActionsMenuBaseProps> = ({
   onExport,
   onInsertList,
   onImageUpload,
-  closeAfterAction = false
+  closeAfterAction = false,
 }) => {
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
@@ -75,7 +75,7 @@ const NoteActionsMenuBase: React.FC<NoteActionsMenuBaseProps> = ({
       _savedSelection = {
         start: textarea.selectionStart,
         end: textarea.selectionEnd,
-        textareaId: isNewNote ? 'new' : noteId
+        textareaId: isNewNote ? 'new' : noteId,
       };
     }
   };
@@ -85,7 +85,7 @@ const NoteActionsMenuBase: React.FC<NoteActionsMenuBaseProps> = ({
       const rect = buttonRef.current.getBoundingClientRect();
       setMenuPosition({
         top: rect.bottom + window.scrollY,
-        left: rect.left + window.scrollX
+        left: rect.left + window.scrollX,
       });
     }
   };
@@ -159,41 +159,66 @@ const NoteActionsMenuBase: React.FC<NoteActionsMenuBaseProps> = ({
             <i className="fas fa-list"></i>
           </button>
 
-          {activeMenu === 'list' && ReactDOM.createPortal(
-            <div
-              role="menu"
-              className="portal-menu-dropdown"
-              style={{ ...dropdownStyle, top: `${menuPosition.top}px`, left: `${menuPosition.left}px` }}
-              onMouseEnter={handleDropdownMouseEnter}
-              onMouseLeave={handleMouseLeave}
-            >
-              <button
-                role="menuitem"
-                type="button"
-                className="menu-item"
-                onClick={() => { onInsertList(noteId, 'bullet', isNewNote); afterAction(); }}
-                style={menuItemStyle}
-                onMouseOver={(e) => { e.currentTarget.style.backgroundColor = '#f8f9fa'; }}
-                onMouseOut={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+          {activeMenu === 'list' &&
+            ReactDOM.createPortal(
+              <div
+                role="menu"
+                className="portal-menu-dropdown"
+                style={{
+                  ...dropdownStyle,
+                  top: `${menuPosition.top}px`,
+                  left: `${menuPosition.left}px`,
+                }}
+                onMouseEnter={handleDropdownMouseEnter}
+                onMouseLeave={handleMouseLeave}
               >
-                <i className="fas fa-list-ul" style={{ marginRight: '10px', width: '16px', color: '#f1c40f' }}></i>
-                Lista con viñetas
-              </button>
-              <button
-                role="menuitem"
-                type="button"
-                className="menu-item"
-                onClick={() => { onInsertList(noteId, 'number', isNewNote); afterAction(); }}
-                style={menuItemStyle}
-                onMouseOver={(e) => { e.currentTarget.style.backgroundColor = '#f8f9fa'; }}
-                onMouseOut={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
-              >
-                <i className="fas fa-list-ol" style={{ marginRight: '10px', width: '16px', color: '#f1c40f' }}></i>
-                Lista numerada
-              </button>
-            </div>,
-            document.body
-          )}
+                <button
+                  role="menuitem"
+                  type="button"
+                  className="menu-item"
+                  onClick={() => {
+                    onInsertList(noteId, 'bullet', isNewNote);
+                    afterAction();
+                  }}
+                  style={menuItemStyle}
+                  onMouseOver={e => {
+                    e.currentTarget.style.backgroundColor = '#f8f9fa';
+                  }}
+                  onMouseOut={e => {
+                    e.currentTarget.style.backgroundColor = 'transparent';
+                  }}
+                >
+                  <i
+                    className="fas fa-list-ul"
+                    style={{ marginRight: '10px', width: '16px', color: '#f1c40f' }}
+                  ></i>
+                  Lista con viñetas
+                </button>
+                <button
+                  role="menuitem"
+                  type="button"
+                  className="menu-item"
+                  onClick={() => {
+                    onInsertList(noteId, 'number', isNewNote);
+                    afterAction();
+                  }}
+                  style={menuItemStyle}
+                  onMouseOver={e => {
+                    e.currentTarget.style.backgroundColor = '#f8f9fa';
+                  }}
+                  onMouseOut={e => {
+                    e.currentTarget.style.backgroundColor = 'transparent';
+                  }}
+                >
+                  <i
+                    className="fas fa-list-ol"
+                    style={{ marginRight: '10px', width: '16px', color: '#f1c40f' }}
+                  ></i>
+                  Lista numerada
+                </button>
+              </div>,
+              document.body
+            )}
         </div>
 
         <div
@@ -213,49 +238,70 @@ const NoteActionsMenuBase: React.FC<NoteActionsMenuBaseProps> = ({
             <i className="fas fa-file-export"></i>
           </button>
 
-          {activeMenu === 'export' && ReactDOM.createPortal(
-            <div
-              role="menu"
-              className="portal-menu-dropdown"
-              style={{ ...dropdownStyle, top: `${menuPosition.top}px`, left: `${menuPosition.left}px` }}
-              onMouseEnter={handleDropdownMouseEnter}
-              onMouseLeave={handleMouseLeave}
-            >
-              <button
-                role="menuitem"
-                type="button"
-                className="menu-item"
-                onClick={() => { onExport('pdf', noteId); afterAction(); }}
-                style={menuItemStyle}
-                onMouseOver={(e) => { e.currentTarget.style.backgroundColor = '#f8f9fa'; }}
-                onMouseOut={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+          {activeMenu === 'export' &&
+            ReactDOM.createPortal(
+              <div
+                role="menu"
+                className="portal-menu-dropdown"
+                style={{
+                  ...dropdownStyle,
+                  top: `${menuPosition.top}px`,
+                  left: `${menuPosition.left}px`,
+                }}
+                onMouseEnter={handleDropdownMouseEnter}
+                onMouseLeave={handleMouseLeave}
               >
-                <i className="fas fa-file-pdf" style={{ marginRight: '10px', width: '16px', color: '#f1c40f' }}></i>
-                PDF
-              </button>
-              <button
-                role="menuitem"
-                type="button"
-                className="menu-item"
-                onClick={() => { onExport('txt', noteId); afterAction(); }}
-                style={menuItemStyle}
-                onMouseOver={(e) => { e.currentTarget.style.backgroundColor = '#f8f9fa'; }}
-                onMouseOut={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
-              >
-                <i className="fas fa-file-alt" style={{ marginRight: '10px', width: '16px', color: '#f1c40f' }}></i>
-                TXT
-              </button>
-            </div>,
-            document.body
-          )}
+                <button
+                  role="menuitem"
+                  type="button"
+                  className="menu-item"
+                  onClick={() => {
+                    onExport('pdf', noteId);
+                    afterAction();
+                  }}
+                  style={menuItemStyle}
+                  onMouseOver={e => {
+                    e.currentTarget.style.backgroundColor = '#f8f9fa';
+                  }}
+                  onMouseOut={e => {
+                    e.currentTarget.style.backgroundColor = 'transparent';
+                  }}
+                >
+                  <i
+                    className="fas fa-file-pdf"
+                    style={{ marginRight: '10px', width: '16px', color: '#f1c40f' }}
+                  ></i>
+                  PDF
+                </button>
+                <button
+                  role="menuitem"
+                  type="button"
+                  className="menu-item"
+                  onClick={() => {
+                    onExport('txt', noteId);
+                    afterAction();
+                  }}
+                  style={menuItemStyle}
+                  onMouseOver={e => {
+                    e.currentTarget.style.backgroundColor = '#f8f9fa';
+                  }}
+                  onMouseOut={e => {
+                    e.currentTarget.style.backgroundColor = 'transparent';
+                  }}
+                >
+                  <i
+                    className="fas fa-file-alt"
+                    style={{ marginRight: '10px', width: '16px', color: '#f1c40f' }}
+                  ></i>
+                  TXT
+                </button>
+              </div>,
+              document.body
+            )}
         </div>
 
         <div className="menu-item-container">
-          <button
-            className="list-button"
-            onClick={onImageUpload}
-            title="Insertar imagen"
-          >
+          <button className="list-button" onClick={onImageUpload} title="Insertar imagen">
             <i className="fas fa-image"></i>
           </button>
         </div>

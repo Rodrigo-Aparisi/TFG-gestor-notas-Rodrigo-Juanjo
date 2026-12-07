@@ -11,13 +11,13 @@ interface GroupSidebarProps {
   onEditGroup: (group: Group, event: React.MouseEvent) => void;
 }
 
-const GroupSidebar: React.FC<GroupSidebarProps> = ({ 
-  groups, 
-  activeGroup, 
-  onGroupSelect, 
+const GroupSidebar: React.FC<GroupSidebarProps> = ({
+  groups,
+  activeGroup,
+  onGroupSelect,
   onDeleteGroup,
   onMoveGroup,
-  onEditGroup
+  onEditGroup,
 }) => {
   return (
     <div className="notes-sidebar">
@@ -32,10 +32,7 @@ const GroupSidebar: React.FC<GroupSidebarProps> = ({
           onClick={() => onGroupSelect('main')}
           onKeyDown={e => e.key === 'Enter' && onGroupSelect('main')}
         >
-          <div
-            className="group-color"
-            style={{ backgroundColor: '#f1c40f' }}
-          />
+          <div className="group-color" style={{ backgroundColor: '#f1c40f' }} />
           <span className="group-name">Todas las notas</span>
         </div>
 
@@ -53,9 +50,9 @@ const GroupSidebar: React.FC<GroupSidebarProps> = ({
               onKeyDown={e => e.key === 'Enter' && onGroupSelect(group.id)}
             >
               <div className="group-actions-left">
-                <button 
+                <button
                   className="action-button edit-button"
-                  onClick={(e) => {
+                  onClick={e => {
                     e.stopPropagation();
                     onEditGroup(group, e);
                   }}
@@ -64,18 +61,15 @@ const GroupSidebar: React.FC<GroupSidebarProps> = ({
                   <FaEdit />
                 </button>
               </div>
-              
-              <div 
-                className="group-color" 
-                style={{ backgroundColor: group.color }}
-              />
+
+              <div className="group-color" style={{ backgroundColor: group.color }} />
               <span className="group-name">{group.name}</span>
-              
+
               <div className="group-actions-right">
                 {index > 0 && (
-                  <button 
+                  <button
                     className="action-button"
-                    onClick={(e) => {
+                    onClick={e => {
                       e.stopPropagation();
                       onMoveGroup(group.id, 'up');
                     }}
@@ -85,9 +79,9 @@ const GroupSidebar: React.FC<GroupSidebarProps> = ({
                   </button>
                 )}
                 {index < groups.filter(g => !g.isDefault && g.id !== 'trash').length - 1 && (
-                  <button 
+                  <button
                     className="action-button"
-                    onClick={(e) => {
+                    onClick={e => {
                       e.stopPropagation();
                       onMoveGroup(group.id, 'down');
                     }}
@@ -96,9 +90,9 @@ const GroupSidebar: React.FC<GroupSidebarProps> = ({
                     <FaArrowDown />
                   </button>
                 )}
-                <button 
+                <button
                   className="action-button delete-button"
-                  onClick={(e) => {
+                  onClick={e => {
                     e.stopPropagation();
                     onDeleteGroup(group.id, e);
                   }}
@@ -119,11 +113,10 @@ const GroupSidebar: React.FC<GroupSidebarProps> = ({
             onClick={() => onGroupSelect('trash')}
             onKeyDown={e => e.key === 'Enter' && onGroupSelect('trash')}
           >
-            <div
-              className="group-color"
-              style={{ backgroundColor: '#e74c3c' }}
-            />
-            <span className="group-name" style={{ color: '#e74c3c' }}>Papelera</span>
+            <div className="group-color" style={{ backgroundColor: '#e74c3c' }} />
+            <span className="group-name" style={{ color: '#e74c3c' }}>
+              Papelera
+            </span>
           </div>
         </div>
       </div>

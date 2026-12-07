@@ -1,7 +1,7 @@
-import React, { useState, useRef, useCallback } from "react";
-import toast from "react-hot-toast";
-import { noteService } from "../../services/api";
-import { useClickOutside } from "../../hooks/useClickOutside";
+import React, { useState, useRef, useCallback } from 'react';
+import toast from 'react-hot-toast';
+import { noteService } from '../../services/api';
+import { useClickOutside } from '../../hooks/useClickOutside';
 
 interface ShareNoteProps {
   noteId: string;
@@ -13,7 +13,7 @@ interface UserSuggestion {
 }
 
 const ShareNote: React.FC<ShareNoteProps> = ({ noteId }) => {
-  const [username, setUsername] = useState("");
+  const [username, setUsername] = useState('');
   const [isSharing, setIsSharing] = useState(false);
   const [includeImages, setIncludeImages] = useState(true);
   const [canEdit, setCanEdit] = useState(false);
@@ -47,7 +47,7 @@ const ShareNote: React.FC<ShareNoteProps> = ({ noteId }) => {
         setSuggestions(response.users || []);
         setShowSuggestions((response.users || []).length > 0);
       } catch (error) {
-        console.error("Error al buscar usuarios:", error);
+        console.error('Error al buscar usuarios:', error);
         setSuggestions([]);
         setShowSuggestions(false);
       }
@@ -65,7 +65,7 @@ const ShareNote: React.FC<ShareNoteProps> = ({ noteId }) => {
 
   const handleShare = async () => {
     if (!username) {
-      toast.error("Por favor ingrese un nombre de usuario");
+      toast.error('Por favor ingrese un nombre de usuario');
       return;
     }
 
@@ -75,11 +75,11 @@ const ShareNote: React.FC<ShareNoteProps> = ({ noteId }) => {
         includeImages,
         canEdit,
       });
-      toast.success("Nota compartida exitosamente");
-      setUsername("");
+      toast.success('Nota compartida exitosamente');
+      setUsername('');
     } catch (error) {
-      console.error("Error al compartir la nota:", error);
-      toast.error("Error al compartir la nota");
+      console.error('Error al compartir la nota:', error);
+      toast.error('Error al compartir la nota');
     } finally {
       setIsSharing(false);
     }
@@ -99,7 +99,7 @@ const ShareNote: React.FC<ShareNoteProps> = ({ noteId }) => {
 
           {showSuggestions && suggestions.length > 0 && (
             <div className="user-suggestions">
-              {suggestions.map((user) => (
+              {suggestions.map(user => (
                 <div
                   key={user.id}
                   className="suggestion-item"
@@ -118,26 +118,18 @@ const ShareNote: React.FC<ShareNoteProps> = ({ noteId }) => {
           <input
             type="checkbox"
             checked={includeImages}
-            onChange={(e) => setIncludeImages(e.target.checked)}
+            onChange={e => setIncludeImages(e.target.checked)}
           />
           <span>Compartir imágenes</span>
         </label>
 
         <label className="share-option-label">
-          <input
-            type="checkbox"
-            checked={canEdit}
-            onChange={(e) => setCanEdit(e.target.checked)}
-          />
+          <input type="checkbox" checked={canEdit} onChange={e => setCanEdit(e.target.checked)} />
           <span>Permitir edición</span>
         </label>
 
-        <button
-          className="share-button"
-          onClick={handleShare}
-          disabled={isSharing}
-        >
-          {isSharing ? "Compartiendo..." : "Compartir"}
+        <button className="share-button" onClick={handleShare} disabled={isSharing}>
+          {isSharing ? 'Compartiendo...' : 'Compartir'}
         </button>
       </div>
     </div>

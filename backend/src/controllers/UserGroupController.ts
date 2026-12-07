@@ -13,5 +13,5 @@ export {
   UserGroupController,
   UserGroupCrudController,
   GroupMemberController,
-  GroupNoteController
+  GroupNoteController,
 } from './usergroup';

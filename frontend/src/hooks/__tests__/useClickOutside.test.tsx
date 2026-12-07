@@ -33,12 +33,14 @@ const ToggleTestComponent: React.FC = () => {
   const [enabled, setEnabled] = useState(true);
   const [clickCount, setClickCount] = useState(0);
 
-  useClickOutside(ref, () => setClickCount((c) => c + 1), enabled);
+  useClickOutside(ref, () => setClickCount(c => c + 1), enabled);
 
   return (
     <div>
       <div data-testid="outside-area">Outside</div>
-      <div ref={ref} data-testid="inside-area">Inside</div>
+      <div ref={ref} data-testid="inside-area">
+        Inside
+      </div>
       <span data-testid="click-count">{clickCount}</span>
       <button data-testid="toggle-btn" onClick={() => setEnabled(!enabled)}>
         Toggle (currently: {enabled ? 'enabled' : 'disabled'})
@@ -147,7 +149,9 @@ describe('useClickOutside', () => {
       return (
         <div>
           <div data-testid="outside">Outside</div>
-          <div ref={ref} data-testid="inside">Inside</div>
+          <div ref={ref} data-testid="inside">
+            Inside
+          </div>
         </div>
       );
     };

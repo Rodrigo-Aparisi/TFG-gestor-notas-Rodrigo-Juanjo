@@ -1,6 +1,6 @@
-import { Request, Response, NextFunction } from "express";
-import { pool } from "../../database";
-import { NotFoundError, ForbiddenError, BadRequestError } from "../../errors/AppError";
+import { Request, Response, NextFunction } from 'express';
+import { pool } from '../../database';
+import { NotFoundError, ForbiddenError, BadRequestError } from '../../errors/AppError';
 
 /**
  * Controller for Group Member operations
@@ -27,7 +27,7 @@ export class GroupMemberController {
       const isMember = memberCheckResult.rows[0].is_member;
 
       if (!isMember) {
-        return next(new ForbiddenError("No tienes acceso a este grupo"));
+        return next(new ForbiddenError('No tienes acceso a este grupo'));
       }
 
       // Get group members
@@ -65,22 +65,22 @@ export class GroupMemberController {
     const client = await pool.connect();
 
     try {
-      await client.query("BEGIN");
+      await client.query('BEGIN');
       // Toda salida anticipada hace ROLLBACK: si no, el cliente vuelve al pool con la
       // transacción abierta ("idle in transaction") y otras peticiones la heredan.
 
       const groupId = req.params.id;
       const userId = req.user!.id;
-      const { username, role = "member" } = req.body;
+      const { username, role = 'member' } = req.body;
 
       if (!username) {
         await client.query('ROLLBACK');
-        return next(new BadRequestError("El nombre de usuario es obligatorio"));
+        return next(new BadRequestError('El nombre de usuario es obligatorio'));
       }
 
-      if (!["admin", "member"].includes(role)) {
+      if (!['admin', 'member'].includes(role)) {
         await client.query('ROLLBACK');
-        return next(new BadRequestError("Rol no válido"));
+        return next(new BadRequestError('Rol no válido'));
       }
 
       // Verify user adding is owner or admin
@@ -94,19 +94,19 @@ export class GroupMemberController {
 
       if (roleCheckResult.rows.length === 0) {
         await client.query('ROLLBACK');
-        return next(new ForbiddenError("No tienes acceso a este grupo"));
+        return next(new ForbiddenError('No tienes acceso a este grupo'));
       }
 
       const currentUserRole = roleCheckResult.rows[0].role;
-      if (currentUserRole !== "owner" && currentUserRole !== "admin") {
+      if (currentUserRole !== 'owner' && currentUserRole !== 'admin') {
         await client.query('ROLLBACK');
-        return next(new ForbiddenError("No tienes permisos para añadir miembros"));
+        return next(new ForbiddenError('No tienes permisos para añadir miembros'));
       }
 
       // Only owner can add admins
-      if (role === "admin" && currentUserRole !== "owner") {
+      if (role === 'admin' && currentUserRole !== 'owner') {
         await client.query('ROLLBACK');
-        return next(new ForbiddenError("Solo el propietario puede añadir administradores"));
+        return next(new ForbiddenError('Solo el propietario puede añadir administradores'));
       }
 
       // Find user by username
@@ -119,7 +119,7 @@ export class GroupMemberController {
 
       if (findUserResult.rows.length === 0) {
         await client.query('ROLLBACK');
-        return next(new NotFoundError("Usuario no encontrado"));
+        return next(new NotFoundError('Usuario no encontrado'));
       }
 
       const newMemberId = findUserResult.rows[0].id;
@@ -139,7 +139,7 @@ export class GroupMemberController {
 
       if (memberExists) {
         await client.query('ROLLBACK');
-        return next(new BadRequestError("El usuario ya es miembro del grupo"));
+        return next(new BadRequestError('El usuario ya es miembro del grupo'));
       }
 
       // Add new member
@@ -169,14 +169,14 @@ export class GroupMemberController {
         [groupId, newMemberId]
       );
 
-      await client.query("COMMIT");
+      await client.query('COMMIT');
 
       res.status(201).json({
-        message: "Miembro añadido correctamente",
+        message: 'Miembro añadido correctamente',
         member: getMemberResult.rows[0],
       });
     } catch (error) {
-      await client.query("ROLLBACK");
+      await client.query('ROLLBACK');
       next(error);
     } finally {
       client.release();
@@ -201,12 +201,12 @@ export class GroupMemberController {
         );
 
         if (roleCheckResult.rows.length === 0) {
-          return next(new ForbiddenError("No tienes acceso a este grupo"));
+          return next(new ForbiddenError('No tienes acceso a este grupo'));
         }
 
         const currentUserRole = roleCheckResult.rows[0].role;
-        if (currentUserRole !== "owner" && currentUserRole !== "admin") {
-          return next(new ForbiddenError("No tienes permisos para eliminar miembros"));
+        if (currentUserRole !== 'owner' && currentUserRole !== 'admin') {
+          return next(new ForbiddenError('No tienes permisos para eliminar miembros'));
         }
 
         // Check member role to remove
@@ -219,22 +219,19 @@ export class GroupMemberController {
         );
 
         if (memberRoleResult.rows.length === 0) {
-          return next(new NotFoundError("Miembro no encontrado"));
+          return next(new NotFoundError('Miembro no encontrado'));
         }
 
         const memberRole = memberRoleResult.rows[0].role;
 
         // Admins cannot remove owner or other admins
-        if (
-          currentUserRole === "admin" &&
-          (memberRole === "owner" || memberRole === "admin")
-        ) {
-          return next(new ForbiddenError("No tienes permisos para eliminar a este miembro"));
+        if (currentUserRole === 'admin' && (memberRole === 'owner' || memberRole === 'admin')) {
+          return next(new ForbiddenError('No tienes permisos para eliminar a este miembro'));
         }
 
         // Cannot remove owner
-        if (memberRole === "owner") {
-          return next(new ForbiddenError("No se puede eliminar al propietario del grupo"));
+        if (memberRole === 'owner') {
+          return next(new ForbiddenError('No se puede eliminar al propietario del grupo'));
         }
       }
 
@@ -249,10 +246,10 @@ export class GroupMemberController {
       );
 
       if (deleteResult.rows.length === 0) {
-        return next(new NotFoundError("Miembro no encontrado"));
+        return next(new NotFoundError('Miembro no encontrado'));
       }
 
-      res.json({ message: "Miembro eliminado correctamente" });
+      res.json({ message: 'Miembro eliminado correctamente' });
     } catch (error) {
       next(error);
     }
@@ -267,13 +264,13 @@ export class GroupMemberController {
       const { role } = req.body;
 
       // Validate role
-      if (!["admin", "member"].includes(role)) {
-        return next(new BadRequestError("Rol no válido"));
+      if (!['admin', 'member'].includes(role)) {
+        return next(new BadRequestError('Rol no válido'));
       }
 
       // Cannot change own role
       if (memberUserId === userId) {
-        return next(new ForbiddenError("No puedes cambiar tus propios permisos"));
+        return next(new ForbiddenError('No puedes cambiar tus propios permisos'));
       }
 
       // Get group info and verify it exists
@@ -285,12 +282,12 @@ export class GroupMemberController {
       );
 
       if (groupResult.rows.length === 0) {
-        return next(new NotFoundError("Grupo no encontrado"));
+        return next(new NotFoundError('Grupo no encontrado'));
       }
 
       // Cannot change owner role
       if (memberUserId === groupResult.rows[0].owner_id) {
-        return next(new ForbiddenError("No se puede cambiar el rol del propietario"));
+        return next(new ForbiddenError('No se puede cambiar el rol del propietario'));
       }
 
       // Verify current user role in group
@@ -303,14 +300,14 @@ export class GroupMemberController {
       );
 
       if (currentUserRoleResult.rows.length === 0) {
-        return next(new ForbiddenError("No tienes acceso a este grupo"));
+        return next(new ForbiddenError('No tienes acceso a este grupo'));
       }
 
       const currentUserRole = currentUserRoleResult.rows[0].role;
 
       // Only owners and admins can change roles
-      if (currentUserRole !== "owner" && currentUserRole !== "admin") {
-        return next(new ForbiddenError("No tienes permisos para cambiar roles"));
+      if (currentUserRole !== 'owner' && currentUserRole !== 'admin') {
+        return next(new ForbiddenError('No tienes permisos para cambiar roles'));
       }
 
       // Get current role of member to modify
@@ -323,14 +320,18 @@ export class GroupMemberController {
       );
 
       if (memberRoleResult.rows.length === 0) {
-        return next(new NotFoundError("Miembro no encontrado"));
+        return next(new NotFoundError('Miembro no encontrado'));
       }
 
       const memberCurrentRole = memberRoleResult.rows[0].role;
 
       // Admins cannot change role of other admins
-      if (currentUserRole === "admin" && memberCurrentRole === "admin") {
-        return next(new ForbiddenError("Los administradores no pueden modificar el rol de otros administradores"));
+      if (currentUserRole === 'admin' && memberCurrentRole === 'admin') {
+        return next(
+          new ForbiddenError(
+            'Los administradores no pueden modificar el rol de otros administradores'
+          )
+        );
       }
 
       // Update role
@@ -345,7 +346,7 @@ export class GroupMemberController {
       );
 
       if (updateResult.rows.length === 0) {
-        return next(new NotFoundError("Miembro no encontrado"));
+        return next(new NotFoundError('Miembro no encontrado'));
       }
 
       // Get complete member information
@@ -366,7 +367,7 @@ export class GroupMemberController {
       );
 
       res.json({
-        message: "Rol actualizado correctamente",
+        message: 'Rol actualizado correctamente',
         member: getMemberResult.rows[0],
       });
     } catch (error) {
@@ -382,7 +383,7 @@ export class GroupMemberController {
       const { email } = req.body;
 
       if (!email) {
-        return next(new BadRequestError("El email es obligatorio"));
+        return next(new BadRequestError('El email es obligatorio'));
       }
 
       // Verify user inviting is a member
@@ -395,13 +396,13 @@ export class GroupMemberController {
       );
 
       if (memberCheckResult.rows.length === 0) {
-        return next(new ForbiddenError("No tienes acceso a este grupo"));
+        return next(new ForbiddenError('No tienes acceso a este grupo'));
       }
 
       // Only owners and admins can invite
       const role = memberCheckResult.rows[0].role;
-      if (role !== "owner" && role !== "admin") {
-        return next(new ForbiddenError("No tienes permisos para invitar usuarios"));
+      if (role !== 'owner' && role !== 'admin') {
+        return next(new ForbiddenError('No tienes permisos para invitar usuarios'));
       }
 
       // Verify group exists
@@ -413,7 +414,7 @@ export class GroupMemberController {
       );
 
       if (groupResult.rows.length === 0) {
-        return next(new NotFoundError("Grupo no encontrado"));
+        return next(new NotFoundError('Grupo no encontrado'));
       }
 
       // Find user by email
@@ -425,7 +426,7 @@ export class GroupMemberController {
       );
 
       if (userResult.rows.length === 0) {
-        return next(new NotFoundError("Usuario no encontrado"));
+        return next(new NotFoundError('Usuario no encontrado'));
       }
 
       const invitedUserId = userResult.rows[0].id;
@@ -442,7 +443,7 @@ export class GroupMemberController {
       );
 
       if (existingMemberResult.rows[0].exists) {
-        return next(new BadRequestError("El usuario ya es miembro del grupo"));
+        return next(new BadRequestError('El usuario ya es miembro del grupo'));
       }
 
       // Add user as member with 'member' role
@@ -454,7 +455,7 @@ export class GroupMemberController {
         [groupId, invitedUserId]
       );
 
-      res.json({ message: "Usuario invitado correctamente" });
+      res.json({ message: 'Usuario invitado correctamente' });
     } catch (error) {
       next(error);
     }
@@ -468,7 +469,9 @@ export class GroupMemberController {
       const userId = req.user!.id;
 
       if (!query || query.trim().length < 2) {
-        return next(new BadRequestError("La consulta de búsqueda debe tener al menos 2 caracteres"));
+        return next(
+          new BadRequestError('La consulta de búsqueda debe tener al menos 2 caracteres')
+        );
       }
 
       // Verify user is a member
@@ -483,7 +486,7 @@ export class GroupMemberController {
       );
 
       if (!memberCheckResult.rows[0].is_member) {
-        return next(new ForbiddenError("No tienes acceso a este grupo"));
+        return next(new ForbiddenError('No tienes acceso a este grupo'));
       }
 
       // Get IDs of users who are already members
@@ -494,9 +497,7 @@ export class GroupMemberController {
         [groupId]
       );
 
-      const existingMemberIds = existingMembersResult.rows.map(
-        (row) => row.user_id
-      );
+      const existingMemberIds = existingMembersResult.rows.map(row => row.user_id);
 
       // Search users matching query who are not members
       // email is excluded from SELECT to protect user PII
@@ -533,15 +534,17 @@ export class GroupMemberController {
       );
 
       if (memberCheckResult.rows.length === 0) {
-        return next(new ForbiddenError("No eres miembro de este grupo"));
+        return next(new ForbiddenError('No eres miembro de este grupo'));
       }
 
       // Check if user is owner
       const role = memberCheckResult.rows[0].role;
-      if (role === "owner") {
-        return next(new BadRequestError(
-          "Eres el propietario del grupo. Transfiere la propiedad antes de abandonar o elimina el grupo."
-        ));
+      if (role === 'owner') {
+        return next(
+          new BadRequestError(
+            'Eres el propietario del grupo. Transfiere la propiedad antes de abandonar o elimina el grupo.'
+          )
+        );
       }
 
       // Remove user from group
@@ -553,7 +556,7 @@ export class GroupMemberController {
         [groupId, userId]
       );
 
-      res.json({ message: "Has abandonado el grupo correctamente" });
+      res.json({ message: 'Has abandonado el grupo correctamente' });
     } catch (error) {
       next(error);
     }
@@ -569,10 +572,10 @@ export class GroupMemberController {
       const { newOwnerId } = req.body;
 
       if (!newOwnerId) {
-        return next(new BadRequestError("El ID del nuevo propietario es obligatorio"));
+        return next(new BadRequestError('El ID del nuevo propietario es obligatorio'));
       }
 
-      await client.query("BEGIN");
+      await client.query('BEGIN');
 
       // Validate current ownership and new owner membership atomically (FOR UPDATE locks the group row)
       const groupResult = await client.query(
@@ -581,13 +584,13 @@ export class GroupMemberController {
       );
 
       if (groupResult.rows.length === 0) {
-        await client.query("ROLLBACK");
-        return next(new NotFoundError("Grupo no encontrado"));
+        await client.query('ROLLBACK');
+        return next(new NotFoundError('Grupo no encontrado'));
       }
 
       if (groupResult.rows[0].owner_id !== userId) {
-        await client.query("ROLLBACK");
-        return next(new ForbiddenError("Solo el propietario puede transferir la propiedad"));
+        await client.query('ROLLBACK');
+        return next(new ForbiddenError('Solo el propietario puede transferir la propiedad'));
       }
 
       // Verify new owner is a member (inside transaction)
@@ -602,15 +605,15 @@ export class GroupMemberController {
       );
 
       if (!newOwnerCheckResult.rows[0].is_member) {
-        await client.query("ROLLBACK");
-        return next(new BadRequestError("El nuevo propietario debe ser miembro del grupo"));
+        await client.query('ROLLBACK');
+        return next(new BadRequestError('El nuevo propietario debe ser miembro del grupo'));
       }
 
       // Update owner in user_groups table
-      await client.query(
-        `UPDATE user_groups SET owner_id = $1 WHERE id = $2`,
-        [newOwnerId, groupId]
-      );
+      await client.query(`UPDATE user_groups SET owner_id = $1 WHERE id = $2`, [
+        newOwnerId,
+        groupId,
+      ]);
 
       // Update old owner role to 'admin'
       await client.query(
@@ -624,11 +627,11 @@ export class GroupMemberController {
         [groupId, newOwnerId]
       );
 
-      await client.query("COMMIT");
+      await client.query('COMMIT');
 
-      res.json({ message: "Propiedad del grupo transferida correctamente" });
+      res.json({ message: 'Propiedad del grupo transferida correctamente' });
     } catch (error) {
-      await client.query("ROLLBACK");
+      await client.query('ROLLBACK');
       next(error);
     } finally {
       client.release();

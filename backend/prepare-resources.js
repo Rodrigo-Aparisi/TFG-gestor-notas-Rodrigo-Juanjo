@@ -11,7 +11,7 @@ const dirs = [
   'uploads/note-images',
   'uploads/group-note-images',
   'templates',
-  'templates/emails'
+  'templates/emails',
 ];
 
 dirs.forEach(dir => {

@@ -9,7 +9,7 @@
   --black: #000;
   --lightBlue: #17a;
   --header-height: 80px;
-  
+
   /* Theme colors para el modo oscuro por defecto */
   --theme-background: var(--background-black);
   --theme-border: var(--dorado);
@@ -28,7 +28,8 @@
   box-sizing: border-box;
 }
 
-html, body {
+html,
+body {
   height: 100%;
   width: 100%;
   overflow-x: hidden;
@@ -109,7 +110,6 @@ body {
   overflow: hidden;
 }
 
-
 /* Logo */
 .logo {
   color: var(--dorado);
@@ -141,7 +141,6 @@ body {
   font-weight: bold;
   font-size: 18px;
 }
-
 
 /* Botones generales */
 button {
@@ -206,7 +205,7 @@ button:hover {
   background-color: rgba(255, 198, 0, 0.1);
   border-radius: 4px;
 }
-.icon-label{
+.icon-label {
   color: var(--dorado);
   font-size: 1rem;
   margin-top: 0.2rem;
@@ -335,19 +334,19 @@ body.light-theme,
   .header nav {
     padding: 0 1rem;
   }
-  
+
   .logo {
     font-size: 1.2rem;
   }
-  
+
   .nav-left {
     gap: 1rem;
   }
-  
+
   .nav-icons {
     gap: 0.5rem;
   }
-  
+
   .icon-button {
     font-size: 1rem;
     padding: 0.4rem;
@@ -358,11 +357,11 @@ body.light-theme,
   .header nav {
     padding: 0 0.5rem;
   }
-  
+
   .logo {
     font-size: 1rem;
   }
-  
+
   .dropdown-menu button {
     padding: 0.6rem 0.8rem;
     font-size: 0.9rem;
@@ -374,34 +373,34 @@ body.light-theme,
   :root {
     --header-height: 60px; /* Reducir altura del header en móviles */
   }
-  
+
   .header {
     padding: 0.5rem 0;
   }
-  
+
   .header nav {
     height: var(--header-height);
     padding: 0 0.5rem;
     justify-content: space-between;
   }
-  
+
   .nav-left {
     gap: 1rem;
     width: 100%;
     justify-content: space-between;
   }
-  
+
   /* Mantener el texto del logo visible pero con tamaño reducido */
   .logo-text {
     font-size: 14px;
     display: inline-block;
   }
-  
+
   /* Ajustar tamaño del logo */
   .logo-image {
     height: 32px;
   }
-  
+
   /* Ajustar el icono y el texto */
   .icon-button {
     padding: 0.3rem;
@@ -411,12 +410,12 @@ body.light-theme,
     justify-content: center;
     gap: 2px;
   }
-  
+
   /* Ocultar etiquetas de texto en los iconos */
   .icon-label {
     display: none;
   }
-  
+
   /* Ajustar menú de usuario */
   .user-name {
     font-size: 0.8rem;
@@ -425,21 +424,21 @@ body.light-theme,
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  
+
   .auth-container {
     margin-left: auto;
   }
-  
+
   .user-menu-container {
     padding: 2px 4px;
   }
-  
+
   /* Ajustar dropdown */
   .dropdown-menu {
     right: -10px;
     min-width: 150px;
   }
-  
+
   /* Asegurar que el dropdown se muestre correctamente cuando está activo */
   .dropdown-menu.show {
     opacity: 1;
@@ -452,42 +451,42 @@ body.light-theme,
   :root {
     --header-height: 50px;
   }
-  
+
   .header nav {
     padding: 0 0.3rem;
   }
-  
+
   /* Hacer el menú más compacto */
   .nav-icons {
     gap: 0.2rem;
   }
-  
+
   .icon-button {
     padding: 0.2rem;
     font-size: 0.8rem;
   }
-  
+
   .logo-image {
     height: 28px;
   }
-  
+
   /* Logo text aún más pequeño en pantallas muy pequeñas */
   .logo-text {
     font-size: 12px;
   }
-  
+
   /* Ajustar tamaño de imagen de perfil */
   .header-profile-image,
   .user-menu-icon {
     width: 28px;
     height: 28px;
   }
-  
+
   .dropdown-menu button {
     padding: 0.6rem 0.8rem;
     font-size: 0.8rem;
   }
-  
+
   .login-button {
     padding: 0.3rem 0.8rem;
     font-size: 0.8rem;
@@ -510,17 +509,17 @@ body.light-theme,
     cursor: pointer;
     padding: 0.3rem;
   }
-  
+
   /* Ajustar estructura del header */
   .header nav {
     position: relative;
   }
-  
+
   /* Ocultar nav-icons por defecto */
   .nav-icons {
     display: none;
   }
-  
+
   /* Mostrar nav-icons cuando el menú móvil está activo */
   .nav-icons.mobile-active {
     display: flex;
@@ -534,12 +533,12 @@ body.light-theme,
     border-bottom: 2px solid var(--dorado);
     z-index: 1000;
   }
-  
+
   /* Ajustar los iconos en el menú desplegable */
   .nav-icons.mobile-active .icon-button {
     flex-direction: column;
   }
-  
+
   /* Mostrar etiquetas de texto cuando el menú está desplegado */
   .nav-icons.mobile-active .icon-label {
     display: block;
@@ -567,8 +566,8 @@ body.light-theme,
 }
 
 .week-view-button::after {
-  content: "\f107"; /* Código del icono de flecha hacia abajo de Font Awesome */
-  font-family: "Font Awesome 5 Free";
+  content: '\f107'; /* Código del icono de flecha hacia abajo de Font Awesome */
+  font-family: 'Font Awesome 5 Free';
   font-weight: 900;
   position: absolute;
   right: 8px;

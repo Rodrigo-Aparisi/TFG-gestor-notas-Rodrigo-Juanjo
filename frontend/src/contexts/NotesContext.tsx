@@ -23,7 +23,11 @@ interface NotesContextType {
   handleExportNote: (format: string, noteId?: string) => void;
 
   // Text editing functions
-  handleKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>, noteId: string, isNewNote?: boolean) => void;
+  handleKeyDown: (
+    e: React.KeyboardEvent<HTMLTextAreaElement>,
+    noteId: string,
+    isNewNote?: boolean
+  ) => void;
   insertList: (noteId: string, type: 'bullet' | 'number', isNewNote?: boolean) => void;
   autoResizeTextarea?: (element: HTMLTextAreaElement) => void;
 
@@ -44,11 +48,7 @@ interface NotesProviderProps {
 }
 
 export const NotesProvider: React.FC<NotesProviderProps> = ({ children, value }) => {
-  return (
-    <NotesContext.Provider value={value}>
-      {children}
-    </NotesContext.Provider>
-  );
+  return <NotesContext.Provider value={value}>{children}</NotesContext.Provider>;
 };
 
 // Custom hook to use the NotesContext

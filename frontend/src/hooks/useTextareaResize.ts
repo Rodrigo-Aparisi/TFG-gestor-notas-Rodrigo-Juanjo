@@ -3,17 +3,17 @@ import { useCallback, useEffect } from 'react';
 export function useTextareaResize() {
   const autoResizeTextarea = useCallback((element: HTMLTextAreaElement) => {
     if (!element) return;
-    
+
     // Guarda la posición actual del scroll
     const scrollPos = element.scrollTop;
-    
+
     // Resetea la altura para obtener la altura real del contenido
     element.style.height = 'auto';
-    
+
     const isCreateNote = element.closest('.create-note');
     const parentNote = element.closest('.note-card');
     const isFocused = parentNote?.classList.contains('focused');
-    
+
     if (isCreateNote) {
       // Para el textarea de crear nota
       element.style.height = 'auto';
@@ -30,14 +30,14 @@ export function useTextareaResize() {
       const newHeight = Math.min(element.scrollHeight, 500);
       element.style.height = `${newHeight}px`;
     }
-    
+
     // Restaura la posición del scroll
     element.scrollTop = scrollPos;
   }, []);
 
   const resizeAllTextareas = useCallback(() => {
     const textareas = document.querySelectorAll('.note-card textarea');
-    textareas.forEach((textarea) => {
+    textareas.forEach(textarea => {
       autoResizeTextarea(textarea as HTMLTextAreaElement);
     });
   }, [autoResizeTextarea]);
@@ -52,6 +52,6 @@ export function useTextareaResize() {
 
   return {
     autoResizeTextarea,
-    resizeAllTextareas
+    resizeAllTextareas,
   };
 }

@@ -45,12 +45,15 @@ export function useProfileImage(): UseProfileImageResult {
     }
   }, [user?.profile_image, loadImage]);
 
-  const refreshProfileImage = useCallback((newPath?: string) => {
-    const path = newPath ?? user?.profile_image;
-    if (path) {
-      loadImage(path);
-    }
-  }, [user?.profile_image, loadImage]);
+  const refreshProfileImage = useCallback(
+    (newPath?: string) => {
+      const path = newPath ?? user?.profile_image;
+      if (path) {
+        loadImage(path);
+      }
+    },
+    [user?.profile_image, loadImage]
+  );
 
   return {
     profileImageUrl,
@@ -58,6 +61,6 @@ export function useProfileImage(): UseProfileImageResult {
     imageError,
     setImageError,
     setImageLoaded,
-    refreshProfileImage
+    refreshProfileImage,
   };
 }

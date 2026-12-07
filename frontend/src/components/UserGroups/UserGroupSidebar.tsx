@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from "react";
-import { Group } from "../../types";
-import { FaEdit } from "react-icons/fa";
+import React, { useEffect, useState } from 'react';
+import { Group } from '../../types';
+import { FaEdit } from 'react-icons/fa';
 
 interface UserGroupSidebarProps {
   groups: Group[];
@@ -19,7 +19,7 @@ const UserGroupSidebar: React.FC<UserGroupSidebarProps> = ({
 }) => {
   // Mantener una copia local de los grupos para asegurar que los cambios se reflejan
   const [localGroups, setLocalGroups] = useState<Group[]>(groups);
-  
+
   // Actualizar los grupos locales cuando cambian los props
   useEffect(() => {
     setLocalGroups(groups);
@@ -31,9 +31,9 @@ const UserGroupSidebar: React.FC<UserGroupSidebarProps> = ({
         {/* Encabezado del sidebar */}
         <div className="sidebar-header">
           <h2
-            onClick={() => onGroupSelect("")}
+            onClick={() => onGroupSelect('')}
             tabIndex={0}
-            onKeyDown={e => e.key === 'Enter' && onGroupSelect("")}
+            onKeyDown={e => e.key === 'Enter' && onGroupSelect('')}
             style={{ cursor: 'pointer' }}
           >
             Mis Grupos
@@ -41,13 +41,11 @@ const UserGroupSidebar: React.FC<UserGroupSidebarProps> = ({
         </div>
         {/* Grupos */}
         {localGroups
-          .filter((group) => !group.isDefault && group.id !== "trash")
-          .map((group) => (
+          .filter(group => !group.isDefault && group.id !== 'trash')
+          .map(group => (
             <div
               key={`group-${group.id}`}
-              className={`group-item ${
-                activeGroup === group.id ? "active" : ""
-              }`}
+              className={`group-item ${activeGroup === group.id ? 'active' : ''}`}
               role="option"
               tabIndex={0}
               aria-selected={activeGroup === group.id}
@@ -57,7 +55,7 @@ const UserGroupSidebar: React.FC<UserGroupSidebarProps> = ({
               <div className="group-actions-left">
                 <button
                   className="action-button edit-button"
-                  onClick={(e) => {
+                  onClick={e => {
                     e.stopPropagation();
                     onEditGroupName(group.id);
                   }}

@@ -19,7 +19,12 @@ router.get('/', noteController.getGroups);
 router.post('/', noteController.createGroup);
 router.put('/:id', noteController.updateGroup);
 router.delete('/:id', noteController.deleteGroup);
-router.post('/notes/upload-image', upload.single('image'), handleMulterError, userGroupController.uploadGroupNoteImage);
+router.post(
+  '/notes/upload-image',
+  upload.single('image'),
+  handleMulterError,
+  userGroupController.uploadGroupNoteImage
+);
 router.delete('/notes/:noteId/images/:imageIndex', userGroupController.deleteGroupNoteImage);
 
 // Rutas para gestionar notas dentro de grupos

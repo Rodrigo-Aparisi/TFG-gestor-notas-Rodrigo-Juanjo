@@ -1,10 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 
-export const validateRegister = (
-  req: Request,
-  res: Response,
-  next: NextFunction
-): void => {
+export const validateRegister = (req: Request, res: Response, next: NextFunction): void => {
   const { username, email, password } = req.body;
 
   // Validar email

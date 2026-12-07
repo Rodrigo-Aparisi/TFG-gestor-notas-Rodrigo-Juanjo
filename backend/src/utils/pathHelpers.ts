@@ -19,10 +19,7 @@ import { logger } from '../config/logger';
  * const safe = validateSafePath('/uploads/file.jpg', '/var/www/uploads');
  * // Returns: '/var/www/uploads/file.jpg' if safe, null if path traversal detected
  */
-export function validateSafePath(
-  filePath: string,
-  allowedDir: string
-): string | null {
+export function validateSafePath(filePath: string, allowedDir: string): string | null {
   try {
     // Normalize the paths to resolve .. and . segments
     const normalizedPath = path.normalize(filePath);
@@ -34,17 +31,13 @@ export function validateSafePath(
 
     // Check if the resolved path starts with the allowed directory
     if (!absolutePath.startsWith(absoluteAllowedDir)) {
-      logger.warn(
-        `Path traversal attempt detected: "${filePath}" escapes "${allowedDir}"`
-      );
+      logger.warn(`Path traversal attempt detected: "${filePath}" escapes "${allowedDir}"`);
       return null;
     }
 
     // Additional check: ensure no .. remains in normalized path
     if (normalizedPath.includes('..')) {
-      logger.warn(
-        `Path traversal attempt detected: "${filePath}" contains ".."`
-      );
+      logger.warn(`Path traversal attempt detected: "${filePath}" contains ".."`);
       return null;
     }
 
@@ -65,10 +58,7 @@ export function validateSafePath(
  * @example
  * safeDeleteFile('/uploads/profile-images/old.jpg', '/var/www/uploads');
  */
-export async function safeDeleteFile(
-  filePath: string,
-  allowedDir: string
-): Promise<boolean> {
+export async function safeDeleteFile(filePath: string, allowedDir: string): Promise<boolean> {
   try {
     const safePath = validateSafePath(filePath, allowedDir);
 
@@ -155,9 +145,7 @@ export function extractSafeRelativePath(
   }
 
   // Remove prefix
-  const relativePath = dbPath.startsWith(prefix)
-    ? dbPath.substring(prefix.length)
-    : dbPath;
+  const relativePath = dbPath.startsWith(prefix) ? dbPath.substring(prefix.length) : dbPath;
 
   // Validate that result doesn't contain path traversal
   if (relativePath.includes('..') || relativePath.includes('\0')) {

@@ -20,7 +20,7 @@ export const pool = new Pool({
   connectionTimeoutMillis: parseInt(process.env.PG_CONN_TIMEOUT || '2000'),
 });
 
-pool.on('error', (err) => {
+pool.on('error', err => {
   logger.error('Unexpected error on idle PostgreSQL client', { message: err.message });
 });
 

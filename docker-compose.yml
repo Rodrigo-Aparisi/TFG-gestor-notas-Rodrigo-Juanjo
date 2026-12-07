@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:-olympus_dev_password}
       POSTGRES_DB: ${DB_NAME:-olympus_scribe}
     ports:
-      - "${DB_PORT:-5432}:5432"
+      - '${DB_PORT:-5432}:5432'
     volumes:
       - postgres_data:/var/lib/postgresql/data
       # Fuente única del esquema: el mismo database.sql que se usa en setup manual
@@ -16,7 +16,7 @@ services:
     networks:
       - app
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-olympus} -d ${DB_NAME:-olympus_scribe}"]
+      test: ['CMD-SHELL', 'pg_isready -U ${DB_USER:-olympus} -d ${DB_NAME:-olympus_scribe}']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -45,13 +45,13 @@ services:
       EMAIL_USER: ${EMAIL_USER:-}
       EMAIL_APP_PASSWORD: ${EMAIL_APP_PASSWORD:-}
     ports:
-      - "${BACKEND_PORT:-3001}:3001"
+      - '${BACKEND_PORT:-3001}:3001'
     volumes:
       - uploads_data:/app/uploads
     networks:
       - app
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:3001/api/health 2>/dev/null || exit 1"]
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:3001/api/health 2>/dev/null || exit 1']
       interval: 30s
       timeout: 5s
       retries: 3
@@ -69,11 +69,11 @@ services:
       backend:
         condition: service_healthy
     ports:
-      - "${FRONTEND_PORT:-80}:80"
+      - '${FRONTEND_PORT:-80}:80'
     networks:
       - app
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:80/ 2>/dev/null || exit 1"]
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:80/ 2>/dev/null || exit 1']
       interval: 30s
       timeout: 5s
       retries: 3

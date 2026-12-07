@@ -17,7 +17,7 @@ const ReminderList: React.FC<ReminderListProps> = ({
   maxVisible,
   onReminderClick,
   onShowMore,
-  focusedReminder
+  focusedReminder,
 }) => {
   const hasMoreReminders = reminders.length > maxVisible;
 
@@ -33,9 +33,9 @@ const ReminderList: React.FC<ReminderListProps> = ({
       ))}
 
       {hasMoreReminders && (
-        <button 
+        <button
           className="show-more-reminders"
-          onClick={(e) => {
+          onClick={e => {
             e.stopPropagation();
             onShowMore(date);
           }}

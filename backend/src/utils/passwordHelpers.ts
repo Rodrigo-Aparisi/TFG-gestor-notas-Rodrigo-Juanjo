@@ -14,23 +14,23 @@ export const PASSWORD_REQUIREMENTS: PasswordRequirement[] = [
   {
     regex: /.{8,}/,
     message: 'La contraseña debe tener al menos 8 caracteres',
-    label: 'Mínimo 8 caracteres'
+    label: 'Mínimo 8 caracteres',
   },
   {
     regex: /[A-Z]/,
     message: 'La contraseña debe incluir al menos una letra mayúscula',
-    label: 'Al menos una mayúscula (A-Z)'
+    label: 'Al menos una mayúscula (A-Z)',
   },
   {
     regex: /[a-z]/,
     message: 'La contraseña debe incluir al menos una letra minúscula',
-    label: 'Al menos una minúscula (a-z)'
+    label: 'Al menos una minúscula (a-z)',
   },
   {
     regex: /[0-9]/,
     message: 'La contraseña debe incluir al menos un número',
-    label: 'Al menos un número (0-9)'
-  }
+    label: 'Al menos un número (0-9)',
+  },
 ];
 
 export interface PasswordValidationResult {
@@ -56,14 +56,14 @@ export function validatePasswordStrength(password: string): PasswordValidationRe
     }
     return {
       label: req.label,
-      met
+      met,
     };
   });
 
   return {
     isValid: errors.length === 0,
     errors,
-    requirements
+    requirements,
   };
 }
 

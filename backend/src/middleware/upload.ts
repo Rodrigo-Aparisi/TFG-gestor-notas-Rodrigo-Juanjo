@@ -117,7 +117,9 @@ export const deleteImage = async (imageUrl: string): Promise<void> => {
     const relativePath = imageUrl.startsWith('/') ? imageUrl.slice(1) : imageUrl;
     const deleted = await safeDeleteFile(relativePath, UPLOADS_DIR);
     if (!deleted) {
-      logger.warn('No se pudo eliminar imagen (ruta insegura o archivo no encontrado)', { imageUrl });
+      logger.warn('No se pudo eliminar imagen (ruta insegura o archivo no encontrado)', {
+        imageUrl,
+      });
     }
   } catch (err) {
     logger.error('Error inesperado al eliminar imagen', { imageUrl, err });

@@ -12,14 +12,17 @@ interface NotesGridProps {
 const NotesGrid: React.FC<NotesGridProps> = ({ notes, isLoading }) => {
   const breakpointColumns = {
     default: 5, // Número de columnas en pantallas grandes
-    1100: 3,    // 3 columnas en pantallas medianas
-    768: 2,     // 2 columnas en tablets
-    480: 1      // 1 columna en móviles
+    1100: 3, // 3 columnas en pantallas medianas
+    768: 2, // 2 columnas en tablets
+    480: 1, // 1 columna en móviles
   };
 
   if (isLoading) {
     return (
-      <div className="notes-grid-skeleton" style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', padding: '16px' }}>
+      <div
+        className="notes-grid-skeleton"
+        style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', padding: '16px' }}
+      >
         {Array.from({ length: 6 }).map((_, i) => (
           <div
             key={i}
@@ -43,9 +46,7 @@ const NotesGrid: React.FC<NotesGridProps> = ({ notes, isLoading }) => {
       columnClassName="masonry-grid_column"
     >
       {notes.length > 0 ? (
-        notes.map(note => (
-          <NoteCard key={note.id} note={note} />
-        ))
+        notes.map(note => <NoteCard key={note.id} note={note} />)
       ) : (
         <div className="no-notes">No hay notas para mostrar</div>
       )}

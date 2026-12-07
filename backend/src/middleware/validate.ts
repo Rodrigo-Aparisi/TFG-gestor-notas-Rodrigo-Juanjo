@@ -22,7 +22,7 @@ export const validate = (schema: ValidatableSchema) => {
         // Formatear errores de Zod de forma legible
         const errors = error.errors.map(err => ({
           field: err.path.join('.'),
-          message: err.message
+          message: err.message,
         }));
 
         // Crear mensaje de error descriptivo
@@ -31,14 +31,14 @@ export const validate = (schema: ValidatableSchema) => {
         return res.status(400).json({
           error: 'Validación fallida',
           details: errorMessage,
-          errors: errors
+          errors: errors,
         });
       }
 
       // Error inesperado
       console.error('Error en validación:', error);
       return res.status(500).json({
-        error: 'Error al validar datos'
+        error: 'Error al validar datos',
       });
     }
   };
@@ -56,17 +56,17 @@ export const validateParams = (schema: AnyZodObject) => {
       if (error instanceof ZodError) {
         const errors = error.errors.map(err => ({
           field: err.path.join('.'),
-          message: err.message
+          message: err.message,
         }));
 
         return res.status(400).json({
           error: 'Parámetros inválidos',
-          errors: errors
+          errors: errors,
         });
       }
 
       return res.status(500).json({
-        error: 'Error al validar parámetros'
+        error: 'Error al validar parámetros',
       });
     }
   };
@@ -84,17 +84,17 @@ export const validateQuery = (schema: AnyZodObject) => {
       if (error instanceof ZodError) {
         const errors = error.errors.map(err => ({
           field: err.path.join('.'),
-          message: err.message
+          message: err.message,
         }));
 
         return res.status(400).json({
           error: 'Query inválida',
-          errors: errors
+          errors: errors,
         });
       }
 
       return res.status(500).json({
-        error: 'Error al validar query'
+        error: 'Error al validar query',
       });
     }
   };

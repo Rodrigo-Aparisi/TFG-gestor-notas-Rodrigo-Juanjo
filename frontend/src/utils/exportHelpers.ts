@@ -61,18 +61,11 @@ export function exportAsPDF(
       images.length > 0
         ? `<div class="images">
             <h2>Imágenes adjuntas</h2>
-            ${images
-              .map(
-                (img) =>
-                  `<img src="${imageBaseUrl}${img}" alt="Imagen adjunta">`
-              )
-              .join('')}
+            ${images.map(img => `<img src="${imageBaseUrl}${img}" alt="Imagen adjunta">`).join('')}
           </div>`
         : '';
 
-    const authorHTML = safeAuthor
-      ? `<div class="note-info">Por: ${safeAuthor}</div>`
-      : '';
+    const authorHTML = safeAuthor ? `<div class="note-info">Por: ${safeAuthor}</div>` : '';
 
     iframe.onload = () => {
       const iframeDoc = iframe.contentDocument || iframe.contentWindow?.document;

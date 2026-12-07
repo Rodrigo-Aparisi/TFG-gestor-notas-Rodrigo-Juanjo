@@ -15,16 +15,24 @@ const { combine, timestamp, printf, colorize, json, errors } = winston.format;
  * List of keys whose values must never appear in logs.
  */
 const SENSITIVE_KEYS = [
-  'password', 'currentpassword', 'newpassword', 'confirmpassword',
-  'token', 'accesstoken', 'refreshtoken', 'authorization',
-  'jwt_secret', 'email_app_password', 'secret',
+  'password',
+  'currentpassword',
+  'newpassword',
+  'confirmpassword',
+  'token',
+  'accesstoken',
+  'refreshtoken',
+  'authorization',
+  'jwt_secret',
+  'email_app_password',
+  'secret',
 ];
 
 /**
  * Winston format that replaces sensitive field values with [REDACTED].
  * Applied before all other formats so no transport ever sees the raw value.
  */
-const redactSensitive = winston.format((info) => {
+const redactSensitive = winston.format(info => {
   const redact = (obj: Record<string, unknown>, seen = new WeakSet()): void => {
     if (seen.has(obj)) return;
     seen.add(obj);

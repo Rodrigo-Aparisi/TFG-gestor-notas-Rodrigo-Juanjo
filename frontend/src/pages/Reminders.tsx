@@ -14,7 +14,6 @@ import WeekView from '../components/Reminders/WeekView';
 import ReminderDashboard from '../components/Reminders/ReminderDashboard';
 import { getWeekStart } from '../components/Reminders/ReminderUtils';
 
-
 const Reminders: React.FC = () => {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [reminders, setReminders] = useState<Reminder[]>([]);
@@ -32,14 +31,14 @@ const Reminders: React.FC = () => {
     time: '',
     statusId: 1,
     hasTime: false,
-    sendEmail: false
+    sendEmail: false,
   });
 
   const [currentMonth, setCurrentMonth] = useState(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
-  
+
   useEffect(() => {
     const loadReminders = async () => {
       try {
@@ -47,36 +46,36 @@ const Reminders: React.FC = () => {
         const weekStart = getWeekStart(selectedDate);
         const weekEnd = new Date(weekStart);
         weekEnd.setDate(weekStart.getDate() + 6);
-        
+
         // Obtener el primer y último día del mes visible
         const monthStart = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
         const monthEnd = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0);
-        
+
         // Calcular el rango más amplio que incluya tanto la semana como el mes
         const startDate = new Date(Math.min(weekStart.getTime(), monthStart.getTime()));
         startDate.setDate(startDate.getDate() - 7); // Una semana extra antes
-        
+
         const endDate = new Date(Math.max(weekEnd.getTime(), monthEnd.getTime()));
         endDate.setDate(endDate.getDate() + 7); // Una semana extra después
-        
+
         const response = await calendarService.getReminders({
           startDate,
-          endDate
+          endDate,
         });
-  
+
         if (response && response.reminders) {
           const transformedReminders = response.reminders.map((reminder: Reminder) => ({
             ...reminder,
-            dateTime: new Date(reminder.dateTime)
+            dateTime: new Date(reminder.dateTime),
           }));
-          
+
           setReminders(transformedReminders);
         }
       } catch (error) {
         console.error('Error loading reminders:', error);
       }
     };
-  
+
     loadReminders();
   }, [currentMonth, selectedDate]);
 
@@ -86,10 +85,12 @@ const Reminders: React.FC = () => {
       document.body.style.overflow = '';
     };
   }, []);
-  
+
   useEffect(() => {
     if (editingReminder) {
-      const textarea = document.querySelector('.reminder-edit-content textarea') as HTMLTextAreaElement;
+      const textarea = document.querySelector(
+        '.reminder-edit-content textarea'
+      ) as HTMLTextAreaElement;
       if (textarea) {
         textarea.style.height = 'auto';
         textarea.style.height = `${textarea.scrollHeight}px`;
@@ -103,9 +104,9 @@ const Reminders: React.FC = () => {
         toast.error('Por favor ingresa un título');
         return;
       }
-  
+
       const dateTime = new Date(newReminder.date);
-      
+
       if (newReminder.hasTime && newReminder.time) {
         const [hours, minutes] = newReminder.time.split(':');
         dateTime.setHours(parseInt(hours), parseInt(minutes));
@@ -113,50 +114,52 @@ const Reminders: React.FC = () => {
         // Si no hay hora, establecer a mediodía para evitar problemas de zona horaria
         dateTime.setHours(12, 0, 0, 0);
       }
-  
+
       const reminderData = {
         title: newReminder.title,
         description: newReminder.description,
         dateTime: dateTime,
         statusId: selectedStatus,
         hasTime: newReminder.hasTime,
-        sendEmail: newReminder.sendEmail
+        sendEmail: newReminder.sendEmail,
       };
-    
+
       const response = await calendarService.createReminder(reminderData);
-  
+
       if (response.reminder) {
         // Usar la misma lógica de carga que en loadReminders
         const firstDay = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
         const startingDayIndex = (firstDay.getDay() + 6) % 7;
         const visibleStartDate = new Date(firstDay);
         visibleStartDate.setDate(visibleStartDate.getDate() - startingDayIndex);
-  
+
         const lastDay = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0);
         const daysInMonth = lastDay.getDate();
         const remainingDays = 42 - (startingDayIndex + daysInMonth);
         const visibleEndDate = new Date(lastDay);
         visibleEndDate.setDate(visibleEndDate.getDate() + remainingDays);
-  
+
         const updatedResponse = await calendarService.getReminders({
           startDate: visibleStartDate,
-          endDate: visibleEndDate
+          endDate: visibleEndDate,
         });
-  
+
         if (updatedResponse && updatedResponse.reminders) {
-          setReminders(updatedResponse.reminders.map((reminder: Reminder) => ({
-            ...reminder,
-            dateTime: new Date(reminder.dateTime)
-          })));
+          setReminders(
+            updatedResponse.reminders.map((reminder: Reminder) => ({
+              ...reminder,
+              dateTime: new Date(reminder.dateTime),
+            }))
+          );
         }
-  
+
         setNewReminder({
           title: '',
           description: '',
           date: new Date(),
           time: '',
           statusId: 1,
-          hasTime: false
+          hasTime: false,
         });
       }
     } catch (error) {
@@ -183,9 +186,9 @@ const Reminders: React.FC = () => {
     setSelectedDate(date);
     setNewReminder(prev => ({
       ...prev,
-      date: date
+      date: date,
     }));
-    
+
     if (date.getMonth() !== currentMonth.getMonth()) {
       setCurrentMonth(new Date(date.getFullYear(), date.getMonth(), 1));
     }
@@ -201,27 +204,24 @@ const Reminders: React.FC = () => {
 
   const handleSaveReminder = async () => {
     if (!focusedReminder || !editingReminder) return;
-    
-    try {
-        const updatePayload: UpdateReminderData = {
-          title: editingReminder.title,
-          description: editingReminder.description,
-          dateTime: editingReminder.dateTime.toISOString(),
-          statusId: editingStatus,
-          hasTime: editingReminder.hasTime,
-          sendEmail: editingReminder.sendEmail
-        };
 
-        const response = await calendarService.updateReminder(
-            focusedReminder.id,
-            updatePayload
-        );
+    try {
+      const updatePayload: UpdateReminderData = {
+        title: editingReminder.title,
+        description: editingReminder.description,
+        dateTime: editingReminder.dateTime.toISOString(),
+        statusId: editingStatus,
+        hasTime: editingReminder.hasTime,
+        sendEmail: editingReminder.sendEmail,
+      };
+
+      const response = await calendarService.updateReminder(focusedReminder.id, updatePayload);
 
       if (response?.reminder) {
         // Actualizar el estado local
-        setReminders(prev => 
-          prev.map(reminder => 
-            reminder.id === focusedReminder.id 
+        setReminders(prev =>
+          prev.map(reminder =>
+            reminder.id === focusedReminder.id
               ? response.reminder // ya mapeado por calendarService.updateReminder
               : reminder
           )
@@ -231,7 +231,7 @@ const Reminders: React.FC = () => {
         const startDate = new Date(currentMonth);
         startDate.setDate(1);
         startDate.setDate(startDate.getDate() - 7);
-        
+
         const endDate = new Date(currentMonth);
         endDate.setMonth(endDate.getMonth() + 1);
         endDate.setDate(0);
@@ -239,16 +239,18 @@ const Reminders: React.FC = () => {
 
         const updatedResponse = await calendarService.getReminders({
           startDate,
-          endDate
+          endDate,
         });
 
         if (updatedResponse?.reminders) {
-          setReminders(updatedResponse.reminders.map((r: Reminder) => ({
-            ...r,
-            dateTime: new Date(r.dateTime),
-            statusId: r.statusId,
-            hasTime: r.hasTime
-          })));
+          setReminders(
+            updatedResponse.reminders.map((r: Reminder) => ({
+              ...r,
+              dateTime: new Date(r.dateTime),
+              statusId: r.statusId,
+              hasTime: r.hasTime,
+            }))
+          );
         }
 
         setEditingReminder(null);
@@ -284,23 +286,23 @@ const Reminders: React.FC = () => {
       {!showFullCalendar ? (
         <>
           <div className="calendar-header">
-              <button 
-                className="nav-button nav-button-prev" 
-                onClick={handlePrevMonth}
-              >
-                {new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1)
-                  .toLocaleDateString('es-ES', { month: 'long' })}
-              </button>
-              
-              <h2>{currentMonth.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}</h2>
-              
-              <button 
-                className="nav-button nav-button-next" 
-                onClick={handleNextMonth}
-              >
-                {new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1)
-                  .toLocaleDateString('es-ES', { month: 'long' })}
-              </button>
+            <button className="nav-button nav-button-prev" onClick={handlePrevMonth}>
+              {new Date(
+                currentMonth.getFullYear(),
+                currentMonth.getMonth() - 1,
+                1
+              ).toLocaleDateString('es-ES', { month: 'long' })}
+            </button>
+
+            <h2>{currentMonth.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}</h2>
+
+            <button className="nav-button nav-button-next" onClick={handleNextMonth}>
+              {new Date(
+                currentMonth.getFullYear(),
+                currentMonth.getMonth() + 1,
+                1
+              ).toLocaleDateString('es-ES', { month: 'long' })}
+            </button>
           </div>
 
           <div className="main">
@@ -313,7 +315,7 @@ const Reminders: React.FC = () => {
               onReminderClick={handleReminderClick}
               onShowMore={setExpandedDay}
             />
-            
+
             <div className="calendar-and-form">
               <div className="calendar-mini-grid">
                 <MiniCalendar
@@ -324,16 +326,16 @@ const Reminders: React.FC = () => {
                   onMonthChange={setCurrentMonth}
                 />
               </div>
-              
+
               {/* Nuevo componente Dashboard */}
               <div className="reminder-dashboard-container">
-                <ReminderDashboard 
+                <ReminderDashboard
                   reminders={reminders}
                   onReminderClick={handleReminderClick}
                   selectedDate={selectedDate}
                 />
               </div>
-              
+
               <ReminderForm
                 newReminder={newReminder}
                 selectedDate={selectedDate}
@@ -349,55 +351,54 @@ const Reminders: React.FC = () => {
       ) : (
         <div className="full-calendar-modal">
           <div className="full-calendar-content">
-            <button 
-              className="close-calendar-button"
-              onClick={() => setShowFullCalendar(false)}
-            >
+            <button className="close-calendar-button" onClick={() => setShowFullCalendar(false)}>
               ×
             </button>
             <div className="calendar-header">
-              <button 
-                className="nav-button nav-button-prev" 
-                onClick={handlePrevMonth}
-              >
-                {new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1)
-                  .toLocaleDateString('es-ES', { month: 'long' })}
+              <button className="nav-button nav-button-prev" onClick={handlePrevMonth}>
+                {new Date(
+                  currentMonth.getFullYear(),
+                  currentMonth.getMonth() - 1,
+                  1
+                ).toLocaleDateString('es-ES', { month: 'long' })}
               </button>
-              
-              <h2>{currentMonth.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}</h2>
-              
-              <button 
-                className="nav-button nav-button-next" 
-                onClick={handleNextMonth}
-              >
-                {new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1)
-                  .toLocaleDateString('es-ES', { month: 'long' })}
+
+              <h2>
+                {currentMonth.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}
+              </h2>
+
+              <button className="nav-button nav-button-next" onClick={handleNextMonth}>
+                {new Date(
+                  currentMonth.getFullYear(),
+                  currentMonth.getMonth() + 1,
+                  1
+                ).toLocaleDateString('es-ES', { month: 'long' })}
               </button>
             </div>
-              <div className="calendar-and-form">
-                <CalendarGrid
-                  currentMonth={currentMonth}
-                  selectedDate={selectedDate}
-                  reminders={reminders}
-                  focusedReminder={focusedReminder}
-                  onDateSelect={handleDateSelect}
-                  onReminderClick={handleReminderClick}
-                  onShowMore={setExpandedDay}
-                />
-                <ReminderForm
-                  newReminder={newReminder}
-                  selectedDate={selectedDate}
-                  selectedStatus={selectedStatus}
-                  setNewReminder={setNewReminder}
-                  setSelectedStatus={setSelectedStatus}
-                  handleCreateReminder={handleCreateReminder}
-                  handleDateSelect={handleDateSelect}
-                />
-              </div>
+            <div className="calendar-and-form">
+              <CalendarGrid
+                currentMonth={currentMonth}
+                selectedDate={selectedDate}
+                reminders={reminders}
+                focusedReminder={focusedReminder}
+                onDateSelect={handleDateSelect}
+                onReminderClick={handleReminderClick}
+                onShowMore={setExpandedDay}
+              />
+              <ReminderForm
+                newReminder={newReminder}
+                selectedDate={selectedDate}
+                selectedStatus={selectedStatus}
+                setNewReminder={setNewReminder}
+                setSelectedStatus={setSelectedStatus}
+                handleCreateReminder={handleCreateReminder}
+                handleDateSelect={handleDateSelect}
+              />
+            </div>
           </div>
         </div>
       )}
-  
+
       {expandedDay && (
         <ReminderPopup
           date={expandedDay}
@@ -410,14 +411,14 @@ const Reminders: React.FC = () => {
             );
           })}
           onClose={() => setExpandedDay(null)}
-          onEditReminder={(reminder) => {
+          onEditReminder={reminder => {
             setFocusedReminder(reminder);
             setEditingReminder({
               title: reminder.title,
               description: reminder.description ?? '',
               dateTime: new Date(reminder.dateTime),
               hasTime: reminder.hasTime,
-              sendEmail: focusedReminder?.sendEmail || false
+              sendEmail: focusedReminder?.sendEmail || false,
             });
             setIsFromPopup(true);
           }}
@@ -425,7 +426,7 @@ const Reminders: React.FC = () => {
           setIsFromPopup={setIsFromPopup}
         />
       )}
-      
+
       {focusedReminder && (
         <ReminderDetail
           focusedReminder={focusedReminder}

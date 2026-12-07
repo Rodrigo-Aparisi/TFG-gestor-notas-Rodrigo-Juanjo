@@ -82,20 +82,22 @@ export const authenticateToken = async (req: Request, res: Response, next: NextF
     if (error instanceof jwt.TokenExpiredError) {
       return res.status(401).json({
         error: 'Token expired',
-        code: 'TOKEN_EXPIRED'
+        code: 'TOKEN_EXPIRED',
       });
     }
 
     if (error instanceof jwt.JsonWebTokenError) {
       return res.status(403).json({
         error: 'Invalid token',
-        code: 'INVALID_TOKEN'
+        code: 'INVALID_TOKEN',
       });
     }
 
     res.status(403).json({
       error: 'Invalid token',
-      ...(process.env.NODE_ENV !== 'production' && { details: error instanceof Error ? error.message : 'Error desconocido' })
+      ...(process.env.NODE_ENV !== 'production' && {
+        details: error instanceof Error ? error.message : 'Error desconocido',
+      }),
     });
   }
 };

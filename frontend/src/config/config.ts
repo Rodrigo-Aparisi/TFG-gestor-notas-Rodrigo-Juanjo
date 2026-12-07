@@ -12,16 +12,15 @@ const config = {
 
   // Rutas para imágenes
   UPLOAD_PATH: '/uploads/profile-images/',
-  
+
   // Configuraciones específicas por entorno
   ENABLE_LOGS: !isProduction,
-  
+
   // Nombre de la aplicación
   APP_NAME: 'Olympus Scribe',
-  
+
   // Versión de la aplicación
   VERSION: '1.0.0',
-  
 };
 
 export default config;

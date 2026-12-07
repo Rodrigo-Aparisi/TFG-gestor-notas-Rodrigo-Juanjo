@@ -11,9 +11,11 @@ interface GroupModalProps {
 }
 
 const getFocusableElements = (container: HTMLElement) =>
-  Array.from(container.querySelectorAll<HTMLElement>(
-    'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-  ));
+  Array.from(
+    container.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )
+  );
 
 const GroupModal: React.FC<GroupModalProps> = ({
   isEdit = false,
@@ -22,7 +24,7 @@ const GroupModal: React.FC<GroupModalProps> = ({
   setNewGroup,
   onClose,
   onCreateGroup,
-  onUpdateGroup
+  onUpdateGroup,
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
   const firstInputRef = useRef<HTMLInputElement>(null);
@@ -33,7 +35,7 @@ const GroupModal: React.FC<GroupModalProps> = ({
     if (isEdit && group) {
       setNewGroup({
         name: group.name,
-        color: group.color
+        color: group.color,
       });
     }
   }, [isEdit, group, setNewGroup]);
@@ -103,7 +105,7 @@ const GroupModal: React.FC<GroupModalProps> = ({
             ref={firstInputRef}
             type="text"
             value={newGroup.name}
-            onChange={(e) => setNewGroup(prev => ({ ...prev, name: e.target.value }))}
+            onChange={e => setNewGroup(prev => ({ ...prev, name: e.target.value }))}
             placeholder="Ingrese el nombre del grupo"
           />
         </div>
@@ -112,17 +114,15 @@ const GroupModal: React.FC<GroupModalProps> = ({
           <input
             type="color"
             value={newGroup.color}
-            onChange={(e) => setNewGroup(prev => ({ ...prev, color: e.target.value }))}
+            onChange={e => setNewGroup(prev => ({ ...prev, color: e.target.value }))}
           />
         </div>
-          <div className="modal-actions">
-            <button onClick={onClose}>Cancelar</button>
-            <button onClick={handleSubmit}>
-              {isEdit ? 'Guardar cambios' : 'Crear grupo'}
-            </button>
-          </div>
+        <div className="modal-actions">
+          <button onClick={onClose}>Cancelar</button>
+          <button onClick={handleSubmit}>{isEdit ? 'Guardar cambios' : 'Crear grupo'}</button>
         </div>
       </div>
+    </div>
   );
 };
 

@@ -19,8 +19,8 @@ interface ReminderConditions {
   id?: string;
   userId?: string;
   dateTime?: {
-      $gte?: Date;
-      $lt?: Date;
+    $gte?: Date;
+    $lt?: Date;
   };
 }
 
@@ -45,18 +45,14 @@ export class Reminder {
       AND date_time < $3 
       ORDER BY date_time ASC
     `;
-    
+
     try {
-      const result = await pool.query(query, [
-        conditions.userId,
-        startDate,
-        endDate
-      ]);
+      const result = await pool.query(query, [conditions.userId, startDate, endDate]);
 
       // Transformar las fechas a formato ISO
       const formattedResults = result.rows.map(row => ({
         ...row,
-        dateTime: new Date(row.dateTime).toISOString()
+        dateTime: new Date(row.dateTime).toISOString(),
       }));
 
       return formattedResults;
@@ -98,14 +94,14 @@ export class Reminder {
         data.userId,
         data.statusId || 1,
         data.hasTime || false,
-        data.sendEmail || false // Nuevo valor
+        data.sendEmail || false, // Nuevo valor
       ];
 
       const result = await pool.query(query, values);
 
       const reminder = {
         ...result.rows[0],
-        dateTime: new Date(result.rows[0].dateTime).toISOString()
+        dateTime: new Date(result.rows[0].dateTime).toISOString(),
       };
 
       return reminder;
@@ -114,7 +110,6 @@ export class Reminder {
       throw error;
     }
   }
-  
 
   static async findOneAndUpdate(conditions: ReminderConditions, data: Partial<ReminderData>) {
     const query = `
@@ -140,45 +135,41 @@ export class Reminder {
         created_at as "createdAt",
         updated_at as "updatedAt"
     `;
-    
+
     try {
-        const dateTimeValue = data.dateTime ? 
-            (typeof data.dateTime === 'string' ? 
-                new Date(data.dateTime) : 
-                data.dateTime
-            ) : 
-            null;
+      const dateTimeValue = data.dateTime
+        ? typeof data.dateTime === 'string'
+          ? new Date(data.dateTime)
+          : data.dateTime
+        : null;
 
-        const result = await pool.query(query, [
-            data.title,
-            data.description,
-            dateTimeValue,
-            data.statusId,
-            data.hasTime,
-            data.sendEmail,
-            conditions.id,
-            conditions.userId
-        ]);
+      const result = await pool.query(query, [
+        data.title,
+        data.description,
+        dateTimeValue,
+        data.statusId,
+        data.hasTime,
+        data.sendEmail,
+        conditions.id,
+        conditions.userId,
+      ]);
 
-        if (result.rows.length === 0) {
-            return null;
-        }
-        
-        const updatedReminder = {
-            ...result.rows[0],
-            dateTime: new Date(result.rows[0].dateTime).toISOString(),
-            hasTime: result.rows[0].hasTime
-        };
+      if (result.rows.length === 0) {
+        return null;
+      }
 
-        return updatedReminder;
+      const updatedReminder = {
+        ...result.rows[0],
+        dateTime: new Date(result.rows[0].dateTime).toISOString(),
+        hasTime: result.rows[0].hasTime,
+      };
+
+      return updatedReminder;
     } catch (error) {
-        console.error('Error en findOneAndUpdate:', error);
-        throw error;
+      console.error('Error en findOneAndUpdate:', error);
+      throw error;
     }
   }
-
-
-
 
   static async findOneAndDelete(conditions: ReminderConditions) {
     const query = `
@@ -194,13 +185,10 @@ export class Reminder {
         created_at as "createdAt",
         updated_at as "updatedAt"
     `;
-    
+
     try {
-      const result = await pool.query(query, [
-        conditions.id,
-        conditions.userId
-      ]);
-      
+      const result = await pool.query(query, [conditions.id, conditions.userId]);
+
       return result.rows[0];
     } catch (error) {
       console.error('Error in findOneAndDelete:', error);
@@ -214,15 +202,15 @@ export class Reminder {
       if (!conditions.dateTime?.$gte || !conditions.dateTime?.$lt) {
         throw new Error('Se requieren fechas de inicio y fin');
       }
-  
+
       // Asegurarse de que las fechas sean válidas
       const startDate = new Date(conditions.dateTime.$gte);
       const endDate = new Date(conditions.dateTime.$lt);
-  
+
       if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
         throw new Error('Invalid time value');
       }
-  
+
       const query = `
         SELECT 
           r.id,
@@ -243,24 +231,19 @@ export class Reminder {
         AND r.date_time < $3
         ORDER BY r.date_time ASC
       `;
-  
-      const values = [
-        conditions.userId,
-        startDate.toISOString(),
-        endDate.toISOString()
-      ];
-  
+
+      const values = [conditions.userId, startDate.toISOString(), endDate.toISOString()];
+
       const result = await pool.query(query, values);
-  
+
       // Transformar los resultados
       const reminders = result.rows.map(row => ({
         ...row,
         dateTime: new Date(row.dateTime).toISOString(),
-        hasTime: row.hasTime || false
+        hasTime: row.hasTime || false,
       }));
-  
+
       return reminders;
-  
     } catch (error) {
       console.error('Error en findWithStatus:', error);
       if (error instanceof Error) {
@@ -270,7 +253,7 @@ export class Reminder {
       }
     }
   }
-  
+
   static async search(
     userId: string,
     query: string,
@@ -319,7 +302,7 @@ export class Reminder {
       return result.rows.map(row => ({
         ...row,
         dateTime: new Date(row.dateTime).toISOString(),
-        hasTime: row.hasTime || false
+        hasTime: row.hasTime || false,
       }));
     } catch (error) {
       console.error('Error en Reminder.search:', error);
@@ -355,17 +338,16 @@ export class Reminder {
             r.date_time BETWEEN NOW() + INTERVAL '1 hour' AND NOW() + INTERVAL '2 hours')
           )
       `;
-      
+
       const result = await pool.query(query);
-      
+
       return result.rows.map(row => ({
         ...row,
-        dateTime: new Date(row.dateTime)
+        dateTime: new Date(row.dateTime),
       }));
     } catch (error) {
       console.error('Error al buscar recordatorios para notificación por correo:', error);
       throw error;
     }
   }
-  
 }

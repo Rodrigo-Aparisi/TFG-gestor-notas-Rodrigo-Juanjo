@@ -1,6 +1,6 @@
-import { Request, Response, NextFunction } from "express";
-import { pool } from "../../database";
-import { NotFoundError, ForbiddenError, BadRequestError } from "../../errors/AppError";
+import { Request, Response, NextFunction } from 'express';
+import { pool } from '../../database';
+import { NotFoundError, ForbiddenError, BadRequestError } from '../../errors/AppError';
 
 /**
  * Controller for User Group CRUD operations
@@ -54,14 +54,14 @@ export class UserGroupCrudController {
     const client = await pool.connect();
 
     try {
-      await client.query("BEGIN");
+      await client.query('BEGIN');
 
       const { name, description } = req.body;
       const ownerId = req.user!.id;
 
-      if (!name || name.trim() === "") {
+      if (!name || name.trim() === '') {
         await client.query('ROLLBACK'); // no devolver el cliente al pool con la transacción abierta
-        return next(new BadRequestError("El nombre del grupo es obligatorio"));
+        return next(new BadRequestError('El nombre del grupo es obligatorio'));
       }
 
       // Create the group
@@ -84,7 +84,7 @@ export class UserGroupCrudController {
         VALUES ($1, $2, $3)
         RETURNING *
       `,
-        [groupId, ownerId, "owner"]
+        [groupId, ownerId, 'owner']
       );
 
       // Get member information for response
@@ -104,10 +104,10 @@ export class UserGroupCrudController {
         [groupId, ownerId]
       );
 
-      await client.query("COMMIT");
+      await client.query('COMMIT');
 
       res.status(201).json({
-        message: "Grupo creado exitosamente",
+        message: 'Grupo creado exitosamente',
         group: {
           ...group,
           is_owner: true,
@@ -115,7 +115,7 @@ export class UserGroupCrudController {
         },
       });
     } catch (error) {
-      await client.query("ROLLBACK");
+      await client.query('ROLLBACK');
       next(error);
     } finally {
       client.release();
@@ -142,7 +142,7 @@ export class UserGroupCrudController {
       const isMember = memberCheckResult.rows[0].is_member;
 
       if (!isMember) {
-        return next(new ForbiddenError("No tienes acceso a este grupo"));
+        return next(new ForbiddenError('No tienes acceso a este grupo'));
       }
 
       // Get group information with members
@@ -174,7 +174,7 @@ export class UserGroupCrudController {
       );
 
       if (result.rows.length === 0) {
-        return next(new NotFoundError("Grupo no encontrado"));
+        return next(new NotFoundError('Grupo no encontrado'));
       }
 
       res.json({ group: result.rows[0] });
@@ -200,12 +200,12 @@ export class UserGroupCrudController {
       );
 
       if (roleCheckResult.rows.length === 0) {
-        return next(new ForbiddenError("No tienes acceso a este grupo"));
+        return next(new ForbiddenError('No tienes acceso a este grupo'));
       }
 
       const role = roleCheckResult.rows[0].role;
-      if (role !== "owner" && role !== "admin") {
-        return next(new ForbiddenError("No tienes permisos para actualizar este grupo"));
+      if (role !== 'owner' && role !== 'admin') {
+        return next(new ForbiddenError('No tienes permisos para actualizar este grupo'));
       }
 
       // Update the group
@@ -222,11 +222,11 @@ export class UserGroupCrudController {
       );
 
       if (updateResult.rows.length === 0) {
-        return next(new NotFoundError("Grupo no encontrado"));
+        return next(new NotFoundError('Grupo no encontrado'));
       }
 
       res.json({
-        message: "Grupo actualizado exitosamente",
+        message: 'Grupo actualizado exitosamente',
         group: updateResult.rows[0],
       });
     } catch (error) {
@@ -249,11 +249,11 @@ export class UserGroupCrudController {
       );
 
       if (ownerCheckResult.rows.length === 0) {
-        return next(new NotFoundError("Grupo no encontrado"));
+        return next(new NotFoundError('Grupo no encontrado'));
       }
 
       if (ownerCheckResult.rows[0].owner_id !== userId) {
-        return next(new ForbiddenError("Solo el propietario puede eliminar el grupo"));
+        return next(new ForbiddenError('Solo el propietario puede eliminar el grupo'));
       }
 
       // Delete the group (cascade deletes handle members and notes)
@@ -265,7 +265,7 @@ export class UserGroupCrudController {
         [groupId]
       );
 
-      res.json({ message: "Grupo eliminado correctamente" });
+      res.json({ message: 'Grupo eliminado correctamente' });
     } catch (error) {
       next(error);
     }
@@ -279,8 +279,8 @@ export class UserGroupCrudController {
       const { name } = req.body;
 
       // Validate new name is not empty
-      if (!name || name.trim() === "") {
-        return next(new BadRequestError("El nombre del grupo no puede estar vacío"));
+      if (!name || name.trim() === '') {
+        return next(new BadRequestError('El nombre del grupo no puede estar vacío'));
       }
 
       // Verify user is owner or admin
@@ -293,12 +293,12 @@ export class UserGroupCrudController {
       );
 
       if (roleCheckResult.rows.length === 0) {
-        return next(new ForbiddenError("No tienes acceso a este grupo"));
+        return next(new ForbiddenError('No tienes acceso a este grupo'));
       }
 
       const role = roleCheckResult.rows[0].role;
-      if (role !== "owner" && role !== "admin") {
-        return next(new ForbiddenError("No tienes permisos para cambiar el nombre de este grupo"));
+      if (role !== 'owner' && role !== 'admin') {
+        return next(new ForbiddenError('No tienes permisos para cambiar el nombre de este grupo'));
       }
 
       // Update group name
@@ -314,12 +314,12 @@ export class UserGroupCrudController {
       );
 
       if (updateResult.rows.length === 0) {
-        return next(new NotFoundError("Grupo no encontrado"));
+        return next(new NotFoundError('Grupo no encontrado'));
       }
 
       res.json({
         success: true,
-        message: "Nombre del grupo actualizado correctamente",
+        message: 'Nombre del grupo actualizado correctamente',
         group: updateResult.rows[0],
       });
     } catch (error) {
@@ -336,7 +336,7 @@ export class UserGroupCrudController {
 
       // Validate description is defined (can be empty but must be defined)
       if (description === undefined) {
-        return next(new BadRequestError("La descripción es obligatoria"));
+        return next(new BadRequestError('La descripción es obligatoria'));
       }
 
       // Verify user is owner or admin
@@ -349,12 +349,14 @@ export class UserGroupCrudController {
       );
 
       if (roleCheckResult.rows.length === 0) {
-        return next(new ForbiddenError("No tienes acceso a este grupo"));
+        return next(new ForbiddenError('No tienes acceso a este grupo'));
       }
 
       const role = roleCheckResult.rows[0].role;
-      if (role !== "owner" && role !== "admin") {
-        return next(new ForbiddenError("No tienes permisos para cambiar la descripción de este grupo"));
+      if (role !== 'owner' && role !== 'admin') {
+        return next(
+          new ForbiddenError('No tienes permisos para cambiar la descripción de este grupo')
+        );
       }
 
       // Update group description
@@ -370,12 +372,12 @@ export class UserGroupCrudController {
       );
 
       if (updateResult.rows.length === 0) {
-        return next(new NotFoundError("Grupo no encontrado"));
+        return next(new NotFoundError('Grupo no encontrado'));
       }
 
       res.json({
         success: true,
-        message: "Descripción del grupo actualizada correctamente",
+        message: 'Descripción del grupo actualizada correctamente',
         group: updateResult.rows[0],
       });
     } catch (error) {

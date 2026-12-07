@@ -7,18 +7,33 @@ import DOMPurify from 'dompurify';
  */
 
 const ALLOWED_TAGS = [
-  'b', 'i', 'em', 'strong', 'u', 's', 'strike',
-  'br', 'p', 'div', 'span',
-  'ul', 'ol', 'li',
-  'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-  'blockquote', 'pre', 'code',
-  'a'
+  'b',
+  'i',
+  'em',
+  'strong',
+  'u',
+  's',
+  'strike',
+  'br',
+  'p',
+  'div',
+  'span',
+  'ul',
+  'ol',
+  'li',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'blockquote',
+  'pre',
+  'code',
+  'a',
 ];
 
-const ALLOWED_ATTR = [
-  'href', 'title', 'target',
-  'class', 'id'
-];
+const ALLOWED_ATTR = ['href', 'title', 'target', 'class', 'id'];
 
 /**
  * Sanitiza HTML para prevenir XSS
@@ -41,7 +56,7 @@ export function sanitizeHTML(dirty: string): string {
     ALLOWED_ATTR,
     ALLOW_DATA_ATTR: false,
     ALLOW_UNKNOWN_PROTOCOLS: false,
-    SAFE_FOR_TEMPLATES: true
+    SAFE_FOR_TEMPLATES: true,
   });
 }
 
@@ -59,7 +74,7 @@ export function sanitizePlainText(text: string): string {
 
   return DOMPurify.sanitize(text, {
     ALLOWED_TAGS: [],
-    ALLOWED_ATTR: []
+    ALLOWED_ATTR: [],
   });
 }
 
@@ -80,7 +95,7 @@ export function containsDangerousHTML(str: string): boolean {
     /<object\b/gi,
     /<embed\b/gi,
     /<link\b/gi,
-    /<style\b/gi
+    /<style\b/gi,
   ];
 
   return dangerousPatterns.some(pattern => pattern.test(str));
@@ -94,7 +109,7 @@ export function containsDangerousHTML(str: string): boolean {
  * @returns Array sanitizado
  */
 export function sanitizeArray(arr: string[], plainText: boolean = false): string[] {
-  return arr.map(item => plainText ? sanitizePlainText(item) : sanitizeHTML(item));
+  return arr.map(item => (plainText ? sanitizePlainText(item) : sanitizeHTML(item)));
 }
 
 /**

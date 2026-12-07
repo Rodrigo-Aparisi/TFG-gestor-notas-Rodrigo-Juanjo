@@ -286,8 +286,12 @@
 }
 
 @keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
 }
 
 .create-reminder-button:hover {
@@ -333,7 +337,7 @@
 }
 
 .reminder-quick-view-card.status-2 {
-  border-left-color: #4CAF50; /* Completado */
+  border-left-color: #4caf50; /* Completado */
 }
 
 .reminder-quick-view-card.status-3 {
@@ -395,7 +399,7 @@
 
 .reminder-status.status-2 {
   background-color: rgba(76, 175, 80, 0.15);
-  color: #4CAF50;
+  color: #4caf50;
 }
 
 .reminder-status.status-3 {
@@ -419,9 +423,8 @@
   text-decoration: underline;
 }
 
-
 .week-view-popup-content .week-view-container {
-  width:fit-content;
+  width: fit-content;
 }
 
 /* Mejoras para la vista de semana dentro del popup */
@@ -488,7 +491,7 @@
 }
 
 .week-view-popup-content .reminder-pill.status-2 {
-  border-left: 3px solid #4CAF50;
+  border-left: 3px solid #4caf50;
   background-color: rgba(76, 175, 80, 0.1);
 }
 
@@ -539,43 +542,43 @@
     max-height: none;
     border-radius: 0;
   }
-  
+
   .week-view-popup-header {
     padding: 25px;
   }
-  
+
   .week-view-popup-title h3 {
     font-size: 18px;
   }
-  
+
   .week-range {
     font-size: 13px;
   }
-  
+
   .week-nav-button {
     width: 36px;
     height: 36px;
     margin: 0 8px;
   }
-  
+
   .week-view-popup-content {
     padding: 16px;
   }
-  
+
   .footer-actions {
     flex-direction: column;
   }
-  
+
   .view-full-calendar-button,
   .create-reminder-button {
     max-width: none;
     width: 100%;
   }
-  
+
   .week-view-popup-content .weekdays-header {
     gap: 8px;
   }
-  
+
   .week-view-popup-content .weekday-header-item {
     min-height: 120px;
     padding: 12;
@@ -587,7 +590,7 @@
   display: inline-block;
   width: 8px;
   height: 8px;
-  background-color: #4CAF50;
+  background-color: #4caf50;
   border-radius: 50%;
   margin-left: 8px;
   position: relative;
@@ -595,7 +598,7 @@
 }
 
 .notification-indicator:hover::after {
-  content: "Notificación por email activada";
+  content: 'Notificación por email activada';
   position: absolute;
   background: rgba(0, 0, 0, 0.8);
   color: white;
@@ -613,8 +616,8 @@
 /* Botón de editar recordatorio */
 .edit-reminder-button {
   background-color: transparent;
-  color: #4CAF50;
-  border: 1px solid #4CAF50;
+  color: #4caf50;
+  border: 1px solid #4caf50;
   padding: 6px 12px;
   border-radius: 6px;
   cursor: pointer;

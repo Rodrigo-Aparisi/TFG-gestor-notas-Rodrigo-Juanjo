@@ -10,10 +10,10 @@ interface ReminderDashboardProps {
   selectedDate: Date;
 }
 
-const ReminderDashboard: React.FC<ReminderDashboardProps> = ({ 
-  reminders, 
+const ReminderDashboard: React.FC<ReminderDashboardProps> = ({
+  reminders,
   onReminderClick,
-  selectedDate 
+  selectedDate,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<number | null>(null);
@@ -24,7 +24,7 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({
   const [showCalendar, setShowCalendar] = useState(false);
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [visibleItems, setVisibleItems] = useState(20);
-  
+
   const tableRef = useRef<HTMLDivElement>(null);
   const calendarRef = useRef<HTMLDivElement>(null);
 
@@ -68,12 +68,14 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({
   const filteredAndSortedReminders = useMemo(() => {
     // Filtrar por búsqueda, estado y fecha
     let filtered = reminders.filter(reminder => {
-      const matchesSearch = searchTerm === '' || 
+      const matchesSearch =
+        searchTerm === '' ||
         reminder.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (reminder.description && reminder.description.toLowerCase().includes(searchTerm.toLowerCase()));
-      
+        (reminder.description &&
+          reminder.description.toLowerCase().includes(searchTerm.toLowerCase()));
+
       const matchesStatus = filterStatus === null || reminder.statusId === filterStatus;
-      
+
       // Filtro por fecha
       let matchesDateRange = true;
       if (startDate) {
@@ -88,24 +90,23 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({
           matchesDateRange = reminderDate.toDateString() === startDate.toDateString();
         }
       }
-      
+
       return matchesSearch && matchesStatus && matchesDateRange;
     });
 
     // Ordenar según criterio seleccionado
     return filtered.sort((a, b) => {
       if (sortBy === 'date') {
-        return sortDirection === 'asc' 
+        return sortDirection === 'asc'
           ? a.dateTime.getTime() - b.dateTime.getTime()
           : b.dateTime.getTime() - a.dateTime.getTime();
       } else if (sortBy === 'title') {
         return sortDirection === 'asc'
           ? a.title.localeCompare(b.title)
           : b.title.localeCompare(a.title);
-      } else { // status
-        return sortDirection === 'asc'
-          ? a.statusId - b.statusId
-          : b.statusId - a.statusId;
+      } else {
+        // status
+        return sortDirection === 'asc' ? a.statusId - b.statusId : b.statusId - a.statusId;
       }
     });
   }, [reminders, searchTerm, filterStatus, sortBy, sortDirection, startDate, endDate]);
@@ -117,10 +118,14 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({
 
   const getStatusLabel = (statusId: number) => {
     switch (statusId) {
-      case 1: return 'Pendiente';
-      case 2: return 'Completado';
-      case 3: return 'Cancelado';
-      default: return 'Desconocido';
+      case 1:
+        return 'Pendiente';
+      case 2:
+        return 'Completado';
+      case 3:
+        return 'Cancelado';
+      default:
+        return 'Desconocido';
     }
   };
 
@@ -174,7 +179,7 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({
       const isStartDate = startDate && date.toDateString() === startDate.toDateString();
       const isEndDate = endDate && date.toDateString() === endDate.toDateString();
       const isInRange = startDate && endDate && date >= startDate && date <= endDate;
-      
+
       days.push(
         <div
           key={`day-${day}`}
@@ -206,9 +211,9 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({
 
   // Formatear fecha para mostrar
   const formatShortDate = (date: Date) => {
-    return date.toLocaleDateString('es-ES', { 
+    return date.toLocaleDateString('es-ES', {
       day: 'numeric',
-      month: 'short'
+      month: 'short',
     });
   };
 
@@ -217,9 +222,9 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({
       <div className="dashboard-header">
         {/* Contenedor de filtros - Primero el filtro de estado y luego el calendario */}
         <div className="dashboard-filter-container">
-          <select 
-            value={filterStatus === null ? '' : filterStatus} 
-            onChange={(e) => setFilterStatus(e.target.value === '' ? null : Number(e.target.value))}
+          <select
+            value={filterStatus === null ? '' : filterStatus}
+            onChange={e => setFilterStatus(e.target.value === '' ? null : Number(e.target.value))}
             className="dashboard-filter"
           >
             <option value="">Todos los estados</option>
@@ -227,24 +232,22 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({
             <option value="2">Completado</option>
             <option value="3">Cancelado</option>
           </select>
-          
+
           {/* Filtro de fecha */}
           <div className="rd-date-filter-container" ref={calendarRef}>
-            <button 
+            <button
               className={`rd-date-filter-button ${startDate ? 'rd-active' : ''}`}
               onClick={() => setShowCalendar(!showCalendar)}
               title="Filtrar por fecha"
             >
               <i className="fas fa-calendar-alt"></i>
-              {startDate && (
-                <span className="rd-filter-badge"></span>
-              )}
+              {startDate && <span className="rd-filter-badge"></span>}
             </button>
-            
+
             {showCalendar && (
               <div className="rd-mini-calendar-dropdown">
                 <div className="rd-mini-calendar-header">
-                  <button 
+                  <button
                     className="rd-nav-button"
                     onClick={() => {
                       const newDate = new Date(currentMonth);
@@ -257,7 +260,7 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({
                   <span>
                     {currentMonth.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}
                   </span>
-                  <button 
+                  <button
                     className="rd-nav-button"
                     onClick={() => {
                       const newDate = new Date(currentMonth);
@@ -270,24 +273,23 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({
                 </div>
                 <div className="rd-mini-calendar-weekdays">
                   {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(day => (
-                    <div key={day} className="rd-mini-weekday">{day}</div>
+                    <div key={day} className="rd-mini-weekday">
+                      {day}
+                    </div>
                   ))}
                 </div>
-                <div className="rd-mini-calendar-days">
-                  {generateCalendarDays()}
-                </div>
-                
+                <div className="rd-mini-calendar-days">{generateCalendarDays()}</div>
+
                 {startDate && (
                   <div className="rd-date-range-info">
                     <span>
-                      {startDate && endDate 
+                      {startDate && endDate
                         ? `${formatShortDate(startDate)} - ${formatShortDate(endDate)}`
-                        : startDate 
+                        : startDate
                           ? `${formatShortDate(startDate)}`
-                          : ''
-                      }
+                          : ''}
                     </span>
-                    <button 
+                    <button
                       className="rd-clear-filter-btn"
                       onClick={handleClearDateFilter}
                       title="Limpiar filtro"
@@ -300,40 +302,34 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({
             )}
           </div>
         </div>
-        
+
         {/* Campo de búsqueda separado a la derecha */}
         <div className="dashboard-search-container">
           <input
             type="text"
             placeholder="Buscar recordatorios..."
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={e => setSearchTerm(e.target.value)}
             className="dashboard-search"
           />
         </div>
       </div>
-      
+
       <div className="dashboard-table-container" ref={tableRef}>
         <table className="dashboard-table">
           <thead className="sticky-header">
             <tr>
-              <th onClick={() => handleSort('date')}>
-                Fecha {getSortIcon('date')}
-              </th>
-              <th onClick={() => handleSort('title')}>
-                Título {getSortIcon('title')}
-              </th>
-              <th onClick={() => handleSort('status')}>
-                Estado {getSortIcon('status')}
-              </th>
+              <th onClick={() => handleSort('date')}>Fecha {getSortIcon('date')}</th>
+              <th onClick={() => handleSort('title')}>Título {getSortIcon('title')}</th>
+              <th onClick={() => handleSort('status')}>Estado {getSortIcon('status')}</th>
             </tr>
           </thead>
           <tbody>
             {filteredAndSortedReminders.length > 0 ? (
-              filteredAndSortedReminders.slice(0, visibleItems).map((reminder) => (
-                <tr 
-                  key={reminder.id} 
-                  onClick={(e) => onReminderClick(reminder, e)}
+              filteredAndSortedReminders.slice(0, visibleItems).map(reminder => (
+                <tr
+                  key={reminder.id}
+                  onClick={e => onReminderClick(reminder, e)}
                   className={`dashboard-row status-${reminder.statusId}`}
                 >
                   <td>

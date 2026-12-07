@@ -12,7 +12,11 @@ interface GroupNotesGridProps {
   onDeleteNote: (noteId: string) => void;
   handleTogglePin?: (noteId: string, event?: React.MouseEvent) => void;
   handleToggleMark?: (noteId: string, event: React.MouseEvent) => void;
-  handleNoteChange?: (id: string, field: keyof GroupNote, value: string | boolean | string[] | null) => void;
+  handleNoteChange?: (
+    id: string,
+    field: keyof GroupNote,
+    value: string | boolean | string[] | null
+  ) => void;
   updateGroupNote?: (id: string, field?: keyof GroupNote) => Promise<boolean>;
   handleFocus?: (id: string, event: React.MouseEvent<HTMLDivElement>) => void;
   handleFocusIndicatorClick?: (event: React.MouseEvent, id: string) => void;
@@ -48,7 +52,7 @@ const GroupNotesGrid: React.FC<GroupNotesGridProps> = ({
   return (
     <div className="notes-grid">
       {/* Renderizar todas las notas */}
-      {notes.map((note) => (
+      {notes.map(note => (
         <GroupNoteComponent
           key={note.id}
           note={note}
@@ -74,9 +78,7 @@ const GroupNotesGrid: React.FC<GroupNotesGridProps> = ({
       ))}
 
       {notes.length === 0 && (
-        <div className="no-notes-message">
-          No hay notas en este grupo. ¡Crea una nueva!
-        </div>
+        <div className="no-notes-message">No hay notas en este grupo. ¡Crea una nueva!</div>
       )}
     </div>
   );

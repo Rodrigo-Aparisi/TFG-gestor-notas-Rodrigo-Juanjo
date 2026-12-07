@@ -52,11 +52,9 @@ export const generateTestToken = (
   userId: string = 'test-user-id-123',
   expiresInSeconds: number = 3600 // 1 hour
 ): string => {
-  return jwt.sign(
-    { id: userId },
-    process.env.JWT_SECRET || 'test-jwt-secret',
-    { expiresIn: expiresInSeconds }
-  );
+  return jwt.sign({ id: userId }, process.env.JWT_SECRET || 'test-jwt-secret', {
+    expiresIn: expiresInSeconds,
+  });
 };
 
 // Generate refresh token for testing
@@ -130,14 +128,18 @@ export const createLoginRequest = (overrides: Partial<LoginRequest> = {}): Login
   ...overrides,
 });
 
-export const createRegisterRequest = (overrides: Partial<RegisterRequest> = {}): RegisterRequest => ({
+export const createRegisterRequest = (
+  overrides: Partial<RegisterRequest> = {}
+): RegisterRequest => ({
   username: 'newuser',
   email: 'newuser@example.com',
   password: 'NewUserPass123',
   ...overrides,
 });
 
-export const createNoteRequest = (overrides: Partial<CreateNoteRequest> = {}): CreateNoteRequest => ({
+export const createNoteRequest = (
+  overrides: Partial<CreateNoteRequest> = {}
+): CreateNoteRequest => ({
   title: 'New Test Note',
   content: 'This is test note content',
   images: [],

@@ -18,12 +18,7 @@ const Trash: React.FC = () => {
     handleEmptyTrash,
   } = useNotes();
 
-  const {
-    groups,
-    activeGroup,
-    handleGroupSelect,
-    handleDeleteGroup
-  } = useGroups();
+  const { groups, activeGroup, handleGroupSelect, handleDeleteGroup } = useGroups();
 
   // Cargar las notas de la papelera cuando se monta el componente
   useEffect(() => {
@@ -36,7 +31,7 @@ const Trash: React.FC = () => {
       default: 5,
       1100: 3,
       768: 2,
-      480: 1
+      480: 1,
     };
 
     return (
@@ -51,21 +46,21 @@ const Trash: React.FC = () => {
               <div className="note-content">
                 <h3 className="font-semibold">{note.title}</h3>
                 <p className="note-text">{note.content}</p>
-                
+
                 {note.images && note.images.length > 0 && (
                   <div className="note-images">
                     {note.images.map((imageUrl, index) => (
-                      <img 
-                        key={index} 
-                        src={`${process.env.REACT_APP_API_URL?.replace('/api', '')}${imageUrl}`} 
-                        alt="Nota" 
-                        className="note-image" 
+                      <img
+                        key={index}
+                        src={`${process.env.REACT_APP_API_URL?.replace('/api', '')}${imageUrl}`}
+                        alt="Nota"
+                        className="note-image"
                       />
                     ))}
                   </div>
                 )}
               </div>
-              
+
               <div className="flex justify-between mt-3">
                 <span className="text-xs text-gray-500">
                   {new Date(note.deleted_at || note.updated_at).toLocaleDateString()}
@@ -97,7 +92,7 @@ const Trash: React.FC = () => {
   return (
     <div className="notes-layout">
       {/* Sidebar */}
-      <GroupSidebar 
+      <GroupSidebar
         groups={groups}
         activeGroup={activeGroup}
         onGroupSelect={handleGroupSelect}
@@ -107,26 +102,26 @@ const Trash: React.FC = () => {
       {/* Contenido principal */}
       <div className="notes-main">
         {/* Encabezado de la papelera */}
-        <div className="active-group-header" style={{ color: '#e74c3c', borderBottom: '2px solid #e74c3c' }}>
+        <div
+          className="active-group-header"
+          style={{ color: '#e74c3c', borderBottom: '2px solid #e74c3c' }}
+        >
           Papelera
         </div>
-        
+
         {/* Añadimos un contenedor para herramientas similar a Notes.tsx */}
         <div className="note-tools-container">
           <div className="flex justify-between items-center w-full">
             <p className="text-red-500">
               Las notas que lleven más de 30 días en la papelera se eliminarán automáticamente.
             </p>
-            
+
             <div className="flex items-center">
               {/* Añadimos un NoteSort vacío para mantener consistencia visual */}
               <div className="mr-4">
-                <NoteSort 
-                  notes={trashNotes}
-                  onNotesFiltered={(filtered) => {}}
-                />
+                <NoteSort notes={trashNotes} onNotesFiltered={filtered => {}} />
               </div>
-              
+
               <button
                 onClick={handleEmptyTrash}
                 className="px-4 py-2 bg-red-500 text-white rounded hover:bg-red-600 flex items-center text-sm"

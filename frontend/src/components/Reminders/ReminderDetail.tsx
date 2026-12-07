@@ -26,7 +26,7 @@ const ReminderDetail: React.FC<ReminderDetailProps> = ({
   handleDeleteReminder,
   handleCloseReminder,
   isFromPopup,
-  setIsFromPopup
+  setIsFromPopup,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -66,7 +66,7 @@ const ReminderDetail: React.FC<ReminderDetailProps> = ({
                 {new Date(focusedReminder.dateTime).toLocaleDateString('es-ES', {
                   day: '2-digit',
                   month: '2-digit',
-                  year: 'numeric'
+                  year: 'numeric',
                 })}
               </div>
               {focusedReminder.hasTime && (
@@ -74,7 +74,7 @@ const ReminderDetail: React.FC<ReminderDetailProps> = ({
                   {new Date(focusedReminder.dateTime).toLocaleTimeString('es-ES', {
                     hour: '2-digit',
                     minute: '2-digit',
-                    hour12: false
+                    hour12: false,
                   })}
                 </div>
               )}
@@ -84,10 +84,11 @@ const ReminderDetail: React.FC<ReminderDetailProps> = ({
             </div>
             {/* Mostrar si tiene notificación por email */}
             <div className="reminder-notification-status">
-              {(focusedReminder.sendEmail === true) ? 
-                <span className="email-notification-active">Notificación por email activada</span> :
+              {focusedReminder.sendEmail === true ? (
+                <span className="email-notification-active">Notificación por email activada</span>
+              ) : (
                 <span className="email-notification-inactive">Sin notificación por email</span>
-              }
+              )}
             </div>
             <div className="reminder-popup-actions">
               <button
@@ -100,7 +101,7 @@ const ReminderDetail: React.FC<ReminderDetailProps> = ({
                     description: focusedReminder.description ?? '',
                     dateTime: new Date(focusedReminder.dateTime),
                     hasTime: focusedReminder.hasTime,
-                    sendEmail: focusedReminder.sendEmail || false
+                    sendEmail: focusedReminder.sendEmail || false,
                   });
                 }}
                 aria-label="Editar recordatorio"
@@ -132,19 +133,15 @@ const ReminderDetail: React.FC<ReminderDetailProps> = ({
             <input
               type="text"
               value={editingReminder.title}
-              onChange={e => 
-                setEditingReminder(prev => 
-                  prev ? { ...prev, title: e.target.value } : null
-                )
+              onChange={e =>
+                setEditingReminder(prev => (prev ? { ...prev, title: e.target.value } : null))
               }
               placeholder="Título del recordatorio"
             />
             <textarea
               value={editingReminder.description}
-              onChange={e => 
-                setEditingReminder(prev => 
-                  prev ? { ...prev, description: e.target.value } : null
-                )
+              onChange={e =>
+                setEditingReminder(prev => (prev ? { ...prev, description: e.target.value } : null))
               }
               placeholder="Descripción del recordatorio"
             />
@@ -169,8 +166,8 @@ const ReminderDetail: React.FC<ReminderDetailProps> = ({
                   <input
                     type="checkbox"
                     checked={editingReminder.hasTime}
-                    onChange={e => 
-                      setEditingReminder(prev => 
+                    onChange={e =>
+                      setEditingReminder(prev =>
                         prev ? { ...prev, hasTime: e.target.checked } : null
                       )
                     }
@@ -200,30 +197,27 @@ const ReminderDetail: React.FC<ReminderDetailProps> = ({
                 type="checkbox"
                 id="editEmailNotificationCheckbox"
                 checked={editingReminder.sendEmail || false}
-                onChange={e => 
-                  setEditingReminder(prev => 
+                onChange={e =>
+                  setEditingReminder(prev =>
                     prev ? { ...prev, sendEmail: e.target.checked } : null
                   )
                 }
               />
-              <label htmlFor="editEmailNotificationCheckbox">
-                Recibir recordatorio por email
-              </label>
+              <label htmlFor="editEmailNotificationCheckbox">Recibir recordatorio por email</label>
             </div>
-            <StatusSelector 
-              value={editingStatus} 
-              onChange={(value) => setEditingStatus(value)}
-            />
+            <StatusSelector value={editingStatus} onChange={value => setEditingStatus(value)} />
             <div className="reminder-popup-actions">
               <button onClick={handleSaveReminder}>Guardar</button>
-              <button onClick={() => {
-                if (isFromPopup) {
-                  handleCloseReminder();
-                  setIsFromPopup(false);
-                } else {
-                  setEditingReminder(null);
-                }
-              }}>
+              <button
+                onClick={() => {
+                  if (isFromPopup) {
+                    handleCloseReminder();
+                    setIsFromPopup(false);
+                  } else {
+                    setEditingReminder(null);
+                  }
+                }}
+              >
                 Cancelar
               </button>
             </div>

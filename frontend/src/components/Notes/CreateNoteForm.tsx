@@ -6,10 +6,16 @@ interface CreateNoteFormProps {
   newNote: { title: string; content: string; images: string[] };
   isExpanded: boolean;
   isLoading: boolean;
-  setNewNote: React.Dispatch<React.SetStateAction<{ title: string; content: string; images: string[] }>>;
+  setNewNote: React.Dispatch<
+    React.SetStateAction<{ title: string; content: string; images: string[] }>
+  >;
   setIsExpanded: React.Dispatch<React.SetStateAction<boolean>>;
   handleCreateNote: () => Promise<void>;
-  handleKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>, noteId: string, isNewNote?: boolean) => void;
+  handleKeyDown: (
+    e: React.KeyboardEvent<HTMLTextAreaElement>,
+    noteId: string,
+    isNewNote?: boolean
+  ) => void;
   insertList: (noteId: string, type: 'bullet' | 'number', isNewNote?: boolean) => void;
   handleImageUpload: (e: React.ChangeEvent<HTMLInputElement>, noteId: string) => Promise<void>;
   autoResizeTextarea: (element: HTMLTextAreaElement) => void;
@@ -27,7 +33,7 @@ const CreateNoteForm: React.FC<CreateNoteFormProps> = ({
   insertList,
   handleImageUpload,
   autoResizeTextarea,
-  handleExportNote
+  handleExportNote,
 }) => {
   return (
     <div className="create-note">
@@ -53,9 +59,9 @@ const CreateNoteForm: React.FC<CreateNoteFormProps> = ({
               autoResizeTextarea(e.target as HTMLTextAreaElement);
             }}
             onKeyDown={e => handleKeyDown(e, '', true)}
-            onInput={(e) => autoResizeTextarea(e.target as HTMLTextAreaElement)}
+            onInput={e => autoResizeTextarea(e.target as HTMLTextAreaElement)}
           />
-          
+
           {/* Sección de imágenes para la nota nueva */}
           {newNote.images && newNote.images.length > 0 && (
             <div className="note-images">
@@ -67,15 +73,15 @@ const CreateNoteForm: React.FC<CreateNoteFormProps> = ({
                   onDelete={() => {
                     setNewNote(prev => ({
                       ...prev,
-                      images: prev.images.filter((_, i) => i !== index)
+                      images: prev.images.filter((_, i) => i !== index),
                     }));
                   }}
                 />
               ))}
             </div>
           )}
-          
-         <div className="button-container">
+
+          <div className="button-container">
             <div className="left-actions">
               {/* Reemplazar los botones individuales con el menú desplegable */}
               <NoteActionsMenu
@@ -84,18 +90,18 @@ const CreateNoteForm: React.FC<CreateNoteFormProps> = ({
                 onInsertList={insertList}
                 onImageUpload={() => document.getElementById('image-input-new')?.click()}
               />
-              
+
               {/* Mantener oculto el input de imagen */}
               <input
                 id="image-input-new"
                 type="file"
                 accept="image/*"
                 style={{ display: 'none' }}
-                onChange={(e) => handleImageUpload(e, 'new')}
+                onChange={e => handleImageUpload(e, 'new')}
               />
             </div>
             <div className="right-actions">
-              <button 
+              <button
                 className="cancel-button"
                 onClick={() => {
                   setIsExpanded(false);
@@ -104,7 +110,7 @@ const CreateNoteForm: React.FC<CreateNoteFormProps> = ({
               >
                 Cancelar
               </button>
-              <button 
+              <button
                 className="create-button"
                 onClick={() => {
                   handleCreateNote();

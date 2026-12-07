@@ -9,15 +9,17 @@ interface CreateGroupModalProps {
 }
 
 const getFocusableElements = (container: HTMLElement) =>
-  Array.from(container.querySelectorAll<HTMLElement>(
-    'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-  ));
+  Array.from(
+    container.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )
+  );
 
 const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
   newUserGroup,
   setUserNewGroup,
   onClose,
-  onCreateGroup
+  onCreateGroup,
 }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const modalRef = useRef<HTMLDivElement>(null);
@@ -90,11 +92,7 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
       >
         <div className="modal-header">
           <h2 id="create-group-modal-title">Crear Nuevo Grupo</h2>
-          <button
-            className="close-modal-btn"
-            onClick={onClose}
-            disabled={isSubmitting}
-          >
+          <button className="close-modal-btn" onClick={onClose} disabled={isSubmitting}>
             &times;
           </button>
         </div>
@@ -107,7 +105,7 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
               id="group-name"
               type="text"
               value={newUserGroup.name}
-              onChange={e => setUserNewGroup({...newUserGroup, name: e.target.value})}
+              onChange={e => setUserNewGroup({ ...newUserGroup, name: e.target.value })}
               placeholder="Nombre del grupo"
               required
               disabled={isSubmitting}
@@ -117,18 +115,13 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
               id="group-description"
               type="text"
               value={newUserGroup.description || ''}
-              onChange={e => setUserNewGroup({...newUserGroup, description: e.target.value})}
+              onChange={e => setUserNewGroup({ ...newUserGroup, description: e.target.value })}
               placeholder="Descripción del grupo"
               disabled={isSubmitting}
             />
           </div>
           <div className="modal-actions">
-            <button
-              type="button"
-              className="cancel-btn"
-              onClick={onClose}
-              disabled={isSubmitting}
-            >
+            <button type="button" className="cancel-btn" onClick={onClose} disabled={isSubmitting}>
               Cancelar
             </button>
             <button

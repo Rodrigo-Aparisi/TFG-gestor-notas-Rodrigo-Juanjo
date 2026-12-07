@@ -21,3 +21,10 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Copias de trabajo y estado local (sin versionar)
+.claude/
+.beads/
+
+# Documentación: Prettier solo formatea código y configuración (plan A1, decisión 1)
+*.md

@@ -27,39 +27,39 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
     time: '',
     statusId: 1,
     hasTime: false,
-    sendEmail: false
+    sendEmail: false,
   });
-  
+
   // Obtener recordatorios para la semana actual
   const loadReminders = useCallback(async (date: Date) => {
     try {
       setIsLoading(true);
-      
+
       // Obtener el primer día de la semana
       const weekStart = getWeekStart(date);
       setCurrentWeekStart(weekStart);
-      
+
       const weekEnd = new Date(weekStart);
       weekEnd.setDate(weekStart.getDate() + 6);
-      
+
       // Ampliar el rango para incluir datos adicionales
       const startDate = new Date(weekStart);
       startDate.setDate(startDate.getDate() - 7);
-      
+
       const endDate = new Date(weekEnd);
       endDate.setDate(endDate.getDate() + 7);
-      
+
       const response = await calendarService.getReminders({
         startDate,
-        endDate
+        endDate,
       });
-  
+
       if (response && response.reminders) {
         const transformedReminders = response.reminders.map((reminder: Reminder) => ({
           ...reminder,
-          dateTime: new Date(reminder.dateTime)
+          dateTime: new Date(reminder.dateTime),
         }));
-        
+
         setReminders(transformedReminders);
       }
     } catch (error) {
@@ -77,7 +77,7 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
     // Actualizar newReminder cuando cambia selectedDate
     setNewReminder(prev => ({
       ...prev,
-      date: selectedDate
+      date: selectedDate,
     }));
   }, [selectedDate]);
 
@@ -87,7 +87,7 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
 
   const handleReminderClick = (reminder: Reminder, e: React.MouseEvent) => {
     e.stopPropagation();
-    
+
     // Verificar si es el mismo recordatorio que ya está seleccionado
     if (focusedReminder?.id === reminder.id) {
       // Si es el mismo, desmarcar ambos estados
@@ -98,7 +98,7 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
       setFocusedReminder(reminder);
       setReminderDetails(reminder);
     }
-  }
+  };
 
   const handleShowMore = (date: Date) => {
     window.location.href = `/reminders?date=${date.toISOString()}`;
@@ -123,9 +123,9 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
         toast.error('Por favor ingresa un título');
         return;
       }
-  
+
       const dateTime = new Date(newReminder.date);
-      
+
       if (newReminder.hasTime && newReminder.time) {
         const [hours, minutes] = newReminder.time.split(':');
         dateTime.setHours(parseInt(hours), parseInt(minutes));
@@ -133,22 +133,22 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
         // Si no hay hora, establecer a mediodía para evitar problemas de zona horaria
         dateTime.setHours(12, 0, 0, 0);
       }
-  
+
       const reminderData = {
         title: newReminder.title,
         description: newReminder.description,
         dateTime: dateTime,
         statusId: selectedStatus,
         hasTime: newReminder.hasTime,
-        sendEmail: newReminder.sendEmail
+        sendEmail: newReminder.sendEmail,
       };
-    
+
       const response = await calendarService.createReminder(reminderData);
-  
+
       if (response.reminder) {
         // Recargar recordatorios
         await loadReminders(selectedDate);
-        
+
         // Resetear el formulario
         setNewReminder({
           title: '',
@@ -157,9 +157,9 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
           time: '',
           statusId: 1,
           hasTime: false,
-          sendEmail: false
+          sendEmail: false,
         });
-        
+
         // Ocultar el formulario
         setShowCreateForm(false);
       }
@@ -172,13 +172,13 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
   const formatWeekRange = (weekStart: Date) => {
     const weekEnd = new Date(weekStart);
     weekEnd.setDate(weekStart.getDate() + 6);
-    
+
     const startMonth = weekStart.toLocaleDateString('es-ES', { month: 'long' });
     const endMonth = weekEnd.toLocaleDateString('es-ES', { month: 'long' });
-    
+
     const startDay = weekStart.getDate();
     const endDay = weekEnd.getDate();
-    
+
     if (startMonth === endMonth) {
       return `${startDay} - ${endDay} de ${startMonth}`;
     } else {
@@ -188,13 +188,13 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
 
   const formatReminderDateTime = (dateTime: Date) => {
     const dateStr = formatDate(dateTime);
-    
+
     // Si el recordatorio tiene hora, la mostramos
     if (reminderDetails?.hasTime) {
       const timeStr = formatTime(dateTime);
       return `${dateStr} a las ${timeStr}`;
     }
-    
+
     return dateStr;
   };
 
@@ -202,36 +202,32 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
     <div className="week-view-popup-container">
       <div className="week-view-popup" onClick={e => e.stopPropagation()}>
         <div className="week-view-popup-header">
-          <button 
-            className="week-nav-button prev-week-button" 
+          <button
+            className="week-nav-button prev-week-button"
             onClick={handlePrevWeek}
             aria-label="Semana anterior"
           >
             <i className="fas fa-chevron-left"></i>
           </button>
-          
+
           <div className="week-view-popup-title">
             <h3>Vista Semanal</h3>
             <span className="week-range">{formatWeekRange(currentWeekStart)}</span>
           </div>
-          
-          <button 
-            className="week-nav-button next-week-button" 
+
+          <button
+            className="week-nav-button next-week-button"
             onClick={handleNextWeek}
             aria-label="Semana siguiente"
           >
             <i className="fas fa-chevron-right"></i>
           </button>
-          
-          <button 
-            className="close-button" 
-            onClick={onClose}
-            aria-label="Cerrar"
-          >
+
+          <button className="close-button" onClick={onClose} aria-label="Cerrar">
             <i className="fas fa-times"></i>
           </button>
         </div>
-        
+
         <div className="week-view-popup-content">
           {isLoading ? (
             <div className="loading-container">
@@ -249,7 +245,7 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
                 onReminderClick={handleReminderClick}
                 onShowMore={handleShowMore}
               />
-              
+
               {reminderDetails && (
                 <div className="reminder-quick-view">
                   <div className={`reminder-quick-view-card status-${reminderDetails.statusId}`}>
@@ -258,7 +254,10 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
                       <span className="reminder-date">
                         {formatReminderDateTime(reminderDetails.dateTime)}
                         {reminderDetails.sendEmail && (
-                          <span className="notification-indicator" title="Notificación por email activada"></span>
+                          <span
+                            className="notification-indicator"
+                            title="Notificación por email activada"
+                          ></span>
                         )}
                       </span>
                     </div>
@@ -269,8 +268,11 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
                     )}
                     <div className="reminder-quick-view-footer">
                       <span className={`reminder-status status-${reminderDetails.statusId}`}>
-                        {reminderDetails.statusId === 1 ? 'Pendiente' : 
-                         reminderDetails.statusId === 2 ? 'Completado' : 'Cancelado'}
+                        {reminderDetails.statusId === 1
+                          ? 'Pendiente'
+                          : reminderDetails.statusId === 2
+                            ? 'Completado'
+                            : 'Cancelado'}
                       </span>
                     </div>
                   </div>
@@ -289,10 +291,7 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
                     handleCreateReminder={handleCreateReminder}
                     handleDateSelect={handleDateSelect}
                   />
-                  <button 
-                    className="cancel-create-button"
-                    onClick={() => setShowCreateForm(false)}
-                  >
+                  <button className="cancel-create-button" onClick={() => setShowCreateForm(false)}>
                     Cancelar
                   </button>
                 </div>
@@ -300,10 +299,10 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
             </>
           )}
         </div>
-        
+
         <div className="week-view-popup-footer">
           <div className="footer-actions">
-            <button 
+            <button
               className="view-full-calendar-button"
               onClick={() => {
                 window.location.href = '/reminders';
@@ -312,12 +311,13 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
             >
               Ver calendario completo
             </button>
-            
-            <button 
+
+            <button
               className="create-reminder-button"
               onClick={() => setShowCreateForm(!showCreateForm)}
             >
-              <i className="fas fa-plus"></i> {showCreateForm ? "Ocultar formulario" : "Nuevo recordatorio"}
+              <i className="fas fa-plus"></i>{' '}
+              {showCreateForm ? 'Ocultar formulario' : 'Nuevo recordatorio'}
             </button>
           </div>
         </div>

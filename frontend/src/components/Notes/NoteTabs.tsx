@@ -31,7 +31,9 @@ const NoteTabs: React.FC<NoteTabsProps> = ({ activeTab, hasSharedNotes, onTabCha
     <div className="tabs-container">
       <div className="tabs" role="tablist" aria-label="Tipo de notas">
         <button
-          ref={el => { tabRefs.current[0] = el; }}
+          ref={el => {
+            tabRefs.current[0] = el;
+          }}
           role="tab"
           aria-selected={activeTab === 'my-notes'}
           tabIndex={activeTab === 'my-notes' ? 0 : -1}
@@ -42,7 +44,9 @@ const NoteTabs: React.FC<NoteTabsProps> = ({ activeTab, hasSharedNotes, onTabCha
           Mis Notas
         </button>
         <button
-          ref={el => { tabRefs.current[1] = el; }}
+          ref={el => {
+            tabRefs.current[1] = el;
+          }}
           role="tab"
           aria-selected={activeTab === 'shared-notes'}
           tabIndex={activeTab === 'shared-notes' ? 0 : -1}

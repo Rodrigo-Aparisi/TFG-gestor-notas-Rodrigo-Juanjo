@@ -9,7 +9,7 @@ const StatusSelector: React.FC<StatusSelectorProps> = ({ value, onChange }) => {
   return (
     <select
       value={value}
-      onChange={(e) => onChange(Number(e.target.value))}
+      onChange={e => onChange(Number(e.target.value))}
       className="status-selector"
     >
       <option value={1}>Pendiente</option>

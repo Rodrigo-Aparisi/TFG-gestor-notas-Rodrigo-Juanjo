@@ -64,7 +64,7 @@ body::-webkit-scrollbar-thumb:hover {
 }
 
 .home-container::before {
-  content: "";
+  content: '';
   position: fixed;
   top: 0;
   left: 0;
@@ -83,7 +83,9 @@ section {
   border-radius: var(--border-radius);
   opacity: 0;
   transform: translateY(30px);
-  transition: opacity 0.8s ease, transform 0.8s ease;
+  transition:
+    opacity 0.8s ease,
+    transform 0.8s ease;
   position: relative;
 }
 
@@ -115,28 +117,56 @@ section.animate {
 
 /* Animaciones mejoradas */
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(20px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes floatingNote {
-  0% { transform: translate(0, 0) rotate(0deg); }
-  25% { transform: translate(5px, -5px) rotate(2deg); }
-  50% { transform: translate(0, -10px) rotate(-2deg); }
-  75% { transform: translate(-5px, -5px) rotate(1deg); }
-  100% { transform: translate(0, 0) rotate(0deg); }
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  25% {
+    transform: translate(5px, -5px) rotate(2deg);
+  }
+  50% {
+    transform: translate(0, -10px) rotate(-2deg);
+  }
+  75% {
+    transform: translate(-5px, -5px) rotate(1deg);
+  }
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
 }
 
 @keyframes pulse {
-  0% { transform: scale(1); }
-  50% { transform: scale(1.05); }
-  100% { transform: scale(1); }
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 @keyframes gradientShift {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
 }
 
 /* Hero Section optimizada */
@@ -218,7 +248,9 @@ section.animate {
   border: 1px solid rgba(255, 198, 0, 0.3);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
   animation: floatingNote 6s infinite ease-in-out;
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  transition:
+    transform 0.3s ease,
+    box-shadow 0.3s ease;
 }
 
 .floating-note:hover {
@@ -258,7 +290,12 @@ section.animate {
 /* Features Section mejorada */
 .features-section {
   padding: var(--spacing-xl) 0;
-  background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(255,198,0,0.05), rgba(0,0,0,0));
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0),
+    rgba(255, 198, 0, 0.05),
+    rgba(0, 0, 0, 0)
+  );
 }
 
 .features-grid {
@@ -332,7 +369,12 @@ section.animate {
 /* Testimonials Section optimizada */
 .testimonials-section {
   padding: var(--spacing-xl) 0;
-  background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(255,198,0,0.03), rgba(0,0,0,0));
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0),
+    rgba(255, 198, 0, 0.03),
+    rgba(0, 0, 0, 0)
+  );
 }
 
 .testimonials-carousel {
@@ -350,7 +392,9 @@ section.animate {
   min-width: 280px;
   max-width: 400px;
   margin-bottom: var(--spacing-md);
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  transition:
+    transform 0.3s ease,
+    box-shadow 0.3s ease;
   background: rgba(26, 26, 26, 0.5);
   backdrop-filter: blur(10px);
   padding: var(--spacing-lg);
@@ -522,7 +566,9 @@ section.animate {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.3s ease, background-color 0.3s ease;
+  transition:
+    transform 0.3s ease,
+    background-color 0.3s ease;
 }
 
 .contact-method:hover i {
@@ -559,7 +605,9 @@ section.animate {
   padding: 0.8rem;
   border: 1px solid rgba(255, 198, 0, 0.2);
   border-radius: 8px;
-  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+  transition:
+    border-color 0.3s ease,
+    box-shadow 0.3s ease;
   font-family: inherit;
   color: var(--white);
   background-color: rgba(0, 0, 0, 0.2);
@@ -664,7 +712,9 @@ section.animate {
   background: rgba(255, 255, 255, 0.1);
   border-radius: 50%;
   transform: translate(-50%, -50%);
-  transition: width 0.6s ease, height 0.6s ease;
+  transition:
+    width 0.6s ease,
+    height 0.6s ease;
   z-index: -1;
 }
 
@@ -713,7 +763,7 @@ section.animate {
   .home-container {
     padding: var(--spacing-sm);
   }
-  
+
   .section-title {
     font-size: 2.2rem;
   }
@@ -725,20 +775,20 @@ section.animate {
     padding: var(--spacing-xl) var(--spacing-md);
     min-height: auto;
   }
-  
+
   .hero-content {
     text-align: center;
     max-width: 100%;
   }
-  
+
   .hero-buttons {
     justify-content: center;
   }
-  
+
   .contact-container {
     grid-template-columns: 1fr;
   }
-  
+
   .section-title::after {
     width: 60px;
   }
@@ -749,39 +799,39 @@ section.animate {
     grid-template-columns: 1fr;
     gap: var(--spacing-md);
   }
-  
+
   .testimonial-card {
     flex: 0 0 100%;
     max-width: 100%;
   }
-  
+
   .section-title {
     font-size: 2rem;
   }
-  
+
   .hero-title {
     font-size: 2.5rem;
   }
-  
+
   .hero-subtitle {
     font-size: 1rem;
   }
-  
+
   .floating-note {
     display: none;
   }
-  
+
   .action-buttons {
     flex-direction: column;
     width: 100%;
   }
-  
-  .primary-button, 
-  .secondary-button, 
+
+  .primary-button,
+  .secondary-button,
   .cta-button {
     width: 100%;
   }
-  
+
   .contact-method span {
     font-size: 0.8rem;
   }
@@ -791,27 +841,27 @@ section.animate {
   section {
     padding: var(--spacing-md) var(--spacing-sm);
   }
-  
+
   .section-title {
     font-size: 1.8rem;
     margin-bottom: var(--spacing-lg);
   }
-  
+
   .hero-title {
     font-size: 2rem;
   }
-  
-  .contact-info, 
+
+  .contact-info,
   .contact-form {
     padding: var(--spacing-md);
   }
-  
+
   .form-group label,
   .form-group input,
   .form-group textarea {
     font-size: 0.9rem;
   }
-  
+
   .contact-method i {
     width: 32px;
     height: 32px;

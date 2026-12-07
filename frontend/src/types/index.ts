@@ -20,7 +20,7 @@ export interface Note {
   updated_at: string;
   images: string[];
   is_deleted?: boolean;
-  deleted_at?: string | null; 
+  deleted_at?: string | null;
 }
 
 export interface SharedNote extends Note {
@@ -86,8 +86,6 @@ export interface CreateGroupNoteData {
   images?: string[];
 }
 
-
-
 export interface NotePosition {
   rect: DOMRect;
   columnPosition: 'left' | 'right';
@@ -127,10 +125,12 @@ export function getErrorMessage(error: unknown): string {
   }
   if (typeof error === 'object' && error !== null) {
     const apiError = error as ApiErrorResponse;
-    return apiError.response?.data?.error ||
-           apiError.response?.data?.message ||
-           apiError.message ||
-           'Error desconocido';
+    return (
+      apiError.response?.data?.error ||
+      apiError.response?.data?.message ||
+      apiError.message ||
+      'Error desconocido'
+    );
   }
   return 'Error desconocido';
 }
@@ -162,7 +162,7 @@ export interface Reminder {
   title: string;
   description?: string;
   dateTime: Date;
-  userId: string; 
+  userId: string;
   statusId: number;
   statusName?: string;
   createdAt: Date;
@@ -188,11 +188,11 @@ export interface ReminderStatus {
 }
 
 export interface ReminderRecurrence {
-  id: string;     
+  id: string;
   reminder_id: string;
   frequency: 'daily' | 'weekly' | 'monthly' | 'yearly';
-  interval_value: number; 
-  end_date?: Date; 
+  interval_value: number;
+  end_date?: Date;
   created_at: Date;
   updated_at: Date;
 }

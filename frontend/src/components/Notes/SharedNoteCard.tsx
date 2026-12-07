@@ -1,9 +1,9 @@
-import React, { useState, useEffect, memo } from "react";
-import toast from "react-hot-toast";
-import { noteService } from "../../services/api";
-import NoteImage from "./NoteImage";
-import NoteActionsMenu from "./NoteActionsMenu";
-import { SharedNote } from "../../types";
+import React, { useState, useEffect, memo } from 'react';
+import toast from 'react-hot-toast';
+import { noteService } from '../../services/api';
+import NoteImage from './NoteImage';
+import NoteActionsMenu from './NoteActionsMenu';
+import { SharedNote } from '../../types';
 
 interface SharedNoteCardProps {
   note: SharedNote;
@@ -11,7 +11,7 @@ interface SharedNoteCardProps {
   handleFocus: (id: string, event: React.MouseEvent<HTMLDivElement>) => void;
   handleFocusIndicatorClick: (event: React.MouseEvent, id: string) => void;
   autoResizeTextarea: (element: HTMLTextAreaElement) => void;
-  insertList?: (noteId: string, type: "bullet" | "number") => void;
+  insertList?: (noteId: string, type: 'bullet' | 'number') => void;
   handleDeleteSharedImage?: (noteId: string, imageIndex: number) => Promise<boolean>;
   handleAddSharedImage?: (noteId: string, file: File) => Promise<string>;
   handleExportSharedNote?: (format: string, noteData: string | SharedNote) => void;
@@ -28,8 +28,8 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
   handleAddSharedImage,
   handleExportSharedNote,
 }) => {
-  const [editedTitle, setEditedTitle] = useState(note.title || "");
-  const [editedContent, setEditedContent] = useState(note.content || "");
+  const [editedTitle, setEditedTitle] = useState(note.title || '');
+  const [editedContent, setEditedContent] = useState(note.content || '');
   const [isSaving, setIsSaving] = useState(false);
 
   // Determinar si la nota es editable
@@ -37,8 +37,8 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
 
   // Efecto para actualizar los estados cuando cambia la nota
   useEffect(() => {
-    setEditedTitle(note.title || "");
-    setEditedContent(note.content || "");
+    setEditedTitle(note.title || '');
+    setEditedContent(note.content || '');
   }, [note]);
 
   // Función para guardar cambios en la nota compartida
@@ -52,17 +52,17 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
         content: editedContent,
       });
 
-      toast.success("Cambios guardados correctamente");
+      toast.success('Cambios guardados correctamente');
     } catch (error: unknown) {
-      console.error("Error al actualizar la nota compartida:", error);
+      console.error('Error al actualizar la nota compartida:', error);
       const apiError = error as { response?: { data?: unknown; status?: number } };
 
-      if (error && typeof error === "object" && "response" in error) {
-        console.error("Error response:", apiError.response?.data);
-        console.error("Error status:", apiError.response?.status);
+      if (error && typeof error === 'object' && 'response' in error) {
+        console.error('Error response:', apiError.response?.data);
+        console.error('Error status:', apiError.response?.status);
       }
 
-      toast.error("Error al guardar los cambios");
+      toast.error('Error al guardar los cambios');
     } finally {
       setIsSaving(false);
     }
@@ -72,16 +72,16 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
   const handleSharedKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (!isEditable) return;
 
-    if (e.key === "Enter") {
+    if (e.key === 'Enter') {
       const textarea = e.currentTarget;
       const { selectionStart } = textarea;
       const content = textarea.value;
 
       // Verificar si estamos en una línea de lista
       const textBeforeCursor = content.substring(0, selectionStart);
-      const lines = textBeforeCursor.split("\n");
+      const lines = textBeforeCursor.split('\n');
       const currentLineIndex = lines.length - 1;
-      const currentLine = lines[currentLineIndex] || "";
+      const currentLine = lines[currentLineIndex] || '';
 
       // Detectar si la línea actual es una lista
       const bulletMatch = currentLine.match(/^(\s*)([•\-*]|\d+\.)\s*/);
@@ -94,15 +94,14 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
         if (currentLine.trim() === bullet.trim()) {
           const newContent =
             content.slice(0, selectionStart - bulletMatch[0].length) +
-            "\n" +
+            '\n' +
             content.slice(selectionStart);
 
           setEditedContent(newContent);
 
           // Posicionar el cursor después del salto de línea
           setTimeout(() => {
-            textarea.selectionStart =
-              selectionStart - bulletMatch[0].length + 1;
+            textarea.selectionStart = selectionStart - bulletMatch[0].length + 1;
             textarea.selectionEnd = textarea.selectionStart;
           }, 0);
 
@@ -110,39 +109,33 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
         }
 
         // Continuar la lista con el siguiente elemento
-        const newBullet = bullet.match(/\d+\./)
-          ? `${parseInt(bullet) + 1}.`
-          : "•";
+        const newBullet = bullet.match(/\d+\./) ? `${parseInt(bullet) + 1}.` : '•';
 
         const newContent =
           content.slice(0, selectionStart) +
-          "\n" +
+          '\n' +
           indent +
           newBullet +
-          " " +
+          ' ' +
           content.slice(selectionStart);
 
         setEditedContent(newContent);
 
         // Posicionar el cursor después del nuevo marcador
-        const newPosition =
-          selectionStart + 1 + indent.length + newBullet.length + 1;
+        const newPosition = selectionStart + 1 + indent.length + newBullet.length + 1;
         setTimeout(() => {
           textarea.selectionStart = newPosition;
           textarea.selectionEnd = newPosition;
         }, 0);
       }
-    } else if (e.key === "Tab") {
+    } else if (e.key === 'Tab') {
       e.preventDefault();
       const textarea = e.currentTarget;
       const { selectionStart } = textarea;
       const content = textarea.value;
 
       // Insertar tabulación (4 espacios)
-      const newContent =
-        content.slice(0, selectionStart) +
-        "    " +
-        content.slice(selectionStart);
+      const newContent = content.slice(0, selectionStart) + '    ' + content.slice(selectionStart);
 
       setEditedContent(newContent);
 
@@ -156,12 +149,7 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
 
   // Función para subir imágenes
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (
-      !isEditable ||
-      !e.target.files ||
-      e.target.files.length === 0 ||
-      !handleAddSharedImage
-    )
+    if (!isEditable || !e.target.files || e.target.files.length === 0 || !handleAddSharedImage)
       return;
 
     try {
@@ -171,13 +159,13 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
       // Usar la función del hook para subir la imagen
       await handleAddSharedImage(note.id, file);
 
-      toast.success("Imagen subida correctamente");
+      toast.success('Imagen subida correctamente');
     } catch (error: unknown) {
-      console.error("Error al subir imagen:", error);
-      toast.error("Error al subir imagen");
+      console.error('Error al subir imagen:', error);
+      toast.error('Error al subir imagen');
     } finally {
       setIsSaving(false);
-      e.target.value = ""; // Resetear input
+      e.target.value = ''; // Resetear input
     }
   };
 
@@ -189,10 +177,10 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
       setIsSaving(true);
       await handleDeleteSharedImage(note.id, imageIndex);
 
-      toast.success("Imagen eliminada");
+      toast.success('Imagen eliminada');
     } catch (error: unknown) {
-      console.error("Error al eliminar imagen:", error);
-      toast.error("Error al eliminar imagen");
+      console.error('Error al eliminar imagen:', error);
+      toast.error('Error al eliminar imagen');
     } finally {
       setIsSaving(false);
     }
@@ -215,14 +203,14 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
 
   return (
     <div
-      className={`note-card ${focusedNoteId === note.id ? "focused" : ""} ${
-        isEditable ? "editable-note" : ""
+      className={`note-card ${focusedNoteId === note.id ? 'focused' : ''} ${
+        isEditable ? 'editable-note' : ''
       }`}
-      onClick={(e) => !focusedNoteId && handleFocus(note.id, e)}
+      onClick={e => !focusedNoteId && handleFocus(note.id, e)}
       style={{
         backgroundColor: note.color || undefined,
-        borderColor: isEditable ? "#2ecc71" : "#ccc",
-        borderWidth: isEditable ? "2px" : "1px",
+        borderColor: isEditable ? '#2ecc71' : '#ccc',
+        borderWidth: isEditable ? '2px' : '1px',
       }}
       data-note-id={note.id}
     >
@@ -233,26 +221,19 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
         </div>
       )}
 
-      <div
-        className="focus-indicator"
-        onClick={(e) => handleFocusIndicatorClick(e, note.id)}
-      />
+      <div className="focus-indicator" onClick={e => handleFocusIndicatorClick(e, note.id)} />
 
       <div className="note-content">
         <input
           type="text"
-          value={isEditable ? editedTitle : note.title || ""}
-          onChange={
-            isEditable ? (e) => setEditedTitle(e.target.value) : undefined
-          }
+          value={isEditable ? editedTitle : note.title || ''}
+          onChange={isEditable ? e => setEditedTitle(e.target.value) : undefined}
           readOnly={!isEditable}
           onBlur={isEditable ? handleUpdateNote : undefined}
-          onClick={(e) => e.stopPropagation()}
+          onClick={e => e.stopPropagation()}
         />
 
-        <div className="shared-by">
-          Compartida por: {note.shared_by || "Desconocido"}
-        </div>
+        <div className="shared-by">Compartida por: {note.shared_by || 'Desconocido'}</div>
 
         {/* Sección de imágenes */}
         {note.images && note.images.length > 0 && (
@@ -262,9 +243,7 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
                 key={index}
                 imageUrl={imageUrl}
                 index={index}
-                onDelete={
-                  isEditable ? () => handleDeleteImage(index) : () => {}
-                }
+                onDelete={isEditable ? () => handleDeleteImage(index) : () => {}}
               />
             ))}
           </div>
@@ -272,10 +251,10 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
 
         <textarea
           data-note-id={note.id}
-          value={isEditable ? editedContent : note.content || ""}
+          value={isEditable ? editedContent : note.content || ''}
           onChange={
             isEditable
-              ? (e) => {
+              ? e => {
                   setEditedContent(e.target.value);
                   autoResizeTextarea(e.target as HTMLTextAreaElement);
                 }
@@ -284,8 +263,8 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
           onKeyDown={isEditable ? handleSharedKeyDown : undefined}
           readOnly={!isEditable}
           onBlur={isEditable ? handleUpdateNote : undefined}
-          onClick={(e) => e.stopPropagation()}
-          ref={(textarea) => {
+          onClick={e => e.stopPropagation()}
+          ref={textarea => {
             if (textarea) {
               autoResizeTextarea(textarea);
             }
@@ -305,9 +284,7 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
                 }
               }}
               onImageUpload={() => {
-                document
-                  .getElementById(`shared-image-input-${note.id}`)
-                  ?.click();
+                document.getElementById(`shared-image-input-${note.id}`)?.click();
               }}
             />
 
@@ -315,7 +292,7 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
               id={`shared-image-input-${note.id}`}
               type="file"
               accept="image/*"
-              style={{ display: "none" }}
+              style={{ display: 'none' }}
               onChange={handleImageUpload}
             />
           </div>
@@ -325,7 +302,6 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
         <div aria-live="polite" aria-atomic="true">
           {isSaving && <div className="saving-indicator">Guardando...</div>}
         </div>
-
       </div>
     </div>
   );
@@ -333,10 +309,12 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
 
 // Memoize to prevent re-renders when other notes change
 export default memo(SharedNoteCard, (prevProps, nextProps) => {
-  return prevProps.note.id === nextProps.note.id &&
-         prevProps.note.title === nextProps.note.title &&
-         prevProps.note.content === nextProps.note.content &&
-         prevProps.note.updated_at === nextProps.note.updated_at &&
-         prevProps.focusedNoteId === nextProps.focusedNoteId &&
-         JSON.stringify(prevProps.note.images) === JSON.stringify(nextProps.note.images);
+  return (
+    prevProps.note.id === nextProps.note.id &&
+    prevProps.note.title === nextProps.note.title &&
+    prevProps.note.content === nextProps.note.content &&
+    prevProps.note.updated_at === nextProps.note.updated_at &&
+    prevProps.focusedNoteId === nextProps.focusedNoteId &&
+    JSON.stringify(prevProps.note.images) === JSON.stringify(nextProps.note.images)
+  );
 });

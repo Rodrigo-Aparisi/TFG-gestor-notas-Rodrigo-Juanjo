@@ -1,18 +1,19 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import { useAuth } from "../../contexts/AuthContext";
-import { FaCalendar, FaUsers, FaBars } from "react-icons/fa";
-import { AiOutlineUser } from "react-icons/ai";
-import { BsStickyFill } from "react-icons/bs";
-import { IoCalendarOutline } from "react-icons/io5";
-import WeekViewPopup from "../Reminders/WeekViewPopup";
-import { useClickOutside } from "../../hooks/useClickOutside";
-import { useProfileImage } from "../../hooks/useProfileImage";
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
+import { useAuth } from '../../contexts/AuthContext';
+import { FaCalendar, FaUsers, FaBars } from 'react-icons/fa';
+import { AiOutlineUser } from 'react-icons/ai';
+import { BsStickyFill } from 'react-icons/bs';
+import { IoCalendarOutline } from 'react-icons/io5';
+import WeekViewPopup from '../Reminders/WeekViewPopup';
+import { useClickOutside } from '../../hooks/useClickOutside';
+import { useProfileImage } from '../../hooks/useProfileImage';
 
 const Header: React.FC = () => {
   const navigate = useNavigate();
   const { user, isAuthenticated, logout: authLogout } = useAuth();
-  const { profileImageUrl, imageLoaded, imageError, setImageError, setImageLoaded } = useProfileImage();
+  const { profileImageUrl, imageLoaded, imageError, setImageError, setImageLoaded } =
+    useProfileImage();
   const [showDropdown, setShowDropdown] = useState(false);
   const [showWeekView, setShowWeekView] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -36,7 +37,7 @@ const Header: React.FC = () => {
   // Esperar al logout: si se navega antes, Login aún ve la sesión y vuelve a /notes
   const handleLogout = async () => {
     await authLogout();
-    navigate("/login");
+    navigate('/login');
   };
 
   const handleMenuClick = (e: React.MouseEvent) => {
@@ -65,18 +66,14 @@ const Header: React.FC = () => {
         <nav aria-label="Navegación principal">
           <div className="nav-left">
             <Link to="/" className="logo" aria-label="Ir a la página principal">
-              <img 
-                src="/sandalias_aladas.svg" 
-                alt="Sandalias aladas" 
-                className="logo-image"
-              />
+              <img src="/sandalias_aladas.svg" alt="Sandalias aladas" className="logo-image" />
               <span className="logo-text">Olympus Scribe</span>
             </Link>
 
             {/* Botón de hamburguesa para móviles */}
             {isAuthenticated && (
-              <button 
-                className="mobile-menu-toggle" 
+              <button
+                className="mobile-menu-toggle"
                 onClick={toggleMobileMenu}
                 aria-label="Abrir menú"
               >
@@ -89,7 +86,7 @@ const Header: React.FC = () => {
                 <button
                   className="icon-button"
                   onClick={() => {
-                    navigate("/notes");
+                    navigate('/notes');
                     setMobileMenuOpen(false);
                   }}
                   aria-label="Ir a notas"
@@ -100,7 +97,7 @@ const Header: React.FC = () => {
                 <button
                   className="icon-button"
                   onClick={() => {
-                    navigate("/groups");
+                    navigate('/groups');
                     setMobileMenuOpen(false);
                   }}
                   aria-label="Ir a grupos"
@@ -110,7 +107,7 @@ const Header: React.FC = () => {
                 </button>
                 <button
                   className={`icon-button week-view-button ${showWeekView ? 'active' : ''}`}
-                  onClick={(e) => {
+                  onClick={e => {
                     handleWeekViewClick(e);
                     setMobileMenuOpen(false);
                   }}
@@ -122,7 +119,7 @@ const Header: React.FC = () => {
                 <button
                   className="icon-button"
                   onClick={() => {
-                    navigate("/reminders");
+                    navigate('/reminders');
                     setMobileMenuOpen(false);
                   }}
                   aria-label="Ir a recordatorios"
@@ -137,7 +134,7 @@ const Header: React.FC = () => {
             {isAuthenticated && user ? (
               <div
                 ref={menuContainerRef}
-                className={`user-menu-container ${showDropdown ? "active" : ""}`}
+                className={`user-menu-container ${showDropdown ? 'active' : ''}`}
               >
                 <button
                   type="button"
@@ -147,7 +144,15 @@ const Header: React.FC = () => {
                   aria-expanded={showDropdown}
                   aria-label="Menú de usuario"
                   aria-controls="user-dropdown"
-                  style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    padding: 0,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                  }}
                 >
                   <div className="user-menu-icon">
                     {profileImageUrl && !imageError ? (
@@ -156,10 +161,10 @@ const Header: React.FC = () => {
                         alt={user?.username || 'Foto de perfil'}
                         className={`header-profile-image ${imageLoaded ? 'loaded' : ''}`}
                         onLoad={() => setImageLoaded(true)}
-                        onError={(e) => {
-                          console.error("Error cargando imagen:", profileImageUrl);
+                        onError={e => {
+                          console.error('Error cargando imagen:', profileImageUrl);
                           setImageError(true);
-                          e.currentTarget.src = "";
+                          e.currentTarget.src = '';
                         }}
                       />
                     ) : (
@@ -171,7 +176,7 @@ const Header: React.FC = () => {
                   <span className="user-name mobile-visible">{user.username}</span>
                 </button>
                 <div
-                  className={`dropdown-menu ${showDropdown ? "show" : ""}`}
+                  className={`dropdown-menu ${showDropdown ? 'show' : ''}`}
                   id="user-dropdown"
                   role="menu"
                   aria-label="Opciones de usuario"
@@ -180,7 +185,7 @@ const Header: React.FC = () => {
                     type="button"
                     role="menuitem"
                     onClick={() => {
-                      navigate("/settings");
+                      navigate('/settings');
                       setShowDropdown(false);
                     }}
                   >
@@ -199,11 +204,7 @@ const Header: React.FC = () => {
                 </div>
               </div>
             ) : (
-              <button
-                onClick={() => navigate("/login")}
-                className="login-button"
-                type="button"
-              >
+              <button onClick={() => navigate('/login')} className="login-button" type="button">
                 Iniciar Sesión
               </button>
             )}

@@ -32,7 +32,8 @@ export class UserGroupController {
   updateUserGroup = userGroupCrudController.updateUserGroup.bind(userGroupCrudController);
   deleteUserGroup = userGroupCrudController.deleteUserGroup.bind(userGroupCrudController);
   renameUserGroup = userGroupCrudController.renameUserGroup.bind(userGroupCrudController);
-  updateGroupDescription = userGroupCrudController.updateGroupDescription.bind(userGroupCrudController);
+  updateGroupDescription =
+    userGroupCrudController.updateGroupDescription.bind(userGroupCrudController);
 
   // Member Management Operations
   getGroupMembers = groupMemberController.getGroupMembers.bind(groupMemberController);

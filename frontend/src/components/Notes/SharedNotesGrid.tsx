@@ -24,13 +24,13 @@ const SharedNotesGrid: React.FC<SharedNotesGridProps> = ({
   insertList,
   handleDeleteSharedImage,
   handleAddSharedImage,
-  handleExportSharedNote
+  handleExportSharedNote,
 }) => {
   const breakpointColumns = {
     default: 5,
     1100: 3,
     768: 2,
-    480: 1
+    480: 1,
   };
 
   return (

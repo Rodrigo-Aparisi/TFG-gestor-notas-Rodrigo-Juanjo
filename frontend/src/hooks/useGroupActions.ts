@@ -41,7 +41,7 @@ export const useGroupActions = ({
   setShowGroupModal,
   setNoteNewGroup,
   newNoteGroup,
-  handleDeleteMarkedNotes
+  handleDeleteMarkedNotes,
 }: UseGroupActionsProps): UseGroupActionsReturn => {
   const [editingGroup, setEditingGroup] = useState<Group | null>(null);
 
@@ -56,12 +56,15 @@ export const useGroupActions = ({
   }, [handleCreateGroup, markedNotes, setMarkedNotes]);
 
   // Open edit modal for a group
-  const handleEditGroup = useCallback((group: Group, event: React.MouseEvent) => {
-    event.stopPropagation();
-    setEditingGroup(group);
-    setNoteNewGroup({ name: group.name, color: group.color });
-    setShowGroupModal(true);
-  }, [setNoteNewGroup, setShowGroupModal]);
+  const handleEditGroup = useCallback(
+    (group: Group, event: React.MouseEvent) => {
+      event.stopPropagation();
+      setEditingGroup(group);
+      setNoteNewGroup({ name: group.name, color: group.color });
+      setShowGroupModal(true);
+    },
+    [setNoteNewGroup, setShowGroupModal]
+  );
 
   // Save group (create or update)
   const handleSaveGroup = useCallback(async () => {
@@ -70,7 +73,7 @@ export const useGroupActions = ({
       try {
         const result = await handleUpdateGroup(editingGroup.id, {
           name: newNoteGroup.name,
-          color: newNoteGroup.color
+          color: newNoteGroup.color,
         });
 
         if (result) {
@@ -90,7 +93,14 @@ export const useGroupActions = ({
         setNoteNewGroup({ name: '', color: '#f1c40f' });
       }
     }
-  }, [editingGroup, handleUpdateGroup, newNoteGroup, setShowGroupModal, setNoteNewGroup, handleCreateGroupWithMarkedNotes]);
+  }, [
+    editingGroup,
+    handleUpdateGroup,
+    newNoteGroup,
+    setShowGroupModal,
+    setNoteNewGroup,
+    handleCreateGroupWithMarkedNotes,
+  ]);
 
   // Delete marked notes and clear selection
   const handleDeleteMarkedNotesWithClear = useCallback(async () => {
@@ -103,38 +113,42 @@ export const useGroupActions = ({
   }, [handleDeleteMarkedNotes, setMarkedNotes]);
 
   // Add marked notes to a group
-  const handleAddNotesToGroup = useCallback(async (groupId: string) => {
-    try {
-      const addPromises = markedNotes.map(noteId =>
-        handleAddNoteToGroup(groupId, noteId)
-      );
+  const handleAddNotesToGroup = useCallback(
+    async (groupId: string) => {
+      try {
+        const addPromises = markedNotes.map(noteId => handleAddNoteToGroup(groupId, noteId));
 
-      await Promise.all(addPromises);
-      toast.success('Notas añadidas al grupo exitosamente');
-      setMarkedNotes([]);
-      loadNotes();
-    } catch (error) {
-      console.error('Error adding notes to group:', error);
-      toast.error('Error al añadir notas al grupo');
-    }
-  }, [markedNotes, handleAddNoteToGroup, setMarkedNotes, loadNotes]);
+        await Promise.all(addPromises);
+        toast.success('Notas añadidas al grupo exitosamente');
+        setMarkedNotes([]);
+        loadNotes();
+      } catch (error) {
+        console.error('Error adding notes to group:', error);
+        toast.error('Error al añadir notas al grupo');
+      }
+    },
+    [markedNotes, handleAddNoteToGroup, setMarkedNotes, loadNotes]
+  );
 
   // Remove marked notes from a group
-  const handleRemoveNotesFromGroup = useCallback(async (groupId: string) => {
-    try {
-      const removePromises = markedNotes.map(noteId =>
-        handleRemoveNoteFromGroup(groupId, noteId)
-      );
+  const handleRemoveNotesFromGroup = useCallback(
+    async (groupId: string) => {
+      try {
+        const removePromises = markedNotes.map(noteId =>
+          handleRemoveNoteFromGroup(groupId, noteId)
+        );
 
-      await Promise.all(removePromises);
-      toast.success('Notas eliminadas del grupo exitosamente');
-      setMarkedNotes([]);
-      loadNotes();
-    } catch (error) {
-      console.error('Error removing notes from group:', error);
-      toast.error('Error al eliminar notas del grupo');
-    }
-  }, [markedNotes, handleRemoveNoteFromGroup, setMarkedNotes, loadNotes]);
+        await Promise.all(removePromises);
+        toast.success('Notas eliminadas del grupo exitosamente');
+        setMarkedNotes([]);
+        loadNotes();
+      } catch (error) {
+        console.error('Error removing notes from group:', error);
+        toast.error('Error al eliminar notas del grupo');
+      }
+    },
+    [markedNotes, handleRemoveNoteFromGroup, setMarkedNotes, loadNotes]
+  );
 
   return {
     editingGroup,
@@ -143,7 +157,7 @@ export const useGroupActions = ({
     handleSaveGroup,
     handleDeleteMarkedNotesWithClear,
     handleAddNotesToGroup,
-    handleRemoveNotesFromGroup
+    handleRemoveNotesFromGroup,
   };
 };
 

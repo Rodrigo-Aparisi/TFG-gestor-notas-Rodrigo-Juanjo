@@ -13,5 +13,5 @@ export {
   NoteController,
   NoteCrudController,
   NoteGroupController,
-  NoteSharingController
+  NoteSharingController,
 } from './note';

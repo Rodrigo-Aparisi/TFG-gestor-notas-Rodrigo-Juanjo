@@ -1,10 +1,10 @@
-import { useState, useCallback, useEffect } from "react";
-import { noteService } from "../services/api";
-import { SharedNote } from "../types";
-import { exportAsPDF as exportAsPDFHelper } from "../utils/exportHelpers";
+import { useState, useCallback, useEffect } from 'react';
+import { noteService } from '../services/api';
+import { SharedNote } from '../types';
+import { exportAsPDF as exportAsPDFHelper } from '../utils/exportHelpers';
 
 export function useSharedNotes() {
-  const [activeTab, setActiveTab] = useState<string>("my-notes");
+  const [activeTab, setActiveTab] = useState<string>('my-notes');
   const [hasSharedNotes, setHasSharedNotes] = useState<boolean>(false);
   const [sharedNotes, setSharedNotes] = useState<SharedNote[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -22,7 +22,7 @@ export function useSharedNotes() {
 
       setSharedNotes(transformedNotes);
     } catch (err) {
-      console.error("Error al cargar notas compartidas:", err);
+      console.error('Error al cargar notas compartidas:', err);
     } finally {
       setIsLoading(false);
     }
@@ -33,28 +33,25 @@ export function useSharedNotes() {
       const data = await noteService.getSharedNotes();
       setHasSharedNotes(data.sharedNotes && data.sharedNotes.length > 0);
     } catch (err) {
-      console.error("Error al verificar notas compartidas:", err);
+      console.error('Error al verificar notas compartidas:', err);
     }
   }, []);
 
   const handleTabChange = useCallback(
     (tabId: string, loadNotes: () => void) => {
       setActiveTab(tabId);
-      if (tabId === "my-notes") {
+      if (tabId === 'my-notes') {
         loadNotes();
-      } else if (tabId === "shared-notes") {
+      } else if (tabId === 'shared-notes') {
         loadSharedNotes();
       }
     },
     [loadSharedNotes]
   );
 
-  const handleDeleteSharedImage = async (
-    noteId: string,
-    imageIndex: number
-  ) => {
+  const handleDeleteSharedImage = async (noteId: string, imageIndex: number) => {
     try {
-      const note = sharedNotes.find((n) => n.id === noteId);
+      const note = sharedNotes.find(n => n.id === noteId);
       if (!note) return false;
 
       const updatedImages = [...(note.images || [])];
@@ -63,15 +60,13 @@ export function useSharedNotes() {
       await noteService.updateSharedNoteImages(noteId, updatedImages);
 
       // Actualizar el estado local inmediatamente
-      setSharedNotes((prevNotes) =>
-        prevNotes.map((n) =>
-          n.id === noteId ? { ...n, images: updatedImages } : n
-        )
+      setSharedNotes(prevNotes =>
+        prevNotes.map(n => (n.id === noteId ? { ...n, images: updatedImages } : n))
       );
 
       return true;
     } catch (error) {
-      console.error("Error al eliminar imagen compartida:", error);
+      console.error('Error al eliminar imagen compartida:', error);
       return false;
     }
   };
@@ -80,18 +75,18 @@ export function useSharedNotes() {
     try {
       // Crear el FormData para subir la imagen
       const formData = new FormData();
-      formData.append("image", file);
+      formData.append('image', file);
 
       // Subir la imagen al servidor
       const response = await noteService.uploadNoteImage(formData);
       const imageUrl = response.data?.data?.imageUrl;
 
       if (!imageUrl) {
-        throw new Error("No se pudo obtener la URL de la imagen subida");
+        throw new Error('No se pudo obtener la URL de la imagen subida');
       }
 
       // Obtener la nota actual
-      const note = sharedNotes.find((n) => n.id === noteId);
+      const note = sharedNotes.find(n => n.id === noteId);
       if (!note) return;
 
       // Añadir la nueva imagen a las existentes
@@ -101,27 +96,22 @@ export function useSharedNotes() {
       await noteService.updateSharedNoteImages(noteId, updatedImages);
 
       // Actualizar el estado local inmediatamente
-      setSharedNotes((prevNotes) =>
-        prevNotes.map((n) =>
-          n.id === noteId ? { ...n, images: updatedImages } : n
-        )
+      setSharedNotes(prevNotes =>
+        prevNotes.map(n => (n.id === noteId ? { ...n, images: updatedImages } : n))
       );
 
       return imageUrl;
     } catch (error) {
-      console.error("Error al subir imagen compartida:", error);
+      console.error('Error al subir imagen compartida:', error);
       throw error;
     }
   };
 
-  const handleExportSharedNote = (
-    format: string,
-    noteData: string | SharedNote
-  ) => {
+  const handleExportSharedNote = (format: string, noteData: string | SharedNote) => {
     // Si recibimos un string (ID), buscar la nota en el estado
-    if (typeof noteData === "string") {
+    if (typeof noteData === 'string') {
       const noteId = noteData;
-      const note = sharedNotes.find((n) => n.id === noteId);
+      const note = sharedNotes.find(n => n.id === noteId);
       if (!note) return;
 
       exportByFormat(format, note);
@@ -135,17 +125,17 @@ export function useSharedNotes() {
   // Actualizar esta función también
   const exportByFormat = (format: string, note: SharedNote) => {
     // Asegurar que content sea un string
-    const content = note.content || "";
-    const title = note.title || "Nota compartida sin título";
+    const content = note.content || '';
+    const title = note.title || 'Nota compartida sin título';
 
     switch (format) {
-      case "pdf":
+      case 'pdf':
         exportAsPDFHelper(title, content, {
           images: note.images,
-          imageBaseUrl: process.env.REACT_APP_API_URL?.replace("/api", "") ?? ""
+          imageBaseUrl: process.env.REACT_APP_API_URL?.replace('/api', '') ?? '',
         });
         break;
-      case "txt":
+      case 'txt':
         exportAsTXT(title, content);
         break;
       default:
@@ -154,8 +144,8 @@ export function useSharedNotes() {
   };
 
   const exportAsTXT = (title: string, content: string) => {
-    const element = document.createElement("a");
-    const file = new Blob([content], { type: "text/plain" });
+    const element = document.createElement('a');
+    const file = new Blob([content], { type: 'text/plain' });
     element.href = URL.createObjectURL(file);
     element.download = `${title}.txt`;
     document.body.appendChild(element);

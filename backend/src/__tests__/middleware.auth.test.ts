@@ -27,10 +27,8 @@ const mockPool = pool as jest.Mocked<typeof pool>;
 
 const JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret';
 
-const makeAccessToken = (
-  payload: Record<string, unknown> = {},
-  expiresIn = 3600
-): string => jwt.sign({ id: 'user-id-abc', email: 'user@test.com', ...payload }, JWT_SECRET, { expiresIn });
+const makeAccessToken = (payload: Record<string, unknown> = {}, expiresIn = 3600): string =>
+  jwt.sign({ id: 'user-id-abc', email: 'user@test.com', ...payload }, JWT_SECRET, { expiresIn });
 
 const makeExpiredToken = (userId = 'user-id-abc'): string => {
   const iat = Math.floor(Date.now() / 1000) - 7200;
@@ -65,9 +63,7 @@ describe('authenticateToken middleware', () => {
       await authenticateToken(req, res, mockNext as unknown as NextFunction);
 
       expect(res.status).toHaveBeenCalledWith(401);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({ error: expect.any(String) })
-      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.any(String) }));
       expect(mockNext).not.toHaveBeenCalled();
     });
   });
@@ -101,9 +97,7 @@ describe('authenticateToken middleware', () => {
       await authenticateToken(req, res, mockNext as unknown as NextFunction);
 
       expect(res.status).toHaveBeenCalledWith(401);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({ success: false })
-      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: false }));
       expect(mockNext).not.toHaveBeenCalled();
     });
   });
@@ -117,9 +111,7 @@ describe('authenticateToken middleware', () => {
       await authenticateToken(req, res, mockNext as unknown as NextFunction);
 
       expect(res.status).toHaveBeenCalledWith(401);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({ code: 'TOKEN_EXPIRED' })
-      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'TOKEN_EXPIRED' }));
       expect(mockNext).not.toHaveBeenCalled();
     });
   });
@@ -132,14 +124,14 @@ describe('authenticateToken middleware', () => {
       await authenticateToken(req, res, mockNext as unknown as NextFunction);
 
       expect(res.status).toHaveBeenCalledWith(403);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({ code: 'INVALID_TOKEN' })
-      );
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'INVALID_TOKEN' }));
       expect(mockNext).not.toHaveBeenCalled();
     });
 
     it('devuelve 403 para token firmado con secreto distinto', async () => {
-      const badToken = jwt.sign({ id: 'user-xyz', email: 'user@test.com' }, 'wrong-secret', { expiresIn: 3600 });
+      const badToken = jwt.sign({ id: 'user-xyz', email: 'user@test.com' }, 'wrong-secret', {
+        expiresIn: 3600,
+      });
       const req = mockReq({ headers: { authorization: `Bearer ${badToken}` } }) as Request;
       const res = mockRes() as Response;
 

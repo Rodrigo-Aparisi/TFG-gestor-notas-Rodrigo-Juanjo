@@ -52,28 +52,16 @@ const TestComponent: React.FC = () => {
       <span data-testid="activeGroup">{activeGroup}</span>
       <span data-testid="markedCount">{markedNotes.length}</span>
       <span data-testid="focusedNote">{focusedNoteId || 'none'}</span>
-      <button
-        data-testid="delete-btn"
-        onClick={() => handleDeleteNote('note-1')}
-      >
+      <button data-testid="delete-btn" onClick={() => handleDeleteNote('note-1')}>
         Delete
       </button>
-      <button
-        data-testid="mark-btn"
-        onClick={(e) => handleToggleMark('note-1', e)}
-      >
+      <button data-testid="mark-btn" onClick={e => handleToggleMark('note-1', e)}>
         Mark
       </button>
-      <button
-        data-testid="pin-btn"
-        onClick={(e) => handleTogglePin('note-1', e)}
-      >
+      <button data-testid="pin-btn" onClick={e => handleTogglePin('note-1', e)}>
         Pin
       </button>
-      <button
-        data-testid="blur-btn"
-        onClick={handleBlur}
-      >
+      <button data-testid="blur-btn" onClick={handleBlur}>
         Blur
       </button>
     </div>
@@ -205,7 +193,9 @@ describe('NotesContext', () => {
         <div>
           <span data-testid="groups-count">{groups.length}</span>
           {groups.map((g: { id: string; name: string }) => (
-            <span key={g.id} data-testid={`group-${g.id}`}>{g.name}</span>
+            <span key={g.id} data-testid={`group-${g.id}`}>
+              {g.name}
+            </span>
           ))}
         </div>
       );

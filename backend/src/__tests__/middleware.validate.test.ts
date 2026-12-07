@@ -57,9 +57,7 @@ describe('validate middleware (body)', () => {
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        errors: expect.arrayContaining([
-          expect.objectContaining({ field: expect.any(String) }),
-        ]),
+        errors: expect.arrayContaining([expect.objectContaining({ field: expect.any(String) })]),
       })
     );
     expect(mockNext).not.toHaveBeenCalled();
@@ -77,7 +75,9 @@ describe('validate middleware (body)', () => {
 
   it('devuelve 500 cuando ocurre un error no-Zod inesperado', async () => {
     const brokenSchema = {
-      parseAsync: async () => { throw new Error('Unexpected internal error'); },
+      parseAsync: async () => {
+        throw new Error('Unexpected internal error');
+      },
     } as unknown as z.AnyZodObject;
 
     const req = makeReq({ body: {} }) as Request;

@@ -14,7 +14,6 @@ interface NotesContentProps {
   hasSharedNotes: boolean;
   onTabChange: (tabId: string) => void;
 
-
   // Group state
   activeGroup: string;
   groups: Group[];
@@ -33,7 +32,11 @@ interface NotesContentProps {
   setNewNote: React.Dispatch<React.SetStateAction<{ title: string; content: string }>>;
   setIsExpanded: React.Dispatch<React.SetStateAction<boolean>>;
   handleCreateNote: () => Promise<void>;
-  handleKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>, noteId: string, isNewNote?: boolean) => void;
+  handleKeyDown: (
+    e: React.KeyboardEvent<HTMLTextAreaElement>,
+    noteId: string,
+    isNewNote?: boolean
+  ) => void;
   insertList: (noteId: string, type: 'bullet' | 'number', isNewNote?: boolean) => void;
   handleImageUpload: (e: React.ChangeEvent<HTMLInputElement>, noteId: string) => Promise<void>;
   autoResizeTextarea: (element: HTMLTextAreaElement) => void;
@@ -51,7 +54,10 @@ interface NotesContentProps {
   handleFocus: (id: string, event: React.MouseEvent<HTMLDivElement>) => void;
   handleFocusIndicatorClick: (event: React.MouseEvent, id: string) => void;
   handleDeleteSharedImage: (sharedNoteId: string, imageIndex: number) => Promise<void>;
-  handleAddSharedImage: (e: React.ChangeEvent<HTMLInputElement>, sharedNoteId: string) => Promise<void>;
+  handleAddSharedImage: (
+    e: React.ChangeEvent<HTMLInputElement>,
+    sharedNoteId: string
+  ) => Promise<void>;
   handleExportSharedNote: (format: string, sharedNoteId: string) => void;
 
   // Modal state
@@ -114,7 +120,7 @@ const NotesContent: React.FC<NotesContentProps> = ({
   setNoteNewGroup,
   setEditingGroup,
   setShowGroupModal,
-  onSaveGroup
+  onSaveGroup,
 }) => {
   // Get notes for current group
   const getNotesForGroup = (notesList: Note[]) => {
@@ -123,9 +129,7 @@ const NotesContent: React.FC<NotesContentProps> = ({
     const currentGroup = groups.find(g => g.id === activeGroup);
     if (!currentGroup || !Array.isArray(currentGroup.noteIds)) return [];
 
-    return notesList.filter(note =>
-      currentGroup.noteIds.includes(note.id.toString())
-    );
+    return notesList.filter(note => currentGroup.noteIds.includes(note.id.toString()));
   };
 
   // Close modal handler
@@ -138,20 +142,12 @@ const NotesContent: React.FC<NotesContentProps> = ({
   return (
     <div className="notes-main">
       {/* Zona de feedback accesible para lectores de pantalla */}
-      <div
-        aria-live="polite"
-        aria-atomic="true"
-        className="sr-only"
-      >
+      <div aria-live="polite" aria-atomic="true" className="sr-only">
         {isLoading ? 'Cargando notas...' : ''}
       </div>
 
       {/* Tabs */}
-      <NoteTabs
-        activeTab={activeTab}
-        hasSharedNotes={hasSharedNotes}
-        onTabChange={onTabChange}
-      />
+      <NoteTabs activeTab={activeTab} hasSharedNotes={hasSharedNotes} onTabChange={onTabChange} />
 
       {/* Active group header */}
       {activeGroup && (

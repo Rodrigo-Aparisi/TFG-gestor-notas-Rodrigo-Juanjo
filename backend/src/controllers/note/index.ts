@@ -65,7 +65,8 @@ export class NoteController {
   // Sharing Operations
   shareNote = noteSharingController.shareNote.bind(noteSharingController);
   getSharedNotes = noteSharingController.getSharedNotes.bind(noteSharingController);
-  updateSharedNotePermissions = noteSharingController.updateSharedNotePermissions.bind(noteSharingController);
+  updateSharedNotePermissions =
+    noteSharingController.updateSharedNotePermissions.bind(noteSharingController);
   updateSharedNote = noteSharingController.updateSharedNote.bind(noteSharingController);
   searchUsers = noteSharingController.searchUsers.bind(noteSharingController);
 }

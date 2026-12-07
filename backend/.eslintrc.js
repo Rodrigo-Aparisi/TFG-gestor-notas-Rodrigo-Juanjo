@@ -38,11 +38,5 @@ module.exports = {
     eqeqeq: ['error', 'always'],
     curly: ['error', 'all'],
   },
-  ignorePatterns: [
-    'node_modules/',
-    'dist/',
-    'coverage/',
-    'jest.config.js',
-    '*.d.ts',
-  ],
+  ignorePatterns: ['node_modules/', 'dist/', 'coverage/', 'jest.config.js', '*.d.ts'],
 };

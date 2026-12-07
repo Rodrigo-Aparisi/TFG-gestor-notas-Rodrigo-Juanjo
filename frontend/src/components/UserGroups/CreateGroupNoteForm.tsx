@@ -14,7 +14,7 @@ const CreateGroupNoteForm: React.FC<CreateGroupNoteFormProps> = ({
   isLoading,
   setNewNote,
   handleCreateNote,
-  autoResizeTextarea
+  autoResizeTextarea,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
 
@@ -41,12 +41,12 @@ const CreateGroupNoteForm: React.FC<CreateGroupNoteFormProps> = ({
               setNewNote(prev => ({ ...prev, content: e.target.value }));
               autoResizeTextarea(e.target as HTMLTextAreaElement);
             }}
-            onInput={(e) => autoResizeTextarea(e.target as HTMLTextAreaElement)}
+            onInput={e => autoResizeTextarea(e.target as HTMLTextAreaElement)}
           />
 
           <div className="button-container">
             <div className="right-actions">
-              <button 
+              <button
                 className="cancel-button"
                 onClick={() => {
                   setIsExpanded(false);
@@ -55,7 +55,7 @@ const CreateGroupNoteForm: React.FC<CreateGroupNoteFormProps> = ({
               >
                 Cancelar
               </button>
-              <button 
+              <button
                 className="create-button"
                 onClick={() => {
                   handleCreateNote();

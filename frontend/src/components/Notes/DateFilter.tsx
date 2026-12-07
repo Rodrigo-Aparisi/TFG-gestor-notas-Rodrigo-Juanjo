@@ -14,7 +14,7 @@ const DateFilter: React.FC<DateFilterProps> = ({ notes, onDateFilter, onClearFil
   const [startDate, setStartDate] = useState<Date | null>(null);
   const [endDate, setEndDate] = useState<Date | null>(null);
   const [isFiltering, setIsFiltering] = useState(false);
-  
+
   const calendarRef = useRef<HTMLDivElement>(null);
 
   // Hook para cerrar el calendario al hacer clic fuera
@@ -43,7 +43,7 @@ const DateFilter: React.FC<DateFilterProps> = ({ notes, onDateFilter, onClearFil
   useEffect(() => {
     if (startDate) {
       let filtered: Note[] = [];
-      
+
       if (endDate) {
         // Filtrar por rango de fechas
         filtered = notes.filter(note => {
@@ -51,7 +51,7 @@ const DateFilter: React.FC<DateFilterProps> = ({ notes, onDateFilter, onClearFil
           // Ajustar endDate para incluir todo el día final
           const adjustedEndDate = new Date(endDate);
           adjustedEndDate.setHours(23, 59, 59, 999);
-          
+
           return noteDate >= startDate && noteDate <= adjustedEndDate;
         });
         setIsFiltering(true);
@@ -94,7 +94,7 @@ const DateFilter: React.FC<DateFilterProps> = ({ notes, onDateFilter, onClearFil
       const isStartDate = startDate && date.toDateString() === startDate.toDateString();
       const isEndDate = endDate && date.toDateString() === endDate.toDateString();
       const isInRange = startDate && endDate && date >= startDate && date <= endDate;
-      
+
       days.push(
         <div
           key={`day-${day}`}
@@ -134,29 +134,27 @@ const DateFilter: React.FC<DateFilterProps> = ({ notes, onDateFilter, onClearFil
 
   // Formatear fecha para mostrar
   const formatDate = (date: Date) => {
-    return date.toLocaleDateString('es-ES', { 
+    return date.toLocaleDateString('es-ES', {
       day: 'numeric',
-      month: 'short'
+      month: 'short',
     });
   };
 
   return (
     <div className="date-filter-container" ref={calendarRef}>
-      <button 
+      <button
         className={`date-filter-button ${isFiltering ? 'active' : ''}`}
         onClick={() => setShowCalendar(!showCalendar)}
         title="Filtrar por fecha"
       >
         <i className="fas fa-calendar-alt"></i>
-        {isFiltering && (
-          <span className="filter-badge"></span>
-        )}
+        {isFiltering && <span className="filter-badge"></span>}
       </button>
-      
+
       {showCalendar && (
         <div className="mini-calendar-dropdown">
           <div className="mini-calendar-header">
-            <button 
+            <button
               className="nav-button"
               onClick={() => {
                 const newDate = new Date(currentMonth);
@@ -169,7 +167,7 @@ const DateFilter: React.FC<DateFilterProps> = ({ notes, onDateFilter, onClearFil
             <span>
               {currentMonth.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}
             </span>
-            <button 
+            <button
               className="nav-button"
               onClick={() => {
                 const newDate = new Date(currentMonth);
@@ -182,24 +180,23 @@ const DateFilter: React.FC<DateFilterProps> = ({ notes, onDateFilter, onClearFil
           </div>
           <div className="mini-calendar-weekdays">
             {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(day => (
-              <div key={day} className="mini-weekday">{day}</div>
+              <div key={day} className="mini-weekday">
+                {day}
+              </div>
             ))}
           </div>
-          <div className="mini-calendar-days">
-            {generateCalendarDays()}
-          </div>
-          
+          <div className="mini-calendar-days">{generateCalendarDays()}</div>
+
           {isFiltering && (
             <div className="date-range-info">
               <span>
-                {startDate && endDate 
+                {startDate && endDate
                   ? `${formatDate(startDate)} - ${formatDate(endDate)}`
-                  : startDate 
+                  : startDate
                     ? `${formatDate(startDate)}`
-                    : ''
-                }
+                    : ''}
               </span>
-              <button 
+              <button
                 className="clear-filter-btn"
                 onClick={handleClearFilter}
                 title="Limpiar filtro"

@@ -18,10 +18,10 @@ const NoteSort: React.FC<NoteSortProps> = ({ notes, onNotesFiltered }) => {
   const [showSearch, setShowSearch] = useState<boolean>(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  
+
   // Nuevo estado para filtrado por fecha
   const [dateFilteredNotes, setDateFilteredNotes] = useState<Note[] | null>(null);
-  
+
   // Referencia al menú desplegable
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -43,24 +43,24 @@ const NoteSort: React.FC<NoteSortProps> = ({ notes, onNotesFiltered }) => {
       try {
         setIsLoading(true);
         const response = await noteService.getUserSortPreferences();
-        
+
         if (response.success && response.preferences) {
           // Actualizar estado con las preferencias del servidor
           setSortType(response.preferences.sortType as SortType);
           setSortDirection(response.preferences.sortDirection as SortDirection);
-          
+
           // También guardamos en localStorage como respaldo
           localStorage.setItem('notesSortType', response.preferences.sortType);
           localStorage.setItem('notesSortDirection', response.preferences.sortDirection);
         }
       } catch (error) {
         console.error('Error al cargar preferencias de usuario:', error);
-        
+
         // Si hay error, intentar cargar desde localStorage como respaldo
         const savedType = localStorage.getItem('notesSortType') as SortType;
         const savedDirection = localStorage.getItem('notesSortDirection') as SortDirection;
         const savedShowSearch = localStorage.getItem('notesShowSearch') === 'true';
-        
+
         setSortType(savedType || 'date');
         setSortDirection(savedDirection || 'desc');
         setShowSearch(savedShowSearch);
@@ -68,11 +68,11 @@ const NoteSort: React.FC<NoteSortProps> = ({ notes, onNotesFiltered }) => {
         setIsLoading(false);
       }
     };
-    
+
     // Cargar preferencias de búsqueda desde localStorage
     const savedShowSearch = localStorage.getItem('notesShowSearch') === 'true';
     setShowSearch(savedShowSearch);
-    
+
     loadUserPreferences();
   }, []);
 
@@ -81,9 +81,15 @@ const NoteSort: React.FC<NoteSortProps> = ({ notes, onNotesFiltered }) => {
     if (!isLoading && notes.length > 0) {
       // Añadir una comprobación para evitar ordenaciones innecesarias
       const notesChanged = JSON.stringify(notes) !== previousNotesRef.current;
-      if (notesChanged || sortTypeChanged || sortDirectionChanged || searchTextChanged || dateFilterChanged) {
+      if (
+        notesChanged ||
+        sortTypeChanged ||
+        sortDirectionChanged ||
+        searchTextChanged ||
+        dateFilterChanged
+      ) {
         sortAndFilterNotes(sortType, sortDirection, searchText, dateFilteredNotes);
-        
+
         // Actualizar las referencias
         previousNotesRef.current = JSON.stringify(notes);
         previousSortTypeRef.current = sortType;
@@ -105,7 +111,7 @@ const NoteSort: React.FC<NoteSortProps> = ({ notes, onNotesFiltered }) => {
 
   const handleSort = async (type: SortType) => {
     let newDirection: SortDirection;
-    
+
     if (type === sortType) {
       // Si ya estamos ordenando por este tipo, cambiamos la dirección
       newDirection = sortDirection === 'asc' ? 'desc' : 'asc';
@@ -116,21 +122,21 @@ const NoteSort: React.FC<NoteSortProps> = ({ notes, onNotesFiltered }) => {
       newDirection = 'desc';
       setSortDirection(newDirection);
     }
-    
+
     // Ordenar notas con las nuevas preferencias
     sortAndFilterNotes(type, newDirection, searchText);
-    
+
     // Guardar preferencias en el servidor
     try {
       await noteService.saveUserSortPreferences(type, newDirection);
-      
+
       // También guardar en localStorage como respaldo
       localStorage.setItem('notesSortType', type);
       localStorage.setItem('notesSortDirection', newDirection);
     } catch (error) {
       console.error('Error al guardar preferencias de ordenación:', error);
     }
-    
+
     // Cerrar menú
     setIsMenuOpen(false);
   };
@@ -154,8 +160,8 @@ const NoteSort: React.FC<NoteSortProps> = ({ notes, onNotesFiltered }) => {
   };
 
   const sortAndFilterNotes = (
-    type: SortType, 
-    direction: SortDirection, 
+    type: SortType,
+    direction: SortDirection,
     search: string,
     dateFiltered: Note[] | null = null
   ) => {
@@ -169,52 +175,56 @@ const NoteSort: React.FC<NoteSortProps> = ({ notes, onNotesFiltered }) => {
     ) {
       return; // No hay cambios, salir de la función
     }
-    
+
     // El resto de la función queda igual
     let filtered = dateFiltered ? [...dateFiltered] : [...notes];
-    
+
     if (search && search.trim()) {
       filtered = filtered.filter(note => {
         const titleMatch = note.title.toLowerCase().includes(search.toLowerCase());
-        const contentMatch = note.content ? 
-          note.content.toLowerCase().includes(search.toLowerCase()) : 
-          false;
-        
+        const contentMatch = note.content
+          ? note.content.toLowerCase().includes(search.toLowerCase())
+          : false;
+
         return titleMatch || contentMatch;
       });
     }
-    
+
     filtered.sort((a, b) => {
       if (type === 'pinned') {
         if (a.is_pinned && !b.is_pinned) return direction === 'asc' ? 1 : -1;
         if (!a.is_pinned && b.is_pinned) return direction === 'asc' ? -1 : 1;
       }
-      
+
       if (type === 'title') {
-        return direction === 'asc' 
-          ? a.title.localeCompare(b.title) 
+        return direction === 'asc'
+          ? a.title.localeCompare(b.title)
           : b.title.localeCompare(a.title);
       } else if (type === 'date') {
         const dateA = new Date(a.created_at).getTime();
         const dateB = new Date(b.created_at).getTime();
         return direction === 'asc' ? dateA - dateB : dateB - dateA;
       }
-      
+
       const dateA = new Date(a.created_at).getTime();
       const dateB = new Date(b.created_at).getTime();
       return direction === 'asc' ? dateA - dateB : dateB - dateA;
     });
-    
+
     onNotesFiltered(filtered);
   };
 
   // Función para mostrar el texto del criterio de ordenación actual
   const getSortTypeText = () => {
     switch (sortType) {
-      case 'title': return 'Por título';
-      case 'date': return 'Por modificación';
-      case 'pinned': return 'Por fijadas';
-      default: return 'Ordenar';
+      case 'title':
+        return 'Por título';
+      case 'date':
+        return 'Por modificación';
+      case 'pinned':
+        return 'Por fijadas';
+      default:
+        return 'Ordenar';
     }
   };
 
@@ -230,7 +240,7 @@ const NoteSort: React.FC<NoteSortProps> = ({ notes, onNotesFiltered }) => {
             className="search-input"
           />
           {searchText && (
-            <button 
+            <button
               className="clear-search"
               onClick={() => {
                 setSearchText('');
@@ -242,13 +252,13 @@ const NoteSort: React.FC<NoteSortProps> = ({ notes, onNotesFiltered }) => {
           )}
         </div>
       )}
-      
+
       {/* Añadir el título "Filtrar:" y el contenedor de los botones */}
       <div className="filter-section">
         <div className="filter-label">Filtrar:</div>
         <div className="sort-buttons">
           <div className="sort-dropdown" ref={dropdownRef}>
-            <button 
+            <button
               className="sort-button"
               onClick={() => setIsMenuOpen(!isMenuOpen)}
               title={`Ordenar por ${sortType === 'title' ? 'título' : sortType === 'date' ? 'fecha' : 'fijadas'}`}
@@ -257,8 +267,8 @@ const NoteSort: React.FC<NoteSortProps> = ({ notes, onNotesFiltered }) => {
               <i className={`fas fa-arrow-${sortDirection === 'asc' ? 'up' : 'down'}`}></i>
             </button>
             <div className={`sort-dropdown-content ${isMenuOpen ? 'show' : ''}`}>
-              <div 
-                className={`sort-item ${sortType === 'title' ? 'active' : ''}`} 
+              <div
+                className={`sort-item ${sortType === 'title' ? 'active' : ''}`}
                 onClick={() => handleSort('title')}
               >
                 Por título
@@ -266,8 +276,8 @@ const NoteSort: React.FC<NoteSortProps> = ({ notes, onNotesFiltered }) => {
                   <i className={`fas fa-arrow-${sortDirection === 'asc' ? 'up' : 'down'}`}></i>
                 )}
               </div>
-              <div 
-                className={`sort-item ${sortType === 'date' ? 'active' : ''}`} 
+              <div
+                className={`sort-item ${sortType === 'date' ? 'active' : ''}`}
                 onClick={() => handleSort('date')}
               >
                 Por modificación
@@ -275,8 +285,8 @@ const NoteSort: React.FC<NoteSortProps> = ({ notes, onNotesFiltered }) => {
                   <i className={`fas fa-arrow-${sortDirection === 'asc' ? 'up' : 'down'}`}></i>
                 )}
               </div>
-              <div 
-                className={`sort-item ${sortType === 'pinned' ? 'active' : ''}`} 
+              <div
+                className={`sort-item ${sortType === 'pinned' ? 'active' : ''}`}
                 onClick={() => handleSort('pinned')}
               >
                 Por fijadas
@@ -286,22 +296,22 @@ const NoteSort: React.FC<NoteSortProps> = ({ notes, onNotesFiltered }) => {
               </div>
             </div>
           </div>
-          
+
           {/* Componente DateFilter */}
-          <DateFilter 
+          <DateFilter
             notes={notes}
             onDateFilter={handleDateFilter}
             onClearFilter={handleClearDateFilter}
           />
-          
-          <button 
+
+          <button
             className="search-button"
             onClick={() => {
               const newShowSearch = !showSearch;
               setShowSearch(newShowSearch);
               localStorage.setItem('notesShowSearch', newShowSearch.toString());
             }}
-            title={showSearch ? "Ocultar búsqueda" : "Buscar en notas"}
+            title={showSearch ? 'Ocultar búsqueda' : 'Buscar en notas'}
           >
             <i className="fas fa-search"></i>
           </button>

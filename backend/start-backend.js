@@ -18,16 +18,16 @@ console.log(`Iniciando backend con ${tsNodePath} ${indexPath}`);
 
 // Opciones para ts-node
 const tsNodeOptions = [
-  '--transpile-only',  // Solo transpila, no verifica tipos (más rápido)
-  indexPath
+  '--transpile-only', // Solo transpila, no verifica tipos (más rápido)
+  indexPath,
 ];
 
 const backend = spawn(tsNodePath, tsNodeOptions, {
   env: { ...process.env },
-  stdio: 'inherit'
+  stdio: 'inherit',
 });
 
-backend.on('close', (code) => {
+backend.on('close', code => {
   console.log(`Backend process exited with code ${code}`);
   if (code !== 0 && code !== null) {
     console.log('Reiniciando en 5 segundos...');

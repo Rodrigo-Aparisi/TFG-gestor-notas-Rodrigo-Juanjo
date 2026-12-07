@@ -20,11 +20,13 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
   setNewReminder,
   setSelectedStatus,
   handleCreateReminder,
-  handleDateSelect
+  handleDateSelect,
 }) => {
   return (
     <div className="reminder-form">
-      <label htmlFor="reminder-title" className="sr-only">Título del recordatorio</label>
+      <label htmlFor="reminder-title" className="sr-only">
+        Título del recordatorio
+      </label>
       <input
         id="reminder-title"
         type="text"
@@ -33,7 +35,9 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
         onChange={e => setNewReminder(prev => ({ ...prev, title: e.target.value }))}
       />
 
-      <label htmlFor="reminder-description" className="sr-only">Descripción</label>
+      <label htmlFor="reminder-description" className="sr-only">
+        Descripción
+      </label>
       <textarea
         id="reminder-description"
         placeholder="Descripción"
@@ -43,7 +47,9 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
 
       <div className="date-time-container">
         <div className="date-input">
-          <label htmlFor="reminder-date" className="sr-only">Fecha del recordatorio</label>
+          <label htmlFor="reminder-date" className="sr-only">
+            Fecha del recordatorio
+          </label>
           <input
             id="reminder-date"
             type="date"
@@ -60,18 +66,22 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
             <input
               type="checkbox"
               checked={newReminder.hasTime}
-              onChange={e => setNewReminder(prev => ({
-                ...prev,
-                hasTime: e.target.checked,
-                time: e.target.checked ? prev.time || '00:00' : ''
-              }))}
+              onChange={e =>
+                setNewReminder(prev => ({
+                  ...prev,
+                  hasTime: e.target.checked,
+                  time: e.target.checked ? prev.time || '00:00' : '',
+                }))
+              }
             />
             Incluir hora
           </label>
 
           {newReminder.hasTime && (
             <>
-              <label htmlFor="reminder-time" className="sr-only">Hora del recordatorio</label>
+              <label htmlFor="reminder-time" className="sr-only">
+                Hora del recordatorio
+              </label>
               <input
                 id="reminder-time"
                 type="time"
@@ -89,16 +99,16 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
           type="checkbox"
           id="emailNotificationCheckbox"
           checked={newReminder.sendEmail || false}
-          onChange={e => setNewReminder(prev => ({ 
-            ...prev, 
-            sendEmail: e.target.checked 
-          }))}
+          onChange={e =>
+            setNewReminder(prev => ({
+              ...prev,
+              sendEmail: e.target.checked,
+            }))
+          }
         />
-        <label htmlFor="emailNotificationCheckbox">
-          Recibir recordatorio por email
-        </label>
+        <label htmlFor="emailNotificationCheckbox">Recibir recordatorio por email</label>
       </div>
-      
+
       <StatusSelector value={selectedStatus} onChange={setSelectedStatus} />
       <button onClick={handleCreateReminder}>Crear Recordatorio</button>
     </div>

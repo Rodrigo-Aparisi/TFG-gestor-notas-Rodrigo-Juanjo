@@ -1,410 +1,410 @@
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap');
 
-:root{
-    --white: #fff;
-    --black: #000; 
-    --lightBlue: #17a;
-    --dorado: #ffc600;
-    /*dorado secundario:f1bf28*/
+:root {
+  --white: #fff;
+  --black: #000;
+  --lightBlue: #17a;
+  --dorado: #ffc600;
+  /*dorado secundario:f1bf28*/
 }
 
-*{
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-    font-family: 'Poppins', sans-serif;
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: 'Poppins', sans-serif;
 }
 
 /* Acotado a .login-container para NO filtrar estilos a `body` globalmente
    (antes el fondo #2c3e50 persistía al navegar fuera del login). */
-.login-container{
-    position: relative;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    width: 100%;
-    min-height: 100vh;
-    overflow: hidden;
-    z-index: 1;
-    background-color: #2c3e50;
+.login-container {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  min-height: 100vh;
+  overflow: hidden;
+  z-index: 1;
+  background-color: #2c3e50;
 }
 
-.wrapper{
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: 750px;
-    height: 450px;
-    background: var(--white);
-    border: 2px solid var(--white);
-    border-radius: 10px;
-    box-shadow: 0 0 20px var(--white);
-    overflow: hidden;
-    z-index: 1;
+.wrapper {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 750px;
+  height: 450px;
+  background: var(--white);
+  border: 2px solid var(--white);
+  border-radius: 10px;
+  box-shadow: 0 0 20px var(--white);
+  overflow: hidden;
+  z-index: 1;
 }
 
-.wrapper .form-box{
-    position: absolute;
-    top: 0;
-    width: 50%;
-    height: 100%;
-    display: flex;
-    justify-content: center;
-    flex-direction: column;
-    z-index: 2;
+.wrapper .form-box {
+  position: absolute;
+  top: 0;
+  width: 50%;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  flex-direction: column;
+  z-index: 2;
 }
 
-.wrapper .form-box.login{
-    left: 0;
-    padding: 0 60px 0 40px;
-    pointer-events: auto;
+.wrapper .form-box.login {
+  left: 0;
+  padding: 0 60px 0 40px;
+  pointer-events: auto;
 }
 
-.form-box h2{
-    margin-bottom: 10px;
-    position: relative;
-    font-size: 32px;
-    color: var(--black);
-    text-align: center;
+.form-box h2 {
+  margin-bottom: 10px;
+  position: relative;
+  font-size: 32px;
+  color: var(--black);
+  text-align: center;
 }
 
-.form-box h2::after{
-    content: "";
-    position: absolute;
-    bottom: -10px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 40px;
-    height: 4px;
-    background: var(--black);
+.form-box h2::after {
+  content: '';
+  position: absolute;
+  bottom: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 40px;
+  height: 4px;
+  background: var(--black);
 }
 
-.form-box .input-box{
-    position: relative;
-    width: 100%;
-    height: 50px;
-    margin: 25px 0;
-    z-index: 3;
+.form-box .input-box {
+  position: relative;
+  width: 100%;
+  height: 50px;
+  margin: 25px 0;
+  z-index: 3;
 }
 
-.input-box input{
-    width: 100%;
-    height: 100%;
-    background: transparent;
-    color: var(--black);
-    font-size: 16px;
-    font-weight: 500;
-    border: none;
-    outline: none;
-    border-bottom: 2px solid var(--black);
-    transition: .5s;
-    padding-right: 35px;
-    position: relative;
-    z-index: 2;
-    pointer-events: auto !important;
-    padding-top: 20px;
+.input-box input {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  color: var(--black);
+  font-size: 16px;
+  font-weight: 500;
+  border: none;
+  outline: none;
+  border-bottom: 2px solid var(--black);
+  transition: 0.5s;
+  padding-right: 35px;
+  position: relative;
+  z-index: 2;
+  pointer-events: auto !important;
+  padding-top: 20px;
 }
 
 .input-box input:focus,
-.input-box input:valid{
-    border-bottom-color: var(--lightBlue);
+.input-box input:valid {
+  border-bottom-color: var(--lightBlue);
 }
 
-.input-box label{
-    position: absolute;
-    top: 0;
-    left: 0;
-    transform: translateY(0);
-    font-size: 14px;
-    color: var(--black);
-    pointer-events: none;
-    transition: 0.5s;
+.input-box label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translateY(0);
+  font-size: 14px;
+  color: var(--black);
+  pointer-events: none;
+  transition: 0.5s;
 }
 
-.input-box input:focus~label,
-.input-box input:valid~label{
-    top: 0;
-    font-size: 12px;
-    color: var(--lightBlue);
-    transform: translateY(0);
+.input-box input:focus ~ label,
+.input-box input:valid ~ label {
+  top: 0;
+  font-size: 12px;
+  color: var(--lightBlue);
+  transform: translateY(0);
 }
 
 /* Nuevos estilos para iconos */
 .input-icon {
-    position: absolute;
-    right: 0;
-    top: 0;
-    bottom: 0;
-    margin: auto;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--black) !important;
-    z-index: 3;
-    width: 30px;
-    height: 30px;
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  margin: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--black) !important;
+  z-index: 3;
+  width: 30px;
+  height: 30px;
 }
 
 .input-icon svg {
-    width: 20px;
-    height: 20px;
-    position: absolute;
-    color: inherit;
-    pointer-events: none;
+  width: 20px;
+  height: 20px;
+  position: absolute;
+  color: inherit;
+  pointer-events: none;
 }
 
 .input-box input:focus ~ .input-icon {
-    color: var(--lightBlue) !important;
+  color: var(--lightBlue) !important;
 }
 
 /* Estilos para el campo de contraseña */
 .password-field {
-    position: relative;
+  position: relative;
 }
 
 .login-password-toggle {
-    position: absolute;
-    right: 0;
-    top: 0;
-    bottom: 0;
-    margin: auto;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--black) !important;
-    z-index: 3;
-    width: 30px;
-    height: 30px;
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  margin: auto;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--black) !important;
+  z-index: 3;
+  width: 30px;
+  height: 30px;
 }
 
 .login-password-toggle:hover {
-    color: var(--lightBlue) !important;
+  color: var(--lightBlue) !important;
 }
 
 .login-password-toggle svg {
-    width: 20px;
-    height: 20px;
-    position: absolute;
-    color: inherit;
-    pointer-events: none;
+  width: 20px;
+  height: 20px;
+  position: absolute;
+  color: inherit;
+  pointer-events: none;
 }
 
-form button{
-    width: 100%;
-    height: 45px;
-    background-color: var(--dorado);
-    color: var(--black);
-    border: none;
-    outline: none;
-    border-radius: 40px;
-    cursor: pointer;
-    font-size: 16px;
-    font-weight: 600;
-    transition: .3s;
-    position: relative;
-    z-index: 2;
-    pointer-events: auto !important;
+form button {
+  width: 100%;
+  height: 45px;
+  background-color: var(--dorado);
+  color: var(--black);
+  border: none;
+  outline: none;
+  border-radius: 40px;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 600;
+  transition: 0.3s;
+  position: relative;
+  z-index: 2;
+  pointer-events: auto !important;
 }
 
-form button:hover{
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.8);
+form button:hover {
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.8);
 }
 
-form .linkTxt{
-    font-size: 14px;
-    color: var(--black);
-    text-align: center;
-    margin: 20px 0 10px;
+form .linkTxt {
+  font-size: 14px;
+  color: var(--black);
+  text-align: center;
+  margin: 20px 0 10px;
 }
 
-.linkTxt p a{
-    color: var(--black);
-    font-weight: 600;
-    cursor: pointer;
-    pointer-events: auto !important;
+.linkTxt p a {
+  color: var(--black);
+  font-weight: 600;
+  cursor: pointer;
+  pointer-events: auto !important;
 }
 
-.wrapper .form-box.login .animation{
-    transform: translateX(0);
-    transition: 0.7s ease;
-    opacity: 1;
-    filter: blur(0);
-    transition-delay: calc(.1s * var(--j));
+.wrapper .form-box.login .animation {
+  transform: translateX(0);
+  transition: 0.7s ease;
+  opacity: 1;
+  filter: blur(0);
+  transition-delay: calc(0.1s * var(--j));
 }
 
-.wrapper.active .form-box.login .animation{
-    transform: translateX(-120%);
-    opacity: 0;
-    filter: blur(10px);
-    transition-delay: calc(.1s * var(--i));
+.wrapper.active .form-box.login .animation {
+  transform: translateX(-120%);
+  opacity: 0;
+  filter: blur(10px);
+  transition-delay: calc(0.1s * var(--i));
 }
 
-.wrapper .info-text{
-    position: absolute;
-    top: 0;
-    width: 50%;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
+.wrapper .info-text {
+  position: absolute;
+  top: 0;
+  width: 50%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
-.wrapper .info-text.login{
-    right: 0;
-    text-align: right;
-    padding: 0 40px 60px 70px;
+.wrapper .info-text.login {
+  right: 0;
+  text-align: right;
+  padding: 0 40px 60px 70px;
 }
 
-.wrapper .info-text h2{
-    font-size: 36px;
-    color: var(--black);
-    line-height: 1.3;
-    text-transform: uppercase;
+.wrapper .info-text h2 {
+  font-size: 36px;
+  color: var(--black);
+  line-height: 1.3;
+  text-transform: uppercase;
 }
 
-.wrapper .info-text p{
-    font-size: 16px;
-    color: var(--black);
+.wrapper .info-text p {
+  font-size: 16px;
+  color: var(--black);
 }
 
-.wrapper .info-text.login .animation{
-    transform: translateX(0);
-    opacity: 1;
-    filter: blur(0);
-    transition: 0.7s ease;
-    transition-delay: calc(.1s * var(--j));
+.wrapper .info-text.login .animation {
+  transform: translateX(0);
+  opacity: 1;
+  filter: blur(0);
+  transition: 0.7s ease;
+  transition-delay: calc(0.1s * var(--j));
 }
 
-.wrapper.active .info-text.login .animation{
-    transform: translateX(120px);
-    opacity: 0;
-    filter: blur(10px);
-    transition: 0.7s ease;
-    transition-delay: calc(.1s * var(--i));
+.wrapper.active .info-text.login .animation {
+  transform: translateX(120px);
+  opacity: 0;
+  filter: blur(10px);
+  transition: 0.7s ease;
+  transition-delay: calc(0.1s * var(--i));
 }
 
-.wrapper .rotate-bg{
-    position: absolute;
-    top: -4px;
-    right: 0;
-    width: 850px;
-    height: 600px;
-    background: var(--dorado);
-    transform: rotate(10deg) skewY(40deg);
-    transform-origin: bottom right;
-    transition: 1.5s ease;
-    transition-delay: 1.6s;
-    z-index: 0;
+.wrapper .rotate-bg {
+  position: absolute;
+  top: -4px;
+  right: 0;
+  width: 850px;
+  height: 600px;
+  background: var(--dorado);
+  transform: rotate(10deg) skewY(40deg);
+  transform-origin: bottom right;
+  transition: 1.5s ease;
+  transition-delay: 1.6s;
+  z-index: 0;
 }
 
-.wrapper.active .rotate-bg{
-    transform: rotate(0) skewY(0);
-    transition-delay: 0.5s;
+.wrapper.active .rotate-bg {
+  transform: rotate(0) skewY(0);
+  transition-delay: 0.5s;
 }
 
-.wrapper .form-box.register{
-    padding: 0 40px 0 60px;
-    right: 0;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.5s ease;
-    visibility: hidden;
+.wrapper .form-box.register {
+  padding: 0 40px 0 60px;
+  right: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  visibility: hidden;
 }
 
-.wrapper.active .form-box.register{
-    pointer-events: auto;
-    opacity: 1;
-    z-index: 2;
-    visibility: visible;
+.wrapper.active .form-box.register {
+  pointer-events: auto;
+  opacity: 1;
+  z-index: 2;
+  visibility: visible;
 }
 
 .wrapper.active .form-box.register input,
 .wrapper.active .form-box.register button {
-    pointer-events: auto;
+  pointer-events: auto;
 }
 
-.wrapper .form-box.register .animation{
-    transform: translateX(120%);
-    opacity: 0;
-    filter: blur(10px);
-    transition: .7s ease;
-    transition-delay: calc(.1s * var(--j));
-    pointer-events: none;
+.wrapper .form-box.register .animation {
+  transform: translateX(120%);
+  opacity: 0;
+  filter: blur(10px);
+  transition: 0.7s ease;
+  transition-delay: calc(0.1s * var(--j));
+  pointer-events: none;
 }
 
-.wrapper.active .form-box.register .animation{
-    transform: translateX(0);
-    opacity: 1;
-    filter: blur(0);
-    transition-delay: calc(.1s * var(--i));
-    pointer-events: auto;
+.wrapper.active .form-box.register .animation {
+  transform: translateX(0);
+  opacity: 1;
+  filter: blur(0);
+  transition-delay: calc(0.1s * var(--i));
+  pointer-events: auto;
 }
 
-.wrapper .info-text.register{
-    left: 0;
-    text-align: left;
-    padding: 0 150px 60px 40px;
-    pointer-events: none;
+.wrapper .info-text.register {
+  left: 0;
+  text-align: left;
+  padding: 0 150px 60px 40px;
+  pointer-events: none;
 }
 
-.wrapper.active .info-text.register{
-    pointer-events: auto;
+.wrapper.active .info-text.register {
+  pointer-events: auto;
 }
 
-.wrapper .info-text.register .animation{
-    transform: translateX(-120%);
-    opacity: 0;
-    filter: blur(10px);
-    transition: .7s ease;
-    transition-delay: calc(.1s * var(--j));
+.wrapper .info-text.register .animation {
+  transform: translateX(-120%);
+  opacity: 0;
+  filter: blur(10px);
+  transition: 0.7s ease;
+  transition-delay: calc(0.1s * var(--j));
 }
 
-.wrapper.active .info-text.register .animation{
-    transform: translateX(0);
-    opacity: 1;
-    filter: blur(0);
-    transition-delay: calc(.1s * var(--i));
+.wrapper.active .info-text.register .animation {
+  transform: translateX(0);
+  opacity: 1;
+  filter: blur(0);
+  transition-delay: calc(0.1s * var(--i));
 }
 
-.wrapper .rotate-bg2{
-    position: absolute;
-    top: 100%;
-    left: 250px;
-    width: 850px;
-    height: 700px;
-    background: var(--white);
-    transform: rotate(0) skewY(0);
-    transform-origin: bottom left;
-    transition: 1.5s ease;
-    transition-delay: 0.5s;
-    z-index: 0;
+.wrapper .rotate-bg2 {
+  position: absolute;
+  top: 100%;
+  left: 250px;
+  width: 850px;
+  height: 700px;
+  background: var(--white);
+  transform: rotate(0) skewY(0);
+  transform-origin: bottom left;
+  transition: 1.5s ease;
+  transition-delay: 0.5s;
+  z-index: 0;
 }
 
-.wrapper.active .rotate-bg2{
-    transform: rotate(-11deg) skewY(-40deg);
-    transition-delay: 1.2s;
+.wrapper.active .rotate-bg2 {
+  transform: rotate(-11deg) skewY(-40deg);
+  transition-delay: 1.2s;
 }
 
 .error-message {
-    color: #ff3333;
-    text-align: center;
-    margin: 10px 0;
-    font-size: 0.9em;
+  color: #ff3333;
+  text-align: center;
+  margin: 10px 0;
+  font-size: 0.9em;
 }
 
 .form-box input,
 .form-box button,
 .form-box a {
-    cursor: pointer;
-    pointer-events: auto !important;
+  cursor: pointer;
+  pointer-events: auto !important;
 }
 
 .wrapper.active .form-box.register {
-    visibility: visible;
-    opacity: 1;
-    transform: translateX(0);
+  visibility: visible;
+  opacity: 1;
+  transform: translateX(0);
 }
 
 .success-message {
@@ -424,7 +424,6 @@ form .linkTxt{
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
 }
 
-
 .forgot-password {
   margin-top: 10px;
   text-align: center;
@@ -441,129 +440,128 @@ form .linkTxt{
   text-decoration: underline;
 }
 
-
 /* Media Queries */
 @media screen and (max-width: 850px) {
-    .wrapper {
-        width: 90%;
-        height: auto;
-        min-height: 450px;
-    }
+  .wrapper {
+    width: 90%;
+    height: auto;
+    min-height: 450px;
+  }
 
-    .wrapper .form-box {
-        width: 100%;
-        padding: 40px 30px;
-        position: relative;
-    }
+  .wrapper .form-box {
+    width: 100%;
+    padding: 40px 30px;
+    position: relative;
+  }
 
-    .wrapper .info-text {
-        display: none;
-    }
+  .wrapper .info-text {
+    display: none;
+  }
 
-    .wrapper .rotate-bg,
-    .wrapper .rotate-bg2 {
-        display: none;
-    }
+  .wrapper .rotate-bg,
+  .wrapper .rotate-bg2 {
+    display: none;
+  }
 
-    .wrapper .form-box.login {
-        position: absolute;
-        top: 0;
-        left: 0;
-    }
+  .wrapper .form-box.login {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
 
-    .wrapper .form-box.login,
-    .wrapper .form-box.register {
-        transform: none;
-        transition: opacity 0.5s ease;
-    }
+  .wrapper .form-box.login,
+  .wrapper .form-box.register {
+    transform: none;
+    transition: opacity 0.5s ease;
+  }
 
-    .wrapper.active .form-box.login {
-        transform: none;
-        opacity: 0;
-        pointer-events: none;
-    }
+  .wrapper.active .form-box.login {
+    transform: none;
+    opacity: 0;
+    pointer-events: none;
+  }
 
-    .wrapper .form-box.register {
-        position: absolute;
-        top: 0;
-        left: 0;
-    }
+  .wrapper .form-box.register {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
 
-    .wrapper.active .form-box.register {
-        transform: none;
-    }
+  .wrapper.active .form-box.register {
+    transform: none;
+  }
 
-    .wrapper .form-box.login .animation,
-    .wrapper .form-box.register .animation,
-    .wrapper.active .form-box.login .animation,
-    .wrapper.active .form-box.register .animation {
-        transform: none;
-        transition: opacity 0.5s ease;
-    }
+  .wrapper .form-box.login .animation,
+  .wrapper .form-box.register .animation,
+  .wrapper.active .form-box.login .animation,
+  .wrapper.active .form-box.register .animation {
+    transform: none;
+    transition: opacity 0.5s ease;
+  }
 }
 
 @media screen and (max-width: 480px) {
-    .wrapper {
-        width: 95%;
-        margin: 20px auto;
-    }
+  .wrapper {
+    width: 95%;
+    margin: 20px auto;
+  }
 
-    .form-box h2 {
-        font-size: 24px;
-    }
+  .form-box h2 {
+    font-size: 24px;
+  }
 
-    .input-box {
-        margin: 20px 0;
-    }
+  .input-box {
+    margin: 20px 0;
+  }
 
-    .input-box input {
-        font-size: 14px;
-    }
+  .input-box input {
+    font-size: 14px;
+  }
 
-    .input-box label {
-        font-size: 13px;
-    }
+  .input-box label {
+    font-size: 13px;
+  }
 
-    form button {
-        height: 40px;
-        font-size: 14px;
-    }
+  form button {
+    height: 40px;
+    font-size: 14px;
+  }
 
-    .linkTxt {
-        font-size: 13px;
-    }
+  .linkTxt {
+    font-size: 13px;
+  }
 
-    .error-message {
-        font-size: 0.8em;
-    }
+  .error-message {
+    font-size: 0.8em;
+  }
 
-    .input-icon svg,
-    .login-password-toggle svg {
-        width: 18px;
-        height: 18px;
-    }
+  .input-icon svg,
+  .login-password-toggle svg {
+    width: 18px;
+    height: 18px;
+  }
 }
 
 @media screen and (max-height: 600px) {
-    .wrapper {
-        margin: 20px auto;
-        height: auto;
-        min-height: 450px;
-    }
+  .wrapper {
+    margin: 20px auto;
+    height: auto;
+    min-height: 450px;
+  }
 }
 
 @media screen and (max-width: 350px) {
-    .wrapper {
-        width: 100%;
-        border-radius: 0;
-        box-shadow: none;
-    }
+  .wrapper {
+    width: 100%;
+    border-radius: 0;
+    box-shadow: none;
+  }
 
-    .form-box h2 {
-        font-size: 20px;
-    }
+  .form-box h2 {
+    font-size: 20px;
+  }
 
-    .input-box {
-        margin: 15px 0;
-    }
+  .input-box {
+    margin: 15px 0;
+  }
 }

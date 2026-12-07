@@ -20,14 +20,14 @@ export const reminderController = {
         userId: req.user.id,
         dateTime: {
           $gte: startDate,
-          $lt: endDate
-        }
+          $lt: endDate,
+        },
       });
 
       // Transformar los recordatorios antes de enviarlos
       const transformedReminders = reminders.map(reminder => ({
         ...reminder,
-        hasTime: reminder.hasTime === true // Asegurarse de que sea booleano
+        hasTime: reminder.hasTime === true, // Asegurarse de que sea booleano
       }));
 
       res.json({ reminders: transformedReminders });
@@ -57,7 +57,7 @@ export const reminderController = {
         hasTime: req.body.hasTime || false,
         sendEmail: req.body.sendEmail || false,
         createdAt: new Date(),
-        updatedAt: new Date()
+        updatedAt: new Date(),
       };
 
       // Validar fecha válida
@@ -85,10 +85,7 @@ export const reminderController = {
         return next(new BadRequestError('El estado es requerido'));
       }
 
-      const reminder = await Reminder.findOneAndUpdate(
-        { id, userId: req.user.id },
-        { statusId }
-      );
+      const reminder = await Reminder.findOneAndUpdate({ id, userId: req.user.id }, { statusId });
 
       if (!reminder) {
         return next(new NotFoundError('Recordatorio no encontrado'));
@@ -114,13 +111,10 @@ export const reminderController = {
         statusId: req.body.statusId,
         hasTime: req.body.hasTime,
         sendEmail: req.body.sendEmail,
-        updatedAt: new Date()
+        updatedAt: new Date(),
       };
 
-      const reminder = await Reminder.findOneAndUpdate(
-        { id, userId: req.user.id },
-        updateData
-      );
+      const reminder = await Reminder.findOneAndUpdate({ id, userId: req.user.id }, updateData);
 
       if (!reminder) {
         return next(new NotFoundError('Recordatorio no encontrado'));
@@ -141,7 +135,7 @@ export const reminderController = {
       const { id } = req.params;
       const reminder = await Reminder.findOneAndDelete({
         id,
-        userId: req.user.id
+        userId: req.user.id,
       });
 
       if (!reminder) {
@@ -187,5 +181,5 @@ export const reminderController = {
     } catch (error) {
       next(error);
     }
-  }
+  },
 };

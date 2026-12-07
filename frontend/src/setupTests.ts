@@ -45,10 +45,7 @@ const originalError = console.error;
 beforeAll(() => {
   console.error = (...args: unknown[]) => {
     // Suppress act() warnings that are expected in tests
-    if (
-      typeof args[0] === 'string' &&
-      args[0].includes('Warning: An update to')
-    ) {
+    if (typeof args[0] === 'string' && args[0].includes('Warning: An update to')) {
       return;
     }
     originalError.call(console, ...args);

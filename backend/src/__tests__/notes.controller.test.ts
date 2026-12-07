@@ -120,9 +120,7 @@ describe('Notes Controller', () => {
 
       await controller.createNote(mockReq as Request, mockRes as Response, mockNext);
 
-      expect(mockNext).toHaveBeenCalledWith(
-        expect.objectContaining({ statusCode: 400 })
-      );
+      expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
     });
 
     it('should call next with error when title is empty', async () => {
@@ -130,9 +128,7 @@ describe('Notes Controller', () => {
 
       await controller.createNote(mockReq as Request, mockRes as Response, mockNext);
 
-      expect(mockNext).toHaveBeenCalledWith(
-        expect.objectContaining({ statusCode: 400 })
-      );
+      expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
     });
 
     it('should process list markers in content', async () => {
@@ -355,9 +351,7 @@ describe('Notes Controller', () => {
 
       await controller.updateNote(mockReq as Request, mockRes as Response, mockNext);
 
-      expect(mockNext).toHaveBeenCalledWith(
-        expect.objectContaining({ statusCode: 404 })
-      );
+      expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 404 }));
     });
   });
 
@@ -435,9 +429,7 @@ describe('Notes Controller', () => {
 
       await controller.deleteNote(mockReq as Request, mockRes as Response, mockNext);
 
-      expect(mockNext).toHaveBeenCalledWith(
-        expect.objectContaining({ statusCode: 404 })
-      );
+      expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 404 }));
     });
   });
 
@@ -536,9 +528,7 @@ describe('Notes Controller', () => {
 
       await controller.togglePin(mockReq as Request, mockRes as Response, mockNext);
 
-      expect(mockNext).toHaveBeenCalledWith(
-        expect.objectContaining({ statusCode: 404 })
-      );
+      expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 404 }));
     });
   });
 
@@ -583,9 +573,7 @@ describe('Notes Controller', () => {
 
       await controller.toggleMark(mockReq as Request, mockRes as Response, mockNext);
 
-      expect(mockNext).toHaveBeenCalledWith(
-        expect.objectContaining({ statusCode: 404 })
-      );
+      expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 404 }));
     });
   });
 });

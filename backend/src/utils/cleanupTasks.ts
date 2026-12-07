@@ -12,7 +12,6 @@ export const setupTrashCleanup = () => {
         WHERE is_deleted = true 
         AND deleted_at < NOW() - INTERVAL '30 days'
       `);
-      
     } catch (error) {
       logger.error('Error durante la limpieza de la papelera:', { error });
     }

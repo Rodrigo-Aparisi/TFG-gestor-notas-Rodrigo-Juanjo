@@ -65,7 +65,8 @@ expect.extend({
       };
     } else {
       return {
-        message: () => `expected response to have status code ${expected}, but got ${received.status}`,
+        message: () =>
+          `expected response to have status code ${expected}, but got ${received.status}`,
         pass: false,
       };
     }

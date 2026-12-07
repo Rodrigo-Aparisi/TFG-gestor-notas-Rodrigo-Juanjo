@@ -72,7 +72,7 @@ const MiniCalendar: React.FC<MiniCalendarProps> = ({
   return (
     <div className="mini-calendar-container">
       <div className="mini-calendar-header">
-        <button 
+        <button
           className="nav-button"
           onClick={() => {
             const newDate = new Date(currentMonth);
@@ -82,10 +82,8 @@ const MiniCalendar: React.FC<MiniCalendarProps> = ({
         >
           &lt;
         </button>
-        <span>
-          {currentMonth.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}
-        </span>
-        <button 
+        <span>{currentMonth.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}</span>
+        <button
           className="nav-button"
           onClick={() => {
             const newDate = new Date(currentMonth);
@@ -98,12 +96,12 @@ const MiniCalendar: React.FC<MiniCalendarProps> = ({
       </div>
       <div className="mini-calendar-weekdays">
         {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(day => (
-          <div key={day} className="mini-weekday">{day}</div>
+          <div key={day} className="mini-weekday">
+            {day}
+          </div>
         ))}
       </div>
-      <div className="mini-calendar-days">
-        {generateMiniCalendarDays()}
-      </div>
+      <div className="mini-calendar-days">{generateMiniCalendarDays()}</div>
     </div>
   );
 };

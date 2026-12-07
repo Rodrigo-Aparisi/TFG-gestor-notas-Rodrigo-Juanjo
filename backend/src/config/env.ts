@@ -23,9 +23,7 @@ export type AppEnv = z.infer<typeof envSchema>;
 export function validateEnv(): AppEnv {
   const result = envSchema.safeParse(process.env);
   if (!result.success) {
-    const errors = result.error.errors
-      .map(e => `  ${e.path.join('.')}: ${e.message}`)
-      .join('\n');
+    const errors = result.error.errors.map(e => `  ${e.path.join('.')}: ${e.message}`).join('\n');
     throw new Error(`Invalid environment variables:\n${errors}`);
   }
   return result.data;

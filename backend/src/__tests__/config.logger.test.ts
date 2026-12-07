@@ -10,9 +10,7 @@ describe('logger redactSensitive format', () => {
 
     expect(spy).toHaveBeenCalled();
     const loggedChunk = spy.mock.calls[0][0];
-    const loggedStr = typeof loggedChunk === 'string'
-      ? loggedChunk
-      : JSON.stringify(loggedChunk);
+    const loggedStr = typeof loggedChunk === 'string' ? loggedChunk : JSON.stringify(loggedChunk);
     expect(loggedStr).not.toContain('secret123');
     expect(loggedStr).toContain('[REDACTED]');
 
@@ -29,9 +27,7 @@ describe('logger redactSensitive format', () => {
 
     expect(spy).toHaveBeenCalled();
     const loggedChunk = spy.mock.calls[0][0];
-    const loggedStr = typeof loggedChunk === 'string'
-      ? loggedChunk
-      : JSON.stringify(loggedChunk);
+    const loggedStr = typeof loggedChunk === 'string' ? loggedChunk : JSON.stringify(loggedChunk);
     expect(loggedStr).toContain('alice');
 
     spy.mockRestore();
@@ -47,9 +43,7 @@ describe('logger redactSensitive format', () => {
 
     expect(spy).toHaveBeenCalled();
     const loggedChunk = spy.mock.calls[0][0];
-    const loggedStr = typeof loggedChunk === 'string'
-      ? loggedChunk
-      : JSON.stringify(loggedChunk);
+    const loggedStr = typeof loggedChunk === 'string' ? loggedChunk : JSON.stringify(loggedChunk);
     expect(loggedStr).not.toContain('eyJhbGc');
 
     spy.mockRestore();
@@ -65,9 +59,7 @@ describe('logger redactSensitive format', () => {
 
     expect(spy).toHaveBeenCalled();
     const loggedChunk = spy.mock.calls[0][0];
-    const loggedStr = typeof loggedChunk === 'string'
-      ? loggedChunk
-      : JSON.stringify(loggedChunk);
+    const loggedStr = typeof loggedChunk === 'string' ? loggedChunk : JSON.stringify(loggedChunk);
     expect(loggedStr).not.toContain('nested-secret');
 
     spy.mockRestore();

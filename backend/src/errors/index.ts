@@ -15,5 +15,5 @@ export {
   ServiceUnavailableError,
   DatabaseError,
   isAppError,
-  wrapError
+  wrapError,
 } from './AppError';

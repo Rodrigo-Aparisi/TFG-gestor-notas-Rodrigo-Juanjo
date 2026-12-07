@@ -16,15 +16,13 @@ interface AddMemberModalProps {
 }
 
 const getFocusableElements = (container: HTMLElement) =>
-  Array.from(container.querySelectorAll<HTMLElement>(
-    'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-  ));
+  Array.from(
+    container.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )
+  );
 
-const AddMemberModal: React.FC<AddMemberModalProps> = ({
-  onClose,
-  onAddMember,
-  groupId
-}) => {
+const AddMemberModal: React.FC<AddMemberModalProps> = ({ onClose, onAddMember, groupId }) => {
   const [username, setUsername] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [suggestions, setSuggestions] = useState<UserSuggestion[]>([]);
@@ -142,10 +140,7 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
       >
         <div className="modal-header">
           <h2 id="add-member-modal-title">Añadir Miembro</h2>
-          <button
-            className="close-modal-btn"
-            onClick={onClose}
-          >
+          <button className="close-modal-btn" onClick={onClose}>
             &times;
           </button>
         </div>
@@ -168,7 +163,7 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
 
               {showSuggestions && suggestions.length > 0 && (
                 <div className="user-suggestions">
-                  {suggestions.map((user) => (
+                  {suggestions.map(user => (
                     <button
                       key={user.id}
                       type="button"
@@ -196,19 +191,10 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
           </div>
 
           <div className="modal-actions">
-            <button
-              type="button"
-              className="cancel-btn"
-              onClick={onClose}
-              disabled={isSubmitting}
-            >
+            <button type="button" className="cancel-btn" onClick={onClose} disabled={isSubmitting}>
               Cancelar
             </button>
-            <button
-              type="submit"
-              className="add-btn"
-              disabled={!username.trim() || isSubmitting}
-            >
+            <button type="submit" className="add-btn" disabled={!username.trim() || isSubmitting}>
               {isSubmitting ? 'Añadiendo...' : 'Añadir'}
             </button>
           </div>
