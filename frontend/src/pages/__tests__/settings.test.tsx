@@ -6,7 +6,8 @@
  */
 
 import React from 'react';
-import { render } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import Settings from '../settings';
 import { SettingsProvider } from '../../contexts/SettingsContext';
 import { accountService } from '../../services/accountService';
@@ -57,6 +58,7 @@ jest.mock('../../services/accountService', () => ({
 }));
 
 const mockGetUserSettings = accountService.getUserSettings as jest.Mock;
+const mockUpdateUser = accountService.updateUser as jest.Mock;
 
 const renderSettings = () =>
   render(
@@ -69,6 +71,13 @@ const renderSettings = () =>
 // propósito: con el bucle, act() no termina nunca y el test acabaría por timeout en vez de
 // fallar en la aserción del número de llamadas.
 const settle = () => new Promise(resolve => setTimeout(resolve, 200));
+
+// Los campos de contraseña no tienen rol ni <label> asociada: se localizan por su name.
+const passwordField = (name: string) => {
+  const field = screen.getAllByDisplayValue('').find(el => el.getAttribute('name') === name);
+  if (!field) throw new Error(`No se encontró el campo ${name}`);
+  return field;
+};
 
 describe('Settings page', () => {
   beforeEach(() => {
@@ -110,5 +119,49 @@ describe('Settings page', () => {
     await settle();
 
     expect(mockGetUserSettings).toHaveBeenCalledTimes(callsAfterLoad);
+  });
+
+  // L-03: el formulario enviaba newPassword vacío y confirmNewPassword, que el esquema
+  // .strict() del backend rechaza.
+  describe('saving the account', () => {
+    beforeEach(() => {
+      mockUpdateUser.mockReset();
+      mockUpdateUser.mockResolvedValue({ user: baseUser });
+    });
+
+    it('sends username, email and currentPassword when no new password is typed', async () => {
+      const user = userEvent.setup();
+      renderSettings();
+
+      await user.click(screen.getByRole('button', { name: 'Editar datos' }));
+      await user.type(passwordField('currentPassword'), 'Actual123');
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+      await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledTimes(1));
+      expect(mockUpdateUser.mock.calls[0][0]).toStrictEqual({
+        username: 'ana_prueba',
+        email: 'ana@example.test',
+        currentPassword: 'Actual123',
+      });
+    });
+
+    it('adds newPassword but never confirmNewPassword when changing the password', async () => {
+      const user = userEvent.setup();
+      renderSettings();
+
+      await user.click(screen.getByRole('button', { name: 'Editar datos' }));
+      await user.type(passwordField('currentPassword'), 'Actual123');
+      await user.type(passwordField('newPassword'), 'Nueva1234');
+      await user.type(passwordField('confirmNewPassword'), 'Nueva1234');
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+      await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledTimes(1));
+      expect(mockUpdateUser.mock.calls[0][0]).toStrictEqual({
+        username: 'ana_prueba',
+        email: 'ana@example.test',
+        currentPassword: 'Actual123',
+        newPassword: 'Nueva1234',
+      });
+    });
   });
 });

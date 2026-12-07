@@ -278,7 +278,14 @@ const Settings = () => {
         throw new Error("Las contraseñas nuevas no coinciden");
       }
 
-      const response = await accountService.updateUser(userData);
+      // El esquema .strict() del backend rechaza confirmNewPassword (solo se valida aquí)
+      // y un newPassword vacío: se envía únicamente si se ha escrito.
+      const response = await accountService.updateUser({
+        username: userData.username,
+        email: userData.email,
+        currentPassword: userData.currentPassword,
+        ...(userData.newPassword ? { newPassword: userData.newPassword } : {}),
+      });
 
       if (response.user) {
         const requiresRelogin =
