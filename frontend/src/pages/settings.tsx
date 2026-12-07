@@ -301,6 +301,9 @@ const Settings = () => {
             navigate("/login", { replace: true });
           }, 2000);
         } else {
+          // Llevar el usuario guardado a la sesión (y su copia en localStorage): si no, al
+          // recargar se ve el nombre antiguo y el siguiente guardado lo vuelve a escribir.
+          updateUserProfile(response.user);
           showMessage("Datos actualizados correctamente", "success");
           setIsEditing(false);
           setUserData((prev) => ({
