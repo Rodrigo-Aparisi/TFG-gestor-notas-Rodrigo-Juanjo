@@ -314,7 +314,8 @@ describe('logout while a token refresh is in flight', () => {
 });
 
 // Revisión de calidad de Codex (ronda 5): ni la limpieza ni la respuesta de un logout pueden
-// afectar a una sesión iniciada después de que ese logout empezara.
+// afectar a una sesión cuyo login empieza mientras ese logout sigue en curso. (Un logout que
+// empiece con las credenciales ya enviadas queda fuera: limitación aceptada.)
 describe('a login made while a logout is still in flight', () => {
   const newUser = { id: 'user-2', username: 'bea', email: 'bea@example.test' };
 
@@ -416,6 +417,51 @@ describe('a login made while a logout is still in flight', () => {
       expect(loginsWhileLogoutPending).toBe(0);
     }
   );
+
+  // Revisión de Codex (ronda 6): el login esperaba solo al logout pendiente al empezar; uno
+  // registrado mientras esperaba no se esperaba y su limpieza borraba la sesión nueva.
+  it('also waits for a second logout that starts while the login is already waiting', async () => {
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    localStorage.setItem(
+      'user',
+      JSON.stringify({ id: 'user-1', username: 'ana', email: 'ana@example.test' })
+    );
+    const { rerender } = render(app());
+    await waitFor(() => expect(screen.getByTestId('token')).toHaveTextContent('old-token'));
+
+    // Logout A: Notas da 401, el refresh falla, SessionGuard cierra sesión (POST retenido).
+    rerender(
+      app(
+        <>
+          <NotesProbe />
+          <Login />
+        </>
+      )
+    );
+    await waitFor(() => expect(logoutReplies).toHaveLength(1));
+
+    await submitLogin(user); // espera al logout A
+
+    // Logout B: otro 401 retrasado (Papelera) con refresh fallido, ya con el login esperando.
+    await user.click(screen.getByRole('button', { name: 'Papelera' }));
+    await waitFor(() => expect(logoutReplies).toHaveLength(2));
+
+    await act(async () => {
+      logoutReplies[0].resolve({ success: true });
+    });
+    const loginsWhileLogoutBPending = requestsTo('/auth/login').length;
+
+    await act(async () => {
+      logoutReplies[1].resolve({ success: true });
+    });
+    await waitFor(() => expect(screen.getByTestId('token')).toHaveTextContent('login-token'));
+    await act(async () => {
+      jest.advanceTimersByTime(5000);
+    });
+
+    expectNewSession();
+    expect(loginsWhileLogoutBPending).toBe(0);
+  });
 
   it('aborts a logout request that outlives the deadline, so its late response cannot reach a new login', async () => {
     const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });

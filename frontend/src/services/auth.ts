@@ -44,7 +44,8 @@ interface UpdateResponse {
 
 export const authService = {
   login: async (credentials: LoginCredentials): Promise<AuthResponse> => {
-    // Antes, que termine cualquier logout en curso (como mucho, su plazo de 3 s).
+    // Antes, que terminen los logouts en curso, también los que empiecen durante la espera
+    // (cada uno, como mucho, su plazo de 3 s).
     await logoutsSettled();
     try {
       const response = await api.post<AuthResponse>('/auth/login', credentials);

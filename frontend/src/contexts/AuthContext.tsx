@@ -66,8 +66,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   // de la BD y la cookie, y el access token si lo hay); los errores se ignoran. No espera al
   // bootstrap: la cookie basta para revocar, también mientras el access token aún no está.
   // La petición tiene un plazo: si no responde, se cancela y la sesión local se cierra
-  // igualmente. El login espera a que todo el logout termine (trackLogout): ni su limpieza ni su
-  // respuesta, que borra la cookie del refresh token, pueden afectar a una sesión nueva.
+  // igualmente. El login espera a que todo el logout termine (trackLogout) antes de enviar
+  // credenciales: ni su limpieza ni su respuesta, que borra la cookie del refresh token, afectan
+  // a esa sesión nueva. Un logout que empiece con las credenciales ya enviadas queda fuera.
   const logout = (): Promise<void> => {
     const ending = (async () => {
       const request = new AbortController();
