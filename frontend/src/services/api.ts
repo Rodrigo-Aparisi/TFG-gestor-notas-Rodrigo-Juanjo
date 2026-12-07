@@ -2,6 +2,7 @@ import axios from 'axios';
 import { authService } from './auth';
 import { User, UpdateReminderData, CreateReminderData } from '../types';
 import { emitSessionExpired } from '../utils/authEvents';
+import { isSessionClosedError } from './tokenStore';
 
 // Interfaces para el servicio de cuenta
 interface UpdateUserData {
@@ -84,9 +85,15 @@ api.interceptors.response.use(
         isRefreshing = false;
         originalRequest.headers.Authorization = `Bearer ${newToken}`;
         return api(originalRequest);
-      } catch {
+      } catch (refreshError) {
         isRefreshing = false;
         refreshSubscribers = [];
+        // Si un logout cerró la sesión durante el refresh, ya está limpia: no avisar de nada y
+        // rechazar con SessionClosedError, no con el 401 (quien trata un 401 como sesión
+        // caducada, como useNotes, borraría la sesión iniciada después).
+        if (isSessionClosedError(refreshError)) {
+          return Promise.reject(refreshError);
+        }
         authService.logout();
         emitSessionExpired();
         return Promise.reject(error);
@@ -132,7 +139,7 @@ export const noteService = {
 
   emptyTrash: async () => {
     try {
-      const response = await api.delete('/trash/empty');
+      const response = await api.delete('notes/trash/empty');
       return response.data;
     } catch (error) {
       console.error('Error emptying trash:', error);
@@ -448,7 +455,7 @@ export const calendarService = {
 
   updateReminderStatus: async (id: string, statusId: number) => {
     try {
-      const response = await api.put(`/reminders/${id}/status`, { statusId });
+      const response = await api.patch(`/reminders/${id}/status`, { statusId });
       return response.data;
     } catch (error) {
       console.error('Error updating reminder status:', error);
@@ -461,20 +468,18 @@ export const calendarService = {
       const response = await api.put(`/reminders/${id}`, {
         title: data.title,
         description: data.description,
-        date_time: data.date_time,
-        status_id: data.status_id,
-        has_time: data.has_time,
-        send_email: data.send_email,
+        dateTime: data.dateTime,
+        statusId: data.statusId,
+        hasTime: data.hasTime,
+        sendEmail: data.sendEmail,
       });
 
+      // El backend ya responde en camelCase; solo la fecha llega como cadena ISO.
       if (response.data?.reminder) {
         return {
           reminder: {
             ...response.data.reminder,
-            dateTime: new Date(response.data.reminder.date_time),
-            statusId: response.data.reminder.status_id,
-            hasTime: response.data.reminder.has_time,
-            sendEmail: response.data.reminder.send_email,
+            dateTime: new Date(response.data.reminder.dateTime),
           },
         };
       }

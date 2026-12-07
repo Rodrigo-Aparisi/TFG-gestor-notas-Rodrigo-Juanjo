@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { User } from '../types';
 import { themeService } from './themeService';
-import { tokenStore } from './tokenStore';
+import { tokenStore, sessionClosedError, logoutsSettled } from './tokenStore';
 import { getFriendlyErrorMessage } from '../utils/errorMessages';
 
 const api = axios.create({
@@ -44,6 +44,9 @@ interface UpdateResponse {
 
 export const authService = {
   login: async (credentials: LoginCredentials): Promise<AuthResponse> => {
+    // Antes, que terminen los logouts en curso, también los que empiecen durante la espera
+    // (cada uno, como mucho, su plazo de 3 s).
+    await logoutsSettled();
     try {
       const response = await api.post<AuthResponse>('/auth/login', credentials);
       if (response.data && response.data.token) {
@@ -101,6 +104,20 @@ export const authService = {
     }
   },
 
+  // Pide al backend que revoque la sesión: borra el refresh token de la cookie (que va sola)
+  // e invalida el access token si se envía. Esta instancia no tiene el interceptor de 401 de
+  // api.ts: un fallo aquí no lanza otro refresh ni otro session-expired. `signal` la cancela.
+  revokeSession: async (accessToken: string | null, signal?: AbortSignal): Promise<void> => {
+    await api.post(
+      '/auth/logout',
+      {},
+      {
+        signal,
+        ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}),
+      }
+    );
+  },
+
   logout: () => {
     themeService.resetToDefault();
     tokenStore.clear();
@@ -136,10 +153,19 @@ export const authService = {
 
   refreshAccessToken: async (): Promise<string> => {
     // No necesita leer refreshToken de localStorage — la cookie se envía automáticamente
-    const response = await api.post<{ token: string }>('/auth/refresh', {});
-    const newToken = response.data.token;
-    tokenStore.set(newToken);
-    return newToken;
+    const epoch = tokenStore.epoch();
+    try {
+      const response = await api.post<{ token: string }>('/auth/refresh', {});
+      if (tokenStore.epoch() === epoch) {
+        const newToken = response.data.token;
+        tokenStore.set(newToken);
+        return newToken;
+      }
+    } catch (error) {
+      if (tokenStore.epoch() === epoch) throw error;
+    }
+    // La sesión se cerró mientras tanto (logout): ni su token ni su fallo deben tocarla.
+    throw sessionClosedError();
   },
 
   getCurrentUser: (): User | null => {

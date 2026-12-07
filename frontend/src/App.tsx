@@ -35,7 +35,7 @@ const PageLoader: React.FC = () => (
   </div>
 );
 
-const SessionGuard: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const SessionGuard: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const navigate = useNavigate();
   const { logout } = useAuth();
 

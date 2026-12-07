@@ -1,4 +1,12 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  ReactNode,
+} from 'react';
 import api from '../services/api';
 import { useAuth } from './AuthContext';
 
@@ -55,19 +63,24 @@ export const SettingsProvider: React.FC<SettingsProviderProps> = ({ children }) 
     loadFromServer();
   }, [isAuthenticated, loading]); // Reload when auth/bootstrap state changes
 
-  const updateSettings = (updates: Partial<SettingsState>) => {
+  // Funciones y value estables: los consumidores las usan como dependencias de efectos
+  // (Ajustes); si cambiaran en cada render, esos efectos se repetirían en bucle.
+  const updateSettings = useCallback((updates: Partial<SettingsState>) => {
     setSettings(prev => ({ ...prev, ...updates }));
-  };
+  }, []);
 
-  const resetSettings = () => {
+  const resetSettings = useCallback(() => {
     setSettings(defaultSettings);
-  };
+  }, []);
 
-  const value: SettingsContextType = {
-    settings,
-    updateSettings,
-    resetSettings,
-  };
+  const value: SettingsContextType = useMemo(
+    () => ({
+      settings,
+      updateSettings,
+      resetSettings,
+    }),
+    [settings, updateSettings, resetSettings]
+  );
 
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 };

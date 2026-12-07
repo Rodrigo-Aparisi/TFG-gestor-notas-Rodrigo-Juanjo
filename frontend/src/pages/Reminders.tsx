@@ -206,10 +206,10 @@ const Reminders: React.FC = () => {
         const updatePayload: UpdateReminderData = {
           title: editingReminder.title,
           description: editingReminder.description,
-          date_time: editingReminder.dateTime.toISOString(),
-          status_id: editingStatus,
-          has_time: editingReminder.hasTime,
-          send_email: editingReminder.sendEmail
+          dateTime: editingReminder.dateTime.toISOString(),
+          statusId: editingStatus,
+          hasTime: editingReminder.hasTime,
+          sendEmail: editingReminder.sendEmail
         };
 
         const response = await calendarService.updateReminder(
@@ -222,12 +222,7 @@ const Reminders: React.FC = () => {
         setReminders(prev => 
           prev.map(reminder => 
             reminder.id === focusedReminder.id 
-              ? {
-                  ...response.reminder,
-                  dateTime: new Date(response.reminder.date_time),
-                  statusId: response.reminder.status_id,
-                  hasTime: response.reminder.has_time
-                }
+              ? response.reminder // ya mapeado por calendarService.updateReminder
               : reminder
           )
         );

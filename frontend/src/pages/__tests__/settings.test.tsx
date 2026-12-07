@@ -1,0 +1,237 @@
+/**
+ * Settings page tests
+ *
+ * Regresión L-01: abrir Ajustes pedía /account/settings en bucle (miles de peticiones)
+ * y agotaba el rate limit de toda la API.
+ */
+
+import React from 'react';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import Settings from '../settings';
+import { SettingsProvider } from '../../contexts/SettingsContext';
+import { accountService } from '../../services/accountService';
+import { User } from '../../types';
+
+// Jest 27 (react-scripts) no resuelve react-router-dom 7: ignora "exports" y su "main"
+// (dist/main.js) no existe. Se sustituye por un mock virtual con un navigate estable.
+const mockNavigate = jest.fn();
+jest.mock(
+  'react-router-dom',
+  () => ({
+    useNavigate: () => mockNavigate,
+  }),
+  { virtual: true }
+);
+
+const baseUser: User = {
+  id: 'user-1',
+  username: 'ana_prueba',
+  email: 'ana@example.test',
+  created_at: new Date('2026-01-01T00:00:00Z'),
+  updated_at: new Date('2026-01-01T00:00:00Z'),
+};
+
+// El usuario es estado de AuthContext: misma referencia entre renders hasta que cambia.
+let mockUser: User = baseUser;
+const mockLogout = jest.fn();
+jest.mock('../../contexts/AuthContext', () => ({
+  useAuth: () => ({
+    user: mockUser,
+    isAuthenticated: true,
+    loading: false,
+    logout: mockLogout,
+    updateUserProfile: jest.fn(),
+  }),
+}));
+
+// SettingsProvider carga los ajustes con el cliente de la API; sin red en los tests.
+jest.mock('../../services/api', () => ({
+  __esModule: true,
+  default: { get: jest.fn().mockResolvedValue({ data: {} }) },
+}));
+
+jest.mock('../../services/accountService', () => ({
+  accountService: {
+    getUserSettings: jest.fn(),
+    updateUser: jest.fn(),
+    deleteUserAccount: jest.fn(),
+  },
+}));
+
+const mockGetUserSettings = accountService.getUserSettings as jest.Mock;
+const mockUpdateUser = accountService.updateUser as jest.Mock;
+const mockDeleteUserAccount = accountService.deleteUserAccount as jest.Mock;
+
+const renderSettings = () =>
+  render(
+    <SettingsProvider>
+      <Settings />
+    </SettingsProvider>
+  );
+
+// Deja correr efectos y promesas pendientes durante un intervalo fijo. Fuera de act() a
+// propósito: con el bucle, act() no termina nunca y el test acabaría por timeout en vez de
+// fallar en la aserción del número de llamadas.
+const settle = () => new Promise(resolve => setTimeout(resolve, 200));
+
+// Los campos de contraseña no tienen rol ni <label> asociada: se localizan por su name
+// (el habilitado: al eliminar la cuenta hay dos currentPassword y el del formulario está
+// deshabilitado).
+const passwordField = (name: string) => {
+  const field = screen
+    .getAllByDisplayValue('')
+    .find(el => el.getAttribute('name') === name && !el.hasAttribute('disabled'));
+  if (!field) throw new Error(`No se encontró el campo ${name}`);
+  return field;
+};
+
+describe('Settings page', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    mockUser = baseUser;
+    mockGetUserSettings.mockReset();
+    mockGetUserSettings.mockResolvedValue({
+      theme: 'dark',
+      defaultPage: 'notes',
+      defaultNoteSort: 'date',
+      confirmDelete: true,
+    });
+  });
+
+  it('loads the user settings a bounded number of times and then stops', async () => {
+    renderSettings();
+    await settle();
+
+    const callsAfterLoad = mockGetUserSettings.mock.calls.length;
+    expect(callsAfterLoad).toBeGreaterThan(0);
+    expect(callsAfterLoad).toBeLessThanOrEqual(2);
+
+    await settle();
+    expect(mockGetUserSettings).toHaveBeenCalledTimes(callsAfterLoad);
+  });
+
+  it('does not reload the settings when the user object changes but the id does not', async () => {
+    const { rerender } = renderSettings();
+    await settle();
+    const callsAfterLoad = mockGetUserSettings.mock.calls.length;
+
+    // Lo que hace updateUserProfile al subir una imagen de perfil: objeto nuevo, mismo id.
+    mockUser = { ...baseUser, profile_image: '/uploads/profile-images/nueva.png' };
+    rerender(
+      <SettingsProvider>
+        <Settings />
+      </SettingsProvider>
+    );
+    await settle();
+
+    expect(mockGetUserSettings).toHaveBeenCalledTimes(callsAfterLoad);
+  });
+
+  // L-03: el formulario enviaba newPassword vacío y confirmNewPassword, que el esquema
+  // .strict() del backend rechaza.
+  describe('saving the account', () => {
+    beforeEach(() => {
+      mockUpdateUser.mockReset();
+      mockUpdateUser.mockResolvedValue({ user: baseUser });
+    });
+
+    it('sends username, email and currentPassword when no new password is typed', async () => {
+      const user = userEvent.setup();
+      renderSettings();
+
+      await user.click(screen.getByRole('button', { name: 'Editar datos' }));
+      await user.type(passwordField('currentPassword'), 'Actual123');
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+      await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledTimes(1));
+      expect(mockUpdateUser.mock.calls[0][0]).toStrictEqual({
+        username: 'ana_prueba',
+        email: 'ana@example.test',
+        currentPassword: 'Actual123',
+      });
+    });
+
+    it('adds newPassword but never confirmNewPassword when changing the password', async () => {
+      const user = userEvent.setup();
+      renderSettings();
+
+      await user.click(screen.getByRole('button', { name: 'Editar datos' }));
+      await user.type(passwordField('currentPassword'), 'Actual123');
+      await user.type(passwordField('newPassword'), 'Nueva1234');
+      await user.type(passwordField('confirmNewPassword'), 'Nueva1234');
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+      await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledTimes(1));
+      expect(mockUpdateUser.mock.calls[0][0]).toStrictEqual({
+        username: 'ana_prueba',
+        email: 'ana@example.test',
+        currentPassword: 'Actual123',
+        newPassword: 'Nueva1234',
+      });
+    });
+  });
+
+  // Revisión de Codex (fix 7): el logout avisa al backend y puede tardar; si el temporizador
+  // de 2 s navega antes de que termine, Login aún ve la sesión y redirige a /notes.
+  describe('redirect to login after logout', () => {
+    let finishLogout: () => void;
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      finishLogout = () => {};
+      mockLogout.mockReturnValue(
+        new Promise<void>(resolve => {
+          finishLogout = resolve;
+        })
+      );
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    const expectRedirectOnlyAfterLogout = async () => {
+      await waitFor(() => expect(mockLogout).toHaveBeenCalledTimes(1));
+      act(() => {
+        jest.advanceTimersByTime(5000);
+      });
+      expect(mockNavigate).not.toHaveBeenCalledWith('/login', { replace: true });
+
+      await act(async () => {
+        finishLogout();
+      });
+      act(() => {
+        jest.advanceTimersByTime(2000);
+      });
+      expect(mockNavigate).toHaveBeenCalledWith('/login', { replace: true });
+    };
+
+    it('waits for logout after changing the password', async () => {
+      mockUpdateUser.mockResolvedValue({ user: baseUser });
+      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+      renderSettings();
+
+      await user.click(screen.getByRole('button', { name: 'Editar datos' }));
+      await user.type(passwordField('currentPassword'), 'Actual123');
+      await user.type(passwordField('newPassword'), 'Nueva1234');
+      await user.type(passwordField('confirmNewPassword'), 'Nueva1234');
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+      await expectRedirectOnlyAfterLogout();
+    });
+
+    it('waits for logout after deleting the account', async () => {
+      mockDeleteUserAccount.mockResolvedValue({ message: 'Cuenta eliminada' });
+      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+      renderSettings();
+
+      await user.click(screen.getByRole('button', { name: 'Eliminar mi cuenta' }));
+      await user.type(screen.getByPlaceholderText('Escribe ELIMINAR'), 'ELIMINAR');
+      await user.type(passwordField('currentPassword'), 'Actual123');
+      await user.click(screen.getByRole('button', { name: 'Confirmar eliminación' }));
+
+      await expectRedirectOnlyAfterLogout();
+    });
+  });
+});

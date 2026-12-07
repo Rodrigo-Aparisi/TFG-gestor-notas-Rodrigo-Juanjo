@@ -110,10 +110,10 @@ export const reminderController = {
       const updateData = {
         title: req.body.title,
         description: req.body.description,
-        dateTime: req.body.date_time ? new Date(req.body.date_time) : undefined,
-        statusId: req.body.status_id,
-        hasTime: req.body.has_time,
-        sendEmail: req.body.send_email,
+        dateTime: req.body.dateTime ? new Date(req.body.dateTime) : undefined,
+        statusId: req.body.statusId,
+        hasTime: req.body.hasTime,
+        sendEmail: req.body.sendEmail,
         updatedAt: new Date()
       };
 

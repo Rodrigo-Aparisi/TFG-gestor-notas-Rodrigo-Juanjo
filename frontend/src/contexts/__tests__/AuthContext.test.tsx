@@ -7,20 +7,25 @@
  */
 
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AuthProvider, useAuth } from '../AuthContext';
 import { tokenStore } from '../../services/tokenStore';
 
 // El bootstrap del provider llama a authService.refreshAccessToken(); lo mockeamos
 // para no hacer llamadas reales y controlar el resultado del silent refresh.
+// logout llama a authService.revokeSession (POST /auth/logout con la cookie y el Bearer).
+// Las carreras con refrescos en curso se prueban con los servicios reales en
+// AuthContext.logoutRaces.test.tsx.
 jest.mock('../../services/auth', () => ({
   authService: {
     refreshAccessToken: jest.fn(),
+    revokeSession: jest.fn(),
   },
 }));
 import { authService } from '../../services/auth';
 const mockRefresh = authService.refreshAccessToken as jest.Mock;
+const mockRevoke = authService.revokeSession as jest.Mock;
 
 // Test component that uses the auth context
 const TestComponent: React.FC = () => {
@@ -60,6 +65,8 @@ describe('AuthContext', () => {
     mockRefresh.mockReset();
     // Por defecto, sin sesión válida en el servidor.
     mockRefresh.mockRejectedValue(new Error('no session'));
+    mockRevoke.mockReset();
+    mockRevoke.mockResolvedValue(undefined);
   });
 
   it('should provide default values when not authenticated', () => {
@@ -129,6 +136,92 @@ describe('AuthContext', () => {
     expect(screen.getByTestId('token')).toHaveTextContent('none');
     expect(tokenStore.get()).toBeNull();
     expect(localStorage.getItem('user')).toBeNull();
+  });
+
+  // L-06: cerrar sesión no avisaba al backend y el refresh token seguía valiendo 7 días.
+  it('asks the server to revoke the session with the access token it had', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <AuthProvider>
+        <TestComponent />
+      </AuthProvider>
+    );
+
+    await user.click(screen.getByTestId('login-btn'));
+    await user.click(screen.getByTestId('logout-btn'));
+
+    await waitFor(() => expect(screen.getByTestId('authenticated')).toHaveTextContent('no'));
+    expect(mockRevoke).toHaveBeenCalledTimes(1);
+    expect(mockRevoke.mock.calls[0][0]).toBe('test-token-123');
+    expect(tokenStore.get()).toBeNull();
+    expect(localStorage.getItem('user')).toBeNull();
+  });
+
+  it('clears the local session even when the logout request fails', async () => {
+    mockRevoke.mockRejectedValue(new Error('Network Error'));
+    const user = userEvent.setup();
+
+    render(
+      <AuthProvider>
+        <TestComponent />
+      </AuthProvider>
+    );
+
+    await user.click(screen.getByTestId('login-btn'));
+    await user.click(screen.getByTestId('logout-btn'));
+
+    await waitFor(() => expect(screen.getByTestId('authenticated')).toHaveTextContent('no'));
+    expect(tokenStore.get()).toBeNull();
+    expect(localStorage.getItem('user')).toBeNull();
+  });
+
+  // Sin access token en memoria (al recargar, o en session-expired) la cookie basta para
+  // revocar. revokeSession no pasa por el interceptor de 401, así que no hay bucle.
+  it('still asks the server to revoke the session when no access token is in memory', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <AuthProvider>
+        <TestComponent />
+      </AuthProvider>
+    );
+
+    await user.click(screen.getByTestId('login-btn'));
+    tokenStore.clear();
+    await user.click(screen.getByTestId('logout-btn'));
+
+    await waitFor(() => expect(screen.getByTestId('authenticated')).toHaveTextContent('no'));
+    expect(mockRevoke.mock.calls[0][0]).toBeNull();
+  });
+
+  it('clears the local session after the deadline when the logout request never settles', async () => {
+    jest.useFakeTimers();
+    try {
+      mockRevoke.mockReturnValue(new Promise(() => {}));
+      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+
+      render(
+        <AuthProvider>
+          <TestComponent />
+        </AuthProvider>
+      );
+
+      await user.click(screen.getByTestId('login-btn'));
+      await user.click(screen.getByTestId('logout-btn'));
+      expect(mockRevoke.mock.calls[0][0]).toBe('test-token-123');
+
+      await act(async () => {
+        jest.advanceTimersByTime(5000);
+      });
+
+      expect(screen.getByTestId('authenticated')).toHaveTextContent('no');
+      expect(screen.getByTestId('token')).toHaveTextContent('none');
+      expect(tokenStore.get()).toBeNull();
+      expect(localStorage.getItem('user')).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('should update user profile', async () => {

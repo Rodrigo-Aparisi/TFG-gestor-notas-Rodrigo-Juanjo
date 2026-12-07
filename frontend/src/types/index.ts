@@ -216,14 +216,14 @@ export interface CreateReminderData {
   sendEmail?: boolean;
 }
 
-// Interface para la actualización de recordatorios
+// Interface para la actualización de recordatorios (mismo contrato camelCase que el backend)
 export interface UpdateReminderData {
   title: string;
   description: string;
-  date_time: string;
-  status_id: number;
-  has_time: boolean;
-  send_email?: boolean;
+  dateTime: string;
+  statusId: number;
+  hasTime: boolean;
+  sendEmail?: boolean;
 }
 
 export interface EditingReminder {

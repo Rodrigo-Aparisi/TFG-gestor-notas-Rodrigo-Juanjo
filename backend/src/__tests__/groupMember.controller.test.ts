@@ -249,6 +249,90 @@ describe('GroupMemberController', () => {
       expect(mockNext).toHaveBeenCalledWith(expect.any(Error));
       expect(client.release).toHaveBeenCalled();
     });
+
+    // L-07: cada salida anticipada tras BEGIN devolvía el cliente al pool con la transacción
+    // abierta (idle in transaction) y las peticiones siguientes se ejecutaban dentro de ella.
+    describe('rolls back before releasing the client on every early exit', () => {
+      const cases: [string, Partial<Request>, { rows: unknown[] }[], number][] = [
+        ['falta el username', { body: { role: 'member' } }, [], 400],
+        ['rol inválido', { body: { username: 'someone', role: 'superadmin' } }, [], 400],
+        [
+          'el solicitante no pertenece al grupo',
+          { body: { username: 'someone', role: 'member' } },
+          [{ rows: [] }],
+          403,
+        ],
+        [
+          'el solicitante es member',
+          {
+            body: { username: 'someone', role: 'member' },
+            user: { id: MEMBER_ID, email: 'member@example.com' },
+          },
+          [{ rows: [{ role: 'member' }] }],
+          403,
+        ],
+        [
+          'un admin intenta añadir un admin',
+          {
+            body: { username: 'someone', role: 'admin' },
+            user: { id: 'admin-id', email: 'admin@example.com' },
+          },
+          [{ rows: [{ role: 'admin' }] }],
+          403,
+        ],
+        [
+          'el usuario destino no existe',
+          { body: { username: 'ghost', role: 'member' } },
+          [{ rows: [{ role: 'owner' }] }, { rows: [] }],
+          404,
+        ],
+        [
+          'el usuario ya es miembro',
+          { body: { username: 'existingmember', role: 'member' } },
+          [
+            { rows: [{ role: 'owner' }] },
+            { rows: [{ id: MEMBER_ID }] },
+            { rows: [{ exists: true }] },
+          ],
+          400,
+        ],
+      ];
+
+      it.each(cases)('%s', async (_label, reqOverrides, queryResults, statusCode) => {
+        const client = makeMockClient();
+        (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
+        // El ROLLBACK queda pendiente hasta finishRollback(): release debe esperar a que termine,
+        // no solo llamarse después de iniciarlo.
+        let finishRollback: () => void = () => undefined;
+        const results = [{ rows: [] }, ...queryResults]; // BEGIN y las consultas del caso
+        client.query.mockImplementation((sql: string) =>
+          sql === 'ROLLBACK'
+            ? new Promise(resolve => {
+                finishRollback = () => resolve({ rows: [] });
+              })
+            : Promise.resolve(results.shift() ?? { rows: [] })
+        );
+
+        const done = controller.addGroupMember(
+          makeReq(reqOverrides) as Request,
+          makeRes() as Response,
+          mockNext as unknown as NextFunction
+        );
+        await new Promise(resolve => setImmediate(resolve));
+
+        const statements = client.query.mock.calls.map(([sql]) => sql);
+        expect(statements[0]).toBe('BEGIN');
+        expect(statements).toContain('ROLLBACK');
+        expect(client.release).not.toHaveBeenCalled();
+
+        finishRollback();
+        await done;
+
+        expect(client.release).toHaveBeenCalledTimes(1);
+        expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode }));
+        expect(client.query.mock.calls.map(([sql]) => sql)).not.toContain('COMMIT');
+      });
+    });
   });
 
   // ─── removeGroupMember ────────────────────────────────────────────────────

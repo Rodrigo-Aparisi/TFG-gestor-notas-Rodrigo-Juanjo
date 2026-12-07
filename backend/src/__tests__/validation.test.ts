@@ -11,7 +11,7 @@ import {
 } from '../validation/schemas/user.schema';
 import { createNoteSchema, updateNoteSchema } from '../validation/schemas/note.schema';
 import { createGroupSchema, addGroupMemberSchema } from '../validation/schemas/group.schema';
-import { createReminderSchema } from '../validation/schemas/reminder.schema';
+import { createReminderSchema, updateReminderSchema } from '../validation/schemas/reminder.schema';
 
 describe('User Validation Schemas', () => {
   describe('registerSchema', () => {
@@ -378,6 +378,54 @@ describe('Reminder Validation Schemas', () => {
         expect(result.data.hasTime).toBe(true);
         expect(result.data.sendEmail).toBe(false);
       }
+    });
+
+    // Los formularios de creación envían el estado elegido (L-02: el esquema lo rechazaba).
+    it.each([1, 2, 3])('should accept statusId %p', statusId => {
+      const futureDate = new Date(Date.now() + 86400000).toISOString();
+      const result = createReminderSchema.safeParse({
+        title: 'Reminder',
+        dateTime: futureDate,
+        statusId,
+      });
+
+      expect(result.success).toBe(true);
+    });
+
+    it.each([0, 4, 1.5, '2'])('should reject statusId %p', statusId => {
+      const futureDate = new Date(Date.now() + 86400000).toISOString();
+      const result = createReminderSchema.safeParse({
+        title: 'Reminder',
+        dateTime: futureDate,
+        statusId,
+      });
+
+      expect(result.success).toBe(false);
+    });
+  });
+
+  describe('updateReminderSchema', () => {
+    // Marcar como completado un recordatorio ya pasado reenvía su fecha (C-23).
+    it('should accept a past dateTime when editing', () => {
+      const result = updateReminderSchema.safeParse({
+        title: 'Reminder',
+        dateTime: '2020-01-01T10:00:00.000Z',
+        statusId: 2,
+        hasTime: true,
+        sendEmail: false,
+      });
+
+      expect(result.success).toBe(true);
+    });
+
+    it('should still reject a dateTime that is not ISO 8601', () => {
+      const result = updateReminderSchema.safeParse({ dateTime: '01/01/2020' });
+      expect(result.success).toBe(false);
+    });
+
+    it('should reject snake_case keys', () => {
+      const result = updateReminderSchema.safeParse({ date_time: '2030-01-01T10:00:00.000Z' });
+      expect(result.success).toBe(false);
     });
   });
 });

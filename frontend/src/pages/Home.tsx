@@ -100,6 +100,7 @@ const Home: React.FC = () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest', // Defensa CSRF: el backend la exige en POST
           'Accept': 'application/json'
         },
         body: JSON.stringify({

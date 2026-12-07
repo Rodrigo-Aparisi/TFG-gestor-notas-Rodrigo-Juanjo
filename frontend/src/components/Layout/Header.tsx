@@ -33,8 +33,9 @@ const Header: React.FC = () => {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [showDropdown]);
 
-  const handleLogout = () => {
-    authLogout();
+  // Esperar al logout: si se navega antes, Login aún ve la sesión y vuelve a /notes
+  const handleLogout = async () => {
+    await authLogout();
     navigate("/login");
   };
 
