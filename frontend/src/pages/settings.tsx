@@ -87,8 +87,8 @@ const Settings = () => {
       
       showMessage("Cuenta eliminada correctamente", "success");
 
-      // Cerrar sesión y redirigir al login
-      authLogout();
+      // Cerrar sesión (esperando a que termine) y redirigir al login
+      await authLogout();
       setTimeout(() => {
         navigate("/login", { replace: true });
       }, 2000);
@@ -296,7 +296,7 @@ const Settings = () => {
             "Datos actualizados correctamente. Por seguridad, deberás iniciar sesión nuevamente.",
             "success"
           );
-          authLogout();
+          await authLogout(); // antes de navegar: si no, Login aún ve la sesión
           setTimeout(() => {
             navigate("/login", { replace: true });
           }, 2000);

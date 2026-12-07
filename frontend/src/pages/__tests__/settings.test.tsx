@@ -6,7 +6,7 @@
  */
 
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Settings from '../settings';
 import { SettingsProvider } from '../../contexts/SettingsContext';
@@ -34,12 +34,13 @@ const baseUser: User = {
 
 // El usuario es estado de AuthContext: misma referencia entre renders hasta que cambia.
 let mockUser: User = baseUser;
+const mockLogout = jest.fn();
 jest.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({
     user: mockUser,
     isAuthenticated: true,
     loading: false,
-    logout: jest.fn(),
+    logout: mockLogout,
     updateUserProfile: jest.fn(),
   }),
 }));
@@ -54,11 +55,13 @@ jest.mock('../../services/accountService', () => ({
   accountService: {
     getUserSettings: jest.fn(),
     updateUser: jest.fn(),
+    deleteUserAccount: jest.fn(),
   },
 }));
 
 const mockGetUserSettings = accountService.getUserSettings as jest.Mock;
 const mockUpdateUser = accountService.updateUser as jest.Mock;
+const mockDeleteUserAccount = accountService.deleteUserAccount as jest.Mock;
 
 const renderSettings = () =>
   render(
@@ -72,9 +75,13 @@ const renderSettings = () =>
 // fallar en la aserción del número de llamadas.
 const settle = () => new Promise(resolve => setTimeout(resolve, 200));
 
-// Los campos de contraseña no tienen rol ni <label> asociada: se localizan por su name.
+// Los campos de contraseña no tienen rol ni <label> asociada: se localizan por su name
+// (el habilitado: al eliminar la cuenta hay dos currentPassword y el del formulario está
+// deshabilitado).
 const passwordField = (name: string) => {
-  const field = screen.getAllByDisplayValue('').find(el => el.getAttribute('name') === name);
+  const field = screen
+    .getAllByDisplayValue('')
+    .find(el => el.getAttribute('name') === name && !el.hasAttribute('disabled'));
   if (!field) throw new Error(`No se encontró el campo ${name}`);
   return field;
 };
@@ -162,6 +169,69 @@ describe('Settings page', () => {
         currentPassword: 'Actual123',
         newPassword: 'Nueva1234',
       });
+    });
+  });
+
+  // Revisión de Codex (fix 7): el logout avisa al backend y puede tardar; si el temporizador
+  // de 2 s navega antes de que termine, Login aún ve la sesión y redirige a /notes.
+  describe('redirect to login after logout', () => {
+    let finishLogout: () => void;
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      finishLogout = () => {};
+      mockLogout.mockReturnValue(
+        new Promise<void>(resolve => {
+          finishLogout = resolve;
+        })
+      );
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    const expectRedirectOnlyAfterLogout = async () => {
+      await waitFor(() => expect(mockLogout).toHaveBeenCalledTimes(1));
+      act(() => {
+        jest.advanceTimersByTime(5000);
+      });
+      expect(mockNavigate).not.toHaveBeenCalledWith('/login', { replace: true });
+
+      await act(async () => {
+        finishLogout();
+      });
+      act(() => {
+        jest.advanceTimersByTime(2000);
+      });
+      expect(mockNavigate).toHaveBeenCalledWith('/login', { replace: true });
+    };
+
+    it('waits for logout after changing the password', async () => {
+      mockUpdateUser.mockResolvedValue({ user: baseUser });
+      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+      renderSettings();
+
+      await user.click(screen.getByRole('button', { name: 'Editar datos' }));
+      await user.type(passwordField('currentPassword'), 'Actual123');
+      await user.type(passwordField('newPassword'), 'Nueva1234');
+      await user.type(passwordField('confirmNewPassword'), 'Nueva1234');
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+      await expectRedirectOnlyAfterLogout();
+    });
+
+    it('waits for logout after deleting the account', async () => {
+      mockDeleteUserAccount.mockResolvedValue({ message: 'Cuenta eliminada' });
+      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+      renderSettings();
+
+      await user.click(screen.getByRole('button', { name: 'Eliminar mi cuenta' }));
+      await user.type(screen.getByPlaceholderText('Escribe ELIMINAR'), 'ELIMINAR');
+      await user.type(passwordField('currentPassword'), 'Actual123');
+      await user.click(screen.getByRole('button', { name: 'Confirmar eliminación' }));
+
+      await expectRedirectOnlyAfterLogout();
     });
   });
 });
