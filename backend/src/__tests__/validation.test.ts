@@ -379,5 +379,28 @@ describe('Reminder Validation Schemas', () => {
         expect(result.data.sendEmail).toBe(false);
       }
     });
+
+    // Los formularios de creación envían el estado elegido (L-02: el esquema lo rechazaba).
+    it.each([1, 2, 3])('should accept statusId %p', statusId => {
+      const futureDate = new Date(Date.now() + 86400000).toISOString();
+      const result = createReminderSchema.safeParse({
+        title: 'Reminder',
+        dateTime: futureDate,
+        statusId,
+      });
+
+      expect(result.success).toBe(true);
+    });
+
+    it.each([0, 4, 1.5, '2'])('should reject statusId %p', statusId => {
+      const futureDate = new Date(Date.now() + 86400000).toISOString();
+      const result = createReminderSchema.safeParse({
+        title: 'Reminder',
+        dateTime: futureDate,
+        statusId,
+      });
+
+      expect(result.success).toBe(false);
+    });
   });
 });

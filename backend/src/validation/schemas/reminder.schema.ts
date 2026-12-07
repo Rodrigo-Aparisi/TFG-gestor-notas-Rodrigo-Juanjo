@@ -40,6 +40,7 @@ export const createReminderSchema = z
     dateTime: dateTimeSchema,
     hasTime: z.boolean().default(true),
     sendEmail: z.boolean().default(false),
+    statusId: z.number().int().min(1).max(3).optional(), // los formularios de creación lo envían
   })
   .strict();
 
