@@ -48,8 +48,9 @@ para instalar y ejecutar (Node 18 sigue siendo el de CI hasta el incremento 6).
 
 ## Hechos comprobados al escribir el plan (en 90d71a7)
 
-- El índice de Git ya está en LF: `git ls-files --eol` da 239 `i/lf`, 4 `i/-text` (los PNG), 2 `i/none` (los
-  `.gitkeep` vacíos) y ningún `i/crlf`. El commit 1 no cambia el contenido de ningún fichero; lo que aporta es que, a
+- El índice de Git ya está en LF: en 28ea8eb, `git ls-files --eol` da 242 `i/lf`, 4 `i/-text` (los PNG), 2 `i/none`
+  (los `.gitkeep` vacíos) y ningún `i/crlf`. (La primera versión de este plan decía 239: era el recuento de `rodrigo`
+  en d2fd449, sin las dos specs ni este plan.) El commit 1 no cambia el contenido de ningún fichero; lo que aporta es que, a
   partir de él, un fichero con CRLF se normaliza a LF al hacer `git add` (hoy entraría tal cual) y que cualquier
   checkout sale en LF.
 - La copia de trabajo principal tiene 167 ficheros con CRLF en disco que Git no ve por la caché de `stat` (K-93). Eso
@@ -166,8 +167,8 @@ git ls-files --eol | awk '{print $1}' | sort | uniq -c
 git ls-files --eol | grep -E '\.png$' | awk '{print $1, $3}'
 ```
 
-Expected: `git status` muestra solo `A  .gitattributes`; los recuentos siguen siendo 239 `i/lf`, 4 `i/-text`,
-2 `i/none` más `.gitattributes` como `i/lf`; los PNG con `attr/-text` (por `binary`).
+Expected: `git status` muestra solo `A  .gitattributes`; los recuentos son 243 `i/lf` (los 242 de 28ea8eb más
+`.gitattributes`), 4 `i/-text` y 2 `i/none`; los PNG con `attr/-text` (por `binary`).
 
 - [ ] **Step 5: Commit**
 
@@ -353,14 +354,27 @@ COMMIT_2
 
 (Sustituir `COMMIT_1` y `COMMIT_2` por los hashes reales de las tareas 2 y 3.)
 
-- [ ] **Step 3: Comprobar que el blame ya no los muestra**
+- [ ] **Step 3: Comprobar que el blame ya no los muestra, salvo las líneas que Git no puede atribuir**
+
+Git no puede atribuir a ningún commit anterior algunas líneas que creó el formateo (sobre todo líneas en blanco y
+llaves sueltas); con `--ignore-revs` las deja en el commit ignorado y, con `blame.markUnblamableLines`, las marca con
+`*`. Lo que se comprueba es que ninguna otra línea quede atribuida al formateo.
 
 ```bash
 git blame --porcelain --ignore-revs-file .git-blame-ignore-revs frontend/src/services/accountService.ts \
   | grep -c "^$COMMIT_2 " || true
+N=0
+for f in $(git diff --name-only HEAD~1 HEAD); do
+  n=$(git -c blame.markUnblamableLines=true blame -s --ignore-revs-file .git-blame-ignore-revs "$f" \
+    | grep -c "^${COMMIT_2:0:7}")
+  N=$((N + n))
+done
+echo "líneas del formateo sin marca de no atribuible: $N"
 ```
 
-Expected: `0`.
+Expected: `3` en `accountService.ts` (las líneas 108, 117 y 129, marcadas `*`; antes eran 64) y
+`líneas del formateo sin marca de no atribuible: 0`. (Esta comprobación se corrigió tras la primera ejecución: el
+plan esperaba 0 líneas en `accountService.ts`, que Git no permite.)
 
 - [ ] **Step 4: Commit**
 
