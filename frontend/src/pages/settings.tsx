@@ -144,16 +144,20 @@ const Settings = () => {
     confirmNewPassword: "",
   });
 
+  // Los efectos de carga dependen del id, no del objeto user: updateUserProfile crea un
+  // objeto nuevo (p. ej. al subir la imagen) y no debe volver a pedir la configuración.
+  const userId = user?.id;
+
   // Carga y aplica la configuración del tema desde la BBDD
   const loadTheme = useCallback(async () => {
     try {
-      if (user?.id) {
+      if (userId) {
         const savedTheme = localStorage.getItem("userTheme") as ThemeType;
         if (savedTheme && savedTheme in themeConfig.themes) {
           themeService.setTheme(savedTheme);
         }
 
-        const userSettings = await accountService.getUserSettings(user.id);
+        const userSettings = await accountService.getUserSettings(userId);
         const initialTheme = (userSettings?.theme as ThemeType) || "dark";
 
         if (initialTheme in themeConfig.themes) {
@@ -171,12 +175,12 @@ const Settings = () => {
       themeService.setTheme(defaultTheme);
       localStorage.setItem("userTheme", defaultTheme);
     }
-  }, [user]);
+  }, [userId]);
 
   // Efecto para inicializar configuraciones
   useEffect(() => {
     const initializeSettings = async () => {
-      if (!user) {
+      if (!userId) {
         navigate("/login");
         return;
       }
@@ -189,8 +193,8 @@ const Settings = () => {
         if (savedSettings) {
           const parsedSettings = JSON.parse(savedSettings) as SettingsState;
           updateSettings(parsedSettings);
-        } else if (user?.id) {
-          const userSettings = await accountService.getUserSettings(user.id);
+        } else if (userId) {
+          const userSettings = await accountService.getUserSettings(userId);
           if (userSettings) {
             const settingsToSave: SettingsState = {
               theme: userSettings.theme === "light" ? "light" : "dark",
@@ -220,7 +224,7 @@ const Settings = () => {
     };
 
     initializeSettings();
-  }, [user, navigate, loadTheme, updateSettings]);
+  }, [userId, navigate, loadTheme, updateSettings]);
 
   const handleMainTabClick = (tab: string) => {
     if (subMenus[tab]) {
