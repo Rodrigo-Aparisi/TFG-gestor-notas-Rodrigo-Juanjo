@@ -3,7 +3,8 @@
  * y un transporte de axios simulado: sin red, cada petición se registra y se responde a mano.
  *
  * Revisión de Codex: un logout durante el refresh de arranque no llegaba a avisar al backend,
- * y un refresh que terminaba después del logout podía reponer el token.
+ * un refresh que terminaba después del logout podía reponer el token, y si el de arranque no
+ * respondía la app se quedaba cargando tras un nuevo inicio de sesión.
  */
 
 import React from 'react';
@@ -11,11 +12,21 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { AuthProvider, useAuth } from '../AuthContext';
+import PrivateRoute from '../../components/PrivateRoute';
 import { tokenStore } from '../../services/tokenStore';
 import api from '../../services/api';
 import { authEvents, SESSION_EXPIRED_EVENT } from '../../utils/authEvents';
 
 type Transport = (config: InternalAxiosRequestConfig) => Promise<AxiosResponse>;
+
+// Jest 27 (react-scripts) no resuelve react-router-dom 7: mock virtual.
+jest.mock(
+  'react-router-dom',
+  () => ({
+    Navigate: () => require('react').createElement('p', null, 'Redirigido a /login'),
+  }),
+  { virtual: true }
+);
 
 // Todas las instancias (api.ts y auth.ts) se crean con este adaptador.
 let mockTransport: Transport;
@@ -28,6 +39,7 @@ jest.mock('axios', () => {
 interface Deferred {
   promise: Promise<AxiosResponse>;
   resolve: (data: unknown) => void;
+  reject: () => void;
 }
 
 let sent: InternalAxiosRequestConfig[];
@@ -41,14 +53,6 @@ const respond = (config: InternalAxiosRequestConfig, data: unknown = {}): AxiosR
   config,
 });
 
-const deferredReply = (config: InternalAxiosRequestConfig): Deferred => {
-  let resolve: (data: unknown) => void = () => undefined;
-  const promise = new Promise<AxiosResponse>(done => {
-    resolve = data => done(respond(config, data));
-  });
-  return { promise, resolve };
-};
-
 const unauthorized = (config: InternalAxiosRequestConfig) =>
   new AxiosError('Unauthorized', 'ERR_BAD_REQUEST', config, null, {
     ...respond(config),
@@ -56,20 +60,39 @@ const unauthorized = (config: InternalAxiosRequestConfig) =>
     statusText: 'Unauthorized',
   });
 
+const deferredReply = (config: InternalAxiosRequestConfig): Deferred => {
+  let resolve: (data: unknown) => void = () => undefined;
+  let reject: () => void = () => undefined;
+  const promise = new Promise<AxiosResponse>((done, fail) => {
+    resolve = data => done(respond(config, data));
+    reject = () => fail(unauthorized(config));
+  });
+  return { promise, resolve, reject };
+};
+
 const requestsTo = (url: string) => sent.filter(config => config.url === url);
 
 const Probe: React.FC = () => {
-  const { isAuthenticated, token, logout } = useAuth();
+  const { isAuthenticated, token, logout, setUser, setToken } = useAuth();
   return (
     <div>
       <span data-testid="authenticated">{isAuthenticated ? 'yes' : 'no'}</span>
       <span data-testid="token">{token || 'none'}</span>
       <button onClick={() => logout()}>Salir</button>
+      <button
+        onClick={() => {
+          // Lo que hace Login.tsx tras un POST /auth/login correcto.
+          setToken('login-token');
+          setUser({ id: 'user-1', username: 'ana', email: 'ana@example.test' });
+        }}
+      >
+        Entrar
+      </button>
     </div>
   );
 };
 
-const renderWithSession = () => {
+const renderWithSession = (children?: React.ReactNode) => {
   // Sesión previa: tras recargar, el marcador user existe y el access token aún no.
   localStorage.setItem(
     'user',
@@ -78,6 +101,7 @@ const renderWithSession = () => {
   return render(
     <AuthProvider>
       <Probe />
+      {children}
     </AuthProvider>
   );
 };
@@ -188,5 +212,30 @@ describe('logout while a token refresh is in flight', () => {
     expect(requestsTo('notes')).toHaveLength(1); // no se reintenta con la sesión cerrada
     expect(sessionExpired).not.toHaveBeenCalled(); // ni se avisa de una sesión caducada
     authEvents.removeEventListener(SESSION_EXPIRED_EVENT, sessionExpired);
+  });
+
+  it('after a startup refresh that never answers, logout and a new login reach the protected page', async () => {
+    const user = userEvent.setup();
+    renderWithSession(
+      <PrivateRoute>
+        <p>Página protegida</p>
+      </PrivateRoute>
+    );
+    await waitFor(() => expect(refreshReplies).toHaveLength(1));
+    expect(screen.getByText('Cargando...')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Salir' }));
+    expect(await screen.findByText('Redirigido a /login')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+    expect(screen.getByText('Página protegida')).toBeInTheDocument();
+
+    // Si el refresh viejo falla ahora, no cierra la sesión nueva.
+    await act(async () => {
+      refreshReplies[0].reject();
+    });
+    expect(screen.getByText('Página protegida')).toBeInTheDocument();
+    expect(tokenStore.get()).toBe('login-token');
+    expect(localStorage.getItem('user')).not.toBeNull();
   });
 });

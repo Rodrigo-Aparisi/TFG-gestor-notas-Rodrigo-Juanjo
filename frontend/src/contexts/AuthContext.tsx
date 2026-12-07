@@ -84,6 +84,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     setTokenState(null);
     tokenStore.clear();
     localStorage.removeItem('user');
+    // Si el refresh de arranque sigue pendiente (o no responde nunca), no hay nada que esperar:
+    // sin esto, PrivateRoute mostraría el cargador también tras un nuevo inicio de sesión.
+    setLoading(false);
   };
 
   // Bootstrap silent refresh: al arrancar, si hay sesión previa (user en
