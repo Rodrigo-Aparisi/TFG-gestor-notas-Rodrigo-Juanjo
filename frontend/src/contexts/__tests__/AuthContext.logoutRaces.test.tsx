@@ -13,17 +13,20 @@ import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { AuthProvider, useAuth } from '../AuthContext';
 import PrivateRoute from '../../components/PrivateRoute';
+import { useNotes } from '../../hooks/useNotes';
 import { tokenStore } from '../../services/tokenStore';
 import api from '../../services/api';
 import { authEvents, SESSION_EXPIRED_EVENT } from '../../utils/authEvents';
 
 type Transport = (config: InternalAxiosRequestConfig) => Promise<AxiosResponse>;
 
-// Jest 27 (react-scripts) no resuelve react-router-dom 7: mock virtual.
+// Jest 27 (react-scripts) no resuelve react-router-dom 7: mock virtual, con navigate estable.
+const mockNavigate = jest.fn();
 jest.mock(
   'react-router-dom',
   () => ({
     Navigate: () => require('react').createElement('p', null, 'Redirigido a /login'),
+    useNavigate: () => mockNavigate,
   }),
   { virtual: true }
 );
@@ -90,6 +93,12 @@ const Probe: React.FC = () => {
       </button>
     </div>
   );
+};
+
+// Notas y Papelera: useNotes carga las notas al montar; la papelera, con el botón.
+const NotesProbe: React.FC = () => {
+  const { loadTrashNotes } = useNotes();
+  return <button onClick={() => loadTrashNotes()}>Papelera</button>;
 };
 
 const renderWithSession = (children?: React.ReactNode) => {
@@ -238,4 +247,61 @@ describe('logout while a token refresh is in flight', () => {
     expect(tokenStore.get()).toBe('login-token');
     expect(localStorage.getItem('user')).not.toBeNull();
   });
+
+  // Revisión de Codex (ronda 4): el interceptor rechazaba con el 401 original y los cargadores
+  // de useNotes lo tomaban por sesión caducada: borraban la sesión NUEVA y llevaban a /login.
+  it.each([
+    ['Notes', 'notes'],
+    ['Trash', 'notes/trash'],
+  ])(
+    'the %s loader keeps a new login when an interceptor refresh of the old session finishes',
+    async (_loader, failingUrl) => {
+      mockTransport = async config => {
+        sent.push(config);
+        if (config.url === '/auth/refresh') {
+          // El de arranque responde ya; el del interceptor queda pendiente.
+          if (requestsTo('/auth/refresh').length === 1) {
+            return respond(config, { token: 'old-token' });
+          }
+          const reply = deferredReply(config);
+          refreshReplies.push(reply);
+          return reply.promise;
+        }
+        if (config.url === failingUrl) throw unauthorized(config);
+        if (config.url === 'notes') return respond(config, { notes: [] });
+        return respond(config, { success: true });
+      };
+      const user = userEvent.setup();
+      const { rerender } = renderWithSession();
+      await waitFor(() => expect(screen.getByTestId('token')).toHaveTextContent('old-token'));
+
+      // La sesión vieja carga notas o papelera: 401 y refresh del interceptor en curso.
+      rerender(
+        <AuthProvider>
+          <Probe />
+          <NotesProbe />
+        </AuthProvider>
+      );
+      if (failingUrl === 'notes/trash') {
+        await user.click(screen.getByRole('button', { name: 'Papelera' }));
+      }
+      await waitFor(() => expect(refreshReplies).toHaveLength(1));
+
+      await user.click(screen.getByRole('button', { name: 'Salir' }));
+      await waitFor(() => expect(screen.getByTestId('authenticated')).toHaveTextContent('no'));
+      await user.click(screen.getByRole('button', { name: 'Entrar' }));
+      expect(tokenStore.get()).toBe('login-token');
+
+      // El refresh viejo termina bien, ya con la sesión nueva.
+      await act(async () => {
+        refreshReplies[0].resolve({ token: 'stale-token' });
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+
+      expect(tokenStore.get()).toBe('login-token');
+      expect(localStorage.getItem('user')).not.toBeNull();
+      expect(screen.getByTestId('authenticated')).toHaveTextContent('yes');
+      expect(mockNavigate).not.toHaveBeenCalled();
+    }
+  );
 });

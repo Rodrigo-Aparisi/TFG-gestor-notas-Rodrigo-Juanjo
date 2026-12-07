@@ -88,11 +88,14 @@ api.interceptors.response.use(
       } catch (refreshError) {
         isRefreshing = false;
         refreshSubscribers = [];
-        // Si un logout cerró la sesión durante el refresh, ya está limpia: no avisar de nada
-        if (!isSessionClosedError(refreshError)) {
-          authService.logout();
-          emitSessionExpired();
+        // Si un logout cerró la sesión durante el refresh, ya está limpia: no avisar de nada y
+        // rechazar con SessionClosedError, no con el 401 (quien trata un 401 como sesión
+        // caducada, como useNotes, borraría la sesión iniciada después).
+        if (isSessionClosedError(refreshError)) {
+          return Promise.reject(refreshError);
         }
+        authService.logout();
+        emitSessionExpired();
         return Promise.reject(error);
       }
     }
