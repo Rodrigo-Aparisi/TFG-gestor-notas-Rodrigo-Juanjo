@@ -124,7 +124,7 @@ export class Reminder {
         description = COALESCE($2, description),
         date_time = COALESCE($3::timestamp, date_time),
         status_id = COALESCE($4, status_id),
-        has_time = $5,
+        has_time = COALESCE($5, has_time),
         send_email = COALESCE($6, send_email),
         updated_at = CURRENT_TIMESTAMP
       WHERE id = $7 AND user_id = $8

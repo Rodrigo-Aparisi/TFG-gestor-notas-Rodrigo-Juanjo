@@ -18,17 +18,19 @@ const descriptionSchema = z
   .optional();
 
 // Schema de fecha/hora
-const dateTimeSchema = z
+const dateTimeFormatSchema = z
   .string()
   .datetime({ message: 'Formato de fecha inválido (debe ser ISO 8601)' })
-  .or(z.date())
-  .refine(
-    val => {
-      const date = typeof val === 'string' ? new Date(val) : val;
-      return date > new Date(); // Debe ser fecha futura
-    },
-    { message: 'La fecha del recordatorio debe ser en el futuro' }
-  );
+  .or(z.date());
+
+// Al crear, la fecha además debe ser futura
+const dateTimeSchema = dateTimeFormatSchema.refine(
+  val => {
+    const date = typeof val === 'string' ? new Date(val) : val;
+    return date > new Date(); // Debe ser fecha futura
+  },
+  { message: 'La fecha del recordatorio debe ser en el futuro' }
+);
 
 /**
  * CREAR RECORDATORIO
@@ -51,7 +53,8 @@ export const updateReminderSchema = z
   .object({
     title: titleSchema.optional(),
     description: descriptionSchema,
-    dateTime: dateTimeSchema.optional(),
+    // Sin exigir fecha futura: completar o editar un recordatorio ya pasado reenvía su fecha
+    dateTime: dateTimeFormatSchema.optional(),
     hasTime: z.boolean().optional(),
     sendEmail: z.boolean().optional(),
     statusId: z.number().int().min(1).max(3).optional(), // 1=pendiente, 2=completado, 3=cancelado

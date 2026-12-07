@@ -68,3 +68,35 @@ describe('POST /api/reminders', () => {
     expect(MockReminder.create).not.toHaveBeenCalled();
   });
 });
+
+describe('PUT /api/reminders/:id', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  // Cuerpo de calendarService.updateReminder: camelCase y, al completar uno ya pasado,
+  // una fecha anterior a hoy (C-23, F-02).
+  it('updates a past reminder with the camelCase body sent by the frontend', async () => {
+    MockReminder.findOneAndUpdate.mockResolvedValue({ id: 'r-1' } as never);
+
+    const res = await request(app).put('/api/reminders/r-1').send({
+      title: 'Dentista',
+      description: 'Revisión',
+      dateTime: '2020-01-01T10:00:00.000Z',
+      statusId: 2,
+      hasTime: true,
+      sendEmail: false,
+    });
+
+    expect(res.status).toBe(200);
+    expect(MockReminder.findOneAndUpdate).toHaveBeenCalledWith(
+      { id: 'r-1', userId: 'u-1' },
+      expect.objectContaining({
+        dateTime: new Date('2020-01-01T10:00:00.000Z'),
+        statusId: 2,
+        hasTime: true,
+        sendEmail: false,
+      })
+    );
+  });
+});

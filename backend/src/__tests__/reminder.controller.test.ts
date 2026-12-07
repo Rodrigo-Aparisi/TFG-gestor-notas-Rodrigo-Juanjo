@@ -213,6 +213,52 @@ describe('reminderController.updateReminderStatus', () => {
 });
 
 // ---------------------------------------------------------------------------
+// updateReminder
+// ---------------------------------------------------------------------------
+
+describe('reminderController.updateReminder', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  // Contrato camelCase del esquema y del frontend (C-23: el controlador leía snake_case).
+  it('passes the camelCase body fields to the model', async () => {
+    const fakeReminder = { id: 'r-1', title: 'Nuevo título', statusId: 2 };
+    MockReminder.findOneAndUpdate.mockResolvedValue(fakeReminder as any);
+
+    const req = authReq(
+      {
+        title: 'Nuevo título',
+        description: 'Nueva descripción',
+        dateTime: '2020-01-01T10:00:00.000Z',
+        statusId: 2,
+        hasTime: false,
+        sendEmail: true,
+      },
+      { id: 'r-1' }
+    );
+    const res = mockRes();
+    const next = mockNext();
+
+    await reminderController.updateReminder(req as Request, res as Response, next as NextFunction);
+
+    expect(next).not.toHaveBeenCalled();
+    expect(MockReminder.findOneAndUpdate).toHaveBeenCalledWith(
+      { id: 'r-1', userId: 'u-1' },
+      expect.objectContaining({
+        title: 'Nuevo título',
+        description: 'Nueva descripción',
+        dateTime: new Date('2020-01-01T10:00:00.000Z'),
+        statusId: 2,
+        hasTime: false,
+        sendEmail: true,
+      })
+    );
+    expect(res.json).toHaveBeenCalledWith({ reminder: fakeReminder });
+  });
+});
+
+// ---------------------------------------------------------------------------
 // deleteReminder
 // ---------------------------------------------------------------------------
 
