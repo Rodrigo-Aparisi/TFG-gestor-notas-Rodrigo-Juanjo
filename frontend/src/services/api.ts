@@ -132,7 +132,7 @@ export const noteService = {
 
   emptyTrash: async () => {
     try {
-      const response = await api.delete('/trash/empty');
+      const response = await api.delete('notes/trash/empty');
       return response.data;
     } catch (error) {
       console.error('Error emptying trash:', error);

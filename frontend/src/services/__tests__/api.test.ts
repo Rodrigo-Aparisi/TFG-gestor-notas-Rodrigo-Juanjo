@@ -6,7 +6,7 @@
  */
 
 import { AxiosAdapter } from 'axios';
-import api, { calendarService } from '../api';
+import api, { calendarService, noteService } from '../api';
 
 interface SentRequest {
   method?: string;
@@ -99,6 +99,17 @@ describe('calendarService.updateReminderStatus', () => {
 
     expect(sent).toEqual([
       { method: 'patch', url: 'http://api.test/api/reminders/r-1/status', body: { statusId: 2 } },
+    ]);
+  });
+});
+
+describe('noteService.emptyTrash', () => {
+  // L-04: llamaba a /trash/empty, que no existe (404); la ruta cuelga de /api/notes.
+  it('calls DELETE /notes/trash/empty', async () => {
+    await noteService.emptyTrash();
+
+    expect(sent).toEqual([
+      { method: 'delete', url: 'http://api.test/api/notes/trash/empty', body: undefined },
     ]);
   });
 });
