@@ -6,6 +6,8 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
+import path from 'path';
+import { safeDeleteFile } from '../utils/pathHelpers';
 import { accountController } from '../controllers/accountController';
 import { NotFoundError, UnauthorizedError, BadRequestError } from '../errors/AppError';
 
@@ -17,7 +19,7 @@ jest.mock('bcrypt', () => ({
 
 // Mock the database
 jest.mock('../database', () => ({
-  pool: { query: jest.fn() },
+  pool: { query: jest.fn(), connect: jest.fn() },
 }));
 
 jest.mock('../utils/pathHelpers', () => ({
@@ -188,36 +190,50 @@ describe('accountController.updateUserSettings', () => {
 // ─── deleteAccount ────────────────────────────────────────────────────────────
 
 describe('accountController.deleteAccount', () => {
+  beforeEach(() => {
+    (mockPool.connect as jest.Mock).mockResolvedValue({
+      query: jest.fn((sql: string, values?: unknown[]) => {
+        if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(sql)) return Promise.resolve({ rows: [] });
+        if (sql.includes('AS blocked')) return Promise.resolve({ rows: [{ blocked: false }] });
+        return (mockPool.query as jest.Mock)(sql, values);
+      }),
+      release: jest.fn(),
+    });
+  });
+
+  it('borra el perfil en la misma raíz que Multer y el estático', async () => {
+    const bcrypt = require('bcrypt');
+    (bcrypt.compare as jest.Mock).mockReset().mockResolvedValue(true);
+    (mockPool.query as jest.Mock)
+      .mockReset()
+      .mockResolvedValueOnce({
+        rows: [
+          { id: 'u-1', password: 'hash', profile_image: '/uploads/profile-images/perfil.png' },
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [], rowCount: 1 });
+    const next = mockNext();
+    await accountController.deleteAccount(
+      authReq({ password: 'CorrectPass1' }) as Request,
+      mockRes() as Response,
+      next
+    );
+    expect(next).not.toHaveBeenCalled();
+    expect(safeDeleteFile).toHaveBeenCalledWith(
+      '/uploads/profile-images/perfil.png',
+      path.join(__dirname, '..', 'uploads')
+    );
+  });
+
   it('calls next with an error when password is missing from the body', async () => {
     const req = authReq({});
     const res = mockRes();
     const next = mockNext();
-
-    // Mock bcrypt.compare to throw when password is missing
-    const bcrypt = require('bcrypt');
-    (bcrypt.compare as jest.Mock).mockRejectedValueOnce(
-      new Error('data and hash arguments required')
-    );
-
-    (mockPool.query as jest.Mock).mockResolvedValueOnce({
-      rows: [
-        {
-          id: 'u-1',
-          username: 'testuser',
-          email: 'u@test.com',
-          password: '$2b$10$mockhash',
-          profile_image: null,
-        },
-      ],
-      rowCount: 1,
-    });
-
     await accountController.deleteAccount(req as Request, res as Response, next);
-
-    // next must have been called with an error (TypeError from bcrypt)
     expect(next).toHaveBeenCalled();
     const calledError = (next as jest.Mock).mock.calls[0][0];
     expect(calledError).toBeInstanceOf(Error);
+    expect(calledError.statusCode).toBe(400);
     expect(res.json).not.toHaveBeenCalled();
   });
 
