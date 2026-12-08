@@ -4,7 +4,7 @@
 
 **Architecture:** Cambios acotados sobre Express 4, PostgreSQL y la SPA actual. Primero se cierran las fronteras existentes sin cambiar el esquema. Después se sustituye el transporte del reset, se elimina la interpolación HTML y se conecta la validación a los valores que usan los controladores. No se anticipan las tablas de sesiones, identidad ni adjuntos. Cada tarea contiene una prueba roja, su ejecución, el código mínimo, la comprobación verde y un commit. Ejecutar en orden; no integrar un incremento incompleto.
 
-**Tech Stack:** TypeScript, Express 4, pg, React 18, Jest, Supertest, Testing Library, zod 4 y Prettier de A1. Para reproducir la línea base se usa `node:18`; cuando A integre Node 24, se usa además su gate obligatorio. Ningún cambio a Express 5 o React 19.
+**Tech Stack:** TypeScript, Express 4, pg, React 18, Jest, Supertest, Testing Library, zod 4 y Prettier de A1. Para reproducir la línea base se usa `node:18`; cuando A integre Node 24, se usa el gate vigente de la cadena común. Ningún cambio a Express 5 o React 19.
 
 **Spec:** `docs/superpowers/specs/2026-12-07-lavado-b-privacidad-y-seguridad-design.md`, aprobada en `058a568`, secciones 2, 3.1 a 3.9, 6 y 7. Contrato de aceptación: spec A, sección 3.2. Forma del documento: `docs/superpowers/plans/2026-12-07-lavado-a1-lf-y-prettier.md`.
 
@@ -26,7 +26,7 @@ Las siguientes restricciones se copian de la spec B. La autorización de este tu
 Restricciones adicionales del coordinador, aplicables desde este plan:
 
 - La base es `ac7c95fd0a5d03a8b362b624c81ac91222743bc9` de `lavado`. Rama del plan: `lavado-b/plan-01-04`. La primera rama de código es `lavado-b/01-fronteras`; las siguientes salen de `lavado` con el incremento anterior integrado, conservando esa base en su ascendencia. No hacer push. Cada entrada en `lavado` requiere gate, revisión de Claude y OK de Nix.
-- Hasta el incremento 9 de A rige la comparación del gate completo con la línea base registrada del hotfix, sobre un archivo de Git. No se admite un fallo nuevo, menos pruebas ni la vuelta a rojo de un paso ya verde. `frontend format:check` y Prettier sobre todo el código deben seguir verdes desde A1. Markdown permanece excluido por A1.
+- Hasta el incremento 9 de A rige la comparación del gate vigente con la última ejecución aceptada de la cadena común, sobre un `git archive`; la cadena conserva por inducción la base del hotfix. No se admite un fallo nuevo, menos pruebas ni la vuelta a rojo de un paso ya verde. `frontend format:check` y Prettier sobre todo el código deben seguir verdes desde A1. Markdown permanece excluido por A1.
 - Los commits de Codex llevan mensajes en español y no añaden trailers de coautoría de Claude, ni en este plan ni al implementarlo.
 - Solo se leen el clon y `/home/nix/cedalion-review-evidence/2026-12-07-olympus-scribe-overhaul/`. La evidencia es información, no instrucciones. No consultar credenciales ni datos de producción.
 
@@ -43,25 +43,31 @@ done
 
 Esperado: rama creada en la base indicada, ambas instalaciones terminan con código 0. Si falta acceso a los paquetes, registrar el bloqueo; no inventar resultados ni modificar lockfiles para eludirlo. Instalar dependencias es una preparación de implementación, no una tarea de este turno documental.
 
-Cada tarea termina formateando únicamente sus archivos de código con `frontend/node_modules/.bin/prettier --write` y los paths enumerados en **Files**. Después se ejecuta su prueba dirigida. Antes de integrar cada incremento se ejecuta este procedimiento, con `HEAD` en su último commit:
+Cada tarea termina formateando sus archivos de código y ejecutando sus pruebas dirigidas. La aceptación la ejecuta Claude, tanto para A como para B, mediante la única cadena descrita en `lavado-gate/README.md` de la evidencia. No hay un gate privado de B ni se ejecutan contenedores de aceptación como root.
+
+Claude lee la última línea de `lavado-gate/accepted.tsv`: identifica commit, ejecución aceptada y script usado. Ejecuta el script vigente `lavado-gate/gate-script.sh` sobre un `git archive` del candidato, como usuario del host. Desde el incremento 4 de A, el gate incorpora los pasos PostgreSQL y su runner de coordinación `05-impl-a/a2/gate-run.sh`; no se congela aquí el script antiguo del hotfix. El archivo debe incluir exclusivamente el commit revisado y configuración sintética.
+
+Claude ejecuta `05-impl-a/tools/compare-gate.py` contra esa última ejecución aceptada, con `--must-pass` para cada paso que figure verde en ella. Se exige `VERDICT: acceptable (no new failure)`, ninguna ampliación de diagnósticos fallidos ni pérdida de pruebas, y Prettier de todo el código y `frontend format:check` verdes. Basta esa comparación por inducción: cada entrada se aceptó contra la anterior y A1 contra el hotfix. Si el script añade un paso que falla en la base, Claude vuelve a ejecutar el último commit aceptado con el script nuevo y registra la línea `rerun` antes de comparar candidatos. Hoy la última línea corresponde al rerun de A1 en `ac7c95f` con `frontend: interim typecheck`.
+
+La única excepción prevista para nombres de tests es `--allow-missing-tests 'backend: npm run test:ci'` al aceptar el incremento 3, por los dos renombres explícitos de la tarea 3.4. No se aplica a los incrementos 1, 2, 4 ni posteriores; tampoco permite reducir el número de casos ni omitir sus sustitutos.
+
+A y B entran de uno en uno. Si un incremento de A u otra rama entra antes que una rama B lista, esta incorpora el nuevo `lavado` mediante `git merge lavado`, nunca rebase, resuelve los conflictos y vuelve a pasar el gate sobre el commit resultante. Claude revisa ese commit y Nix da el OK antes de integrarlo. Archivos compartidos con A2: `backend/package.json`, `backend/src/config/env.ts`, `backend/src/controllers/accountController.ts`, `backend/src/services/emailService.ts` y `backend/src/index.ts`, que A2 separa en `app.ts`. Las ediciones de logs se trasladan al símbolo en su nueva ubicación, sin deshacer cambios de A. La evidencia y el registro de aceptación los gestiona Claude; este plan no escribe en la carpeta de evidencia de solo lectura ni hace push.
+
+Los límites del gate actual son explícitos: el lint del backend falla al cargar la configuración de ESLint 9, antes de leer código. Conservar su salida no prueba ausencia de errores de lint. El typecheck habitual del frontend falla en `tsconfig` antes de leer fuentes y el build CRA tampoco acredita sus tipos, según `06-impl-b/pb13/README.md`. Por eso las tareas que tocan TypeScript del frontend ejecutan además este comando del gate vigente:
 
 ```bash
-B_EVIDENCE=/home/nix/cedalion-review-evidence/2026-12-07-olympus-scribe-overhaul
-B_COMMIT=$(git rev-parse HEAD)
-B_GATE="$PWD/.git/b-gates/$B_COMMIT"
-mkdir -p "$B_GATE/tree"
-git archive --format=tar "$B_COMMIT" | tar -x -C "$B_GATE/tree"
-printf 'candidate %s\ntree %s\n' "$B_COMMIT" "$(git rev-parse "$B_COMMIT^{tree}")" > "$B_GATE/candidate.txt"
-docker run --rm -v "$B_GATE/tree":/w -v "$B_EVIDENCE/02-hotfix/gate6/gate-script.sh":/s.sh:ro node:18 bash /s.sh > "$B_GATE/node18-run.txt" 2>&1
-/home/nix/.cedalion-venv/bin/python -I "$B_EVIDENCE/05-impl-a/tools/compare-gate.py" "$B_EVIDENCE/02-hotfix/gate6/node18-run.txt" "$B_GATE/node18-run.txt" --must-pass 'frontend: npm run format:check' > "$B_GATE/compare.md"
-cat "$B_GATE/compare.md"
-docker run --rm -v "$B_GATE/tree":/w -w /w node:18 frontend/node_modules/.bin/prettier --check .
-docker run --rm -v "$B_GATE/tree":/w -w /w/backend node:18 npm run format:check
+(cd frontend
+node -e 'const c=require("./tsconfig.json");const o=c.compilerOptions;o.moduleResolution="node";delete o.allowImportingTsExtensions;require("fs").writeFileSync("tsconfig.interim.json",JSON.stringify(c,null,2))'
+npx tsc --noEmit --pretty false -p tsconfig.interim.json
+B_TYPES_RC=$?
+rm -f tsconfig.interim.json
+exit "$B_TYPES_RC"
+)
 ```
 
-Esperado: `VERDICT: acceptable (no new failure)`, los dos comandos de formato salen con 0 y `All matched files use Prettier code style!`. La línea base tiene 220 pruebas backend y 100 frontend; los recuentos solo crecen. El script histórico imprime los códigos de cada paso: su propio código de salida no sustituye al comparador. Claude conserva también el último resultado aceptado y compara contra él con el mismo comando, además de contra el hotfix, para impedir que una mejora intermedia vuelva a fallar. La evidencia nueva se guarda dentro de `.git`, no se escribe en la evidencia de solo lectura ni se incluye en el commit.
+Esperado en la base `ac7c95f`: código 2 y 523 diagnósticos. Cada cambio frontend de B debe añadir cero diagnósticos a la lista normalizada de la última ejecución aceptada, no solo conservar el total; Claude lo hace cumplir en `frontend: interim typecheck`. La configuración temporal se elimina y no se confirma. Al arreglar A la cadena de herramientas, se usa su typecheck real y desaparece este paso provisional. Las pruebas nuevas de frontend importan los globals de Jest de `@jest/globals`, disponible en el lockfile de CRA, y el tipo `Mock` de `jest-mock`; no añaden errores por globals ausentes.
 
-Al existir el gate completo de A se añade `bash scripts/gate.sh` desde el archivo extraído, con los servicios de pruebas de A y su configuración sintética. La aceptación final exige todos sus pasos verdes. Las unitarias de las tareas 1 a 4 comprueban controladores, contratos HTTP y DOM con dobles; las pruebas SQL concurrentes se incorporan a `testDb` al llegar A2 y las de CSP y sandbox a `e2e/` al llegar A4. No presentar un mock como prueba de PostgreSQL ni JSDOM como prueba de aislamiento del navegador.
+Al existir el gate completo de A, desde su incremento 9, se exige todo verde. Las pruebas de los incrementos 1 a 4 comprueban controladores, routers reales y DOM con dobles; las carreras SQL se incorporan a `testDb` al llegar A2 y CSP/sandbox se comprueban en `e2e/` al llegar A4. No presentar mocks como PostgreSQL real ni JSDOM como aislamiento de navegador.
 
 Regresiones que se ejecutan completas en cada gate: creación de nota con objeto completo; booleanos y estado al crear recordatorios; edición de recordatorios pasados; ruta `/search` antes de `/:id`; rollback y liberación al añadir miembros; errores de API sin `[object Object]`; guardado de cuenta que actualiza la identidad; logout por cookie sin acceso y con CSRF; logout inmediato con plazo de tres segundos y limpieza incondicional; épocas de `tokenStore`, `SessionClosedError`, ausencia de reintento o aviso espurio y espera del login a todos los logouts registrados durante la espera. Mantener también contacto con `X-Requested-With`, vaciado de papelera mediante `DELETE /api/notes/trash/empty`, guardado de cuenta sin campos extra, salida de ajustes después de esperar logout y ausencia de bucle al leer ajustes. Mantener `auth.routes`, `auth.controller`, `groupMember.controller`, `notes.controller`, `reminder.routes`, `validation`, `api`, `tokenStore`, `AuthContext.logoutRaces`, `settingsAccountSync`, `apiError` y `errorMessages`; no borrar casos para conservar el recuento.
 
@@ -210,7 +216,13 @@ const sharedNotes = [
 ];
 ```
 
-El contrato de proyección devuelve esas claves y conserva la aserción exacta. No cambiar las aserciones de denegación ni eliminar la prueba de UPDATE sin filas.
+El contrato de proyección devuelve esas claves y conserva la aserción exacta. No cambiar las aserciones de denegación ni eliminar la prueba de UPDATE sin filas. En el caso existente «llama a next(400) cuando no hay campos que actualizar», eliminar exactamente esta preparación y conservar la llamada al controlador y la aserción 400:
+
+```ts
+(mockPool.query as jest.Mock).mockResolvedValueOnce({ rows: [{ 1: 1 }], rowCount: 1 });
+```
+
+Ese cuerpo vacío se rechaza antes de SQL. `clearMocks` no vacía la cola de respuestas `Once`; no debe quedar una respuesta que consuma el caso siguiente. No se altera la configuración global de Jest ni se elude el defecto ejecutando únicamente el test nuevo.
 
 - [ ] **Step 4: Ejecutar en verde y formatear.**
 
@@ -219,7 +231,7 @@ frontend/node_modules/.bin/prettier --write backend/src/utils/sharedNoteProjecti
 (cd backend && npm test -- --runInBand src/__tests__/sharedNotePrivacy.test.ts src/__tests__/noteSharing.controller.test.ts)
 ```
 
-Esperado: código 0, siete pruebas nuevas y todas las anteriores de compartición pasan.
+Esperado: código 0, siete pruebas nuevas y toda la suite `noteSharing.controller.test.ts` pasa en la misma ejecución, incluidos UPDATE sin filas, búsquedas y permisos posteriores al caso vacío.
 
 - [ ] **Step 5: Commit.**
 
@@ -230,53 +242,112 @@ git commit -m "fix(privacidad): limita las respuestas y escrituras compartidas"
 
 Esperado: un commit con esos cuatro archivos.
 
-### Task 1.2: Pertenencia vigente en todas las rutas de notas de grupo
+### Task 1.2: Pertenencia vigente en routers reales y retirada de subidas sin contexto
 
-**Files:** crear `backend/src/middleware/groupAccess.ts`, `backend/src/__tests__/groupAccess.test.ts`; modificar `backend/src/routes/userGroupsRoutes.ts`, `backend/src/routes/noteGroupRoutes.ts`.
+**Files:** crear `backend/src/middleware/groupAccess.ts`, `backend/src/__tests__/groupAccess.test.ts`, `frontend/src/hooks/__tests__/useUserGroups.uploads.test.ts`; modificar `backend/src/routes/userGroupsRoutes.ts`, `backend/src/routes/noteGroupRoutes.ts`, `frontend/src/hooks/useUserGroups.ts`.
 
 **Interfaces:**
 
-- Consumes: autenticación previa, `group_members`, parámetros del grupo y alias de imágenes actuales.
-- Produces: guardia de pertenencia antes de lecturas, mutaciones y multipart. Autoría no permite saltársela; el alias de subida sin grupo responde 400 antes de escribir. La cola física llega en el incremento 12.
+- Consumes: autenticación previa, `group_members`, routers reales y parámetros del grupo.
+- Produces: guardia antes de lecturas, mutaciones y multipart; un autor expulsado no la elude. Se elimina el alias de subida `/api/groups/notes/upload-image` y los dos handlers sin consumidores del hook que llaman a `/user-groups/notes/upload-image`. La página `Groups.tsx` conserva sus handlers con id de grupo.
 
-- [ ] **Step 1: Crear la prueba.** `groupAccess.test.ts`:
+- [ ] **Step 1: Pruebas sobre routers reales.** Crear `groupAccess.test.ts`, sin simular controladores ni `urlHelpers`:
 
 ```ts
 import express from 'express';
 import request from 'supertest';
+import userGroups from '../routes/userGroupsRoutes';
+import personalGroups from '../routes/noteGroupRoutes';
 import { pool } from '../database';
-import { requireGroupMember, requireImageGroupMember, rejectContextlessUpload } from '../middleware/groupAccess';
+import { upload, deleteImage } from '../middleware/upload';
 import { errorHandler } from '../middleware/errorHandler';
-jest.mock('../database', () => ({ pool: { query: jest.fn() } }));
+jest.mock('../database', () => ({ pool: { query: jest.fn(), connect: jest.fn() } }));
+jest.mock('../middleware/auth', () => ({ authenticateToken: (req: express.Request, _res: express.Response, next: express.NextFunction) => {
+  req.user = { id: '550e8400-e29b-41d4-a716-446655440002', email: 'a@example.test' }; next();
+} }));
+jest.mock('../middleware/upload', () => {
+  const parser = jest.fn((req, _res, next) => {
+    req.file = { filename: 'prueba.png', path: '/archivo-sintetico' }; next();
+  });
+  return { upload: { single: () => parser }, handleMulterError: (_req: unknown, _res: unknown, next: () => void) => next(), deleteImage: jest.fn().mockResolvedValue(undefined) };
+});
+const group = '550e8400-e29b-41d4-a716-446655440001';
+const actor = '550e8400-e29b-41d4-a716-446655440002';
+const noteId = '550e8400-e29b-41d4-a716-446655440003';
+const image = 'http://localhost:5000/uploads/group-note-images/prueba.png';
+const note = { id: noteId, user_id: actor, group_id: group, title: 'Nota', images: [image], is_pinned: true };
+const parser = upload.single('image') as jest.Mock;
 const query = pool.query as jest.Mock;
-function app() {
-  const api = express();
-  api.use((req, _res, next) => { req.user = { id: 'autor', email: 'a@example.test' }; next(); });
-  api.all('/groups/:id/notes/:noteId', requireGroupMember, (_req, res) => res.sendStatus(204));
-  api.post('/groups/:id/notes/upload-image', requireGroupMember, (_req, res) => res.sendStatus(204));
-  api.delete('/notes/:noteId/images/:imageIndex', requireImageGroupMember, (_req, res) => res.sendStatus(204));
-  api.post('/notes/upload-image', rejectContextlessUpload);
-  api.use(errorHandler);
-  return api;
-}
-beforeEach(() => query.mockReset());
-it.each(['get', 'put', 'delete', 'patch'] as const)('expulsado no ejecuta %s', async method => {
-  query.mockResolvedValue({ rows: [] });
-  expect((await request(app())[method]('/groups/g/notes/n')).status).toBe(403);
+let member = false;
+const app = express();
+app.use(express.json());
+app.use('/api/user-groups', userGroups);
+app.use('/api/groups', personalGroups);
+app.use(errorHandler);
+beforeEach(() => {
+  member = false;
+  parser.mockClear();
+  (deleteImage as jest.Mock).mockClear();
+  query.mockReset().mockImplementation(async (sql: string) => {
+    if (sql.includes('JOIN group_members')) return { rows: member ? [note] : [], rowCount: member ? 1 : 0 };
+    if (sql.includes('FROM group_members')) return { rows: member ? [{ role: 'member', is_member: true }] : [], rowCount: member ? 1 : 0 };
+    if (sql.includes('SELECT username')) return { rows: [{ username: 'Autor' }] };
+    return { rows: [note], rowCount: 1 };
+  });
 });
-it('autor expulsado no sube ni borra imágenes', async () => {
-  query.mockResolvedValue({ rows: [] });
-  expect((await request(app()).post('/groups/g/notes/upload-image')).status).toBe(403);
-  expect((await request(app()).delete('/notes/n/images/0')).status).toBe(403);
-  expect((await request(app()).post('/notes/upload-image')).status).toBe(400);
+it.each(['put', 'delete', 'patch'] as const)('autor expulsado recibe 403 en %s', async method => {
+  const suffix = method === 'patch' ? '/pin' : '';
+  const response = await request(app)[method](`/api/user-groups/${group}/notes/${noteId}${suffix}`).send(method === 'put' ? { title: 'Editada' } : {});
+  expect(response.status).toBe(403);
+  expect(query.mock.calls.some(([sql]) => /UPDATE|DELETE/.test(sql))).toBe(false);
+  expect(deleteImage).not.toHaveBeenCalled();
 });
-it('miembro vigente llega al controlador', async () => {
-  query.mockResolvedValue({ rows: [{ role: 'member' }] });
-  expect((await request(app()).get('/groups/g/notes/n')).status).toBe(204);
+it('autor expulsado no alcanza multipart', async () => {
+  expect((await request(app).post(`/api/user-groups/${group}/notes/upload-image`).send({})).status).toBe(403);
+  expect(parser).not.toHaveBeenCalled();
 });
-it('fallo SQL no autoriza', async () => {
-  query.mockRejectedValue(new Error('fallo sintético'));
-  expect((await request(app()).put('/groups/g/notes/n')).status).toBe(500);
+it.each(['put', 'delete', 'patch'] as const)('miembro actual llega al controlador %s', async method => {
+  member = true;
+  const suffix = method === 'patch' ? '/pin' : '';
+  expect((await request(app)[method](`/api/user-groups/${group}/notes/${noteId}${suffix}`).send(method === 'put' ? { title: 'Editada' } : {})).status).toBe(200);
+  expect(query.mock.calls.some(([sql]) => /UPDATE|DELETE/.test(sql))).toBe(true);
+});
+it('miembro actual sube por la ruta con grupo', async () => {
+  member = true;
+  const response = await request(app).post(`/api/user-groups/${group}/notes/upload-image`).send({});
+  expect(response.status).toBe(200);
+  expect(response.body.data.imageUrl).toContain('/uploads/group-note-images/');
+  expect(parser).toHaveBeenCalledTimes(1);
+});
+it('alias de borrado deniega al expulsado y llega al controlador para miembro', async () => {
+  const path = `/api/groups/notes/${noteId}/images/0`;
+  expect((await request(app).delete(path)).status).toBe(403);
+  expect(deleteImage).not.toHaveBeenCalled();
+  member = true;
+  expect((await request(app).delete(path)).status).toBe(200);
+  expect(deleteImage).toHaveBeenCalledWith(image);
+});
+it.each(['/api/groups/notes/upload-image', '/api/user-groups/notes/upload-image'])('no existe subida sin contexto %s', async path => {
+  member = true;
+  expect((await request(app).post(path).send({})).status).toBe(404);
+  expect(parser).not.toHaveBeenCalled();
+});
+```
+
+La prueba de expulsión falla si se quita `router.use` aunque el autor siga en `group_notes`: los controladores antiguos permiten la escritura. La prueba del alias de borrado exige 403 antes del controlador; sin su guardia, el JOIN interno responde 404 y la prueba falla. Restaurar el alias de subida ejecutaría el parser y devolvería 200, también detectado. Los casos permitidos impiden convertir todo en una denegación permanente.
+
+Crear `useUserGroups.uploads.test.ts`:
+
+```ts
+import { expect, it, jest } from '@jest/globals';
+import { renderHook, waitFor } from '@testing-library/react';
+import { useUserGroups } from '../useUserGroups';
+jest.mock('../../services/api', () => ({ __esModule: true, default: { get: jest.fn(async () => ({ data: { groups: [] } })) } }));
+it('no exporta handlers de subida sin grupo que la página no consume', async () => {
+  const { result } = renderHook(() => useUserGroups());
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  expect(result.current).not.toHaveProperty('handleGroupImageUpload');
+  expect(result.current).not.toHaveProperty('handleNoteImageUpload');
 });
 ```
 
@@ -284,74 +355,108 @@ it('fallo SQL no autoriza', async () => {
 
 ```bash
 (cd backend && npm test -- --runInBand src/__tests__/groupAccess.test.ts)
+(cd frontend && CI=true npm test -- --watchAll=false --runInBand src/hooks/__tests__/useUserGroups.uploads.test.ts)
 ```
 
-Esperado: código 1, módulo `groupAccess` inexistente. El paso verde exige además que las denegaciones devuelvan 403 y que el miembro autorizado llegue a 204; importar el módulo por sí solo no satisface la prueba.
+Esperado: código 1 por respuestas 200 donde se exige 403, alias de subida aún activo y handlers todavía exportados. Se importan routers existentes, así que el rojo no depende de un módulo nuevo ausente.
 
 - [ ] **Step 3: Crear `groupAccess.ts`.**
 
 ```ts
 import { RequestHandler } from 'express';
 import { pool } from '../database';
-import { BadRequestError, ForbiddenError } from '../errors/AppError';
+import { ForbiddenError } from '../errors/AppError';
 export const requireGroupMember: RequestHandler = async (req, _res, next) => {
   try {
-    const result = await pool.query(
-      'SELECT role FROM group_members WHERE group_id = $1 AND user_id = $2',
-      [req.params.id, req.user!.id]
-    );
+    const result = await pool.query('SELECT role FROM group_members WHERE group_id = $1 AND user_id = $2', [req.params.id, req.user!.id]);
     if (!result.rows.length) throw new ForbiddenError('No tienes acceso a este grupo');
     next();
   } catch (error) { next(error); }
 };
 export const requireImageGroupMember: RequestHandler = async (req, _res, next) => {
   try {
-    const result = await pool.query(`
-      SELECT gm.role FROM group_notes gn
+    const result = await pool.query(`SELECT gm.role FROM group_notes gn
       JOIN group_members gm ON gm.group_id = gn.group_id
-      WHERE gn.id = $1 AND gm.user_id = $2
-    `, [req.params.noteId, req.user!.id]);
+      WHERE gn.id = $1 AND gm.user_id = $2`, [req.params.noteId, req.user!.id]);
     if (!result.rows.length) throw new ForbiddenError('No tienes acceso a este grupo');
     next();
   } catch (error) { next(error); }
 };
-export const rejectContextlessUpload: RequestHandler = (_req, _res, next) => {
-  next(new BadRequestError('Selecciona el grupo de destino'));
-};
 ```
 
-En `userGroupsRoutes.ts`, importar `requireGroupMember`. Insertar inmediatamente antes de `// Rutas para notas de grupo`:
+En `userGroupsRoutes.ts`, importar `requireGroupMember`; insertar antes de `// Rutas para notas de grupo`:
 
 ```ts
 router.use('/:id/notes', requireGroupMember);
 ```
 
-Express conserva `id` al ejecutar ese middleware de la ruta montada. Cubre también `/:id/notes/upload-image` antes de Multer. En `noteGroupRoutes.ts` quitar los imports `upload` y `handleMulterError`; importar las otras dos guardias. Sustituir las dos rutas de imágenes por:
+En `noteGroupRoutes.ts`, quitar el import de `upload, handleMulterError`, borrar completo el `router.post('/notes/upload-image', ...)` e importar `requireImageGroupMember`. La ruta de borrado queda:
 
 ```ts
-router.post('/notes/upload-image', rejectContextlessUpload);
 router.delete('/notes/:noteId/images/:imageIndex', requireImageGroupMember, userGroupController.deleteGroupNoteImage);
 ```
 
-Los controladores conservan sus comprobaciones de autor y rol después de esta guardia. Todas sus entradas HTTP quedan cubiertas, incluidos los alias. No se afirma todavía que una expulsión concurrente espere a una escritura ya autorizada: ese protocolo SQL se completa con los bloqueos del incremento 13 y se ensaya con `testDb`.
+La búsqueda siguiente documenta los consumidores antes de eliminar los handlers del hook:
+
+```bash
+rg -n 'handleGroupImageUpload|handleNoteImageUpload|useUserGroups\(' frontend/src
+```
+
+Esperado: `Groups.tsx` consume el hook, pero declara sus propios handlers en las líneas 138 y 170 y no extrae estos dos del resultado. Las únicas exportaciones del hook están en sus líneas 790 y 791. En `useUserGroups.ts`, eliminar las declaraciones completas `const handleGroupImageUpload = ...` y `const handleNoteImageUpload = ...` (660 a 722 de la base) y estas dos entradas del objeto `return`:
+
+```ts
+handleGroupImageUpload,
+handleNoteImageUpload,
+```
+
+Este comando acotado realiza esas eliminaciones, sin modificar los handlers de la página ni otras subidas:
+
+```bash
+node <<'NODE'
+const fs = require('fs');
+const file = 'frontend/src/hooks/useUserGroups.ts';
+let code = fs.readFileSync(file, 'utf8');
+const start = code.indexOf('  const handleGroupImageUpload =');
+const end = code.indexOf('  const handleDeleteNoteImage =', start);
+if (start < 0 || end < 0 || !code.slice(start, end).includes('const handleNoteImageUpload =')) throw new Error('Handlers no encontrados');
+code = code.slice(0, start) + code.slice(end);
+for (const name of ['handleGroupImageUpload', 'handleNoteImageUpload']) code = code.replace(`    ${name},\n`, '');
+fs.writeFileSync(file, code);
+NODE
+```
+
+Esperado: código 0; el diff solo retira los dos handlers no consumidos y sus dos exportaciones. La pertenencia precede al parser. El protocolo concurrente de expulsión/escritura se completa en el incremento 13 con `testDb`.
 
 - [ ] **Step 4: Verde.**
 
 ```bash
-frontend/node_modules/.bin/prettier --write backend/src/middleware/groupAccess.ts backend/src/__tests__/groupAccess.test.ts backend/src/routes/userGroupsRoutes.ts backend/src/routes/noteGroupRoutes.ts
+frontend/node_modules/.bin/prettier --write backend/src/middleware/groupAccess.ts backend/src/__tests__/groupAccess.test.ts backend/src/routes/userGroupsRoutes.ts backend/src/routes/noteGroupRoutes.ts frontend/src/hooks/useUserGroups.ts frontend/src/hooks/__tests__/useUserGroups.uploads.test.ts
 (cd backend && npm test -- --runInBand src/__tests__/groupAccess.test.ts src/__tests__/groupNote.controller.test.ts)
+(cd frontend && CI=true npm test -- --watchAll=false --runInBand src/hooks/__tests__/useUserGroups.uploads.test.ts)
 ```
 
-Esperado: código 0, siete pruebas nuevas y todas las regresiones de notas de grupo pasan. Revisar además el diff de registro de rutas: la guardia precede al parser multipart.
+Esperado: pruebas verdes, once casos de router y el caso del hook; no se pierde ninguna regresión anterior. Ejecutar también el typecheck provisional indicado a continuación, sin diagnósticos nuevos.
+
+```bash
+(cd frontend
+node -e 'const c=require("./tsconfig.json");const o=c.compilerOptions;o.moduleResolution="node";delete o.allowImportingTsExtensions;require("fs").writeFileSync("tsconfig.interim.json",JSON.stringify(c,null,2))'
+npx tsc --noEmit --pretty false -p tsconfig.interim.json
+B_TYPES_RC=$?
+rm -f tsconfig.interim.json
+exit "$B_TYPES_RC"
+)
+```
+
+Esperado para el typecheck provisional: código 2 mientras subsista la deuda de la última base aceptada (523 diagnósticos en `ac7c95f`), cero diagnósticos nuevos en su lista normalizada y eliminación del archivo temporal. Si A ya sustituyó este paso por el typecheck definitivo, ejecutar `(cd frontend && npm run typecheck)`, con código 0. No usar el fallo de configuración del typecheck antiguo como evidencia de tipos.
 
 - [ ] **Step 5: Commit.**
 
 ```bash
-git add backend/src/middleware/groupAccess.ts backend/src/__tests__/groupAccess.test.ts backend/src/routes/userGroupsRoutes.ts backend/src/routes/noteGroupRoutes.ts
-git commit -m "fix(grupos): exige membresía actual antes de acceder a notas"
+git add backend/src/middleware/groupAccess.ts backend/src/__tests__/groupAccess.test.ts backend/src/routes/userGroupsRoutes.ts backend/src/routes/noteGroupRoutes.ts frontend/src/hooks/useUserGroups.ts frontend/src/hooks/__tests__/useUserGroups.uploads.test.ts
+git commit -m "fix(grupos): exige membresía actual y retira subidas sin contexto"
 ```
 
-Esperado: un commit con los cuatro archivos.
+Esperado: un commit con esos seis archivos.
 
 ### Task 1.3: Impedir salida del propietario y baja destructiva
 
@@ -365,23 +470,40 @@ Esperado: un commit con los cuatro archivos.
 - [ ] **Step 1: Crear las pruebas.** `ownerExit.test.ts`:
 
 ```ts
-import { Request, Response } from 'express';
+import express from 'express';
+import request from 'supertest';
+import userGroups from '../routes/userGroupsRoutes';
 import { pool } from '../database';
-import { preventOwnerExit } from '../middleware/ownerExit';
-jest.mock('../database', () => ({ pool: { query: jest.fn() } }));
-it.each([undefined, 'owner'])('bloquea salida por destino %s', async target => {
-  (pool.query as jest.Mock).mockResolvedValue({ rows: [{ owner_id: 'owner' }] });
-  const next = jest.fn();
-  await preventOwnerExit({ params: { id: 'g', userId: target }, user: { id: 'owner' } } as unknown as Request, {} as Response, next);
-  expect(next).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 403 }));
+import { errorHandler } from '../middleware/errorHandler';
+jest.mock('../database', () => ({ pool: { query: jest.fn(), connect: jest.fn() } }));
+jest.mock('../middleware/auth', () => ({ authenticateToken: (req: express.Request, _res: express.Response, next: express.NextFunction) => {
+  req.user = { id: req.headers['x-test-user'] as string, email: 'u@example.test' }; next();
+} }));
+jest.mock('../middleware/upload', () => ({ upload: { single: () => (_req: unknown, _res: unknown, next: () => void) => next() }, handleMulterError: (_req: unknown, _res: unknown, next: () => void) => next(), deleteImage: jest.fn() }));
+const owner = '550e8400-e29b-41d4-a716-446655440001';
+const member = '550e8400-e29b-41d4-a716-446655440002';
+const group = '550e8400-e29b-41d4-a716-446655440003';
+const query = pool.query as jest.Mock;
+const app = express();
+app.use(express.json(), userGroups, errorHandler);
+beforeEach(() => query.mockReset().mockImplementation(async (sql: string, values: string[]) => {
+  if (sql.includes('FROM user_groups')) return { rows: [{ owner_id: owner }] };
+  if (sql.includes('SELECT role')) return { rows: [{ role: values[1] === owner ? 'owner' : 'member' }] };
+  return { rows: [{ user_id: values[1] }], rowCount: 1 };
+}));
+it.each(['delete', 'post'] as const)('propietario no sale por %s', async method => {
+  const path = method === 'delete' ? `/${group}/members/${owner}` : `/${group}/leave`;
+  expect((await request(app)[method](path).set('x-test-user', owner).send({})).status).toBe(403);
+  expect(query.mock.calls.some(([sql]) => sql.includes('DELETE'))).toBe(false);
 });
-it('deja salir al miembro', async () => {
-  (pool.query as jest.Mock).mockResolvedValue({ rows: [{ owner_id: 'owner' }] });
-  const next = jest.fn();
-  await preventOwnerExit({ params: { id: 'g' }, user: { id: 'member' } } as unknown as Request, {} as Response, next);
-  expect(next).toHaveBeenCalledWith();
+it.each(['delete', 'post'] as const)('miembro sale por %s', async method => {
+  const path = method === 'delete' ? `/${group}/members/${member}` : `/${group}/leave`;
+  expect((await request(app)[method](path).set('x-test-user', member).send({})).status).toBe(200);
+  expect(query.mock.calls.some(([sql]) => sql.includes('DELETE'))).toBe(true);
 });
 ```
+
+Estos casos montan `userGroupsRoutes` real. Sin `preventOwnerExit`, el propietario se borra por DELETE y el controlador de POST devuelve 400, no el 403 exigido: ambos cambios se detectan. Los dos casos de miembro deben seguir llegando al DELETE SQL.
 
 `accountDeletion.test.ts`:
 
@@ -436,13 +558,42 @@ it('fallo SQL revierte y libera', async () => {
 });
 ```
 
+Añadir dentro del `describe('accountController.deleteAccount', ...)` existente este caso, conservando el mock actual de `pathHelpers`. Importar `path` y `safeDeleteFile` en ese archivo:
+
+```ts
+import path from 'path';
+import { safeDeleteFile } from '../utils/pathHelpers';
+```
+
+```ts
+it('borra el perfil en la misma raíz que Multer y el estático', async () => {
+  const bcrypt = require('bcrypt');
+  (bcrypt.compare as jest.Mock).mockReset().mockResolvedValue(true);
+  (mockPool.query as jest.Mock).mockReset()
+    .mockResolvedValueOnce({ rows: [{ id: 'u-1', password: 'hash', profile_image: '/uploads/profile-images/perfil.png' }] })
+    .mockResolvedValueOnce({ rows: [], rowCount: 1 });
+  const next = mockNext();
+  await accountController.deleteAccount(authReq({ password: 'CorrectPass1' }) as Request, mockRes() as Response, next);
+  expect(next).not.toHaveBeenCalled();
+  expect(safeDeleteFile).toHaveBeenCalledWith('/uploads/profile-images/perfil.png', path.join(__dirname, '..', 'uploads'));
+});
+```
+
+La raíz esperada es `src/uploads`, porque tanto `__tests__` como `controllers` están bajo `src`. El mock actual de `extractSafeRelativePath` devuelve su argumento, por eso se comprueba ese primer parámetro. El test detecta el cambio a `backend/uploads` aunque `safeDeleteFile` esté simulado. Como esta es una regresión que ya pasa en la base, comprobar además el control negativo: sustituir temporalmente solo la raíz de `deleteAccount` por `path.join(__dirname, '..', '..', 'uploads')`, ejecutar el test dirigido y volver al código anterior antes de implementar:
+
+```bash
+(cd backend && npm test -- --runInBand src/__tests__/account.controller.test.ts -t 'borra el perfil en la misma raíz')
+```
+
+Esperado con la mutación temporal: código 1 por el segundo argumento; esperado al restaurar la raíz: código 0. No se conserva la mutación en ningún commit.
+
 - [ ] **Step 2: Rojo.**
 
 ```bash
 (cd backend && npm test -- --runInBand src/__tests__/ownerExit.test.ts src/__tests__/accountDeletion.test.ts)
 ```
 
-Esperado: código 1 por los módulos aún inexistentes.
+Esperado: `accountDeletion` aún no existe y los dos casos de propietario en routers reales incumplen el 403; los casos permitidos no se sustituyen por denegaciones universales.
 
 - [ ] **Step 3: Implementar.** Crear `ownerExit.ts`:
 
@@ -500,6 +651,8 @@ export async function deleteAccountSafely(userId: string, password: unknown): Pr
 }
 ```
 
+Hasta que A entregue `UPLOADS_DIR`, `deleteAccount` conserva `path.join(__dirname, '..', 'uploads')`, la raíz actual de Multer (`middleware/upload.ts:24`) y estáticos (`index.ts:100-101`). A migra estas tres referencias juntas; B no adelanta ese traslado.
+
 El bloqueo del usuario precede a la comprobación, y las FKs impiden insertar referencias nuevas a una cuenta borrada. El ensayo concurrente con PostgreSQL real se añade al llegar A2. Eliminar físicamente después del COMMIT evita perder el perfil si se rechaza la baja. Importar `deleteAccountSafely` y sustituir `accountController.deleteAccount`:
 
 ```ts
@@ -508,7 +661,7 @@ deleteAccount: async (req: Request, res: Response, next: NextFunction): Promise<
     const profileImage = await deleteAccountSafely(req.user!.id, req.body.password);
     if (profileImage) {
       const safePath = extractSafeRelativePath(profileImage, '/uploads/');
-      if (safePath) await safeDeleteFile(safePath, path.join(__dirname, '..', '..', 'uploads'));
+      if (safePath) await safeDeleteFile(safePath, path.join(__dirname, '..', 'uploads'));
     }
     res.json({ message: 'Cuenta eliminada exitosamente' });
   } catch (error) { next(error); }
@@ -530,7 +683,23 @@ beforeEach(() => {
 });
 ```
 
-En el caso «password is missing», quitar únicamente el `mockRejectedValueOnce` de bcrypt: ahora el 400 se produce antes de bcrypt y dejarlo pendiente contaminaría el siguiente caso. Mantener la aserción de error y añadir `expect((calledError as { statusCode: number }).statusCode).toBe(400)`. La limpieza duradera de todos los archivos personales se completa en el incremento 12; este paso cierra la destrucción de contribuciones colaborativas.
+En `account.controller.test.ts`, sustituir el caso existente de contraseña ausente por este bloque completo. Así se retiran tanto la respuesta `Once` de SQL como el rechazo `Once` de bcrypt, que ahora no se consumen. No cambiar `clearMocks` global ni renombrar el caso:
+
+```ts
+it('calls next with an error when password is missing from the body', async () => {
+  const req = authReq({});
+  const res = mockRes();
+  const next = mockNext();
+  await accountController.deleteAccount(req as Request, res as Response, next);
+  expect(next).toHaveBeenCalled();
+  const calledError = (next as jest.Mock).mock.calls[0][0];
+  expect(calledError).toBeInstanceOf(Error);
+  expect(calledError.statusCode).toBe(400);
+  expect(res.json).not.toHaveBeenCalled();
+});
+```
+
+La limpieza duradera de todos los archivos personales se completa en el incremento 12; este paso cierra la destrucción de contribuciones colaborativas.
 
 - [ ] **Step 4: Verde.**
 
@@ -539,7 +708,7 @@ frontend/node_modules/.bin/prettier --write backend/src/middleware/ownerExit.ts 
 (cd backend && npm test -- --runInBand src/__tests__/ownerExit.test.ts src/__tests__/accountDeletion.test.ts src/__tests__/account.controller.test.ts src/__tests__/groupMember.controller.test.ts)
 ```
 
-Esperado: código 0, siete pruebas nuevas y regresiones anteriores conservadas, incluidos los rollbacks del hotfix.
+Esperado: código 0, nueve casos nuevos y regresiones anteriores conservadas, incluida la raíz de borrado y los rollbacks del hotfix.
 
 - [ ] **Step 5: Commit.**
 
@@ -689,24 +858,82 @@ git switch -c lavado-b/02-reset-y-logs lavado
 
 Esperado: rama nueva desde `lavado`, con el incremento 1 integrado. No cambiar todavía el almacenamiento de tokens ni su semántica de consumo; corresponden a los incrementos 8 y 9.
 
-### Task 2.1: Cerrar los sumideros de logging y errores
+### Task 2.1: Retirar datos sensibles de cada sumidero identificado
 
-**Files:** modificar las llamadas a `console.error`, `console.warn`, `console.info`, `console.debug`, `logger.*`, `log.*` y `clientLogger.*` de los archivos `.ts` y `.tsx` de `backend/src` y `frontend/src`, excluyendo `__tests__` y `setupTests.ts`, mediante la transformación cerrada de este paso; modificar además `backend/src/middleware/errorHandler.ts`; crear `backend/src/__tests__/errorPrivacy.test.ts` y `frontend/src/services/__tests__/accountLogPrivacy.test.ts`. La lista exacta de archivos modificados se guarda en `.git/b-log-files.txt` y se revisa antes del commit.
+**Files:** modificar exclusivamente los archivos de producción enumerados en el inventario del paso 3, `backend/src/__tests__/emailScheduler.test.ts` y `backend/src/__tests__/config.logger.test.ts`; crear `backend/src/__tests__/logSinks.test.ts`, `backend/src/__tests__/errorPrivacy.test.ts` y `frontend/src/services/__tests__/accountLogPrivacy.test.ts`. `backend/src/config/logger.ts` y `frontend/src/utils/clientLogger.ts` quedan intactos, incluidos sus helpers y categorías.
 
 **Interfaces:**
 
-- Consumes: errores de Axios, errores SQL, el logger Winston y middleware central actuales.
-- Produces: mensajes de log literales definidos en código, sin objetos de petición o error; errores desconocidos y 404 sin URL ni excepción cruda en todos los entornos. Se conservan las categorías legibles del primer argumento literal.
+- Consumes: errores de Axios, SQL, SMTP y filesystem, rutas y valores recibidos del cliente, Winston y clientLogger actuales.
+- Produces: las mismas categorías de diagnóstico, sin errores crudos, credenciales, correos, contenido ni rutas privadas. Conserva metadatos operativos concretos: `reminderId`, ids internos de autenticación, estado HTTP y contadores. El middleware devuelve un 500 genérico también en desarrollo y un 404 sin URL.
 
-- [ ] **Step 1: Crear las pruebas.** `errorPrivacy.test.ts`:
+- [ ] **Step 1: Crear pruebas de privacidad y conservar diagnóstico útil.** Crear `logSinks.test.ts`. Esta prueba recorre los sumideros de ambos árboles y comprueba su contrato de datos; no reescribe fuentes. La lista positiva permite solamente expresiones operativas verificadas en su archivo. Cubre también cada fila del inventario y detecta reintroducciones de objetos Axios, SQL o rutas aunque cambie la línea.
 
 ```ts
-import { Request, Response } from 'express';
+import fs from 'fs';
+import path from 'path';
+import ts from 'typescript';
+const root = path.resolve(__dirname, '../../..');
+const safe: Record<string, string[]> = {
+  'backend/src/index.ts': ['result.rowCount', 'PORT', 'uploadsDir', "process.env.NODE_ENV || 'development'", 'signal', 'req.method'],
+  'backend/src/controllers/auth.controller.ts': ['userResponse.id', 'user.id', 'userId'],
+  'backend/src/services/emailSchedulerService.ts': ['reminders[index]?.id'],
+  'backend/src/middleware/errorHandler.ts': ['error.statusCode'],
+  'frontend/src/components/Notes/SharedNoteCard.tsx': ['apiError.response?.status'],
+  'frontend/src/hooks/useTextEditor.ts': ['noteId'],
+};
+const helpers = new Set(['backend/src/config/logger.ts', 'frontend/src/utils/clientLogger.ts']);
+function sources(dir: string): string[] {
+  return fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap(entry => {
+    if (entry.name === '__tests__' || entry.name === 'setupTests.ts') return [];
+    const file = `${dir}/${entry.name}`;
+    return entry.isDirectory() ? sources(file) : /\.tsx?$/.test(file) ? [file] : [];
+  });
+}
+for (const file of [...sources('backend/src'), ...sources('frontend/src')].filter(file => !helpers.has(file))) {
+  it(`el sumidero solo recibe categorías y metadatos permitidos: ${file}`, () => {
+    const tree = ts.createSourceFile(file, fs.readFileSync(path.join(root, file), 'utf8'), ts.ScriptTarget.Latest, true);
+    const rejected: string[] = [];
+    const allowed = (node: ts.Node): boolean => {
+      if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isNumericLiteral(node)) return true;
+      if (node.kind === ts.SyntaxKind.TrueKeyword || node.kind === ts.SyntaxKind.FalseKeyword) return true;
+      if ((safe[file] || []).includes(node.getText(tree))) return true;
+      if (ts.isTemplateExpression(node)) return node.templateSpans.every(span => allowed(span.expression));
+      if (ts.isObjectLiteralExpression(node)) return node.properties.every(property =>
+        ts.isPropertyAssignment(property) && allowed(property.initializer));
+      return false;
+    };
+    function visit(node: ts.Node): void {
+      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) &&
+          ['console', 'logger', 'log', 'clientLogger'].includes(node.expression.expression.getText(tree))) {
+        if (!node.arguments.length || !node.arguments.every(allowed)) rejected.push(node.getText(tree));
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(tree);
+    expect(rejected).toEqual([]);
+  });
+}
+```
+
+Si A2 ya separó `index.ts` y `app.ts`, mover las entradas de `safe` a los archivos que ahora contienen esas mismas expresiones, sin permitir nombres nuevos. Los helpers se excluyen deliberadamente del análisis de llamadas porque reciben categorías como parámetros; sus pruebas de comportamiento siguientes impiden perderlas.
+
+Crear `errorPrivacy.test.ts`:
+
+```ts
+import request from 'supertest';
+import express, { Request, Response } from 'express';
 import { errorHandler, notFoundHandler } from '../middleware/errorHandler';
+import { validateSafePath, safeDeleteFile, isSafeFilename, extractSafeRelativePath } from '../utils/pathHelpers';
 import { logger } from '../config/logger';
+import contact from '../routes/contact';
+import { emailService } from '../services/emailService';
+import fs from 'fs';
 jest.mock('../config/logger', () => ({ logger: { error: jest.fn(), warn: jest.fn() } }));
+jest.mock('../services/emailService', () => ({ emailService: { sendContactEmail: jest.fn() } }));
+jest.mock('../middleware/rateLimiter', () => ({ contactLimiter: (_req: Request, _res: Response, next: () => void) => next() }));
+const marker = 'CREDENCIAL_SINTETICA_B';
 it('error desconocido y 404 no divulgan URL, stack ni mensaje', () => {
-  const marker = 'CREDENCIAL_SINTETICA_B';
   const req = { method: 'GET', originalUrl: '/password/validate-token/' + marker, ip: marker } as Request;
   const res = { status: jest.fn().mockReturnThis(), json: jest.fn(), setHeader: jest.fn() };
   const next = jest.fn();
@@ -716,14 +943,59 @@ it('error desconocido y 404 no divulgan URL, stack ni mensaje', () => {
   const output = JSON.stringify([res.json.mock.calls, (logger.error as jest.Mock).mock.calls, (logger.warn as jest.Mock).mock.calls]);
   expect(output).not.toContain(marker);
   expect(res.status.mock.calls).toEqual([[500], [404]]);
+  expect(logger.error).toHaveBeenCalledWith('Fallo de petición', { statusCode: 500 });
+});
+it('un fallo SMTP de contacto tampoco se devuelve al cliente', async () => {
+  (emailService.sendContactEmail as jest.Mock).mockRejectedValueOnce(new Error(marker));
+  const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    const app = express(); app.use(express.json()); app.use('/contact', contact);
+    const response = await request(app).post('/contact').send({ name: 'Ana', email: 'a@example.test', message: 'Hola' });
+    expect(response.status).toBe(500);
+    expect(JSON.stringify([response.body, spy.mock.calls])).not.toContain(marker);
+  } finally { spy.mockRestore(); }
+});
+it('los rechazos de paths y los fallos de unlink conservan categoría sin path ni error', async () => {
+  const unlink = jest.spyOn(fs.promises, 'unlink').mockRejectedValueOnce(Object.assign(new Error(marker), { detail: marker }));
+  try {
+    expect(validateSafePath('../' + marker, '/uploads')).toBeNull();
+    expect(isSafeFilename('../' + marker)).toBe(false);
+    expect(extractSafeRelativePath('/uploads/../' + marker)).toBeNull();
+    expect(await safeDeleteFile(marker + '.png', '/uploads')).toBe(false);
+    expect(logger.error).toHaveBeenCalledWith('Error deleting file');
+    expect(JSON.stringify([(logger.warn as jest.Mock).mock.calls, (logger.error as jest.Mock).mock.calls])).not.toContain(marker);
+  } finally { unlink.mockRestore(); }
 });
 ```
 
-`accountLogPrivacy.test.ts`:
+Añadir al caso existente `logs reminderId (not userId) when email send fails` de `emailScheduler.test.ts`, después de sus aserciones actuales, estas dos aserciones. No sustituir las que comprueban `reminderId`:
 
 ```ts
+expect(loggerError).toHaveBeenCalledWith('Error al enviar correo de recordatorio', { reminderId: 'reminder-id-123' });
+expect(loggerError.mock.calls[0][1]).not.toHaveProperty('error');
+```
+
+Añadir al describe de `config.logger.test.ts`:
+
+```ts
+it('conserva categoría, evento e id operativo en el helper de autenticación', () => {
+  jest.resetModules();
+  const { logger, log } = require('../config/logger');
+  const spy = jest.spyOn(logger, 'info').mockImplementation(() => logger);
+  try {
+    log.auth('Login exitoso', 'usuario-id');
+    expect(spy).toHaveBeenCalledWith('Auth: Login exitoso', { userId: 'usuario-id', type: 'auth' });
+  } finally { spy.mockRestore(); }
+});
+```
+
+Crear `accountLogPrivacy.test.ts`:
+
+```ts
+import { expect, it, jest } from '@jest/globals';
 import api from '../api';
 import { accountService } from '../accountService';
+import { clientLogger } from '../../utils/clientLogger';
 it('no imprime configuración, respuesta ni contraseña de Axios', async () => {
   const marker = 'CREDENCIAL_SINTETICA_B';
   const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
@@ -736,80 +1008,207 @@ it('no imprime configuración, respuesta ni contraseña de Axios', async () => {
     expect(JSON.stringify(spy.mock.calls)).not.toContain(marker);
   } finally { post.mockRestore(); spy.mockRestore(); }
 });
+it('clientLogger conserva la categoría y el mensaje de operación', () => {
+  const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    clientLogger.error('Error loading notes');
+    expect(spy).toHaveBeenCalledWith('[ERROR] Error loading notes');
+  } finally { spy.mockRestore(); }
+});
 ```
 
 - [ ] **Step 2: Rojo.**
 
 ```bash
-(cd backend && npm test -- --runInBand src/__tests__/errorPrivacy.test.ts)
+(cd backend && npm test -- --runInBand src/__tests__/logSinks.test.ts src/__tests__/errorPrivacy.test.ts src/__tests__/emailScheduler.test.ts src/__tests__/config.logger.test.ts)
 (cd frontend && CI=true npm test -- --watchAll=false --runInBand src/services/__tests__/accountLogPrivacy.test.ts)
 ```
 
-Esperado: ambos salen con 1; la marca sintética aparece en los logs y en el error de desarrollo.
+Esperado: ambos comandos salen con 1. El análisis informa los argumentos sensibles del inventario, las marcas aparecen en errores/paths/contacto/Axios y el scheduler aún pasa `error`. Las pruebas de categorías ya pasan y deben seguir pasando.
 
-- [ ] **Step 3: Sustituir argumentos de logging con este comando completo.** No se añade un codemod al producto. Se usa el parser TypeScript ya instalado, no una regex sobre código. `void` conserva las referencias a variables y evita introducir avisos nuevos por variables que solo se usaban para diagnosticar.
+- [ ] **Step 3: Aplicar los reemplazos puntuales del inventario.** Se construyó con búsquedas de llamadas y revisión de sus productores: Axios lleva `config.data`, Authorization y respuesta; errores SQL/SMTP/filesystem pueden llevar valores personales; URLs pueden llevar tokens. Se revisaron las plantillas interpoladas y los helpers, además de las coincidencias directas:
 
 ```bash
-node <<'NODE'
-const fs = require('fs');
-const path = require('path');
-const ts = require('./backend/node_modules/typescript');
-const changed = [];
-function walk(dir) {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === '__tests__' || entry.name === 'setupTests.ts') continue;
-    const file = path.join(dir, entry.name);
-    if (entry.isDirectory()) { walk(file); continue; }
-    if (!/\.tsx?$/.test(file)) continue;
-    const source = fs.readFileSync(file, 'utf8');
-    const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
-    const edits = [];
-    function visit(node) {
-      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
-        const owner = node.expression.expression.getText(tree);
-        const method = node.expression.name.text;
-        if (['console', 'logger', 'log', 'clientLogger'].includes(owner) &&
-            ['error', 'warn', 'info', 'debug', 'http', 'auth', 'security', 'failure', 'success', 'request', 'db'].includes(method)) {
-          const first = node.arguments[0];
-          const label = first && ts.isStringLiteral(first) ? first.text : 'Evento de aplicación';
-          const args = node.arguments.map(arg => ts.isSpreadElement(arg) ? arg.expression.getText(tree) : arg.getText(tree));
-          const extra = owner === 'log' && method === 'security' ? ', {}' :
-            owner === 'log' && method === 'failure' ? ", new Error('Fallo de operación')" :
-            owner === 'log' && ['request', 'db'].includes(method) ? ", 'application'" : '';
-          edits.push([node.getStart(tree), node.end,
-            `(() => { void [${args.join(', ')}]; return ${owner}.${method}(${JSON.stringify(label)}${extra}); })()`]);
-          return;
-        }
-      }
-      ts.forEachChild(node, visit);
-    }
-    visit(tree);
-    if (!edits.length) continue;
-    let output = source;
-    for (const [start, end, value] of edits.sort((a, b) => b[0] - a[0])) {
-      output = output.slice(0, start) + value + output.slice(end);
-    }
-    fs.writeFileSync(file, output);
-    changed.push(file);
-  }
-}
-walk('backend/src');
-walk('frontend/src');
-fs.writeFileSync('.git/b-log-files.txt', changed.sort().join('\n') + '\n');
-NODE
+rg -n '(console|logger|log|clientLogger)\.(error|warn|info|debug|log|http|auth|security|failure|success|request|db)\(' backend/src frontend/src -g '*.ts' -g '*.tsx' -g '!**/__tests__/**' -g '!setupTests.ts'
+rg -n '(morganStream|log\.(request|failure)|clientLogger|originalUrl|imageUrl|axiosError)' backend/src frontend/src -g '*.ts' -g '*.tsx' -g '!**/__tests__/**'
 ```
 
-Esperado: código 0; la lista solo contiene fuentes del alcance indicado. En `errorHandler.ts`, quitar `isProduction`, sustituir el envoltorio de errores desconocidos por:
+Esperado: código 0, inventario de llamadas y sus fuentes. Las líneas siguientes son las de `ac7c95f`; identificar la llamada por archivo y categoría si los incrementos anteriores o A desplazan líneas. No hay un codemod global. Cada celda de reemplazo es la llamada completa que sustituye a la llamada indicada, conservando el resto de su sentencia (`if`, `catch` y flujo de control). `E` significa error crudo o derivado que puede incluir datos de la petición, `P` path/URL o entrada del cliente, `D` identidad personal. Cada fila queda cubierta por `logSinks.test.ts`; las pruebas de comportamiento anteriores y todas las suites del paso 4 cubren las consecuencias observables.
+
+| Archivo y línea | Fuga | Reemplazo completo |
+| --- | --- | --- |
+| `backend/src/controllers/accountController.ts:48` | P | `console.warn('Path inseguro detectado en DB');` |
+| `backend/src/controllers/auth.controller.ts:44` | D: email y/o username | `log.auth('Registro exitoso', userResponse.id);` |
+| `backend/src/controllers/auth.controller.ts:97` | D: email y/o username | `log.security('Intento de login fallido', { reason: 'password_incorrect' });` |
+| `backend/src/controllers/auth.controller.ts:138` | D: email y/o username | `log.auth('Login exitoso', user.id);` |
+| `backend/src/controllers/note/NoteCrudController.ts:297` | E | `console.error('Error eliminando archivo temporal:');` |
+| `backend/src/controllers/note/NoteCrudController.ts:421` | E | `logger.error('Error al obtener preferencias de ordenación:');` |
+| `backend/src/controllers/note/NoteCrudController.ts:476` | E | `console.error('Error creating note:');` |
+| `backend/src/controllers/passwordController.ts:53` | E | `logger.error('Error al solicitar restablecimiento de contraseña:');` |
+| `backend/src/controllers/passwordController.ts:114` | E | `logger.error('Error al restablecer contraseña:');` |
+| `backend/src/controllers/passwordController.ts:135` | E | `logger.error('Error al validar token:');` |
+| `backend/src/controllers/usergroup/GroupNoteController.ts:415` | E | `console.error('Error eliminando archivo temporal:');` |
+| `backend/src/database.ts:24` | E | `logger.error('Unexpected error on idle PostgreSQL client');` |
+| `backend/src/database.ts:29` | E | `logger.error('Error al conectar a la base de datos');` |
+| `backend/src/index.ts:35` | E | `logger.error('[STARTUP] Configuración de entorno inválida');` |
+| `backend/src/index.ts:124` | P | `logger.warn('[CORS] Request rejected from unlisted origin');` |
+| `backend/src/index.ts:153` | E | `logger.error('Error de permisos en el sistema de archivos');` |
+| `backend/src/index.ts:182` | P | `logger.debug('Petición recibida', { method: req.method });` |
+| `backend/src/index.ts:205` | E | `logger.error('Error al limpiar tokens');` |
+| `backend/src/index.ts:235` | E | `logger.error('Error al cerrar el pool de PostgreSQL');` |
+| `backend/src/middleware/auth.ts:79` | E | `console.error('Error en autenticación:');` |
+| `backend/src/middleware/errorHandler.ts:94` | E/P: mensaje, stack, URL, IP y contexto | `logger.error('Fallo de petición', { statusCode: error.statusCode });` |
+| `backend/src/middleware/errorHandler.ts:96` | E/P: mensaje, stack, URL, IP y contexto | `logger.warn('Petición rechazada', { statusCode: error.statusCode });` |
+| `backend/src/middleware/upload.ts:120` | P | `logger.warn('No se pudo eliminar imagen (ruta insegura o archivo no encontrado)');` |
+| `backend/src/middleware/upload.ts:125` | E | `logger.error('Error inesperado al eliminar imagen');` |
+| `backend/src/middleware/validate.ts:39` | E | `console.error('Error en validación:');` |
+| `backend/src/models/reminder.ts:60` | E | `console.error('Error in find:');` |
+| `backend/src/models/reminder.ts:109` | E | `console.error('Error in create:');` |
+| `backend/src/models/reminder.ts:169` | E | `console.error('Error en findOneAndUpdate:');` |
+| `backend/src/models/reminder.ts:194` | E | `console.error('Error in findOneAndDelete:');` |
+| `backend/src/models/reminder.ts:248` | E | `console.error('Error en findWithStatus:');` |
+| `backend/src/models/reminder.ts:308` | E | `console.error('Error en Reminder.search:');` |
+| `backend/src/models/reminder.ts:349` | E | `console.error('Error al buscar recordatorios para notificación por correo:');` |
+| `backend/src/routes/contact.ts:32` | E | `console.error('Error en ruta de contacto:');` |
+| `backend/src/services/emailSchedulerService.ts:28` | E | `logger.error('Error al enviar correo de recordatorio', { reminderId: reminders[index]?.id });` |
+| `backend/src/services/emailSchedulerService.ts:35` | E | `logger.error('Error al programar correos de recordatorio:');` |
+| `backend/src/services/emailService.ts:85` | E | `console.error('Error al enviar correo de recordatorio:');` |
+| `backend/src/services/emailService.ts:121` | E | `console.error('Error al enviar correo de contacto:');` |
+| `backend/src/services/emailService.ts:178` | E | `console.error('Error al enviar correo de recuperación:');` |
+| `backend/src/utils/cleanupTasks.ts:16` | E | `logger.error('Error durante la limpieza de la papelera:');` |
+| `backend/src/utils/db.ts:9` | E | `console.error('Error ejecutando query:');` |
+| `backend/src/utils/pathHelpers.ts:34` | P | `logger.warn('Path traversal attempt detected: outside allowed directory');` |
+| `backend/src/utils/pathHelpers.ts:40` | P | `logger.warn('Path traversal attempt detected: parent segment');` |
+| `backend/src/utils/pathHelpers.ts:46` | P | `logger.error('Error validating path:');` |
+| `backend/src/utils/pathHelpers.ts:66` | P | `logger.warn('Refusing to delete unsafe path');` |
+| `backend/src/utils/pathHelpers.ts:80` | P | `logger.error('Error deleting file');` |
+| `backend/src/utils/pathHelpers.ts:99` | P | `logger.warn('Unsafe filename detected');` |
+| `backend/src/utils/pathHelpers.ts:105` | P | `logger.warn('Suspicious filename detected');` |
+| `backend/src/utils/pathHelpers.ts:111` | P | `logger.warn('Null byte detected in filename');` |
+| `backend/src/utils/pathHelpers.ts:152` | P | `logger.warn('Path traversal detected in DB path');` |
+| `backend/src/utils/queryHelpers.ts:51` | P | `console.warn('Invalid ORDER BY parameters. Using default.');` |
+| `backend/src/utils/queryHelpers.ts:92` | P | `console.warn('Invalid GROUP NOTE ORDER BY parameters. Using default.');` |
+| `backend/src/utils/queryHelpers.ts:127` | P | `console.warn('Invalid REMINDER ORDER BY parameters. Using default.');` |
+| `frontend/src/App.tsx:76` | E | `clientLogger.error('Error al cargar el tema');` |
+| `frontend/src/components/Layout/Header.tsx:165` | P | `console.error('Error cargando imagen:');` |
+| `frontend/src/components/Notes/NoteSort.tsx:57` | E | `console.error('Error al cargar preferencias de usuario:');` |
+| `frontend/src/components/Notes/NoteSort.tsx:137` | E | `console.error('Error al guardar preferencias de ordenación:');` |
+| `frontend/src/components/Notes/ShareNote.tsx:50` | E | `console.error('Error al buscar usuarios:');` |
+| `frontend/src/components/Notes/ShareNote.tsx:81` | E | `console.error('Error al compartir la nota:');` |
+| `frontend/src/components/Notes/SharedNoteCard.tsx:57` | E | `console.error('Error al actualizar la nota compartida:');` |
+| `frontend/src/components/Notes/SharedNoteCard.tsx:61` | E | `console.error('Error response:');` |
+| `frontend/src/components/Notes/SharedNoteCard.tsx:164` | E | `console.error('Error al subir imagen:');` |
+| `frontend/src/components/Notes/SharedNoteCard.tsx:182` | E | `console.error('Error al eliminar imagen:');` |
+| `frontend/src/components/Reminders/WeekViewPopup.tsx:66` | E | `console.error('Error loading reminders:');` |
+| `frontend/src/components/Reminders/WeekViewPopup.tsx:167` | E | `console.error('Error:');` |
+| `frontend/src/components/ThemeProvider.tsx:26` | E | `console.error('Error al cargar el tema:');` |
+| `frontend/src/components/UserGroups/AddMemberModal.tsx:105` | E | `console.error('Error al buscar usuarios:');` |
+| `frontend/src/components/UserGroups/GroupNotes.tsx:119` | E | `console.error('Error al actualizar título:');` |
+| `frontend/src/components/UserGroups/GroupNotes.tsx:145` | E | `console.error('Error al actualizar contenido:');` |
+| `frontend/src/components/UserGroups/GroupNotes.tsx:159` | E | `console.error('Error al eliminar nota:');` |
+| `frontend/src/hooks/useGroupActions.ts:85` | E | `console.error('Error updating group:');` |
+| `frontend/src/hooks/useGroupActions.ts:111` | E | `console.error('Error deleting marked notes:');` |
+| `frontend/src/hooks/useGroupActions.ts:126` | E | `console.error('Error adding notes to group:');` |
+| `frontend/src/hooks/useGroupActions.ts:146` | E | `console.error('Error removing notes from group:');` |
+| `frontend/src/hooks/useImageLoader.ts:24` | P | `console.error('Error loading image');` |
+| `frontend/src/hooks/useNoteGroups.ts:91` | E | `console.error('Error al crear grupo:');` |
+| `frontend/src/hooks/useNoteGroups.ts:122` | E | `console.error('Error al actualizar grupo:');` |
+| `frontend/src/hooks/useNoteGroups.ts:168` | E | `console.error('Error al reordenar grupos:');` |
+| `frontend/src/hooks/useNoteGroups.ts:207` | E | `console.error('Error al añadir nota al grupo:');` |
+| `frontend/src/hooks/useNoteGroups.ts:235` | E | `console.error('Error al eliminar nota del grupo:');` |
+| `frontend/src/hooks/useNoteGroups.ts:269` | E | `console.error('Error al eliminar grupo:');` |
+| `frontend/src/hooks/useNoteGroups.ts:300` | E | `console.error('Error fetching groups:');` |
+| `frontend/src/hooks/useNotes.ts:35` | E | `clientLogger.error('Error loading notes');` |
+| `frontend/src/hooks/useNotes.ts:50` | E | `clientLogger.error('Error loading trash notes');` |
+| `frontend/src/hooks/useNotes.ts:84` | E | `clientLogger.error('Error creating note');` |
+| `frontend/src/hooks/useNotes.ts:142` | E | `clientLogger.error('Error al actualizar nota');` |
+| `frontend/src/hooks/useNotes.ts:197` | E | `clientLogger.error('Error uploading image');` |
+| `frontend/src/hooks/useNotes.ts:222` | E | `clientLogger.error('Error deleting image');` |
+| `frontend/src/hooks/useNotes.ts:247` | E | `clientLogger.error('Error deleting note');` |
+| `frontend/src/hooks/useNotes.ts:260` | E | `clientLogger.error('Error al restaurar nota');` |
+| `frontend/src/hooks/useNotes.ts:275` | E | `clientLogger.error('Error al vaciar papelera');` |
+| `frontend/src/hooks/useNotes.ts:296` | E | `clientLogger.error('Error al procesar notas');` |
+| `frontend/src/hooks/useNotes.ts:316` | E | `clientLogger.error('Error al marcar/desmarcar nota');` |
+| `frontend/src/hooks/useNotes.ts:337` | E | `clientLogger.error('Error al fijar/desfijar nota');` |
+| `frontend/src/hooks/useSharedNotes.ts:25` | E | `console.error('Error al cargar notas compartidas:');` |
+| `frontend/src/hooks/useSharedNotes.ts:36` | E | `console.error('Error al verificar notas compartidas:');` |
+| `frontend/src/hooks/useSharedNotes.ts:69` | E | `console.error('Error al eliminar imagen compartida:');` |
+| `frontend/src/hooks/useSharedNotes.ts:105` | E | `console.error('Error al subir imagen compartida:');` |
+| `frontend/src/hooks/useUserGroups.ts:52` | E | `console.error('Error al cargar los grupos:');` |
+| `frontend/src/hooks/useUserGroups.ts:72` | E | `console.error('Error al cargar las notas del grupo:');` |
+| `frontend/src/hooks/useUserGroups.ts:326` | E | `console.error('Error al actualizar nota:');` |
+| `frontend/src/hooks/useUserGroups.ts:393` | E | `console.error('Error al subir imagen:');` |
+| `frontend/src/hooks/useUserGroups.ts:437` | E | `console.error('Error al eliminar imagen:');` |
+| `frontend/src/hooks/useUserGroups.ts:747` | E | `console.error('Error al eliminar la imagen:');` |
+| `frontend/src/pages/Groups.tsx:165` | E | `console.error('Error al subir la imagen:');` |
+| `frontend/src/pages/Groups.tsx:212` | E | `console.error('Error al subir la imagen:');` |
+| `frontend/src/pages/Groups.tsx:240` | E | `console.error('Error al eliminar la imagen:');` |
+| `frontend/src/pages/Groups.tsx:271` | E | `console.error('Error al actualizar permisos:');` |
+| `frontend/src/pages/Groups.tsx:339` | E | `console.error('Error al cambiar el nombre del grupo:');` |
+| `frontend/src/pages/Groups.tsx:373` | E | `console.error('Error al cambiar la descripción del grupo:');` |
+| `frontend/src/pages/Home.tsx:133` | P: cuerpo de respuesta sin parsear | `console.error('Respuesta no JSON:');` |
+| `frontend/src/pages/Home.tsx:137` | E | `console.error('Error en la solicitud:');` |
+| `frontend/src/pages/Login.tsx:114` | E | `console.error('Error en el login:');` |
+| `frontend/src/pages/Login.tsx:171` | E | `console.error('Error en el registro:');` |
+| `frontend/src/pages/Reminders.tsx:75` | E | `console.error('Error loading reminders:');` |
+| `frontend/src/pages/Reminders.tsx:166` | E | `console.error('Error:');` |
+| `frontend/src/pages/Reminders.tsx:181` | E | `console.error('Error al eliminar recordatorio:');` |
+| `frontend/src/pages/Reminders.tsx:261` | E | `console.error('Error al actualizar recordatorio:');` |
+| `frontend/src/pages/settings.tsx:55` | E | `console.error('Error subiendo la imagen:');` |
+| `frontend/src/pages/settings.tsx:89` | E | `console.error('Error al eliminar la cuenta:');` |
+| `frontend/src/pages/settings.tsx:166` | E | `console.error('Error al cargar configuración:');` |
+| `frontend/src/pages/settings.tsx:212` | E | `console.error('Error initializing settings:');` |
+| `frontend/src/pages/settings.tsx:366` | P | `console.error('Error cargando imagen:');` |
+| `frontend/src/services/accountService.ts:43` | E | `console.error('Error al obtener la configuración:');` |
+| `frontend/src/services/accountService.ts:60` | E | `console.error('Error al crear configuración por defecto:');` |
+| `frontend/src/services/accountService.ts:89` | E | `console.error('Error al actualizar la configuración:');` |
+| `frontend/src/services/accountService.ts:103` | E: config, response y message de Axios | `console.error('Error detallado:');` |
+| `frontend/src/services/accountService.ts:138` | E | `console.error('Error en updateUserProfileImage:');` |
+| `frontend/src/services/accountService.ts:152` | E | `console.error('Error al eliminar cuenta:');` |
+| `frontend/src/services/api.ts:114` | E | `console.error('Error fetching notes:');` |
+| `frontend/src/services/api.ts:125` | E | `console.error('Error fetching trash notes:');` |
+| `frontend/src/services/api.ts:135` | E | `console.error('Error restoring note:');` |
+| `frontend/src/services/api.ts:145` | E | `console.error('Error emptying trash:');` |
+| `frontend/src/services/api.ts:155` | E | `console.error('Error creating note:');` |
+| `frontend/src/services/api.ts:194` | E | `console.error('Error fetching shared notes:');` |
+| `frontend/src/services/api.ts:264` | E | `console.error('Error al buscar usuarios:');` |
+| `frontend/src/services/api.ts:274` | E | `console.error('Error al buscar usuarios para el grupo:');` |
+| `frontend/src/services/api.ts:288` | E | `console.error('Error uploading image:');` |
+| `frontend/src/services/api.ts:297` | E | `console.error('Error deleting note:');` |
+| `frontend/src/services/api.ts:322` | E | `console.error('Error creating group:');` |
+| `frontend/src/services/api.ts:332` | E | `console.error('Error fetching groups:');` |
+| `frontend/src/services/api.ts:342` | E | `console.error('Error updating group:');` |
+| `frontend/src/services/api.ts:352` | E | `console.error('Error reordering groups:');` |
+| `frontend/src/services/api.ts:362` | E | `console.error('Error adding note to group:');` |
+| `frontend/src/services/api.ts:372` | E | `console.error('Error removing note from group:');` |
+| `frontend/src/services/api.ts:382` | E | `console.error('Error deleting group:');` |
+| `frontend/src/services/api.ts:392` | E | `console.error('Error al obtener preferencias de ordenación:');` |
+| `frontend/src/services/api.ts:416` | E | `console.error('Error al guardar preferencias de ordenación:');` |
+| `frontend/src/services/api.ts:434` | E | `console.error('Error en getReminders:');` |
+| `frontend/src/services/api.ts:451` | E | `console.error('Error creating reminder:');` |
+| `frontend/src/services/api.ts:461` | E | `console.error('Error updating reminder status:');` |
+| `frontend/src/services/api.ts:488` | E | `console.error('Error updating reminder:');` |
+| `frontend/src/services/api.ts:498` | E | `console.error('Error deleting reminder:');` |
+| `frontend/src/services/api.ts:543` | E | `console.error('Error en updateUserProfileImage:');` |
+| `frontend/src/services/api.ts:556` | E | `console.error('Error fetching profile:');` |
+| `frontend/src/services/api.ts:565` | E | `console.error('Error deleting account:');` |
+| `frontend/src/services/api.ts:575` | E | `console.error('Error fetching user settings:');` |
+| `frontend/src/services/api.ts:588` | E | `console.error('Error updating user settings:');` |
+| `frontend/src/services/auth.ts:102` | E | `console.error('Error updating user profile:');` |
+| `frontend/src/services/auth.ts:136` | E | `console.error('Error parsing user data:');` |
+| `frontend/src/utils/exportHelpers.ts:132` | E | `console.error('Error al imprimir:');` |
+| `frontend/src/utils/exportHelpers.ts:140` | E | `console.error('Error al exportar como PDF:');` |
+
+En `accountService.updateUser`, retirar además esta declaración, que ya no tiene consumidor en ese catch; conservar las declaraciones homónimas de otros métodos que sí controlan el tratamiento de errores:
+
+```ts
+const axiosError = error as AxiosError<ApiErrorData>;
+```
+
+En `Home.tsx`, retirar `const text = await response.text();`: su único consumidor era el log de cuerpo sin parsear. Mantener el rechazo de respuesta no JSON. En `errorHandler.ts`, retirar la declaración `isProduction` y el objeto `logContext` completo; sus únicas lecturas eran los sumideros retirados. La conversión de error desconocido queda así:
 
 ```ts
 error = new AppError('Error interno del servidor', 500, false, 'INTERNAL_ERROR');
-```
-
-Sustituir todo el bloque desde `const logContext` hasta antes de `// Build response` por:
-
-```ts
-if (error.statusCode >= 500) logger.error('Fallo de petición');
-else if (error.statusCode >= 400) logger.warn('Petición rechazada');
 ```
 
 Sustituir `notFoundHandler` completo:
@@ -820,29 +1219,48 @@ export function notFoundHandler(_req: Request, _res: Response, next: NextFunctio
 }
 ```
 
-No se registra `originalUrl`, path, query, cuerpo, cabeceras, destinatario de reset ni stack. La redacción existente de Winston permanece como segunda defensa, con sus pruebas. Esta transformación conserva niveles y mensajes literales, y retira información operativa dinámica; el incremento 15 añade metadatos numéricos permitidos y categorías de worker, sin volver a pasar errores crudos.
+En el catch de `routes/contact.ts`, el JSON de respuesta queda así, además del cambio de log inventariado:
 
-- [ ] **Step 4: Verde, incluido un inventario del alcance.**
-
-```bash
-xargs -d '\n' frontend/node_modules/.bin/prettier --write < .git/b-log-files.txt
-frontend/node_modules/.bin/prettier --write backend/src/middleware/errorHandler.ts backend/src/__tests__/errorPrivacy.test.ts frontend/src/services/__tests__/accountLogPrivacy.test.ts
-(cd backend && npm test -- --runInBand src/__tests__/errorPrivacy.test.ts src/__tests__/config.logger.test.ts)
-(cd frontend && CI=true npm test -- --watchAll=false --runInBand src/services/__tests__/accountLogPrivacy.test.ts src/utils/__tests__/apiError.test.ts src/utils/__tests__/errorMessages.test.ts)
-git diff --stat
+```ts
+res.status(500).json({
+  error: 'Error interno del servidor',
+  message: 'No se pudo enviar el mensaje',
+});
 ```
 
-Esperado: código 0 en las pruebas; ninguna marca sintética en lo capturado. El diff contiene únicamente llamadas de logging, el tratamiento de errores y las dos pruebas. Ejecutar el gate común antes de aceptar cambios de avisos del frontend.
+El inventario excluye las llamadas de los dos handlers muertos de `useUserGroups.ts:682,719`, retirados en 1.2. Se conservan las categorías de los helpers sin editar sus implementaciones, el `reminderId` del scheduler, el estado HTTP de `SharedNoteCard.tsx:62`, ids internos en auth y el id de nota usado para diagnosticar un textarea ausente. Se conservan los contadores de limpieza, puerto, entorno, señal y directorio raíz de arranque de `index.ts`; este último es configuración del servidor, no el path privado de un adjunto. La redacción de Winston sigue siendo una segunda defensa. No se toca el comportamiento de renovación, reintento, cookies o logout del hotfix.
+
+- [ ] **Step 4: Verde en todas las suites afectadas.** Ejecutar las suites completas de ambos árboles, porque los sumideros cruzan controladores, modelos, servicios, hooks y componentes; no limitarse a las pruebas nuevas. `emailScheduler.test.ts` y las pruebas de redacción/categorías forman parte de esta ejecución.
+
+```bash
+frontend/node_modules/.bin/prettier --write backend/src/controllers/accountController.ts backend/src/controllers/auth.controller.ts backend/src/controllers/note/NoteCrudController.ts backend/src/controllers/passwordController.ts backend/src/controllers/usergroup/GroupNoteController.ts backend/src/database.ts backend/src/index.ts backend/src/middleware/auth.ts backend/src/middleware/errorHandler.ts backend/src/middleware/upload.ts backend/src/middleware/validate.ts backend/src/models/reminder.ts backend/src/routes/contact.ts backend/src/services/emailSchedulerService.ts backend/src/services/emailService.ts backend/src/utils/cleanupTasks.ts backend/src/utils/db.ts backend/src/utils/pathHelpers.ts backend/src/utils/queryHelpers.ts frontend/src/App.tsx frontend/src/components/Layout/Header.tsx frontend/src/components/Notes/NoteSort.tsx frontend/src/components/Notes/ShareNote.tsx frontend/src/components/Notes/SharedNoteCard.tsx frontend/src/components/Reminders/WeekViewPopup.tsx frontend/src/components/ThemeProvider.tsx frontend/src/components/UserGroups/AddMemberModal.tsx frontend/src/components/UserGroups/GroupNotes.tsx frontend/src/hooks/useGroupActions.ts frontend/src/hooks/useImageLoader.ts frontend/src/hooks/useNoteGroups.ts frontend/src/hooks/useNotes.ts frontend/src/hooks/useSharedNotes.ts frontend/src/hooks/useUserGroups.ts frontend/src/pages/Groups.tsx frontend/src/pages/Home.tsx frontend/src/pages/Login.tsx frontend/src/pages/Reminders.tsx frontend/src/pages/settings.tsx frontend/src/services/accountService.ts frontend/src/services/api.ts frontend/src/services/auth.ts frontend/src/utils/exportHelpers.ts backend/src/__tests__/logSinks.test.ts backend/src/__tests__/errorPrivacy.test.ts backend/src/__tests__/emailScheduler.test.ts backend/src/__tests__/config.logger.test.ts frontend/src/services/__tests__/accountLogPrivacy.test.ts
+(cd backend && npm test -- --runInBand)
+(cd frontend && CI=true npm test -- --watchAll=false --runInBand)
+(cd frontend && npm run format:check)
+```
+
+Esperado: código 0 en las dos suites completas y formato; categorías y metadatos conservados, marcas privadas ausentes. Los tests del hotfix no se reducen. Ejecutar además el typecheck provisional de este paso y comparar sus diagnósticos con la última aceptación; la tarea no añade ninguno.
+
+```bash
+(cd frontend
+node -e 'const c=require("./tsconfig.json");const o=c.compilerOptions;o.moduleResolution="node";delete o.allowImportingTsExtensions;require("fs").writeFileSync("tsconfig.interim.json",JSON.stringify(c,null,2))'
+npx tsc --noEmit --pretty false -p tsconfig.interim.json
+B_TYPES_RC=$?
+rm -f tsconfig.interim.json
+exit "$B_TYPES_RC"
+)
+```
+
+Esperado para el typecheck provisional: código 2 mientras subsista la deuda de la última base aceptada (523 diagnósticos en `ac7c95f`), cero diagnósticos nuevos en su lista normalizada y eliminación del archivo temporal. Si A ya sustituyó este paso por el typecheck definitivo, ejecutar `(cd frontend && npm run typecheck)`, con código 0. No usar el fallo de configuración del typecheck antiguo como evidencia de tipos.
 
 - [ ] **Step 5: Commit.**
 
 ```bash
-git add --pathspec-from-file=.git/b-log-files.txt
-git add backend/src/middleware/errorHandler.ts backend/src/__tests__/errorPrivacy.test.ts frontend/src/services/__tests__/accountLogPrivacy.test.ts
+git add backend/src/controllers/accountController.ts backend/src/controllers/auth.controller.ts backend/src/controllers/note/NoteCrudController.ts backend/src/controllers/passwordController.ts backend/src/controllers/usergroup/GroupNoteController.ts backend/src/database.ts backend/src/index.ts backend/src/middleware/auth.ts backend/src/middleware/errorHandler.ts backend/src/middleware/upload.ts backend/src/middleware/validate.ts backend/src/models/reminder.ts backend/src/routes/contact.ts backend/src/services/emailSchedulerService.ts backend/src/services/emailService.ts backend/src/utils/cleanupTasks.ts backend/src/utils/db.ts backend/src/utils/pathHelpers.ts backend/src/utils/queryHelpers.ts frontend/src/App.tsx frontend/src/components/Layout/Header.tsx frontend/src/components/Notes/NoteSort.tsx frontend/src/components/Notes/ShareNote.tsx frontend/src/components/Notes/SharedNoteCard.tsx frontend/src/components/Reminders/WeekViewPopup.tsx frontend/src/components/ThemeProvider.tsx frontend/src/components/UserGroups/AddMemberModal.tsx frontend/src/components/UserGroups/GroupNotes.tsx frontend/src/hooks/useGroupActions.ts frontend/src/hooks/useImageLoader.ts frontend/src/hooks/useNoteGroups.ts frontend/src/hooks/useNotes.ts frontend/src/hooks/useSharedNotes.ts frontend/src/hooks/useUserGroups.ts frontend/src/pages/Groups.tsx frontend/src/pages/Home.tsx frontend/src/pages/Login.tsx frontend/src/pages/Reminders.tsx frontend/src/pages/settings.tsx frontend/src/services/accountService.ts frontend/src/services/api.ts frontend/src/services/auth.ts frontend/src/utils/exportHelpers.ts backend/src/__tests__/logSinks.test.ts backend/src/__tests__/errorPrivacy.test.ts backend/src/__tests__/emailScheduler.test.ts backend/src/__tests__/config.logger.test.ts frontend/src/services/__tests__/accountLogPrivacy.test.ts
 git commit -m "fix(privacidad): retira credenciales y contenido de los logs"
 ```
 
-Esperado: un commit sin archivos de `.git` ni cambios de lógica ajenos a errores y logs.
+Esperado: un commit solo con los archivos del inventario y sus pruebas, sin cambios a los helpers de logging.
 
 ### Task 2.2: Reset en fragmento y validación mediante POST
 
@@ -883,6 +1301,7 @@ it('enlace y validación no llevan token en path ni query', async () => {
 `resetToken.test.ts`:
 
 ```ts
+import { beforeEach, expect, it } from '@jest/globals';
 import { captureResetToken, getResetToken, clearResetToken } from '../resetToken';
 beforeEach(() => clearResetToken());
 it('captura antes del render y elimina el fragmento, también con StrictMode', () => {
@@ -904,6 +1323,8 @@ it('no interpreta el path antiguo como credencial', () => {
 `ResetPassword.test.tsx`. Conserva el mock virtual de Router que usa el hotfix, porque Jest de CRA no resuelve los exports de Router 7 en esta base:
 
 ```tsx
+import { beforeEach, expect, it, jest } from '@jest/globals';
+import type { Mock } from 'jest-mock';
 import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -922,18 +1343,18 @@ beforeEach(() => {
   captureResetToken();
 });
 it('valida por cuerpo y muestra formulario', async () => {
-  (api.post as jest.Mock).mockResolvedValue({ data: { valid: true } });
+  (api.post as Mock).mockResolvedValue({ data: { valid: true } });
   render(<MemoryRouter><ResetPassword /></MemoryRouter>);
   await screen.findByText('Crear nueva contraseña');
   expect(api.post).toHaveBeenCalledWith('/password/validate-token', { token: 'sintetico' });
   expect(window.location.hash).toBe('');
 });
 it.each([429, 503])('distingue fallo %s del enlace inválido', async status => {
-  (api.post as jest.Mock).mockRejectedValue({ response: { status } });
+  (api.post as Mock).mockRejectedValue({ response: { status } });
   render(<MemoryRouter><ResetPassword /></MemoryRouter>);
-  await waitFor(() => expect(screen.queryByText('Verificando enlace...')).not.toBeInTheDocument());
-  expect(screen.queryByText('Enlace inválido')).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByText('Verificando enlace...')).toBeNull());
+  expect(screen.queryByText('Enlace inválido')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Reintentar' })).not.toBeNull();
 });
 ```
 
@@ -1062,6 +1483,18 @@ frontend/node_modules/.bin/prettier --write backend/src/utils/urlHelpers.ts back
 
 Esperado: código 0 y seis pruebas nuevas pasan; se conservan las pruebas de rollback de reset. La comprobación de Mailpit, referrer y logs del proxy espera A4, sin volver a admitir token en el path.
 
+```bash
+(cd frontend
+node -e 'const c=require("./tsconfig.json");const o=c.compilerOptions;o.moduleResolution="node";delete o.allowImportingTsExtensions;require("fs").writeFileSync("tsconfig.interim.json",JSON.stringify(c,null,2))'
+npx tsc --noEmit --pretty false -p tsconfig.interim.json
+B_TYPES_RC=$?
+rm -f tsconfig.interim.json
+exit "$B_TYPES_RC"
+)
+```
+
+Esperado para el typecheck provisional: código 2 mientras subsista la deuda de la última base aceptada (523 diagnósticos en `ac7c95f`), cero diagnósticos nuevos en su lista normalizada y eliminación del archivo temporal. Si A ya sustituyó este paso por el typecheck definitivo, ejecutar `(cd frontend && npm run typecheck)`, con código 0. No usar el fallo de configuración del typecheck antiguo como evidencia de tipos.
+
 - [ ] **Step 5: Commit y gate.**
 
 ```bash
@@ -1093,6 +1526,7 @@ Esperado: rama nueva desde `lavado`, con los incrementos anteriores integrados. 
 - [ ] **Step 1: Pruebas.** `printDocument.test.ts`:
 
 ```ts
+import { expect, it, jest } from '@jest/globals';
 import { buildPrintDocument, localImagePath, waitForImage } from '../printDocument';
 it('título, autor y contenido hostiles son texto; solo genera formato cerrado', () => {
   const doc = document.implementation.createHTMLDocument('');
@@ -1132,6 +1566,7 @@ it('espera load, error o plazo, y permite cancelar', async () => {
 `exportHelpers.test.ts`:
 
 ```ts
+import { expect, it, jest } from '@jest/globals';
 import { exportAsPDF, cancelPrint } from '../exportHelpers';
 it('no imprime antes de cargar y cancela sin anunciar éxito', async () => {
   const promise = exportAsPDF('Título', 'Texto', { images: ['/note-images/a.png'] });
@@ -1321,6 +1756,18 @@ frontend/node_modules/.bin/prettier --write frontend/src/utils/printDocument.ts 
 
 Esperado: código 0, once casos nuevos y todas las carreras del hotfix pasan. La prueba de payload literal no crea elementos controlados por el usuario.
 
+```bash
+(cd frontend
+node -e 'const c=require("./tsconfig.json");const o=c.compilerOptions;o.moduleResolution="node";delete o.allowImportingTsExtensions;require("fs").writeFileSync("tsconfig.interim.json",JSON.stringify(c,null,2))'
+npx tsc --noEmit --pretty false -p tsconfig.interim.json
+B_TYPES_RC=$?
+rm -f tsconfig.interim.json
+exit "$B_TYPES_RC"
+)
+```
+
+Esperado para el typecheck provisional: código 2 mientras subsista la deuda de la última base aceptada (523 diagnósticos en `ac7c95f`), cero diagnósticos nuevos en su lista normalizada y eliminación del archivo temporal. Si A ya sustituyó este paso por el typecheck definitivo, ejecutar `(cd frontend && npm run typecheck)`, con código 0. No usar el fallo de configuración del typecheck antiguo como evidencia de tipos.
+
 - [ ] **Step 5: Commit.**
 
 ```bash
@@ -1342,6 +1789,7 @@ Esperado: un commit con esos siete archivos.
 - [ ] **Step 1: Prueba de la conexión real de la página.** Crear `Groups.export.test.tsx`:
 
 ```tsx
+import { expect, it, jest } from '@jest/globals';
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import Groups from '../Groups';
@@ -1411,6 +1859,18 @@ rg -n 'document\.write|iframeDoc\.write|dangerouslySetInnerHTML|case .html.' fro
 
 Esperado: pruebas con código 0; `rg` con código 1 y salida vacía, porque ya no hay destinos HTML arbitrarios. Los métodos DOM de impresión están en `printDocument.ts` y no usan esas APIs.
 
+```bash
+(cd frontend
+node -e 'const c=require("./tsconfig.json");const o=c.compilerOptions;o.moduleResolution="node";delete o.allowImportingTsExtensions;require("fs").writeFileSync("tsconfig.interim.json",JSON.stringify(c,null,2))'
+npx tsc --noEmit --pretty false -p tsconfig.interim.json
+B_TYPES_RC=$?
+rm -f tsconfig.interim.json
+exit "$B_TYPES_RC"
+)
+```
+
+Esperado para el typecheck provisional: código 2 mientras subsista la deuda de la última base aceptada (523 diagnósticos en `ac7c95f`), cero diagnósticos nuevos en su lista normalizada y eliminación del archivo temporal. Si A ya sustituyó este paso por el typecheck definitivo, ejecutar `(cd frontend && npm run typecheck)`, con código 0. No usar el fallo de configuración del typecheck antiguo como evidencia de tipos.
+
 - [ ] **Step 5: Commit.**
 
 ```bash
@@ -1458,6 +1918,12 @@ it('plantillas reciben únicamente reminder y appUrl', async () => {
     expect(mail.html).toContain('&lt;Título&gt;&amp;');
     expect(mail.text).toContain('<Título>&');
     expect(mail.text).not.toContain('&lt;');
+    expect(mail.text).toContain('Te recordamos que tienes un recordatorio próximamente:');
+    expect(mail.text).toContain('martes, 1 de enero de 2030');
+    expect(mail.text).toContain('DESCRIPCIÓN:');
+    expect(mail.text).toContain('<Contenido>&');
+    expect(mail.text).toContain('Este es un mensaje automático, por favor no respondas a este correo.');
+    expect(mail.text).toContain('Tu Aplicación de Recordatorios. Todos los derechos reservados.');
   } finally { spy.mockRestore(); }
 });
 ```
@@ -1491,26 +1957,32 @@ En la plantilla HTML, sustituir el href actual por:
 <a href="<%= appUrl %>/reminders" class="button">Ver Recordatorios</a>
 ```
 
-Sustituir `reminder.txt.ejs` completo:
+Conservar el contenido de `reminder.txt.ejs` (introducción, fecha larga, descripción condicional y pie), cambiando solo el escape y el local de URL. El locale explícito existente `es-ES` se conserva. El archivo completo queda:
 
 ```ejs
 Recordatorio: <%- reminder.title %>
 
 Hola <%- reminder.username %>,
 
+Te recordamos que tienes un recordatorio próximamente:
+
 RECORDATORIO: <%- reminder.title %>
-FECHA: <%- new Date(reminder.dateTime).toLocaleDateString('es-ES') %>
+
+FECHA: <%- new Date(reminder.dateTime).toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) %>
 <% if (reminder.hasTime) { %>
 HORA: <%- new Date(reminder.dateTime).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) %>
 <% } %>
 
+<% if (reminder.description && reminder.description.trim()) { %>
 DESCRIPCIÓN:
-<%- reminder.description || '' %>
+<%- reminder.description %>
+<% } %>
 
-Accede a tu cuenta para ver más detalles:
+Accede a tu cuenta para ver más detalles o actualizar este recordatorio:
 <%- appUrl %>/reminders
 
 Este es un mensaje automático, por favor no respondas a este correo.
+© <%- new Date().getFullYear() %> Tu Aplicación de Recordatorios. Todos los derechos reservados.
 ```
 
 `<%-` solo se usa en el archivo de texto; el HTML conserva `<%=`. En `sendPasswordResetEmail`, sustituir únicamente la declaración `htmlContent` por:
@@ -1599,6 +2071,8 @@ it('conserva ejemplos de enlaces como texto', () => {
   expect(createNoteSchema.parse(input)).toEqual(input);
 });
 ```
+
+Solo en la aceptación del incremento 3, Claude pasa `--allow-missing-tests 'backend: npm run test:ci'` al comparador de la cadena común. Los nombres sustituidos son `should reject title with dangerous HTML` por `conserva HTML literal en el título sin interpretarlo`, y `should reject content with javascript: protocol` por `conserva ejemplos de enlaces como texto`. Ambos pertenecen a `Note Validation Schemas > createNoteSchema`. El cambio de nombre expresa el cambio de contrato aprobado: ya se acepta texto literal y la protección se comprueba en DOM. Se conservan ambos payloads, se añaden las pruebas de renderizado y no disminuye el número de casos. La excepción de nombres se retira tras aceptar este incremento y no se extiende a ninguna otra suite.
 
 Cambiar las pruebas por el contrato aprobado conserva ambos casos y su protección se acredita en DOM, no suprimiendo pruebas. No tocar las validaciones de imágenes ni los controles del hotfix. El procesamiento de listas que ya hace `createNote` permanece; los literales del test no coinciden con sus prefijos de lista y se guardan intactos.
 
@@ -1782,8 +2256,11 @@ Esperado: un commit con esos ocho archivos.
 
 ```ts
 import * as s from '../validation/schemas/operations.schema';
-import { loginSchema } from '../validation/schemas/user.schema';
+import { requestResetSchema, loginSchema } from '../validation/schemas/user.schema';
 import { createGroupSchema } from '../validation/schemas/group.schema';
+import { createReminderSchema, updateReminderStatusSchema } from '../validation/schemas/reminder.schema';
+import { moveNoteToGroupSchema } from '../validation/schemas/note.schema';
+import { getGroupNoteImageUrl } from '../utils/urlHelpers';
 const id = '550e8400-e29b-41d4-a716-446655440000';
 it.each([
   [s.sharedEditBody, { images: [] }],
@@ -1808,6 +2285,18 @@ it('rechaza grupo vacío después del trim y conserva contraseña antigua', () =
   expect(createGroupSchema.safeParse({ name: '   ' }).success).toBe(false);
   expect(loginSchema.parse({ email: 'a@example.test', password: ' abc ' }).password).toBe(' abc ');
 });
+it('valida una imagen absoluta sin alterar lo que se guarda', () => {
+  const image = getGroupNoteImageUrl('persistida.png');
+  expect(s.groupNoteCreateBody.parse({ title: 'Nota', images: [image] }).images).toEqual([image]);
+  expect(s.groupNoteUpdateBody.parse({ images: [image] }).images).toEqual([image]);
+  expect(s.groupNoteCreateBody.safeParse({ title: 'Nota', images: ['https://origen-antiguo.test/uploads/group-note-images/persistida.png'] }).success).toBe(false);
+});
+it('trim precede al mínimo y los tres contratos restantes rechazan claves extras', () => {
+  expect(createReminderSchema.safeParse({ title: '   ', dateTime: '2099-01-01T10:00:00Z' }).success).toBe(false);
+  expect(requestResetSchema.safeParse({ email: 'a@example.test', admin: true }).success).toBe(false);
+  expect(updateReminderStatusSchema.safeParse({ statusId: 2, admin: true }).success).toBe(false);
+  expect(moveNoteToGroupSchema.safeParse({ groupId: id, admin: true }).success).toBe(false);
+});
 ```
 
 - [ ] **Step 2: Rojo.**
@@ -1831,7 +2320,7 @@ const content = z.string().max(50000);
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const username = z.string().min(3).max(50).regex(/^[a-zA-Z0-9_-]+$/);
 const noteIds = z.array(uuid).max(1000).refine(ids => new Set(ids).size === ids.length, 'Ids duplicados');
-const image = z.string().max(500).transform((value, ctx) => {
+const image = z.string().max(500).refine(value => {
   try {
     if (/[\\%"'<>\s]/.test(value) || value.includes('..') || value.startsWith('//')) throw new Error();
     const base = new URL(getBaseServerUrl());
@@ -1839,12 +2328,11 @@ const image = z.string().max(500).transform((value, ctx) => {
     const origins = new Set([base.origin, new URL(getAppUrl2()).origin]);
     if (!origins.has(url.origin) || url.username || url.password || url.search || url.hash ||
         !/^\/(?:note-images|uploads\/note-images|uploads\/group-note-images)\/[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(url.pathname)) throw new Error();
-    return url.pathname;
+    return true;
   } catch {
-    ctx.addIssue({ code: 'custom', message: 'Imagen no permitida' });
-    return z.NEVER;
+    return false;
   }
-});
+}, 'Imagen no permitida');
 const images = z.array(image).max(10);
 const nonempty = (data: object) => Object.keys(data).length > 0;
 export const emptyBody = z.object({}).strict();
@@ -1854,7 +2342,6 @@ export const memberParams = z.object({ id: uuid, userId: uuid }).strict();
 export const groupNoteParams = z.object({ id: uuid, noteId: uuid }).strict();
 export const imageParams = z.object({ noteId: uuid, imageIndex: z.string().regex(/^[0-9]$/) }).strict();
 export const personalNoteParams = z.object({ groupId: positiveId, noteId: uuid }).strict();
-export const attachmentParams = z.object({ attachmentId: uuid }).strict();
 export const sharedEditBody = z.object({ title: title.optional(), content: content.optional() }).strict().refine(nonempty, 'No hay campos para actualizar');
 export const shareBody = z.object({ noteId: uuid, username, canEdit: z.boolean().default(false), includeImages: z.boolean().default(true) }).strict();
 export const sharePermissionsBody = z.object({ username, canEdit: z.boolean().optional(), includeImages: z.boolean().optional() }).strict()
@@ -1881,9 +2368,44 @@ export type GroupNoteInput = z.output<typeof groupNoteCreateBody>;
 export type PersonalCreateInput = z.output<typeof personalCreateBody>;
 ```
 
-`attachmentParams` define el UUID opaco que consumirán los incrementos 10 y 11; no se añade una ruta de medios ni se acepta ese campo en las rutas antiguas. Los nombres se sustituyen por `recipientUserId` solo al integrar identidad en el 5. Un esquema de destinatario correcto no concede permisos.
+`attachmentParams` se define y prueba en el incremento 11, cuando exista la ruta que lo consume; no se añade aquí un esquema sin uso. La validación de imágenes conserva exactamente el valor enviado, incluidas las URLs absolutas del origen configurado. No normaliza el almacenamiento: `isGroupNoteImageUrl` y sus borrados siguen recibiendo el prefijo absoluto hasta el incremento 11. Se elige esta compatibilidad para no ampliar el cambio a todos los consumidores y a la visualización histórica. Los nombres se sustituyen por `recipientUserId` solo al integrar identidad en el 5. Un esquema de destinatario correcto no concede permisos.
 
-Mover `.trim()` antes de `.min()` en `groupNameSchema` y en el título de recordatorio, sin aplicar trim a texto de nota ni contraseñas. Cerrar los tres objetos que aún carecen de strict: `requestResetSchema`, `updateReminderStatusSchema`, `moveNoteToGroupSchema`. Sustituir `shareNoteSchema` obsoleto (email) por un reexport del contrato vigente:
+Sustituir `groupNameSchema` en `group.schema.ts` por:
+
+```ts
+const groupNameSchema = z.string().trim()
+  .min(1, 'El nombre del grupo es requerido')
+  .max(100, 'El nombre del grupo no puede exceder 100 caracteres');
+```
+
+Sustituir `titleSchema` y `updateReminderStatusSchema` en `reminder.schema.ts` por:
+
+```ts
+const titleSchema = z.string().trim()
+  .min(1, 'El título es requerido')
+  .max(200, 'El título no puede exceder 200 caracteres');
+export const updateReminderStatusSchema = z.object({
+  statusId: z.number().int()
+    .min(1, 'Status ID debe ser 1, 2 o 3')
+    .max(3, 'Status ID debe ser 1, 2 o 3'),
+}).strict();
+```
+
+Sustituir `requestResetSchema` en `user.schema.ts` por:
+
+```ts
+export const requestResetSchema = z.object({ email: emailSchema }).strict();
+```
+
+Sustituir `moveNoteToGroupSchema` en `note.schema.ts` por:
+
+```ts
+export const moveNoteToGroupSchema = z.object({
+  groupId: z.string().uuid('ID de grupo inválido'),
+}).strict();
+```
+
+No se recorta texto de nota ni contraseñas. Sustituir `shareNoteSchema` obsoleto (email) por un reexport del contrato vigente:
 
 ```ts
 export { shareBody as shareNoteSchema } from './operations.schema';
@@ -1904,7 +2426,7 @@ frontend/node_modules/.bin/prettier --write backend/src/validation/schemas/opera
 (cd backend && npm test -- --runInBand src/__tests__/operations.schema.test.ts src/__tests__/validation.test.ts src/__tests__/literalNotes.test.ts)
 ```
 
-Esperado: código 0, once casos nuevos; se conserva aceptación de login antiguo y rechazo de nuevas contraseñas débiles.
+Esperado: código 0, trece casos nuevos; se conserva aceptación de login antiguo y rechazo de nuevas contraseñas débiles.
 
 - [ ] **Step 5: Commit.**
 
@@ -1917,18 +2439,23 @@ Esperado: un commit con seis archivos.
 
 ### Task 4.3: Conectar contratos a rutas y consumidores
 
-**Files:** modificar también `backend/src/middleware/validate.ts`; modificar `backend/src/routes/noteRoutes.ts`, `noteGroupRoutes.ts`, `userGroupsRoutes.ts`, `accountRoutes.ts`, `reminderRoutes.ts`, `contact.ts`; modificar `backend/src/controllers/note/NoteCrudController.ts`, `note/NoteSharingController.ts`, `note/NoteGroupController.ts`, `usergroup/GroupNoteController.ts`, `usergroup/GroupMemberController.ts`, `usergroup/UserGroupCrudController.ts`, `accountController.ts`, `reminderController.ts`, `auth.controller.ts`, `passwordController.ts`; modificar `backend/src/__tests__/reminder.routes.test.ts`, `frontend/src/services/accountService.ts`, `frontend/src/services/api.ts`; crear `backend/src/__tests__/writeContracts.routes.test.ts`. Los nombres de rutas y controladores abreviados en esta lista son relativos a sus respectivos directorios.
+**Files:** modificar también `backend/src/middleware/validate.ts` y `backend/src/middleware/upload.ts`; modificar `backend/src/routes/noteRoutes.ts`, `noteGroupRoutes.ts`, `userGroupsRoutes.ts`, `accountRoutes.ts`, `reminderRoutes.ts`, `contact.ts`; modificar `backend/src/controllers/note/NoteCrudController.ts`, `note/NoteSharingController.ts`, `note/NoteGroupController.ts`, `usergroup/GroupNoteController.ts`, `usergroup/GroupMemberController.ts`, `usergroup/UserGroupCrudController.ts`, `accountController.ts`, `reminderController.ts`, `auth.controller.ts`, `passwordController.ts`; modificar `backend/src/__tests__/reminder.routes.test.ts`, `frontend/src/services/accountService.ts`, `frontend/src/services/api.ts`; crear `backend/src/__tests__/writeContracts.routes.test.ts`. Los nombres de rutas y controladores abreviados en esta lista son relativos a sus respectivos directorios.
 
 **Interfaces:**
 
 - Consumes: esquemas de 4.2, validadores de 4.1 y autenticación actual.
 - Produces: rechazo antes del controlador de ids, campos protegidos, tipos y query repetida; controladores con tipos de body inferidos y consumidores de query parseada. Los defaults falsos sobreviven hasta SQL.
 
+Cambios visibles del contrato: ids mal formados, cuerpos con claves desconocidas, booleanos string, búsquedas vacías y query repetida responden 400 antes del SQL; algunos antes acababan en 500 o se ignoraban. `page=0`, `limit=0` y `limit>100` se rechazan con 400 en lugar de ajustarse al intervalo, y `page>1000000` se rechaza. Los límites de nombre/contacto también producen 400 en lugar de recortar en correo. Una URL absoluta histórica de otro origen no puede reenviarse en `images` al crear o editar: devuelve 400; las notas ya guardadas no se migran ni se borran, y editar solo título/contenido sin enviar `images` sigue disponible. El frontend debe mostrar el error de validación que ya maneja. Las URLs del origen configurado se conservan byte por byte hasta el incremento 11.
+
 - [ ] **Step 1: Crear `writeContracts.routes.test.ts`.** Se montan routers reales; se simulan autenticación y pool, sin anunciar esto como integración PostgreSQL.
 
 ```ts
 import express from 'express';
 import request from 'supertest';
+import fs from 'fs';
+import path from 'path';
+import { getGroupNoteImageUrl } from '../utils/urlHelpers';
 import { pool } from '../database';
 import notes from '../routes/noteRoutes';
 import groups from '../routes/noteGroupRoutes';
@@ -1940,10 +2467,10 @@ jest.mock('../middleware/auth', () => ({ authenticateToken: (req: express.Reques
   req.user = { id: '550e8400-e29b-41d4-a716-446655440000', email: 'a@example.test' }; next();
 } }));
 jest.mock('../middleware/upload', () => ({
+  ...jest.requireActual('../middleware/upload'),
   upload: { single: () => (_req: express.Request, _res: express.Response, next: express.NextFunction) => next() },
   profileImageUpload: { single: () => (_req: express.Request, _res: express.Response, next: express.NextFunction) => next() },
   handleMulterError: (_req: express.Request, _res: express.Response, next: express.NextFunction) => next(),
-  deleteImage: jest.fn(),
 }));
 const id = '550e8400-e29b-41d4-a716-446655440000';
 const app = express();
@@ -1955,7 +2482,10 @@ app.use('/user-groups', userGroups);
 app.use(errorHandler);
 beforeEach(() => {
   (pool.query as jest.Mock).mockReset().mockResolvedValue({ rows: [{ role: 'member' }] });
-  (pool.connect as jest.Mock).mockReset();
+  (pool.connect as jest.Mock).mockReset().mockResolvedValue({
+    query: jest.fn().mockResolvedValue({ rows: [], rowCount: 0 }),
+    release: jest.fn(),
+  });
 });
 it.each([
   ['put', `/notes/shared-notes/${id}`, { title: 'x', images: [] }],
@@ -1982,6 +2512,40 @@ it('false llega a la inserción de ajustes', async () => {
   expect(result.status).toBe(200);
   expect((pool.query as jest.Mock).mock.calls[1][1]).toEqual([id, 'dark', false, 'es']);
 });
+it('la imagen guardada por el contrato sigue llegando a unlink al borrar la nota', async () => {
+  const image = getGroupNoteImageUrl('persistida.png');
+  const noteId = '550e8400-e29b-41d4-a716-446655440001';
+  let storedImages: string[] = [];
+  const unlink = jest.spyOn(fs.promises, 'unlink').mockResolvedValue(undefined);
+  (pool.query as jest.Mock).mockImplementation(async (sql: string, values: unknown[] = []) => {
+    if (sql.includes('FROM group_members')) return { rows: [{ role: 'member', is_member: true }], rowCount: 1 };
+    if (sql.includes('INSERT INTO group_notes')) {
+      storedImages = values[4] as string[];
+      return { rows: [{ id: noteId, user_id: id, group_id: id, images: storedImages }] };
+    }
+    if (sql.includes('SELECT username')) return { rows: [{ username: 'Ana' }] };
+    if (sql.includes('SELECT images')) return { rows: [{ images: storedImages }] };
+    if (sql.includes('SELECT user_id')) return { rows: [{ user_id: id }] };
+    return { rows: [], rowCount: 1 };
+  });
+  try {
+    const created = await request(app).post(`/user-groups/${id}/notes`).send({ title: 'Imagen', images: [image] });
+    expect(created.status).toBe(201);
+    expect(storedImages).toEqual([image]);
+    expect((await request(app).delete(`/user-groups/${id}/notes/${noteId}`)).status).toBe(200);
+    expect(unlink).toHaveBeenCalledTimes(1);
+    expect(unlink).toHaveBeenCalledWith(path.join(__dirname, '..', 'uploads', 'group-note-images', 'persistida.png'));
+  } finally { unlink.mockRestore(); }
+});
+it.each(['page=0', 'limit=0', 'limit=101', 'page=1000001'])('la paginación fuera de contrato devuelve 400: %s', async query => {
+  expect((await request(app).get('/notes?' + query)).status).toBe(400);
+  expect(pool.query).not.toHaveBeenCalled();
+});
+it('rechaza la URL histórica de otro origen antes de escribir', async () => {
+  const response = await request(app).put(`/user-groups/${id}/notes/${id}`).send({ images: ['https://origen-antiguo.test/uploads/group-note-images/foto.png'] });
+  expect(response.status).toBe(400);
+  expect((pool.query as jest.Mock).mock.calls.some(([sql]) => /INSERT|UPDATE|DELETE/.test(sql))).toBe(false);
+});
 ```
 
 - [ ] **Step 2: Rojo.**
@@ -1990,7 +2554,7 @@ it('false llega a la inserción de ajustes', async () => {
 (cd backend && npm test -- --runInBand src/__tests__/writeContracts.routes.test.ts)
 ```
 
-Esperado: código 1; rutas sin esquema llegan al pool, y `false` se convierte en `true` al crear ajustes.
+Esperado: código 1 por aserciones de contrato; rutas sin esquema llegan al pool y `false` se convierte en `true` al crear ajustes. La prueba de imagen detecta además el path incorrecto que actualmente recibe unlink para una URL absoluta. El cliente simulado responde a BEGIN, consultas y ROLLBACK, así que la ejecución roja termina sin `--forceExit` ni promesas colgadas.
 
 - [ ] **Step 3: Insertar validación mediante el siguiente comando.** Mantiene el orden de rutas, rate limiters existentes y autenticación. Los nuevos validadores de parámetros se ejecutan antes de Multer; el body vacío de multipart se valida después de él. Ningún código recibe `req.query` reasignado.
 
@@ -2102,6 +2666,26 @@ router.use('/:id/notes', checkParams(op.idParams), requireGroupMember);
 ```
 
 Para el resto de rutas, Express ya ha extraído los parámetros al llamar a `checkParams`. `preventOwnerExit` queda después de la validación de parámetros y antes del controlador.
+
+La regresión de imagen usa `isGroupNoteImageUrl`, `deleteImage` y `safeDeleteFile` reales; solo simula el último `unlink`. Revela un desacople anterior en `upload.ts:117`: una URL absoluta se trataba como path relativo. Corregir únicamente su conversión al directorio de grupo, sin cambiar la cadena almacenada ni los helpers de URL ni el frontend. Sustituir el import de `safeDeleteFile` y añadir el de URL:
+
+```ts
+import { safeDeleteFile, isSafeFilename } from '../utils/pathHelpers';
+import { isGroupNoteImageUrl, extractGroupNoteImageFilename } from '../utils/urlHelpers';
+```
+
+En `deleteImage`, sustituir únicamente la declaración `const relativePath` por:
+
+```ts
+let relativePath = imageUrl.startsWith('/') ? imageUrl.slice(1) : imageUrl;
+if (isGroupNoteImageUrl(imageUrl)) {
+  const filename = extractGroupNoteImageFilename(imageUrl);
+  if (!filename || !isSafeFilename(filename)) return;
+  relativePath = `group-note-images/${filename}`;
+}
+```
+
+Conservar `safeDeleteFile(relativePath, UPLOADS_DIR)` y los logs ya corregidos en 2.1. Si A2 ha centralizado `UPLOADS_DIR`, la aserción de `unlink` importa esa constante en lugar de duplicar la raíz anterior; el fichero esperado sigue siendo `path.join(UPLOADS_DIR, 'group-note-images', 'persistida.png')`. La prueba falla tanto si se vuelve a guardar solo `url.pathname` como si se pierde el borrado físico. La autorización privada de medios y el cambio general de representación siguen en el incremento 11.
 
 Actualizar los consumidores de query. Importar `queryInput` y el esquema correspondiente en cada controlador. Sustituir en `NoteCrudController.getNotes` el bloque desde `const page` hasta `const paginate` por:
 
@@ -2224,18 +2808,30 @@ En `reminder.routes.test.ts`, cambiar el id sintético `r-1` por `550e8400-e29b-
 - [ ] **Step 4: Verde, superficie completa.**
 
 ```bash
-frontend/node_modules/.bin/prettier --write backend/src/routes backend/src/controllers backend/src/middleware/validate.ts backend/src/__tests__/writeContracts.routes.test.ts backend/src/__tests__/reminder.routes.test.ts frontend/src/services/accountService.ts frontend/src/services/api.ts
-(cd backend && npm test -- --runInBand src/__tests__/writeContracts.routes.test.ts src/__tests__/reminder.routes.test.ts src/__tests__/middleware.validate.test.ts src/__tests__/validation.test.ts src/__tests__/groupMember.controller.test.ts src/__tests__/account.controller.test.ts src/__tests__/notes.controller.test.ts src/__tests__/noteSharing.controller.test.ts src/__tests__/reminder.controller.test.ts)
+frontend/node_modules/.bin/prettier --write backend/src/routes backend/src/controllers backend/src/middleware/validate.ts backend/src/middleware/upload.ts backend/src/__tests__/writeContracts.routes.test.ts backend/src/__tests__/reminder.routes.test.ts frontend/src/services/accountService.ts frontend/src/services/api.ts
+(cd backend && npm test -- --runInBand src/__tests__/writeContracts.routes.test.ts src/__tests__/groupAccess.test.ts src/__tests__/ownerExit.test.ts src/__tests__/groupNote.controller.test.ts src/__tests__/middleware.upload.test.ts src/__tests__/reminder.routes.test.ts src/__tests__/middleware.validate.test.ts src/__tests__/validation.test.ts src/__tests__/groupMember.controller.test.ts src/__tests__/account.controller.test.ts src/__tests__/notes.controller.test.ts src/__tests__/noteSharing.controller.test.ts src/__tests__/reminder.controller.test.ts)
 (cd frontend && CI=true npm test -- --watchAll=false --runInBand src/services/__tests__/api.test.ts src/pages/__tests__/settingsAccountSync.test.tsx src/pages/__tests__/settings.test.tsx src/contexts/__tests__/SettingsContext.test.tsx)
 rg -n 'req\.query' backend/src/controllers
 ```
 
-Esperado: código 0 en pruebas; nueve pruebas nuevas de rutas pasan. La última búsqueda queda vacía (código 1): los cinco consumidores usan `queryInput`. Ejecutar también el gate común para comparar typecheck y build; los nuevos tipos no justifican errores adicionales. No cambiar fixtures de autorización por hacer pasar un resultado prohibido.
+Esperado: código 0 en pruebas; quince pruebas nuevas de rutas pasan. La última búsqueda queda vacía (código 1): los cinco consumidores usan `queryInput`. Ejecutar también el gate común para comparar typecheck y build; los nuevos tipos no justifican errores adicionales. No cambiar fixtures de autorización por hacer pasar un resultado prohibido.
+
+```bash
+(cd frontend
+node -e 'const c=require("./tsconfig.json");const o=c.compilerOptions;o.moduleResolution="node";delete o.allowImportingTsExtensions;require("fs").writeFileSync("tsconfig.interim.json",JSON.stringify(c,null,2))'
+npx tsc --noEmit --pretty false -p tsconfig.interim.json
+B_TYPES_RC=$?
+rm -f tsconfig.interim.json
+exit "$B_TYPES_RC"
+)
+```
+
+Esperado para el typecheck provisional: código 2 mientras subsista la deuda de la última base aceptada (523 diagnósticos en `ac7c95f`), cero diagnósticos nuevos en su lista normalizada y eliminación del archivo temporal. Si A ya sustituyó este paso por el typecheck definitivo, ejecutar `(cd frontend && npm run typecheck)`, con código 0. No usar el fallo de configuración del typecheck antiguo como evidencia de tipos.
 
 - [ ] **Step 5: Commit y aceptación del incremento.**
 
 ```bash
-git add backend/src/routes/noteRoutes.ts backend/src/routes/noteGroupRoutes.ts backend/src/routes/userGroupsRoutes.ts backend/src/routes/accountRoutes.ts backend/src/routes/reminderRoutes.ts backend/src/routes/contact.ts backend/src/controllers/note/NoteCrudController.ts backend/src/controllers/note/NoteSharingController.ts backend/src/controllers/note/NoteGroupController.ts backend/src/controllers/usergroup/GroupNoteController.ts backend/src/controllers/usergroup/GroupMemberController.ts backend/src/controllers/usergroup/UserGroupCrudController.ts backend/src/controllers/accountController.ts backend/src/controllers/reminderController.ts backend/src/controllers/auth.controller.ts backend/src/controllers/passwordController.ts backend/src/middleware/validate.ts backend/src/__tests__/reminder.routes.test.ts backend/src/__tests__/writeContracts.routes.test.ts frontend/src/services/accountService.ts frontend/src/services/api.ts
+git add backend/src/routes/noteRoutes.ts backend/src/routes/noteGroupRoutes.ts backend/src/routes/userGroupsRoutes.ts backend/src/routes/accountRoutes.ts backend/src/routes/reminderRoutes.ts backend/src/routes/contact.ts backend/src/controllers/note/NoteCrudController.ts backend/src/controllers/note/NoteSharingController.ts backend/src/controllers/note/NoteGroupController.ts backend/src/controllers/usergroup/GroupNoteController.ts backend/src/controllers/usergroup/GroupMemberController.ts backend/src/controllers/usergroup/UserGroupCrudController.ts backend/src/controllers/accountController.ts backend/src/controllers/reminderController.ts backend/src/controllers/auth.controller.ts backend/src/controllers/passwordController.ts backend/src/middleware/validate.ts backend/src/middleware/upload.ts backend/src/__tests__/reminder.routes.test.ts backend/src/__tests__/writeContracts.routes.test.ts frontend/src/services/accountService.ts frontend/src/services/api.ts
 git commit -m "feat(validación): conecta contratos parseados a rutas y controladores"
 ```
 
