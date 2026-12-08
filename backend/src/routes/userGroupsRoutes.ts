@@ -1,6 +1,7 @@
 import express from 'express';
 import { UserGroupController } from '../controllers/UserGroupController';
 import { authenticateToken } from '../middleware/auth';
+import { requireGroupMember } from '../middleware/groupAccess';
 import { upload } from '../middleware/upload';
 import { handleMulterError } from '../middleware/upload';
 import { validate } from '../middleware/validate';
@@ -66,6 +67,8 @@ router.put(
   validate(updateMemberRoleSchema),
   asyncHandler(userGroupController.updateMemberRole.bind(userGroupController))
 );
+
+router.use('/:id/notes', requireGroupMember);
 
 // Rutas para notas de grupo
 router.get('/:id/notes', asyncHandler(userGroupController.getGroupNotes.bind(userGroupController)));
