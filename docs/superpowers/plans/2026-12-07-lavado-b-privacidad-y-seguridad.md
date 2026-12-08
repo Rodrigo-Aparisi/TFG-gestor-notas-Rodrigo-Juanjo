@@ -65,7 +65,7 @@ exit "$B_TYPES_RC"
 )
 ```
 
-Esperado en la base `ac7c95f`: código 2 y 523 diagnósticos. Cada cambio frontend de B debe añadir cero diagnósticos a la lista normalizada de la última ejecución aceptada, no solo conservar el total; Claude lo hace cumplir en `frontend: interim typecheck`. La configuración temporal se elimina y no se confirma. Al arreglar A la cadena de herramientas, se usa su typecheck real y desaparece este paso provisional. Las pruebas nuevas de frontend importan los globals de Jest de `@jest/globals`, disponible en el lockfile de CRA, y el tipo `Mock` de `jest-mock`; no añaden errores por globals ausentes.
+Esperado en la base `ac7c95f`: código 2 y 523 diagnósticos. Cada cambio frontend de B debe añadir cero diagnósticos a la lista normalizada de la última ejecución aceptada, no solo conservar el total; Claude lo hace cumplir en `frontend: interim typecheck`. La configuración temporal se elimina y no se confirma. Al arreglar A la cadena de herramientas, se usa su typecheck real y desaparece este paso provisional. Las pruebas nuevas de frontend importan los globals de Jest de `@jest/globals`, disponible en el lockfile de CRA; no añaden errores por globals ausentes. Con `babel-plugin-jest-hoist` 27.5.1, ese `jest` importado no se puede referenciar dentro de una fábrica de `jest.mock`. En 1.2, 2.2 y 3.2 los dobles se crean fuera con nombres `mock*`, y las fábricas solo los consultan al invocar sus funciones, después de inicializarlos. El prefijo permite la referencia, pero no evita por sí solo el acceso antes de inicialización. Las otras pruebas que importan `jest` (`accountLogPrivacy`, `printDocument` y `exportHelpers`) solo lo usan fuera de fábricas; `resetToken` no importa `jest`. Ningún rojo esperado puede ser `Invalid variable access: jest` ni un error de inicialización del doble.
 
 Al existir el gate completo de A, desde su incremento 9, se exige todo verde. Las pruebas de los incrementos 1 a 4 comprueban controladores, routers reales y DOM con dobles; las carreras SQL se incorporan a `testDb` al llegar A2 y CSP/sandbox se comprueban en `e2e/` al llegar A4. No presentar mocks como PostgreSQL real ni JSDOM como aislamiento de navegador.
 
@@ -342,7 +342,8 @@ Crear `useUserGroups.uploads.test.ts`:
 import { expect, it, jest } from '@jest/globals';
 import { renderHook, waitFor } from '@testing-library/react';
 import { useUserGroups } from '../useUserGroups';
-jest.mock('../../services/api', () => ({ __esModule: true, default: { get: jest.fn(async () => ({ data: { groups: [] } })) } }));
+const mockGet = jest.fn(async () => ({ data: { groups: [] } }));
+jest.mock('../../services/api', () => ({ __esModule: true, default: { get: () => mockGet() } }));
 it('no exporta handlers de subida sin grupo que la página no consume', async () => {
   const { result } = renderHook(() => useUserGroups());
   await waitFor(() => expect(result.current.loading).toBe(false));
@@ -358,7 +359,7 @@ it('no exporta handlers de subida sin grupo que la página no consume', async ()
 (cd frontend && CI=true npm test -- --watchAll=false --runInBand src/hooks/__tests__/useUserGroups.uploads.test.ts)
 ```
 
-Esperado: código 1 por respuestas 200 donde se exige 403, alias de subida aún activo y handlers todavía exportados. Se importan routers existentes, así que el rojo no depende de un módulo nuevo ausente.
+Esperado: ambos comandos salen con 1. En backend hay respuestas 200 donde se exige 403 y un alias de subida aún activo. En frontend se ejecuta el único caso y falla porque el hook todavía exporta los handlers, después de resolver `mockGet` y salir de `loading`. Se importan routers existentes, así que el rojo no depende de un módulo nuevo ausente. Tras el paso 3, ese caso frontend pasa (1/1); la fábrica se transforma y ejecuta sin acceder al `jest` importado.
 
 - [ ] **Step 3: Crear `groupAccess.ts`.**
 
@@ -867,7 +868,7 @@ Esperado: rama nueva desde `lavado`, con el incremento 1 integrado. No cambiar t
 - Consumes: errores de Axios, SQL, SMTP y filesystem, rutas y valores recibidos del cliente, Winston y clientLogger actuales.
 - Produces: las mismas categorías de diagnóstico, sin errores crudos, credenciales, correos, contenido ni rutas privadas. Conserva metadatos operativos concretos: `reminderId`, ids internos de autenticación, estado HTTP y contadores. El middleware devuelve un 500 genérico también en desarrollo y un 404 sin URL.
 
-- [ ] **Step 1: Crear pruebas de privacidad y conservar diagnóstico útil.** Crear `logSinks.test.ts`. Esta prueba recorre los sumideros de ambos árboles y comprueba su contrato de datos; no reescribe fuentes. La lista positiva permite solamente expresiones operativas verificadas en su archivo. Cubre también cada fila del inventario y detecta reintroducciones de objetos Axios, SQL o rutas aunque cambie la línea.
+- [ ] **Step 1: Crear pruebas de privacidad y conservar diagnóstico útil.** Crear `logSinks.test.ts`. Dos casos con nombres fijos, uno para backend y otro para frontend, recorren los sumideros y comprueban su contrato de datos; no reescriben fuentes. Cada caso informa en una sola aserción todos los archivos y llamadas infractores de su árbol. Añadir, borrar o renombrar un archivo no cambia los nombres ni el número de casos en compare-gate. La lista positiva permite solamente expresiones operativas verificadas en su archivo. Cubre también cada fila del inventario y detecta reintroducciones de objetos Axios, SQL o rutas aunque cambie la línea.
 
 ```ts
 import fs from 'fs';
@@ -890,10 +891,10 @@ function sources(dir: string): string[] {
     return entry.isDirectory() ? sources(file) : /\.tsx?$/.test(file) ? [file] : [];
   });
 }
-for (const file of [...sources('backend/src'), ...sources('frontend/src')].filter(file => !helpers.has(file))) {
-  it(`el sumidero solo recibe categorías y metadatos permitidos: ${file}`, () => {
+it.each(['backend', 'frontend'])('los sumideros de %s solo reciben categorías y metadatos permitidos', project => {
+  const rejected: string[] = [];
+  for (const file of sources(`${project}/src`).filter(file => !helpers.has(file)).sort()) {
     const tree = ts.createSourceFile(file, fs.readFileSync(path.join(root, file), 'utf8'), ts.ScriptTarget.Latest, true);
-    const rejected: string[] = [];
     const allowed = (node: ts.Node): boolean => {
       if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isNumericLiteral(node)) return true;
       if (node.kind === ts.SyntaxKind.TrueKeyword || node.kind === ts.SyntaxKind.FalseKeyword) return true;
@@ -906,14 +907,17 @@ for (const file of [...sources('backend/src'), ...sources('frontend/src')].filte
     function visit(node: ts.Node): void {
       if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) &&
           ['console', 'logger', 'log', 'clientLogger'].includes(node.expression.expression.getText(tree))) {
-        if (!node.arguments.length || !node.arguments.every(allowed)) rejected.push(node.getText(tree));
+        if (!node.arguments.length || !node.arguments.every(allowed)) {
+          const line = tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1;
+          rejected.push(`${file}:${line}: ${node.getText(tree)}`);
+        }
       }
       ts.forEachChild(node, visit);
     }
     visit(tree);
-    expect(rejected).toEqual([]);
-  });
-}
+  }
+  expect(rejected).toEqual([]);
+});
 ```
 
 Si A2 ya separó `index.ts` y `app.ts`, mover las entradas de `safe` a los archivos que ahora contienen esas mismas expresiones, sin permitir nombres nuevos. Los helpers se excluyen deliberadamente del análisis de llamadas porque reciben categorías como parámetros; sus pruebas de comportamiento siguientes impiden perderlas.
@@ -1024,7 +1028,7 @@ it('clientLogger conserva la categoría y el mensaje de operación', () => {
 (cd frontend && CI=true npm test -- --watchAll=false --runInBand src/services/__tests__/accountLogPrivacy.test.ts)
 ```
 
-Esperado: ambos comandos salen con 1. El análisis informa los argumentos sensibles del inventario, las marcas aparecen en errores/paths/contacto/Axios y el scheduler aún pasa `error`. Las pruebas de categorías ya pasan y deben seguir pasando.
+Esperado: ambos comandos salen con 1. Los dos casos fijos de `logSinks` fallan e informan todos los archivos con argumentos sensibles del inventario; tras los reemplazos deben pasar 2/2 sin cambiar sus nombres. Las marcas aparecen en errores/paths/contacto/Axios y el scheduler aún pasa `error`. Las pruebas de categorías ya pasan y deben seguir pasando.
 
 - [ ] **Step 3: Aplicar los reemplazos puntuales del inventario.** Se construyó con búsquedas de llamadas y revisión de sus productores: Axios lleva `config.data`, Authorization y respuesta; errores SQL/SMTP/filesystem pueden llevar valores personales; URLs pueden llevar tokens. Se revisaron las plantillas interpoladas y los helpers, además de las coincidencias directas:
 
@@ -1324,33 +1328,38 @@ it('no interpreta el path antiguo como credencial', () => {
 
 ```tsx
 import { beforeEach, expect, it, jest } from '@jest/globals';
-import type { Mock } from 'jest-mock';
 import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import ResetPassword from '../ResetPassword';
-import api from '../../services/api';
 import { captureResetToken, clearResetToken } from '../../services/resetToken';
+const mockNavigate = jest.fn();
+const mockPost = jest.fn<Promise<{ data: { valid: boolean } }>, [string, { token: string }]>();
 jest.mock('react-router-dom', () => ({
   MemoryRouter: ({ children }: { children: React.ReactNode }) => require('react').createElement(require('react').Fragment, null, children),
   Link: ({ children, to }: { children: React.ReactNode; to: string }) => require('react').createElement('a', { href: to }, children),
-  useNavigate: () => jest.fn(),
+  useNavigate: () => mockNavigate,
+  useParams: () => ({}),
 }), { virtual: true });
-jest.mock('../../services/api', () => ({ __esModule: true, default: { post: jest.fn() } }));
+jest.mock('../../services/api', () => ({ __esModule: true, default: {
+  post: (...args: Parameters<typeof mockPost>) => mockPost(...args),
+} }));
 beforeEach(() => {
+  mockPost.mockReset();
+  mockNavigate.mockClear();
   clearResetToken();
   window.history.replaceState(null, '', '/reset-password#token=sintetico');
   captureResetToken();
 });
 it('valida por cuerpo y muestra formulario', async () => {
-  (api.post as Mock).mockResolvedValue({ data: { valid: true } });
+  mockPost.mockResolvedValue({ data: { valid: true } });
   render(<MemoryRouter><ResetPassword /></MemoryRouter>);
   await screen.findByText('Crear nueva contraseña');
-  expect(api.post).toHaveBeenCalledWith('/password/validate-token', { token: 'sintetico' });
+  expect(mockPost).toHaveBeenCalledWith('/password/validate-token', { token: 'sintetico' });
   expect(window.location.hash).toBe('');
 });
 it.each([429, 503])('distingue fallo %s del enlace inválido', async status => {
-  (api.post as Mock).mockRejectedValue({ response: { status } });
+  mockPost.mockRejectedValue({ response: { status } });
   render(<MemoryRouter><ResetPassword /></MemoryRouter>);
   await waitFor(() => expect(screen.queryByText('Verificando enlace...')).toBeNull());
   expect(screen.queryByText('Enlace inválido')).toBeNull();
@@ -1365,7 +1374,7 @@ it.each([429, 503])('distingue fallo %s del enlace inválido', async status => {
 (cd frontend && CI=true npm test -- --watchAll=false --runInBand src/services/__tests__/resetToken.test.ts src/pages/__tests__/ResetPassword.test.tsx)
 ```
 
-Esperado: código 1 por URL antigua y módulos nuevos aún ausentes.
+Esperado: código 1 por URL antigua en backend y por `resetToken.ts` aún ausente en frontend, sin errores de hoisting. Crear primero solo ese módulo con el código del paso 3 y repetir el comando frontend: `resetToken.test.ts` pasa 2/2, pero los tres casos de `ResetPassword.test.tsx` siguen rojos porque la página antigua obtiene un token vacío de `useParams`, muestra el enlace inválido y no llama al POST ni ofrece reintentar. Este segundo rojo comprueba el comportamiento de la página antes de conectarla; tras completar el paso 3 pasan 5/5 entre ambas suites frontend.
 
 - [ ] **Step 3: Implementar el transporte.** Sustituir `getPasswordResetUrl`:
 
@@ -1793,8 +1802,8 @@ import { expect, it, jest } from '@jest/globals';
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import Groups from '../Groups';
-import { exportAsPDF } from '../../utils/exportHelpers';
-jest.mock('../../utils/exportHelpers', () => ({ exportAsPDF: jest.fn() }));
+const mockExportAsPDF = jest.fn();
+jest.mock('../../utils/exportHelpers', () => ({ exportAsPDF: (...args: unknown[]) => mockExportAsPDF(...args) }));
 jest.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'u' } }) }));
 jest.mock('../../hooks/useUserGroups', () => ({ useUserGroups: () => ({
   userGroups: [{ id: 'g', name: 'Grupo', members: [] }],
@@ -1804,7 +1813,7 @@ jest.mock('../../hooks/useUserGroups', () => ({ useUserGroups: () => ({
   newNote: { title: '', content: '', images: [] }, editingNote: {},
 }) }));
 jest.mock('../../components/UserGroups/GroupNotesGrid', () => ({ __esModule: true, default: (props: { handleExportNote: (format: string, id: string) => void }) =>
-  <button onClick={() => props.handleExportNote('pdf', 'n')}>PDF de grupo</button> }));
+  require('react').createElement('button', { onClick: () => props.handleExportNote('pdf', 'n') }, 'PDF de grupo') }));
 jest.mock('../../components/UserGroups/UserGroupSidebar', () => () => null);
 jest.mock('../../components/UserGroups/CreateGroupNoteForm', () => () => null);
 jest.mock('../../components/UserGroups/GroupOfMembersList', () => () => null);
@@ -1812,7 +1821,7 @@ jest.mock('../../components/UserGroups/GroupTabs', () => () => null);
 it('el callback entregado por Groups al menú usa impresión segura', () => {
   render(<Groups />);
   fireEvent.click(screen.getByText('PDF de grupo'));
-  expect(exportAsPDF).toHaveBeenCalledWith('<script>t</script>', 'contador = 0', { author: 'Autor', images: [] });
+  expect(mockExportAsPDF).toHaveBeenCalledWith('<script>t</script>', 'contador = 0', { author: 'Autor', images: [] });
 });
 ```
 
@@ -1822,7 +1831,7 @@ it('el callback entregado por Groups al menú usa impresión segura', () => {
 (cd frontend && CI=true npm test -- --watchAll=false --runInBand src/pages/__tests__/Groups.export.test.tsx)
 ```
 
-Esperado: código 1, el helper no recibe ninguna llamada porque el switch de `Groups` no tiene PDF.
+Esperado: código 1, se ejecuta el único caso y `mockExportAsPDF` no recibe ninguna llamada porque el switch de `Groups` no tiene PDF. Tras el paso 3 pasa 1/1 con título, contenido, autor e imágenes exactos. La fábrica no usa bindings importados ni lee el doble antes de que se inicialice.
 
 - [ ] **Step 3: Código.** Importar `exportAsPDF` en `Groups.tsx`; sustituir el `case 'html'` completo por:
 
@@ -2439,7 +2448,7 @@ Esperado: un commit con seis archivos.
 
 ### Task 4.3: Conectar contratos a rutas y consumidores
 
-**Files:** modificar también `backend/src/middleware/validate.ts` y `backend/src/middleware/upload.ts`; modificar `backend/src/routes/noteRoutes.ts`, `noteGroupRoutes.ts`, `userGroupsRoutes.ts`, `accountRoutes.ts`, `reminderRoutes.ts`, `contact.ts`; modificar `backend/src/controllers/note/NoteCrudController.ts`, `note/NoteSharingController.ts`, `note/NoteGroupController.ts`, `usergroup/GroupNoteController.ts`, `usergroup/GroupMemberController.ts`, `usergroup/UserGroupCrudController.ts`, `accountController.ts`, `reminderController.ts`, `auth.controller.ts`, `passwordController.ts`; modificar `backend/src/__tests__/reminder.routes.test.ts`, `frontend/src/services/accountService.ts`, `frontend/src/services/api.ts`; crear `backend/src/__tests__/writeContracts.routes.test.ts`. Los nombres de rutas y controladores abreviados en esta lista son relativos a sus respectivos directorios.
+**Files:** modificar también `backend/src/middleware/validate.ts` y `backend/src/middleware/upload.ts`; modificar `backend/src/routes/noteRoutes.ts`, `noteGroupRoutes.ts`, `userGroupsRoutes.ts`, `accountRoutes.ts`, `reminderRoutes.ts`, `contact.ts`; modificar `backend/src/controllers/note/NoteCrudController.ts`, `note/NoteSharingController.ts`, `note/NoteGroupController.ts`, `usergroup/GroupNoteController.ts`, `usergroup/GroupMemberController.ts`, `usergroup/UserGroupCrudController.ts`, `accountController.ts`, `reminderController.ts`, `auth.controller.ts`, `passwordController.ts`; modificar `backend/src/__tests__/reminder.routes.test.ts`, `backend/src/__tests__/notes.controller.test.ts`, `frontend/src/services/accountService.ts`, `frontend/src/services/api.ts`; crear `backend/src/__tests__/writeContracts.routes.test.ts`. Los nombres de rutas y controladores abreviados en esta lista son relativos a sus respectivos directorios.
 
 **Interfaces:**
 
@@ -2548,13 +2557,29 @@ it('rechaza la URL histórica de otro origen antes de escribir', async () => {
 });
 ```
 
+En `notes.controller.test.ts`, dentro de `Notes Controller > getNotes`, sustituir el caso completo `should enforce maximum limit of 100` (línea 273 de `ac7c95f`) por este bloque. Se conserva el nombre: imponer el máximo ahora significa rechazar el valor antes de SQL. Se elige mantener el 400 de `notesQuery` para que ruta y controlador compartan el contrato cerrado de 4.2, sin un ajuste silencioso adicional. Eliminar las tres llamadas `mockResolvedValueOnce` del caso anterior, no solo cambiar la aserción final: `clearAllMocks` conserva esa cola y contaminaría los casos siguientes.
+
+```ts
+it('should enforce maximum limit of 100', async () => {
+  mockReq.query = { limit: '500' };
+
+  await controller.getNotes(mockReq as Request, mockRes as Response, mockNext);
+
+  expect(mockPool.query).not.toHaveBeenCalled();
+  expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
+  expect(mockRes.json).not.toHaveBeenCalled();
+});
+```
+
+El caso no configura respuestas SQL, ni únicas ni persistentes. Se conserva el payload `limit=500` y el número de casos; no hay renombre ni se necesita `--allow-missing-tests` en el incremento 4. La única excepción de nombres sigue siendo la de 3.4.
+
 - [ ] **Step 2: Rojo.**
 
 ```bash
-(cd backend && npm test -- --runInBand src/__tests__/writeContracts.routes.test.ts)
+(cd backend && npm test -- --runInBand src/__tests__/writeContracts.routes.test.ts src/__tests__/notes.controller.test.ts)
 ```
 
-Esperado: código 1 por aserciones de contrato; rutas sin esquema llegan al pool y `false` se convierte en `true` al crear ajustes. La prueba de imagen detecta además el path incorrecto que actualmente recibe unlink para una URL absoluta. El cliente simulado responde a BEGIN, consultas y ROLLBACK, así que la ejecución roja termina sin `--forceExit` ni promesas colgadas.
+Esperado: código 1 por aserciones de contrato; rutas sin esquema llegan al pool y `false` se convierte en `true` al crear ajustes. En `notes.controller`, solo falla el caso del máximo: el controlador antiguo ajusta `500` a `100` e intenta consultar SQL, violando la primera aserción. No quedan respuestas pendientes para los otros 19 casos. La prueba de imagen detecta además el path incorrecto que actualmente recibe unlink para una URL absoluta. El cliente simulado responde a BEGIN, consultas y ROLLBACK, así que la ejecución roja termina sin `--forceExit` ni promesas colgadas.
 
 - [ ] **Step 3: Insertar validación mediante el siguiente comando.** Mantiene el orden de rutas, rate limiters existentes y autenticación. Los nuevos validadores de parámetros se ejecutan antes de Multer; el body vacío de multipart se valida después de él. Ningún código recibe `req.query` reasignado.
 
@@ -2808,13 +2833,13 @@ En `reminder.routes.test.ts`, cambiar el id sintético `r-1` por `550e8400-e29b-
 - [ ] **Step 4: Verde, superficie completa.**
 
 ```bash
-frontend/node_modules/.bin/prettier --write backend/src/routes backend/src/controllers backend/src/middleware/validate.ts backend/src/middleware/upload.ts backend/src/__tests__/writeContracts.routes.test.ts backend/src/__tests__/reminder.routes.test.ts frontend/src/services/accountService.ts frontend/src/services/api.ts
+frontend/node_modules/.bin/prettier --write backend/src/routes backend/src/controllers backend/src/middleware/validate.ts backend/src/middleware/upload.ts backend/src/__tests__/writeContracts.routes.test.ts backend/src/__tests__/reminder.routes.test.ts backend/src/__tests__/notes.controller.test.ts frontend/src/services/accountService.ts frontend/src/services/api.ts
 (cd backend && npm test -- --runInBand src/__tests__/writeContracts.routes.test.ts src/__tests__/groupAccess.test.ts src/__tests__/ownerExit.test.ts src/__tests__/groupNote.controller.test.ts src/__tests__/middleware.upload.test.ts src/__tests__/reminder.routes.test.ts src/__tests__/middleware.validate.test.ts src/__tests__/validation.test.ts src/__tests__/groupMember.controller.test.ts src/__tests__/account.controller.test.ts src/__tests__/notes.controller.test.ts src/__tests__/noteSharing.controller.test.ts src/__tests__/reminder.controller.test.ts)
 (cd frontend && CI=true npm test -- --watchAll=false --runInBand src/services/__tests__/api.test.ts src/pages/__tests__/settingsAccountSync.test.tsx src/pages/__tests__/settings.test.tsx src/contexts/__tests__/SettingsContext.test.tsx)
 rg -n 'req\.query' backend/src/controllers
 ```
 
-Esperado: código 0 en pruebas; quince pruebas nuevas de rutas pasan. La última búsqueda queda vacía (código 1): los cinco consumidores usan `queryInput`. Ejecutar también el gate común para comparar typecheck y build; los nuevos tipos no justifican errores adicionales. No cambiar fixtures de autorización por hacer pasar un resultado prohibido.
+Esperado: código 0 en pruebas; quince pruebas nuevas de rutas y los 20 casos de `notes.controller` pasan, incluido el rechazo 400 de `limit=500` sin SQL y sin contaminar las pruebas posteriores. La última búsqueda queda vacía (código 1): los cinco consumidores usan `queryInput`. Ejecutar también el gate común para comparar typecheck y build; los nuevos tipos no justifican errores adicionales. No cambiar fixtures de autorización por hacer pasar un resultado prohibido.
 
 ```bash
 (cd frontend
@@ -2831,7 +2856,7 @@ Esperado para el typecheck provisional: código 2 mientras subsista la deuda de 
 - [ ] **Step 5: Commit y aceptación del incremento.**
 
 ```bash
-git add backend/src/routes/noteRoutes.ts backend/src/routes/noteGroupRoutes.ts backend/src/routes/userGroupsRoutes.ts backend/src/routes/accountRoutes.ts backend/src/routes/reminderRoutes.ts backend/src/routes/contact.ts backend/src/controllers/note/NoteCrudController.ts backend/src/controllers/note/NoteSharingController.ts backend/src/controllers/note/NoteGroupController.ts backend/src/controllers/usergroup/GroupNoteController.ts backend/src/controllers/usergroup/GroupMemberController.ts backend/src/controllers/usergroup/UserGroupCrudController.ts backend/src/controllers/accountController.ts backend/src/controllers/reminderController.ts backend/src/controllers/auth.controller.ts backend/src/controllers/passwordController.ts backend/src/middleware/validate.ts backend/src/middleware/upload.ts backend/src/__tests__/reminder.routes.test.ts backend/src/__tests__/writeContracts.routes.test.ts frontend/src/services/accountService.ts frontend/src/services/api.ts
+git add backend/src/routes/noteRoutes.ts backend/src/routes/noteGroupRoutes.ts backend/src/routes/userGroupsRoutes.ts backend/src/routes/accountRoutes.ts backend/src/routes/reminderRoutes.ts backend/src/routes/contact.ts backend/src/controllers/note/NoteCrudController.ts backend/src/controllers/note/NoteSharingController.ts backend/src/controllers/note/NoteGroupController.ts backend/src/controllers/usergroup/GroupNoteController.ts backend/src/controllers/usergroup/GroupMemberController.ts backend/src/controllers/usergroup/UserGroupCrudController.ts backend/src/controllers/accountController.ts backend/src/controllers/reminderController.ts backend/src/controllers/auth.controller.ts backend/src/controllers/passwordController.ts backend/src/middleware/validate.ts backend/src/middleware/upload.ts backend/src/__tests__/reminder.routes.test.ts backend/src/__tests__/notes.controller.test.ts backend/src/__tests__/writeContracts.routes.test.ts frontend/src/services/accountService.ts frontend/src/services/api.ts
 git commit -m "feat(validación): conecta contratos parseados a rutas y controladores"
 ```
 
