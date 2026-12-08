@@ -6,7 +6,7 @@ export const executeQuery = async (query: string, params?: any[]) => {
     const result = await pool.query(query, params);
     return result.rows;
   } catch (error) {
-    console.error('Error ejecutando query:', error);
+    console.error('Error ejecutando query:');
     throw error;
   }
 };

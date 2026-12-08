@@ -72,7 +72,7 @@ const Reminders: React.FC = () => {
           setReminders(transformedReminders);
         }
       } catch (error) {
-        console.error('Error loading reminders:', error);
+        console.error('Error loading reminders:');
       }
     };
 
@@ -163,7 +163,7 @@ const Reminders: React.FC = () => {
         });
       }
     } catch (error) {
-      console.error('Error:', error);
+      console.error('Error:');
       toast.error(error instanceof Error ? error.message : 'Error al crear el recordatorio');
     }
   };
@@ -178,7 +178,7 @@ const Reminders: React.FC = () => {
       // Cerrar el popup o modal
       setFocusedReminder(null);
     } catch (error) {
-      console.error('Error al eliminar recordatorio:', error);
+      console.error('Error al eliminar recordatorio:');
     }
   };
 
@@ -258,7 +258,7 @@ const Reminders: React.FC = () => {
         document.body.style.overflow = '';
       }
     } catch (error) {
-      console.error('Error al actualizar recordatorio:', error);
+      console.error('Error al actualizar recordatorio:');
     }
   };
 

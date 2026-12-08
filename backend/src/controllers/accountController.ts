@@ -46,7 +46,7 @@ export const accountController = {
           const uploadsDir = path.join(__dirname, '..', '..', 'uploads');
           await safeDeleteFile(safePath, uploadsDir);
         } else {
-          console.warn(`Path inseguro detectado en DB: ${previousImagePath}`);
+          console.warn('Path inseguro detectado en DB');
         }
       }
 

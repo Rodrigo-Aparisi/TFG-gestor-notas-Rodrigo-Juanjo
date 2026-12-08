@@ -29,10 +29,10 @@ router.post('/', contactLimiter, async (req: Request, res: Response, next: NextF
       throw new Error('No se pudo enviar el mensaje');
     }
   } catch (error) {
-    console.error('Error en ruta de contacto:', error);
+    console.error('Error en ruta de contacto:');
     res.status(500).json({
       error: 'Error interno del servidor',
-      message: error instanceof Error ? error.message : 'Error desconocido',
+      message: 'No se pudo enviar el mensaje',
     });
   }
 });

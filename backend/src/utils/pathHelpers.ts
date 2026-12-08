@@ -31,19 +31,19 @@ export function validateSafePath(filePath: string, allowedDir: string): string |
 
     // Check if the resolved path starts with the allowed directory
     if (!absolutePath.startsWith(absoluteAllowedDir)) {
-      logger.warn(`Path traversal attempt detected: "${filePath}" escapes "${allowedDir}"`);
+      logger.warn('Path traversal attempt detected: outside allowed directory');
       return null;
     }
 
     // Additional check: ensure no .. remains in normalized path
     if (normalizedPath.includes('..')) {
-      logger.warn(`Path traversal attempt detected: "${filePath}" contains ".."`);
+      logger.warn('Path traversal attempt detected: parent segment');
       return null;
     }
 
     return absolutePath;
   } catch (error) {
-    logger.error('Error validating path:', error);
+    logger.error('Error validating path:');
     return null;
   }
 }
@@ -63,7 +63,7 @@ export async function safeDeleteFile(filePath: string, allowedDir: string): Prom
     const safePath = validateSafePath(filePath, allowedDir);
 
     if (!safePath) {
-      logger.warn(`Refusing to delete unsafe path: ${filePath}`);
+      logger.warn('Refusing to delete unsafe path');
       return false;
     }
 
@@ -77,7 +77,7 @@ export async function safeDeleteFile(filePath: string, allowedDir: string): Prom
       throw err;
     }
   } catch (error) {
-    logger.error(`Error deleting file: ${filePath}`, error);
+    logger.error('Error deleting file');
     return false;
   }
 }
@@ -96,19 +96,19 @@ export async function safeDeleteFile(filePath: string, allowedDir: string): Prom
 export function isSafeFilename(filename: string): boolean {
   // Check for any path separators (Unix or Windows)
   if (filename.includes('/') || filename.includes('\\')) {
-    logger.warn(`Unsafe filename detected: ${filename}`);
+    logger.warn('Unsafe filename detected');
     return false;
   }
 
   // Check for hidden files or special names
   if (filename.startsWith('.') || filename === '.' || filename === '..') {
-    logger.warn(`Suspicious filename detected: ${filename}`);
+    logger.warn('Suspicious filename detected');
     return false;
   }
 
   // Check for null bytes (common in path traversal attacks)
   if (filename.includes('\0')) {
-    logger.warn(`Null byte detected in filename: ${filename}`);
+    logger.warn('Null byte detected in filename');
     return false;
   }
 
@@ -149,7 +149,7 @@ export function extractSafeRelativePath(
 
   // Validate that result doesn't contain path traversal
   if (relativePath.includes('..') || relativePath.includes('\0')) {
-    logger.warn(`Path traversal detected in DB path: ${dbPath}`);
+    logger.warn('Path traversal detected in DB path');
     return null;
   }
 

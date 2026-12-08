@@ -50,7 +50,7 @@ export const passwordController = {
         message: 'Si tu correo está registrado, recibirás un enlace para restablecer tu contraseña',
       });
     } catch (error) {
-      logger.error('Error al solicitar restablecimiento de contraseña:', { error });
+      logger.error('Error al solicitar restablecimiento de contraseña:');
       return res.status(500).json({ error: 'Error al procesar la solicitud' });
     }
   },
@@ -111,7 +111,7 @@ export const passwordController = {
         message: 'Contraseña actualizada correctamente',
       });
     } catch (error) {
-      logger.error('Error al restablecer contraseña:', { error });
+      logger.error('Error al restablecer contraseña:');
       return res.status(500).json({ error: 'Error al procesar la solicitud' });
     }
   },
@@ -132,7 +132,7 @@ export const passwordController = {
 
       return res.status(200).json({ valid: true });
     } catch (error) {
-      logger.error('Error al validar token:', { error });
+      logger.error('Error al validar token:');
       return res.status(500).json({ error: 'Error al procesar la solicitud' });
     }
   },

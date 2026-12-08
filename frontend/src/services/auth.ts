@@ -99,7 +99,7 @@ export const authService = {
         localStorage.setItem('user', JSON.stringify(updatedUser));
       }
     } catch (error) {
-      console.error('Error updating user profile:', error);
+      console.error('Error updating user profile:');
       throw error;
     }
   },
@@ -133,7 +133,7 @@ export const authService = {
         JSON.parse(userStr) as User; // Validate JSON
         return true;
       } catch (error) {
-        console.error('Error parsing user data:', error);
+        console.error('Error parsing user data:');
         themeService.resetToDefault();
         return false;
       }

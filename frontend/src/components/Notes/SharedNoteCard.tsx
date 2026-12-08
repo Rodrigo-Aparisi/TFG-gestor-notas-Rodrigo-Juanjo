@@ -54,11 +54,11 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
 
       toast.success('Cambios guardados correctamente');
     } catch (error: unknown) {
-      console.error('Error al actualizar la nota compartida:', error);
+      console.error('Error al actualizar la nota compartida:');
       const apiError = error as { response?: { data?: unknown; status?: number } };
 
       if (error && typeof error === 'object' && 'response' in error) {
-        console.error('Error response:', apiError.response?.data);
+        console.error('Error response:');
         console.error('Error status:', apiError.response?.status);
       }
 
@@ -161,7 +161,7 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
 
       toast.success('Imagen subida correctamente');
     } catch (error: unknown) {
-      console.error('Error al subir imagen:', error);
+      console.error('Error al subir imagen:');
       toast.error('Error al subir imagen');
     } finally {
       setIsSaving(false);
@@ -179,7 +179,7 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
 
       toast.success('Imagen eliminada');
     } catch (error: unknown) {
-      console.error('Error al eliminar imagen:', error);
+      console.error('Error al eliminar imagen:');
       toast.error('Error al eliminar imagen');
     } finally {
       setIsSaving(false);

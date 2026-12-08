@@ -32,9 +32,7 @@ if (process.env.NODE_ENV !== 'test') {
   try {
     validateEnv();
   } catch (err) {
-    logger.error('[STARTUP] Configuración de entorno inválida', {
-      error: err instanceof Error ? err.message : err,
-    });
+    logger.error('[STARTUP] Configuración de entorno inválida');
     process.exit(1);
   }
 }
@@ -121,7 +119,7 @@ app.use(
       // Allow requests without Origin header (mobile apps, curl, server-to-server)
       if (!origin) return callback(null, true);
       if (allowedOrigins.includes(origin)) return callback(null, true);
-      logger.warn('[CORS] Request rejected from unlisted origin', { origin });
+      logger.warn('[CORS] Request rejected from unlisted origin');
       callback(new Error(`CORS: Origin "${origin}" not in allowed list`));
     },
     credentials: true,
@@ -150,7 +148,7 @@ app.use(
     next: express.NextFunction
   ) => {
     if (err && err.code === 'EACCES') {
-      logger.error('Error de permisos en el sistema de archivos', { error: err.message });
+      logger.error('Error de permisos en el sistema de archivos');
       return res.status(500).json({
         success: false,
         error: { message: 'Error de permisos al acceder a los archivos' },
@@ -179,7 +177,7 @@ app.use('/api/password', passwordRoutes);
 // Middleware de logging para depuración (solo en desarrollo)
 if (process.env.NODE_ENV !== 'production') {
   app.use((req, res, next) => {
-    logger.debug(`${req.method} ${req.url}`);
+    logger.debug('Petición recibida', { method: req.method });
     next();
   });
 }
@@ -202,9 +200,7 @@ async function cleanupExpiredTokens() {
       logger.info(`Tokens expirados eliminados: ${result.rowCount}`);
     }
   } catch (error) {
-    logger.error('Error al limpiar tokens', {
-      error: error instanceof Error ? error.message : 'Unknown',
-    });
+    logger.error('Error al limpiar tokens');
   }
 }
 
@@ -232,7 +228,7 @@ async function shutdown(signal: string): Promise<void> {
     await pool.end();
     logger.info('Pool de PostgreSQL cerrado correctamente');
   } catch (err) {
-    logger.error('Error al cerrar el pool de PostgreSQL', { err });
+    logger.error('Error al cerrar el pool de PostgreSQL');
   }
   process.exit(0);
 }

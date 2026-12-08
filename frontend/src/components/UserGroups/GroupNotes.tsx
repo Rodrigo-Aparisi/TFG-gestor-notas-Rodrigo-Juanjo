@@ -116,7 +116,7 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
             setError(null);
           }
         } catch (err) {
-          console.error('Error al actualizar título:', err);
+          console.error('Error al actualizar título:');
           setError('Error al actualizar el título');
           setLocalTitle(note.title || '');
         }
@@ -142,7 +142,7 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
             setError(null);
           }
         } catch (err) {
-          console.error('Error al actualizar contenido:', err);
+          console.error('Error al actualizar contenido:');
           setError('Error al actualizar el contenido');
           setLocalContent(note.content || '');
         }
@@ -156,7 +156,7 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
       await onDeleteNote(note.id);
       setError(null);
     } catch (err) {
-      console.error('Error al eliminar nota:', err);
+      console.error('Error al eliminar nota:');
       setError('Error al eliminar la nota');
     }
   };

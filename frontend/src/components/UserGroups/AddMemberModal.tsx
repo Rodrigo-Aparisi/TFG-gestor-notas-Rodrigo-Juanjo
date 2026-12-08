@@ -102,7 +102,7 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({ onClose, onAddMember, g
       setSuggestions(response.users || []);
       setShowSuggestions((response.users || []).length > 0);
     } catch (error) {
-      console.error('Error al buscar usuarios:', error);
+      console.error('Error al buscar usuarios:');
       setSuggestions([]);
       setShowSuggestions(false);
     }

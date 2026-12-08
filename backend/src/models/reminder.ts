@@ -57,7 +57,7 @@ export class Reminder {
 
       return formattedResults;
     } catch (error) {
-      console.error('Error in find:', error);
+      console.error('Error in find:');
       throw error;
     }
   }
@@ -106,7 +106,7 @@ export class Reminder {
 
       return reminder;
     } catch (error) {
-      console.error('Error in create:', error);
+      console.error('Error in create:');
       throw error;
     }
   }
@@ -166,7 +166,7 @@ export class Reminder {
 
       return updatedReminder;
     } catch (error) {
-      console.error('Error en findOneAndUpdate:', error);
+      console.error('Error en findOneAndUpdate:');
       throw error;
     }
   }
@@ -191,7 +191,7 @@ export class Reminder {
 
       return result.rows[0];
     } catch (error) {
-      console.error('Error in findOneAndDelete:', error);
+      console.error('Error in findOneAndDelete:');
       throw error;
     }
   }
@@ -245,7 +245,7 @@ export class Reminder {
 
       return reminders;
     } catch (error) {
-      console.error('Error en findWithStatus:', error);
+      console.error('Error en findWithStatus:');
       if (error instanceof Error) {
         throw error;
       } else {
@@ -305,7 +305,7 @@ export class Reminder {
         hasTime: row.hasTime || false,
       }));
     } catch (error) {
-      console.error('Error en Reminder.search:', error);
+      console.error('Error en Reminder.search:');
       throw error;
     }
   }
@@ -346,7 +346,7 @@ export class Reminder {
         dateTime: new Date(row.dateTime),
       }));
     } catch (error) {
-      console.error('Error al buscar recordatorios para notificación por correo:', error);
+      console.error('Error al buscar recordatorios para notificación por correo:');
       throw error;
     }
   }

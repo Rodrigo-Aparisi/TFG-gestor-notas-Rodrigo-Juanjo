@@ -21,12 +21,12 @@ export const pool = new Pool({
 });
 
 pool.on('error', err => {
-  logger.error('Unexpected error on idle PostgreSQL client', { message: err.message });
+  logger.error('Unexpected error on idle PostgreSQL client');
 });
 
 pool.connect((_err, _client, release) => {
   if (_err) {
-    logger.error('Error al conectar a la base de datos', { message: _err.message });
+    logger.error('Error al conectar a la base de datos');
     return;
   }
   release();

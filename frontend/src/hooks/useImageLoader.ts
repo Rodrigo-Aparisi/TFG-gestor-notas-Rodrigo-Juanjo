@@ -21,7 +21,7 @@ export const useImageLoader = (imageUrl: string) => {
     img.onerror = () => {
       setError(true);
       setLoaded(false);
-      console.error(`Error loading image: ${imageUrl}`);
+      console.error('Error loading image');
     };
 
     const fullUrl = imageUrl.startsWith('http')

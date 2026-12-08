@@ -162,7 +162,7 @@ const Groups: React.FC = () => {
         toast.success('Imagen subida correctamente');
       }
     } catch (error) {
-      console.error('Error al subir la imagen:', error);
+      console.error('Error al subir la imagen:');
       toast.error('Error al subir la imagen');
     }
   };
@@ -209,7 +209,7 @@ const Groups: React.FC = () => {
         }
       }
     } catch (error) {
-      console.error('Error al subir la imagen:', error);
+      console.error('Error al subir la imagen:');
       toast.error('Error al subir la imagen');
     }
   };
@@ -237,7 +237,7 @@ const Groups: React.FC = () => {
 
       toast.success('Imagen eliminada correctamente');
     } catch (error) {
-      console.error('Error al eliminar la imagen:', error);
+      console.error('Error al eliminar la imagen:');
       toast.error('Error al eliminar la imagen');
     }
   };
@@ -268,7 +268,7 @@ const Groups: React.FC = () => {
         toast.success('Permisos actualizados correctamente');
       }
     } catch (error: unknown) {
-      console.error('Error al actualizar permisos:', error);
+      console.error('Error al actualizar permisos:');
       const apiError = error as ApiErrorResponse;
 
       // Verificar si el error es específicamente por intentar editar los propios permisos
@@ -336,7 +336,7 @@ const Groups: React.FC = () => {
 
       return false;
     } catch (error: unknown) {
-      console.error('Error al cambiar el nombre del grupo:', error);
+      console.error('Error al cambiar el nombre del grupo:');
       const apiError = error as ApiErrorResponse;
 
       if (apiError.response?.status === 403) {
@@ -370,7 +370,7 @@ const Groups: React.FC = () => {
 
       return false;
     } catch (error: unknown) {
-      console.error('Error al cambiar la descripción del grupo:', error);
+      console.error('Error al cambiar la descripción del grupo:');
       const apiError = error as ApiErrorResponse;
 
       if (apiError.response?.status === 403) {

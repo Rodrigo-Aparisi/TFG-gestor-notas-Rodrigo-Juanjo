@@ -49,7 +49,7 @@ export const useUserGroups = () => {
       const groups = response.data?.groups || [];
       setUserGroups(Array.isArray(groups) ? groups : []);
     } catch (err: unknown) {
-      console.error('Error al cargar los grupos:', err);
+      console.error('Error al cargar los grupos:');
       setError(getErrorMessage(err));
       toast.error('Error al cargar los grupos');
       setUserGroups([]); // Siempre establece un array vacío en caso de error
@@ -69,7 +69,7 @@ export const useUserGroups = () => {
       const notes = response.data?.notes || [];
       setGroupNotes(Array.isArray(notes) ? notes : []);
     } catch (err: unknown) {
-      console.error('Error al cargar las notas del grupo:', err);
+      console.error('Error al cargar las notas del grupo:');
       setError(getErrorMessage(err));
       toast.error('Error al cargar las notas del grupo');
       setGroupNotes([]);
@@ -323,7 +323,7 @@ export const useUserGroups = () => {
 
         return false;
       } catch (err: unknown) {
-        console.error('Error al actualizar nota:', err);
+        console.error('Error al actualizar nota:');
         setError(getErrorMessage(err));
         toast.error('Error al actualizar la nota del grupo');
         return false;
@@ -390,7 +390,7 @@ export const useUserGroups = () => {
           }
         }
       } catch (err) {
-        console.error('Error al subir imagen:', err);
+        console.error('Error al subir imagen:');
         toast.error('Error al subir la imagen');
       } finally {
         setLoading(false);
@@ -434,7 +434,7 @@ export const useUserGroups = () => {
 
         toast.success('Imagen eliminada correctamente');
       } catch (err) {
-        console.error('Error al eliminar imagen:', err);
+        console.error('Error al eliminar imagen:');
         toast.error('Error al eliminar la imagen');
       } finally {
         setLoading(false);
@@ -680,7 +680,7 @@ export const useUserGroups = () => {
 
       toast.success('Imagen eliminada correctamente');
     } catch (error) {
-      console.error('Error al eliminar la imagen:', error);
+      console.error('Error al eliminar la imagen:');
       toast.error('Error al eliminar la imagen');
     }
   };

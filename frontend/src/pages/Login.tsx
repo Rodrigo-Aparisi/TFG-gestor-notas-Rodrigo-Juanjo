@@ -111,7 +111,7 @@ const Login: React.FC = () => {
         navigate('/notes', { replace: true });
       }
     } catch (error: unknown) {
-      console.error('Error en el login:', error);
+      console.error('Error en el login:');
       const errorMessage = error instanceof Error ? error.message : 'Error en el inicio de sesión';
       toast.error(errorMessage, {
         duration: 4000,
@@ -168,7 +168,7 @@ const Login: React.FC = () => {
         setFormMode('login');
       }
     } catch (error: unknown) {
-      console.error('Error en el registro:', error);
+      console.error('Error en el registro:');
       const errorMessage = error instanceof Error ? error.message : 'Error en el registro';
       // Mostrar toast con el error
       toast.error(errorMessage, {

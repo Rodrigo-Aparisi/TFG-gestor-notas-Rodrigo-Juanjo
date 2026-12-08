@@ -47,7 +47,7 @@ const ShareNote: React.FC<ShareNoteProps> = ({ noteId }) => {
         setSuggestions(response.users || []);
         setShowSuggestions((response.users || []).length > 0);
       } catch (error) {
-        console.error('Error al buscar usuarios:', error);
+        console.error('Error al buscar usuarios:');
         setSuggestions([]);
         setShowSuggestions(false);
       }
@@ -78,7 +78,7 @@ const ShareNote: React.FC<ShareNoteProps> = ({ noteId }) => {
       toast.success('Nota compartida exitosamente');
       setUsername('');
     } catch (error) {
-      console.error('Error al compartir la nota:', error);
+      console.error('Error al compartir la nota:');
       toast.error('Error al compartir la nota');
     } finally {
       setIsSharing(false);

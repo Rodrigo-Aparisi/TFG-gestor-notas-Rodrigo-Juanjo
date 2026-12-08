@@ -27,12 +27,11 @@ export const emailSchedulerService = {
         if (result.status === 'rejected') {
           logger.error('Error al enviar correo de recordatorio', {
             reminderId: reminders[index]?.id,
-            error: result.reason,
           });
         }
       });
     } catch (error) {
-      logger.error('Error al programar correos de recordatorio:', { error });
+      logger.error('Error al programar correos de recordatorio:');
     }
   },
 };
