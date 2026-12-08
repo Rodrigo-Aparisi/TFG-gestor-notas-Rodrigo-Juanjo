@@ -96,16 +96,17 @@ Migraciones (K-22):
   detecta: no deshace un cierre que ya ocurrió, así que lo que previene es el análisis previo. Tests: `COMMIT` tras un comentario, en la misma línea que otra sentencia, `COMMIT WORK`, `END;`,
   dentro de un comentario o de una cadena (no se rechaza), funciones y bloques `DO` válidos, y 000 y 001 aceptados.
 - Esquema base congelado: `database.sql` pasa a `backend/migrations/000_baseline.sql` (`git mv`, mismo contenido).
-  Los ficheros históricos 001 a 003 traen su propio `BEGIN`/`COMMIT` (002 y 003) y su efecto ya está en 000 (tras
-  000 eran operaciones sin cambios, `schema-comparison.md`). En una base vacía el ejecutor aplica 000 y anota 000 a
-  003 (001 a 003 como incluidas en 000, sin ejecutarlas) en una sola transacción, y sigue con 004 a N; así una
+  Los ficheros históricos 001 a 003 traen su propio `BEGIN`/`COMMIT` (002 y 003) y su efecto ya está en 000: tras 000 no cambian
+  tablas, columnas, restricciones, índices, vistas ni disparadores, pero 001 vuelve a crear `cleanup_expired_tokens()`
+  con comentarios dentro del cuerpo, así que producción guarda otro texto de la función (`schema-comparison.md` v3). En una base vacía el ejecutor aplica 000 y anota 000 a
+  003 con el nombre y el sha256 de cada fichero (001 a 003 como incluidas en 000, sin ejecutarlas) en una sola transacción, y sigue con 004 a N; así una
   instalación nueva, CI y los tests siguen un solo camino. Un test interrumpe esa primera transacción y comprueba que
   al repetirla no queda nada a medias. Se retira el montaje de `database.sql` en `docker-entrypoint-initdb.d`.
 - Adopción de una base existente sin tabla de registro (producción): solo si su esquema coincide con el de 000 a 003
   aplicadas en limpio. Se comparan tablas, columnas con tipo, nulidad y valor por defecto, restricciones, índices,
-  vistas, funciones y disparadores, sin contar el orden de columnas, contra un manifiesto generado de 000 a 003
-  (versionado y comprobado en CI). Si coincide, crea el registro y anota 000 a 003 como `baseline` en una sola
-  transacción (un test interrumpe la adopción y comprueba que al repetirla no queda nada a medias). Si algo falta o
+  vistas, funciones (con los cuerpos sin comentarios ni espacios de más) y disparadores, sin contar el orden de columnas, contra un manifiesto generado de 000 a 003
+  (versionado y comprobado en CI). Si coincide, crea el registro y anota 000 a 003 con el nombre y el sha256 de cada fichero en una sola
+  transacción, y el log dice que adoptó el esquema (un test interrumpe la adopción y comprueba que al repetirla no queda nada a medias). Si algo falta o
   sobra, se detiene,
   lista las diferencias por nombre de objeto (sin datos) y no anota nada; la adopción la decide entonces Nix. Que
   exista `public.users` no basta. Producción coincide salvo el orden de columnas en `note_groups` y `notes`
@@ -298,7 +299,8 @@ Cualquier otra fila es de B, C, D o E.
    tar del volumen nombrado, hecho con un contenedor auxiliar, comprobado con `tar -t`.
 3. Despliegue del commit de A con el procedimiento de 4.3 (árbol nuevo, imágenes etiquetadas, sin override), con un
    `.env` que solo tiene las claves que hoy tiene el del servidor (nombres, no valores; 4.3, paso 1).
-4. Comprobaciones: `schema_migrations` con 000 a 003 como `baseline`; los mismos recuentos por tabla que antes; las
+4. Comprobaciones: `schema_migrations` con 000 a 003 y sus sha256, y el log de `migrate` diciendo que adoptó el
+   esquema; los mismos recuentos por tabla que antes; las
    imágenes de antes se sirven; subir, reemplazar y borrar una imagen funciona, también tras recrear los contenedores;
    las URLs nuevas de perfil y de grupo salen con `API_URL`; los recordatorios muestran la misma hora; Playwright
    pasa. (Los correos de recordatorio repetidos al arrancar son una limitación conocida de C, sección 6.)
@@ -321,6 +323,11 @@ Cualquier otra fila es de B, C, D o E.
      válido, y no vacío entre comillas, lo comprueba la app al arrancar, 3.5): `for k in API_URL DB_PASSWORD JWT_SECRET REACT_APP_API_URL EMAIL_USER
      EMAIL_APP_PASSWORD; do if grep -q "^$k=." .env; then echo "$k: presente"; else echo "$k: falta o vacía"; fi;
      done`. Si falta alguna, Nix la añade (`API_URL` con el valor que hoy pone el override). A no toca el `.env`.
+   - Puertos: A publica por defecto el backend en `127.0.0.1:3001` y el frontend en `127.0.0.1:8080`
+     (`BACKEND_BIND`, `BACKEND_PORT`, `FRONTEND_BIND`, `FRONTEND_PORT`) y pasa `APP_URL_2` al backend. Esos valores no
+     son secretos: se imprimen con `grep -E '^(APP_URL_2|BACKEND_PORT|FRONTEND_PORT|BACKEND_BIND|FRONTEND_BIND)=' .env`
+     y `grep -n -A3 'ports' docker-compose.override.yml` (el override deja de usarse en el corte), y Nix o el deep chat,
+     que lleva Caddy, confirman que sus destinos son esos puertos de `127.0.0.1`. Si no coinciden, el corte no sigue.
    - El script de copia de la VM (`/usr/local/bin/olympus-backup`) ya copia el volumen nombrado con un contenedor
      auxiliar (4.2, paso 7); si no, Nix o el deep chat lo cambian antes del corte, como el vault.
    - El proyecto de compose en marcha se llama `olympus-scribe` (`docker compose ls`) y sus volúmenes y las imágenes
@@ -342,7 +349,7 @@ Cualquier otra fila es de B, C, D o E.
    `docker compose -p olympus-scribe up -d`. El override, `pg-tls/` y los `.env.bak-*` se quedan en el árbol viejo,
    sin usar (los `.env.bak-*` los lleva el deep chat).
 5. Comprobaciones: los tres servicios sanos y `uploads-perms` y `migrate` terminados con 0; `schema_migrations` con
-   000 a 003 como `baseline`; `/api/health` 200; la página y la API responden por el dominio; Nix entra con su cuenta,
+   000 a 003 y sus sha256 (adopción, según el log de `migrate`); `/api/health` 200; la página y la API responden por el dominio; Nix entra con su cuenta,
    abre una nota con imagen, sube una imagen nueva y la borra, y ve un recordatorio a su hora.
 6. Solo entonces se escribe `DEPLOYED_COMMIT` con el commit de A.
 7. Vuelta atrás (ensayada en 4.2): `docker compose -p olympus-scribe down` en el árbol nuevo (sin `-v`), los
