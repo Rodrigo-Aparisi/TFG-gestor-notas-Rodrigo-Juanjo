@@ -2,7 +2,11 @@ import express from 'express';
 import { passwordController } from '../controllers/passwordController';
 import { passwordResetLimiter, passwordResetConfirmLimiter } from '../middleware/rateLimiter';
 import { validate } from '../middleware/validate';
-import { requestResetSchema, resetPasswordSchema } from '../validation/schemas/user.schema';
+import {
+  requestResetSchema,
+  resetPasswordSchema,
+  validateResetTokenSchema,
+} from '../validation/schemas/user.schema';
 import { asyncHandler } from '../middleware/errorHandler';
 
 const router = express.Router();
@@ -16,9 +20,10 @@ router.post(
 );
 
 // Rate-limited to prevent silent enumeration of password reset tokens
-router.get(
-  '/validate-token/:token',
+router.post(
+  '/validate-token',
   passwordResetLimiter,
+  validate(validateResetTokenSchema),
   asyncHandler(passwordController.validateToken.bind(passwordController))
 );
 

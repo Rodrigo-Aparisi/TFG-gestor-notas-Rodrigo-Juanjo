@@ -118,7 +118,7 @@ export const passwordController = {
 
   // Validar token (para verificar antes de mostrar el formulario de nueva contraseña)
   async validateToken(req: Request, res: Response) {
-    const { token } = req.params;
+    const { token } = req.body;
 
     try {
       const tokenResult = await pool.query(

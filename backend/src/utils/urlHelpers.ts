@@ -106,8 +106,9 @@ export function extractGroupNoteImageFilename(url: string): string | null {
  * @returns Full reset URL for the frontend
  */
 export function getPasswordResetUrl(resetToken: string): string {
-  const appUrl = getAppUrl();
-  return `${appUrl}/reset-password/${resetToken}`;
+  const link = new URL('/reset-password', getAppUrl());
+  link.hash = new URLSearchParams({ token: resetToken }).toString();
+  return link.toString();
 }
 
 /**
