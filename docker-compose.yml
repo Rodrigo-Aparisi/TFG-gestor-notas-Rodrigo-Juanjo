@@ -1,3 +1,7 @@
+# Nombre fijo del proyecto: el que la VM tiene hoy por su directorio, para que los volúmenes
+# sean los mismos aunque cambie el directorio (spec A 3.1).
+name: olympus-scribe
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -5,10 +9,11 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${DB_USER:-olympus}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-olympus_dev_password}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?falta DB_PASSWORD}
       POSTGRES_DB: ${DB_NAME:-olympus_scribe}
-    ports:
-      - '${DB_PORT:-5432}:5432'
+      TZ: ${TZ:-Europe/Madrid}
+      PGTZ: ${TZ:-Europe/Madrid}
+    # Sin ports: solo la red interna de compose llega a Postgres (K-19)
     volumes:
       - postgres_data:/var/lib/postgresql/data
       # Fuente única del esquema: el mismo database.sql que se usa en setup manual
@@ -34,18 +39,27 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3001
+      TZ: ${TZ:-Europe/Madrid}
       DB_HOST: postgres
       DB_PORT: 5432
       DB_USER: ${DB_USER:-olympus}
-      DB_PASSWORD: ${DB_PASSWORD:-olympus_dev_password}
+      DB_PASSWORD: ${DB_PASSWORD:?falta DB_PASSWORD}
       DB_NAME: ${DB_NAME:-olympus_scribe}
-      JWT_SECRET: ${JWT_SECRET}
+      # Postgres de compose sin TLS: solo se habla por la red interna (K-11)
+      DB_SSL: 'false'
+      JWT_SECRET: ${JWT_SECRET:?falta JWT_SECRET}
+      # Obligatoria en producción: sin ella el backend no arranca (K-20)
+      API_URL: ${API_URL:-}
+      APP_URL_2: ${APP_URL_2:-}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost}
       APP_URL: ${APP_URL:-http://localhost}
       EMAIL_USER: ${EMAIL_USER:-}
       EMAIL_APP_PASSWORD: ${EMAIL_APP_PASSWORD:-}
+      # La raíz de los ficheros subidos es el volumen (K-10)
+      UPLOADS_DIR: /app/uploads
     ports:
-      - '${BACKEND_PORT:-3001}:3001'
+      # Solo en 127.0.0.1 por defecto: desde fuera se llega por Caddy (K-46)
+      - '${BACKEND_BIND:-127.0.0.1}:${BACKEND_PORT:-3001}:3001'
     volumes:
       - uploads_data:/app/uploads
     networks:
@@ -69,11 +83,13 @@ services:
       backend:
         condition: service_healthy
     ports:
-      - '${FRONTEND_PORT:-80}:80'
+      # 127.0.0.1:8080 por defecto, donde Caddy lo busca en la VM (K-90)
+      - '${FRONTEND_BIND:-127.0.0.1}:${FRONTEND_PORT:-8080}:80'
     networks:
       - app
     healthcheck:
-      test: ['CMD-SHELL', 'wget -qO- http://localhost:80/ 2>/dev/null || exit 1']
+      # 127.0.0.1 y no localhost: nginx solo escucha en IPv4 (K-53)
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:80/ 2>/dev/null || exit 1']
       interval: 30s
       timeout: 5s
       retries: 3
