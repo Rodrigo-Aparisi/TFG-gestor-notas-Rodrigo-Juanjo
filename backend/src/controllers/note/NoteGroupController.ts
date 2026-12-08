@@ -1,6 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import { pool } from '../../database';
 import { NotFoundError, BadRequestError } from '../../errors/AppError';
+import { assertOwnedNotes } from '../../utils/ownedNotes';
+import { withTransaction } from '../../utils/db';
 
 /**
  * Controller for Note Group operations
@@ -14,6 +16,7 @@ export class NoteGroupController {
       const userId = req.user!.id;
 
       await client.query('BEGIN');
+      await assertOwnedNotes(client, userId, noteIds ?? []);
 
       // Get max position
       const positionResult = await client.query(
@@ -135,43 +138,23 @@ export class NoteGroupController {
     try {
       const { groupId, noteId } = req.body;
       const userId = req.user!.id;
-
-      // Verify group exists and belongs to user
-      const groupCheck = await pool.query(
-        'SELECT * FROM note_groups WHERE id = $1 AND user_id = $2',
-        [groupId, userId]
-      );
-
-      if (groupCheck.rows.length === 0) {
-        return next(new NotFoundError('Grupo no encontrado'));
-      }
-
-      // Verify note exists and belongs to user
-      const noteCheck = await pool.query('SELECT * FROM notes WHERE id = $1 AND user_id = $2', [
-        noteId,
-        userId,
-      ]);
-
-      if (noteCheck.rows.length === 0) {
-        return next(new NotFoundError('Nota no encontrada'));
-      }
-
-      // Check if note is already in group
-      const existingCheck = await pool.query(
-        'SELECT * FROM note_group_items WHERE group_id = $1 AND note_id = $2',
-        [groupId, noteId]
-      );
-
-      if (existingCheck.rows.length > 0) {
-        return next(new BadRequestError('La nota ya está en este grupo'));
-      }
-
-      // Add note to group
-      await pool.query('INSERT INTO note_group_items (group_id, note_id) VALUES ($1, $2)', [
-        groupId,
-        noteId,
-      ]);
-
+      await withTransaction(async client => {
+        await assertOwnedNotes(client, userId, [noteId]);
+        const group = await client.query(
+          'SELECT id FROM note_groups WHERE id = $1 AND user_id = $2 FOR UPDATE',
+          [groupId, userId]
+        );
+        if (!group.rows.length) throw new NotFoundError('Grupo no encontrado');
+        const existing = await client.query(
+          'SELECT 1 FROM note_group_items WHERE group_id = $1 AND note_id = $2',
+          [groupId, noteId]
+        );
+        if (existing.rows.length) throw new BadRequestError('La nota ya está en este grupo');
+        await client.query('INSERT INTO note_group_items (group_id, note_id) VALUES ($1, $2)', [
+          groupId,
+          noteId,
+        ]);
+      });
       res.json({ message: 'Nota añadida al grupo exitosamente' });
     } catch (error) {
       next(error);
