@@ -184,24 +184,14 @@ describe('Note Validation Schemas', () => {
       expect(result.success).toBe(false);
     });
 
-    it('should reject title with dangerous HTML', () => {
-      const invalidData = {
-        title: '<script>alert("xss")</script>',
-        content: 'Content',
-      };
-
-      const result = createNoteSchema.safeParse(invalidData);
-      expect(result.success).toBe(false);
+    it('conserva HTML literal en el título sin interpretarlo', () => {
+      const input = { title: '<script>alert("xss")</script>', content: 'Content' };
+      expect(createNoteSchema.parse(input)).toEqual(input);
     });
 
-    it('should reject content with javascript: protocol', () => {
-      const invalidData = {
-        title: 'Title',
-        content: 'Click <a href="javascript:alert(1)">here</a>',
-      };
-
-      const result = createNoteSchema.safeParse(invalidData);
-      expect(result.success).toBe(false);
+    it('conserva ejemplos de enlaces como texto', () => {
+      const input = { title: 'Title', content: 'Click <a href="javascript:alert(1)">here</a>' };
+      expect(createNoteSchema.parse(input)).toEqual(input);
     });
 
     it('should accept note with images array (URLs)', () => {

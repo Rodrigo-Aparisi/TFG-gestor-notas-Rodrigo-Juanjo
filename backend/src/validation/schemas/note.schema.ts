@@ -3,39 +3,19 @@ import { z } from 'zod';
 /**
  * Esquemas de validación para operaciones de notas
  *
- * Incluye protección anti-XSS rechazando tags peligrosos
+ * Conserva el texto literal; los destinos de presentación evitan interpretar HTML.
  */
 
-// Función helper para detectar scripts maliciosos
-const containsDangerousHTML = (str: string): boolean => {
-  const dangerousPatterns = [
-    /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi,
-    /<iframe\b/gi,
-    /javascript:/gi,
-    /on\w+\s*=/gi, // onclick, onerror, etc.
-    /<object\b/gi,
-    /<embed\b/gi,
-  ];
-
-  return dangerousPatterns.some(pattern => pattern.test(str));
-};
-
-// Schema de título (rechaza HTML malicioso)
+// Schema de título
 const titleSchema = z
   .string()
   .min(1, 'El título es requerido')
-  .max(200, 'El título no puede exceder 200 caracteres')
-  .refine(val => !containsDangerousHTML(val), {
-    message: 'El título contiene contenido no permitido',
-  });
+  .max(200, 'El título no puede exceder 200 caracteres');
 
-// Schema de contenido (rechaza HTML malicioso pero permite tags básicos)
+// Schema de contenido
 const contentSchema = z
   .string()
   .max(50000, 'El contenido no puede exceder 50000 caracteres')
-  .refine(val => !containsDangerousHTML(val), {
-    message: 'El contenido contiene scripts o HTML no permitido',
-  })
   .optional();
 
 // Schema de color
