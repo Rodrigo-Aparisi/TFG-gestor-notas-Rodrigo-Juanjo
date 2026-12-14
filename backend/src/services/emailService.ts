@@ -3,7 +3,8 @@ import ejs from 'ejs';
 import path from 'path';
 import fs from 'fs';
 import { pool } from '../database';
-import { getPasswordResetUrl } from '../utils/urlHelpers';
+import { getAppUrl, getPasswordResetUrl } from '../utils/urlHelpers';
+import { escapeHtml } from '../utils/htmlText';
 import logger from '../config/logger';
 
 // Configuración del transporte de correo
@@ -58,12 +59,12 @@ export const emailService = {
       // Renderizar plantillas
       const htmlEmail = ejs.render(reminderHtmlTemplate, {
         reminder: reminderData,
-        process: { env: process.env },
+        appUrl: getAppUrl(),
       });
 
       const textEmail = ejs.render(reminderTextTemplate, {
         reminder: reminderData,
-        process: { env: process.env },
+        appUrl: getAppUrl(),
       });
 
       // Generar asunto del correo
@@ -133,19 +134,15 @@ export const emailService = {
       const resetLink = getPasswordResetUrl(resetToken);
 
       const subject = 'Recuperación de contraseña - Olympus Scribe';
-      const htmlContent = `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-          <h2>Recuperación de contraseña</h2>
-          <p>Hola ${username},</p>
-          <p>Has solicitado restablecer tu contraseña. Haz clic en el siguiente enlace para crear una nueva contraseña:</p>
-          <p><a href="${resetLink}" style="display: inline-block; background-color: #ffc600; color: white; padding: 10px 20px; text-decoration: none; border-radius: 4px;">Restablecer contraseña</a></p>
-          <p>O copia y pega el siguiente enlace en tu navegador:</p>
-          <p>${resetLink}</p>
-          <p>Este enlace expirará en 1 hora.</p>
-          <p>Si no solicitaste este cambio, puedes ignorar este correo.</p>
-          <p>Saludos,<br>Equipo de Olympus Scribe</p>
-        </div>
-      `;
+      const htmlContent = `<div>
+  <h2>Recuperación de contraseña</h2>
+  <p>Hola ${escapeHtml(username)},</p>
+  <p>Has solicitado restablecer tu contraseña.</p>
+  <p><a href="${escapeHtml(resetLink)}">Restablecer contraseña</a></p>
+  <p>${escapeHtml(resetLink)}</p>
+  <p>Este enlace expirará en 1 hora.</p>
+  <p>Si no solicitaste este cambio, puedes ignorar este correo.</p>
+</div>`;
 
       const textContent = `
         Recuperación de contraseña

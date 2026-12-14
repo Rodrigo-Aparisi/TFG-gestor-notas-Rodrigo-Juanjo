@@ -521,11 +521,9 @@ export const useUserGroups = () => {
       if (!note) return;
 
       if (format === 'pdf') {
-        exportAsPDFHelper(note.title || 'Sin título', note.content || '', {
+        void exportAsPDFHelper(note.title || 'Sin título', note.content || '', {
           author: note.created_by_username || 'Usuario',
           images: note.images,
-          // Group notes store full image URLs — no base URL needed
-          imageBaseUrl: '',
         });
       } else if (format === 'txt') {
         exportAsTXT(note);

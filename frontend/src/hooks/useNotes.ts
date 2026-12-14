@@ -366,10 +366,7 @@ export function useNotes() {
 
     switch (format) {
       case 'pdf':
-        exportAsPDFHelper(title, content, {
-          images: note.images,
-          imageBaseUrl: process.env.REACT_APP_API_URL?.replace('/api', '') ?? '',
-        });
+        void exportAsPDFHelper(title, content, { images: note.images });
         break;
       case 'txt':
         exportAsTXT(title, content);

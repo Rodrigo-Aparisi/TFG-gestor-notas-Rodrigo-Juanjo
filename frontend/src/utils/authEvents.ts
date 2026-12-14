@@ -9,3 +9,8 @@ export const SESSION_EXPIRED_EVENT = 'session-expired';
 export function emitSessionExpired(): void {
   authEvents.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
 }
+
+export const PRIVATE_SESSION_CLOSED_EVENT = 'private-session-closed';
+export function emitPrivateSessionClosed(): void {
+  authEvents.dispatchEvent(new Event(PRIVATE_SESSION_CLOSED_EVENT));
+}
