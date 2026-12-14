@@ -4,6 +4,11 @@ import { User, UpdateReminderData, CreateReminderData } from '../types';
 import { emitSessionExpired } from '../utils/authEvents';
 import { isSessionClosedError } from './tokenStore';
 
+export interface Recipient {
+  id: string;
+  username: string;
+}
+
 // Interfaces para el servicio de cuenta
 interface UpdateUserData {
   username: string;
@@ -157,7 +162,11 @@ export const noteService = {
     }
   },
 
-  shareNote: async (noteId: string, username: string, options: ShareNoteOptions | boolean = {}) => {
+  shareNote: async (
+    noteId: string,
+    recipientUserId: string,
+    options: ShareNoteOptions | boolean = {}
+  ) => {
     const shareOptions: ShareNoteOptions =
       typeof options === 'boolean'
         ? { includeImages: options, canEdit: false }
@@ -165,7 +174,7 @@ export const noteService = {
 
     const response = await api.post('notes/share', {
       noteId,
-      username,
+      recipientUserId,
       includeImages: shareOptions.includeImages,
       canEdit: shareOptions.canEdit,
     });
@@ -175,11 +184,11 @@ export const noteService = {
 
   updateSharedNotePermissions: async (
     noteId: string,
-    username: string,
+    recipientUserId: string,
     options: ShareNoteOptions
   ) => {
     const response = await api.put(`notes/${noteId}/share-permissions`, {
-      username,
+      recipientUserId,
       ...options,
     });
     return response.data;
@@ -256,24 +265,20 @@ export const noteService = {
     }
   },
 
-  searchUsers: async (query: string) => {
-    try {
-      const response = await api.get('notes/users', { params: { query } });
-      return response.data;
-    } catch (error) {
-      console.error('Error al buscar usuarios:');
-      return { users: [] };
-    }
+  searchUsers: async (query: string, signal?: AbortSignal): Promise<{ users: Recipient[] }> => {
+    const response = await api.get('notes/users', { params: { query }, signal });
+    return response.data;
   },
-
-  searchGroupUsers: async (groupId: string, query: string) => {
-    try {
-      const response = await api.get(`/groups/${groupId}/search-users`, { params: { q: query } });
-      return response.data;
-    } catch (error) {
-      console.error('Error al buscar usuarios para el grupo:');
-      return { users: [] };
-    }
+  searchGroupUsers: async (
+    groupId: string,
+    query: string,
+    signal?: AbortSignal
+  ): Promise<{ users: Recipient[] }> => {
+    const response = await api.get('user-groups/' + groupId + '/search-users', {
+      params: { q: query },
+      signal,
+    });
+    return response.data;
   },
 
   uploadNoteImage: async (formData: FormData) => {
