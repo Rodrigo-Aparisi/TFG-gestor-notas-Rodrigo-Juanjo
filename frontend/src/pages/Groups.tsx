@@ -13,6 +13,7 @@ import CreateGroupNoteForm from '../components/UserGroups/CreateGroupNoteForm';
 import GroupTabs from '../components/UserGroups/GroupTabs';
 import { useTextareaResize } from '../hooks/useTextareaResize';
 import api from '../services/api';
+import { exportAsPDF } from '../utils/exportHelpers';
 
 const Groups: React.FC = () => {
   const { user } = useAuth();
@@ -439,15 +440,12 @@ const Groups: React.FC = () => {
         filename = `${note.title || 'nota'}.txt`;
         mimeType = 'text/plain';
         break;
-      case 'html':
-        content = `<html><head><title>${
-          note.title || 'Sin título'
-        }</title></head><body><h1>${note.title || 'Sin título'}</h1><div>${(
-          note.content || ''
-        ).replace(/\n/g, '<br>')}</div></body></html>`;
-        filename = `${note.title || 'nota'}.html`;
-        mimeType = 'text/html';
-        break;
+      case 'pdf':
+        void exportAsPDF(note.title || 'Sin título', note.content || '', {
+          author: note.created_by_username || 'Usuario',
+          images: note.images,
+        });
+        return;
       default:
         return;
     }
