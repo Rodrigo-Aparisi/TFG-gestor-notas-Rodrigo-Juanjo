@@ -66,19 +66,19 @@ export const updateNoteSchema = z
 /**
  * MOVER NOTA A GRUPO
  */
-export const moveNoteToGroupSchema = z.object({
-  groupId: z.string().uuid('ID de grupo inválido'),
-});
+export const moveNoteToGroupSchema = z
+  .object({
+    groupId: z.string().uuid('ID de grupo inválido'),
+  })
+  .strict();
 
 /**
  * COMPARTIR NOTA
  */
-export const shareNoteSchema = z.object({
-  email: z.string().email('Email inválido'),
-});
+export { shareBody as shareNoteSchema } from './operations.schema';
 
 // Types inferidos
 export type CreateNoteInput = z.infer<typeof createNoteSchema>;
 export type UpdateNoteInput = z.infer<typeof updateNoteSchema>;
 export type MoveNoteToGroupInput = z.infer<typeof moveNoteToGroupSchema>;
-export type ShareNoteInput = z.infer<typeof shareNoteSchema>;
+export type ShareNoteInput = z.output<typeof import('./operations.schema').shareBody>;

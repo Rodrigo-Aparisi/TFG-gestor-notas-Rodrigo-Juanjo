@@ -7,9 +7,9 @@ import { z } from 'zod';
 // Schema de título de recordatorio
 const titleSchema = z
   .string()
+  .trim()
   .min(1, 'El título es requerido')
-  .max(200, 'El título no puede exceder 200 caracteres')
-  .trim();
+  .max(200, 'El título no puede exceder 200 caracteres');
 
 // Schema de descripción
 const descriptionSchema = z
@@ -64,13 +64,15 @@ export const updateReminderSchema = z
 /**
  * ACTUALIZAR ESTADO
  */
-export const updateReminderStatusSchema = z.object({
-  statusId: z
-    .number()
-    .int()
-    .min(1, 'Status ID debe ser 1, 2 o 3')
-    .max(3, 'Status ID debe ser 1, 2 o 3'),
-});
+export const updateReminderStatusSchema = z
+  .object({
+    statusId: z
+      .number()
+      .int()
+      .min(1, 'Status ID debe ser 1, 2 o 3')
+      .max(3, 'Status ID debe ser 1, 2 o 3'),
+  })
+  .strict();
 
 // Types inferidos
 export type CreateReminderInput = z.infer<typeof createReminderSchema>;

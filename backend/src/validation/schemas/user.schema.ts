@@ -105,9 +105,7 @@ export const resetPasswordSchema = z
 /**
  * REQUEST RESET - Solo email
  */
-export const requestResetSchema = z.object({
-  email: emailSchema,
-});
+export const requestResetSchema = z.object({ email: emailSchema }).strict();
 
 export const validateResetTokenSchema = z.object({ token: z.string().min(1).max(256) }).strict();
 

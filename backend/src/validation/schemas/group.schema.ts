@@ -7,9 +7,9 @@ import { z } from 'zod';
 // Schema de nombre de grupo
 const groupNameSchema = z
   .string()
+  .trim()
   .min(1, 'El nombre del grupo es requerido')
-  .max(100, 'El nombre del grupo no puede exceder 100 caracteres')
-  .trim();
+  .max(100, 'El nombre del grupo no puede exceder 100 caracteres');
 
 // Schema de descripción de grupo
 const groupDescriptionSchema = z
