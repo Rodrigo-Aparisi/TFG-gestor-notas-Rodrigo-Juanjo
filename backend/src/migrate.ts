@@ -20,7 +20,7 @@ async function main(args: string[]): Promise<number> {
   const connection = buildClientConfig();
 
   if (args[0] === 'manifest') {
-    const manifest = await buildBaselineManifest(connection, MIGRATIONS_DIR);
+    const manifest = await buildBaselineManifest(connection, MIGRATIONS_DIR, log);
     if (args[1] === '--write') {
       fs.writeFileSync(MANIFEST_PATH, serializeManifest(manifest));
       log(`Escrito ${path.relative(process.cwd(), MANIFEST_PATH)}`);

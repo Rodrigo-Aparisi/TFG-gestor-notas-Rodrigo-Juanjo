@@ -57,6 +57,15 @@ export function describeMigrationFailure(error: unknown): string {
   return `Error (${classifyDbFailure(error)}${suffix})`;
 }
 
+/**
+ * Si la conexión se corta, la consulta en curso, o la siguiente, falla y ese error es el que
+ * sale. pg además emite el corte como evento `error`, también con el cliente ocioso; sin
+ * manejador, Node lo imprimiría entero, mensaje y detalle incluidos.
+ */
+export function reportConnectionLoss(client: Client, log: (line: string) => void): void {
+  client.on('error', error => log(`Conexión perdida: ${describeMigrationFailure(error)}`));
+}
+
 export function loadMigrations(dir: string): MigrationFile[] {
   const files = fs
     .readdirSync(dir)
@@ -185,9 +194,7 @@ export async function runMigrations(options: RunOptions): Promise<RunResult> {
   const later = files.filter(f => f.version > BASELINE_LAST);
 
   const client = new Client(options.connection);
-  // Si la conexión se corta, la consulta en curso falla y ese error es el que sale; sin este
-  // manejador, pg además lo lanzaría como evento sin atender.
-  client.on('error', error => log(`Conexión perdida: ${describeMigrationFailure(error)}`));
+  reportConnectionLoss(client, log);
   await client.connect();
   try {
     await client.query('SELECT pg_advisory_lock($1)', [MIGRATION_LOCK_KEY]);
