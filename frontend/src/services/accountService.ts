@@ -40,7 +40,7 @@ export const accountService = {
 
       return response.data;
     } catch (error: unknown) {
-      console.error('Error al obtener la configuración:', error);
+      console.error('Error al obtener la configuración:');
       const axiosError = error as AxiosError<ApiErrorData>;
 
       if (axiosError.response?.status === 404) {
@@ -57,7 +57,7 @@ export const accountService = {
           const newSettings = await accountService.updateUserSettings(userId, defaultSettings);
           return newSettings;
         } catch (createError) {
-          console.error('Error al crear configuración por defecto:', createError);
+          console.error('Error al crear configuración por defecto:');
           return {
             theme: 'dark',
             defaultPage: 'notes',
@@ -86,7 +86,7 @@ export const accountService = {
 
       return response.data;
     } catch (error: unknown) {
-      console.error('Error al actualizar la configuración:', error);
+      console.error('Error al actualizar la configuración:');
       const axiosError = error as AxiosError<ApiErrorData>;
       throw new Error(
         axiosError.response?.data?.message || 'Error al actualizar la configuración del usuario'
@@ -99,12 +99,7 @@ export const accountService = {
       const response = await api.put<UpdateResponse>('/account/update', userData);
       return response.data;
     } catch (error: unknown) {
-      const axiosError = error as AxiosError<ApiErrorData>;
-      console.error('Error detallado:', {
-        config: axiosError.config,
-        response: axiosError.response,
-        message: axiosError.message,
-      });
+      console.error('Error detallado:');
 
       if (axios.isAxiosError(error)) {
         if (error.response?.status === 401) {
@@ -135,7 +130,7 @@ export const accountService = {
       const imageUrl = response.data.profile_image;
       return imageUrl.replace(`${config.BASE_URL}/api`, '');
     } catch (error) {
-      console.error('Error en updateUserProfileImage:', error);
+      console.error('Error en updateUserProfileImage:');
       throw error;
     }
   },
@@ -149,7 +144,7 @@ export const accountService = {
       });
       return response.data;
     } catch (error) {
-      console.error('Error al eliminar cuenta:', error);
+      console.error('Error al eliminar cuenta:');
       if (axios.isAxiosError(error)) {
         throw new Error(error.response?.data?.message || 'Error al eliminar la cuenta');
       }

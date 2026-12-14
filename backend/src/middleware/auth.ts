@@ -76,7 +76,7 @@ export const authenticateToken = async (req: Request, res: Response, next: NextF
 
     next();
   } catch (error) {
-    console.error('Error en autenticación:', error);
+    console.error('Error en autenticación:');
 
     // Handle specific JWT errors
     if (error instanceof jwt.TokenExpiredError) {

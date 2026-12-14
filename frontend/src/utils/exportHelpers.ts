@@ -129,7 +129,7 @@ export function exportAsPDF(
           iframe.contentWindow?.print();
           toast.success('Documento preparado para descargar como PDF');
         } catch (err) {
-          console.error('Error al imprimir:', err);
+          console.error('Error al imprimir:');
           toast.error('Error al generar el PDF');
         }
       }, 500);
@@ -137,7 +137,7 @@ export function exportAsPDF(
 
     iframe.src = 'about:blank';
   } catch (error) {
-    console.error('Error al exportar como PDF:', error);
+    console.error('Error al exportar como PDF:');
     toast.error('Error al exportar como PDF');
   }
 }

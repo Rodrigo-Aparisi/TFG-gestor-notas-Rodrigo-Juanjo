@@ -8,5 +8,5 @@ import { logger } from './config/logger';
 export const pool = new Pool(buildPoolConfig());
 
 pool.on('error', err => {
-  logger.error('Unexpected error on idle PostgreSQL client', { message: err.message });
+  logger.error('Unexpected error on idle PostgreSQL client');
 });

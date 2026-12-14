@@ -294,7 +294,7 @@ export class NoteCrudController {
     } catch (error) {
       if (req.file) {
         fs.unlink(req.file.path, err => {
-          if (err) console.error('Error eliminando archivo temporal:', err);
+          if (err) console.error('Error eliminando archivo temporal:');
         });
       }
       next(error);
@@ -418,7 +418,7 @@ export class NoteCrudController {
       });
     } catch (error) {
       // Intentional fallback: sort preferences are non-critical, but log the error
-      logger.error('Error al obtener preferencias de ordenación:', { error });
+      logger.error('Error al obtener preferencias de ordenación:');
       res.status(200).json({
         success: true,
         preferences: { sortType: 'date', sortDirection: 'desc' },
@@ -473,7 +473,7 @@ export class NoteCrudController {
 
       return result.rows[0];
     } catch (error) {
-      console.error('Error creating note:', error);
+      console.error('Error creating note:');
       throw error;
     }
   }

@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { pool } from '../../database';
 import { NotFoundError, BadRequestError, ForbiddenError } from '../../errors/AppError';
 import { buildPartialUpdate } from '../../utils/queryHelpers';
+import { sharedNoteColumns, projectSharedNote } from '../../utils/sharedNoteProjection';
 
 /**
  * Controller for Note Sharing operations
@@ -80,26 +81,16 @@ export class NoteSharingController {
 
       const result = await pool.query(
         `
-        SELECT
-          n.id,
-          n.title,
-          n.content,
-          CASE WHEN sn.include_images THEN n.images ELSE ARRAY[]::TEXT[] END AS images,
-          n.color,
-          u.username as shared_by,
-          sn.can_edit,
-          sn.include_images,
-          sn.created_at
-        FROM notes n
-        JOIN shared_notes sn ON n.id = sn.note_id
-        JOIN users u ON sn.owner_id = u.id
-        WHERE sn.shared_with_id = $1
-        ORDER BY n.updated_at DESC
-      `,
+  SELECT ${sharedNoteColumns}
+  FROM notes n JOIN shared_notes sn ON sn.note_id = n.id
+  JOIN users u ON u.id = sn.owner_id
+  WHERE sn.shared_with_id = $1 AND n.is_deleted IS FALSE
+    AND sn.owner_id = n.user_id
+  ORDER BY n.updated_at DESC
+`,
         [userId]
       );
-
-      res.json({ sharedNotes: result.rows });
+      res.json({ sharedNotes: result.rows.map(projectSharedNote) });
     } catch (error) {
       next(error);
     }
@@ -159,50 +150,41 @@ export class NoteSharingController {
 
   async updateSharedNote(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { id } = req.params;
-      // Exclude `images` intentionally: editors must not modify the owner's images
+      if (Object.keys(req.body).some(key => !['title', 'content'].includes(key))) {
+        throw new BadRequestError('Solo puedes editar título y contenido');
+      }
       const { title, content } = req.body;
-      const userId = req.user!.id;
-
-      // Verify edit permission
-      const hasPermission = await pool.query(
-        `SELECT 1 FROM shared_notes
-       WHERE note_id = $1
-       AND shared_with_id = $2
-       AND can_edit = true`,
-        [id, userId]
-      );
-
-      if (hasPermission.rows.length === 0) {
-        return next(new ForbiddenError('No tienes permiso para editar esta nota'));
-      }
-
-      // Build update query — only title and content are editable by shared users
       const { setClause, values, nextIndex } = buildPartialUpdate({ title, content });
-
-      if (!setClause) {
-        return next(new BadRequestError('No hay campos para actualizar'));
-      }
-
-      values.push(id);
-
-      const query = `
-      UPDATE notes
-      SET ${setClause}, updated_at = CURRENT_TIMESTAMP
-      WHERE id = $${nextIndex}
-      RETURNING *
-    `;
-
-      const result = await pool.query(query, values);
-
-      if (result.rows.length === 0) {
-        return next(new NotFoundError('Nota no encontrada'));
-      }
-
-      res.json({
-        success: true,
-        note: result.rows[0],
-      });
+      if (!setClause) throw new BadRequestError('No hay campos para actualizar');
+      const permission = await pool.query(
+        `
+      SELECT sn.can_edit FROM shared_notes sn JOIN notes n ON n.id = sn.note_id
+      WHERE sn.note_id = $1 AND sn.shared_with_id = $2 AND sn.can_edit IS TRUE
+        AND n.is_deleted IS FALSE AND sn.owner_id = n.user_id
+    `,
+        [req.params.id, req.user!.id]
+      );
+      if (!permission.rows.length)
+        throw new ForbiddenError('No tienes permiso para editar esta nota');
+      const result = await pool.query(
+        `
+      WITH edited AS (
+        UPDATE notes n SET ${setClause}, updated_at = CURRENT_TIMESTAMP
+        WHERE n.id = $${nextIndex} AND n.is_deleted IS FALSE
+          AND EXISTS (SELECT 1 FROM shared_notes sn WHERE sn.note_id = n.id
+            AND sn.owner_id = n.user_id AND sn.shared_with_id = $${nextIndex + 1}
+            AND sn.can_edit IS TRUE)
+        RETURNING n.id, n.title, n.content, n.color, n.images, n.user_id
+      )
+      SELECT ${sharedNoteColumns}
+      FROM edited n JOIN shared_notes sn ON sn.note_id = n.id
+      JOIN users u ON u.id = sn.owner_id
+      WHERE sn.shared_with_id = $${nextIndex + 1} AND sn.owner_id = n.user_id
+    `,
+        [...values, req.params.id, req.user!.id]
+      );
+      if (!result.rows.length) throw new NotFoundError('Nota no encontrada');
+      res.json({ success: true, note: projectSharedNote(result.rows[0]) });
     } catch (error) {
       next(error);
     }

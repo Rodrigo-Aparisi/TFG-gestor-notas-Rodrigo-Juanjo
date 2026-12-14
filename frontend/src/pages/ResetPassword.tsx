@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import api from '../services/api';
+import { getResetToken, clearResetToken } from '../services/resetToken';
 import '../styles/pwrecovery.css';
 
 type FormData = {
@@ -10,7 +11,9 @@ type FormData = {
 };
 
 const ResetPassword: React.FC = () => {
-  const { token } = useParams<{ token: string }>();
+  const [token] = useState(getResetToken);
+  const [validationFailure, setValidationFailure] = useState('');
+  const [validationAttempt, setValidationAttempt] = useState(0);
   const navigate = useNavigate();
   const {
     register,
@@ -26,23 +29,37 @@ const ResetPassword: React.FC = () => {
 
   // Verificar validez del token al cargar
   useEffect(() => {
+    let active = true;
+    setIsLoading(true);
+    setValidationFailure('');
     const validateToken = async () => {
       try {
-        if (token) {
-          const response = await api.get(`/password/validate-token/${token}`);
-          setIsValidToken(response.data.valid);
-        } else {
-          setIsValidToken(false);
+        if (!token) {
+          if (active) setIsValidToken(false);
+          return;
         }
-      } catch (error) {
-        setIsValidToken(false);
+        const response = await api.post('/password/validate-token', { token });
+        if (active) setIsValidToken(response.data.valid === true);
+      } catch (error: unknown) {
+        if (!active) return;
+        const status = (error as { response?: { status?: number } }).response?.status;
+        if (status === 400) setIsValidToken(false);
+        else
+          setValidationFailure(
+            status === 429
+              ? 'Demasiados intentos. Espera antes de reintentar.'
+              : 'No se pudo comprobar el enlace. Inténtalo de nuevo.'
+          );
       } finally {
-        setIsLoading(false);
+        if (active) setIsLoading(false);
       }
     };
 
-    validateToken();
-  }, [token]);
+    void validateToken();
+    return () => {
+      active = false;
+    };
+  }, [token, validationAttempt]);
 
   const onSubmit = async (data: FormData) => {
     setIsSubmitting(true);
@@ -51,6 +68,7 @@ const ResetPassword: React.FC = () => {
         token,
         newPassword: data.newPassword,
       });
+      clearResetToken();
 
       setIsSuccess(true);
       setMessage(response.data.message);
@@ -75,6 +93,15 @@ const ResetPassword: React.FC = () => {
     return (
       <div className="password-recovery-container">
         <div className="loading-indicator">Verificando enlace...</div>
+      </div>
+    );
+  }
+
+  if (validationFailure) {
+    return (
+      <div className="password-recovery-container">
+        <p role="alert">{validationFailure}</p>
+        <button onClick={() => setValidationAttempt(value => value + 1)}>Reintentar</button>
       </div>
     );
   }

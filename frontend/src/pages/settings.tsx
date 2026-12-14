@@ -52,7 +52,7 @@ const Settings = () => {
 
         showMessage('Imagen de perfil actualizada correctamente', 'success');
       } catch (error) {
-        console.error('Error subiendo la imagen:', error);
+        console.error('Error subiendo la imagen:');
         showMessage('Error al subir la imagen', 'error');
         setImageError(true);
       } finally {
@@ -86,7 +86,7 @@ const Settings = () => {
         navigate('/login', { replace: true });
       }, 2000);
     } catch (error) {
-      console.error('Error al eliminar la cuenta:', error);
+      console.error('Error al eliminar la cuenta:');
       showMessage(error instanceof Error ? error.message : 'Error al eliminar la cuenta', 'error');
     } finally {
       setIsDeletingAccount(false);
@@ -163,7 +163,7 @@ const Settings = () => {
         localStorage.setItem('userTheme', defaultTheme);
       }
     } catch (error) {
-      console.error('Error al cargar configuración:', error);
+      console.error('Error al cargar configuración:');
       const defaultTheme: ThemeType = 'dark';
       themeService.setTheme(defaultTheme);
       localStorage.setItem('userTheme', defaultTheme);
@@ -209,7 +209,7 @@ const Settings = () => {
         }
         setIsLoaded(true);
       } catch (error) {
-        console.error('Error initializing settings:', error);
+        console.error('Error initializing settings:');
       }
     };
 
@@ -363,7 +363,7 @@ const Settings = () => {
                     className={`profile-image ${imageLoaded ? 'loaded' : ''}`}
                     onLoad={() => setImageLoaded(true)}
                     onError={e => {
-                      console.error('Error cargando imagen:', profileImageUrl);
+                      console.error('Error cargando imagen:');
                       setImageError(true);
                       e.currentTarget.src = '';
                     }}

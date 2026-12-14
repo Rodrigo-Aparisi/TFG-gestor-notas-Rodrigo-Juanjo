@@ -49,7 +49,7 @@ export const useUserGroups = () => {
       const groups = response.data?.groups || [];
       setUserGroups(Array.isArray(groups) ? groups : []);
     } catch (err: unknown) {
-      console.error('Error al cargar los grupos:', err);
+      console.error('Error al cargar los grupos:');
       setError(getErrorMessage(err));
       toast.error('Error al cargar los grupos');
       setUserGroups([]); // Siempre establece un array vacío en caso de error
@@ -69,7 +69,7 @@ export const useUserGroups = () => {
       const notes = response.data?.notes || [];
       setGroupNotes(Array.isArray(notes) ? notes : []);
     } catch (err: unknown) {
-      console.error('Error al cargar las notas del grupo:', err);
+      console.error('Error al cargar las notas del grupo:');
       setError(getErrorMessage(err));
       toast.error('Error al cargar las notas del grupo');
       setGroupNotes([]);
@@ -323,7 +323,7 @@ export const useUserGroups = () => {
 
         return false;
       } catch (err: unknown) {
-        console.error('Error al actualizar nota:', err);
+        console.error('Error al actualizar nota:');
         setError(getErrorMessage(err));
         toast.error('Error al actualizar la nota del grupo');
         return false;
@@ -390,7 +390,7 @@ export const useUserGroups = () => {
           }
         }
       } catch (err) {
-        console.error('Error al subir imagen:', err);
+        console.error('Error al subir imagen:');
         toast.error('Error al subir la imagen');
       } finally {
         setLoading(false);
@@ -434,7 +434,7 @@ export const useUserGroups = () => {
 
         toast.success('Imagen eliminada correctamente');
       } catch (err) {
-        console.error('Error al eliminar imagen:', err);
+        console.error('Error al eliminar imagen:');
         toast.error('Error al eliminar la imagen');
       } finally {
         setLoading(false);
@@ -657,70 +657,6 @@ export const useUserGroups = () => {
     [userGroups, fetchGroupNotes]
   );
 
-  const handleGroupImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files || e.target.files.length === 0) return;
-
-    const file = e.target.files[0];
-    const formData = new FormData();
-    formData.append('image', file);
-
-    try {
-      const response = await api.post('/user-groups/notes/upload-image', formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      });
-
-      if (response.data && response.data.data && response.data.data.imageUrl) {
-        setNewNote(prev => ({
-          ...prev,
-          images: [...(prev.images || []), response.data.data.imageUrl],
-        }));
-        toast.success('Imagen subida correctamente');
-      }
-    } catch (error) {
-      console.error('Error al subir la imagen:', error);
-      toast.error('Error al subir la imagen');
-    }
-  };
-
-  const handleNoteImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, noteId: string) => {
-    if (!e.target.files || e.target.files.length === 0) return;
-
-    const file = e.target.files[0];
-    const formData = new FormData();
-    formData.append('image', file);
-
-    try {
-      const response = await api.post('/user-groups/notes/upload-image', formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      });
-
-      if (response.data && response.data.data && response.data.data.imageUrl) {
-        // Actualizar la nota con la nueva imagen
-        const note = groupNotes.find(n => n.id === noteId);
-        if (note) {
-          const updatedNote = {
-            ...note,
-            images: [...(note.images || []), response.data.data.imageUrl],
-          };
-
-          setEditingNote({ ...editingNote, [noteId]: updatedNote });
-
-          // Llamar a updateGroupNote para guardar los cambios
-          await updateGroupNote(noteId);
-
-          toast.success('Imagen subida correctamente');
-        }
-      }
-    } catch (error) {
-      console.error('Error al subir la imagen:', error);
-      toast.error('Error al subir la imagen');
-    }
-  };
-
   const handleDeleteNoteImage = async (noteId: string, imageIndex: number) => {
     try {
       const note = groupNotes.find(n => n.id === noteId);
@@ -744,7 +680,7 @@ export const useUserGroups = () => {
 
       toast.success('Imagen eliminada correctamente');
     } catch (error) {
-      console.error('Error al eliminar la imagen:', error);
+      console.error('Error al eliminar la imagen:');
       toast.error('Error al eliminar la imagen');
     }
   };
@@ -787,8 +723,6 @@ export const useUserGroups = () => {
     setShowAddMemberModal,
     setNewNote,
     setEditingNote,
-    handleGroupImageUpload,
-    handleNoteImageUpload,
     handleDeleteNoteImage,
   };
 };

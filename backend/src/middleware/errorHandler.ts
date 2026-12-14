@@ -22,11 +22,6 @@ interface ErrorResponse {
 }
 
 /**
- * Determines if we're in production environment
- */
-const isProduction = process.env.NODE_ENV === 'production';
-
-/**
  * Handles known PostgreSQL errors
  */
 function handleDatabaseError(error: Error & { code?: string }): AppError {
@@ -76,24 +71,14 @@ export function errorHandler(err: Error, req: Request, res: Response, _next: Nex
     error = handleDatabaseError(err as Error & { code?: string });
   } else {
     // Unknown error - wrap it
-    error = new AppError(isProduction ? 'Error interno del servidor' : err.message, 500, false);
+    error = new AppError('Error interno del servidor', 500, false, 'INTERNAL_ERROR');
   }
 
   // Log the error
-  const logContext = {
-    method: req.method,
-    url: req.originalUrl,
-    ip: req.ip,
-    userId: (req as Request & { user?: { id: string } }).user?.id,
-    statusCode: error.statusCode,
-    code: error.code,
-    stack: error.stack,
-  };
-
   if (error.statusCode >= 500) {
-    logger.error(error.message, logContext);
+    logger.error('Fallo de petición', { statusCode: error.statusCode });
   } else if (error.statusCode >= 400) {
-    logger.warn(error.message, logContext);
+    logger.warn('Petición rechazada', { statusCode: error.statusCode });
   }
 
   // Build response
@@ -134,12 +119,6 @@ export function asyncHandler(
 /**
  * 404 Not Found handler for unmatched routes
  */
-export function notFoundHandler(req: Request, res: Response, next: NextFunction): void {
-  const error = new AppError(
-    `Ruta no encontrada: ${req.method} ${req.originalUrl}`,
-    404,
-    true,
-    'ROUTE_NOT_FOUND'
-  );
-  next(error);
+export function notFoundHandler(_req: Request, _res: Response, next: NextFunction): void {
+  next(new AppError('Ruta no encontrada', 404, true, 'ROUTE_NOT_FOUND'));
 }

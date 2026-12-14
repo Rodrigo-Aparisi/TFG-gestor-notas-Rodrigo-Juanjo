@@ -48,9 +48,7 @@ export function buildOrderByClause(field?: string, direction?: string): string {
 
   // If invalid field or direction, return default
   if (!isValidField || !isValidDirection) {
-    console.warn(
-      `Invalid ORDER BY parameters: field="${field}", direction="${direction}". Using default.`
-    );
+    console.warn('Invalid ORDER BY parameters. Using default.');
     return defaultOrder;
   }
 
@@ -89,9 +87,7 @@ export function buildGroupNoteOrderByClause(field?: string, direction?: string):
   const defaultOrder = 'created_at DESC';
 
   if (!isValidField || !isValidDirection) {
-    console.warn(
-      `Invalid GROUP NOTE ORDER BY parameters: field="${field}", direction="${direction}". Using default.`
-    );
+    console.warn('Invalid GROUP NOTE ORDER BY parameters. Using default.');
     return defaultOrder;
   }
 
@@ -124,9 +120,7 @@ export function buildReminderOrderByClause(field?: string, direction?: string): 
   const defaultOrder = 'date_time ASC, created_at DESC';
 
   if (!isValidField || !isValidDirection) {
-    console.warn(
-      `Invalid REMINDER ORDER BY parameters: field="${field}", direction="${direction}". Using default.`
-    );
+    console.warn('Invalid REMINDER ORDER BY parameters. Using default.');
     return defaultOrder;
   }
 

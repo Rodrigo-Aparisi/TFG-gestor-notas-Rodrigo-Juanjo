@@ -162,7 +162,7 @@ const Header: React.FC = () => {
                         className={`header-profile-image ${imageLoaded ? 'loaded' : ''}`}
                         onLoad={() => setImageLoaded(true)}
                         onError={e => {
-                          console.error('Error cargando imagen:', profileImageUrl);
+                          console.error('Error cargando imagen:');
                           setImageError(true);
                           e.currentTarget.src = '';
                         }}

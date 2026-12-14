@@ -130,7 +130,7 @@ describe('passwordController', () => {
   // ---------------------------------------------------------------------------
   describe('validateToken', () => {
     it('returns 400 when token param is undefined (query returns empty)', async () => {
-      const req = { params: {} } as unknown as Request;
+      const req = { body: {} } as unknown as Request;
       const res = mockRes();
 
       // query runs with undefined token, returns no rows
@@ -143,7 +143,7 @@ describe('passwordController', () => {
     });
 
     it('returns 400 when token is not found or expired', async () => {
-      const req = { params: { token: 'invalid-or-expired-token' } } as unknown as Request;
+      const req = { body: { token: 'invalid-or-expired-token' } } as unknown as Request;
       const res = mockRes();
 
       mockQuery.mockResolvedValueOnce({ rows: [], rowCount: 0 });
@@ -155,7 +155,7 @@ describe('passwordController', () => {
     });
 
     it('returns 200 with valid: true when token is valid', async () => {
-      const req = { params: { token: 'valid-token-abc123' } } as unknown as Request;
+      const req = { body: { token: 'valid-token-abc123' } } as unknown as Request;
       const res = mockRes();
 
       mockQuery.mockResolvedValueOnce({ rows: [{ id: 'token-row-id' }], rowCount: 1 });

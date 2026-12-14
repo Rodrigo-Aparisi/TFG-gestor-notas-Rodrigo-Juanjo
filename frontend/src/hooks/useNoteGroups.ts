@@ -88,7 +88,7 @@ export function useGroups() {
         }
         return false;
       } catch (error) {
-        console.error('Error al crear grupo:', error);
+        console.error('Error al crear grupo:');
         toast.error('Error al crear el grupo');
         return false;
       }
@@ -119,7 +119,7 @@ export function useGroups() {
         }
         return false;
       } catch (error) {
-        console.error('Error al actualizar grupo:', error);
+        console.error('Error al actualizar grupo:');
         toast.error('Error al actualizar el grupo');
         return false;
       }
@@ -165,7 +165,7 @@ export function useGroups() {
 
         await noteService.reorderGroups(groupIds);
       } catch (error) {
-        console.error('Error al reordenar grupos:', error);
+        console.error('Error al reordenar grupos:');
         toast.error('Error al reordenar los grupos');
 
         // Revertir cambios en caso de error
@@ -204,7 +204,7 @@ export function useGroups() {
         toast.success('Nota añadida al grupo exitosamente');
         return true;
       } catch (error) {
-        console.error('Error al añadir nota al grupo:', error);
+        console.error('Error al añadir nota al grupo:');
         toast.error('Error al añadir la nota al grupo');
         return false;
       }
@@ -232,7 +232,7 @@ export function useGroups() {
       toast.success('Nota eliminada del grupo exitosamente');
       return true;
     } catch (error) {
-      console.error('Error al eliminar nota del grupo:', error);
+      console.error('Error al eliminar nota del grupo:');
       toast.error('Error al eliminar la nota del grupo');
       return false;
     }
@@ -266,7 +266,7 @@ export function useGroups() {
           }
           toast.success('Grupo eliminado exitosamente');
         } catch (error) {
-          console.error('Error al eliminar grupo:', error);
+          console.error('Error al eliminar grupo:');
           toast.error('Error al eliminar el grupo');
         }
       }
@@ -297,7 +297,7 @@ export function useGroups() {
           });
         }
       } catch (error) {
-        console.error('Error fetching groups:', error);
+        console.error('Error fetching groups:');
       }
     };
 

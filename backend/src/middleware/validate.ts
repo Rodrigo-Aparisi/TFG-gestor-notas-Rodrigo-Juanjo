@@ -36,7 +36,7 @@ export const validate = (schema: ValidatableSchema) => {
       }
 
       // Error inesperado
-      console.error('Error en validación:', error);
+      console.error('Error en validación:');
       return res.status(500).json({
         error: 'Error al validar datos',
       });

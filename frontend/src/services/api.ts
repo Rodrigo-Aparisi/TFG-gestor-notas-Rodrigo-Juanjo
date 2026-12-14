@@ -111,7 +111,7 @@ export const noteService = {
       const response = await api.get('notes');
       return response.data;
     } catch (error) {
-      console.error('Error fetching notes:', error);
+      console.error('Error fetching notes:');
       throw error;
     }
   },
@@ -122,7 +122,7 @@ export const noteService = {
       const response = await api.get('notes/trash');
       return response.data;
     } catch (error) {
-      console.error('Error fetching trash notes:', error);
+      console.error('Error fetching trash notes:');
       throw error;
     }
   },
@@ -132,7 +132,7 @@ export const noteService = {
       const response = await api.post(`notes/trash/${id}/restore`);
       return response.data;
     } catch (error) {
-      console.error('Error restoring note:', error);
+      console.error('Error restoring note:');
       throw error;
     }
   },
@@ -142,7 +142,7 @@ export const noteService = {
       const response = await api.delete('notes/trash/empty');
       return response.data;
     } catch (error) {
-      console.error('Error emptying trash:', error);
+      console.error('Error emptying trash:');
       throw error;
     }
   },
@@ -152,7 +152,7 @@ export const noteService = {
       const response = await api.post('notes', noteData);
       return response.data;
     } catch (error) {
-      console.error('Error creating note:', error);
+      console.error('Error creating note:');
       throw error;
     }
   },
@@ -191,7 +191,7 @@ export const noteService = {
 
       return response.data;
     } catch (error) {
-      console.error('Error fetching shared notes:', error);
+      console.error('Error fetching shared notes:');
       throw error;
     }
   },
@@ -261,7 +261,7 @@ export const noteService = {
       const response = await api.get('notes/users', { params: { query } });
       return response.data;
     } catch (error) {
-      console.error('Error al buscar usuarios:', error);
+      console.error('Error al buscar usuarios:');
       return { users: [] };
     }
   },
@@ -271,7 +271,7 @@ export const noteService = {
       const response = await api.get(`/groups/${groupId}/search-users`, { params: { q: query } });
       return response.data;
     } catch (error) {
-      console.error('Error al buscar usuarios para el grupo:', error);
+      console.error('Error al buscar usuarios para el grupo:');
       return { users: [] };
     }
   },
@@ -285,7 +285,7 @@ export const noteService = {
       });
       return response;
     } catch (error) {
-      console.error('Error uploading image:', error);
+      console.error('Error uploading image:');
       throw error;
     }
   },
@@ -294,7 +294,7 @@ export const noteService = {
     try {
       await api.delete(`notes/${id}`);
     } catch (error) {
-      console.error('Error deleting note:', error);
+      console.error('Error deleting note:');
       throw error;
     }
   },
@@ -319,7 +319,7 @@ export const noteService = {
       const response = await api.post('/groups', groupData);
       return response.data;
     } catch (error) {
-      console.error('Error creating group:', error);
+      console.error('Error creating group:');
       throw error;
     }
   },
@@ -329,7 +329,7 @@ export const noteService = {
       const response = await api.get('/groups');
       return response.data;
     } catch (error) {
-      console.error('Error fetching groups:', error);
+      console.error('Error fetching groups:');
       throw error;
     }
   },
@@ -339,7 +339,7 @@ export const noteService = {
       const response = await api.put(`/groups/${groupId}`, groupData);
       return response.data;
     } catch (error) {
-      console.error('Error updating group:', error);
+      console.error('Error updating group:');
       throw error;
     }
   },
@@ -349,7 +349,7 @@ export const noteService = {
       const response = await api.put('/groups/reorder', { groupIds });
       return response.data;
     } catch (error) {
-      console.error('Error reordering groups:', error);
+      console.error('Error reordering groups:');
       throw error;
     }
   },
@@ -359,7 +359,7 @@ export const noteService = {
       const response = await api.post('/groups/add-note', { groupId, noteId });
       return response.data;
     } catch (error) {
-      console.error('Error adding note to group:', error);
+      console.error('Error adding note to group:');
       throw error;
     }
   },
@@ -369,7 +369,7 @@ export const noteService = {
       const response = await api.delete(`/groups/${groupId}/notes/${noteId}`);
       return response.data;
     } catch (error) {
-      console.error('Error removing note from group:', error);
+      console.error('Error removing note from group:');
       throw error;
     }
   },
@@ -379,7 +379,7 @@ export const noteService = {
       const response = await api.delete(`/groups/${groupId}`);
       return response.data;
     } catch (error) {
-      console.error('Error deleting group:', error);
+      console.error('Error deleting group:');
       throw error;
     }
   },
@@ -389,7 +389,7 @@ export const noteService = {
       const response = await api.get('notes/sort-preferences');
       return response.data;
     } catch (error) {
-      console.error('Error al obtener preferencias de ordenación:', error);
+      console.error('Error al obtener preferencias de ordenación:');
 
       // Crear un objeto de respuesta de respaldo con valores por defecto
       const savedType = localStorage.getItem('notesSortType') || 'date';
@@ -413,7 +413,7 @@ export const noteService = {
       });
       return response.data;
     } catch (error) {
-      console.error('Error al guardar preferencias de ordenación:', error);
+      console.error('Error al guardar preferencias de ordenación:');
       throw error;
     }
   },
@@ -431,7 +431,7 @@ export const calendarService = {
       });
       return response.data;
     } catch (error) {
-      console.error('Error en getReminders:', error);
+      console.error('Error en getReminders:');
       throw error;
     }
   },
@@ -448,7 +448,7 @@ export const calendarService = {
       const response = await api.post('/reminders', reminderData);
       return response.data;
     } catch (error) {
-      console.error('Error creating reminder:', error);
+      console.error('Error creating reminder:');
       throw error;
     }
   },
@@ -458,7 +458,7 @@ export const calendarService = {
       const response = await api.patch(`/reminders/${id}/status`, { statusId });
       return response.data;
     } catch (error) {
-      console.error('Error updating reminder status:', error);
+      console.error('Error updating reminder status:');
       throw error;
     }
   },
@@ -485,7 +485,7 @@ export const calendarService = {
       }
       return response.data;
     } catch (error) {
-      console.error('Error updating reminder:', error);
+      console.error('Error updating reminder:');
       throw error;
     }
   },
@@ -495,7 +495,7 @@ export const calendarService = {
       const response = await api.delete(`/reminders/${id}`);
       return response.data;
     } catch (error) {
-      console.error('Error deleting reminder:', error);
+      console.error('Error deleting reminder:');
       throw error;
     }
   },
@@ -540,7 +540,7 @@ export const accountService = {
 
       return response.data.profile_image;
     } catch (error) {
-      console.error('Error en updateUserProfileImage:', error);
+      console.error('Error en updateUserProfileImage:');
       if (axios.isAxiosError(error)) {
         throw new Error(error.response?.data?.message || 'Error al subir la imagen');
       }
@@ -553,7 +553,7 @@ export const accountService = {
       const response = await api.get('/account/profile');
       return response.data;
     } catch (error) {
-      console.error('Error fetching profile:', error);
+      console.error('Error fetching profile:');
       throw error;
     }
   },
@@ -562,7 +562,7 @@ export const accountService = {
     try {
       await api.delete('/account/delete', { data: { password } });
     } catch (error) {
-      console.error('Error deleting account:', error);
+      console.error('Error deleting account:');
       throw error;
     }
   },
@@ -572,7 +572,7 @@ export const accountService = {
       const response = await api.get('/account/settings');
       return response.data;
     } catch (error) {
-      console.error('Error fetching user settings:', error);
+      console.error('Error fetching user settings:');
       throw error;
     }
   },
@@ -585,7 +585,7 @@ export const accountService = {
       const response = await api.put('/account/settings', settings);
       return response.data;
     } catch (error) {
-      console.error('Error updating user settings:', error);
+      console.error('Error updating user settings:');
       throw error;
     }
   },

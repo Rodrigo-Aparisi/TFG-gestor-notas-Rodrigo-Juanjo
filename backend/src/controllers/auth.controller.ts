@@ -41,7 +41,7 @@ export const register = async (req: Request, res: Response, next: NextFunction):
       profile_image: getProfileImageUrl(result.rows[0].profile_image),
     };
 
-    log.auth('Registro exitoso', userResponse.id, { username, email });
+    log.auth('Registro exitoso', userResponse.id);
 
     res.status(201).json({
       success: true,
@@ -94,7 +94,7 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
 
     const validPassword = await bcrypt.compare(password, user.password);
     if (!validPassword) {
-      log.security('Intento de login fallido', { email, reason: 'password_incorrect' });
+      log.security('Intento de login fallido', { reason: 'password_incorrect' });
       throw new UnauthorizedError('Contraseña incorrecta', 'INVALID_PASSWORD');
     }
 
@@ -135,7 +135,7 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
       language: 'es',
     };
 
-    log.auth('Login exitoso', user.id, { email });
+    log.auth('Login exitoso', user.id);
 
     // Refresh token va en cookie HttpOnly (no en el body) para evitar exfiltración por XSS
     const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;

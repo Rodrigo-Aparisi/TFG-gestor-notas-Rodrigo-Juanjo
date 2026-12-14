@@ -11,7 +11,7 @@ const router = Router();
 // Salud real (spec A 3.1, K-21): 200 si la base responde, 503 `degraded` si no.
 router.get('/', async (_req, res) => {
   const ok = await checkDatabase(pool, HEALTH_DB_TIMEOUT_MS, reason =>
-    logger.warn('[HEALTH] La base de datos no responde', { reason })
+    logger.warn('[HEALTH] La base de datos no responde', { reason: reason })
   );
   res
     .status(ok ? 200 : 503)

@@ -159,8 +159,28 @@ describe('NoteSharingController', () => {
       const res = makeRes() as Response;
 
       const sharedNotes = [
-        { id: 'n1', title: 'Nota 1', shared_by: 'alice', can_edit: false },
-        { id: 'n2', title: 'Nota 2', shared_by: 'bob', can_edit: true },
+        {
+          id: 'n1',
+          title: 'Nota 1',
+          shared_by: 'alice',
+          can_edit: false,
+          content: '',
+          color: null,
+          images: [],
+          include_images: false,
+          created_at: 'fecha',
+        },
+        {
+          id: 'n2',
+          title: 'Nota 2',
+          shared_by: 'bob',
+          can_edit: true,
+          content: '',
+          color: null,
+          images: [],
+          include_images: false,
+          created_at: 'fecha',
+        },
       ];
       (mockPool.query as jest.Mock).mockResolvedValueOnce({ rows: sharedNotes, rowCount: 2 });
 
@@ -235,8 +255,6 @@ describe('NoteSharingController', () => {
         user: { id: OTHER_USER_ID, email: 'other@example.com' },
       }) as Request;
       const res = makeRes() as Response;
-
-      (mockPool.query as jest.Mock).mockResolvedValueOnce({ rows: [{ 1: 1 }], rowCount: 1 });
 
       await controller.updateSharedNote(req, res, mockNext as unknown as NextFunction);
 

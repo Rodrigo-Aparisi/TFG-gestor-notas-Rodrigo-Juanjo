@@ -64,4 +64,18 @@ describe('logger redactSensitive format', () => {
 
     spy.mockRestore();
   });
+  it('conserva categoría, evento e id operativo en el helper de autenticación', () => {
+    jest.resetModules();
+    const { logger, log } = require('../config/logger');
+    const spy = jest.spyOn(logger, 'info').mockImplementation(() => logger);
+    try {
+      log.auth('Login exitoso', 'usuario-id');
+      expect(spy).toHaveBeenCalledWith('Auth: Login exitoso', {
+        userId: 'usuario-id',
+        type: 'auth',
+      });
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });

@@ -5,6 +5,9 @@ import App from './App';
 import reportWebVitals from './reportWebVitals';
 import themeService from './services/themeService';
 import themeConfig from './config/themeConfig.json';
+import { captureResetToken } from './services/resetToken';
+
+captureResetToken();
 
 // Cargar el tema guardado al iniciar la aplicación
 const savedTheme = localStorage.getItem('userTheme');

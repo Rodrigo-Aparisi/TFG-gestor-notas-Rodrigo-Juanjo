@@ -82,7 +82,7 @@ export const emailService = {
       await transporter.sendMail(mailOptions);
       return true;
     } catch (error) {
-      console.error('Error al enviar correo de recordatorio:', error);
+      console.error('Error al enviar correo de recordatorio:');
       return false;
     }
   },
@@ -118,7 +118,7 @@ export const emailService = {
       await transporter.sendMail(mailOptions);
       return true;
     } catch (error) {
-      console.error('Error al enviar correo de contacto:', error);
+      console.error('Error al enviar correo de contacto:');
       return false;
     }
   },
@@ -175,7 +175,7 @@ export const emailService = {
       await transporter.sendMail(mailOptions);
       return true;
     } catch (error) {
-      console.error('Error al enviar correo de recuperación:', error);
+      console.error('Error al enviar correo de recuperación:');
       return false;
     }
   },

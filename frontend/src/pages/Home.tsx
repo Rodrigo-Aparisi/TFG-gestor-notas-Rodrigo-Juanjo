@@ -129,12 +129,11 @@ const Home: React.FC = () => {
           throw new Error(data.message || 'Error en el servidor');
         }
       } else {
-        const text = await response.text();
-        console.error('Respuesta no JSON:', text);
+        console.error('Respuesta no JSON:');
         throw new Error('El servidor no respondió con formato JSON válido');
       }
     } catch (error) {
-      console.error('Error en la solicitud:', error);
+      console.error('Error en la solicitud:');
       setSubmitMessage({
         type: 'error',
         text:

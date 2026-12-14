@@ -16,9 +16,7 @@ async function main(): Promise<void> {
   try {
     env = validateEnv();
   } catch (err) {
-    logger.error('[STARTUP] Configuración de entorno inválida', {
-      error: err instanceof Error ? err.message : err,
-    });
+    logger.error('[STARTUP] Configuración de entorno inválida');
     process.exit(1);
   }
   for (const warning of startupWarnings(env)) logger.warn(`[STARTUP] ${warning}`);
@@ -27,7 +25,8 @@ async function main(): Promise<void> {
   ensureUploadDirs(uploadsDir);
 
   const { pool } = await import('./database');
-  const { closeWithin, waitForDatabase } = await import('./utils/dbHealth');
+  const { closeWithin, DatabaseUnavailableError, waitForDatabase } =
+    await import('./utils/dbHealth');
   try {
     await waitForDatabase(pool, {
       ...DB_WAIT,
@@ -35,8 +34,9 @@ async function main(): Promise<void> {
         logger.warn(`[STARTUP] La base de datos no responde (intento ${attempt}): ${reason}`),
     });
   } catch (err) {
+    const reason = err instanceof DatabaseUnavailableError ? err.reason : 'other';
     logger.error('[STARTUP] Sin base de datos, el backend no arranca', {
-      error: err instanceof Error ? err.message : err,
+      reason: reason,
     });
     await closeWithin(() => pool.end(), POOL_END_TIMEOUT_MS);
     process.exit(1);
@@ -56,9 +56,7 @@ async function main(): Promise<void> {
         logger.info(`Tokens expirados eliminados: ${result.rowCount}`);
       }
     } catch (error) {
-      logger.error('Error al limpiar tokens', {
-        error: error instanceof Error ? error.message : 'Unknown',
-      });
+      logger.error('Error al limpiar tokens');
     }
   }
 
@@ -85,7 +83,7 @@ async function main(): Promise<void> {
       await pool.end();
       logger.info('Pool de PostgreSQL cerrado correctamente');
     } catch (err) {
-      logger.error('Error al cerrar el pool de PostgreSQL', { err });
+      logger.error('Error al cerrar el pool de PostgreSQL');
     }
     process.exit(0);
   }

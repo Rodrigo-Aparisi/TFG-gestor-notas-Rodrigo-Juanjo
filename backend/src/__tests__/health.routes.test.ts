@@ -28,12 +28,14 @@ describe('GET /api/health', () => {
   });
 
   it('answers 503 degraded and logs the reason when the database fails', async () => {
-    connect.mockRejectedValue(new Error('ECONNREFUSED'));
+    connect.mockRejectedValue(
+      Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:5432'), { code: 'ECONNREFUSED' })
+    );
     const res = await request(app).get('/api/health');
     expect(res.status).toBe(503);
     expect(res.body.status).toBe('degraded');
     expect(logger.warn).toHaveBeenCalledWith('[HEALTH] La base de datos no responde', {
-      reason: 'ECONNREFUSED',
+      reason: 'connection_refused',
     });
   });
 

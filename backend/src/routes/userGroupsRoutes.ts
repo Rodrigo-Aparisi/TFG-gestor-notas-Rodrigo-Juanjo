@@ -1,6 +1,8 @@
 import express from 'express';
 import { UserGroupController } from '../controllers/UserGroupController';
 import { authenticateToken } from '../middleware/auth';
+import { requireGroupMember } from '../middleware/groupAccess';
+import { preventOwnerExit } from '../middleware/ownerExit';
 import { upload } from '../middleware/upload';
 import { handleMulterError } from '../middleware/upload';
 import { validate } from '../middleware/validate';
@@ -59,6 +61,7 @@ router.post(
 );
 router.delete(
   '/:id/members/:userId',
+  preventOwnerExit,
   asyncHandler(userGroupController.removeGroupMember.bind(userGroupController))
 );
 router.put(
@@ -66,6 +69,8 @@ router.put(
   validate(updateMemberRoleSchema),
   asyncHandler(userGroupController.updateMemberRole.bind(userGroupController))
 );
+
+router.use('/:id/notes', requireGroupMember);
 
 // Rutas para notas de grupo
 router.get('/:id/notes', asyncHandler(userGroupController.getGroupNotes.bind(userGroupController)));
@@ -108,7 +113,11 @@ router.get(
   '/:id/search-users',
   asyncHandler(userGroupController.searchUsers.bind(userGroupController))
 );
-router.post('/:id/leave', asyncHandler(userGroupController.leaveGroup.bind(userGroupController)));
+router.post(
+  '/:id/leave',
+  preventOwnerExit,
+  asyncHandler(userGroupController.leaveGroup.bind(userGroupController))
+);
 router.post(
   '/:id/transfer-ownership',
   validate(transferOwnershipSchema),

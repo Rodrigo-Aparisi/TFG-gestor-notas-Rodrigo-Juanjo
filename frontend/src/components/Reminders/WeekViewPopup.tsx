@@ -63,7 +63,7 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
         setReminders(transformedReminders);
       }
     } catch (error) {
-      console.error('Error loading reminders:', error);
+      console.error('Error loading reminders:');
     } finally {
       setIsLoading(false);
     }
@@ -164,7 +164,7 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
         setShowCreateForm(false);
       }
     } catch (error) {
-      console.error('Error:', error);
+      console.error('Error:');
       toast.error(error instanceof Error ? error.message : 'Error al crear el recordatorio');
     }
   };

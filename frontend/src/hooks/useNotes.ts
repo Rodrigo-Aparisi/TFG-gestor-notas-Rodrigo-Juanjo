@@ -32,7 +32,7 @@ export function useNotes() {
       );
     } catch (err) {
       const apiErr = toApiError(err);
-      clientLogger.error('Error loading notes', apiErr);
+      clientLogger.error('Error loading notes');
       if (apiErr.status === 401) {
         authService.logout();
         navigate('/login', { replace: true });
@@ -47,7 +47,7 @@ export function useNotes() {
       setTrashNotes(response.notes || []);
     } catch (err) {
       const apiErr = toApiError(err);
-      clientLogger.error('Error loading trash notes', apiErr);
+      clientLogger.error('Error loading trash notes');
       if (apiErr.status === 401) {
         authService.logout();
         navigate('/login', { replace: true });
@@ -81,7 +81,7 @@ export function useNotes() {
       }
     } catch (error: unknown) {
       const apiErr = toApiError(error);
-      clientLogger.error('Error creating note', apiErr);
+      clientLogger.error('Error creating note');
       toast.error(apiErr.message || 'Error al crear la nota');
     } finally {
       setIsLoading(false);
@@ -139,7 +139,7 @@ export function useNotes() {
         toast.success('Nota actualizada');
       }
     } catch (error) {
-      clientLogger.error('Error al actualizar nota', toApiError(error));
+      clientLogger.error('Error al actualizar nota');
       toast.error('Error al actualizar la nota');
       setEditingNote(prev => ({
         ...prev,
@@ -194,7 +194,7 @@ export function useNotes() {
         }
       }
     } catch (error) {
-      clientLogger.error('Error uploading image', toApiError(error));
+      clientLogger.error('Error uploading image');
       toast.error('Error al subir la imagen');
     }
   };
@@ -219,7 +219,7 @@ export function useNotes() {
       setNotes(prevNotes => prevNotes.map(n => (n.id === noteId ? updatedNote : n)));
       toast.success('Imagen eliminada correctamente');
     } catch (error) {
-      clientLogger.error('Error deleting image', toApiError(error));
+      clientLogger.error('Error deleting image');
       toast.error('Error al eliminar la imagen');
     }
   };
@@ -244,7 +244,7 @@ export function useNotes() {
         toast.success('Nota movida a la papelera');
       }
     } catch (error) {
-      clientLogger.error('Error deleting note', toApiError(error));
+      clientLogger.error('Error deleting note');
       toast.error('Error al procesar la nota');
     }
   };
@@ -257,7 +257,7 @@ export function useNotes() {
         toast.success('Nota restaurada exitosamente');
       }
     } catch (error) {
-      clientLogger.error('Error al restaurar nota', toApiError(error));
+      clientLogger.error('Error al restaurar nota');
       toast.error('Error al restaurar la nota');
     }
   };
@@ -272,7 +272,7 @@ export function useNotes() {
       setTrashNotes([]);
       toast.success('Papelera vaciada exitosamente');
     } catch (error) {
-      clientLogger.error('Error al vaciar papelera', toApiError(error));
+      clientLogger.error('Error al vaciar papelera');
       toast.error('Error al vaciar la papelera');
     }
   };
@@ -293,7 +293,7 @@ export function useNotes() {
         }
         setMarkedNotes([]);
       } catch (error) {
-        clientLogger.error('Error al procesar notas', toApiError(error));
+        clientLogger.error('Error al procesar notas');
         toast.error('Error al procesar las notas');
       }
     }
@@ -313,7 +313,7 @@ export function useNotes() {
       // Llamada a la API sin actualizar el estado de las notas
       await noteService.toggleMark(id);
     } catch (error) {
-      clientLogger.error('Error al marcar/desmarcar nota', toApiError(error));
+      clientLogger.error('Error al marcar/desmarcar nota');
       // Restaurar el estado anterior en caso de error
       setMarkedNotes(prev => {
         const wasMarked = !prev.includes(id);
@@ -334,7 +334,7 @@ export function useNotes() {
         toast.success(response.note.is_pinned ? 'Nota fijada' : 'Nota desfijada');
       }
     } catch (error) {
-      clientLogger.error('Error al fijar/desfijar nota', toApiError(error));
+      clientLogger.error('Error al fijar/desfijar nota');
       toast.error('Error al actualizar la nota');
     }
   };

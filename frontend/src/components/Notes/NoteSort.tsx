@@ -54,7 +54,7 @@ const NoteSort: React.FC<NoteSortProps> = ({ notes, onNotesFiltered }) => {
           localStorage.setItem('notesSortDirection', response.preferences.sortDirection);
         }
       } catch (error) {
-        console.error('Error al cargar preferencias de usuario:', error);
+        console.error('Error al cargar preferencias de usuario:');
 
         // Si hay error, intentar cargar desde localStorage como respaldo
         const savedType = localStorage.getItem('notesSortType') as SortType;
@@ -134,7 +134,7 @@ const NoteSort: React.FC<NoteSortProps> = ({ notes, onNotesFiltered }) => {
       localStorage.setItem('notesSortType', type);
       localStorage.setItem('notesSortDirection', newDirection);
     } catch (error) {
-      console.error('Error al guardar preferencias de ordenación:', error);
+      console.error('Error al guardar preferencias de ordenación:');
     }
 
     // Cerrar menú

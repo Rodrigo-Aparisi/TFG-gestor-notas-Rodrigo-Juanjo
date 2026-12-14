@@ -1,9 +1,17 @@
 import React, { useEffect, Suspense, lazy } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import {
+  BrowserRouter as Router,
+  Routes,
+  Route,
+  Navigate,
+  useNavigate,
+  useLocation,
+} from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { SettingsProvider } from './contexts/SettingsContext';
 import { accountService } from './services/accountService';
+import { clearResetToken } from './services/resetToken';
 import themeService from './services/themeService';
 import themeConfig from './config/themeConfig.json';
 import { authEvents, SESSION_EXPIRED_EVENT } from './utils/authEvents';
@@ -73,7 +81,7 @@ const ThemeLoader: React.FC<{ children: React.ReactNode }> = ({ children }) => {
           themeService.resetToDefault();
         }
       } catch (error) {
-        clientLogger.error('Error al cargar el tema', error);
+        clientLogger.error('Error al cargar el tema');
         themeService.resetToDefault();
       }
     };
@@ -84,11 +92,20 @@ const ThemeLoader: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return <>{children}</>;
 };
 
+function ResetTokenLifetime() {
+  const location = useLocation();
+  useEffect(() => {
+    if (location.pathname !== '/reset-password') clearResetToken();
+  }, [location.pathname]);
+  return null;
+}
+
 function App() {
   return (
     <AuthProvider>
       <SettingsProvider>
         <Router>
+          <ResetTokenLifetime />
           <SessionGuard>
             <ThemeLoader>
               <Toaster
@@ -127,7 +144,7 @@ function App() {
 
                       <Route path="/login" element={<Login />} />
                       <Route path="/forgot-password" element={<ForgotPassword />} />
-                      <Route path="/reset-password/:token" element={<ResetPassword />} />
+                      <Route path="/reset-password" element={<ResetPassword />} />
 
                       <Route
                         path="/notes"

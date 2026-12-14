@@ -82,7 +82,7 @@ export function createApp(): express.Express {
         // Allow requests without Origin header (mobile apps, curl, server-to-server)
         if (!origin) return callback(null, true);
         if (allowedOrigins.includes(origin)) return callback(null, true);
-        logger.warn('[CORS] Request rejected from unlisted origin', { origin });
+        logger.warn('[CORS] Request rejected from unlisted origin');
         callback(new Error(`CORS: Origin "${origin}" not in allowed list`));
       },
       credentials: true,
@@ -111,7 +111,7 @@ export function createApp(): express.Express {
       next: express.NextFunction
     ) => {
       if (err && err.code === 'EACCES') {
-        logger.error('Error de permisos en el sistema de archivos', { error: err.message });
+        logger.error('Error de permisos en el sistema de archivos');
         return res.status(500).json({
           success: false,
           error: { message: 'Error de permisos al acceder a los archivos' },
@@ -140,7 +140,7 @@ export function createApp(): express.Express {
   // Middleware de logging para depuración (solo en desarrollo)
   if (process.env.NODE_ENV !== 'production') {
     app.use((req, res, next) => {
-      logger.debug(`${req.method} ${req.url}`);
+      logger.debug('Petición recibida', { method: req.method });
       next();
     });
   }

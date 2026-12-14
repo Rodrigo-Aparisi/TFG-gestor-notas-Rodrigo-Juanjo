@@ -46,6 +46,10 @@ describe('emailSchedulerService.scheduleEmails', () => {
       expect.any(String),
       expect.objectContaining({ reminderId: 'user-id-456' })
     );
+    expect(loggerError).toHaveBeenCalledWith('Error al enviar correo de recordatorio', {
+      reminderId: 'reminder-id-123',
+    });
+    expect(loggerError.mock.calls[0][1]).not.toHaveProperty('error');
   });
 
   it('calls sendReminderEmail for each pending reminder', async () => {

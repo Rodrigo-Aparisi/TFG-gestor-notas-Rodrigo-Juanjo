@@ -10,6 +10,33 @@ export interface HealthPool {
   connect(): Promise<HealthClient>;
 }
 
+export type DbFailureReason = 'timeout' | 'connection_refused' | 'authentication' | 'other';
+
+/** Solo salen categorías: los mensajes de pg pueden contener datos de conexión. */
+export function classifyDbFailure(error: unknown): DbFailureReason {
+  if (!error || typeof error !== 'object') return 'other';
+  const { code, message } = error as { code?: unknown; message?: unknown };
+  if (
+    code === 'ETIMEDOUT' ||
+    message === 'timeout expired' ||
+    message === 'timeout exceeded when trying to connect'
+  ) {
+    return 'timeout';
+  }
+  if (code === 'ECONNREFUSED') return 'connection_refused';
+  if (typeof code === 'string' && /^28[A-Z0-9]{3}$/.test(code)) return 'authentication';
+  return 'other';
+}
+
+export class DatabaseUnavailableError extends Error {
+  constructor(
+    attempts: number,
+    public readonly reason: DbFailureReason
+  ) {
+    super(`La base de datos no responde tras ${attempts} intentos: ${reason}`);
+  }
+}
+
 /**
  * Conexión y `SELECT 1` con tiempo límite (spec A 3.1, K-21). Nunca lanza: devuelve si la base
  * respondió y pasa el motivo del fallo a `onError`. Una consulta que no vuelve no se puede
@@ -20,13 +47,13 @@ export interface HealthPool {
 export async function checkDatabase(
   pool: HealthPool,
   timeoutMs: number,
-  onError?: (reason: string) => void
+  onError?: (reason: DbFailureReason) => void
 ): Promise<boolean> {
   let client: HealthClient | undefined;
   let finished = false;
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error(`sin respuesta en ${timeoutMs} ms`)), timeoutMs);
+    timer = setTimeout(() => reject(new Error('timeout expired')), timeoutMs);
   });
   const check = async (): Promise<void> => {
     const connected = await pool.connect();
@@ -42,7 +69,7 @@ export async function checkDatabase(
     await Promise.race([check(), timeout]);
     ok = true;
   } catch (error) {
-    onError?.(error instanceof Error ? error.message : String(error));
+    onError?.(classifyDbFailure(error));
   } finally {
     finished = true;
     clearTimeout(timer);
@@ -56,12 +83,12 @@ export interface WaitOptions {
   attempts: number;
   delayMs: number;
   timeoutMs: number;
-  onRetry?: (attempt: number, reason: string) => void;
+  onRetry?: (attempt: number, reason: DbFailureReason) => void;
 }
 
 /** Reintenta `checkDatabase`; si la base no responde en ningún intento, lanza con el último motivo. */
 export async function waitForDatabase(pool: HealthPool, options: WaitOptions): Promise<void> {
-  let reason = '';
+  let reason: DbFailureReason = 'other';
   for (let attempt = 1; attempt <= options.attempts; attempt++) {
     const ok = await checkDatabase(pool, options.timeoutMs, r => {
       reason = r;
@@ -72,7 +99,7 @@ export async function waitForDatabase(pool: HealthPool, options: WaitOptions): P
       await new Promise(resolve => setTimeout(resolve, options.delayMs));
     }
   }
-  throw new Error(`La base de datos no responde tras ${options.attempts} intentos: ${reason}`);
+  throw new DatabaseUnavailableError(options.attempts, reason);
 }
 
 /**

@@ -9,6 +9,7 @@ import { safeDeleteFile, extractSafeRelativePath } from '../utils/pathHelpers';
 import { getBaseServerUrl, getProfileImageUrl } from '../utils/urlHelpers';
 import { NotFoundError, UnauthorizedError, BadRequestError } from '../errors/AppError';
 import { RequestWithFile } from '../middleware/upload';
+import { deleteAccountSafely } from '../services/accountDeletion';
 import { getUploadsDir } from '../config/uploads';
 
 dotenv.config();
@@ -45,7 +46,7 @@ export const accountController = {
         if (safePath) {
           await safeDeleteFile(safePath, getUploadsDir());
         } else {
-          console.warn(`Path inseguro detectado en DB: ${previousImagePath}`);
+          console.warn('Path inseguro detectado en DB');
         }
       }
 
@@ -170,34 +171,11 @@ export const accountController = {
 
   deleteAccount: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user!.id;
-      const { password } = req.body;
-
-      const userResult: QueryResult = await pool.query('SELECT * FROM users WHERE id = $1', [
-        userId,
-      ]);
-
-      if (userResult.rows.length === 0) {
-        return next(new NotFoundError('Usuario no encontrado'));
+      const profileImage = await deleteAccountSafely(req.user!.id, req.body.password);
+      if (profileImage) {
+        const safePath = extractSafeRelativePath(profileImage, '/uploads/');
+        if (safePath) await safeDeleteFile(safePath, getUploadsDir());
       }
-
-      const user = userResult.rows[0];
-      const isPasswordValid = await bcrypt.compare(password, user.password);
-
-      if (!isPasswordValid) {
-        return next(new UnauthorizedError('Contraseña incorrecta'));
-      }
-
-      // Eliminar la imagen de perfil si existe usando safeDeleteFile
-      if (user.profile_image) {
-        const safePath = extractSafeRelativePath(user.profile_image, '/uploads/');
-        if (safePath) {
-          await safeDeleteFile(safePath, getUploadsDir());
-        }
-      }
-
-      await pool.query('DELETE FROM users WHERE id = $1', [userId]);
-
       res.json({ message: 'Cuenta eliminada exitosamente' });
     } catch (error) {
       next(error);

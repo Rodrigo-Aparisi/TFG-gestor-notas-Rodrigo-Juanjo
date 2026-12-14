@@ -22,7 +22,7 @@ export function useSharedNotes() {
 
       setSharedNotes(transformedNotes);
     } catch (err) {
-      console.error('Error al cargar notas compartidas:', err);
+      console.error('Error al cargar notas compartidas:');
     } finally {
       setIsLoading(false);
     }
@@ -33,7 +33,7 @@ export function useSharedNotes() {
       const data = await noteService.getSharedNotes();
       setHasSharedNotes(data.sharedNotes && data.sharedNotes.length > 0);
     } catch (err) {
-      console.error('Error al verificar notas compartidas:', err);
+      console.error('Error al verificar notas compartidas:');
     }
   }, []);
 
@@ -66,7 +66,7 @@ export function useSharedNotes() {
 
       return true;
     } catch (error) {
-      console.error('Error al eliminar imagen compartida:', error);
+      console.error('Error al eliminar imagen compartida:');
       return false;
     }
   };
@@ -102,7 +102,7 @@ export function useSharedNotes() {
 
       return imageUrl;
     } catch (error) {
-      console.error('Error al subir imagen compartida:', error);
+      console.error('Error al subir imagen compartida:');
       throw error;
     }
   };

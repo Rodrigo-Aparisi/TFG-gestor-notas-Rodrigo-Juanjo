@@ -91,6 +91,8 @@ describe('uploads under UPLOADS_DIR', () => {
   });
 
   it('stores a group note image there and answers with an API_URL URL', async () => {
+    // requireGroupMember comprueba la pertenencia al grupo antes de la subida.
+    query.mockResolvedValueOnce({ rows: [{ role: 'member' }] });
     const res = await request(app)
       .post('/api/user-groups/g-1/notes/upload-image')
       .set(H)
