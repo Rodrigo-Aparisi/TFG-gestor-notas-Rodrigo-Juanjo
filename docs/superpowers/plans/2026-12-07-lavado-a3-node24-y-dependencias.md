@@ -75,7 +75,8 @@ manifiestos amd64 y arm64 v8) en los Dockerfiles; `postgres:16-alpine`. Tras el 
    update porque es ese commit el que trae el aviso.
 6. **Sin `@types/nodemailer`.** nodemailer 10 trae sus tipos (`./dist/cjs/nodemailer.d.ts`); con ellos `tsc` sale
    con 0 y las 5 suites de correo pasan (`t4-nodemailer10/typecheck-and-email-tests.txt`). La spec dice "con
-   `@types/nodemailer` a juego"; existe 8.0.2, pero sobra. Si Nix prefiere el paquete, pregunta 1.
+   `@types/nodemailer` a juego"; existe 8.0.2, pero sobra. **Ajuste explícito a la spec (3.2):** "a juego" se
+   cumple con los tipos que trae nodemailer 10, no con `@types/nodemailer`. Si Nix prefiere el paquete, pregunta 1.
 7. **Fuera el override de `tar`.** Existía por el árbol de bcrypt 5 (`@mapbox/node-pre-gyp`); bcrypt 6 usa
    `node-gyp-build` con binarios precompilados y ya no hay `tar` en el lockfile (`t3-bcrypt6/sin-override-tar.txt`).
 8. **Test de compatibilidad sin rojo.** `bcrypt.compat.test.ts` es un test de caracterización: tiene que pasar con
@@ -88,10 +89,16 @@ manifiestos amd64 y arm64 v8) en los Dockerfiles; `postgres:16-alpine`. Tras el 
 11. **bcrypt en aarch64.** No se puede probar en local sin QEMU. Se comprueba con `bcrypt-check.sh` (anexo D) en
     la imagen x64 en este incremento y en el ensayo, y en la VM en el paso 2 de 4.3 (sección "Para el incremento 11").
 
-## Hechos comprobados al escribir el plan (en 38bb016, la base de la última línea de `accepted.tsv`)
+## Hechos comprobados al escribir el plan (en 38bb016, B.inc5)
 
 Rutas relativas a `05-impl-a/inc6-plan/` de la evidencia salvo que se diga otra cosa. Los `package*.json` de
-`lavado` (a4d2543, 9ce1d43) son idénticos a los de 38bb016.
+`lavado` (a4d2543, 9ce1d43) son idénticos a los de 38bb016. Después entró B6: `lavado` está en 4245d6d y la última
+línea de `accepted.tsv` es B.inc6 (`06-impl-b/b6/4245d6d/gate/node18-run.txt`), la base de este incremento. Entre
+38bb016 y 4245d6d no cambia ningún fichero que toque el plan (ni los `package*.json` ni `rateLimiter.ts`:
+`git diff --name-only 38bb016 4245d6d` sobre esos ficheros sale vacío), así que los sha256 y el prototipo valen. Las
+cifras medidas en `node:24` lo son sobre 38bb016; los recuentos esperados de abajo son los de B.inc6 en `node:18`
+(backend 502 tests en 51 suites, línea 945; `test:pg` 125 en 9, línea 1492; frontend 161 en 30, línea 2079;
+migraciones `000` a `005`) más el test de compatibilidad (4 tests y 1 suite).
 
 - **Secuencia de npm** (`secuencia-v2/plan-sequence-v2.sh`, salida en `secuencia-v2/salida.txt`, termina con
   `secuencia-exit=0`; ficheros finales en `secuencia-v2/final/`). Mismas órdenes que las tareas 2 a 7, en `node:24`
@@ -263,13 +270,18 @@ digest, se para y se avisa a Nix antes de hacer `docker pull` (otra imagen es ot
 - [ ] **Step 1: Rama, copia limpia y definiciones**
 
 ```bash
-cd .claude/worktrees/lavado-a
+R=$HOME/Education/DAW/TFG-gestor-notas-Rodrigo-Juanjo/TFG-gestor-notas-Rodrigo-Juanjo
+cd "$R/.claude/worktrees/lavado-a"
 git status --porcelain
 git switch -c lavado-a/06-node24 lavado
 git log --oneline -1
 rm -rf backend/node_modules backend/dist backend/coverage frontend/node_modules frontend/build frontend/coverage
 export SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/lavado-a6.XXXXXX"); echo "$SCRATCH"
 cat > "$SCRATCH/a6.sh" <<'EOF'
+# Rutas absolutas: la copia del implementador (WA) y la de lavado (WL).
+R=$HOME/Education/DAW/TFG-gestor-notas-Rodrigo-Juanjo/TFG-gestor-notas-Rodrigo-Juanjo
+WA=$R/.claude/worktrees/lavado-a
+WL=$R/.claude/worktrees/lavado
 E=$HOME/cedalion-review-evidence/2026-12-07-olympus-scribe-overhaul
 EV=$E/05-impl-a/inc6-plan
 D=$E/05-impl-a/inc6/desarrollo
@@ -295,11 +307,12 @@ jf() {
 INTERIM='node -e '"'"'const c=require("./tsconfig.json");const o=c.compilerOptions;o.moduleResolution="node";delete o.allowImportingTsExtensions;require("fs").writeFileSync("tsconfig.interim.json",JSON.stringify(c,null,2))'"'"'; npx tsc --noEmit --pretty false -p tsconfig.interim.json; rc=$?; rm -f tsconfig.interim.json; exit $rc'
 # nuevas <paso del gate> <salida local>: líneas que no están en ese paso de la base, normalizadas como compare-gate.
 nuevas() { python3 -I $EV/herramientas/nuevas.py $E/05-impl-a/tools/compare-gate.py "$BASE" "$1" "$2"; }
-# sha <commit>: compara los sha256 de los cuatro package*.json con la fila del plan.
+# sha <commit>: compara los sha256 de los cuatro package*.json con la fila del plan; sale con 1 si no coinciden.
 sha() {
   local got; got=$(sha256sum backend/package.json backend/package-lock.json frontend/package.json \
     frontend/package-lock.json | cut -c1-64 | paste -sd' ' -)
-  [ "$got" = "$(grep "^$1	" $SCRATCH/sha.tsv | cut -f2)" ] && echo "sha $1 ok" || echo "sha $1 DISTINTO: $got"
+  if [ "$got" = "$(grep "^$1	" $SCRATCH/sha.tsv | cut -f2)" ]; then echo "sha $1 ok"
+  else echo "sha $1 DISTINTO: $got"; return 1; fi
 }
 EOF
 . "$SCRATCH/a6.sh"
@@ -313,9 +326,10 @@ printf '%s\t%s\n' > "$SCRATCH/sha.tsv" \
 mkdir -p $D; echo "$BASE"; sha base
 ```
 
-Expected: `git status` vacío; `git log` en la punta de `lavado`; `BASE` termina en `06-impl-b/b5/38bb016/gate/
-node18-run.txt` (o en la línea que haya entrado después; ver "Choques con B"); `sha base ok`. Cada bloque de las
-tareas siguientes empieza con `cd .claude/worktrees/lavado-a; . <ruta de SCRATCH>/a6.sh`.
+Expected: `git status` vacío; `git log` en 4245d6d, la punta de `lavado`; `BASE` termina en `06-impl-b/b6/4245d6d/
+gate/node18-run.txt` (o en la línea que haya entrado después; ver "Choques con B"); `sha base ok`. Cada bloque de
+las tareas siguientes empieza con `. <ruta de SCRATCH>/a6.sh; cd "$WA"`. Un `sha ... DISTINTO` sale con 1: se para
+y se avisa.
 
 ### Task 3: Node 24 en imágenes, CI, `.nvmrc` y `engines`, con `@types/node` 24 (commit 1)
 
@@ -373,7 +387,8 @@ git status --porcelain
 git commit -m "build(node): Node 24 en imágenes, CI y engines, con @types/node 24" -m "Node 18 ya no tiene soporte; Node 24 es la LTS (K-24). .nvmrc dice 24 y el gate lo usa para elegir la imagen." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ```
 
-Expected: `git status --porcelain` vacío antes del commit; un commit con 10 ficheros.
+Expected: antes del commit, `git status --porcelain` lista solo esos 10 ficheros, todos preparados (`M` en la
+primera columna, ninguno con cambios sin preparar ni sin seguimiento); un commit con 10 ficheros.
 
 ### Task 4: el build del frontend sin DEP0176 (commit 2)
 
@@ -450,7 +465,7 @@ jf npm run format:check > $D/c3/f-format.txt 2>&1; echo "f-format=$?"
 ```
 
 Expected: `b-test-ci=0`, `0`, 51 suites y 502 tests pasados; `b-typecheck=0`; `b-lint=2` con 0 nuevas;
-`f-test-ci=0` con 26 suites y 138 tests; `f-interim=2` con 0 nuevas; `f-format=0`.
+`f-test-ci=0` con 30 suites y 161 tests; `f-interim=2` con 0 nuevas; `f-format=0`.
 
 - [ ] **Step 5: Commit**
 
@@ -458,6 +473,30 @@ Expected: `b-test-ci=0`, `0`, 51 suites y 502 tests pasados; `b-typecheck=0`; `b
 git add backend/package-lock.json frontend/package-lock.json backend/src/middleware/rateLimiter.ts
 git commit -m "build(deps): npm update dentro de rango, con eslint, prettier y tipos de React retenidos" -m "npm update en node:24 con la fecha fija del plan (K-25). Se retienen eslint 9.39.2, prettier 3.8.1 y 3.8.3, react-icons 5.4.0 y @types/react(-dom) 19.0.x, que añadían salida a pasos del gate. express-rate-limit 8.7.6 avisa del export por defecto: rateLimiter usa el export con nombre." -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ```
+
+- [ ] **Step 6: Gate intermedio (coordinador), antes de nodemailer**
+
+La spec (3.2, líneas 181 y 182) pide el gate después de `npm update` y antes de nodemailer. Los pasos 2 a 4 no
+corren el build del backend, `test:pg`, `migrate:manifest:check` ni el build del frontend, así que aquí corre el
+gate completo (los 13 pasos de `lavado-gate/gate-script.sh`, líneas 14 a 20) sobre el commit 3. El implementador
+da el hash del commit 3 al coordinador y no sigue con la tarea 6 hasta que el coordinador le diga que pasa.
+
+```bash
+R=$HOME/Education/DAW/TFG-gestor-notas-Rodrigo-Juanjo/TFG-gestor-notas-Rodrigo-Juanjo
+cd "$R/.claude/worktrees/lavado-a"; E=$HOME/cedalion-review-evidence/2026-12-07-olympus-scribe-overhaul
+C3=<hash del commit 3>; V3=$E/05-impl-a/inc6/${C3:0:12}-intermedio
+bash $E/lavado-gate/gate-run-locked.sh $C3 $V3/gate; echo "gate=$?"; cat $V3/gate/candidate.txt
+bash $E/lavado-gate/gate-compare.sh $V3/gate/node24-run.txt $V3/gate/compare.md; tail -n 25 $V3/gate/compare.md
+grep -c WRN_ERL $V3/gate/node24-run.txt
+```
+
+Expected: `image node:24 node@sha256:2eff7bfe375e...`; `VERDICT: acceptable (no new failure)` y la tabla de la
+tarea 9, paso 2, salvo dos cosas: `backend: npm run test:ci` da `tests 502 -> 502/502; suites 51, named tests 502`
+(aún sin el test de compatibilidad), y el número de líneas nuevas de `npm ci`, que no se ha medido en este punto
+(el árbol de bcrypt 5 sigue): van a "To review (does not reject)" y se copian al informe. `WRN_ERL` da 0. Si un paso
+sale distinto de la base o hay una línea nueva que rechaza, se para: un fallo que solo aparece en Node 24 se
+arregla en la rama antes de nodemailer y el gate intermedio se repite en una carpeta nueva. Este gate no entra en
+`accepted.tsv`; el que se acepta es el del candidato final (tarea 9).
 
 ### Task 6: el test de compatibilidad de bcrypt (commit 4)
 
@@ -577,6 +616,7 @@ git commit -m "build(deps): nodemailer 10 con sus propios tipos" -m "nodemailer 
 - [ ] **Step 1: La rama es el prototipo**
 
 ```bash
+. <ruta de SCRATCH>/a6.sh; cd "$WA"
 B=$(git merge-base lavado HEAD)
 git diff $B HEAD -- . ':!backend/package-lock.json' ':!frontend/package-lock.json' | grep -v '^index ' > $D/rama-sin-locks.diff
 diff <(grep -v '^index ' $EV/prototipo-329db4c-d63991d-sin-locks.diff) $D/rama-sin-locks.diff; echo "diff=$?"
@@ -607,7 +647,9 @@ más. El implementador no corre el gate ni la pila.
 - [ ] **Step 1: Gate**
 
 ```bash
-cd .claude/worktrees/lavado-a; E=$HOME/cedalion-review-evidence/2026-12-07-olympus-scribe-overhaul
+R=$HOME/Education/DAW/TFG-gestor-notas-Rodrigo-Juanjo/TFG-gestor-notas-Rodrigo-Juanjo
+WA=$R/.claude/worktrees/lavado-a; WL=$R/.claude/worktrees/lavado; cd "$WA"
+E=$HOME/cedalion-review-evidence/2026-12-07-olympus-scribe-overhaul
 C=$(git rev-parse lavado-a/06-node24); V=$E/05-impl-a/inc6/${C:0:12}
 bash $E/lavado-gate/gate-run-locked.sh $C $V/gate; echo "gate=$?"; cat $V/gate/candidate.txt
 ```
@@ -622,7 +664,7 @@ las salidas de cada paso iguales a las de la base salvo `frontend: npm run build
 bash $E/lavado-gate/gate-compare.sh $V/gate/node24-run.txt $V/gate/compare.md; tail -n 25 $V/gate/compare.md
 ```
 
-Expected, contra B.inc5 (38bb016, `node:18`):
+Expected, contra B.inc6 (4245d6d, `node:18`):
 
 ```text
 | backend: npm ci | 0 | 0 | ok | 7 new warning lines (listed below) |
@@ -630,10 +672,10 @@ Expected, contra B.inc5 (38bb016, `node:18`):
 | backend: npm run lint | 2 | 2 | ok | same failure as baseline, nothing new in its output |
 | backend: npm run typecheck | 0 | 0 | ok |  |
 | backend: npm run build | 0 | 0 | ok |  |
-| backend: npm run test:pg | 0 | 0 | ok | tests 63 -> 63/63; suites 6, named tests 63 |
+| backend: npm run test:pg | 0 | 0 | ok | tests 125 -> 125/125; suites 9, named tests 125 |
 | backend: npm run migrate:manifest:check | 0 | 0 | ok |  |
 | frontend: npm ci | 0 | 0 | ok | 8 new warning lines (listed below) |
-| frontend: npm run test:ci | 0 | 0 | ok | tests 138 -> 138/138; suites 26, named tests 0 |
+| frontend: npm run test:ci | 0 | 0 | ok | tests 161 -> 161/161; suites 30, named tests 0 |
 | frontend: npm run typecheck | 2 | 2 | ok | same failure as baseline, nothing new in its output |
 | frontend: interim typecheck | 2 | 2 | ok | same failure as baseline, nothing new in its output |
 | frontend: npm run build | 1 | 1 | ok | same failure as baseline, nothing new in its output |
@@ -641,10 +683,12 @@ Expected, contra B.inc5 (38bb016, `node:18`):
 VERDICT: acceptable (no new failure)
 ```
 
-Es la tabla del prototipo (`gate-v2-sobre-38bb016/compare-vs-38bb016-node18.md`). Las líneas nuevas de `npm ci`
+Es la tabla del prototipo (`gate-v2-sobre-38bb016/compare-vs-38bb016-node18.md`, contra B.inc5) con los recuentos
+de B.inc6 (`test:pg` y frontend); los números de líneas nuevas de `npm ci` son los del prototipo, porque los
+`package*.json` no cambian entre 38bb016 y 4245d6d. Las líneas nuevas de `npm ci`
 salen como "To review (does not reject)": paquetes obsoletos del árbol nuevo y el aviso `install-scripts` de npm 11,
 no fallos de Node 24 (pregunta 8). `grep -c WRN_ERL $V/gate/node24-run.txt` tiene que dar 0. Si la última línea de
-`accepted.tsv` ya no es 38bb016, los recuentos son los de esa línea más 4 tests y 1 suite en el `test:ci` del
+`accepted.tsv` ya no es 4245d6d, los recuentos son los de esa línea más 4 tests y 1 suite en el `test:ci` del
 backend.
 
 - [ ] **Step 3: Pila y bcrypt en la imagen Alpine**
@@ -659,7 +703,7 @@ cat $V/stack/stack-check.txt $V/stack/bcrypt-check.txt
 (cd $T && docker compose -p olympus-a2 down -v); docker image rm olympus-a2-backend olympus-a2-migrate olympus-a2-frontend
 ```
 
-Expected: `docker ps` vacío; `stack=0` con 27 `ok`, entre ellos "registro de migraciones: 000,001,002,003,004", y
+Expected: `docker ps` vacío; `stack=0` con 27 `ok`, entre ellos "registro de migraciones: 000,001,002,003,004,005", y
 `STACK OK`; `bcrypt=0` con `node v24.24.0 x64`, `bcrypt 6.0.0 /app/node_modules/bcrypt/prebuilds/linux-x64/
 bcrypt.musl.node`, `hash de 5.1.1: true hash nuevo: true` y `BCRYPT OK`.
 
@@ -673,10 +717,10 @@ arreglo en la rama, comprobación del commit tocado y gate nuevo en una carpeta 
 ```bash
 if grep -qx 'VERDICT: acceptable (no new failure)' $V/gate/compare.md && grep -qx 'STACK OK' $V/stack/stack-check.txt \
   && grep -qx 'BCRYPT OK' $V/stack/bcrypt-check.txt \
-  && git -C .claude/worktrees/lavado merge --ff-only lavado-a/06-node24; then
+  && git -C "$WL" merge --ff-only lavado-a/06-node24; then
   printf '%s\t%s\t%s\t%s\t%s\n' "$C" A3.inc6 "${V#$E/}/gate/node24-run.txt" "${V#$E/}/gate/gate-script.sh" \
     "$(date -Iseconds)" >> $E/lavado-gate/accepted.tsv
-  git -C .claude/worktrees/lavado log --oneline -1; tail -n 1 $E/lavado-gate/accepted.tsv
+  git -C "$WL" log --oneline -1; tail -n 1 $E/lavado-gate/accepted.tsv
 else
   echo "NO ACEPTADO: ni merge ni línea en accepted.tsv"
 fi
@@ -689,7 +733,8 @@ Si `lavado` se ha movido (`--ff-only` falla), se mezcla `lavado` en la rama (mer
 
 - **Ensayo (spec 4.2):** tras el build de la imagen del backend, `bcrypt-check.sh <imagen del backend>` (anexo D)
   tiene que dar `BCRYPT OK` con `prebuilds/linux-x64/bcrypt.musl.node`. El paso 4 de 4.2 comprueba "000 a 003" adoptadas;
-  desde B5 el registro tendrá además `004` aplicada (y lo que añada B), cosa que el plan del 11 tiene que contar.
+  desde B6 el registro tendrá además `004` y `005` aplicadas (y lo que añada B), cosa que el plan del 11 tiene que
+  contar.
 - **Despliegue (spec 4.3, paso 2):** en la VM (aarch64), después de `docker compose -p olympus-scribe build` en
   `~/olympus-scribe.next` y antes de parar nada, la misma comprobación contra `olympus-scribe-backend`, que tiene
   que dar `node v24... arm64`, `prebuilds/linux-arm64/bcrypt.musl.node` y `BCRYPT OK`. Un `BCRYPT FALLO` cuenta
@@ -706,20 +751,22 @@ Si `lavado` se ha movido (`--ff-only` falla), se mezcla `lavado` en la rama (mer
   incremento de B que toque `package.json` o lockfiles (zod está fijado por B) choca con los commits 1, 3, 5 y 6; el
   lockfile se regenera en `node:24` con la fecha que diga Nix, nunca se resuelve a mano. Los tests de B que hacen
   `jest.mock('bcrypt')` no dependen de la versión.
-- **Si A6 entra antes que B6:** B6 mezcla `lavado` (su plan ya lo dice) y desde ese merge el gate corre en
-  `node:24` solo, por el `.nvmrc`. El plan de B6 instala con `npm ci` en `node:18`: tiene que pasar a `node:24`
-  (en `node:18`, `npm run build` del frontend sale con 9, "bad option", y `engines` avisa). Sus recuentos base suman
-  4 tests y 1 suite al `test:ci` del backend (506/52). Su migración `005` pasa en la pila con la lista derivada.
-  La línea 6549 del plan de B espera "imagen de A con Node 24, Alpine y aarch64 para el ensayo de biblioteca": la
-  da este incremento en x64; aarch64 queda para la VM.
-- **Si B6 entra antes:** se mezcla `lavado` en `lavado-a/06-node24` (no rebase), se repite la tarea 8, paso 1 (los
-  sha256 siguen valiendo si B6 no toca paquetes) y la tarea 9 contra la línea de B.inc6.
+- **B6 ya entró** (4245d6d, B.inc6, antes que A6): es la base de este plan. No toca ningún fichero del plan (ver
+  "Hechos comprobados"); su migración `005` sale en la lista derivada de la pila. La línea 6549 del plan de B espera
+  "imagen de A con Node 24, Alpine y aarch64 para el ensayo de biblioteca": la da este incremento en x64; aarch64
+  queda para la VM.
+- **Si `lavado` se mueve otra vez antes del merge** (B7 o siguientes): se mezcla `lavado` en `lavado-a/06-node24`
+  (no rebase), se repite la tarea 8, paso 1 (los sha256 siguen valiendo si B no toca paquetes) y la tarea 9 contra
+  la nueva última línea de `accepted.tsv`.
+- **Incrementos de B después de A6:** desde el merge el gate corre en `node:24` solo, por el `.nvmrc`. Un plan de B
+  que instale con `npm ci` en `node:18` tiene que pasar a `node:24` (en `node:18`, `npm run build` del frontend sale
+  con 9, "bad option", y `engines` avisa), y su base del `test:ci` del backend suma 4 tests y 1 suite (506/52).
 - **Ramas de B sin `.nvmrc`** (cortadas antes de A6 y sin mezclar `lavado`) siguen en `node:18` con el `gate-run.sh`
   nuevo (probado en 38bb016).
 
 ## Preguntas para Nix
 
-1. `@types/nodemailer`: quitarlo (nodemailer 10 trae tipos) frente al "a juego" de la spec. El plan lo quita.
+1. `@types/nodemailer`: quitarlo (nodemailer 10 trae tipos) frente al "a juego" de la spec. El plan lo quita y lo registra como ajuste explícito a la spec (decisión 6).
 2. Auditoría que queda: backend 1 high en zod (fijado por B a 4.1.13; el arreglo es 4.6.7, fuera de ese pin) y
    frontend 56, casi todo de react-scripts, hasta Vite (8). ¿Se aceptan hasta entonces?
 3. Retenciones: eslint 9.39.2 hasta el incremento 7, `@types/react`, `@types/react-dom` y react-icons hasta el 8;
