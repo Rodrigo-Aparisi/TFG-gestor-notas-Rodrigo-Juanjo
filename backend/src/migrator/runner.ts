@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { Client, ClientConfig } from 'pg';
+import { classifyDbFailure } from '../utils/dbHealth';
 import { findTransactionControl } from './sqlStatements';
 import {
   LEDGER_TABLE,
@@ -42,6 +43,19 @@ export interface RunResult {
 }
 
 export class MigrationError extends Error {}
+
+/**
+ * Lo que el ejecutor deja ver de un error (spec B 3.7). El texto de MigrationError lo compone él
+ * con nombres de fichero, versiones y objetos del esquema. De cualquier otro error (pg, ficheros)
+ * solo salen la categoría y el código: su mensaje puede llevar valores de datos o de conexión.
+ */
+export function describeMigrationFailure(error: unknown): string {
+  if (error instanceof MigrationError) return error.message;
+  const code = error && typeof error === 'object' ? (error as { code?: unknown }).code : undefined;
+  const suffix =
+    typeof code === 'string' && /^[A-Z0-9_]{2,40}$/.test(code) ? `, código ${code}` : '';
+  return `Error (${classifyDbFailure(error)}${suffix})`;
+}
 
 export function loadMigrations(dir: string): MigrationFile[] {
   const files = fs
@@ -168,7 +182,7 @@ export async function runMigrations(options: RunOptions): Promise<RunResult> {
   const client = new Client(options.connection);
   // Si la conexión se corta, la consulta en curso falla y ese error es el que sale; sin este
   // manejador, pg además lo lanzaría como evento sin atender.
-  client.on('error', error => log(`Conexión perdida: ${error.message}`));
+  client.on('error', error => log(`Conexión perdida: ${describeMigrationFailure(error)}`));
   await client.connect();
   try {
     await client.query('SELECT pg_advisory_lock($1)', [MIGRATION_LOCK_KEY]);

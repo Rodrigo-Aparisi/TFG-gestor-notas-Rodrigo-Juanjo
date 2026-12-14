@@ -14,6 +14,7 @@ const safe: Record<string, string[]> = {
     'reason',
   ],
   'backend/src/app.ts': ['req.method'],
+  'backend/src/migrate.ts': ['line', 'describeMigrationFailure(error)'],
   'backend/src/routes/healthRoutes.ts': ['reason'],
   'backend/src/controllers/auth.controller.ts': ['userResponse.id', 'user.id', 'userId'],
   'backend/src/services/emailSchedulerService.ts': ['reminders[index]?.id'],

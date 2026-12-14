@@ -5,13 +5,15 @@ import './config/loadEnv';
 import fs from 'fs';
 import path from 'path';
 import { buildClientConfig } from './config/dbConfig';
-import { MigrationError, runMigrations } from './migrator/runner';
+import { describeMigrationFailure, runMigrations } from './migrator/runner';
 import { buildBaselineManifest } from './migrator/baselineManifest';
 import { SchemaManifest, diffManifests, serializeManifest } from './migrator/manifest';
 
 export const MIGRATIONS_DIR = path.join(__dirname, '..', 'migrations');
 export const MANIFEST_PATH = path.join(MIGRATIONS_DIR, 'baseline-manifest.json');
 
+// Las líneas llegan de aquí y del ejecutor: nombres de fichero, versiones, objetos del esquema y
+// categorías de error (describeMigrationFailure), nunca el mensaje de un error de pg.
 const log = (line: string) => console.log(`[migrate] ${line}`);
 
 async function main(args: string[]): Promise<number> {
@@ -51,7 +53,6 @@ async function main(args: string[]): Promise<number> {
 main(process.argv.slice(2))
   .then(code => process.exit(code))
   .catch(error => {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error(`[migrate] ${error instanceof MigrationError ? '' : 'Error: '}${message}`);
+    console.error(`[migrate] ${describeMigrationFailure(error)}`);
     process.exit(1);
   });
