@@ -94,7 +94,7 @@ describe('uploads under UPLOADS_DIR', () => {
     // requireGroupMember comprueba la pertenencia al grupo antes de la subida.
     query.mockResolvedValueOnce({ rows: [{ role: 'member' }] });
     const res = await request(app)
-      .post('/api/user-groups/g-1/notes/upload-image')
+      .post('/api/user-groups/11111111-1111-4111-8111-111111111111/notes/upload-image')
       .set(H)
       .attach('image', PNG, { filename: 'c.png', contentType: 'image/png' });
     expect(res.status).toBe(200);
