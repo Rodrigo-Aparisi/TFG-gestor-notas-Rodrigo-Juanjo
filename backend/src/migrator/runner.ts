@@ -157,6 +157,11 @@ async function inTransaction(
 ): Promise<void> {
   await client.query('BEGIN');
   try {
+    // El análisis lee las cadenas como con standard_conforming_strings en on (\ no escapa en
+    // '...'). Un fichero anterior, la base o el rol pueden dejarlo en off, y entonces PostgreSQL
+    // leería otras sentencias que las analizadas. Una consulta se lee entera antes de ejecutarse,
+    // así que un SET dentro del fichero no cambia cómo se lee ese mismo fichero.
+    await client.query('SET LOCAL standard_conforming_strings = on');
     const token = await setMarker(client);
     if (step.sql !== undefined) await client.query(step.sql);
     await assertMarker(client, token, name);

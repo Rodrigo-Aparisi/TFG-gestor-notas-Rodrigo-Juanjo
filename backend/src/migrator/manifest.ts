@@ -73,8 +73,11 @@ export async function readManifest(client: ClientBase): Promise<SchemaManifest> 
     JOIN pg_namespace n ON n.oid = i.relnamespace AND n.nspname = 'public'
     WHERE t.relname <> '${LEDGER_TABLE}'`);
 
+  // Una vista materializada con la misma consulta tiene la misma definición: la marca la distingue.
   const views = await q(`
-    SELECT c.relname AS name, pg_get_viewdef(c.oid, true) AS def
+    SELECT c.relname AS name,
+           CASE WHEN c.relkind = 'm' THEN 'MATERIALIZED ' ELSE '' END
+             || pg_get_viewdef(c.oid, true) AS def
     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
     WHERE c.relkind IN ('v', 'm')`);
 

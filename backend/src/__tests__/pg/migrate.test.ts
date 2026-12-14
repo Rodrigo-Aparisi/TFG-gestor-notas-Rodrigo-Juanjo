@@ -193,6 +193,21 @@ describe('adoption of an existing database without ledger', () => {
       'CREATE TABLE sin_columnas ()',
       ['sobra tabla sin_columnas'],
     ],
+    [
+      // Para PostgreSQL, el espacio duro es parte del nombre: el disparador ya no toca updated_at.
+      'a trigger function with a no-break space where 000 has a space',
+      'CREATE OR REPLACE FUNCTION update_updated_at_column() RETURNS TRIGGER AS $$\n' +
+        'BEGIN\n    NEW.updated_at = CURRENT_TIMESTAMP;\n    RETURN NEW;\nEND;\n' +
+        '$$ LANGUAGE plpgsql',
+      ['distinto función update_updated_at_column()'],
+    ],
+    [
+      'a materialized view in place of a view with the same query',
+      "DO $$ DECLARE q text := rtrim(rtrim(pg_get_viewdef('v_reminders'::regclass, true)), ';');\n" +
+        'BEGIN DROP VIEW v_reminders;\n' +
+        "EXECUTE 'CREATE MATERIALIZED VIEW v_reminders AS ' || q; END $$",
+      ['distinto vista v_reminders'],
+    ],
   ])('refuses %s by name and records nothing', async (_label, change, differences) => {
     const db = await newDb();
     await applyHistorically(db.connection);
@@ -286,6 +301,21 @@ describe('later migrations', () => {
       expect(await tablesOf(db.connection)).not.toContain('x');
     }
   );
+
+  it('runs every file with standard_conforming_strings on, as the analysis reads it', async () => {
+    // Con el valor en off que deja 004, PostgreSQL leería '\'' como una cadena con una comilla y
+    // ejecutaría el COMMIT; con on, todo lo que sigue a SELECT es una sola cadena.
+    const db = await newDb();
+    const dir = migrationsWith({
+      '004_off.sql': 'SET standard_conforming_strings = off;\n',
+      '005_escape.sql': "CREATE TABLE escaped (id int); SELECT '\\''; COMMIT; --'\n",
+    });
+    await expect(runMigrations(options(db, { migrationsDir: dir }))).resolves.toEqual({
+      mode: 'fresh',
+      applied: ['004', '005'],
+    });
+    expect(await ledger(db.connection)).toEqual([...BASELINE, '004', '005']);
+  });
 
   it('stops when an applied migration changed (checksum)', async () => {
     const db = await newDb();

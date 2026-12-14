@@ -148,6 +148,14 @@ describe('normalizeSql', () => {
     expect(normalizeSql(body(1))).not.toBe(normalizeSql(body(2)));
   });
 
+  it('takes as space only what PostgreSQL 16 does: a no-break space or \\v is part of a word', () => {
+    const body = (gap: string) => `BEGIN NEW.updated_at${gap}= CURRENT_TIMESTAMP; END;`;
+    expect(normalizeSql(body(' \t\n\r\f'))).toBe(normalizeSql(body(' ')));
+    for (const gap of [' ', '\v', ' ', '﻿']) {
+      expect(normalizeSql(body(gap))).not.toBe(normalizeSql(body(' ')));
+    }
+  });
+
   it('keeps a continued E string whole, comments in it included', () => {
     const body = (word: string) => `BEGIN RETURN E'a'\n'\\'--${word}\nz'; END;`;
     expect(normalizeSql(body('one'))).toBe(body('one'));

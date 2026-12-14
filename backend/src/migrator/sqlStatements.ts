@@ -13,6 +13,9 @@ interface Token {
 }
 
 const IDENT_CHAR = /[A-Za-z0-9_$\u0080-\uffff]/;
+// El espacio de PostgreSQL 16 (`space` de scan.l). No es \s de JavaScript: el espacio duro y
+// otros caracteres no ASCII forman parte de los nombres, y \v no es espacio.
+const SPACE = /[ \t\n\r\f]/;
 const DOLLAR_TAG = /^\$([A-Za-z_\u0080-\uffff][A-Za-z0-9_\u0080-\uffff]*)?\$/;
 
 function endOfBlockComment(sql: string, from: number): number {
@@ -107,9 +110,9 @@ export function tokenize(sql: string): Token[] {
     } else if (c === ';') {
       end = i + 1;
       kind = 'semicolon';
-    } else if (/\s/.test(c)) {
+    } else if (SPACE.test(c)) {
       end = i + 1;
-      while (end < sql.length && /\s/.test(sql[end])) end++;
+      while (end < sql.length && SPACE.test(sql[end])) end++;
       kind = 'space';
     } else {
       end = i + 1;
