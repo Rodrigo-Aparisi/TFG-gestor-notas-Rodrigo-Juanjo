@@ -137,6 +137,7 @@
       "username": "character varying(255) NOT NULL"
     }
   },
+  "tableKinds": {},
   "constraints": {
     "group_members.group_members_group_id_fkey": "FOREIGN KEY (group_id) REFERENCES user_groups(id) ON DELETE CASCADE",
     "group_members.group_members_pkey": "PRIMARY KEY (id)",

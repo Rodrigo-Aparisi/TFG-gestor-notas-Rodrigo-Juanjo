@@ -3,6 +3,7 @@ import { SchemaManifest, diffManifests, isEmptyManifest } from '../migrator/mani
 const empty: SchemaManifest = {
   extensions: {},
   tables: {},
+  tableKinds: {},
   constraints: {},
   indexes: {},
   views: {},
@@ -37,6 +38,12 @@ describe('diffManifests', () => {
       'distinto columna users.id',
       'falta columna users.email',
       'falta índice idx_users_email',
+    ]);
+  });
+
+  it('an unlogged or partitioned table differs from an ordinary one with the same columns', () => {
+    expect(diffManifests(base, { ...base, tableKinds: { users: 'UNLOGGED' } })).toEqual([
+      'distinto tabla users',
     ]);
   });
 });

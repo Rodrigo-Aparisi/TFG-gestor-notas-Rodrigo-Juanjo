@@ -56,6 +56,13 @@ que 001 a 003 no cambian el esquema de 000:
 - `npm run migrate:manifest:check` comprueba que el fichero versionado sigue siendo el que sale de
   000 a 003; el gate lo ejecuta en cada candidato.
 
+Compara, por nombre: las tablas y su clase (UNLOGGED o particionada); las columnas con su tipo,
+su colación cuando no es la del tipo, NOT NULL, DEFAULT, identity y si son generadas; las
+restricciones; los índices; las vistas, y si son materializadas; las funciones; y los disparadores,
+y si están activos. No compara el orden de las columnas (producción lo tiene distinto en
+`note_groups` y `notes`), propietarios ni permisos, RLS ni políticas, parámetros de las secuencias,
+valores de los tipos enum ni restricciones de dominios, opciones de almacenamiento ni herencia.
+
 Los cuerpos de las funciones se comparan sin comentarios ni espacios de más: 001 vuelve a crear
 `cleanup_expired_tokens()` con comentarios dentro, y una base que pasó por 001 (producción) tiene
 ese texto, mientras que una creada desde 000 tiene el de 000.
