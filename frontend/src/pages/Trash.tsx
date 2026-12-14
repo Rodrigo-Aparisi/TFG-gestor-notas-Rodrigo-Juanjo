@@ -115,6 +115,7 @@ const Trash: React.FC = () => {
             <p className="text-red-500">
               Las notas que lleven más de 30 días en la papelera se eliminarán automáticamente.
             </p>
+            <p>Al restaurar, la nota será privada. Tendrás que compartirla de nuevo.</p>
 
             <div className="flex items-center">
               {/* Añadimos un NoteSort vacío para mantener consistencia visual */}

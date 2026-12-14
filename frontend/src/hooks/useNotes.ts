@@ -225,6 +225,12 @@ export function useNotes() {
   };
 
   const handleDeleteNote = async (id: string) => {
+    const message =
+      window.location.pathname === '/trash'
+        ? '¿Eliminar permanentemente esta nota? Esta acción no se puede deshacer.'
+        : 'Enviar a la papelera revoca los permisos. Al restaurar tendrás que compartir de nuevo. ¿Continuar?';
+    if (!window.confirm(message)) return;
+
     try {
       await noteService.deleteNote(id);
 
@@ -254,7 +260,7 @@ export function useNotes() {
       const response = await noteService.restoreNote(id);
       if (response && response.note) {
         setTrashNotes(prevNotes => prevNotes.filter(note => note.id !== id));
-        toast.success('Nota restaurada exitosamente');
+        toast.success('Nota restaurada en privado. Puedes compartirla de nuevo.');
       }
     } catch (error) {
       clientLogger.error('Error al restaurar nota');
@@ -279,23 +285,24 @@ export function useNotes() {
 
   const handleDeleteMarkedNotes = async () => {
     if (!markedNotes.length) return;
-
-    if (window.confirm(`¿Estás seguro de que quieres eliminar ${markedNotes.length} nota(s)?`)) {
-      try {
-        if (window.location.pathname === '/trash') {
-          await Promise.all(markedNotes.map(id => noteService.deleteNote(id)));
-          setTrashNotes(prevNotes => prevNotes.filter(note => !markedNotes.includes(note.id)));
-          toast.success('Notas eliminadas permanentemente');
-        } else {
-          await Promise.all(markedNotes.map(id => noteService.deleteNote(id)));
-          setNotes(prevNotes => prevNotes.filter(note => !markedNotes.includes(note.id)));
-          toast.success('Notas movidas a la papelera');
-        }
-        setMarkedNotes([]);
-      } catch (error) {
-        clientLogger.error('Error al procesar notas');
-        toast.error('Error al procesar las notas');
+    const ids = [...markedNotes],
+      permanent = window.location.pathname === '/trash';
+    const message = permanent
+      ? '¿Eliminar permanentemente las notas marcadas? Esta acción no se puede deshacer.'
+      : 'Enviar a la papelera revoca los permisos. Al restaurar tendrás que compartir de nuevo. ¿Continuar con las notas marcadas?';
+    if (!window.confirm(message)) return;
+    try {
+      await noteService.deleteMultipleNotes(ids);
+      if (permanent) setTrashNotes(rows => rows.filter(note => !ids.includes(note.id)));
+      else {
+        setNotes(rows => rows.filter(note => !ids.includes(note.id)));
+        setFilteredNotes(rows => rows.filter(note => !ids.includes(note.id)));
       }
+      setMarkedNotes(rows => rows.filter(id => !ids.includes(id)));
+      toast.success(permanent ? 'Notas eliminadas permanentemente' : 'Notas movidas a la papelera');
+    } catch {
+      clientLogger.error('Error al procesar notas');
+      toast.error('Error al procesar las notas');
     }
   };
 

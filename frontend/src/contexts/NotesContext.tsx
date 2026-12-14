@@ -11,6 +11,7 @@ interface NotesContextType {
   // Note manipulation functions
   handleNoteChange: (id: string, field: 'title' | 'content', value: string) => void;
   handleUpdateNote: (id: string, field: 'title' | 'content') => Promise<void>;
+  /** Confirma papelera o borrado permanente antes de mutar; la tarjeta no vuelve a confirmar. */
   handleDeleteNote: (id: string) => Promise<void>;
   handleToggleMark: (id: string, event: React.MouseEvent) => Promise<void>;
   handleTogglePin: (id: string, event: React.MouseEvent) => Promise<void>;

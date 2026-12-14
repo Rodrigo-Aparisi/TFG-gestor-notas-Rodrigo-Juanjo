@@ -42,3 +42,12 @@ it('una lista cancelada no se convierte en éxito vacío', async () => {
   });
   expect(sent).toHaveLength(0);
 });
+
+it('el lote es un único POST y vaciar conserva DELETE trash/empty', async () => {
+  await noteService.deleteMultipleNotes(['a', 'b']);
+  await noteService.emptyTrash();
+  expect(sent.map(({ method, url, body }) => ({ method, url, body }))).toEqual([
+    { method: 'post', url: 'notes/bulk-delete', body: { noteIds: ['a', 'b'] } },
+    { method: 'delete', url: 'notes/trash/empty', body: undefined },
+  ]);
+});

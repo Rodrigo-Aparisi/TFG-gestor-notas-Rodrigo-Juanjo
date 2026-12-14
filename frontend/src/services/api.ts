@@ -118,6 +118,9 @@ api.interceptors.response.use(
 
 // Servicios de notas
 export const noteService = {
+  deleteMultipleNotes: async (noteIds: string[]) =>
+    (await api.post('notes/bulk-delete', { noteIds })).data,
+
   listNotePermissions: async (
     noteId: string,
     signal?: AbortSignal

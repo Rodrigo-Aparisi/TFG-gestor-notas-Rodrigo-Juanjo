@@ -190,9 +190,7 @@ const NoteCard: React.FC<NoteCardProps> = ({ note }) => {
         <button
           onClick={e => {
             e.stopPropagation();
-            if (window.confirm('¿Eliminar esta nota? Esta acción no se puede deshacer.')) {
-              handleDeleteNote(note.id);
-            }
+            void handleDeleteNote(note.id);
           }}
           className="delete-button"
         >
