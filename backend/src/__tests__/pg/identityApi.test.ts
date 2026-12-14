@@ -85,3 +85,55 @@ it('ediciones HTTP concurrentes reciben un conflicto seguro', async () => {
   expect(results.map(r => r.status).sort()).toEqual([200, 409]);
   expect(JSON.stringify(results.find(r => r.status === 409)!.body)).not.toContain('example.test');
 });
+
+it('ambas búsquedas deniegan al anónimo', async () => {
+  expect((await request(app).get('/api/notes/users?query=ana')).status).toBe(401);
+  expect(
+    (
+      await request(app).get(
+        '/api/user-groups/550e8400-e29b-41d4-a716-446655440001/search-users?q=ana'
+      )
+    ).status
+  ).toBe(401);
+});
+it('igualdad normalizada exacta, guion bajo literal y respuesta mínima', async () => {
+  const a = await actor('Actor', 'actor@example.test');
+  const target = await actor('A_B', 'ab@example.test');
+  await signup('AxB', 'axb@example.test');
+  const exact = await request(app).get('/api/notes/users').set(a.auth).query({ query: ' a_b ' });
+  expect(exact.body).toEqual({ users: [{ id: target.id, username: 'A_B' }] });
+  expect((await request(app).get('/api/notes/users?query=Act').set(a.auth)).body).toEqual({
+    users: [],
+  });
+  for (const query of ['query=%25', 'query=a_b&query=AxB']) {
+    expect(
+      (
+        await request(app)
+          .get('/api/notes/users?' + query)
+          .set(a.auth)
+      ).status
+    ).toBe(400);
+  }
+});
+it('búsqueda de grupo requiere pertenencia y excluye miembros', async () => {
+  const a = await actor('Actor', 'actor@example.test'),
+    b = await actor('Bea', 'b@example.test');
+  const group = (
+    await db.pool.query(
+      "INSERT INTO user_groups(name,owner_id) VALUES('Sintético',$1) RETURNING id",
+      [a.id]
+    )
+  ).rows[0].id;
+  await db.pool.query("INSERT INTO group_members(group_id,user_id,role) VALUES($1,$2,'owner')", [
+    group,
+    a.id,
+  ]);
+  const url = '/api/user-groups/' + group + '/search-users';
+  expect((await request(app).get(url).set(b.auth).query({ q: 'Actor' })).status).toBe(403);
+  expect((await request(app).get(url).set(a.auth).query({ q: 'Actor' })).body).toEqual({
+    users: [],
+  });
+  expect((await request(app).get(url).set(a.auth).query({ q: ' bEA ' })).body).toEqual({
+    users: [{ id: b.id, username: 'Bea' }],
+  });
+});

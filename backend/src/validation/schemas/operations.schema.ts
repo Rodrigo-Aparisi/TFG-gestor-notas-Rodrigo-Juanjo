@@ -144,8 +144,19 @@ export const notesQuery = z
       .transform(value => value === 'true'),
   })
   .strict();
-export const searchUsersQuery = z.object({ query: z.string().trim().min(2).max(50) }).strict();
-export const searchGroupUsersQuery = z.object({ q: z.string().trim().min(2).max(50) }).strict();
+const exactUsername = z
+  .string()
+  .max(100)
+  .transform(value => value.replace(/^ +| +$/g, ''))
+  .pipe(
+    z
+      .string()
+      .min(3)
+      .max(50)
+      .regex(/^[A-Za-z0-9_-]+$/)
+  );
+export const searchUsersQuery = z.object({ query: exactUsername }).strict();
+export const searchGroupUsersQuery = z.object({ q: exactUsername }).strict();
 const dateString = z.string().refine(value => Number.isFinite(Date.parse(value)), 'Fecha inválida');
 export const reminderRangeQuery = z
   .object({ startDate: dateString, endDate: dateString })

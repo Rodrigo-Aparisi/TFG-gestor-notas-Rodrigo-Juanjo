@@ -203,22 +203,16 @@ export class NoteSharingController {
 
   async searchUsers(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
+      if (!searchUsersQuery.safeParse(req.query).success)
+        throw new BadRequestError('Nombre de usuario inválido');
       const { query } = queryInput(req, searchUsersQuery);
-
-      if (!query || typeof query !== 'string' || query.length < 2) {
-        return next(new BadRequestError('La consulta debe tener al menos 2 caracteres'));
-      }
-
-      // Search users by username prefix
       const result = await pool.query(
-        `SELECT id, username FROM users
-       WHERE username ILIKE $1
-       ORDER BY username ASC
-       LIMIT 10`,
-        [`${query}%`]
+        'SELECT id, username FROM users WHERE username_key = lower(btrim($1)) LIMIT 1',
+        [query]
       );
-
-      res.json({ users: result.rows });
+      res.json({
+        users: result.rows.slice(0, 1).map(row => ({ id: row.id, username: row.username })),
+      });
     } catch (error) {
       next(error);
     }

@@ -284,14 +284,11 @@ describe('NoteSharingController', () => {
 
   describe('searchUsers', () => {
     it('devuelve usuarios sin campo email (protección PII)', async () => {
-      const req = makeReq({ query: { query: 'ali' } }) as Request;
+      const req = makeReq({ query: { query: 'alice' } }) as Request;
       const res = makeRes() as Response;
 
-      const users = [
-        { id: 'u1', username: 'alice' },
-        { id: 'u2', username: 'alicia' },
-      ];
-      (mockPool.query as jest.Mock).mockResolvedValueOnce({ rows: users, rowCount: 2 });
+      const users = [{ id: 'u1', username: 'alice' }];
+      (mockPool.query as jest.Mock).mockResolvedValueOnce({ rows: users, rowCount: 1 });
 
       await controller.searchUsers(req, res, mockNext as unknown as NextFunction);
 

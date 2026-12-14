@@ -479,55 +479,23 @@ export class GroupMemberController {
   // Search users to add to group
   async searchUsers(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
+      if (!searchGroupUsersQuery.safeParse(req.query).success)
+        throw new BadRequestError('Nombre de usuario inválido');
       const { q: query } = queryInput(req, searchGroupUsersQuery);
       const groupId = req.params.id;
-      const userId = req.user!.id;
-
-      if (!query || query.trim().length < 2) {
-        return next(
-          new BadRequestError('La consulta de búsqueda debe tener al menos 2 caracteres')
-        );
-      }
-
-      // Verify user is a member
-      const memberCheckResult = await pool.query(
-        `
-        SELECT EXISTS(
-          SELECT 1 FROM group_members
-          WHERE group_id = $1 AND user_id = $2
-        ) as is_member
-      `,
-        [groupId, userId]
+      const membership = await pool.query(
+        'SELECT EXISTS(SELECT 1 FROM group_members WHERE group_id=$1 AND user_id=$2) AS is_member',
+        [groupId, req.user!.id]
       );
-
-      if (!memberCheckResult.rows[0].is_member) {
-        return next(new ForbiddenError('No tienes acceso a este grupo'));
-      }
-
-      // Get IDs of users who are already members
-      const existingMembersResult = await pool.query(
-        `
-        SELECT user_id FROM group_members WHERE group_id = $1
-      `,
-        [groupId]
+      if (!membership.rows[0]?.is_member) throw new ForbiddenError('No tienes acceso a este grupo');
+      const result = await pool.query(
+        'SELECT u.id, u.username FROM users u WHERE u.username_key = lower(btrim($1)) ' +
+          'AND NOT EXISTS (SELECT 1 FROM group_members m WHERE m.group_id=$2 AND m.user_id=u.id) LIMIT 1',
+        [query, groupId]
       );
-
-      const existingMemberIds = existingMembersResult.rows.map(row => row.user_id);
-
-      // Search users matching query who are not members
-      // email is excluded from SELECT to protect user PII
-      const searchResult = await pool.query(
-        `
-        SELECT id, username, profile_image
-        FROM users
-        WHERE username ILIKE $1
-        AND id != ALL($2)
-        LIMIT 10
-      `,
-        [`%${query}%`, existingMemberIds]
-      );
-
-      res.json({ users: searchResult.rows });
+      res.json({
+        users: result.rows.slice(0, 1).map(row => ({ id: row.id, username: row.username })),
+      });
     } catch (error) {
       next(error);
     }
