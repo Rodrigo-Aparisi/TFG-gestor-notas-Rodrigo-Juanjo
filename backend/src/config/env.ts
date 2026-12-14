@@ -52,6 +52,21 @@ const dbShape = {
   PG_CONN_TIMEOUT: intVar('PG_CONN_TIMEOUT', 1, 60_000, 2_000),
 };
 
+/** Correo (spec A 3.1): un servidor SMTP propio si hay SMTP_HOST; si no, la cuenta de Gmail. */
+const mailShape = {
+  SMTP_HOST: optionalText(z.string()),
+  SMTP_PORT: intVar('SMTP_PORT', 1, 65535, 587),
+  SMTP_SECURE: z
+    .enum(['true', 'false'], { message: 'SMTP_SECURE must be true or false' })
+    .default('false')
+    .transform(value => value === 'true'),
+  SMTP_USER: optionalText(z.string()),
+  SMTP_PASS: optionalText(z.string()),
+  MAIL_FROM: optionalText(z.string().email('MAIL_FROM must be an email address')),
+  EMAIL_USER: optionalText(z.string()),
+  EMAIL_APP_PASSWORD: optionalText(z.string()),
+};
+
 const envShape = {
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: intVar('PORT', 1, 65535, 3001),
@@ -66,8 +81,7 @@ const envShape = {
   ALLOWED_ORIGINS: optionalText(z.string()),
   FRONTEND_URL: optionalText(z.string()),
   APP_URL: optionalText(z.string()),
-  EMAIL_USER: optionalText(z.string()),
-  EMAIL_APP_PASSWORD: optionalText(z.string()),
+  ...mailShape,
 };
 
 /** Claves que valida el arranque (las usa el test que compara con backend/.env.example). */
@@ -90,10 +104,22 @@ const checkDbSsl = (env: { DB_SSL: boolean; DB_SSL_CA?: string }, ctx: z.Refinem
   }
 };
 
+const checkSmtpAuth = (env: { SMTP_USER?: string; SMTP_PASS?: string }, ctx: z.RefinementCtx) => {
+  if ((env.SMTP_USER === undefined) !== (env.SMTP_PASS === undefined)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['SMTP_USER'],
+      message: 'SMTP_USER and SMTP_PASS go together',
+    });
+  }
+};
+
 const dbEnvSchema = z.object(dbShape).superRefine(checkDbSsl);
+const mailEnvSchema = z.object(mailShape).superRefine(checkSmtpAuth);
 
 const envSchema = z.object(envShape).superRefine((env, ctx) => {
   checkDbSsl(env, ctx);
+  checkSmtpAuth(env, ctx);
   // Una URL de imagen rota no se ve hasta que alguien la abre: en producción, sin API_URL el
   // backend no arranca (spec A 3.1, K-20).
   if (env.NODE_ENV === 'production' && env.API_URL === undefined) {
@@ -107,6 +133,7 @@ const envSchema = z.object(envShape).superRefine((env, ctx) => {
 
 export type AppEnv = z.infer<typeof envSchema>;
 export type DbEnv = z.infer<typeof dbEnvSchema>;
+export type MailEnv = z.infer<typeof mailEnvSchema>;
 
 function parse<T>(schema: z.ZodType<T, unknown>, source: NodeJS.ProcessEnv): T {
   const result = schema.safeParse(source);
@@ -125,6 +152,11 @@ export function validateEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
 /** Solo las de la base de datos (pool y ejecutor de migraciones). */
 export function validateDbEnv(source: NodeJS.ProcessEnv = process.env): DbEnv {
   return parse(dbEnvSchema, source);
+}
+
+/** Solo las del correo: transporte y remitente. */
+export function validateMailEnv(source: NodeJS.ProcessEnv = process.env): MailEnv {
+  return parse(mailEnvSchema, source);
 }
 
 /** Avisos del arranque que no impiden servir (K-50): fuera de producción y de los tests. */
