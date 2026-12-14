@@ -1,3 +1,5 @@
+import { emitPrivateSessionClosed } from '../utils/authEvents';
+
 /**
  * In-memory store del access token JWT.
  *
@@ -18,6 +20,7 @@ export const tokenStore = {
     accessToken = token;
   },
   clear: (): void => {
+    emitPrivateSessionClosed();
     accessToken = null;
     epoch += 1;
   },

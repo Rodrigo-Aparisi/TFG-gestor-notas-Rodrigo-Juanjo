@@ -1,143 +1,50 @@
 import toast from 'react-hot-toast';
-import { sanitizeHTML, sanitizePlainText } from './sanitize';
-
-interface ExportAsPDFOptions {
-  /** Author line shown below the title. If omitted, no author line is rendered. */
-  author?: string;
-  /** Optional image array. Each entry is a URL (relative or absolute). */
-  images?: string[];
-  /**
-   * Base URL prepended to relative image paths.
-   * Pass `process.env.REACT_APP_API_URL?.replace('/api', '')` when images are
-   * stored as relative paths on the server.  Leave undefined when images already
-   * contain full URLs.
-   */
-  imageBaseUrl?: string;
+import { buildPrintDocument, PrintOptions, waitForImage } from './printDocument';
+import { authEvents, PRIVATE_SESSION_CLOSED_EVENT } from './authEvents';
+import { tokenStore } from '../services/tokenStore';
+let current: AbortController | undefined;
+export function cancelPrint(): void {
+  current?.abort();
 }
-
-/**
- * Exports a note as PDF by writing content to a hidden iframe and triggering
- * the browser print dialog.  The caller is responsible for sanitizing inputs —
- * this function applies sanitizePlainText / sanitizeHTML internally.
- */
-export function exportAsPDF(
+authEvents.addEventListener(PRIVATE_SESSION_CLOSED_EVENT, cancelPrint);
+export async function exportAsPDF(
   title: string,
   content: string,
-  options: ExportAsPDFOptions = {}
-): void {
+  options: PrintOptions = {}
+): Promise<void> {
+  cancelPrint();
+  const abort = new AbortController();
+  current = abort;
+  const epoch = tokenStore.epoch();
+  const frame = document.createElement('iframe');
+  frame.id = 'pdf-print-frame';
+  frame.setAttribute('sandbox', 'allow-same-origin allow-modals');
+  frame.setAttribute('title', 'Documento para imprimir');
+  frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:800px;height:1px';
+  document.body.appendChild(frame);
+  const remove = () => frame.remove();
+  abort.signal.addEventListener('abort', remove, { once: true });
   try {
-    toast('Preparando exportación a PDF...');
-
-    // Remove any existing print iframe
-    const existingIframe = document.getElementById('pdf-print-frame');
-    if (existingIframe) {
-      document.body.removeChild(existingIframe);
-    }
-
-    // Create a hidden iframe
-    const iframe = document.createElement('iframe');
-    iframe.id = 'pdf-print-frame';
-    iframe.style.position = 'absolute';
-    iframe.style.top = '-9999px';
-    iframe.style.left = '-9999px';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
-    document.body.appendChild(iframe);
-
-    // Sanitize inputs before inserting into HTML
-    const safeTitle = sanitizePlainText(title);
-    const safeAuthor = options.author ? sanitizePlainText(options.author) : null;
-    const formattedContent = sanitizeHTML(
-      content
-        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-        .replace(/\*(.*?)\*/g, '<em>$1</em>')
-        .replace(/__(.*?)__/g, '<u>$1</u>')
-        .replace(/\n/g, '<br>')
+    const doc = frame.contentDocument;
+    if (!doc) throw new Error('Documento no disponible');
+    const { images, rejected } = buildPrintDocument(doc, title, content, options);
+    const loaded = await Promise.all(
+      images.map(({ image, url }) => waitForImage(image, url, abort.signal))
     );
-
-    const { images = [], imageBaseUrl = '' } = options;
-
-    const imagesHTML =
-      images.length > 0
-        ? `<div class="images">
-            <h2>Imágenes adjuntas</h2>
-            ${images.map(img => `<img src="${imageBaseUrl}${img}" alt="Imagen adjunta">`).join('')}
-          </div>`
-        : '';
-
-    const authorHTML = safeAuthor ? `<div class="note-info">Por: ${safeAuthor}</div>` : '';
-
-    iframe.onload = () => {
-      const iframeDoc = iframe.contentDocument || iframe.contentWindow?.document;
-      if (!iframeDoc) {
-        toast.error('Error al crear el documento PDF');
-        return;
-      }
-
-      iframeDoc.write(`
-        <!DOCTYPE html>
-        <html>
-        <head>
-          <title>${safeTitle}</title>
-          <style>
-            body {
-              font-family: Arial, sans-serif;
-              line-height: 1.6;
-              margin: 20px;
-              color: #333;
-            }
-            h1 {
-              color: #333;
-              border-bottom: 1px solid #ddd;
-              padding-bottom: 10px;
-            }
-            .content {
-              margin-top: 20px;
-            }
-            .images {
-              margin-top: 30px;
-              display: flex;
-              flex-direction: column;
-              gap: 20px;
-              max-width: 20%;
-            }
-            .images img {
-              max-width: 100%;
-              height: auto;
-              border: 1px solid #ddd;
-            }
-            .note-info {
-              font-size: 12px;
-              color: #666;
-              margin-top: 5px;
-            }
-          </style>
-        </head>
-        <body>
-          <h1>${safeTitle}</h1>
-          ${authorHTML}
-          <div class="content">${formattedContent}</div>
-          ${imagesHTML}
-        </body>
-        </html>
-      `);
-
-      iframeDoc.close();
-
-      setTimeout(() => {
-        try {
-          iframe.contentWindow?.print();
-          toast.success('Documento preparado para descargar como PDF');
-        } catch (err) {
-          console.error('Error al imprimir:');
-          toast.error('Error al generar el PDF');
-        }
-      }, 500);
-    };
-
-    iframe.src = 'about:blank';
-  } catch (error) {
-    console.error('Error al exportar como PDF:');
-    toast.error('Error al exportar como PDF');
+    if (abort.signal.aborted || tokenStore.epoch() !== epoch) return;
+    if (
+      (rejected || loaded.some(value => !value)) &&
+      !window.confirm('No se pudieron cargar todas las imágenes. ¿Imprimir sin ellas?')
+    )
+      return;
+    if (abort.signal.aborted || tokenStore.epoch() !== epoch) return;
+    frame.contentWindow?.focus();
+    frame.contentWindow?.print();
+  } catch {
+    if (!abort.signal.aborted) toast.error('No se pudo preparar la impresión');
+  } finally {
+    abort.abort();
+    if (current === abort) current = undefined;
+    frame.remove();
   }
 }

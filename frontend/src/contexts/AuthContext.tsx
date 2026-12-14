@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, ReactNode } from
 import { User } from '../types';
 import { authService } from '../services/auth';
 import { tokenStore, isSessionClosedError, trackLogout } from '../services/tokenStore';
+import { emitPrivateSessionClosed } from '../utils/authEvents';
 
 interface AuthContextType {
   user: User | null;
@@ -70,6 +71,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   // credenciales: ni su limpieza ni su respuesta, que borra la cookie del refresh token, afectan
   // a esa sesión nueva. Un logout que empiece con las credenciales ya enviadas queda fuera.
   const logout = (): Promise<void> => {
+    emitPrivateSessionClosed();
     const ending = (async () => {
       const request = new AbortController();
       let deadline: ReturnType<typeof setTimeout> | undefined;
