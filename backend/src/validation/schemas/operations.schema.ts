@@ -182,3 +182,7 @@ export const permissionPatchBody = z
     data => data.canEdit !== undefined || data.includeImages !== undefined,
     'Faltan permisos'
   );
+
+export const bulkDeleteBody = z
+  .object({ noteIds: noteIds.refine(ids => ids.length > 0, 'Faltan notas') })
+  .strict();

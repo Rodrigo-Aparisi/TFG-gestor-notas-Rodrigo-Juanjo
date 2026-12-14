@@ -1,3 +1,4 @@
+import { trashNotice } from '../utils/noteLifecycle';
 import { NoteSharingController } from '../controllers/note/NoteSharingController';
 import * as op from '../validation/schemas/operations.schema';
 import {
@@ -19,6 +20,15 @@ const noteController = new NoteController();
 const sharing = new NoteSharingController();
 
 router.use(authenticateToken);
+router.get('/trash-policy', checkQuery(op.emptyBody), (_req, res) => {
+  res.json({ message: trashNotice, restoreIsPrivate: true });
+});
+router.post(
+  '/bulk-delete',
+  checkBody(op.bulkDeleteBody),
+  asyncHandler(noteController.deleteMultipleNotes.bind(noteController))
+);
+
 router.get(
   '/:id/permissions',
   checkParams(op.idParams),

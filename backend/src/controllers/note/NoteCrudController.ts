@@ -6,7 +6,7 @@ import { Request, Response, NextFunction } from 'express';
 import { pool } from '../../database';
 import fs from 'fs';
 import { buildOrderByClause, buildPartialUpdate } from '../../utils/queryHelpers';
-import { withTransaction } from '../../utils/db';
+import { mutateOwnedNotes, trashNotice } from '../../utils/noteLifecycle';
 import { RequestWithFile } from '../../middleware/upload';
 import { AppError, NotFoundError, BadRequestError } from '../../errors/AppError';
 import logger from '../../config/logger';
@@ -189,32 +189,11 @@ export class NoteCrudController {
 
   async deleteNote(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { id } = req.params;
-      const userId = req.user!.id;
-
-      const noteResult = await pool.query('SELECT * FROM notes WHERE id = $1 AND user_id = $2', [
-        id,
-        userId,
-      ]);
-
-      if (noteResult.rows.length === 0) {
-        return next(new NotFoundError('Nota no encontrada'));
-      }
-
-      const isInTrash = noteResult.rows[0].is_deleted;
-
-      if (isInTrash) {
-        // Permanently delete if already in trash
-        await pool.query('DELETE FROM notes WHERE id = $1 AND user_id = $2', [id, userId]);
-        res.json({ message: 'Nota eliminada permanentemente' });
-      } else {
-        // Move to trash
-        await pool.query(
-          'UPDATE notes SET is_deleted = true, deleted_at = NOW() WHERE id = $1 AND user_id = $2',
-          [id, userId]
-        );
-        res.json({ message: 'Nota movida a la papelera' });
-      }
+      const result = await mutateOwnedNotes(req.user!.id, [req.params.id], 'delete');
+      res.json({
+        message: result.permanent ? 'Nota eliminada permanentemente' : 'Nota movida a la papelera',
+        privacyNotice: trashNotice,
+      });
     } catch (error) {
       next(error);
     }
@@ -222,14 +201,12 @@ export class NoteCrudController {
 
   async deleteMultipleNotes(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { noteIds } = req.body;
-      const userId = req.user!.id;
-
-      await withTransaction(client =>
-        client.query('DELETE FROM notes WHERE id = ANY($1) AND user_id = $2', [noteIds, userId])
-      );
-
-      res.json({ success: true, message: 'Notas eliminadas exitosamente' });
+      await mutateOwnedNotes(req.user!.id, req.body.noteIds, 'delete');
+      res.json({
+        success: true,
+        message: 'Notas eliminadas exitosamente',
+        privacyNotice: trashNotice,
+      });
     } catch (error) {
       next(error);
     }
@@ -254,21 +231,11 @@ export class NoteCrudController {
 
   async restoreNote(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { id } = req.params;
-      const userId = req.user!.id;
-
-      const result = await pool.query(
-        'UPDATE notes SET is_deleted = false, deleted_at = NULL WHERE id = $1 AND user_id = $2 RETURNING *',
-        [id, userId]
-      );
-
-      if (result.rows.length === 0) {
-        return next(new NotFoundError('Nota no encontrada'));
-      }
-
+      const result = await mutateOwnedNotes(req.user!.id, [req.params.id], 'restore');
       res.json({
         message: 'Nota restaurada exitosamente',
-        note: result.rows[0],
+        note: result.notes[0],
+        privacyNotice: trashNotice,
       });
     } catch (error) {
       next(error);
@@ -277,10 +244,7 @@ export class NoteCrudController {
 
   async emptyTrash(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const userId = req.user!.id;
-
-      await pool.query('DELETE FROM notes WHERE user_id = $1 AND is_deleted = true', [userId]);
-
+      await mutateOwnedNotes(req.user!.id, undefined, 'empty');
       res.json({ message: 'Papelera vaciada exitosamente' });
     } catch (error) {
       next(error);

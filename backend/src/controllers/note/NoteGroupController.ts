@@ -177,25 +177,18 @@ export class NoteGroupController {
 
   async removeNoteFromGroup(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { groupId, noteId } = req.params;
-      const userId = req.user!.id;
-
-      // Verify group exists and belongs to user
-      const groupCheck = await pool.query(
-        'SELECT * FROM note_groups WHERE id = $1 AND user_id = $2',
-        [groupId, userId]
-      );
-
-      if (groupCheck.rows.length === 0) {
-        return next(new NotFoundError('Grupo no encontrado'));
-      }
-
-      // Remove note from group
-      await pool.query('DELETE FROM note_group_items WHERE group_id = $1 AND note_id = $2', [
-        groupId,
-        noteId,
-      ]);
-
+      await withTransaction(async client => {
+        await assertOwnedNotes(client, req.user!.id, [req.params.noteId]);
+        const group = await client.query(
+          'SELECT id FROM note_groups WHERE id=$1 AND user_id=$2 FOR UPDATE',
+          [req.params.groupId, req.user!.id]
+        );
+        if (!group.rows.length) throw new NotFoundError('Grupo no encontrado');
+        await client.query('DELETE FROM note_group_items WHERE group_id=$1 AND note_id=$2', [
+          req.params.groupId,
+          req.params.noteId,
+        ]);
+      });
       res.json({ message: 'Nota eliminada del grupo exitosamente' });
     } catch (error) {
       next(error);
