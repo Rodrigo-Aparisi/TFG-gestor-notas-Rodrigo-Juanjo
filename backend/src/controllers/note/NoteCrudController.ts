@@ -1,3 +1,7 @@
+import { notesQuery } from '../../validation/schemas/operations.schema';
+import { BodyRequest, queryInput } from '../../middleware/validate';
+import * as schema_note from '../../validation/schemas/note.schema';
+import * as schema_operations from '../../validation/schemas/operations.schema';
 import { Request, Response, NextFunction } from 'express';
 import { pool } from '../../database';
 import fs from 'fs';
@@ -29,7 +33,11 @@ export class NoteCrudController {
    * @throws {BadRequestError} 400 — Título vacío o ausente
    * @returns 201 con `{ message, note }` — objeto nota completo
    */
-  async createNote(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async createNote(
+    req: BodyRequest<typeof schema_note.createNoteSchema>,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
     try {
       const { title, content, images } = req.body;
       const userId = req.user!.id;
@@ -74,10 +82,8 @@ export class NoteCrudController {
       const userId = req.user!.id;
 
       // Pagination parameters
-      const page = Math.max(1, parseInt(req.query.page as string) || 1);
-      const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 50));
+      const { page, limit, paginate } = queryInput(req, notesQuery);
       const offset = (page - 1) * limit;
-      const paginate = req.query.paginate !== 'false'; // Default to true, can disable with ?paginate=false
 
       // Get user sort preferences
       const settingsResult = await pool.query(
@@ -137,7 +143,11 @@ export class NoteCrudController {
     }
   }
 
-  async updateNote(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async updateNote(
+    req: BodyRequest<typeof schema_note.updateNoteSchema>,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
     try {
       const { id } = req.params;
       const { title, content, images } = req.body;
@@ -426,7 +436,11 @@ export class NoteCrudController {
     }
   }
 
-  async saveUserSortPreferences(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async saveUserSortPreferences(
+    req: BodyRequest<typeof schema_operations.sortBody>,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
     try {
       const { sortType, sortDirection } = req.body;
       const userId = req.user!.id;

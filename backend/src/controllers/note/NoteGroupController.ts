@@ -1,3 +1,5 @@
+import { BodyRequest } from '../../middleware/validate';
+import * as schema_operations from '../../validation/schemas/operations.schema';
 import { Request, Response, NextFunction } from 'express';
 import { pool } from '../../database';
 import { NotFoundError, BadRequestError } from '../../errors/AppError';
@@ -9,7 +11,11 @@ import { withTransaction } from '../../utils/db';
  * Handles group creation, management, and note-group relationships
  */
 export class NoteGroupController {
-  async createGroup(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async createGroup(
+    req: BodyRequest<typeof schema_operations.personalCreateBody>,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
     const client = await pool.connect();
     try {
       const { name, color, noteIds } = req.body;
@@ -91,7 +97,11 @@ export class NoteGroupController {
     }
   }
 
-  async updateGroup(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async updateGroup(
+    req: BodyRequest<typeof schema_operations.personalUpdateBody>,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
     try {
       const { id } = req.params;
       const { name, color } = req.body;
@@ -134,7 +144,11 @@ export class NoteGroupController {
     }
   }
 
-  async addNoteToGroup(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async addNoteToGroup(
+    req: BodyRequest<typeof schema_operations.personalAddBody>,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
     try {
       const { groupId, noteId } = req.body;
       const userId = req.user!.id;
@@ -188,7 +202,11 @@ export class NoteGroupController {
     }
   }
 
-  async reorderGroups(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async reorderGroups(
+    req: BodyRequest<typeof schema_operations.personalReorderBody>,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
     const client = await pool.connect();
     try {
       const { groupIds } = req.body;

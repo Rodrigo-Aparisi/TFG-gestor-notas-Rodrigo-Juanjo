@@ -582,7 +582,11 @@ export const accountService = {
     settings: Record<string, string | boolean | number>
   ) => {
     try {
-      const response = await api.put('/account/settings', settings);
+      const response = await api.put('/account/settings', {
+        theme: settings.theme,
+        notifications_enabled: settings.notifications_enabled,
+        language: settings.language,
+      });
       return response.data;
     } catch (error) {
       console.error('Error updating user settings:');

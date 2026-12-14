@@ -1,3 +1,4 @@
+import { BadRequestError } from '../errors/AppError';
 import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 const queries = new WeakMap<Request, unknown>();
@@ -21,13 +22,11 @@ function middleware<S extends z.ZodType>(schema: S, source: Source) {
           field: issue.path.join('.'),
           message: issue.message,
         }));
-        res
-          .status(400)
-          .json({
-            error: labels[source],
-            details: errors.map(item => `${item.field}: ${item.message}`).join('\n'),
-            errors,
-          });
+        res.status(400).json({
+          error: labels[source],
+          details: errors.map(item => `${item.field}: ${item.message}`).join('\n'),
+          errors,
+        });
       } else res.status(500).json({ error: 'Error al validar datos' });
     }
   };
@@ -38,6 +37,8 @@ export const validateQuery = <S extends z.ZodType>(schema: S) => middleware(sche
 export function queryInput<S extends z.ZodType>(req: Request, schema: S): z.output<S> {
   if (queries.has(req)) return queries.get(req) as z.output<S>;
   // Las llamadas directas de tests también validan; HTTP ya pasó por el middleware.
-  return schema.parse(req.query);
+  const parsed = schema.safeParse(req.query);
+  if (!parsed.success) throw new BadRequestError('Parámetros de consulta inválidos');
+  return parsed.data;
 }
 export type BodyRequest<S extends z.ZodType> = Request<Request['params'], unknown, z.output<S>>;

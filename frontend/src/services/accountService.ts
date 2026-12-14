@@ -78,7 +78,11 @@ export const accountService = {
 
   updateUserSettings: async (userId: string, settings: UserSettings): Promise<UserSettings> => {
     try {
-      const response = await api.put('/account/settings', settings);
+      const response = await api.put('/account/settings', {
+        theme: settings.theme,
+        notifications_enabled: settings.notifications_enabled,
+        language: settings.language,
+      });
 
       if (!response.data) {
         throw new Error('No se recibió respuesta del servidor');

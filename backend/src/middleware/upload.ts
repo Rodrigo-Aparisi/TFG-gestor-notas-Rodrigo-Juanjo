@@ -2,7 +2,8 @@ import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
 import { Request, Response, NextFunction } from 'express';
-import { safeDeleteFile } from '../utils/pathHelpers';
+import { safeDeleteFile, isSafeFilename } from '../utils/pathHelpers';
+import { isGroupNoteImageUrl, extractGroupNoteImageFilename } from '../utils/urlHelpers';
 import { logger } from '../config/logger';
 import { getUploadsDir } from '../config/uploads';
 
@@ -114,7 +115,12 @@ export const handleMulterError = (
  */
 export const deleteImage = async (imageUrl: string): Promise<void> => {
   try {
-    const relativePath = imageUrl.startsWith('/') ? imageUrl.slice(1) : imageUrl;
+    let relativePath = imageUrl.startsWith('/') ? imageUrl.slice(1) : imageUrl;
+    if (isGroupNoteImageUrl(imageUrl)) {
+      const filename = extractGroupNoteImageFilename(imageUrl);
+      if (!filename || !isSafeFilename(filename)) return;
+      relativePath = `group-note-images/${filename}`;
+    }
     const deleted = await safeDeleteFile(relativePath, getUploadsDir());
     if (!deleted) {
       logger.warn('No se pudo eliminar imagen (ruta insegura o archivo no encontrado)');

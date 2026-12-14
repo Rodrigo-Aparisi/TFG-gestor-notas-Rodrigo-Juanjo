@@ -1,3 +1,6 @@
+import { reminderRangeQuery, reminderSearchQuery } from '../validation/schemas/operations.schema';
+import { BodyRequest, queryInput } from '../middleware/validate';
+import * as schema_reminder from '../validation/schemas/reminder.schema';
 import { Request, Response, NextFunction } from 'express';
 import { Reminder } from '../models/reminder';
 import { UnauthorizedError, BadRequestError, NotFoundError } from '../errors/AppError';
@@ -9,8 +12,9 @@ export const reminderController = {
         return next(new UnauthorizedError('Usuario no autenticado'));
       }
 
-      const startDate = new Date(req.query.startDate as string);
-      const endDate = new Date(req.query.endDate as string);
+      const range = queryInput(req, reminderRangeQuery);
+      const startDate = new Date(range.startDate);
+      const endDate = new Date(range.endDate);
 
       if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
         return next(new BadRequestError('Fechas inválidas'));
@@ -36,7 +40,11 @@ export const reminderController = {
     }
   },
 
-  async createReminder(req: Request, res: Response, next: NextFunction) {
+  async createReminder(
+    req: BodyRequest<typeof schema_reminder.createReminderSchema>,
+    res: Response,
+    next: NextFunction
+  ) {
     try {
       if (!req.user?.id) {
         return next(new UnauthorizedError('Usuario no autenticado'));
@@ -51,7 +59,9 @@ export const reminderController = {
       const reminderData = {
         title: req.body.title,
         description: req.body.description || '',
-        dateTime: new Date(req.body.dateTime),
+        dateTime: new Date(
+          typeof req.body.dateTime === 'string' ? req.body.dateTime : req.body.dateTime.getTime()
+        ),
         userId: req.user.id,
         statusId: req.body.statusId || 1,
         hasTime: req.body.hasTime || false,
@@ -72,7 +82,11 @@ export const reminderController = {
     }
   },
 
-  async updateReminderStatus(req: Request, res: Response, next: NextFunction) {
+  async updateReminderStatus(
+    req: BodyRequest<typeof schema_reminder.updateReminderStatusSchema>,
+    res: Response,
+    next: NextFunction
+  ) {
     try {
       if (!req.user?.id) {
         return next(new UnauthorizedError('Usuario no autenticado'));
@@ -97,7 +111,11 @@ export const reminderController = {
     }
   },
 
-  async updateReminder(req: Request, res: Response, next: NextFunction) {
+  async updateReminder(
+    req: BodyRequest<typeof schema_reminder.updateReminderSchema>,
+    res: Response,
+    next: NextFunction
+  ) {
     try {
       if (!req.user?.id) {
         return next(new UnauthorizedError('Usuario no autenticado'));
@@ -107,7 +125,13 @@ export const reminderController = {
       const updateData = {
         title: req.body.title,
         description: req.body.description,
-        dateTime: req.body.dateTime ? new Date(req.body.dateTime) : undefined,
+        dateTime: req.body.dateTime
+          ? new Date(
+              typeof req.body.dateTime === 'string'
+                ? req.body.dateTime
+                : req.body.dateTime.getTime()
+            )
+          : undefined,
         statusId: req.body.statusId,
         hasTime: req.body.hasTime,
         sendEmail: req.body.sendEmail,
@@ -154,7 +178,7 @@ export const reminderController = {
         return next(new UnauthorizedError('Usuario no autenticado'));
       }
 
-      const { query, startDate, endDate } = req.query;
+      const { query, startDate, endDate } = queryInput(req, reminderSearchQuery);
 
       if (!query || typeof query !== 'string' || query.trim() === '') {
         return next(new BadRequestError('El parámetro de búsqueda "query" es requerido'));

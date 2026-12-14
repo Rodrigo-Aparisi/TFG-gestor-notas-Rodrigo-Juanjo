@@ -1,3 +1,9 @@
+import * as op from '../validation/schemas/operations.schema';
+import {
+  validate as checkBody,
+  validateParams as checkParams,
+  validateQuery as checkQuery,
+} from '../middleware/validate';
 import express from 'express';
 import { reminderController } from '../controllers/reminderController';
 import { authenticateToken } from '../middleware/auth';
@@ -15,7 +21,11 @@ const router = express.Router();
 router.use(authenticateToken);
 
 // Rutas para recordatorios
-router.get('/', asyncHandler(reminderController.getReminders.bind(reminderController)));
+router.get(
+  '/',
+  checkQuery(op.reminderRangeQuery),
+  asyncHandler(reminderController.getReminders.bind(reminderController))
+);
 
 router.post(
   '/',
@@ -25,20 +35,31 @@ router.post(
 
 // Ruta de búsqueda declarada ANTES de las rutas con parámetro dinámico /:id
 // para que Express no interprete "search" como un id
-router.get('/search', asyncHandler(reminderController.searchReminders.bind(reminderController)));
+router.get(
+  '/search',
+  checkQuery(op.reminderSearchQuery),
+  asyncHandler(reminderController.searchReminders.bind(reminderController))
+);
 
 router.patch(
   '/:id/status',
+  checkParams(op.idParams),
   validate(updateReminderStatusSchema),
   asyncHandler(reminderController.updateReminderStatus.bind(reminderController))
 );
 
 router.put(
   '/:id',
+  checkParams(op.idParams),
   validate(updateReminderSchema),
   asyncHandler(reminderController.updateReminder.bind(reminderController))
 );
 
-router.delete('/:id', asyncHandler(reminderController.deleteReminder.bind(reminderController)));
+router.delete(
+  '/:id',
+  checkParams(op.idParams),
+  checkBody(op.emptyBody),
+  asyncHandler(reminderController.deleteReminder.bind(reminderController))
+);
 
 export default router;

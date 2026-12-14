@@ -1,3 +1,5 @@
+import { BodyRequest } from '../../middleware/validate';
+import * as schema_group from '../../validation/schemas/group.schema';
 import { Request, Response, NextFunction } from 'express';
 import { pool } from '../../database';
 import { NotFoundError, ForbiddenError, BadRequestError } from '../../errors/AppError';
@@ -50,7 +52,11 @@ export class UserGroupCrudController {
   }
 
   // Create a new user group
-  async createUserGroup(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async createUserGroup(
+    req: BodyRequest<typeof schema_group.createGroupSchema>,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
     const client = await pool.connect();
 
     try {
@@ -184,7 +190,11 @@ export class UserGroupCrudController {
   }
 
   // Update a group
-  async updateUserGroup(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async updateUserGroup(
+    req: BodyRequest<typeof schema_group.updateGroupSchema>,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
     try {
       const groupId = req.params.id;
       const userId = req.user!.id;
@@ -272,7 +282,11 @@ export class UserGroupCrudController {
   }
 
   // Rename a group
-  async renameUserGroup(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async renameUserGroup(
+    req: BodyRequest<typeof schema_group.renameGroupSchema>,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
     try {
       const groupId = req.params.id;
       const userId = req.user!.id;
@@ -328,7 +342,11 @@ export class UserGroupCrudController {
   }
 
   // Update group description
-  async updateGroupDescription(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async updateGroupDescription(
+    req: BodyRequest<typeof schema_group.updateGroupDescriptionSchema>,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
     try {
       const groupId = req.params.id;
       const userId = req.user!.id;

@@ -1,3 +1,5 @@
+import { BodyRequest } from '../../middleware/validate';
+import * as schema_operations from '../../validation/schemas/operations.schema';
 import { Request, Response, NextFunction } from 'express';
 import { pool } from '../../database';
 import fs from 'fs';
@@ -56,7 +58,11 @@ export class GroupNoteController {
   }
 
   // Create a group note
-  async createGroupNote(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async createGroupNote(
+    req: BodyRequest<typeof schema_operations.groupNoteCreateBody>,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
     try {
       const groupId = req.params.id;
       const userId = req.user!.id;
@@ -165,7 +171,11 @@ export class GroupNoteController {
   }
 
   // Update a group note
-  async updateGroupNote(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async updateGroupNote(
+    req: BodyRequest<typeof schema_operations.groupNoteUpdateBody>,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
     try {
       const groupId = req.params.id;
       const noteId = req.params.noteId;

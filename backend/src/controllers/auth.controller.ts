@@ -1,3 +1,5 @@
+import { BodyRequest } from '../middleware/validate';
+import * as schema_user from '../validation/schemas/user.schema';
 import { Request, Response, NextFunction } from 'express';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
@@ -20,7 +22,11 @@ import { logger, log } from '../config/logger';
  * @throws {BadRequestError} 400 — Username o email ya existe (`USER_EXISTS`, PG code 23505)
  * @returns 201 con `{ success, message, user }` — user sin campo password
  */
-export const register = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+export const register = async (
+  req: BodyRequest<typeof schema_user.registerSchema>,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
   try {
     const { username, email, password } = req.body;
 
@@ -73,7 +79,11 @@ export const register = async (req: Request, res: Response, next: NextFunction):
  * @throws {UnauthorizedError} 401 — Contraseña incorrecta (`INVALID_PASSWORD`)
  * @returns 200 con `{ success, message, token, user, settings }` — refreshToken en cookie HttpOnly
  */
-export const login = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+export const login = async (
+  req: BodyRequest<typeof schema_user.loginSchema>,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
   try {
     const { email, password } = req.body;
 

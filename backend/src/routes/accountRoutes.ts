@@ -1,3 +1,5 @@
+import * as op from '../validation/schemas/operations.schema';
+import { validate as checkBody } from '../middleware/validate';
 import { Router } from 'express';
 import { accountController } from '../controllers/accountController';
 import { authenticateToken } from '../middleware/auth';
@@ -34,6 +36,7 @@ router.get(
 
 router.delete(
   '/delete',
+  checkBody(op.deleteAccountBody),
   asyncHandler((req: Request, res: Response, next: NextFunction) => {
     return accountController.deleteAccount(req, res, next);
   })
@@ -49,6 +52,7 @@ router.get(
 
 router.put(
   '/settings',
+  checkBody(op.settingsBody),
   asyncHandler((req: Request, res: Response, next: NextFunction) => {
     return accountController.updateUserSettings(req, res, next);
   })
@@ -58,6 +62,7 @@ router.put(
 router.post(
   '/upload-profile-image',
   profileImageUpload.single('image'),
+  checkBody(op.emptyBody),
   async (req: RequestWithFileAndUser, res: Response, next: NextFunction) => {
     try {
       if (!req.file) {

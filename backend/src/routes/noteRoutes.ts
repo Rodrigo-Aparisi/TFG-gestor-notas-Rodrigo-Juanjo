@@ -1,3 +1,9 @@
+import * as op from '../validation/schemas/operations.schema';
+import {
+  validate as checkBody,
+  validateParams as checkParams,
+  validateQuery as checkQuery,
+} from '../middleware/validate';
 import express from 'express';
 import { NoteController } from '../controllers/noteController';
 import { authenticateToken } from '../middleware/auth';
@@ -18,31 +24,79 @@ router.post(
   validate(createNoteSchema),
   asyncHandler(noteController.createNote.bind(noteController))
 );
-router.get('/', asyncHandler(noteController.getNotes.bind(noteController)));
+router.get(
+  '/',
+  checkQuery(op.notesQuery),
+  asyncHandler(noteController.getNotes.bind(noteController))
+);
 router.put(
   '/:id',
+  checkParams(op.idParams),
   validate(updateNoteSchema),
   asyncHandler(noteController.updateNote.bind(noteController))
 );
-router.post('/share', asyncHandler(noteController.shareNote.bind(noteController)));
+router.post(
+  '/share',
+  checkBody(op.shareBody),
+  asyncHandler(noteController.shareNote.bind(noteController))
+);
 router.get('/shared-notes', asyncHandler(noteController.getSharedNotes.bind(noteController)));
-router.delete('/:id', asyncHandler(noteController.deleteNote.bind(noteController)));
-router.patch('/:id/pin', asyncHandler(noteController.togglePin.bind(noteController)));
-router.patch('/:id/mark', asyncHandler(noteController.toggleMark.bind(noteController)));
-router.post('/unmark-all', asyncHandler(noteController.unmarkAllNotes.bind(noteController)));
-router.get('/users', asyncHandler(noteController.searchUsers.bind(noteController)));
+router.delete(
+  '/:id',
+  checkParams(op.idParams),
+  checkBody(op.emptyBody),
+  asyncHandler(noteController.deleteNote.bind(noteController))
+);
+router.patch(
+  '/:id/pin',
+  checkParams(op.idParams),
+  checkBody(op.emptyBody),
+  asyncHandler(noteController.togglePin.bind(noteController))
+);
+router.patch(
+  '/:id/mark',
+  checkParams(op.idParams),
+  checkBody(op.emptyBody),
+  asyncHandler(noteController.toggleMark.bind(noteController))
+);
+router.post(
+  '/unmark-all',
+  checkBody(op.emptyBody),
+  asyncHandler(noteController.unmarkAllNotes.bind(noteController))
+);
+router.get(
+  '/users',
+  checkQuery(op.searchUsersQuery),
+  asyncHandler(noteController.searchUsers.bind(noteController))
+);
 
 // Nuevas rutas para permisos de edición
 router.put(
   '/:id/share-permissions',
+  checkParams(op.idParams),
+  checkBody(op.sharePermissionsBody),
   asyncHandler(noteController.updateSharedNotePermissions.bind(noteController))
 );
-router.put('/shared-notes/:id', asyncHandler(noteController.updateSharedNote.bind(noteController)));
+router.put(
+  '/shared-notes/:id',
+  checkParams(op.idParams),
+  checkBody(op.sharedEditBody),
+  asyncHandler(noteController.updateSharedNote.bind(noteController))
+);
 
 //Rutas de la papelera
 router.get('/trash', asyncHandler(noteController.getTrashNotes.bind(noteController)));
-router.post('/trash/:id/restore', asyncHandler(noteController.restoreNote.bind(noteController)));
-router.delete('/trash/empty', asyncHandler(noteController.emptyTrash.bind(noteController)));
+router.post(
+  '/trash/:id/restore',
+  checkParams(op.idParams),
+  checkBody(op.emptyBody),
+  asyncHandler(noteController.restoreNote.bind(noteController))
+);
+router.delete(
+  '/trash/empty',
+  checkBody(op.emptyBody),
+  asyncHandler(noteController.emptyTrash.bind(noteController))
+);
 
 // Rutas para preferencias de ordenación
 router.get(
@@ -51,12 +105,14 @@ router.get(
 );
 router.post(
   '/sort-preferences',
+  checkBody(op.sortBody),
   asyncHandler(noteController.saveUserSortPreferences.bind(noteController))
 );
 router.post(
   '/upload-image',
   upload.single('image'),
   handleMulterError,
+  checkBody(op.emptyBody),
   asyncHandler(noteController.uploadNoteImage.bind(noteController))
 );
 

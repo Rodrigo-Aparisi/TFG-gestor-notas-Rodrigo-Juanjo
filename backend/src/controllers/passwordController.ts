@@ -1,3 +1,5 @@
+import { BodyRequest } from '../middleware/validate';
+import * as schema_user from '../validation/schemas/user.schema';
 import { Request, Response } from 'express';
 import { pool } from '../database';
 import { emailService } from '../services/emailService';
@@ -7,7 +9,7 @@ import logger from '../config/logger';
 
 export const passwordController = {
   // Solicitar recuperación de contraseña
-  async requestReset(req: Request, res: Response) {
+  async requestReset(req: BodyRequest<typeof schema_user.requestResetSchema>, res: Response) {
     const { email } = req.body;
 
     if (!email) {
@@ -56,7 +58,7 @@ export const passwordController = {
   },
 
   // Verificar token y restablecer contraseña
-  async resetPassword(req: Request, res: Response) {
+  async resetPassword(req: BodyRequest<typeof schema_user.resetPasswordSchema>, res: Response) {
     const { token, newPassword } = req.body;
 
     if (!token || !newPassword) {
@@ -117,7 +119,10 @@ export const passwordController = {
   },
 
   // Validar token (para verificar antes de mostrar el formulario de nueva contraseña)
-  async validateToken(req: Request, res: Response) {
+  async validateToken(
+    req: BodyRequest<typeof schema_user.validateResetTokenSchema>,
+    res: Response
+  ) {
     const { token } = req.body;
 
     try {

@@ -1,3 +1,6 @@
+import { BodyRequest } from '../middleware/validate';
+import * as schema_user from '../validation/schemas/user.schema';
+import * as schema_operations from '../validation/schemas/operations.schema';
 import { Request, Response, NextFunction } from 'express';
 import { pool } from '../database';
 import bcrypt from 'bcrypt';
@@ -89,7 +92,11 @@ export const accountController = {
     }
   },
 
-  updateUser: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  updateUser: async (
+    req: BodyRequest<typeof schema_user.updateUserSchema>,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
     try {
       const userId = req.user!.id;
       const { username, email, currentPassword, newPassword } = req.body;
@@ -169,7 +176,11 @@ export const accountController = {
     }
   },
 
-  deleteAccount: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  deleteAccount: async (
+    req: BodyRequest<typeof schema_operations.deleteAccountBody>,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
     try {
       const profileImage = await deleteAccountSafely(req.user!.id, req.body.password);
       if (profileImage) {
@@ -218,7 +229,11 @@ export const accountController = {
     }
   },
 
-  updateUserSettings: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  updateUserSettings: async (
+    req: BodyRequest<typeof schema_operations.settingsBody>,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
     try {
       const userId = req.user!.id;
       const { theme, notifications_enabled, language } = req.body;
@@ -236,7 +251,7 @@ export const accountController = {
           `INSERT INTO settings (user_id, theme, notifications_enabled, language)
                      VALUES ($1, $2, $3, $4)
                      RETURNING *`,
-          [userId, theme || 'dark', notifications_enabled || true, language || 'es']
+          [userId, theme ?? 'dark', notifications_enabled ?? true, language ?? 'es']
         );
       } else {
         result = await pool.query(

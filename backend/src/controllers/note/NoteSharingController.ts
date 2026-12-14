@@ -1,3 +1,6 @@
+import { searchUsersQuery } from '../../validation/schemas/operations.schema';
+import { BodyRequest, queryInput } from '../../middleware/validate';
+import * as schema_operations from '../../validation/schemas/operations.schema';
 import { Request, Response, NextFunction } from 'express';
 import { pool } from '../../database';
 import { NotFoundError, BadRequestError, ForbiddenError } from '../../errors/AppError';
@@ -9,7 +12,11 @@ import { sharedNoteColumns, projectSharedNote } from '../../utils/sharedNoteProj
  * Handles sharing notes with other users and managing permissions
  */
 export class NoteSharingController {
-  async shareNote(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async shareNote(
+    req: BodyRequest<typeof schema_operations.shareBody>,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
     try {
       const { noteId, username, includeImages = true, canEdit = false } = req.body;
       const ownerId = req.user!.id;
@@ -97,7 +104,7 @@ export class NoteSharingController {
   }
 
   async updateSharedNotePermissions(
-    req: Request,
+    req: BodyRequest<typeof schema_operations.sharePermissionsBody>,
     res: Response,
     next: NextFunction
   ): Promise<void> {
@@ -148,7 +155,11 @@ export class NoteSharingController {
     }
   }
 
-  async updateSharedNote(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async updateSharedNote(
+    req: BodyRequest<typeof schema_operations.sharedEditBody>,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
     try {
       if (Object.keys(req.body).some(key => !['title', 'content'].includes(key))) {
         throw new BadRequestError('Solo puedes editar título y contenido');
@@ -192,7 +203,7 @@ export class NoteSharingController {
 
   async searchUsers(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { query } = req.query;
+      const { query } = queryInput(req, searchUsersQuery);
 
       if (!query || typeof query !== 'string' || query.length < 2) {
         return next(new BadRequestError('La consulta debe tener al menos 2 caracteres'));

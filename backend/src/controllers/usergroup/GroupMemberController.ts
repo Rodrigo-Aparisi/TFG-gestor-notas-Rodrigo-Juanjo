@@ -1,3 +1,6 @@
+import { searchGroupUsersQuery } from '../../validation/schemas/operations.schema';
+import { BodyRequest, queryInput } from '../../middleware/validate';
+import * as schema_group from '../../validation/schemas/group.schema';
 import { Request, Response, NextFunction } from 'express';
 import { pool } from '../../database';
 import { NotFoundError, ForbiddenError, BadRequestError } from '../../errors/AppError';
@@ -61,7 +64,11 @@ export class GroupMemberController {
   }
 
   // Add a member to the group
-  async addGroupMember(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async addGroupMember(
+    req: BodyRequest<typeof schema_group.addGroupMemberSchema>,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
     const client = await pool.connect();
 
     try {
@@ -256,7 +263,11 @@ export class GroupMemberController {
   }
 
   // Update member role
-  async updateMemberRole(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async updateMemberRole(
+    req: BodyRequest<typeof schema_group.updateMemberRoleSchema>,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
     try {
       const groupId = req.params.id;
       const memberUserId = req.params.userId;
@@ -376,7 +387,11 @@ export class GroupMemberController {
   }
 
   // Invite user by email
-  async inviteUserByEmail(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async inviteUserByEmail(
+    req: BodyRequest<typeof schema_group.inviteByEmailSchema>,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
     try {
       const groupId = req.params.id;
       const userId = req.user!.id;
@@ -464,7 +479,7 @@ export class GroupMemberController {
   // Search users to add to group
   async searchUsers(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const query = req.query.q as string;
+      const { q: query } = queryInput(req, searchGroupUsersQuery);
       const groupId = req.params.id;
       const userId = req.user!.id;
 
@@ -564,7 +579,11 @@ export class GroupMemberController {
 
   // Transfer group ownership
   // B4.7: All validation queries are moved inside the transaction to avoid race conditions
-  async transferOwnership(req: Request, res: Response, next: NextFunction): Promise<void> {
+  async transferOwnership(
+    req: BodyRequest<typeof schema_group.transferOwnershipSchema>,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
     const client = await pool.connect();
     try {
       const groupId = req.params.id;

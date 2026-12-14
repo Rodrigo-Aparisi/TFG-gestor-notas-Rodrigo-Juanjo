@@ -40,7 +40,7 @@ describe('POST /api/reminders', () => {
   // Cuerpo que envían Reminders.tsx y WeekViewPopup.tsx (L-02: 400 por statusId).
   it('creates the reminder with the status sent by the create form', async () => {
     const dateTime = futureIso();
-    MockReminder.create.mockResolvedValue({ id: 'r-1' } as never);
+    MockReminder.create.mockResolvedValue({ id: '550e8400-e29b-41d4-a716-446655440000' } as never);
 
     const res = await request(app).post('/api/reminders').send({
       title: 'Dentista',
@@ -77,9 +77,11 @@ describe('PUT /api/reminders/:id', () => {
   // Cuerpo de calendarService.updateReminder: camelCase y, al completar uno ya pasado,
   // una fecha anterior a hoy (C-23, F-02).
   it('updates a past reminder with the camelCase body sent by the frontend', async () => {
-    MockReminder.findOneAndUpdate.mockResolvedValue({ id: 'r-1' } as never);
+    MockReminder.findOneAndUpdate.mockResolvedValue({
+      id: '550e8400-e29b-41d4-a716-446655440000',
+    } as never);
 
-    const res = await request(app).put('/api/reminders/r-1').send({
+    const res = await request(app).put('/api/reminders/550e8400-e29b-41d4-a716-446655440000').send({
       title: 'Dentista',
       description: 'Revisión',
       dateTime: '2020-01-01T10:00:00.000Z',
@@ -90,7 +92,7 @@ describe('PUT /api/reminders/:id', () => {
 
     expect(res.status).toBe(200);
     expect(MockReminder.findOneAndUpdate).toHaveBeenCalledWith(
-      { id: 'r-1', userId: 'u-1' },
+      { id: '550e8400-e29b-41d4-a716-446655440000', userId: 'u-1' },
       expect.objectContaining({
         dateTime: new Date('2020-01-01T10:00:00.000Z'),
         statusId: 2,
