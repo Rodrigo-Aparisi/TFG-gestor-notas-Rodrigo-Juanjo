@@ -93,7 +93,10 @@ describe('passwordController', () => {
       const res = mockRes();
 
       mockQuery
-        .mockResolvedValueOnce({ rows: [{ id: 'user-id-1', username: 'testuser' }], rowCount: 1 })
+        .mockResolvedValueOnce({
+          rows: [{ id: 'user-id-1', username: 'testuser', email: 'user@example.com' }],
+          rowCount: 1,
+        })
         .mockResolvedValueOnce({ rows: [], rowCount: 1 });
 
       mockEmailService.sendPasswordResetEmail.mockResolvedValueOnce(true);

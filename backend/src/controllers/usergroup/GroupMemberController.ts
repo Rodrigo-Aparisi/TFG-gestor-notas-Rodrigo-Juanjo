@@ -435,7 +435,7 @@ export class GroupMemberController {
       // Find user by email
       const userResult = await pool.query(
         `
-        SELECT id FROM users WHERE email = $1
+        SELECT id FROM users WHERE email_key = lower(btrim($1))
       `,
         [email]
       );

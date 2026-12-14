@@ -10,7 +10,12 @@ import path from 'path';
 import dotenv from 'dotenv';
 import { safeDeleteFile, extractSafeRelativePath } from '../utils/pathHelpers';
 import { getBaseServerUrl, getProfileImageUrl } from '../utils/urlHelpers';
-import { NotFoundError, UnauthorizedError, BadRequestError } from '../errors/AppError';
+import {
+  ConflictError,
+  NotFoundError,
+  UnauthorizedError,
+  BadRequestError,
+} from '../errors/AppError';
 import { RequestWithFile } from '../middleware/upload';
 import { deleteAccountSafely } from '../services/accountDeletion';
 import { getUploadsDir } from '../config/uploads';
@@ -120,7 +125,7 @@ export const accountController = {
 
       // Preparar la consulta de actualización
       let query = 'UPDATE users SET username = $1, email = $2';
-      let values = [username, email];
+      let values = [username ?? user.username, email ?? user.email];
 
       if (newPassword) {
         const hashedPassword = await bcrypt.hash(newPassword, 10);
@@ -147,6 +152,8 @@ export const accountController = {
         user: userResponse,
       });
     } catch (error) {
+      if ((error as { code?: string })?.code === '23505')
+        return next(new ConflictError('El usuario o correo ya existe', 'USER_EXISTS'));
       next(error);
     }
   },

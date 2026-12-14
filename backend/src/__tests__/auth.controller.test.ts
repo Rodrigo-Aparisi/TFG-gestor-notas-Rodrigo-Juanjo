@@ -112,7 +112,7 @@ describe('Auth Controller', () => {
       expect(mockNext).toHaveBeenCalledWith(
         expect.objectContaining({
           message: 'El usuario o correo ya existe',
-          statusCode: 400,
+          statusCode: 409,
         })
       );
     });

@@ -24,16 +24,24 @@ const strongPasswordSchema = z
 const basicPasswordSchema = z.string().min(1, 'La contraseña es requerida');
 
 // Schema de email
-const emailSchema = z.string().email('Formato de email inválido').min(1, 'El email es requerido');
+const emailSchema = z
+  .string()
+  .transform(value => value.replace(/^ +| +$/g, ''))
+  .pipe(z.string().email('Formato de email inválido').min(1, 'El email es requerido'));
 
 // Schema de username
 const usernameSchema = z
   .string()
-  .min(3, 'El nombre de usuario debe tener al menos 3 caracteres')
-  .max(50, 'El nombre de usuario no puede exceder 50 caracteres')
-  .regex(
-    /^[a-zA-Z0-9_-]+$/,
-    'El nombre de usuario solo puede contener letras, números, guiones y guiones bajos'
+  .transform(value => value.replace(/^ +| +$/g, ''))
+  .pipe(
+    z
+      .string()
+      .min(3, 'El nombre de usuario debe tener al menos 3 caracteres')
+      .max(50, 'El nombre de usuario no puede exceder 50 caracteres')
+      .regex(
+        /^[a-zA-Z0-9_-]+$/,
+        'El nombre de usuario solo puede contener letras, números, guiones y guiones bajos'
+      )
   );
 
 /**

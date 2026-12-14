@@ -18,9 +18,10 @@ export const passwordController = {
 
     try {
       // Verificar si el usuario existe
-      const userResult = await pool.query('SELECT id, username FROM users WHERE email = $1', [
-        email,
-      ]);
+      const userResult = await pool.query(
+        'SELECT id, username, email_key AS email FROM users WHERE email_key = lower(btrim($1))',
+        [email]
+      );
 
       // No revelar si el correo existe o no por seguridad
       if (userResult.rows.length === 0) {
@@ -46,7 +47,7 @@ export const passwordController = {
       );
 
       // Enviar correo con el enlace
-      await emailService.sendPasswordResetEmail(email, resetToken, user.username);
+      await emailService.sendPasswordResetEmail(user.email, resetToken, user.username);
 
       return res.status(200).json({
         message: 'Si tu correo está registrado, recibirás un enlace para restablecer tu contraseña',

@@ -5,7 +5,13 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { pool } from '../database';
 import { getProfileImageUrl } from '../utils/urlHelpers';
-import { BadRequestError, NotFoundError, UnauthorizedError, ForbiddenError } from '../errors';
+import {
+  ConflictError,
+  BadRequestError,
+  NotFoundError,
+  UnauthorizedError,
+  ForbiddenError,
+} from '../errors';
 import { logger, log } from '../config/logger';
 
 /**
@@ -19,7 +25,7 @@ import { logger, log } from '../config/logger';
  * @param res - Express Response
  * @param next - Manejador de errores de Express
  * @throws {BadRequestError} 400 — Faltan campos (`MISSING_FIELDS`)
- * @throws {BadRequestError} 400 — Username o email ya existe (`USER_EXISTS`, PG code 23505)
+ * @throws {ConflictError} 409 — Username o email ya existe (`USER_EXISTS`, PG code 23505)
  * @returns 201 con `{ success, message, user }` — user sin campo password
  */
 export const register = async (
@@ -57,7 +63,7 @@ export const register = async (
   } catch (error) {
     // Handle unique constraint violations
     if ((error as Error & { code?: string }).code === '23505') {
-      return next(new BadRequestError('El usuario o correo ya existe', 'USER_EXISTS'));
+      return next(new ConflictError('El usuario o correo ya existe', 'USER_EXISTS'));
     }
     next(error);
   }
@@ -93,7 +99,7 @@ export const login = async (
     }
 
     const result = await pool.query(
-      'SELECT id, username, email, password, profile_image, created_at FROM users WHERE email = $1',
+      'SELECT id, username, email, password, profile_image, created_at FROM users WHERE email_key = lower(btrim($1))',
       [email]
     );
 
