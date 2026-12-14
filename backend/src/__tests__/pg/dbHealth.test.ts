@@ -44,7 +44,7 @@ it('a connection that stops answering is discarded, and the pool still ends', as
   frozen = true;
   const reasons: string[] = [];
   expect(await checkDatabase(pool, 300, reason => reasons.push(reason))).toBe(false);
-  expect(reasons).toEqual(['sin respuesta en 300 ms']);
+  expect(reasons).toEqual(['timeout']);
   expect(pool.totalCount).toBe(0);
   await expect(closeWithin(() => pool.end(), 2000)).resolves.toBe(true);
 });
