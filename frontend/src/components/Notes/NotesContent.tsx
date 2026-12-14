@@ -53,12 +53,8 @@ interface NotesContentProps {
   focusedNoteId: string | null;
   handleFocus: (id: string, event: React.MouseEvent<HTMLDivElement>) => void;
   handleFocusIndicatorClick: (event: React.MouseEvent, id: string) => void;
-  handleDeleteSharedImage: (sharedNoteId: string, imageIndex: number) => Promise<void>;
-  handleAddSharedImage: (
-    e: React.ChangeEvent<HTMLInputElement>,
-    sharedNoteId: string
-  ) => Promise<void>;
-  handleExportSharedNote: (format: string, sharedNoteId: string) => void;
+  handleLeaveSharedNote: (noteId: string) => Promise<boolean>;
+  handleExportSharedNote: (format: string, noteData: string | SharedNote) => void;
 
   // Modal state
   showGroupModal: boolean;
@@ -110,8 +106,7 @@ const NotesContent: React.FC<NotesContentProps> = ({
   focusedNoteId,
   handleFocus,
   handleFocusIndicatorClick,
-  handleDeleteSharedImage,
-  handleAddSharedImage,
+  handleLeaveSharedNote,
   handleExportSharedNote,
   // Modal
   showGroupModal,
@@ -206,8 +201,7 @@ const NotesContent: React.FC<NotesContentProps> = ({
           handleFocusIndicatorClick={handleFocusIndicatorClick}
           autoResizeTextarea={autoResizeTextarea}
           insertList={insertList}
-          handleDeleteSharedImage={handleDeleteSharedImage}
-          handleAddSharedImage={handleAddSharedImage}
+          handleLeaveSharedNote={handleLeaveSharedNote}
           handleExportSharedNote={handleExportSharedNote}
         />
       )}

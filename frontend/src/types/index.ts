@@ -23,16 +23,16 @@ export interface Note {
   deleted_at?: string | null;
 }
 
-export interface SharedNote extends Note {
-  can_edit: boolean;
-  shared_by: string;
+export interface SharedNote {
+  id: string;
+  title: string;
   content: string | null;
-  user_id: string;
-  created_at: Date;
-  updated_at: Date;
-  is_pinned: boolean;
-  is_marked: boolean;
+  color: string | null;
   images: string[];
+  shared_by: string;
+  can_edit: boolean;
+  include_images: boolean;
+  created_at: string;
 }
 
 export interface UserGroup {

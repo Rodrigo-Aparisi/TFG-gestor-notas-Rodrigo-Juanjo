@@ -7,7 +7,7 @@ interface NoteActionsMenuProps {
   isNewNote?: boolean;
   onExport: (format: string, noteId?: string) => void;
   onInsertList: (noteId: string, type: 'bullet' | 'number', isNewNote?: boolean) => void;
-  onImageUpload: () => void;
+  onImageUpload?: () => void;
 }
 
 // Preserved for backward compatibility with consumers that import this variable

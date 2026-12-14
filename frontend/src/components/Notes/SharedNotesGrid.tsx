@@ -10,8 +10,7 @@ interface SharedNotesGridProps {
   handleFocusIndicatorClick: (event: React.MouseEvent, id: string) => void;
   autoResizeTextarea: (element: HTMLTextAreaElement) => void;
   insertList?: (noteId: string, type: 'bullet' | 'number') => void;
-  handleDeleteSharedImage?: (noteId: string, imageIndex: number) => Promise<boolean>;
-  handleAddSharedImage?: (noteId: string, file: File) => Promise<string>;
+  handleLeaveSharedNote: (noteId: string) => Promise<boolean>;
   handleExportSharedNote?: (format: string, noteData: string | SharedNote) => void;
 }
 
@@ -22,8 +21,7 @@ const SharedNotesGrid: React.FC<SharedNotesGridProps> = ({
   handleFocusIndicatorClick,
   autoResizeTextarea,
   insertList,
-  handleDeleteSharedImage,
-  handleAddSharedImage,
+  handleLeaveSharedNote,
   handleExportSharedNote,
 }) => {
   const breakpointColumns = {
@@ -49,8 +47,7 @@ const SharedNotesGrid: React.FC<SharedNotesGridProps> = ({
             handleFocusIndicatorClick={handleFocusIndicatorClick}
             autoResizeTextarea={autoResizeTextarea}
             insertList={insertList}
-            handleDeleteSharedImage={handleDeleteSharedImage}
-            handleAddSharedImage={handleAddSharedImage}
+            handleLeaveSharedNote={handleLeaveSharedNote}
             handleExportSharedNote={handleExportSharedNote}
           />
         ))

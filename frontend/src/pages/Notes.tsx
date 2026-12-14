@@ -61,8 +61,7 @@ const Notes: React.FC = () => {
     hasSharedNotes,
     sharedNotes,
     handleTabChange: handleTabChangeBase,
-    handleDeleteSharedImage,
-    handleAddSharedImage,
+    handleLeaveSharedNote,
     handleExportSharedNote,
   } = useSharedNotes();
 
@@ -255,8 +254,7 @@ const Notes: React.FC = () => {
           focusedNoteId={focusedNoteId}
           handleFocus={handleFocus}
           handleFocusIndicatorClick={handleFocusIndicatorClick}
-          handleDeleteSharedImage={handleDeleteSharedImage}
-          handleAddSharedImage={handleAddSharedImage}
+          handleLeaveSharedNote={handleLeaveSharedNote}
           handleExportSharedNote={handleExportSharedNote}
           // Modal
           showGroupModal={showGroupModal}

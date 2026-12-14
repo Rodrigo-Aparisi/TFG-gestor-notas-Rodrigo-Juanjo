@@ -266,26 +266,6 @@ export const noteService = {
     }
   },
 
-  updateSharedNoteImages: async (id: string, images: string[]) => {
-    try {
-      const response = await api.put(`notes/shared-notes/${id}`, { images });
-      if (!response.data) {
-        throw new Error('No se recibieron datos del servidor');
-      }
-      return response.data;
-    } catch (error) {
-      if (axios.isAxiosError(error)) {
-        if (error.response?.status === 404) {
-          throw new Error('Nota no encontrada');
-        } else if (error.response?.status === 500) {
-          throw new Error('Error del servidor al actualizar imágenes');
-        }
-        throw new Error(error.response?.data?.error || 'Error al actualizar imágenes de la nota');
-      }
-      throw new Error('Error inesperado al actualizar imágenes de la nota');
-    }
-  },
-
   searchUsers: async (query: string, signal?: AbortSignal): Promise<{ users: Recipient[] }> => {
     const response = await api.get('notes/users', { params: { query }, signal });
     return response.data;

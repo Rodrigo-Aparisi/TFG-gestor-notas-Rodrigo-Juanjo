@@ -1,42 +1,45 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { noteService } from '../services/api';
 import { SharedNote } from '../types';
 import { exportAsPDF as exportAsPDFHelper } from '../utils/exportHelpers';
 
 export function useSharedNotes() {
   const [activeTab, setActiveTab] = useState<string>('my-notes');
-  const [hasSharedNotes, setHasSharedNotes] = useState<boolean>(false);
   const [sharedNotes, setSharedNotes] = useState<SharedNote[]>([]);
+  const hasSharedNotes = sharedNotes.length > 0;
+  const requestVersion = useRef(0);
   const [isLoading, setIsLoading] = useState(false);
 
   const loadSharedNotes = useCallback(async () => {
+    const version = ++requestVersion.current;
+    setIsLoading(true);
     try {
-      setIsLoading(true);
       const data = await noteService.getSharedNotes();
-
-      const transformedNotes = data.sharedNotes.map((note: SharedNote) => ({
+      if (version !== requestVersion.current) return;
+      const rows = data.sharedNotes.map((note: SharedNote) => ({
         ...note,
         shared_note_id: note.id,
         id: note.id,
       }));
-
-      setSharedNotes(transformedNotes);
-    } catch (err) {
-      console.error('Error al cargar notas compartidas:');
+      setSharedNotes(rows);
+    } catch {
+      if (version === requestVersion.current) console.error('Error al cargar notas compartidas:');
     } finally {
-      setIsLoading(false);
+      if (version === requestVersion.current) setIsLoading(false);
     }
   }, []);
-
-  const checkSharedNotes = useCallback(async () => {
+  const checkSharedNotes = loadSharedNotes;
+  const handleLeaveSharedNote = async (noteId: string): Promise<boolean> => {
     try {
-      const data = await noteService.getSharedNotes();
-      setHasSharedNotes(data.sharedNotes && data.sharedNotes.length > 0);
-    } catch (err) {
-      console.error('Error al verificar notas compartidas:');
+      await noteService.leaveSharedNote(noteId);
+      ++requestVersion.current;
+      setIsLoading(false);
+      setSharedNotes(rows => rows.filter(n => n.id !== noteId));
+      return true;
+    } catch {
+      return false;
     }
-  }, []);
-
+  };
   const handleTabChange = useCallback(
     (tabId: string, loadNotes: () => void) => {
       setActiveTab(tabId);
@@ -48,64 +51,6 @@ export function useSharedNotes() {
     },
     [loadSharedNotes]
   );
-
-  const handleDeleteSharedImage = async (noteId: string, imageIndex: number) => {
-    try {
-      const note = sharedNotes.find(n => n.id === noteId);
-      if (!note) return false;
-
-      const updatedImages = [...(note.images || [])];
-      updatedImages.splice(imageIndex, 1);
-
-      await noteService.updateSharedNoteImages(noteId, updatedImages);
-
-      // Actualizar el estado local inmediatamente
-      setSharedNotes(prevNotes =>
-        prevNotes.map(n => (n.id === noteId ? { ...n, images: updatedImages } : n))
-      );
-
-      return true;
-    } catch (error) {
-      console.error('Error al eliminar imagen compartida:');
-      return false;
-    }
-  };
-
-  const handleAddSharedImage = async (noteId: string, file: File) => {
-    try {
-      // Crear el FormData para subir la imagen
-      const formData = new FormData();
-      formData.append('image', file);
-
-      // Subir la imagen al servidor
-      const response = await noteService.uploadNoteImage(formData);
-      const imageUrl = response.data?.data?.imageUrl;
-
-      if (!imageUrl) {
-        throw new Error('No se pudo obtener la URL de la imagen subida');
-      }
-
-      // Obtener la nota actual
-      const note = sharedNotes.find(n => n.id === noteId);
-      if (!note) return;
-
-      // Añadir la nueva imagen a las existentes
-      const updatedImages = [...(note.images || []), imageUrl];
-
-      // Actualizar las imágenes en el servidor
-      await noteService.updateSharedNoteImages(noteId, updatedImages);
-
-      // Actualizar el estado local inmediatamente
-      setSharedNotes(prevNotes =>
-        prevNotes.map(n => (n.id === noteId ? { ...n, images: updatedImages } : n))
-      );
-
-      return imageUrl;
-    } catch (error) {
-      console.error('Error al subir imagen compartida:');
-      throw error;
-    }
-  };
 
   const handleExportSharedNote = (format: string, noteData: string | SharedNote) => {
     // Si recibimos un string (ID), buscar la nota en el estado
@@ -153,7 +98,10 @@ export function useSharedNotes() {
 
   // Verificar notas compartidas al inicio
   useEffect(() => {
-    checkSharedNotes();
+    void checkSharedNotes();
+    return () => {
+      ++requestVersion.current;
+    };
   }, [checkSharedNotes]);
 
   return {
@@ -165,8 +113,7 @@ export function useSharedNotes() {
     loadSharedNotes,
     checkSharedNotes,
     handleTabChange,
-    handleDeleteSharedImage,
-    handleAddSharedImage,
+    handleLeaveSharedNote,
     handleExportSharedNote,
   };
 }

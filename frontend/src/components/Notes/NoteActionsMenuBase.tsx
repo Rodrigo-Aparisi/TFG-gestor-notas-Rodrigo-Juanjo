@@ -6,7 +6,7 @@ export interface NoteActionsMenuBaseProps {
   isNewNote?: boolean;
   onExport: (format: string, noteId?: string) => void;
   onInsertList: (noteId: string, type: 'bullet' | 'number', isNewNote?: boolean) => void;
-  onImageUpload: () => void;
+  onImageUpload?: () => void;
   /** Called after each menu action to close the dropdown (optional) */
   closeAfterAction?: boolean;
   /** Selector used to find the textarea when saving selection */
@@ -300,11 +300,13 @@ const NoteActionsMenuBase: React.FC<NoteActionsMenuBaseProps> = ({
             )}
         </div>
 
-        <div className="menu-item-container">
-          <button className="list-button" onClick={onImageUpload} title="Insertar imagen">
-            <i className="fas fa-image"></i>
-          </button>
-        </div>
+        {onImageUpload && (
+          <div className="menu-item-container">
+            <button className="list-button" onClick={onImageUpload} title="Insertar imagen">
+              <i className="fas fa-image"></i>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

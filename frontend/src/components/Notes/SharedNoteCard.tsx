@@ -12,8 +12,7 @@ interface SharedNoteCardProps {
   handleFocusIndicatorClick: (event: React.MouseEvent, id: string) => void;
   autoResizeTextarea: (element: HTMLTextAreaElement) => void;
   insertList?: (noteId: string, type: 'bullet' | 'number') => void;
-  handleDeleteSharedImage?: (noteId: string, imageIndex: number) => Promise<boolean>;
-  handleAddSharedImage?: (noteId: string, file: File) => Promise<string>;
+  handleLeaveSharedNote?: (noteId: string) => Promise<boolean>;
   handleExportSharedNote?: (format: string, noteData: string | SharedNote) => void;
 }
 
@@ -24,8 +23,7 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
   handleFocusIndicatorClick,
   autoResizeTextarea,
   insertList,
-  handleDeleteSharedImage,
-  handleAddSharedImage,
+  handleLeaveSharedNote,
   handleExportSharedNote,
 }) => {
   const [editedTitle, setEditedTitle] = useState(note.title || '');
@@ -147,45 +145,6 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
     }
   };
 
-  // Función para subir imágenes
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!isEditable || !e.target.files || e.target.files.length === 0 || !handleAddSharedImage)
-      return;
-
-    try {
-      setIsSaving(true);
-      const file = e.target.files[0];
-
-      // Usar la función del hook para subir la imagen
-      await handleAddSharedImage(note.id, file);
-
-      toast.success('Imagen subida correctamente');
-    } catch (error: unknown) {
-      console.error('Error al subir imagen:');
-      toast.error('Error al subir imagen');
-    } finally {
-      setIsSaving(false);
-      e.target.value = ''; // Resetear input
-    }
-  };
-
-  // Función para eliminar imágenes
-  const handleDeleteImage = async (imageIndex: number) => {
-    if (!isEditable || !handleDeleteSharedImage) return;
-
-    try {
-      setIsSaving(true);
-      await handleDeleteSharedImage(note.id, imageIndex);
-
-      toast.success('Imagen eliminada');
-    } catch (error: unknown) {
-      console.error('Error al eliminar imagen:');
-      toast.error('Error al eliminar imagen');
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
   // Función para exportar la nota
   const handleExport = (format: string) => {
     if (handleExportSharedNote) {
@@ -236,15 +195,10 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
         <div className="shared-by">Compartida por: {note.shared_by || 'Desconocido'}</div>
 
         {/* Sección de imágenes */}
-        {note.images && note.images.length > 0 && (
+        {note.include_images === true && note.images && note.images.length > 0 && (
           <div className="note-images">
             {note.images.map((imageUrl: string, index: number) => (
-              <NoteImage
-                key={index}
-                imageUrl={imageUrl}
-                index={index}
-                onDelete={isEditable ? () => handleDeleteImage(index) : () => {}}
-              />
+              <NoteImage key={index} imageUrl={imageUrl} index={index} />
             ))}
           </div>
         )}
@@ -283,19 +237,30 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
                   insertList(String(noteId), type);
                 }
               }}
-              onImageUpload={() => {
-                document.getElementById(`shared-image-input-${note.id}`)?.click();
-              }}
-            />
-
-            <input
-              id={`shared-image-input-${note.id}`}
-              type="file"
-              accept="image/*"
-              style={{ display: 'none' }}
-              onChange={handleImageUpload}
             />
           </div>
+        )}
+
+        {handleLeaveSharedNote && (
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={async e => {
+              e.stopPropagation();
+              if (!window.confirm('¿Dejar de recibir esta nota?')) return;
+              setIsSaving(true);
+              try {
+                if (!(await handleLeaveSharedNote(note.id)))
+                  toast.error('No se pudo abandonar la nota.');
+              } catch {
+                toast.error('No se pudo abandonar la nota.');
+              } finally {
+                setIsSaving(false);
+              }
+            }}
+          >
+            Dejar de recibir esta nota
+          </button>
         )}
 
         {/* Indicador de guardado */}
@@ -308,13 +273,4 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
 };
 
 // Memoize to prevent re-renders when other notes change
-export default memo(SharedNoteCard, (prevProps, nextProps) => {
-  return (
-    prevProps.note.id === nextProps.note.id &&
-    prevProps.note.title === nextProps.note.title &&
-    prevProps.note.content === nextProps.note.content &&
-    prevProps.note.updated_at === nextProps.note.updated_at &&
-    prevProps.focusedNoteId === nextProps.focusedNoteId &&
-    JSON.stringify(prevProps.note.images) === JSON.stringify(nextProps.note.images)
-  );
-});
+export default memo(SharedNoteCard);

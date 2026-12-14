@@ -4,7 +4,7 @@ import { useImageLoader } from '../../hooks/useImageLoader';
 interface NoteImageProps {
   imageUrl: string;
   index: number;
-  onDelete: () => void;
+  onDelete?: () => void;
 }
 
 const NoteImage: React.FC<NoteImageProps> = ({ imageUrl, index, onDelete }) => {
@@ -24,16 +24,18 @@ const NoteImage: React.FC<NoteImageProps> = ({ imageUrl, index, onDelete }) => {
         className={`note-image ${loaded ? 'loaded' : ''}`}
         style={{ display: loaded ? 'block' : 'none' }}
       />
-      <button
-        title="Eliminar imagen"
-        className="delete-image-button"
-        onClick={e => {
-          e.stopPropagation();
-          onDelete();
-        }}
-      >
-        <i className="fas fa-times"></i>
-      </button>
+      {onDelete && (
+        <button
+          title="Eliminar imagen"
+          className="delete-image-button"
+          onClick={e => {
+            e.stopPropagation();
+            onDelete();
+          }}
+        >
+          <i className="fas fa-times"></i>
+        </button>
+      )}
     </div>
   );
 };
