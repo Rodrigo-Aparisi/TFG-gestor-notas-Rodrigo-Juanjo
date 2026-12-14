@@ -5983,7 +5983,7 @@ export default function NotePermissions({noteId,revision}:{noteId:string;revisio
     }).catch(()=>{
       if(version===epoch.current&&!c.signal.aborted)setError('No se pudieron cargar los permisos.');
     }).finally(()=>{if(version===epoch.current&&!c.signal.aborted)setBusy(false);});
-    return ()=>{++epoch.current;c.abort();};
+    return ()=>{epoch.current += 1;c.abort();};
   },[noteId,revision,reload]);
   const mutate=async(work:()=>Promise<unknown>)=>{
     if(busy)return;
@@ -6233,7 +6233,7 @@ Sustituir el efecto final que invoca `checkSharedNotes` por:
 ~~~ts
 useEffect(()=>{
   void checkSharedNotes();
-  return ()=>{++requestVersion.current;};
+  return ()=>{requestVersion.current += 1;};
 },[checkSharedNotes]);
 ~~~
 

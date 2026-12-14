@@ -100,7 +100,7 @@ export function useSharedNotes() {
   useEffect(() => {
     void checkSharedNotes();
     return () => {
-      ++requestVersion.current;
+      requestVersion.current += 1;
     };
   }, [checkSharedNotes]);
 

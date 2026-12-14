@@ -32,7 +32,7 @@ export default function NotePermissions({
         if (version === epoch.current && !c.signal.aborted) setBusy(false);
       });
     return () => {
-      ++epoch.current;
+      epoch.current += 1;
       c.abort();
     };
   }, [noteId, revision, reload]);
