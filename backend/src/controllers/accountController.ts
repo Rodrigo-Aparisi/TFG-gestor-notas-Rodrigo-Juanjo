@@ -10,6 +10,7 @@ import { getBaseServerUrl, getProfileImageUrl } from '../utils/urlHelpers';
 import { NotFoundError, UnauthorizedError, BadRequestError } from '../errors/AppError';
 import { RequestWithFile } from '../middleware/upload';
 import { deleteAccountSafely } from '../services/accountDeletion';
+import { getUploadsDir } from '../config/uploads';
 
 dotenv.config();
 
@@ -43,8 +44,7 @@ export const accountController = {
         const safePath = extractSafeRelativePath(previousImagePath, '/uploads/');
 
         if (safePath) {
-          const uploadsDir = path.join(__dirname, '..', '..', 'uploads');
-          await safeDeleteFile(safePath, uploadsDir);
+          await safeDeleteFile(safePath, getUploadsDir());
         } else {
           console.warn('Path inseguro detectado en DB');
         }
@@ -59,14 +59,7 @@ export const accountController = {
 
       if (result.rows.length === 0) {
         // Corregir la ruta para eliminar la imagen en caso de error
-        const uploadedImagePath = path.join(
-          __dirname,
-          '..',
-          'config',
-          'uploads',
-          'profile-images',
-          req.file.filename
-        );
+        const uploadedImagePath = path.join(getUploadsDir(), 'profile-images', req.file.filename);
         if (fs.existsSync(uploadedImagePath)) {
           await fs.promises.unlink(uploadedImagePath);
         }
@@ -87,14 +80,7 @@ export const accountController = {
     } catch (error) {
       // Corregir la ruta para eliminar la imagen en caso de error
       if (req.file) {
-        const uploadedImagePath = path.join(
-          __dirname,
-          '..',
-          'config',
-          'uploads',
-          'profile-images',
-          req.file.filename
-        );
+        const uploadedImagePath = path.join(getUploadsDir(), 'profile-images', req.file.filename);
         if (fs.existsSync(uploadedImagePath)) {
           await fs.promises.unlink(uploadedImagePath);
         }
@@ -188,7 +174,7 @@ export const accountController = {
       const profileImage = await deleteAccountSafely(req.user!.id, req.body.password);
       if (profileImage) {
         const safePath = extractSafeRelativePath(profileImage, '/uploads/');
-        if (safePath) await safeDeleteFile(safePath, path.join(__dirname, '..', 'uploads'));
+        if (safePath) await safeDeleteFile(safePath, getUploadsDir());
       }
       res.json({ message: 'Cuenta eliminada exitosamente' });
     } catch (error) {

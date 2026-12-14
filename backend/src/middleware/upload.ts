@@ -4,6 +4,7 @@ import fs from 'fs';
 import { Request, Response, NextFunction } from 'express';
 import { safeDeleteFile } from '../utils/pathHelpers';
 import { logger } from '../config/logger';
+import { getUploadsDir } from '../config/uploads';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -21,7 +22,6 @@ const ALLOWED_MIME_TO_EXT: Record<string, string> = {
 };
 
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
-const UPLOADS_DIR = path.join(__dirname, '..', 'uploads');
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -42,8 +42,8 @@ function ensureDir(dir: string): void {
 const noteStorage = multer.diskStorage({
   destination: (req, _file, cb) => {
     const dir = req.originalUrl.includes('/user-groups')
-      ? path.join(UPLOADS_DIR, 'group-note-images')
-      : path.join(UPLOADS_DIR, 'note-images');
+      ? path.join(getUploadsDir(), 'group-note-images')
+      : path.join(getUploadsDir(), 'note-images');
     ensureDir(dir);
     cb(null, dir);
   },
@@ -65,7 +65,7 @@ export const upload = multer({
 
 const profileStorage = multer.diskStorage({
   destination: (_req, _file, cb) => {
-    const dir = path.join(UPLOADS_DIR, 'profile-images');
+    const dir = path.join(getUploadsDir(), 'profile-images');
     ensureDir(dir);
     cb(null, dir);
   },
@@ -115,7 +115,7 @@ export const handleMulterError = (
 export const deleteImage = async (imageUrl: string): Promise<void> => {
   try {
     const relativePath = imageUrl.startsWith('/') ? imageUrl.slice(1) : imageUrl;
-    const deleted = await safeDeleteFile(relativePath, UPLOADS_DIR);
+    const deleted = await safeDeleteFile(relativePath, getUploadsDir());
     if (!deleted) {
       logger.warn('No se pudo eliminar imagen (ruta insegura o archivo no encontrado)');
     }

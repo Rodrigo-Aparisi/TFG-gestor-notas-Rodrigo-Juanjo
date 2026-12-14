@@ -1,30 +1,137 @@
+import fs from 'fs';
 import { z } from 'zod';
 
-const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
-  PORT: z.coerce.number().default(3001),
+/**
+ * Entero de una variable de entorno: si falta, vale `def`; si está, tiene que ser un entero en
+ * [min, max]. Una cadena vacía es un error, no el valor por defecto (K-88).
+ */
+const intVar = (name: string, min: number, max: number, def: number) =>
+  z
+    .string()
+    .optional()
+    .transform((value, ctx) => {
+      if (value === undefined) return def;
+      const n = /^\d+$/.test(value) ? Number(value) : NaN;
+      if (!Number.isInteger(n) || n < min || n > max) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `${name} must be an integer between ${min} and ${max}`,
+        });
+        return z.NEVER;
+      }
+      return n;
+    });
+
+/** Texto opcional: vacío cuenta como ausente (compose pasa `${VAR:-}` cuando no hay valor). */
+const optionalText = <T extends z.ZodTypeAny>(schema: T) =>
+  z.preprocess(value => (value === '' ? undefined : value), schema.optional());
+
+const isAbsoluteHttpUrl = (value: string): boolean => {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
+/** Variables de la base de datos: las usan el pool de la app y el ejecutor de migraciones. */
+const dbShape = {
   DB_HOST: z.string().min(1, 'DB_HOST is required'),
-  DB_PORT: z.coerce.number().default(5432),
+  DB_PORT: intVar('DB_PORT', 1, 65535, 5432),
   DB_USER: z.string().min(1, 'DB_USER is required'),
   DB_PASSWORD: z.string().min(1, 'DB_PASSWORD is required'),
   DB_NAME: z.string().min(1, 'DB_NAME is required'),
-  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
-  FRONTEND_URL: z.string().optional(),
-  ALLOWED_ORIGINS: z.string().optional(),
-  APP_URL: z.string().optional(),
-  APP_URL_2: z.string().optional(),
-  EMAIL_USER: z.string().optional(),
-  EMAIL_APP_PASSWORD: z.string().optional(),
+  DB_SSL: z
+    .enum(['true', 'false'], { message: 'DB_SSL must be true or false' })
+    .default('false')
+    .transform(value => value === 'true'),
+  DB_SSL_CA: optionalText(z.string()),
+  PG_POOL_MAX: intVar('PG_POOL_MAX', 1, 100, 10),
+  PG_IDLE_TIMEOUT: intVar('PG_IDLE_TIMEOUT', 0, 86_400_000, 30_000),
+  PG_CONN_TIMEOUT: intVar('PG_CONN_TIMEOUT', 1, 60_000, 2_000),
+};
+
+const envShape = {
+  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  PORT: intVar('PORT', 1, 65535, 3001),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  ...dbShape,
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
+  API_URL: optionalText(
+    z.string().refine(isAbsoluteHttpUrl, 'API_URL must be an absolute http(s) URL')
+  ),
+  APP_URL_2: optionalText(z.string()),
+  UPLOADS_DIR: optionalText(z.string()),
+  ALLOWED_ORIGINS: optionalText(z.string()),
+  FRONTEND_URL: optionalText(z.string()),
+  APP_URL: optionalText(z.string()),
+  EMAIL_USER: optionalText(z.string()),
+  EMAIL_APP_PASSWORD: optionalText(z.string()),
+};
+
+/** Claves que valida el arranque (las usa el test que compara con backend/.env.example). */
+export const ENV_KEYS = Object.keys(envShape);
+
+const checkDbSsl = (env: { DB_SSL: boolean; DB_SSL_CA?: string }, ctx: z.RefinementCtx) => {
+  if (env.DB_SSL_CA === undefined) return;
+  if (!env.DB_SSL) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['DB_SSL_CA'],
+      message: 'DB_SSL_CA requires DB_SSL=true',
+    });
+  } else if (!fs.existsSync(env.DB_SSL_CA)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['DB_SSL_CA'],
+      message: `DB_SSL_CA file not found: ${env.DB_SSL_CA}`,
+    });
+  }
+};
+
+const dbEnvSchema = z.object(dbShape).superRefine(checkDbSsl);
+
+const envSchema = z.object(envShape).superRefine((env, ctx) => {
+  checkDbSsl(env, ctx);
+  // Una URL de imagen rota no se ve hasta que alguien la abre: en producción, sin API_URL el
+  // backend no arranca (spec A 3.1, K-20).
+  if (env.NODE_ENV === 'production' && env.API_URL === undefined) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['API_URL'],
+      message: 'API_URL is required in production',
+    });
+  }
 });
 
 export type AppEnv = z.infer<typeof envSchema>;
+export type DbEnv = z.infer<typeof dbEnvSchema>;
 
-export function validateEnv(): AppEnv {
-  const result = envSchema.safeParse(process.env);
+function parse<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, source: NodeJS.ProcessEnv): T {
+  const result = schema.safeParse(source);
   if (!result.success) {
     const errors = result.error.errors.map(e => `  ${e.path.join('.')}: ${e.message}`).join('\n');
     throw new Error(`Invalid environment variables:\n${errors}`);
   }
   return result.data;
+}
+
+/** Todas las variables del backend; el arranque (index.ts) la llama antes de cargar nada más. */
+export function validateEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
+  return parse(envSchema, source);
+}
+
+/** Solo las de la base de datos (pool y ejecutor de migraciones). */
+export function validateDbEnv(source: NodeJS.ProcessEnv = process.env): DbEnv {
+  return parse(dbEnvSchema, source);
+}
+
+/** Avisos del arranque que no impiden servir (K-50): fuera de producción y de los tests. */
+export function startupWarnings(env: Pick<AppEnv, 'NODE_ENV'>): string[] {
+  if (env.NODE_ENV !== 'development') return [];
+  return [
+    'NODE_ENV=development: los límites de peticiones, las cookies Secure, HSTS y trust proxy ' +
+      'están desactivados; en un despliegue tiene que ser production',
+  ];
 }
