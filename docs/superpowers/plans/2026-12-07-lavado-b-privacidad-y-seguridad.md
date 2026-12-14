@@ -2894,21 +2894,23 @@ Esperado: un commit solo con esos archivos. Gate sobre `git archive`, revisión 
 
 **Goal:** Entregar el preflight agregado previo, B-M1, identidad normalizada gobernada por PostgreSQL y destinatarios seleccionados por id. Conservar ids y nombres visibles; ninguna cuenta se fusiona ni se renombra automáticamente.
 
-**Base y rama:** `lavado-b/05-identidad`, desde `lavado` en `2ebd98468531808b730b168c4e5ce50c37858de1`. Este turno solo escribe el plan. Al implementar:
+**Base y rama:** `lavado-b/05-identidad`, desde `lavado` en `9fdb7330c606fe8c4f6aee2e64befa235233b4cc`. Este turno solo escribe el plan. Al implementar:
 
 ~~~bash
-git switch -c lavado-b/05-identidad 2ebd98468531808b730b168c4e5ce50c37858de1
+git switch -c lavado-b/05-identidad 9fdb7330c606fe8c4f6aee2e64befa235233b4cc
 export npm_config_cache="$TMPDIR/npm-cache"
 export npm_config_update_notifier=false
 ~~~
 
 Esperado: rama creada en ese commit, código 0. Usar el Node del sistema y las dependencias instaladas por Claude; no ejecutar `npm ci`, `npm install` ni `git config`. Localizar símbolos, no números de línea. Los bloques siguientes son archivos completos cuando dicen crear y sustituciones delimitadas cuando dicen modificar.
 
-**Interfaces de A:** A2 ya entrega `migrate.ts`, `migrator/`, `schema_migrations`, `DB_*`, `testDb` y `test:pg`. El coordinador confirma antes de implementar el número de `004_identidad_normalizada.sql`: 000 a 003 están ocupados, el README anuncia 004 y A2.5 no añade migraciones. No editar 000 a 003 ni `baseline-manifest.json`. B-M1 sigue el contrato de `backend/migrations/README.md`, incluida la comprobación del manifiesto.
+**Interfaces de A:** A2 ya entrega `migrate.ts`, `migrator/`, `schema_migrations`, `DB_*`, `testDb` y `test:pg`. El coordinador ha confirmado 004 para `004_identidad_normalizada.sql`: 000 a 003 están ocupados y A2.5 no añadió migraciones. No editar 000 a 003 ni `baseline-manifest.json`. B-M1 sigue el contrato de `backend/migrations/README.md`, incluida la comprobación del manifiesto.
 
-A2.5 trabaja en `backend/src/config/env.ts`, `backend/src/services/emailService.ts`, `backend/src/index.ts`, `backend/.env.example`, `docker-compose.yml`, `.env.docker.example` y el nuevo `emailTransport.ts`. Ninguna tarea de B5 los edita. Se consume `buildClientConfig` y el servicio de correo público. Si una corrección exige tocar cualquiera de esos archivos, el coordinador incorpora primero `lavado` mediante merge y se revisa el cambio concreto antes de esa tarea. Cualquier entrada paralela en lavado obliga igualmente al merge y al nuevo gate común.
+A2.5 ya está integrado en esta base, descendiente de 2ebd984, con sus diez archivos: `backend/src/config/env.ts`, `backend/src/services/emailService.ts`, `backend/src/index.ts`, `backend/.env.example`, `docker-compose.yml`, `.env.docker.example`, `backend/src/services/emailTransport.ts`, `backend/src/__tests__/emailPrivacy.test.ts`, `backend/src/__tests__/emailService.templates.test.ts` y `backend/src/__tests__/emailTransport.test.ts`. B5 no edita ninguno. A2.5 no cambió migraciones, frontend ni package.json; se conservan las interfaces de `buildClientConfig` y `sendPasswordResetEmail(email, resetToken, username)`. La rama de B5 parte de esa base y entra en lavado por fast-forward si no hay entradas posteriores. Una entrada posterior exige incorporar lavado mediante merge y ejecutar el gate común sobre el commit resultante.
 
-**Aceptación:** gate de Claude sobre `git archive`, comparación contra la última aceptación, revisión de Claude y OK de Nix antes de entrar en lavado. Sin push. Base: backend `test:ci` 45 suites/443 casos; `test:pg` 3/36; frontend `test:ci` 22/120. Las diferencias de cada tarea son adicionales a la base aceptada, también si A2.5 entra antes. No borrar, saltar ni renombrar casos anteriores para cuadrar cifras. Los títulos históricos que mencionan username se mantienen para el comparador; sus cuerpos pasan a probar el destinatario obligatorio por id. El error EPERM de Supertest en este sandbox no es una regresión. Aquí no hay Docker ni PostgreSQL; los comandos PG y sus resultados son expectativas que Claude verifica con datos exclusivamente sintéticos.
+**Aceptación:** gate de Claude sobre `git archive`, comparación contra la última aceptación, revisión de Claude y OK de Nix antes de entrar en lavado. Sin push. Base: backend `test:ci` 47 suites/459 casos; `test:pg` 3/36; frontend `test:ci` 22/120. Las diferencias de cada tarea son adicionales a la base aceptada, también si lavado recibe otra integración antes de B5. No borrar, saltar ni renombrar casos anteriores para cuadrar cifras. Los títulos históricos que mencionan username se mantienen para el comparador; sus cuerpos pasan a probar el destinatario obligatorio por id. El error EPERM de Supertest en este sandbox no es una regresión. Aquí no hay Docker ni PostgreSQL; los comandos PG y sus resultados son expectativas que Claude verifica con datos exclusivamente sintéticos.
+
+El frontend usa `resetMocks: true` de react-scripts 5.0.1, sin sobrescritura en package.json. Toda implementación de un mock se fija en `beforeEach` o dentro del test: `mockClear()` solo borra llamadas y no repone lo que `resetMocks` elimina. Seguir el patrón de `frontend/src/pages/__tests__/settingsAccountSync.test.tsx` y `frontend/src/hooks/__tests__/useUserGroups.uploads.test.ts`; no depender únicamente de `jest.fn(impl)` al cargar el módulo.
 
 Los typechecks siguen la aceptación común: backend `npm run typecheck` con código 0, frontend provisional mientras exista su configuración incompatible con código 2 por deuda preexistente y cero diagnósticos nuevos en la lista normalizada, no solo en el total. Un paso ya verde debe continuar verde. No se usa un typecheck fallido como prueba de corrección.
 
@@ -3419,12 +3421,12 @@ frontend/node_modules/.bin/prettier --write backend/src/scripts/preflightB.ts ba
 (cd backend && npm run typecheck)
 ~~~
 
-Esperado: formato código 0; dos suites unitarias, 10 casos verdes, ocho nuevos; PG una suite, cuatro casos verdes. Typecheck sin diagnósticos nuevos según la aceptación del bloque. No se ejecuta la entrada CLI con la configuración del checkout. Variación: backend +1 suite/+8 casos, PG +1/+4, frontend +0/+0. Acumulado desde 2ebd984: 46/451, 4/40 y 22/120.
+Esperado: formato código 0; dos suites unitarias, 10 casos verdes, ocho nuevos; PG una suite, cuatro casos verdes. Typecheck sin diagnósticos nuevos según la aceptación del bloque. No se ejecuta la entrada CLI con la configuración del checkout. Variación: backend +1 suite/+8 casos, PG +1/+4, frontend +0/+0. Acumulado desde 9fdb733: 48/467, 4/40 y 22/120.
 
 - [ ] **Step 5: Commit.**
 
 ~~~bash
-git add backend/src/scripts/preflightB.ts backend/src/scripts/preflightMetrics.ts backend/src/__tests__/preflightB.test.ts backend/src/__tests__/pg/preflightB.test.ts backend/src/__tests__/logSinks.test.ts
+git add backend/src/scripts/preflightB.ts backend/src/scripts/preflightMetrics.ts backend/src/__tests__/preflightB.test.ts backend/src/__tests__/pg/preflightB.test.ts
 git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(privacidad): añade preflight agregado de solo lectura"
 ~~~
 
@@ -3625,7 +3627,7 @@ frontend/node_modules/.bin/prettier --write backend/src/__tests__/pg/identityMig
 git diff -- backend/migrations/000_baseline.sql backend/migrations/001_add_token_tables.sql backend/migrations/002_note_groups_fk_index.sql backend/migrations/003_db_constraints.sql backend/migrations/baseline-manifest.json
 ~~~
 
-Esperado: formato y typecheck código 0; PG 5 suites/54 casos verdes; manifiesto código 0, «baseline-manifest.json coincide con 000 a 003 aplicadas en limpio»; diff vacío. Prettier no tiene parser SQL instalado: no se le pasa SQL ni se instala uno. Variación: backend +0/+0, PG +1/+14, frontend +0/+0. Acumulado: 46/451, 5/54, 22/120.
+Esperado: formato y typecheck código 0; PG 5 suites/54 casos verdes; manifiesto código 0, «baseline-manifest.json coincide con 000 a 003 aplicadas en limpio»; diff vacío. Prettier no tiene parser SQL instalado: no se le pasa SQL ni se instala uno. Variación: backend +0/+0, PG +1/+14, frontend +0/+0. Acumulado: 48/467, 5/54, 22/120.
 
 - [ ] **Step 5: Commit.**
 
@@ -3874,7 +3876,7 @@ frontend/node_modules/.bin/prettier --write backend/src/validation/schemas/user.
 (cd backend && npm run typecheck)
 ~~~
 
-Esperado: código 0, siete casos unitarios nuevos, cuatro HTTP/PG nuevos y ninguna regresión de los casos existentes. Variación: backend +1/+7, PG +1/+4, frontend +0/+0. Acumulado: 47/458, 6/58, 22/120.
+Esperado: código 0, siete casos unitarios nuevos, cuatro HTTP/PG nuevos y ninguna regresión de los casos existentes. Variación: backend +1/+7, PG +1/+4, frontend +0/+0. Acumulado: 49/474, 6/58, 22/120.
 
 - [ ] **Step 5: Commit.**
 
@@ -4057,7 +4059,7 @@ frontend/node_modules/.bin/prettier --write backend/src/validation/schemas/opera
 (cd backend && npm run typecheck)
 ~~~
 
-Esperado: código 0, once casos unitarios nuevos y siete PG en la suite dirigida, tres nuevos. Variación: backend +1/+11, PG +0/+3, frontend +0/+0. Acumulado: 48/469, 6/61, 22/120.
+Esperado: código 0, once casos unitarios nuevos y siete PG en la suite dirigida, tres nuevos. Variación: backend +1/+11, PG +0/+3, frontend +0/+0. Acumulado: 50/485, 6/61, 22/120.
 
 - [ ] **Step 5: Commit.**
 
@@ -4077,7 +4079,7 @@ Esperado: un commit con esos seis archivos.
 - Consumes: selección resuelta a id, validación estricta, permisos actuales y transacción de miembros con rollback esperado antes de liberar.
 - Produces: `recipientUserId` en compartir, editar permisos, añadir miembro y el alias antiguo `/:id/invite`. Ningún nombre o email permite seleccionar destinatario al escribir.
 
-El endpoint histórico invite sigue siendo un alta inmediata de miembro hasta B14, igual que members. No se inventan ahora invitaciones pendientes ni se presenta ese alta como aceptación: B14 añadirá sus cinco estados y retirará el alias/nombre interno histórico. Se adelanta a B5 el rechazo de su payload email para satisfacer el cierre de rutas antiguas de la spec 3.1. El método y el esquema conservan provisionalmente su nombre interno `inviteUserByEmail`/`inviteByEmailSchema`, pero su único destinatario válido es un id; no queda búsqueda por email en ese camino.
+El endpoint histórico invite sigue siendo un alta inmediata de miembro hasta B14, igual que members; `/:id/invite` pasa de HTTP 200 a 201 al delegar en `addGroupMember`, y no tiene llamador en el frontend. No se inventan ahora invitaciones pendientes ni se presenta ese alta como aceptación: B14 añadirá sus cinco estados y retirará el alias/nombre interno histórico. Se adelanta a B5 el rechazo de su payload email para satisfacer el cierre de rutas antiguas de la spec 3.1. El método y el esquema conservan provisionalmente su nombre interno `inviteUserByEmail`/`inviteByEmailSchema`, pero su único destinatario válido es un id; no queda búsqueda por email en ese camino.
 
 - [ ] **Step 1: Pruebas rojas.** Crear `recipientMutations.test.ts`:
 
@@ -4253,12 +4255,13 @@ for(const f of ['operations.schema.test.ts','writeContracts.routes.test.ts']){
 edit('backend/src/__tests__/validation.test.ts',s=>{
   for(const name of ['newmember','newadmin','someuser'])
     s=s.replaceAll("username: '"+name+"'","recipientUserId: '550e8400-e29b-41d4-a716-446655440001'");
-  return s;
+  return s.replace("it('should reject invalid username characters', () => {",
+    "it('should reject invalid username characters', () => {\n      // Título histórico: ahora se rechaza porque falta recipientUserId, no por los caracteres de username.");
 });
 NODE
 ~~~
 
-Esperado: código 0. El caso histórico «should reject invalid username characters» conserva un payload antiguo inválido y sigue rechazándolo; los casos de rol usan ahora un UUID válido para que el rechazo siga probando el rol. Las regresiones de booleanos conservan `canEdit: 'false'` con destinatario válido. Los casos «falta username» no contienen destinatario y siguen comprobando rollback antes de release; no se cambia su nombre.
+Esperado: código 0. El caso histórico «should reject invalid username characters» conserva el título y el payload antiguo; el comentario aclara que ahora se rechaza por faltar recipientUserId, no por los caracteres de username; los casos de rol usan ahora un UUID válido para que el rechazo siga probando el rol. Las regresiones de booleanos conservan `canEdit: 'false'` con destinatario válido. Los casos «falta username» no contienen destinatario y siguen comprobando rollback antes de release; no se cambia su nombre.
 
 - [ ] **Step 4: Verde, formato y tipos.**
 
@@ -4270,13 +4273,13 @@ frontend/node_modules/.bin/prettier --write backend/src/validation/schemas/opera
 rg -n 'WHERE (username|email) =|ILIKE' backend/src/controllers/note/NoteSharingController.ts backend/src/controllers/usergroup/GroupMemberController.ts backend/src/controllers/auth.controller.ts backend/src/controllers/passwordController.ts
 ~~~
 
-Esperado: pruebas y typecheck código 0; nueve PG en la suite dirigida, dos nuevos. La búsqueda final no encuentra accesos antiguos, código 1. Variación: backend +1/+16, PG +0/+2, frontend +0/+0. Acumulado: 49/485, 6/63, 22/120.
+Esperado: pruebas y typecheck código 0; nueve PG en la suite dirigida, dos nuevos. La búsqueda final no encuentra accesos antiguos, código 1. Variación: backend +1/+16, PG +0/+2, frontend +0/+0. Acumulado: 51/501, 6/63, 22/120.
 
 - [ ] **Step 5: Commit.**
 
 ~~~bash
 git add backend/src/validation/schemas/operations.schema.ts backend/src/validation/schemas/group.schema.ts backend/src/controllers/note/NoteSharingController.ts backend/src/controllers/usergroup/GroupMemberController.ts backend/src/__tests__/noteSharing.controller.test.ts backend/src/__tests__/groupMember.controller.test.ts backend/src/__tests__/operations.schema.test.ts backend/src/__tests__/writeContracts.routes.test.ts backend/src/__tests__/validation.test.ts backend/src/__tests__/recipientMutations.test.ts backend/src/__tests__/pg/identityApi.test.ts
-git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(privacidad): exige destinatarios por id en las mutaciones"
+git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(privacidad): exige destinatarios por id y devuelve 201 en invite"
 ~~~
 
 Esperado: un commit con esos once archivos.
@@ -4306,7 +4309,11 @@ jest.mock('../../services/api',()=>({
     searchGroupUsers:(g:string,q:string,s?:AbortSignal)=>mockGroup(g,q,s),
   },
 }));
-beforeEach(()=>{jest.useFakeTimers();mockSearch.mockReset().mockResolvedValue({users:[ana]});mockGroup.mockClear();});
+beforeEach(()=>{
+  jest.useFakeTimers();
+  mockSearch.mockReset().mockResolvedValue({users:[ana]});
+  mockGroup.mockReset().mockImplementation(async(_g:string,q:string,signal?:AbortSignal)=>mockSearch(q,signal));
+});
 afterEach(()=>{jest.useRealTimers();});
 const tick=async(ms=350)=>{await act(async()=>{jest.advanceTimersByTime(ms);});};
 it('espera entrada válida y 350 ms antes de buscar',async()=>{
@@ -4425,7 +4432,7 @@ it('la cancelación se propaga al consumidor sin ocultarla como lista vacía',as
 (cd frontend && CI=true npm test -- --watchAll=false --runInBand src/hooks/__tests__/useRecipientSelection.test.ts src/services/__tests__/recipientTransport.test.ts)
 ~~~
 
-Esperado: código 1 por hook ausente y transporte con username, ruta groups incorrecta y errores convertidos en lista vacía. Ningún fallo de hoisting de Jest es un rojo válido.
+Esperado: código 1, dos suites fallidas y tres casos fallidos; el hook no llega a registrar sus casos porque falta el módulo. Los fallos del transporte son el body con username, la ruta groups incorrecta y la cancelación resuelta como lista vacía. Ningún fallo de hoisting ni una implementación borrada por resetMocks es un rojo válido.
 
 - [ ] **Step 3: Implementación mínima.** En `api.ts`, añadir esta interfaz exportada:
 
@@ -4521,7 +4528,7 @@ exit "$B_TYPES_RC"
 (cd backend && npm test -- --runInBand src/__tests__/logSinks.test.ts)
 ~~~
 
-Esperado: formato y tests código 0, once casos frontend nuevos. Typecheck provisional código 2 por deuda anterior, cero diagnósticos nuevos normalizados; si A ya arregló la configuración, ejecutar en su lugar `(cd frontend && npm run typecheck)` con código 0. No hay nuevas llamadas de log. Variación: backend +0/+0, PG +0/+0, frontend +2/+11. Acumulado: 49/485, 6/63, 24/131.
+Esperado: formato y tests código 0; tres suites y 15 casos verdes: hook 8/8, transporte 3/3 y api.test 4/4. Hay once casos frontend nuevos. Typecheck provisional código 2 por deuda anterior, cero diagnósticos nuevos normalizados; si A ya arregló la configuración, ejecutar en su lugar `(cd frontend && npm run typecheck)` con código 0. No hay nuevas llamadas de log. Variación: backend +0/+0, PG +0/+0, frontend +2/+11. Acumulado: 51/501, 6/63, 24/131.
 
 - [ ] **Step 5: Commit.**
 
@@ -4560,7 +4567,12 @@ jest.mock('../../services/api',()=>({
     shareNote:(n:string,u:string,o:unknown)=>mockShare(n,u,o),
   },
 }));
-beforeEach(()=>{jest.useFakeTimers();mockSearch.mockReset().mockResolvedValue({users:[user]});mockGroup.mockClear();mockShare.mockClear();});
+beforeEach(()=>{
+  jest.useFakeTimers();
+  mockSearch.mockReset().mockResolvedValue({users:[user]});
+  mockGroup.mockReset().mockImplementation(async(_g:string,q:string,s?:AbortSignal)=>mockSearch(q,s));
+  mockShare.mockReset().mockResolvedValue({success:true});
+});
 afterEach(()=>{cleanup();jest.useRealTimers();});
 async function typeAndWait() {
   fireEvent.change(screen.getByLabelText('Nombre de usuario'),{target:{value:'Ana'}});
@@ -4622,7 +4634,7 @@ Crear `Groups.recipient.test.tsx`:
 ~~~tsx
 import React from 'react';
 import {render,screen,fireEvent,waitFor} from '@testing-library/react';
-import {expect,it,jest} from '@jest/globals';
+import {beforeEach,expect,it,jest} from '@jest/globals';
 import Groups from '../Groups';
 const mockAdd=jest.fn(async(_data:unknown)=>true);
 const mockClose=jest.fn();
@@ -4647,6 +4659,7 @@ jest.mock('../../components/UserGroups/UserGroupSidebar',()=>()=>null);
 jest.mock('../../components/UserGroups/CreateGroupNoteForm',()=>()=>null);
 jest.mock('../../components/UserGroups/GroupOfMembersList',()=>()=>null);
 jest.mock('../../components/UserGroups/GroupTabs',()=>()=>null);
+beforeEach(()=>{mockAdd.mockReset().mockResolvedValue(true);mockClose.mockClear();});
 it('Groups pasa ámbito y recipientUserId y espera éxito antes de cerrar',async()=>{
   render(<Groups/>);
   fireEvent.click(screen.getByRole('button',{name:'Confirmar g'}));
@@ -4683,7 +4696,7 @@ it('el hook de grupos envía id y rol hasta Axios',async()=>{
 (cd frontend && CI=true npm test -- --watchAll=false --runInBand src/components/__tests__/recipientUi.test.tsx src/pages/__tests__/Groups.recipient.test.tsx src/services/__tests__/recipientTransport.test.ts)
 ~~~
 
-Esperado: código 1 por falta de confirmación, destinatario enviado como nombre y GroupId ausente. Siete casos nuevos en esta tarea. No aceptar un error de configuración/hoisting como prueba del comportamiento.
+Esperado: código 1, tres suites fallidas, seis casos fallidos y cuatro pasados; pasan Escape y los tres casos anteriores del transporte. Los fallos corresponden a etiqueta o selección ausente, búsqueda sin ámbito de grupo, body de members con nombre y GroupId no entregado por Groups. Siete casos nuevos en esta tarea. No aceptar un error de configuración, hoisting o implementación borrada por resetMocks como prueba del comportamiento.
 
 - [ ] **Step 3: Implementación mínima.** Sustituir `ShareNote.tsx`:
 
@@ -4787,13 +4800,23 @@ const AddMemberModal:React.FC<AddMemberModalProps>=({onClose,onAddMember,groupId
         <button className="close-modal-btn" aria-label="Cerrar" onClick={onClose}>&times;</button>
       </div>
       <form onSubmit={submit}>
-        <label htmlFor="member-username">Nombre de usuario</label>
-        <input ref={firstInputRef} id="member-username" value={recipient.text}
-          onChange={e=>{recipient.change(e.target.value);setError('');}}
-          autoComplete="off" disabled={isSubmitting}/>
-        {recipient.candidate && <button type="button" onClick={recipient.select}>
-          Seleccionar {recipient.candidate.username}
-        </button>}
+        <div className="form-group">
+          <label htmlFor="member-username">Nombre de usuario</label>
+          <div className="autocomplete-container">
+            <input ref={firstInputRef} id="member-username" value={recipient.text}
+              onChange={e=>{recipient.change(e.target.value);setError('');}}
+              autoComplete="off" disabled={isSubmitting}/>
+            {recipient.candidate && <div className="user-suggestions">
+              <button type="button" className="suggestion-item" onClick={recipient.select}>
+                <div className="suggestion-content">
+                  <div className="suggestion-info">
+                    <div className="suggestion-username">Seleccionar {recipient.candidate.username}</div>
+                  </div>
+                </div>
+              </button>
+            </div>}
+          </div>
+        </div>
         {recipient.selected && <p role="status">Destinatario: {recipient.selected.username}</p>}
         {(error || recipient.error) && <p role="alert">{error || recipient.error}</p>}
         <div className="modal-actions">
@@ -4853,7 +4876,7 @@ exit "$B_TYPES_RC"
 (cd backend && npm run typecheck)
 ~~~
 
-Esperado: formato y pruebas código 0; siete casos nuevos, sin perder exportación segura ni regresiones de grupos. Typecheck backend código 0; frontend provisional código 2 sin diagnósticos nuevos normalizados, o `(cd frontend && npm run typecheck)` código 0 cuando A haya arreglado su configuración. Variación: backend +0/+0, PG +0/+0, frontend +2/+7. Acumulado final de B5 sobre 2ebd984: backend 49 suites/485 casos, PG 6/63 y frontend 26/138.
+Esperado: formato y pruebas código 0; cinco suites y 12 casos verdes: recipientUi 5/5, Groups.recipient 1/1, recipientTransport 4/4, Groups.export 1/1 y useUserGroups.uploads 1/1. Siete casos nuevos, sin perder exportación segura ni regresiones de grupos. Typecheck backend código 0; frontend provisional código 2 sin diagnósticos nuevos normalizados, o `(cd frontend && npm run typecheck)` código 0 cuando A haya arreglado su configuración. Variación: backend +0/+0, PG +0/+0, frontend +2/+7. Acumulado final de B5 sobre 9fdb733: backend 51 suites/501 casos, PG 6/63 y frontend 26/138.
 
 - [ ] **Step 5: Commit y entrada condicionada en lavado.**
 
@@ -4862,7 +4885,7 @@ git add frontend/src/components/Notes/ShareNote.tsx frontend/src/components/User
 git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(privacidad): confirma destinatarios antes de compartir o añadir"
 ~~~
 
-Esperado: un commit con esos ocho archivos. Comunicar los resultados registrados de cada tarea con su commit. No repetir pruebas de un commit sin cambios; el revisor solo ejecuta las necesarias para una observación concreta. Claude ejecuta una vez el gate completo sobre el candidato final y de nuevo sobre el commit de merge final, conforme a la aceptación común y la pauta de Nix. Si el gate común ya ejecuta estos comandos, no duplicarlos manualmente:
+Esperado: un commit con esos ocho archivos. Comunicar los resultados registrados de cada tarea con su commit. No repetir pruebas de un commit sin cambios; el revisor solo ejecuta las necesarias para una observación concreta. Claude ejecuta una vez el gate completo sobre el candidato final; con lavado en la base indicada, la entrada por fast-forward no crea otro commit ni repite ese gate. Si lavado avanza entretanto, se incorpora mediante merge y se ejecuta el gate completo sobre el commit de merge final, conforme a la aceptación común y la pauta de Nix. Si el gate común ya ejecuta estos comandos, no duplicarlos manualmente:
 
 ~~~bash
 (cd backend && npm run test:ci -- --runInBand)
@@ -4874,7 +4897,9 @@ Esperado: un commit con esos ocho archivos. Comunicar los resultados registrados
 git diff --check
 ~~~
 
-Esperado en esa base: código 0 en todos, 49/485 backend, 6/63 PG y 26/138 frontend; manifiesto de 000 a 003 sin cambios. Claude compara además el typecheck frontend provisional y los demás pasos del gate contra la última aceptación. Se conservan todos los casos del hotfix y B1 a B4, incluidos logSinks, reset en fragmento, proyección de notas, grupos, validación, impresión, guardado de cuenta y carreras de logout. Un merge de A2.5 puede aumentar la base: sumar los incrementos de B5, no exigir estos totales históricos ni permitir pérdidas.
+Esperado en esa base: código 0 en todos, 51/501 backend, 6/63 PG y 26/138 frontend; manifiesto de 000 a 003 sin cambios. Claude compara además el typecheck frontend provisional y los demás pasos del gate contra la última aceptación. Se conservan todos los casos del hotfix y B1 a B4, incluidos logSinks, reset en fragmento, proyección de notas, grupos, validación, impresión, guardado de cuenta y carreras de logout. Una integración posterior puede aumentar la base: sumar los incrementos de B5, no exigir estos totales históricos ni permitir pérdidas.
+
+Ninguna imagen que contenga 004 se lleva al servidor antes de ejecutar el preflight productivo aprobado por separado por Nix y resolver con él las colisiones o nombres inválidos detectados, porque 004 aborta con 23514 y haría fallar el servicio Compose `migrate`, del que depende el backend.
 
 La aprobación de integración no autoriza push, despliegue, consultas productivas ni correcciones de datos. Quedan pendientes A4 y el inventario físico de B10, explícitos arriba; las colisiones o datos históricos incompatibles solo los resuelve Nix, sin automatismos del plan.
 
@@ -4978,4 +5003,4 @@ La aprobación de integración no autoriza push, despliegue, consultas productiv
 
 **Pruebas que lo bloquean:** 26 cuentas tras una IP, diez fallos de login por cuenta y cien por IP/15 min sin contar éxitos; registro 30/h/IP; API 300/min/usuario, medios 120, búsqueda 30, subidas 20/10 min y una decodificación por usuario; techo IP 6000/min. Reset 3/h/cuenta y 100/h/IP, validación y confirmación 30/15 min/IP en cubos separados. 429 con Retry-After, origen exacto y X-Requested-With, forwarded headers falsos y salud fuera del limitador. Cabeceras del documento real, sin scripts inline/eval, sin Google Fonts/cdnjs; impresión funciona con CSP y sandbox, sin solicitudes externas ni acceso al padre por payloads. Escaneo y artefactos sin secretos. Migración vacía/antigua, checksums, relleno interrumpido y restauración real de PostgreSQL y archivos de la misma copia. Ensayo de pausa, drenaje, invalidación de sesiones/resets, verificación sintética autorizada y limpieza completa antes de reabrir. Recuperación en aislamiento, nunca reabrir estáticos públicos ni tokens antiguos; documentar pérdida de cambios posteriores a la copia, retención confirmada e IONOS pendiente.
 
-Los diez apartados anteriores, incrementos 6 a 15, son contratos de espera y aceptación, no órdenes de implementación incompletas. Cada uno tendrá su plan detallado con código, pruebas y comandos sobre las interfaces efectivamente entregadas por A. El incremento 5 ya consume el runner y `testDb` de A2 y propone 004 para B-M1, sujeto a confirmación del coordinador; no se asignan aquí números SQL a los incrementos restantes ni archivos o comandos de `e2e/` que todavía no existen.
+Los diez apartados anteriores, incrementos 6 a 15, son contratos de espera y aceptación, no órdenes de implementación incompletas. Cada uno tendrá su plan detallado con código, pruebas y comandos sobre las interfaces efectivamente entregadas por A. El incremento 5 ya consume el runner y `testDb` de A2 y usa 004 para B-M1, confirmado por el coordinador; no se asignan aquí números SQL a los incrementos restantes ni archivos o comandos de `e2e/` que todavía no existen.
