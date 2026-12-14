@@ -2280,9 +2280,30 @@ it.each([
   [s.personalIdParams, { id }],
   [s.imageParams, { noteId: id, imageIndex: '-1' }],
   [s.notesQuery, { page: ['1', '2'] }],
+  [s.notesQuery, { page: 'abc' }],
+  [s.notesQuery, { limit: 'abc' }],
+  [s.notesQuery, { page: '1.5' }],
+  [s.notesQuery, { limit: '1.5' }],
+  [s.notesQuery, { page: '' }],
+  [s.notesQuery, { limit: '' }],
+  [s.notesQuery, { page: '5abc' }],
+  [s.notesQuery, { limit: '5abc' }],
+  [s.notesQuery, { page: ' 5' }],
+  [s.notesQuery, { limit: ' 5' }],
+  [s.notesQuery, { limit: ['1', '2'] }],
+  [s.notesQuery, { unknown: '1' }],
+  [s.notesQuery, { paginate: 'yes' }],
+  [s.notesQuery, { paginate: ['true', 'false'] }],
   [s.searchUsersQuery, { query: ['ana', 'bea'] }],
 ] as const)('rechaza entrada fuera de contrato %#', (schema, input) => {
   expect(schema.safeParse(input).success).toBe(false);
+});
+it.each([
+  [{ page: '0', limit: '0' }, { page: 1, limit: 50, paginate: true }],
+  [{ page: '1000001', limit: '500' }, { page: 1000000, limit: 100, paginate: true }],
+  [{ page: '-2', limit: '-5' }, { page: 1, limit: 1, paginate: true }],
+])('conserva el recorte de paginación PB-20 %#', (input, expected) => {
+  expect(s.notesQuery.parse(input)).toEqual(expected);
 });
 it('aplica defaults, trim y falsos explícitos', () => {
   expect(s.shareBody.parse({ noteId: id, username: 'ana' })).toMatchObject({ canEdit: false, includeImages: true });
@@ -2365,8 +2386,8 @@ export const settingsBody = z.object({ theme: z.enum(['light', 'dark']).optional
 export const deleteAccountBody = z.object({ password: z.string().min(1) }).strict();
 export const sortBody = z.object({ sortType: z.enum(['date', 'title', 'pinned']), sortDirection: z.enum(['asc', 'desc']) }).strict();
 export const contactBody = z.object({ name: z.string().trim().min(1).max(100), email: z.string().email().max(200), message: z.string().min(1).max(2000) }).strict();
-const queryInteger = (fallback: string, maximum: number) => z.string().regex(/^[1-9]\d*$/).default(fallback).transform(Number).pipe(z.number().int().positive().max(maximum));
-export const notesQuery = z.object({ page: queryInteger('1', 1000000), limit: queryInteger('50', 100), paginate: z.enum(['true', 'false']).default('true').transform(value => value === 'true') }).strict();
+const queryInteger = (fallback: number, maximum: number) => z.string().regex(/^-?\d+$/).default(String(fallback)).transform(value => Math.min(maximum, Math.max(1, Number.parseInt(value, 10) || fallback)));
+export const notesQuery = z.object({ page: queryInteger(1, 1000000), limit: queryInteger(50, 100), paginate: z.enum(['true', 'false']).default('true').transform(value => value === 'true') }).strict();
 export const searchUsersQuery = z.object({ query: z.string().trim().min(2).max(50) }).strict();
 export const searchGroupUsersQuery = z.object({ q: z.string().trim().min(2).max(50) }).strict();
 const dateString = z.string().refine(value => Number.isFinite(Date.parse(value)), 'Fecha inválida');
@@ -2435,7 +2456,7 @@ frontend/node_modules/.bin/prettier --write backend/src/validation/schemas/opera
 (cd backend && npm test -- --runInBand src/__tests__/operations.schema.test.ts src/__tests__/validation.test.ts src/__tests__/literalNotes.test.ts)
 ```
 
-Esperado: código 0, trece casos nuevos; se conserva aceptación de login antiguo y rechazo de nuevas contraseñas débiles.
+Esperado: código 0, treinta casos nuevos; se conserva aceptación de login antiguo y rechazo de nuevas contraseñas débiles.
 
 - [ ] **Step 5: Commit.**
 
@@ -2448,14 +2469,14 @@ Esperado: un commit con seis archivos.
 
 ### Task 4.3: Conectar contratos a rutas y consumidores
 
-**Files:** modificar también `backend/src/middleware/validate.ts` y `backend/src/middleware/upload.ts`; modificar `backend/src/routes/noteRoutes.ts`, `noteGroupRoutes.ts`, `userGroupsRoutes.ts`, `accountRoutes.ts`, `reminderRoutes.ts`, `contact.ts`; modificar `backend/src/controllers/note/NoteCrudController.ts`, `note/NoteSharingController.ts`, `note/NoteGroupController.ts`, `usergroup/GroupNoteController.ts`, `usergroup/GroupMemberController.ts`, `usergroup/UserGroupCrudController.ts`, `accountController.ts`, `reminderController.ts`, `auth.controller.ts`, `passwordController.ts`; modificar `backend/src/__tests__/reminder.routes.test.ts`, `backend/src/__tests__/notes.controller.test.ts`, `frontend/src/services/accountService.ts`, `frontend/src/services/api.ts`; crear `backend/src/__tests__/writeContracts.routes.test.ts`. Los nombres de rutas y controladores abreviados en esta lista son relativos a sus respectivos directorios.
+**Files:** modificar también `backend/src/middleware/validate.ts` y `backend/src/middleware/upload.ts`; modificar `backend/src/routes/noteRoutes.ts`, `noteGroupRoutes.ts`, `userGroupsRoutes.ts`, `accountRoutes.ts`, `reminderRoutes.ts`, `contact.ts`; modificar `backend/src/controllers/note/NoteCrudController.ts`, `note/NoteSharingController.ts`, `note/NoteGroupController.ts`, `usergroup/GroupNoteController.ts`, `usergroup/GroupMemberController.ts`, `usergroup/UserGroupCrudController.ts`, `accountController.ts`, `reminderController.ts`, `auth.controller.ts`, `passwordController.ts`; modificar `backend/src/__tests__/reminder.routes.test.ts`, `frontend/src/services/accountService.ts`, `frontend/src/services/api.ts`; crear `backend/src/__tests__/writeContracts.routes.test.ts`. Los nombres de rutas y controladores abreviados en esta lista son relativos a sus respectivos directorios.
 
 **Interfaces:**
 
 - Consumes: esquemas de 4.2, validadores de 4.1 y autenticación actual.
 - Produces: rechazo antes del controlador de ids, campos protegidos, tipos y query repetida; controladores con tipos de body inferidos y consumidores de query parseada. Los defaults falsos sobreviven hasta SQL.
 
-Cambios visibles del contrato: ids mal formados, cuerpos con claves desconocidas, booleanos string, búsquedas vacías y query repetida responden 400 antes del SQL; algunos antes acababan en 500 o se ignoraban. `page=0`, `limit=0` y `limit>100` se rechazan con 400 en lugar de ajustarse al intervalo, y `page>1000000` se rechaza. Los límites de nombre/contacto también producen 400 en lugar de recortar en correo. Una URL absoluta histórica de otro origen no puede reenviarse en `images` al crear o editar: devuelve 400; las notas ya guardadas no se migran ni se borran, y editar solo título/contenido sin enviar `images` sigue disponible. El frontend debe mostrar el error de validación que ya maneja. Las URLs del origen configurado se conservan byte por byte hasta el incremento 11.
+Cambios visibles del contrato: ids mal formados, cuerpos con claves desconocidas, booleanos string, búsquedas vacías y query repetida responden 400 antes del SQL; algunos antes acababan en 500 o se ignoraban. `page` y `limit` conservan el recorte de PB-20: solo aceptan strings que cumplan `/^-?\d+$/`, ausentes usan el default, y aplican `min(max, max(1, parseInt(v, 10) || fallback))`, con fallback 1 y máximo 1000000 para page y fallback 50 y máximo 100 para limit. Así, `page=0` o `page=-2` dan 1, `limit=0` da 50, `limit=-5` da 1, `limit=101` o `limit=500` dan 100 y `page=1000001` da 1000000. Los valores mal formados (vacíos, decimales, letras, `5abc` o espacios iniciales), claves repetidas o desconocidas y paginate distinto de `true` o `false` devuelven 400 antes de SQL. Los límites de nombre/contacto también producen 400 en lugar de recortar en correo. Una URL absoluta histórica de otro origen no puede reenviarse en `images` al crear o editar: devuelve 400; las notas ya guardadas no se migran ni se borran, y editar solo título/contenido sin enviar `images` sigue disponible. El frontend debe mostrar el error de validación que ya maneja. Las URLs del origen configurado se conservan byte por byte hasta el incremento 11.
 
 - [ ] **Step 1: Crear `writeContracts.routes.test.ts`.** Se montan routers reales; se simulan autenticación y pool, sin anunciar esto como integración PostgreSQL.
 
@@ -2546,7 +2567,28 @@ it('la imagen guardada por el contrato sigue llegando a unlink al borrar la nota
     expect(unlink).toHaveBeenCalledWith(path.join(__dirname, '..', 'uploads', 'group-note-images', 'persistida.png'));
   } finally { unlink.mockRestore(); }
 });
-it.each(['page=0', 'limit=0', 'limit=101', 'page=1000001'])('la paginación fuera de contrato devuelve 400: %s', async query => {
+it.each([
+  ['page=0', 50, 0],
+  ['limit=0', 50, 0],
+  ['limit=101', 100, 0],
+  ['page=1000001', 50, 49999950],
+  ['page=0&limit=0', 50, 0],
+  ['page=1000001&limit=500', 100, 99999900],
+  ['page=-2&limit=-5', 1, 0],
+] as const)('recorta la paginación PB-20: %s', async (query, limit, offset) => {
+  (pool.query as jest.Mock).mockReset()
+    .mockResolvedValueOnce({ rows: [] })
+    .mockResolvedValueOnce({ rows: [{ count: '0' }] })
+    .mockResolvedValueOnce({ rows: [] });
+  expect((await request(app).get('/notes?' + query)).status).toBe(200);
+  expect(pool.query).toHaveBeenCalledTimes(3);
+  expect(pool.query).toHaveBeenNthCalledWith(3, expect.stringContaining('LIMIT $2 OFFSET $3'), [id, limit, offset]);
+});
+it.each([
+  'page=abc', 'limit=abc', 'page=1.5', 'limit=1.5', 'page=', 'limit=',
+  'page=5abc', 'limit=5abc', 'page=%205', 'limit=%205',
+  'limit=1&limit=2', 'unknown=1', 'paginate=yes', 'paginate=true&paginate=false',
+])('rechaza query mal formada antes de SQL: %s', async query => {
   expect((await request(app).get('/notes?' + query)).status).toBe(400);
   expect(pool.query).not.toHaveBeenCalled();
 });
@@ -2557,29 +2599,13 @@ it('rechaza la URL histórica de otro origen antes de escribir', async () => {
 });
 ```
 
-En `notes.controller.test.ts`, dentro de `Notes Controller > getNotes`, sustituir el caso completo `should enforce maximum limit of 100` (línea 273 de `ac7c95f`) por este bloque. Se conserva el nombre: imponer el máximo ahora significa rechazar el valor antes de SQL. Se elige mantener el 400 de `notesQuery` para que ruta y controlador compartan el contrato cerrado de 4.2, sin un ajuste silencioso adicional. Eliminar las tres llamadas `mockResolvedValueOnce` del caso anterior, no solo cambiar la aserción final: `clearAllMocks` conserva esa cola y contaminaría los casos siguientes.
-
-```ts
-it('should enforce maximum limit of 100', async () => {
-  mockReq.query = { limit: '500' };
-
-  await controller.getNotes(mockReq as Request, mockRes as Response, mockNext);
-
-  expect(mockPool.query).not.toHaveBeenCalled();
-  expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
-  expect(mockRes.json).not.toHaveBeenCalled();
-});
-```
-
-El caso no configura respuestas SQL, ni únicas ni persistentes. Se conserva el payload `limit=500` y el número de casos; no hay renombre ni se necesita `--allow-missing-tests` en el incremento 4. La única excepción de nombres sigue siendo la de 3.4.
-
 - [ ] **Step 2: Rojo.**
 
 ```bash
-(cd backend && npm test -- --runInBand src/__tests__/writeContracts.routes.test.ts src/__tests__/notes.controller.test.ts)
+(cd backend && npm test -- --runInBand src/__tests__/writeContracts.routes.test.ts)
 ```
 
-Esperado: código 1 por aserciones de contrato; rutas sin esquema llegan al pool y `false` se convierte en `true` al crear ajustes. En `notes.controller`, solo falla el caso del máximo: el controlador antiguo ajusta `500` a `100` e intenta consultar SQL, violando la primera aserción. No quedan respuestas pendientes para los otros 19 casos. La prueba de imagen detecta además el path incorrecto que actualmente recibe unlink para una URL absoluta. El cliente simulado responde a BEGIN, consultas y ROLLBACK, así que la ejecución roja termina sin `--forceExit` ni promesas colgadas.
+Esperado: código 1 por aserciones de contrato; rutas sin esquema llegan al pool y `false` se convierte en `true` al crear ajustes. La prueba de imagen detecta además el path incorrecto que actualmente recibe unlink para una URL absoluta. El cliente simulado responde a BEGIN, consultas y ROLLBACK, así que la ejecución roja termina sin `--forceExit` ni promesas colgadas.
 
 - [ ] **Step 3: Insertar validación mediante el siguiente comando.** Mantiene el orden de rutas, rate limiters existentes y autenticación. Los nuevos validadores de parámetros se ejecutan antes de Multer; el body vacío de multipart se valida después de él. Ningún código recibe `req.query` reasignado.
 
@@ -2833,13 +2859,13 @@ En `reminder.routes.test.ts`, cambiar el id sintético `r-1` por `550e8400-e29b-
 - [ ] **Step 4: Verde, superficie completa.**
 
 ```bash
-frontend/node_modules/.bin/prettier --write backend/src/routes backend/src/controllers backend/src/middleware/validate.ts backend/src/middleware/upload.ts backend/src/__tests__/writeContracts.routes.test.ts backend/src/__tests__/reminder.routes.test.ts backend/src/__tests__/notes.controller.test.ts frontend/src/services/accountService.ts frontend/src/services/api.ts
+frontend/node_modules/.bin/prettier --write backend/src/routes backend/src/controllers backend/src/middleware/validate.ts backend/src/middleware/upload.ts backend/src/__tests__/writeContracts.routes.test.ts backend/src/__tests__/reminder.routes.test.ts frontend/src/services/accountService.ts frontend/src/services/api.ts
 (cd backend && npm test -- --runInBand src/__tests__/writeContracts.routes.test.ts src/__tests__/groupAccess.test.ts src/__tests__/ownerExit.test.ts src/__tests__/groupNote.controller.test.ts src/__tests__/middleware.upload.test.ts src/__tests__/reminder.routes.test.ts src/__tests__/middleware.validate.test.ts src/__tests__/validation.test.ts src/__tests__/groupMember.controller.test.ts src/__tests__/account.controller.test.ts src/__tests__/notes.controller.test.ts src/__tests__/noteSharing.controller.test.ts src/__tests__/reminder.controller.test.ts)
 (cd frontend && CI=true npm test -- --watchAll=false --runInBand src/services/__tests__/api.test.ts src/pages/__tests__/settingsAccountSync.test.tsx src/pages/__tests__/settings.test.tsx src/contexts/__tests__/SettingsContext.test.tsx)
 rg -n 'req\.query' backend/src/controllers
 ```
 
-Esperado: código 0 en pruebas; quince pruebas nuevas de rutas y los 20 casos de `notes.controller` pasan, incluido el rechazo 400 de `limit=500` sin SQL y sin contaminar las pruebas posteriores. La última búsqueda queda vacía (código 1): los cinco consumidores usan `queryInput`. Ejecutar también el gate común para comparar typecheck y build; los nuevos tipos no justifican errores adicionales. No cambiar fixtures de autorización por hacer pasar un resultado prohibido.
+Esperado: código 0 en pruebas; treinta y dos pruebas nuevas de rutas y los 20 casos de `notes.controller` pasan sin cambios, incluido `should enforce maximum limit of 100`, que conserva el recorte de `limit=500` a 100. La última búsqueda queda vacía (código 1): los cinco consumidores usan `queryInput`. Ejecutar también el gate común para comparar typecheck y build; los nuevos tipos no justifican errores adicionales. No cambiar fixtures de autorización por hacer pasar un resultado prohibido.
 
 ```bash
 (cd frontend
@@ -2856,7 +2882,7 @@ Esperado para el typecheck provisional: código 2 mientras subsista la deuda de 
 - [ ] **Step 5: Commit y aceptación del incremento.**
 
 ```bash
-git add backend/src/routes/noteRoutes.ts backend/src/routes/noteGroupRoutes.ts backend/src/routes/userGroupsRoutes.ts backend/src/routes/accountRoutes.ts backend/src/routes/reminderRoutes.ts backend/src/routes/contact.ts backend/src/controllers/note/NoteCrudController.ts backend/src/controllers/note/NoteSharingController.ts backend/src/controllers/note/NoteGroupController.ts backend/src/controllers/usergroup/GroupNoteController.ts backend/src/controllers/usergroup/GroupMemberController.ts backend/src/controllers/usergroup/UserGroupCrudController.ts backend/src/controllers/accountController.ts backend/src/controllers/reminderController.ts backend/src/controllers/auth.controller.ts backend/src/controllers/passwordController.ts backend/src/middleware/validate.ts backend/src/middleware/upload.ts backend/src/__tests__/reminder.routes.test.ts backend/src/__tests__/notes.controller.test.ts backend/src/__tests__/writeContracts.routes.test.ts frontend/src/services/accountService.ts frontend/src/services/api.ts
+git add backend/src/routes/noteRoutes.ts backend/src/routes/noteGroupRoutes.ts backend/src/routes/userGroupsRoutes.ts backend/src/routes/accountRoutes.ts backend/src/routes/reminderRoutes.ts backend/src/routes/contact.ts backend/src/controllers/note/NoteCrudController.ts backend/src/controllers/note/NoteSharingController.ts backend/src/controllers/note/NoteGroupController.ts backend/src/controllers/usergroup/GroupNoteController.ts backend/src/controllers/usergroup/GroupMemberController.ts backend/src/controllers/usergroup/UserGroupCrudController.ts backend/src/controllers/accountController.ts backend/src/controllers/reminderController.ts backend/src/controllers/auth.controller.ts backend/src/controllers/passwordController.ts backend/src/middleware/validate.ts backend/src/middleware/upload.ts backend/src/__tests__/reminder.routes.test.ts backend/src/__tests__/writeContracts.routes.test.ts frontend/src/services/accountService.ts frontend/src/services/api.ts
 git commit -m "feat(validación): conecta contratos parseados a rutas y controladores"
 ```
 
