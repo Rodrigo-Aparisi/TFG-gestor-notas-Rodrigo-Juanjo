@@ -1,3 +1,5 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { useUserGroups } from '../../hooks/useUserGroups';
 import { AxiosAdapter } from 'axios';
 import { beforeEach, expect, it } from '@jest/globals';
 import api, { noteService } from '../api';
@@ -8,7 +10,18 @@ const adapter: AxiosAdapter = async config => {
     body: config.data ? JSON.parse(config.data) : undefined,
     signal: config.signal,
   });
-  return { data: { users: [] }, status: 200, statusText: 'OK', headers: {}, config };
+  return {
+    data:
+      config.url === '/user-groups'
+        ? { groups: [] }
+        : config.method === 'post' && config.url?.endsWith('/members')
+          ? { member: { id: 'm', user_id: 'u', username: 'Ana', role: 'member' } }
+          : { users: [] },
+    status: 200,
+    statusText: 'OK',
+    headers: {},
+    config,
+  };
 };
 beforeEach(() => {
   sent.length = 0;
@@ -40,4 +53,16 @@ it('la cancelación se propaga al consumidor sin ocultarla como lista vacía', a
     code: 'ERR_CANCELED',
   });
   expect(sent).toHaveLength(0);
+});
+
+it('el hook de grupos envía id y rol hasta Axios', async () => {
+  const { result } = renderHook(() => useUserGroups());
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  await act(async () => {
+    expect(await result.current.addGroupMember({ groupId: 'g', recipientUserId: 'u' })).toBe(true);
+  });
+  expect(sent.find(r => r.url.endsWith('/members'))?.body).toEqual({
+    recipientUserId: 'u',
+    role: 'member',
+  });
 });

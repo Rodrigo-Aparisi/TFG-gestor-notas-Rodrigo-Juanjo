@@ -110,7 +110,7 @@ export const useUserGroups = () => {
       setError(null);
       try {
         const response = await api.post(`/user-groups/${data.groupId}/members`, {
-          username: data.username,
+          recipientUserId: data.recipientUserId,
           role: data.role || 'member',
         });
 

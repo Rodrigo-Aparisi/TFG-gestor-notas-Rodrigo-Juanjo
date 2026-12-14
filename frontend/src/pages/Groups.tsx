@@ -97,15 +97,11 @@ const Groups: React.FC = () => {
     }
   };
 
-  const handleAddMember = async (username: string) => {
-    if (!selectedGroup) return;
-    const success = await addGroupMember({
-      groupId: selectedGroup.id,
-      username,
-    });
-    if (success) {
-      setShowAddMemberModal(false);
-    }
+  const handleAddMember = async (recipientUserId: string) => {
+    if (!selectedGroup) return false;
+    const success = await addGroupMember({ groupId: selectedGroup.id, recipientUserId });
+    if (success) setShowAddMemberModal(false);
+    return success;
   };
 
   const handleRemoveMember = async (userId: string) => {
@@ -596,6 +592,7 @@ const Groups: React.FC = () => {
       )}
       {showAddMemberModal && (
         <AddMemberModal
+          groupId={selectedGroup?.id}
           onClose={() => setShowAddMemberModal(false)}
           onAddMember={handleAddMember}
         />

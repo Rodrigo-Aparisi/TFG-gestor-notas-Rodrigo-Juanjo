@@ -1,134 +1,68 @@
-import React, { useState, useRef, useCallback, useEffect } from 'react';
-import { noteService } from '../../services/api';
-import { useClickOutside } from '../../hooks/useClickOutside';
-
-interface UserSuggestion {
-  id: string;
-  username: string;
-  email?: string;
-  profile_image?: string;
-}
-
+import React, { useState, useRef, useEffect } from 'react';
+import { useRecipientSelection } from '../../hooks/useRecipientSelection';
 interface AddMemberModalProps {
   onClose: () => void;
-  onAddMember: (username: string) => void;
+  onAddMember: (recipientUserId: string) => void | boolean | Promise<void | boolean>;
   groupId?: string;
 }
-
 const getFocusableElements = (container: HTMLElement) =>
   Array.from(
     container.querySelectorAll<HTMLElement>(
       'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
     )
   );
-
 const AddMemberModal: React.FC<AddMemberModalProps> = ({ onClose, onAddMember, groupId }) => {
-  const [username, setUsername] = useState('');
+  const recipient = useRecipientSelection(groupId);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [suggestions, setSuggestions] = useState<UserSuggestion[]>([]);
-  const [showSuggestions, setShowSuggestions] = useState(false);
-  const suggestionsRef = useRef<HTMLDivElement>(null);
+  const [error, setError] = useState('');
   const modalRef = useRef<HTMLDivElement>(null);
   const firstInputRef = useRef<HTMLInputElement>(null);
   const previousFocusRef = useRef<Element | null>(null);
-
-  // Hook para cerrar dropdown al hacer clic fuera
-  const closeSuggestions = useCallback(() => setShowSuggestions(false), []);
-  useClickOutside(suggestionsRef, closeSuggestions);
-
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     previousFocusRef.current = document.activeElement;
     firstInputRef.current?.focus();
-
-    const handleKeyDown = (e: KeyboardEvent) => {
+    const keydown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        closeRef.current();
         return;
       }
-
-      if (e.key === 'Tab' && modalRef.current) {
-        const focusable = getFocusableElements(modalRef.current);
-        if (focusable.length === 0) return;
-
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-
-        if (e.shiftKey) {
-          if (document.activeElement === first) {
-            e.preventDefault();
-            last.focus();
-          }
-        } else {
-          if (document.activeElement === last) {
-            e.preventDefault();
-            first.focus();
-          }
-        }
+      if (e.key !== 'Tab' || !modalRef.current) return;
+      const focusable = getFocusableElements(modalRef.current);
+      if (!focusable.length) return;
+      const first = focusable[0],
+        last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
       }
     };
-
-    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('keydown', keydown);
     return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      if (previousFocusRef.current && (previousFocusRef.current as HTMLElement).focus) {
-        (previousFocusRef.current as HTMLElement).focus();
-      }
+      document.removeEventListener('keydown', keydown);
+      (previousFocusRef.current as HTMLElement | null)?.focus();
     };
-  }, [onClose]);
-
-  // Manejar cambios en el input
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    setUsername(value);
-
-    if (value.length >= 3) {
-      searchUsers(value);
-    } else {
-      setSuggestions([]);
-      setShowSuggestions(false);
-    }
-  };
-
-  // Función para buscar usuarios que coincidan con el input
-  const searchUsers = async (query: string) => {
-    try {
-      let response;
-      if (groupId) {
-        response = await noteService.searchGroupUsers(groupId, query);
-      } else {
-        response = await noteService.searchUsers(query);
-      }
-
-      setSuggestions(response.users || []);
-      setShowSuggestions((response.users || []).length > 0);
-    } catch (error) {
-      console.error('Error al buscar usuarios:');
-      setSuggestions([]);
-      setShowSuggestions(false);
-    }
-  };
-
-  // Seleccionar un usuario de la lista
-  const selectUser = (selectedUsername: string) => {
-    setUsername(selectedUsername);
-    setShowSuggestions(false);
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
+  }, []);
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!username.trim()) return;
-
+    if (!recipient.selected || isSubmitting) return;
+    const id = recipient.selected.id;
     setIsSubmitting(true);
+    setError('');
     try {
-      await onAddMember(username);
-      setUsername('');
-      setSuggestions([]);
-      setShowSuggestions(false);
+      const success = await onAddMember(id);
+      if (success === false) setError('No se pudo añadir el miembro.');
+      else recipient.reset();
+    } catch {
+      setError('No se pudo añadir el miembro.');
     } finally {
       setIsSubmitting(false);
     }
   };
-
   return (
     <div className="modal-overlay">
       <div
@@ -140,61 +74,51 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({ onClose, onAddMember, g
       >
         <div className="modal-header">
           <h2 id="add-member-modal-title">Añadir Miembro</h2>
-          <button className="close-modal-btn" onClick={onClose}>
+          <button className="close-modal-btn" aria-label="Cerrar" onClick={onClose}>
             &times;
           </button>
         </div>
-
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={submit}>
           <div className="form-group">
             <label htmlFor="member-username">Nombre de usuario</label>
-            <div className="autocomplete-container" ref={suggestionsRef}>
+            <div className="autocomplete-container">
               <input
                 ref={firstInputRef}
                 id="member-username"
-                type="text"
-                value={username}
-                onChange={handleInputChange}
-                placeholder="Ingresa un nombre de usuario"
-                required
-                disabled={isSubmitting}
+                value={recipient.text}
+                onChange={e => {
+                  recipient.change(e.target.value);
+                  setError('');
+                }}
                 autoComplete="off"
+                disabled={isSubmitting}
               />
-
-              {showSuggestions && suggestions.length > 0 && (
+              {recipient.candidate && (
                 <div className="user-suggestions">
-                  {suggestions.map(user => (
-                    <button
-                      key={user.id}
-                      type="button"
-                      className="suggestion-item"
-                      onClick={() => selectUser(user.username)}
-                    >
-                      <div className="suggestion-content">
-                        {user.profile_image && (
-                          <img
-                            src={user.profile_image}
-                            alt={user.username}
-                            className="suggestion-avatar"
-                          />
-                        )}
-                        <div className="suggestion-info">
-                          <div className="suggestion-username">{user.username}</div>
-                          {user.email && <div className="suggestion-email">{user.email}</div>}
+                  <button type="button" className="suggestion-item" onClick={recipient.select}>
+                    <div className="suggestion-content">
+                      <div className="suggestion-info">
+                        <div className="suggestion-username">
+                          Seleccionar {recipient.candidate.username}
                         </div>
                       </div>
-                    </button>
-                  ))}
+                    </div>
+                  </button>
                 </div>
               )}
             </div>
           </div>
-
+          {recipient.selected && <p role="status">Destinatario: {recipient.selected.username}</p>}
+          {(error || recipient.error) && <p role="alert">{error || recipient.error}</p>}
           <div className="modal-actions">
             <button type="button" className="cancel-btn" onClick={onClose} disabled={isSubmitting}>
               Cancelar
             </button>
-            <button type="submit" className="add-btn" disabled={!username.trim() || isSubmitting}>
+            <button
+              type="submit"
+              className="add-btn"
+              disabled={isSubmitting || !recipient.selected}
+            >
               {isSubmitting ? 'Añadiendo...' : 'Añadir'}
             </button>
           </div>
@@ -203,5 +127,4 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({ onClose, onAddMember, g
     </div>
   );
 };
-
 export default AddMemberModal;
