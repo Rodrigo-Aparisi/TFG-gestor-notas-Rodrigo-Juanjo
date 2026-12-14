@@ -13,7 +13,7 @@ import {
   MIGRATIONS_DIR,
   applyHistorically,
   createEmptyDb,
-  migrationsWith,
+  migrationsWith as copyMigrations,
   withClient,
 } from '../helpers/testDb';
 
@@ -34,9 +34,24 @@ const manifestOf = (connection: ClientConfig) => withClient(connection, readMani
 const tablesOf = async (connection: ClientConfig) =>
   Object.keys((await manifestOf(connection)).tables);
 
+const fixtureDirs: string[] = [];
+function migrationsWith(extra: Record<string, string>): string {
+  const dir = copyMigrations({});
+  fixtureDirs.push(dir);
+  for (const file of fs.readdirSync(dir)) {
+    if (file.endsWith('.sql') && file.slice(0, 3) > '003') fs.unlinkSync(path.join(dir, file));
+  }
+  for (const [file, sql] of Object.entries(extra)) fs.writeFileSync(path.join(dir, file), sql);
+  return dir;
+}
+const runnerBaselineDir = migrationsWith({});
+afterAll(() => {
+  for (const dir of fixtureDirs) fs.rmSync(dir, { recursive: true, force: true });
+});
+
 const options = (db: EmptyDb, extra: Partial<RunOptions> = {}): RunOptions => ({
   connection: db.connection,
-  migrationsDir: MIGRATIONS_DIR,
+  migrationsDir: runnerBaselineDir,
   manifestPath: MANIFEST_PATH,
   ...extra,
 });
