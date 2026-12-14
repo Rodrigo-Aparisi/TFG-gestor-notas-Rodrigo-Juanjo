@@ -19,7 +19,7 @@ const groupDescriptionSchema = z
 
 // Schema de rol de miembro
 const memberRoleSchema = z.enum(['owner', 'admin', 'member'], {
-  errorMap: () => ({ message: 'Rol inválido. Debe ser: owner, admin o member' }),
+  error: 'Rol inválido. Debe ser: owner, admin o member',
 });
 
 /**
@@ -71,7 +71,7 @@ export const addGroupMemberSchema = z
       .regex(/^[a-zA-Z0-9_-]+$/, 'Nombre de usuario inválido'),
     role: z
       .enum(['admin', 'member'], {
-        errorMap: () => ({ message: 'Rol debe ser admin o member (owner solo puede haber uno)' }),
+        error: 'Rol debe ser admin o member (owner solo puede haber uno)',
       })
       .default('member'),
   })
@@ -83,7 +83,7 @@ export const addGroupMemberSchema = z
 export const updateMemberRoleSchema = z
   .object({
     role: z.enum(['admin', 'member'], {
-      errorMap: () => ({ message: 'Rol debe ser admin o member (no puedes cambiar owner)' }),
+      error: 'Rol debe ser admin o member (no puedes cambiar owner)',
     }),
   })
   .strict();

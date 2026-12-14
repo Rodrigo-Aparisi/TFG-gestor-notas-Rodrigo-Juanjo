@@ -1,101 +1,43 @@
 import { Request, Response, NextFunction } from 'express';
-import { AnyZodObject, ZodEffects, ZodTypeAny, ZodError } from 'zod';
-
-type ValidatableSchema = AnyZodObject | ZodEffects<ZodTypeAny>;
-
-/**
- * Middleware genérico de validación usando Zod
- *
- * Valida el body de la request contra un schema de Zod
- * Si la validación falla, retorna errores descriptivos
- */
-export const validate = (schema: ValidatableSchema) => {
+import { z } from 'zod';
+const queries = new WeakMap<Request, unknown>();
+type Source = 'body' | 'params' | 'query';
+const labels = {
+  body: 'Validación fallida',
+  params: 'Parámetros inválidos',
+  query: 'Query inválida',
+};
+function middleware<S extends z.ZodType>(schema: S, source: Source) {
   return async (req: Request, res: Response, next: NextFunction) => {
     try {
-      // Validar el body contra el schema
-      await schema.parseAsync(req.body);
-
-      // Si la validación es exitosa, continuar
+      const parsed = await schema.parseAsync(req[source]);
+      if (source === 'body') req.body = parsed;
+      else if (source === 'params') req.params = parsed as Request['params'];
+      else queries.set(req, parsed);
       next();
     } catch (error) {
-      if (error instanceof ZodError) {
-        // Formatear errores de Zod de forma legible
-        const errors = error.errors.map(err => ({
-          field: err.path.join('.'),
-          message: err.message,
+      if (error instanceof z.ZodError) {
+        const errors = error.issues.map(issue => ({
+          field: issue.path.join('.'),
+          message: issue.message,
         }));
-
-        // Crear mensaje de error descriptivo
-        const errorMessage = errors.map(e => `${e.field}: ${e.message}`).join('\n');
-
-        return res.status(400).json({
-          error: 'Validación fallida',
-          details: errorMessage,
-          errors: errors,
-        });
-      }
-
-      // Error inesperado
-      console.error('Error en validación:');
-      return res.status(500).json({
-        error: 'Error al validar datos',
-      });
+        res
+          .status(400)
+          .json({
+            error: labels[source],
+            details: errors.map(item => `${item.field}: ${item.message}`).join('\n'),
+            errors,
+          });
+      } else res.status(500).json({ error: 'Error al validar datos' });
     }
   };
-};
-
-/**
- * Middleware de validación para parámetros de URL
- */
-export const validateParams = (schema: AnyZodObject) => {
-  return async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      await schema.parseAsync(req.params);
-      next();
-    } catch (error) {
-      if (error instanceof ZodError) {
-        const errors = error.errors.map(err => ({
-          field: err.path.join('.'),
-          message: err.message,
-        }));
-
-        return res.status(400).json({
-          error: 'Parámetros inválidos',
-          errors: errors,
-        });
-      }
-
-      return res.status(500).json({
-        error: 'Error al validar parámetros',
-      });
-    }
-  };
-};
-
-/**
- * Middleware de validación para query strings
- */
-export const validateQuery = (schema: AnyZodObject) => {
-  return async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      await schema.parseAsync(req.query);
-      next();
-    } catch (error) {
-      if (error instanceof ZodError) {
-        const errors = error.errors.map(err => ({
-          field: err.path.join('.'),
-          message: err.message,
-        }));
-
-        return res.status(400).json({
-          error: 'Query inválida',
-          errors: errors,
-        });
-      }
-
-      return res.status(500).json({
-        error: 'Error al validar query',
-      });
-    }
-  };
-};
+}
+export const validate = <S extends z.ZodType>(schema: S) => middleware(schema, 'body');
+export const validateParams = <S extends z.ZodType>(schema: S) => middleware(schema, 'params');
+export const validateQuery = <S extends z.ZodType>(schema: S) => middleware(schema, 'query');
+export function queryInput<S extends z.ZodType>(req: Request, schema: S): z.output<S> {
+  if (queries.has(req)) return queries.get(req) as z.output<S>;
+  // Las llamadas directas de tests también validan; HTTP ya pasó por el middleware.
+  return schema.parse(req.query);
+}
+export type BodyRequest<S extends z.ZodType> = Request<Request['params'], unknown, z.output<S>>;

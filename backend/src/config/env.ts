@@ -108,10 +108,10 @@ const envSchema = z.object(envShape).superRefine((env, ctx) => {
 export type AppEnv = z.infer<typeof envSchema>;
 export type DbEnv = z.infer<typeof dbEnvSchema>;
 
-function parse<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, source: NodeJS.ProcessEnv): T {
+function parse<T>(schema: z.ZodType<T, unknown>, source: NodeJS.ProcessEnv): T {
   const result = schema.safeParse(source);
   if (!result.success) {
-    const errors = result.error.errors.map(e => `  ${e.path.join('.')}: ${e.message}`).join('\n');
+    const errors = result.error.issues.map(e => `  ${e.path.join('.')}: ${e.message}`).join('\n');
     throw new Error(`Invalid environment variables:\n${errors}`);
   }
   return result.data;

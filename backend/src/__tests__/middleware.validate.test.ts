@@ -78,7 +78,7 @@ describe('validate middleware (body)', () => {
       parseAsync: async () => {
         throw new Error('Unexpected internal error');
       },
-    } as unknown as z.AnyZodObject;
+    } as unknown as z.ZodType;
 
     const req = makeReq({ body: {} }) as Request;
     const res = makeRes() as Response;
