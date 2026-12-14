@@ -24,6 +24,15 @@ async function main(): Promise<void> {
   const uploadsDir = getUploadsDir();
   ensureUploadDirs(uploadsDir);
 
+  // Plantillas de correo: si faltan o no compilan, se para aquí y no con el primer correo.
+  const { loadEmailTemplates } = await import('./services/emailService');
+  try {
+    loadEmailTemplates();
+  } catch {
+    logger.error('[STARTUP] Plantillas de correo ausentes o no válidas');
+    process.exit(1);
+  }
+
   const { pool } = await import('./database');
   const { closeWithin, DatabaseUnavailableError, waitForDatabase } =
     await import('./utils/dbHealth');

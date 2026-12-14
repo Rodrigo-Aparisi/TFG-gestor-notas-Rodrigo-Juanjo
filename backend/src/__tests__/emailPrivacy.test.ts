@@ -1,4 +1,4 @@
-import { emailService } from '../services/emailService';
+import { emailService, loadEmailTemplates } from '../services/emailService';
 import { pool } from '../database';
 import nodemailer from 'nodemailer';
 import ejs from 'ejs';
@@ -6,11 +6,15 @@ jest.mock('../database', () => ({ pool: { query: jest.fn() } }));
 jest.mock('nodemailer', () => ({
   createTransport: jest.fn(() => ({ sendMail: jest.fn().mockResolvedValue({}) })),
 }));
-const sender = (nodemailer.createTransport as jest.Mock).mock.results[0].value.sendMail;
+// El transporte se crea con el primer correo y el módulo lo guarda; clearMocks borra
+// mock.results entre tests, así que su sendMail se recuerda la primera vez que se lee.
+let sendMail: jest.Mock | undefined;
+const sender = (): jest.Mock =>
+  (sendMail ??= (nodemailer.createTransport as jest.Mock).mock.results[0].value.sendMail);
 it('escapa HTML de reset y mantiene el texto plano', async () => {
   const name = '<img src=x onerror=alert(1)> & "Ana"';
   await emailService.sendPasswordResetEmail('b@example.test', 'a'.repeat(80), name);
-  const mail = sender.mock.calls[0][0];
+  const mail = sender().mock.calls[0][0];
   expect(mail.html).not.toContain('<img src=x');
   expect(mail.html).toContain('&lt;img');
   expect(mail.text).toContain(name);
@@ -20,17 +24,32 @@ it('plantillas reciben únicamente reminder y appUrl', async () => {
   (pool.query as jest.Mock).mockResolvedValue({
     rows: [{ email: 'b@example.test', username: '<Ana>&' }],
   });
-  const spy = jest.spyOn(ejs, 'render');
+  // Las plantillas se compilan al cargarlas: cada una anota las claves que recibe.
+  const seen: string[][] = [];
+  const compile = ejs.compile;
+  const spy = jest.spyOn(ejs, 'compile').mockImplementation(((
+    template: string,
+    options?: ejs.Options
+  ) => {
+    const render = compile(template, options) as ejs.TemplateFunction;
+    return (data?: ejs.Data) => {
+      seen.push(Object.keys(data ?? {}).sort());
+      return render(data);
+    };
+  }) as unknown as typeof ejs.compile);
   try {
+    loadEmailTemplates();
     await emailService.sendReminderEmail(
       'u',
       '<Título>&',
       '<Contenido>&',
       new Date('2030-01-01T10:00:00Z')
     );
-    for (const call of spy.mock.calls)
-      expect(Object.keys(call[1]!).sort()).toEqual(['appUrl', 'reminder']);
-    const mail = sender.mock.calls[sender.mock.calls.length - 1][0];
+    expect(seen).toEqual([
+      ['appUrl', 'reminder'],
+      ['appUrl', 'reminder'],
+    ]);
+    const mail = sender().mock.calls[sender().mock.calls.length - 1][0];
     expect(mail.html).toContain('&lt;Título&gt;&amp;');
     expect(mail.text).toContain('<Título>&');
     expect(mail.text).not.toContain('&lt;');

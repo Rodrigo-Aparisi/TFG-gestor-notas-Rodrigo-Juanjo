@@ -1,4 +1,4 @@
-import nodemailer from 'nodemailer';
+import nodemailer, { Transporter } from 'nodemailer';
 import ejs from 'ejs';
 import path from 'path';
 import fs from 'fs';
@@ -6,25 +6,38 @@ import { pool } from '../database';
 import { getAppUrl, getPasswordResetUrl } from '../utils/urlHelpers';
 import { escapeHtml } from '../utils/htmlText';
 import logger from '../config/logger';
+import { buildTransportOptions, mailFrom } from './emailTransport';
 
-// Configuración del transporte de correo
-const transporter = nodemailer.createTransport({
-  service: 'gmail',
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_APP_PASSWORD,
-  },
-});
+/** Junto al módulo compilado: dist/templates/emails (las copia el postbuild) o src/templates/emails. */
+export const TEMPLATES_DIR = path.join(__dirname, '../templates/emails');
 
-// Cargar plantillas
-const reminderHtmlTemplate = fs.readFileSync(
-  path.join(__dirname, '../templates/emails/reminder.ejs'),
-  'utf8'
-);
-const reminderTextTemplate = fs.readFileSync(
-  path.join(__dirname, '../templates/emails/reminder.txt.ejs'),
-  'utf8'
-);
+type Render = (data: ejs.Data) => string;
+let reminderTemplates: { html: Render; text: Render } | undefined;
+
+/**
+ * Lee y compila las plantillas de recordatorio. La llama el arranque (index.ts): si faltan o no
+ * compilan, el backend no arranca, en lugar de fallar con el primer correo (spec A 3.1).
+ */
+export function loadEmailTemplates(dir: string = TEMPLATES_DIR): void {
+  const compile = (file: string): Render => {
+    const full = path.join(dir, file);
+    try {
+      return ejs.compile(fs.readFileSync(full, 'utf8'), { filename: full });
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(`Plantilla de correo no válida o ausente (${full}): ${reason}`);
+    }
+  };
+  reminderTemplates = { html: compile('reminder.ejs'), text: compile('reminder.txt.ejs') };
+}
+
+let transporter: Transporter | undefined;
+
+/** El transporte se crea con el primer correo, con las variables ya cargadas y validadas. */
+function getTransporter(): Transporter {
+  transporter ??= nodemailer.createTransport(buildTransportOptions());
+  return transporter;
+}
 
 export const emailService = {
   // Función existente para recordatorios
@@ -57,12 +70,15 @@ export const emailService = {
       };
 
       // Renderizar plantillas
-      const htmlEmail = ejs.render(reminderHtmlTemplate, {
+      if (!reminderTemplates) {
+        throw new Error('Plantillas de correo sin cargar (loadEmailTemplates)');
+      }
+      const htmlEmail = reminderTemplates.html({
         reminder: reminderData,
         appUrl: getAppUrl(),
       });
 
-      const textEmail = ejs.render(reminderTextTemplate, {
+      const textEmail = reminderTemplates.text({
         reminder: reminderData,
         appUrl: getAppUrl(),
       });
@@ -72,7 +88,7 @@ export const emailService = {
 
       // Configurar el correo
       const mailOptions = {
-        from: `"Olympus Scribe" <${process.env.EMAIL_USER}>`,
+        from: `"Olympus Scribe" <${mailFrom()}>`,
         to: user.email,
         subject: subject,
         text: textEmail,
@@ -80,7 +96,7 @@ export const emailService = {
       };
 
       // Enviar el correo
-      await transporter.sendMail(mailOptions);
+      await getTransporter().sendMail(mailOptions);
       return true;
     } catch (error) {
       console.error('Error al enviar correo de recordatorio:');
@@ -106,17 +122,17 @@ export const emailService = {
         ${safeMessage}
       `;
 
-      // Configurar el correo - enviamos al EMAIL_USER configurado en las variables de entorno
+      // Configurar el correo: sale de MAIL_FROM y llega, como hasta ahora, a EMAIL_USER
       const mailOptions = {
-        from: `"Formulario de Contacto" <${process.env.EMAIL_USER}>`,
-        to: process.env.EMAIL_USER, // Enviar al correo configurado
+        from: `"Formulario de Contacto" <${mailFrom()}>`,
+        to: process.env.EMAIL_USER,
         replyTo: safeEmail, // Para que puedan responder directamente al remitente
         subject: subject,
         text: textBody,
       };
 
       // Enviar el correo
-      await transporter.sendMail(mailOptions);
+      await getTransporter().sendMail(mailOptions);
       return true;
     } catch (error) {
       console.error('Error al enviar correo de contacto:');
@@ -162,14 +178,14 @@ export const emailService = {
       `;
 
       const mailOptions = {
-        from: `"Olympus Scribe" <${process.env.EMAIL_USER}>`,
+        from: `"Olympus Scribe" <${mailFrom()}>`,
         to: email,
         subject: subject,
         text: textContent,
         html: htmlContent,
       };
 
-      await transporter.sendMail(mailOptions);
+      await getTransporter().sendMail(mailOptions);
       return true;
     } catch (error) {
       console.error('Error al enviar correo de recuperación:');
