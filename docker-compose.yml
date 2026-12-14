@@ -79,6 +79,13 @@ services:
       APP_URL_2: ${APP_URL_2:-}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost}
       APP_URL: ${APP_URL:-http://localhost}
+      # Correo: SMTP propio si hay SMTP_HOST; si no, Gmail con EMAIL_USER (spec A 3.1)
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-}
       EMAIL_USER: ${EMAIL_USER:-}
       EMAIL_APP_PASSWORD: ${EMAIL_APP_PASSWORD:-}
       # La raíz de los ficheros subidos es el volumen (K-10)
