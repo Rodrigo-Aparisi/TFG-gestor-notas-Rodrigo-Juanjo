@@ -184,6 +184,58 @@ describe('Auth Controller', () => {
       );
     });
 
+    it('should issue different refresh tokens for two logins in the same second', async () => {
+      const loginData = createLoginRequest();
+      mockReq.body = loginData;
+
+      const hashedPassword = await bcrypt.hash(loginData.password, 10);
+      const mockUser = createTestUser({
+        email: loginData.email,
+        password_hash: hashedPassword,
+      });
+
+      for (let attempt = 0; attempt < 2; attempt++) {
+        (mockPool.query as jest.Mock)
+          .mockResolvedValueOnce({
+            rows: [
+              {
+                id: mockUser.id,
+                username: mockUser.username,
+                email: mockUser.email,
+                password: hashedPassword,
+                profile_image: mockUser.profile_image,
+                created_at: mockUser.created_at,
+              },
+            ],
+            rowCount: 1,
+          })
+          .mockResolvedValueOnce({ rows: [], rowCount: 1 })
+          .mockResolvedValueOnce({
+            rows: [{ theme: 'dark', notifications_enabled: true, language: 'es' }],
+            rowCount: 1,
+          });
+      }
+
+      const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(1735689600000);
+      try {
+        await login(mockReq as Request, mockRes as Response, mockNext);
+        await login(mockReq as Request, mockRes as Response, mockNext);
+
+        expect(mockNext).not.toHaveBeenCalled();
+        expect(mockRes.json).toHaveBeenCalledTimes(2);
+        expect(mockRes.json).toHaveBeenNthCalledWith(1, expect.objectContaining({ success: true }));
+        expect(mockRes.json).toHaveBeenNthCalledWith(2, expect.objectContaining({ success: true }));
+
+        const tokenInserts = (mockPool.query as jest.Mock).mock.calls.filter(([sql]) =>
+          sql.startsWith('INSERT INTO refresh_tokens')
+        );
+        expect(tokenInserts).toHaveLength(2);
+        expect(tokenInserts[0][1][1]).not.toBe(tokenInserts[1][1][1]);
+      } finally {
+        nowSpy.mockRestore();
+      }
+    });
+
     it('should return error when user not found', async () => {
       const loginData = createLoginRequest({ email: 'notfound@example.com' });
       mockReq.body = loginData;

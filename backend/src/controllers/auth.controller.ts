@@ -3,6 +3,7 @@ import * as schema_user from '../validation/schemas/user.schema';
 import { Request, Response, NextFunction } from 'express';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
+import { randomUUID } from 'crypto';
 import { pool } from '../database';
 import { getProfileImageUrl } from '../utils/urlHelpers';
 import {
@@ -117,11 +118,13 @@ export const login = async (
     // Generate access token (1 hour expiration)
     const accessToken = jwt.sign({ id: user.id, email: user.email }, process.env.JWT_SECRET!, {
       expiresIn: '1h',
+      jwtid: randomUUID(),
     });
 
     // Generate refresh token (7 days expiration)
     const refreshToken = jwt.sign({ id: user.id, type: 'refresh' }, process.env.JWT_SECRET!, {
       expiresIn: '7d',
+      jwtid: randomUUID(),
     });
 
     // Store refresh token in database
