@@ -274,7 +274,7 @@ describe('Group Validation Schemas', () => {
   describe('addGroupMemberSchema', () => {
     it('should validate adding member with valid role', () => {
       const validData = {
-        username: 'newmember',
+        recipientUserId: '550e8400-e29b-41d4-a716-446655440001',
         role: 'member',
       };
 
@@ -284,7 +284,7 @@ describe('Group Validation Schemas', () => {
 
     it('should validate adding admin', () => {
       const validData = {
-        username: 'newadmin',
+        recipientUserId: '550e8400-e29b-41d4-a716-446655440001',
         role: 'admin',
       };
 
@@ -294,7 +294,7 @@ describe('Group Validation Schemas', () => {
 
     it('should reject invalid role', () => {
       const invalidData = {
-        username: 'someuser',
+        recipientUserId: '550e8400-e29b-41d4-a716-446655440001',
         role: 'superadmin', // Invalid role
       };
 
@@ -303,6 +303,7 @@ describe('Group Validation Schemas', () => {
     });
 
     it('should reject invalid username characters', () => {
+      // Título histórico: ahora se rechaza por faltar recipientUserId y por la clave username desconocida en el esquema estricto.
       const invalidData = {
         username: 'user@invalid!',
         role: 'member',

@@ -18,13 +18,12 @@ export class NoteSharingController {
     next: NextFunction
   ): Promise<void> {
     try {
-      const { noteId, username, includeImages = true, canEdit = false } = req.body;
+      const { noteId, recipientUserId, includeImages = true, canEdit = false } = req.body;
       const ownerId = req.user!.id;
 
       // Validate input
-      if (!noteId || !username) {
-        return next(new BadRequestError('Se requieren noteId y username'));
-      }
+      if (!noteId || !recipientUserId || 'username' in req.body || 'email' in req.body)
+        return next(new BadRequestError('Se requieren noteId y recipientUserId'));
 
       // Verify note exists and belongs to current user
       const note = await pool.query('SELECT * FROM notes WHERE id = $1 AND user_id = $2', [
@@ -37,7 +36,7 @@ export class NoteSharingController {
       }
 
       // Find target user
-      const targetUser = await pool.query('SELECT id FROM users WHERE username = $1', [username]);
+      const targetUser = await pool.query('SELECT id FROM users WHERE id = $1', [recipientUserId]);
 
       if (targetUser.rows.length === 0) {
         return next(new NotFoundError('Usuario no encontrado'));
@@ -110,11 +109,13 @@ export class NoteSharingController {
   ): Promise<void> {
     try {
       const { id } = req.params;
-      const { username, canEdit, includeImages } = req.body;
+      const { recipientUserId, canEdit, includeImages } = req.body;
+      if (!recipientUserId || 'username' in req.body || 'email' in req.body)
+        return next(new BadRequestError('Se requiere recipientUserId'));
       const ownerId = req.user!.id;
 
       // Find target user
-      const targetUser = await pool.query('SELECT id FROM users WHERE username = $1', [username]);
+      const targetUser = await pool.query('SELECT id FROM users WHERE id = $1', [recipientUserId]);
 
       if (targetUser.rows.length === 0) {
         return next(new NotFoundError('Usuario no encontrado'));

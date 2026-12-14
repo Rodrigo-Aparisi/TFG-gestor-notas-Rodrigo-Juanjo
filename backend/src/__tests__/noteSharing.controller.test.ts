@@ -54,7 +54,12 @@ describe('NoteSharingController', () => {
   describe('shareNote', () => {
     it('comparte la nota exitosamente (nuevo share)', async () => {
       const req = makeReq({
-        body: { noteId: NOTE_ID, username: 'targetuser', canEdit: false, includeImages: true },
+        body: {
+          noteId: NOTE_ID,
+          recipientUserId: OTHER_USER_ID,
+          canEdit: false,
+          includeImages: true,
+        },
       }) as Request;
       const res = makeRes() as Response;
 
@@ -72,7 +77,7 @@ describe('NoteSharingController', () => {
 
     it('actualiza permisos si ya estaba compartida', async () => {
       const req = makeReq({
-        body: { noteId: NOTE_ID, username: 'targetuser', canEdit: true },
+        body: { noteId: NOTE_ID, recipientUserId: OTHER_USER_ID, canEdit: true },
       }) as Request;
       const res = makeRes() as Response;
 
@@ -98,7 +103,7 @@ describe('NoteSharingController', () => {
 
     it('llama a next(404) cuando la nota no pertenece al usuario', async () => {
       const req = makeReq({
-        body: { noteId: NOTE_ID, username: 'targetuser' },
+        body: { noteId: NOTE_ID, recipientUserId: OTHER_USER_ID },
       }) as Request;
       const res = makeRes() as Response;
 
@@ -111,7 +116,7 @@ describe('NoteSharingController', () => {
 
     it('llama a next(404) cuando el usuario destino no existe', async () => {
       const req = makeReq({
-        body: { noteId: NOTE_ID, username: 'unknownuser' },
+        body: { noteId: NOTE_ID, recipientUserId: OTHER_USER_ID },
       }) as Request;
       const res = makeRes() as Response;
 
@@ -126,7 +131,7 @@ describe('NoteSharingController', () => {
 
     it('llama a next(400) cuando se intenta compartir consigo mismo', async () => {
       const req = makeReq({
-        body: { noteId: NOTE_ID, username: 'myself' },
+        body: { noteId: NOTE_ID, recipientUserId: OWNER_ID },
       }) as Request;
       const res = makeRes() as Response;
 
@@ -140,7 +145,7 @@ describe('NoteSharingController', () => {
     });
 
     it('llama a next(error) ante fallo de BD', async () => {
-      const req = makeReq({ body: { noteId: NOTE_ID, username: 'targetuser' } }) as Request;
+      const req = makeReq({ body: { noteId: NOTE_ID, recipientUserId: OTHER_USER_ID } }) as Request;
       const res = makeRes() as Response;
 
       (mockPool.query as jest.Mock).mockRejectedValueOnce(new Error('DB down'));
@@ -349,7 +354,7 @@ describe('NoteSharingController', () => {
     it('actualiza permisos cuando el solicitante es el owner', async () => {
       const req = makeReq({
         params: { id: NOTE_ID },
-        body: { username: 'targetuser', canEdit: true, includeImages: false },
+        body: { recipientUserId: OTHER_USER_ID, canEdit: true, includeImages: false },
       }) as Request;
       const res = makeRes() as Response;
 
@@ -368,7 +373,7 @@ describe('NoteSharingController', () => {
     it('llama a next(404) cuando el usuario destino no existe', async () => {
       const req = makeReq({
         params: { id: NOTE_ID },
-        body: { username: 'nobody', canEdit: true },
+        body: { recipientUserId: OTHER_USER_ID, canEdit: true },
       }) as Request;
       const res = makeRes() as Response;
 
@@ -382,7 +387,7 @@ describe('NoteSharingController', () => {
     it('llama a next(403) cuando el solicitante no es el owner', async () => {
       const req = makeReq({
         params: { id: NOTE_ID },
-        body: { username: 'targetuser', canEdit: false },
+        body: { recipientUserId: OTHER_USER_ID, canEdit: false },
         user: { id: 'impersonator-id', email: 'imp@example.com' },
       }) as Request;
       const res = makeRes() as Response;

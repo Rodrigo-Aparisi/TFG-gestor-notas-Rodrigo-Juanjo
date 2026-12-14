@@ -78,11 +78,10 @@ export class GroupMemberController {
 
       const groupId = req.params.id;
       const userId = req.user!.id;
-      const { username, role = 'member' } = req.body;
-
-      if (!username) {
+      const { recipientUserId, role = 'member' } = req.body;
+      if (!recipientUserId || 'username' in req.body || 'email' in req.body) {
         await client.query('ROLLBACK');
-        return next(new BadRequestError('El nombre de usuario es obligatorio'));
+        return next(new BadRequestError('El destinatario es obligatorio'));
       }
 
       if (!['admin', 'member'].includes(role)) {
@@ -116,13 +115,10 @@ export class GroupMemberController {
         return next(new ForbiddenError('Solo el propietario puede añadir administradores'));
       }
 
-      // Find user by username
-      const findUserResult = await client.query(
-        `
-        SELECT id FROM users WHERE username = $1
-      `,
-        [username]
-      );
+      // Find user by id
+      const findUserResult = await client.query('SELECT id FROM users WHERE id = $1', [
+        recipientUserId,
+      ]);
 
       if (findUserResult.rows.length === 0) {
         await client.query('ROLLBACK');
@@ -392,88 +388,9 @@ export class GroupMemberController {
     res: Response,
     next: NextFunction
   ): Promise<void> {
-    try {
-      const groupId = req.params.id;
-      const userId = req.user!.id;
-      const { email } = req.body;
-
-      if (!email) {
-        return next(new BadRequestError('El email es obligatorio'));
-      }
-
-      // Verify user inviting is a member
-      const memberCheckResult = await pool.query(
-        `
-        SELECT role FROM group_members
-        WHERE group_id = $1 AND user_id = $2
-      `,
-        [groupId, userId]
-      );
-
-      if (memberCheckResult.rows.length === 0) {
-        return next(new ForbiddenError('No tienes acceso a este grupo'));
-      }
-
-      // Only owners and admins can invite
-      const role = memberCheckResult.rows[0].role;
-      if (role !== 'owner' && role !== 'admin') {
-        return next(new ForbiddenError('No tienes permisos para invitar usuarios'));
-      }
-
-      // Verify group exists
-      const groupResult = await pool.query(
-        `
-        SELECT name FROM user_groups WHERE id = $1
-      `,
-        [groupId]
-      );
-
-      if (groupResult.rows.length === 0) {
-        return next(new NotFoundError('Grupo no encontrado'));
-      }
-
-      // Find user by email
-      const userResult = await pool.query(
-        `
-        SELECT id FROM users WHERE email_key = lower(btrim($1))
-      `,
-        [email]
-      );
-
-      if (userResult.rows.length === 0) {
-        return next(new NotFoundError('Usuario no encontrado'));
-      }
-
-      const invitedUserId = userResult.rows[0].id;
-
-      // Check if user is already a member
-      const existingMemberResult = await pool.query(
-        `
-        SELECT EXISTS(
-          SELECT 1 FROM group_members
-          WHERE group_id = $1 AND user_id = $2
-        ) as exists
-      `,
-        [groupId, invitedUserId]
-      );
-
-      if (existingMemberResult.rows[0].exists) {
-        return next(new BadRequestError('El usuario ya es miembro del grupo'));
-      }
-
-      // Add user as member with 'member' role
-      await pool.query(
-        `
-        INSERT INTO group_members (group_id, user_id, role)
-        VALUES ($1, $2, 'member')
-      `,
-        [groupId, invitedUserId]
-      );
-
-      res.json({ message: 'Usuario invitado correctamente' });
-    } catch (error) {
-      next(error);
-    }
+    const memberReq = req as BodyRequest<typeof schema_group.addGroupMemberSchema>;
+    memberReq.body = { ...req.body, role: 'member' };
+    await this.addGroupMember(memberReq, res, next);
   }
 
   // Search users to add to group

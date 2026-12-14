@@ -115,7 +115,7 @@ describe('GroupMemberController', () => {
       const client = makeMockClient();
       (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
 
-      const req = makeReq({ body: { username: 'newmember', role: 'member' } }) as Request;
+      const req = makeReq({ body: { recipientUserId: MEMBER_ID, role: 'member' } }) as Request;
       const res = makeRes() as Response;
 
       const newMember = {
@@ -157,7 +157,7 @@ describe('GroupMemberController', () => {
       const client = makeMockClient();
       (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
 
-      const req = makeReq({ body: { username: 'someone', role: 'superadmin' } }) as Request;
+      const req = makeReq({ body: { recipientUserId: MEMBER_ID, role: 'superadmin' } }) as Request;
       const res = makeRes() as Response;
 
       await controller.addGroupMember(req, res, mockNext as unknown as NextFunction);
@@ -170,7 +170,7 @@ describe('GroupMemberController', () => {
       (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
 
       const req = makeReq({
-        body: { username: 'someone', role: 'member' },
+        body: { recipientUserId: MEMBER_ID, role: 'member' },
         user: { id: MEMBER_ID, email: 'member@example.com' },
       }) as Request;
       const res = makeRes() as Response;
@@ -189,7 +189,7 @@ describe('GroupMemberController', () => {
       (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
 
       const req = makeReq({
-        body: { username: 'someone', role: 'admin' },
+        body: { recipientUserId: MEMBER_ID, role: 'admin' },
         user: { id: 'admin-id', email: 'admin@example.com' },
       }) as Request;
       const res = makeRes() as Response;
@@ -207,7 +207,7 @@ describe('GroupMemberController', () => {
       const client = makeMockClient();
       (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
 
-      const req = makeReq({ body: { username: 'ghost', role: 'member' } }) as Request;
+      const req = makeReq({ body: { recipientUserId: MEMBER_ID, role: 'member' } }) as Request;
       const res = makeRes() as Response;
 
       client.query
@@ -224,7 +224,7 @@ describe('GroupMemberController', () => {
       const client = makeMockClient();
       (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
 
-      const req = makeReq({ body: { username: 'existingmember', role: 'member' } }) as Request;
+      const req = makeReq({ body: { recipientUserId: MEMBER_ID, role: 'member' } }) as Request;
       const res = makeRes() as Response;
 
       client.query
@@ -242,7 +242,7 @@ describe('GroupMemberController', () => {
       const client = makeMockClient();
       (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
 
-      const req = makeReq({ body: { username: 'someone', role: 'member' } }) as Request;
+      const req = makeReq({ body: { recipientUserId: MEMBER_ID, role: 'member' } }) as Request;
       const res = makeRes() as Response;
 
       client.query.mockResolvedValueOnce({ rows: [] }).mockRejectedValueOnce(new Error('DB crash'));
@@ -259,17 +259,17 @@ describe('GroupMemberController', () => {
     describe('rolls back before releasing the client on every early exit', () => {
       const cases: [string, Partial<Request>, { rows: unknown[] }[], number][] = [
         ['falta el username', { body: { role: 'member' } }, [], 400],
-        ['rol inválido', { body: { username: 'someone', role: 'superadmin' } }, [], 400],
+        ['rol inválido', { body: { recipientUserId: MEMBER_ID, role: 'superadmin' } }, [], 400],
         [
           'el solicitante no pertenece al grupo',
-          { body: { username: 'someone', role: 'member' } },
+          { body: { recipientUserId: MEMBER_ID, role: 'member' } },
           [{ rows: [] }],
           403,
         ],
         [
           'el solicitante es member',
           {
-            body: { username: 'someone', role: 'member' },
+            body: { recipientUserId: MEMBER_ID, role: 'member' },
             user: { id: MEMBER_ID, email: 'member@example.com' },
           },
           [{ rows: [{ role: 'member' }] }],
@@ -278,7 +278,7 @@ describe('GroupMemberController', () => {
         [
           'un admin intenta añadir un admin',
           {
-            body: { username: 'someone', role: 'admin' },
+            body: { recipientUserId: MEMBER_ID, role: 'admin' },
             user: { id: 'admin-id', email: 'admin@example.com' },
           },
           [{ rows: [{ role: 'admin' }] }],
@@ -286,13 +286,13 @@ describe('GroupMemberController', () => {
         ],
         [
           'el usuario destino no existe',
-          { body: { username: 'ghost', role: 'member' } },
+          { body: { recipientUserId: MEMBER_ID, role: 'member' } },
           [{ rows: [{ role: 'owner' }] }, { rows: [] }],
           404,
         ],
         [
           'el usuario ya es miembro',
-          { body: { username: 'existingmember', role: 'member' } },
+          { body: { recipientUserId: MEMBER_ID, role: 'member' } },
           [
             { rows: [{ role: 'owner' }] },
             { rows: [{ id: MEMBER_ID }] },

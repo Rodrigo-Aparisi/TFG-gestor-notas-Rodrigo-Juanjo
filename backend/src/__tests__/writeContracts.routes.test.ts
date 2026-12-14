@@ -47,7 +47,7 @@ beforeEach(() => {
 });
 it.each([
   ['put', `/notes/shared-notes/${id}`, { title: 'x', images: [] }],
-  ['post', '/notes/share', { noteId: id, username: 'ana', canEdit: 'false' }],
+  ['post', '/notes/share', { noteId: id, recipientUserId: id, canEdit: 'false' }],
   ['put', '/account/settings', { notifications_enabled: 'false' }],
   ['post', '/groups/add-note', { groupId: id, noteId: id }],
   ['put', '/groups/reorder', { groupIds: ['1', '1'] }],

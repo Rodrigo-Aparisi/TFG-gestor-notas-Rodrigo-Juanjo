@@ -65,10 +65,7 @@ export const updateGroupDescriptionSchema = z
  */
 export const addGroupMemberSchema = z
   .object({
-    username: z
-      .string()
-      .min(1, 'El nombre de usuario es requerido')
-      .regex(/^[a-zA-Z0-9_-]+$/, 'Nombre de usuario inválido'),
+    recipientUserId: z.string().uuid(),
     role: z
       .enum(['admin', 'member'], {
         error: 'Rol debe ser admin o member (owner solo puede haber uno)',
@@ -91,11 +88,7 @@ export const updateMemberRoleSchema = z
 /**
  * INVITAR POR EMAIL
  */
-export const inviteByEmailSchema = z
-  .object({
-    email: z.string().email('Email inválido'),
-  })
-  .strict();
+export const inviteByEmailSchema = z.object({ recipientUserId: z.string().uuid() }).strict();
 
 /**
  * TRANSFERIR PROPIEDAD

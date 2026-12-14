@@ -11,7 +11,7 @@ const id = '550e8400-e29b-41d4-a716-446655440000';
 it.each([
   [s.sharedEditBody, { images: [] }],
   [s.sharedEditBody, { title: 'x', user_id: id }],
-  [s.shareBody, { noteId: id, username: 'ana', canEdit: 'false' }],
+  [s.shareBody, { noteId: id, recipientUserId: id, canEdit: 'false' }],
   [s.settingsBody, { notifications_enabled: 'false' }],
   [s.personalCreateBody, { name: 'x', noteIds: [id, id] }],
   [s.personalIdParams, { id }],
@@ -52,7 +52,7 @@ it.each([
   expect(s.notesQuery.parse(input)).toEqual(expected);
 });
 it('aplica defaults, trim y falsos explícitos', () => {
-  expect(s.shareBody.parse({ noteId: id, username: 'ana' })).toMatchObject({
+  expect(s.shareBody.parse({ noteId: id, recipientUserId: id })).toMatchObject({
     canEdit: false,
     includeImages: true,
   });

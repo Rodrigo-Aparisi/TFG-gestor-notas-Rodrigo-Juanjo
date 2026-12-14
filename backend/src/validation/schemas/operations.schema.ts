@@ -12,11 +12,7 @@ const personalId = z.union([
 const title = z.string().min(1).max(200);
 const content = z.string().max(50000);
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
-const username = z
-  .string()
-  .min(3)
-  .max(50)
-  .regex(/^[a-zA-Z0-9_-]+$/);
+
 const noteIds = z
   .array(uuid)
   .max(1000)
@@ -65,13 +61,17 @@ export const sharedEditBody = z
 export const shareBody = z
   .object({
     noteId: uuid,
-    username,
+    recipientUserId: uuid,
     canEdit: z.boolean().default(false),
     includeImages: z.boolean().default(true),
   })
   .strict();
 export const sharePermissionsBody = z
-  .object({ username, canEdit: z.boolean().optional(), includeImages: z.boolean().optional() })
+  .object({
+    recipientUserId: uuid,
+    canEdit: z.boolean().optional(),
+    includeImages: z.boolean().optional(),
+  })
   .strict()
   .refine(
     data => data.canEdit !== undefined || data.includeImages !== undefined,
