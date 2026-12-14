@@ -17,6 +17,8 @@ ENV NODE_ENV=production
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/package.json ./
+# Migraciones y manifiesto de adopción para el servicio migrate (node dist/migrate.js, K-22)
+COPY --from=builder /app/migrations ./migrations
 
 # Raíz de los ficheros subidos (K-10): compose monta aquí el volumen uploads_data. Las plantillas
 # de correo van en dist/templates (las copia el postbuild, K-09).

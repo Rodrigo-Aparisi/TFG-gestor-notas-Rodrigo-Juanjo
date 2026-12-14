@@ -73,14 +73,14 @@ Crear `backend/.env` con las variables necesarias (ver sección [Variables de en
 
 ### 3. Inicializar la base de datos
 
-`database.sql` es la **única fuente del esquema** (el mismo archivo que Docker monta y ejecuta). Crea la base de datos y aplica el esquema:
+El esquema lo crea el ejecutor de migraciones de `backend/migrations/` (`000_baseline.sql` es el esquema base). Crea la base de datos y, con `backend/.env` listo, aplica las migraciones:
 
 ```bash
 createdb olympus_scribe
-psql -d olympus_scribe -f database.sql
+cd backend && npm run migrate
 ```
 
-> El archivo no incluye `CREATE DATABASE` (en Docker la crea `POSTGRES_DB`). Los cambios incrementales posteriores al esquema base viven en `backend/migrations/`.
+> Repetir `npm run migrate` no cambia nada: solo aplica lo que no está en la tabla `schema_migrations`. Con Docker lo hace el servicio `migrate`. Cómo funciona y cómo escribir una migración nueva: [`backend/migrations/README.md`](backend/migrations/README.md).
 
 ### 4. Configurar el frontend
 
@@ -182,6 +182,7 @@ REACT_APP_API_URL=http://localhost:3001/api
 ```
 TFG-gestor-notas-Rodrigo-Juanjo/
 ├── backend/
+│   ├── migrations/          # Esquema: 000 (base) en adelante y su manifiesto de adopción
 │   └── src/
 │       ├── config/          # Multer, logger, configuraciones
 │       ├── controllers/     # Lógica de negocio
@@ -218,7 +219,7 @@ TFG-gestor-notas-Rodrigo-Juanjo/
 │   ├── architecture.md      # Arquitectura técnica y decisiones de diseño
 │   ├── documentation.md     # Referencia de la API REST y guía funcional
 │   └── pending-tasks.md     # Tareas pendientes y deuda técnica
-└── database.sql             # Schema PostgreSQL completo
+└── docker-compose.yml       # postgres, migrate, backend y frontend
 ```
 
 ---

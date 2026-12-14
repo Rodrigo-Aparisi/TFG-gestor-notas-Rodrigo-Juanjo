@@ -13,11 +13,10 @@ services:
       POSTGRES_DB: ${DB_NAME:-olympus_scribe}
       TZ: ${TZ:-Europe/Madrid}
       PGTZ: ${TZ:-Europe/Madrid}
-    # Sin ports: solo la red interna de compose llega a Postgres (K-19)
+    # Sin ports: solo la red interna de compose llega a Postgres (K-19). El esquema no lo crea
+    # Postgres al arrancar: lo crea el servicio migrate (K-22).
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      # Fuente única del esquema: el mismo database.sql que se usa en setup manual
-      - ./database.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
     networks:
       - app
     healthcheck:
@@ -26,6 +25,31 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+
+  # Un solo uso, con la imagen del backend: deja el esquema al día antes de que el backend
+  # arranque (backend/migrations/README.md). Adopta una base sin registro solo si su esquema es
+  # el de 000 a 003.
+  migrate:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: 'no'
+    command: ['node', 'dist/migrate.js']
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-olympus}
+      DB_PASSWORD: ${DB_PASSWORD:?falta DB_PASSWORD}
+      DB_NAME: ${DB_NAME:-olympus_scribe}
+      DB_SSL: 'false'
+    networks:
+      - app
+    healthcheck:
+      disable: true
 
   backend:
     build:
@@ -36,6 +60,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     environment:
       NODE_ENV: production
       PORT: 3001
