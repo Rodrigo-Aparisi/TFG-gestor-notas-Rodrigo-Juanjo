@@ -1,6 +1,6 @@
-# Lavado B: privacidad y seguridad (plan de implementación, incrementos 1 a 4)
+# Lavado B: privacidad y seguridad (plan ejecutable, incrementos 1 a 5)
 
-**Goal:** Implementar los primeros cuatro incrementos de B sobre A1: cerrar las filtraciones y las autorizaciones omitidas, retirar credenciales de logs y URLs, construir impresión y correo seguros y entregar validación con zod 4. Los once incrementos restantes tienen aquí su objetivo, dependencias y pruebas de aceptación; sus planes ejecutables se escribirán cuando existan A2 y A4.
+**Goal:** Entregar el plan ejecutable de los incrementos 1 a 5 de B: cerrar filtraciones y autorizaciones omitidas, retirar credenciales de logs y URLs, construir impresión y correo seguros, entregar validación con zod 4 y añadir preflight, identidad normalizada y destinatarios por id sobre los contratos ya entregados por A2. Los diez incrementos restantes conservan su objetivo, dependencias y aceptación; se detallarán sobre las interfaces efectivamente disponibles de A.
 
 **Architecture:** Cambios acotados sobre Express 4, PostgreSQL y la SPA actual. Primero se cierran las fronteras existentes sin cambiar el esquema. Después se sustituye el transporte del reset, se elimina la interpolación HTML y se conecta la validación a los valores que usan los controladores. No se anticipan las tablas de sesiones, identidad ni adjuntos. Cada tarea contiene una prueba roja, su ejecución, el código mínimo, la comprobación verde y un commit. Ejecutar en orden; no integrar un incremento incompleto.
 
@@ -2892,13 +2892,2016 @@ Esperado: un commit solo con esos archivos. Gate sobre `git archive`, revisión 
 
 ## Incremento 5. Preflight, identidad normalizada y destinatarios por id
 
-**Goal:** Implementar `preflightB.ts` con la salida agregada cerrada de la spec 5, claves `username_key` y `email_key` únicas y coherentes, búsqueda exacta autenticada y selección confirmada con `recipientUserId`. No fusionar ni renombrar automáticamente cuentas. Retirar cualquier propuesta de código público.
+**Goal:** Entregar el preflight agregado previo, B-M1, identidad normalizada gobernada por PostgreSQL y destinatarios seleccionados por id. Conservar ids y nombres visibles; ninguna cuenta se fusiona ni se renombra automáticamente.
 
-**Files:** `backend/src/scripts/preflightB.ts`, nueva migración B-M1 en `backend/migrations/`, esquemas de usuario y operaciones, controladores de auth, cuenta, compartición y miembros; `frontend/src/components/Notes/ShareNote.tsx`, `UserGroups/AddMemberModal.tsx`, servicios y pruebas de identidad. El número SQL se reserva con A cuando exista el runner.
+**Base y rama:** `lavado-b/05-identidad`, desde `lavado` en `9fdb7330c606fe8c4f6aee2e64befa235233b4cc`. Este turno solo escribe el plan. Al implementar:
 
-**Interfaz de A que espera:** A2: `backend/src/migrate.ts`, `schema_migrations`, configuración `DB_*`, PostgreSQL real en CI y `testDb`. A4: `e2e/` para selección, cancelación y respuestas tardías; límites configurables para búsqueda. `UPLOADS_DIR` se incorpora al inventario físico en el 10.
+~~~bash
+git switch -c lavado-b/05-identidad 9fdb7330c606fe8c4f6aee2e64befa235233b4cc
+export npm_config_cache="$TMPDIR/npm-cache"
+export npm_config_update_notifier=false
+~~~
 
-**Pruebas que lo bloquean:** colisiones sintéticas, nombre histórico inválido, clave vacía, alta y edición concurrentes, rechazo de nombres/emails como destinatario de mutación, búsqueda exacta con `%`, `_` y query repetida sin patrones SQL, búsqueda sin email/perfil, borrado de selección al editar y descarte de respuestas tardías. Preflight de solo lectura con límites, salida fija y señuelos en stdout/stderr; base vacía y antigua convergen. La ejecución productiva del preflight requiere aprobación separada de Nix sobre el script concreto.
+Esperado: rama creada en ese commit, código 0. Usar el Node del sistema y las dependencias instaladas por Claude; no ejecutar `npm ci`, `npm install` ni `git config`. Localizar símbolos, no números de línea. Los bloques siguientes son archivos completos cuando dicen crear y sustituciones delimitadas cuando dicen modificar.
+
+**Interfaces de A:** A2 ya entrega `migrate.ts`, `migrator/`, `schema_migrations`, `DB_*`, `testDb` y `test:pg`. El coordinador ha confirmado 004 para `004_identidad_normalizada.sql`: 000 a 003 están ocupados y A2.5 no añadió migraciones. No editar 000 a 003 ni `baseline-manifest.json`. B-M1 sigue el contrato de `backend/migrations/README.md`, incluida la comprobación del manifiesto.
+
+A2.5 ya está integrado en esta base, descendiente de 2ebd984, con sus diez archivos: `backend/src/config/env.ts`, `backend/src/services/emailService.ts`, `backend/src/index.ts`, `backend/.env.example`, `docker-compose.yml`, `.env.docker.example`, `backend/src/services/emailTransport.ts`, `backend/src/__tests__/emailPrivacy.test.ts`, `backend/src/__tests__/emailService.templates.test.ts` y `backend/src/__tests__/emailTransport.test.ts`. B5 no edita ninguno. A2.5 no cambió migraciones, frontend ni package.json; se conservan las interfaces de `buildClientConfig` y `sendPasswordResetEmail(email, resetToken, username)`. La rama de B5 parte de esa base y entra en lavado por fast-forward si no hay entradas posteriores. Una entrada posterior exige incorporar lavado mediante merge y ejecutar el gate común sobre el commit resultante.
+
+**Aceptación:** gate de Claude sobre `git archive`, comparación contra la última aceptación, revisión de Claude y OK de Nix antes de entrar en lavado. Sin push. Base: backend `test:ci` 47 suites/459 casos; `test:pg` 3/36; frontend `test:ci` 22/120. Las diferencias de cada tarea son adicionales a la base aceptada, también si lavado recibe otra integración antes de B5. No borrar, saltar ni renombrar casos anteriores para cuadrar cifras. Los títulos históricos que mencionan username se mantienen para el comparador; sus cuerpos pasan a probar el destinatario obligatorio por id. El error EPERM de Supertest en este sandbox no es una regresión. Aquí no hay Docker ni PostgreSQL; los comandos PG y sus resultados son expectativas que Claude verifica con datos exclusivamente sintéticos.
+
+El frontend usa `resetMocks: true` de react-scripts 5.0.1, sin sobrescritura en package.json. Toda implementación de un mock se fija en `beforeEach` o dentro del test: `mockClear()` solo borra llamadas y no repone lo que `resetMocks` elimina. Seguir el patrón de `frontend/src/pages/__tests__/settingsAccountSync.test.tsx` y `frontend/src/hooks/__tests__/useUserGroups.uploads.test.ts`; no depender únicamente de `jest.fn(impl)` al cargar el módulo.
+
+Los typechecks siguen la aceptación común: backend `npm run typecheck` con código 0, frontend provisional mientras exista su configuración incompatible con código 2 por deuda preexistente y cero diagnósticos nuevos en la lista normalizada, no solo en el total. Un paso ya verde debe continuar verde. No se usa un typecheck fallido como prueba de corrección.
+
+A4 aún no existe. Se prueban ahora selección explícita, edición que invalida selección, cancelación, desmontaje y respuestas tardías con Testing Library y dobles. Quedan pendientes en el futuro `e2e/`: esos recorridos en navegador real, teclado/foco del modal, navegación y cambio de grupo durante una búsqueda, petición cancelada en la red, destino por id observado en ambas mutaciones y 429 real. No se inventan archivos ni comandos de `e2e/`. Hoy la búsqueda hereda `generalApiLimiter`: 100 peticiones/15 minutos/IP en producción y omisión fuera de producción. La UI espera 350 ms y no repite automáticamente una búsqueda ni un 429. A4 entregará configuración; B15 completará el cubo de búsqueda de la spec. No se anuncia ahora un límite nuevo del servidor.
+
+### Task 5.1: Preflight agregado, acotado y de solo lectura
+
+**Files:** crear `backend/src/scripts/preflightB.ts`, `backend/src/scripts/preflightMetrics.ts`, `backend/src/__tests__/preflightB.test.ts` y `backend/src/__tests__/pg/preflightB.test.ts`. Verificar `backend/src/__tests__/logSinks.test.ts` sin modificarlo.
+
+**Interfaces:**
+
+- Consumes: esquema anterior 000 a 003, ledger opcional, manifiesto de A, cliente propio con `DB_*`, zod 4 y orígenes configurados de la aplicación.
+- Produces: JSON de claves cerradas, contadores enteros y categorías cerradas. Nunca filas, ids, ejemplos, emails, hashes, SQL, rutas ni errores crudos. Ningún acceso al pool, API, scheduler, Internet o volumen.
+
+El incremento 10 incorpora resolución, inventario, decodificación, cuotas en bytes y capacidad, como ordena la spec 7. Sus métricas ya tienen claves fijas y valor categórico `pendiente_incremento_10`, nunca un cero que parezca medido. Las métricas SQL aún no obtenidas llevan `no_medido`. El resultado global de B5 siempre es `incompleto`, incluso sin anomalías: no habilita corte ni migración productiva. Los errores SQL incrementan únicamente `errores_bd`; un fallo al leer los recursos locales del programa incrementa `errores_disco`. No implementar todavía el modo posterior ni fingir que se ha inspeccionado un archivo.
+
+Nix debe aprobar por separado el script concreto antes de consultar producción. Este plan no ordena esa consulta ni ejecuta preflight contra datos reales. El único comando productivo propuesto para esa aprobación, fuera de las tareas ejecutables, es el de la spec 5: `(umask 077 && set -C && docker compose run --rm --no-deps --user node --workdir /app --entrypoint node backend dist/scripts/preflightB.js > preflight-b.json)`, desde la VM y por Nix o su operador. El informe queda allí con permisos 600, sin sobrescritura ni envío a evidencia. Nix decide renombres y correcciones de email localmente; después se repite preflight. Una aprobación del plan o del corte no sustituye esa autorización.
+
+- [ ] **Step 1: Pruebas rojas.** Crear `backend/src/__tests__/preflightB.test.ts`:
+
+~~~ts
+import { Client } from 'pg';
+import { emptyReport, encodeReport, inspectPreflight, runPreflight } from '../scripts/preflightB';
+import { metricSql, deferredMetrics } from '../scripts/preflightMetrics';
+
+const decoy = 'SEÑUELO_persona@example.test_/privado/token_contenido';
+const manifest = {
+  extensions: {}, tables: {}, tableKinds: {}, constraints: {},
+  indexes: {}, views: {}, functions: {}, triggers: {},
+};
+function fake(fail?: string) {
+  let onError = () => {};
+  const query = jest.fn(async (sql: string) => {
+    if (sql === fail) throw new Error(decoy);
+    if (sql === 'SHOW transaction_read_only') return { rows: [{ transaction_read_only: 'on' }] };
+    if (sql.includes("to_regclass('public.schema_migrations')")) return { rows: [{ t: null }] };
+    if (sql.startsWith('SELECT count(') || sql.startsWith('SELECT coalesce(sum')) return { rows: [{ n: '0' }] };
+    if (sql.startsWith('FETCH')) return { rows: [] };
+    return { rows: [] };
+  });
+  const client = {
+    connect: jest.fn(async () => {}), end: jest.fn(async () => {}),
+    query, on: jest.fn((_event: string, fn: () => void) => { onError = fn; }),
+  };
+  return { client: client as unknown as Client, query, lose: () => onError() };
+}
+afterEach(() => jest.restoreAllMocks());
+
+it('el codificador solo emite las claves y categorías cerradas', () => {
+  const report = emptyReport();
+  expect(Object.keys(report.metricas)).toEqual([...Object.keys(metricSql), ...deferredMetrics]);
+  expect(Object.values(report.metricas).every(v => v === 'no_medido' || v === 'pendiente_incremento_10')).toBe(true);
+  expect(JSON.parse(encodeReport(report)).resultado).toBe('incompleto');
+  expect(() => encodeReport({ ...report, intruso: decoy } as typeof report)).toThrow('informe_invalido');
+  report.metricas.usuarios = decoy as never;
+  expect(() => encodeReport(report)).toThrow('informe_invalido');
+});
+
+it('abre READ ONLY antes de leer y termina con ROLLBACK y cierre', async () => {
+  const { client, query } = fake();
+  const timer = jest.spyOn(global, 'setTimeout');
+  const report = await inspectPreflight(client, manifest, [], []);
+  expect(timer).toHaveBeenCalledWith(expect.any(Function), 30000);
+  for (const setting of ["SET LOCAL statement_timeout = '3s'", "SET LOCAL lock_timeout = '1s'", "SET LOCAL idle_in_transaction_session_timeout = '5s'", "SET LOCAL work_mem = '4MB'"])
+    expect(query).toHaveBeenCalledWith(setting, []);
+  expect(query.mock.calls[0][0]).toBe('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+  expect(query.mock.calls.findIndex(([s]) => s === 'SHOW transaction_read_only'))
+    .toBeLessThan(query.mock.calls.findIndex(([s]) => s.includes('pg_extension')));
+  expect(query.mock.calls[query.mock.calls.length - 1]?.[0]).toBe('ROLLBACK');
+  expect(client.end).toHaveBeenCalledTimes(1);
+  expect(report.resultado).toBe('incompleto');
+  expect(report.metricas.usuarios).toBe(0);
+  expect(report.metricas.errores_bd).toBe(0);
+});
+
+it.each(['BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY', 'SHOW transaction_read_only',
+  metricSql.usuarios])('un fallo en %s no filtra señuelos por stdout ni stderr', async failure => {
+  const { client } = fake(failure);
+  const stdout = jest.spyOn(process.stdout, 'write').mockImplementation(() => true);
+  const stderr = jest.spyOn(console, 'error').mockImplementation(() => {});
+  expect(await runPreflight(async () => inspectPreflight(client, manifest, [], []))).toBe(2);
+  expect(stdout).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(String(stdout.mock.calls[0][0])).metricas.errores_bd).toBe(1);
+  expect(stderr).toHaveBeenCalledWith('preflight_incompleto');
+  expect(JSON.stringify([...stdout.mock.calls, ...stderr.mock.calls])).not.toContain(decoy);
+});
+
+it('rechaza una conexión que no confirme READ ONLY', async () => {
+  const { client, query } = fake();
+  query.mockImplementation(async () => ({ rows: [] }));
+  const report = await inspectPreflight(client, manifest, [], []);
+  expect(report.metricas.errores_bd).toBe(1);
+  expect(report.metricas.usuarios).toBe('no_medido');
+});
+
+it('un fallo de configuración o de fichero tampoco sale crudo', async () => {
+  const out = jest.spyOn(process.stdout, 'write').mockImplementation(() => true);
+  const err = jest.spyOn(console, 'error').mockImplementation(() => {});
+  await runPreflight(async () => { throw new Error(decoy); });
+  expect(JSON.parse(String(out.mock.calls[0][0])).metricas.errores_disco).toBe(1);
+  expect(JSON.stringify([out.mock.calls, err.mock.calls])).not.toContain(decoy);
+});
+
+it('un contador inválido o una referencia fuera de límite hacen fallar cerrado', async () => {
+  const { client, query } = fake();
+  const original = query.getMockImplementation()!;
+  query.mockImplementation(async sql => sql === metricSql.usuarios
+    ? { rows: [{ n: decoy }] } as never : original(sql));
+  const report = await inspectPreflight(client, manifest, [], []);
+  expect(report.metricas.errores_bd).toBe(1);
+  expect(encodeReport(report)).not.toContain(decoy);
+  const bounded = fake();
+  const regular = bounded.query.getMockImplementation()!;
+  bounded.query.mockImplementation(async sql => sql.startsWith('FETCH')
+    ? { rows: [{ ref: decoy.repeat(30) }] } as never : regular(sql));
+  const oversized = await inspectPreflight(bounded.client, manifest, [], []);
+  expect(oversized.metricas.errores_bd).toBe(1);
+  expect(encodeReport(oversized)).not.toContain(decoy);
+});
+~~~
+
+Crear `backend/src/__tests__/pg/preflightB.test.ts`:
+
+~~~ts
+import fs from 'fs';
+import { Client } from 'pg';
+import { createEmptyDb, applyHistorically, withClient, EmptyDb, MANIFEST_PATH, MIGRATIONS_DIR } from '../helpers/testDb';
+import { loadMigrations } from '../../migrator/runner';
+import { inspectPreflight, encodeReport, runPreflight } from '../../scripts/preflightB';
+
+let db: EmptyDb;
+const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'));
+beforeEach(async () => { db = await createEmptyDb(); await applyHistorically(db.connection); });
+afterEach(async () => { await db.drop(); jest.restoreAllMocks(); });
+const inspect = () => inspectPreflight(
+  new Client({ ...db.connection, statement_timeout: 3000, query_timeout: 4000 }),
+  manifest, loadMigrations(MIGRATIONS_DIR), ['https://app.example.test']
+);
+
+it('cuenta colisiones, vacíos, política y señuelos sin modificar filas', async () => {
+  await withClient(db.connection, c => c.query(
+    "INSERT INTO users(username,email,password) VALUES ('Ana','A@example.test','SEÑUELO'), ('ana','a@example.test','SEÑUELO'), (' ana ',' a@example.test ','SEÑUELO'), (' ',' ','SEÑUELO'), ('éva','invalido','SEÑUELO')"
+  ));
+  const before = await withClient(db.connection, c => c.query('SELECT * FROM users ORDER BY id'));
+  const r = await inspect();
+  expect(r.metricas).toMatchObject({
+    usuarios: 5, nombres_minusculas_clases: 1, nombres_minusculas_cuentas: 2,
+    nombres_recortados_clases: 1, nombres_recortados_cuentas: 3,
+    nombres_vacios: 1, nombres_espacios: 2, nombres_invalidos: 2,
+    correos_clases: 1, correos_cuentas: 3, correos_vacios: 1,
+    correos_espacios: 2, correos_invalidos: 2, migraciones: 0,
+  });
+  const after = await withClient(db.connection, c => c.query('SELECT * FROM users ORDER BY id'));
+  expect(after.rows).toEqual(before.rows);
+  const out = jest.spyOn(process.stdout, 'write').mockImplementation(() => true);
+  const err = jest.spyOn(console, 'error').mockImplementation(() => {});
+  expect(await runPreflight(async () => r)).toBe(2);
+  for (const secret of ['SEÑUELO', 'example.test', 'éva']) {
+    expect(JSON.stringify([out.mock.calls, err.mock.calls])).not.toContain(secret);
+  }
+});
+
+it('cuenta anomalías de relaciones sin seleccionar contenido ni tokens', async () => {
+  await withClient(db.connection, async c => {
+    const { rows } = await c.query("INSERT INTO users(username,email,password) VALUES ('uno','uno@example.test','x'),('dos','dos@example.test','x') RETURNING id");
+    const a = rows[0].id, b = rows[1].id;
+    const note = await c.query("INSERT INTO notes(title,content,user_id,is_deleted) VALUES ('SEÑUELO','SEÑUELO',$1,true) RETURNING id", [a]);
+    await c.query('INSERT INTO shared_notes(note_id,owner_id,shared_with_id,can_edit,include_images) VALUES ($1,$2,$2,null,null)', [note.rows[0].id,b]);
+    await c.query("INSERT INTO password_reset_tokens(user_id,token,expires_at,used) VALUES (null,'SEÑUELO',now(),null)");
+  });
+  const r = await inspect();
+  expect(r.metricas).toMatchObject({
+    concesiones_papelera: 1, concesiones_propietario_distinto: 1,
+    concesiones_propias: 1, concesiones_can_edit_nulo: 1,
+    concesiones_include_images_nulo: 1, papelera_sin_fecha: 1,
+    reset_ambiguos: 1, reset_usuario_invalido: 1,
+  });
+  expect(encodeReport(r)).not.toContain('SEÑUELO');
+});
+
+it('clasifica referencias sin abrir archivos y mantiene categorías cero', async () => {
+  await withClient(db.connection, c => c.query(
+    "INSERT INTO notes(title,images) VALUES ('SEÑUELO', $1::text[])",
+    [[null, '', '/note-images/a.png', 'https://app.example.test/uploads/note-images/a.png',
+      'https://externo.example.test/a.png', 'file:///SEÑUELO', '/uploads/../SEÑUELO', 'SEÑUELO']]
+  ));
+  const r = await inspect();
+  expect(r.metricas).toMatchObject({
+    notas_referencias: 8, notas_arrays_elementos_nulos: 1, notas_referencias_vacias: 1,
+    notas_relativa_admitida: 1, notas_absoluta_admitida: 1,
+    notas_absoluta_no_admitida: 1, notas_esquema_no_http: 1,
+    notas_path_inseguro: 1, notas_formato_no_reconocido: 1,
+    grupos_referencias: 0, perfiles_referencias: 0,
+    archivos_regulares_personales: 'pendiente_incremento_10',
+  });
+  expect(encodeReport(r)).not.toContain('SEÑUELO');
+});
+
+it('un esquema incompleto entrega informe incompleto y error agregado', async () => {
+  await withClient(db.connection, c => c.query('ALTER TABLE users DROP COLUMN profile_image CASCADE'));
+  const r = await inspect();
+  expect(r.resultado).toBe('incompleto');
+  expect(r.metricas.objetos_ausentes).toBeGreaterThan(0);
+  expect(r.metricas.errores_bd).toBe(1);
+});
+~~~
+
+- [ ] **Step 2: Ejecutar y observar el rojo.**
+
+~~~bash
+(cd backend && npm test -- --runInBand src/__tests__/preflightB.test.ts)
+(cd backend && npm run test:pg -- src/__tests__/pg/preflightB.test.ts)
+~~~
+
+Esperado: código 1 por módulos `scripts/preflightB` y `preflightMetrics` ausentes. El segundo comando lo ejecuta Claude en su entorno PG; una base inaccesible no acredita este rojo.
+
+- [ ] **Step 3: Implementación mínima.** Crear `backend/src/scripts/preflightMetrics.ts`. Todas las interpolaciones siguientes proceden exclusivamente de las constantes de este archivo; ninguna columna, tabla o clave viene de datos.
+
+~~~ts
+import { z } from 'zod';
+const count = (from: string, where = 'true') =>
+  'SELECT count(*)::text AS n FROM ' + from + ' WHERE ' + where;
+const classes = (expression: string, accounts: boolean) =>
+  'SELECT ' + (accounts ? 'coalesce(sum(n),0)' : 'count(*)') +
+  "::text AS n FROM (SELECT count(*) AS n FROM users GROUP BY " + expression + ' HAVING count(*) > 1) d';
+export const emailPattern = z.regexes.email.source;
+export const metricSql: Record<string, string> = {
+  migraciones: '', checksums_inesperados: '', objetos_ausentes: '',
+  errores_bd: '', errores_disco: '', errores_decodificador: '',
+  usuarios: count('users'),
+  notas_activas: count('notes','is_deleted IS FALSE'),
+  notas_papelera: count('notes','is_deleted IS TRUE'),
+  notas_estado_nulo: count('notes','is_deleted IS NULL'),
+  concesiones: count('shared_notes'), grupos: count('user_groups'),
+  membresias: count('group_members'), notas_grupo: count('group_notes'),
+  grupos_personales: count('note_groups'), asociaciones_personales: count('note_group_items'),
+  perfiles_con_imagen: count('users',"profile_image IS NOT NULL AND profile_image <> ''"),
+  nombres_minusculas_clases: classes('lower(username)',false),
+  nombres_minusculas_cuentas: classes('lower(username)',true),
+  nombres_recortados_clases: classes('lower(btrim(username))',false),
+  nombres_recortados_cuentas: classes('lower(btrim(username))',true),
+  nombres_vacios: count('users',"btrim(username) = ''"),
+  nombres_espacios: count('users','username <> btrim(username)'),
+  nombres_invalidos: count('users',"btrim(username) !~ '^[A-Za-z0-9_-]{3,50}$'"),
+  correos_clases: classes('lower(btrim(email))',false),
+  correos_cuentas: classes('lower(btrim(email))',true),
+  correos_vacios: count('users',"btrim(email) = ''"),
+  correos_espacios: count('users','email <> btrim(email)'),
+  correos_invalidos: count('users','btrim(email) !~* $1'),
+  concesiones_papelera: count('shared_notes s JOIN notes n ON n.id=s.note_id','n.is_deleted IS TRUE'),
+  concesiones_propietario_distinto: count('shared_notes s JOIN notes n ON n.id=s.note_id','s.owner_id IS DISTINCT FROM n.user_id'),
+  concesiones_nota_invalida: count('shared_notes s','NOT EXISTS (SELECT 1 FROM notes n WHERE n.id=s.note_id)'),
+  concesiones_propietario_invalido: count('shared_notes s','NOT EXISTS (SELECT 1 FROM users u WHERE u.id=s.owner_id)'),
+  concesiones_destinatario_invalido: count('shared_notes s','NOT EXISTS (SELECT 1 FROM users u WHERE u.id=s.shared_with_id)'),
+  concesiones_propias: count('shared_notes','owner_id=shared_with_id'),
+  concesiones_can_edit_nulo: count('shared_notes','can_edit IS NULL'),
+  concesiones_include_images_nulo: count('shared_notes','include_images IS NULL'),
+  concesiones_pares_duplicados: count('(SELECT note_id,shared_with_id FROM shared_notes GROUP BY note_id,shared_with_id HAVING count(*)>1) d'),
+  notas_propietario_invalido: count('notes n','NOT EXISTS (SELECT 1 FROM users u WHERE u.id=n.user_id)'),
+  personales_propietario_invalido: count('note_groups g','NOT EXISTS (SELECT 1 FROM users u WHERE u.id=g.user_id)'),
+  asociaciones_nota_invalida: count('note_group_items i','NOT EXISTS (SELECT 1 FROM notes n WHERE n.id=i.note_id)'),
+  asociaciones_grupo_invalido: count('note_group_items i','NOT EXISTS (SELECT 1 FROM note_groups g WHERE g.id=i.group_id)'),
+  asociaciones_propietario_distinto: count('note_group_items i JOIN notes n ON n.id=i.note_id JOIN note_groups g ON g.id=i.group_id','n.user_id IS DISTINCT FROM g.user_id'),
+  activas_con_fecha: count('notes','is_deleted IS FALSE AND deleted_at IS NOT NULL'),
+  papelera_sin_fecha: count('notes','is_deleted IS TRUE AND deleted_at IS NULL'),
+  grupos_propietario_invalido: count('user_groups g','NOT EXISTS (SELECT 1 FROM users u WHERE u.id=g.owner_id)'),
+  grupos_sin_membresia_propietario: count('user_groups g','NOT EXISTS (SELECT 1 FROM group_members m WHERE m.group_id=g.id AND m.user_id=g.owner_id)'),
+  grupos_rol_propietario_incorrecto: count('user_groups g',"EXISTS (SELECT 1 FROM group_members m WHERE m.group_id=g.id AND m.user_id=g.owner_id AND m.role <> 'owner')"),
+  grupos_cero_owner: count('user_groups g',"(SELECT count(*) FROM group_members m WHERE m.group_id=g.id AND m.role='owner')=0"),
+  grupos_varios_owner: count('user_groups g',"(SELECT count(*) FROM group_members m WHERE m.group_id=g.id AND m.role='owner')>1"),
+  grupos_owner_ajeno: count('user_groups g',"EXISTS (SELECT 1 FROM group_members m WHERE m.group_id=g.id AND m.role='owner' AND m.user_id IS DISTINCT FROM g.owner_id)"),
+  membresias_usuario_invalido: count('group_members m','NOT EXISTS (SELECT 1 FROM users u WHERE u.id=m.user_id)'),
+  membresias_grupo_invalido: count('group_members m','NOT EXISTS (SELECT 1 FROM user_groups g WHERE g.id=m.group_id)'),
+  membresias_pares_duplicados: count('(SELECT group_id,user_id FROM group_members GROUP BY group_id,user_id HAVING count(*)>1) d'),
+  autoria_grupo_invalido: count('group_notes n','NOT EXISTS (SELECT 1 FROM user_groups g WHERE g.id=n.group_id)'),
+  autoria_usuario_invalido: count('group_notes n','NOT EXISTS (SELECT 1 FROM users u WHERE u.id=n.user_id)'),
+  autoria_fuera_grupo: count('group_notes n','EXISTS (SELECT 1 FROM users u WHERE u.id=n.user_id) AND NOT EXISTS (SELECT 1 FROM group_members m WHERE m.group_id=n.group_id AND m.user_id=n.user_id)'),
+  cuentas_propietarias: count('users u','EXISTS (SELECT 1 FROM user_groups g WHERE g.owner_id=u.id)'),
+  reset_vigentes: count('password_reset_tokens','used IS FALSE AND expires_at>now()'),
+  reset_vencidos: count('password_reset_tokens','used IS FALSE AND expires_at<=now()'),
+  reset_usados: count('password_reset_tokens','used IS TRUE'),
+  reset_ambiguos: count('password_reset_tokens','used IS NULL OR expires_at IS NULL'),
+  notas_mas_diez_referencias: count('notes','cardinality(images)>10'),
+  grupos_mas_diez_referencias: count('group_notes','cardinality(images)>10'),
+};
+for (const [prefix, table] of [['refresh','refresh_tokens'],['blacklist','revoked_tokens'],['reset','password_reset_tokens']]) {
+  metricSql[prefix + '_usuario_invalido'] = count(table + ' t','NOT EXISTS (SELECT 1 FROM users u WHERE u.id=t.user_id)');
+  if (prefix !== 'reset') {
+    metricSql[prefix + '_vigentes'] = count(table,'expires_at>now()');
+    metricSql[prefix + '_vencidos'] = count(table,'expires_at<=now()');
+  }
+}
+export const referenceCategories = [
+  'relativa_admitida','absoluta_admitida','absoluta_no_admitida',
+  'esquema_no_http','path_inseguro','formato_no_reconocido',
+] as const;
+for (const [source, table, column] of [
+  ['notas','notes','images'], ['grupos','group_notes','images'], ['perfiles','users','profile_image'],
+]) {
+  const array = source === 'perfiles'
+    ? "CASE WHEN profile_image IS NULL THEN ARRAY[]::text[] ELSE ARRAY[profile_image] END" : column;
+  metricSql[source + '_referencias'] = 'SELECT count(*)::text AS n FROM ' + table + ', unnest(' + array + ') r';
+  metricSql[source + '_arrays_nulos'] = source === 'perfiles' ? 'SELECT count(*)::text AS n FROM users WHERE false' : count(table,column + ' IS NULL');
+  metricSql[source + '_arrays_elementos_nulos'] = count(table,'array_position(' + array + ',NULL) IS NOT NULL');
+  metricSql[source + '_referencias_vacias'] = 'SELECT count(*)::text AS n FROM ' + table + ', unnest(' + array + ") r WHERE btrim(r)=''";
+  for (const category of referenceCategories) metricSql[source + '_' + category] = '';
+}
+export const deferredMetrics = [
+  'local_presentes','local_ausentes','local_ilegibles','local_symlink_escape',
+  'objetos_referenciados_unicos','repeticiones_mismo_elemento','objetos_varias_notas_mismo_ambito',
+  'objetos_varias_cuentas','objetos_varios_grupos','objetos_ambitos_mixtos',
+  ...['personales','grupo','perfiles','otros'].flatMap(c => ['archivos_regulares_' + c,'bytes_' + c]),
+  ...['referenciados','sin_referencia','temporales'].flatMap(c => ['archivos_' + c,'bytes_' + c]),
+  'enlaces_simbolicos','entradas_no_regulares','archivos_ilegibles',
+  ...['jpeg','png','webp','gif','animacion','no_admitido','corrupto','limite_recursos'].flatMap(c => ['objetos_' + c,'bytes_' + c]),
+  'objetos_mayores_10mib','objetos_mayores_24mp','objetos_dimension_mayor_8192',
+  'objetos_metadatos','objetos_canonicos_mayores_10mib','bytes_canonicos_previstos',
+  ...['cuentas','grupos'].flatMap(c => [c + '_consumo_cero',c + '_dentro_cuota',c + '_sobre_cuota']),
+  'bytes_personales_asignables','bytes_grupo_asignables','bytes_ambiguos',
+  'capacidad_bytes_totales','capacidad_bytes_libres','bytes_margen_operativo',
+  'bytes_originales_necesarios','bytes_canonicos_necesarios','bytes_temporales_necesarios',
+  'bytes_copia_mismo_dispositivo','archivos_cambiados','referencias_no_resueltas','lecturas_fallidas',
+];
+export function classifyReference(value: string, origins: string[]): typeof referenceCategories[number] {
+  if (/[\\\\%\s]/.test(value) || value.includes('..') || value.startsWith('//'))
+    return 'path_inseguro';
+  let url: URL;
+  const relative = value.startsWith('/');
+  try { url = new URL(value, relative ? 'https://relative.invalid' : undefined); }
+  catch { return 'formato_no_reconocido'; }
+  if (!['http:','https:'].includes(url.protocol)) return 'esquema_no_http';
+  if (url.username || url.password || url.search || url.hash) return 'path_inseguro';
+  if (!relative && !origins.includes(url.origin)) return 'absoluta_no_admitida';
+  if (!/^\/(?:note-images|uploads\/(?:note-images|group-note-images|profile-images))\/[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(url.pathname))
+    return 'formato_no_reconocido';
+  return relative ? 'relativa_admitida' : 'absoluta_admitida';
+}
+~~~
+
+Crear `backend/src/scripts/preflightB.ts`:
+
+~~~ts
+import fs from 'fs';
+import path from 'path';
+import { Client, ClientBase } from 'pg';
+import { buildClientConfig } from '../config/dbConfig';
+import { loadMigrations, MigrationFile } from '../migrator/runner';
+import { readManifest, SchemaManifest } from '../migrator/manifest';
+import { metricSql, deferredMetrics, referenceCategories, classifyReference, emailPattern } from './preflightMetrics';
+
+type Value = number | 'no_medido' | 'pendiente_incremento_10';
+export function emptyReport() {
+  const metricas: Record<string, Value> = {};
+  for (const key of Object.keys(metricSql)) metricas[key] = 'no_medido';
+  for (const key of deferredMetrics) metricas[key] = 'pendiente_incremento_10';
+  return { version: 1, modo: 'previo', resultado: 'incompleto', metricas };
+}
+type Report = ReturnType<typeof emptyReport>;
+export function encodeReport(report: Report): string {
+  const template = emptyReport();
+  if (Object.keys(report).sort().join() !== 'metricas,modo,resultado,version' ||
+      report.version !== 1 || report.modo !== 'previo' || report.resultado !== 'incompleto' ||
+      Object.keys(report.metricas).join() !== Object.keys(template.metricas).join())
+    throw new Error('informe_invalido');
+  for (const [key, value] of Object.entries(report.metricas)) {
+    if (deferredMetrics.includes(key)) {
+      if (value !== 'pendiente_incremento_10') throw new Error('informe_invalido');
+    } else if (value !== 'no_medido' &&
+      !(typeof value === 'number' && Number.isSafeInteger(value) && value >= 0))
+      throw new Error('informe_invalido');
+  }
+  return JSON.stringify(report);
+}
+function integer(value: unknown): number {
+  if (typeof value !== 'string' || !/^[0-9]+$/.test(value)) throw new Error('contador_invalido');
+  const n = Number(value);
+  if (!Number.isSafeInteger(n)) throw new Error('contador_invalido');
+  return n;
+}
+export async function inspectPreflight(
+  client: Client, expected: SchemaManifest, files: MigrationFile[], origins: string[]
+): Promise<Report> {
+  const report = emptyReport();
+  let failed = false;
+  const deadline = Date.now() + 30000;
+  client.on('error', () => { failed = true; });
+  const timer = setTimeout(() => {
+    failed = true;
+    void client.end().catch(() => undefined);
+  }, 30000);
+  const q = async (sql: string, values: unknown[] = []) => {
+    if (failed || Date.now() >= deadline) throw new Error('limite');
+    return client.query(sql, values);
+  };
+  try {
+    await client.connect();
+    await q('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    await q("SET LOCAL statement_timeout = '3s'");
+    await q("SET LOCAL lock_timeout = '1s'");
+    await q("SET LOCAL idle_in_transaction_session_timeout = '5s'");
+    await q("SET LOCAL work_mem = '4MB'");
+    await q("SET LOCAL search_path = public, pg_catalog");
+    if ((await q('SHOW transaction_read_only')).rows[0]?.transaction_read_only !== 'on')
+      throw new Error('lectura_no_confirmada');
+    report.metricas.errores_bd = 0;
+    report.metricas.errores_disco = 0;
+    report.metricas.errores_decodificador = 0;
+    const actual = await readManifest({ query: q } as unknown as ClientBase);
+    let absent = 0;
+    for (const section of ['extensions','constraints','indexes','views','functions','triggers'] as const) {
+      for (const key of Object.keys(expected[section])) if (!(key in actual[section])) absent++;
+    }
+    for (const [table, columns] of Object.entries(expected.tables)) {
+      if (!(table in actual.tables)) absent++;
+      for (const column of Object.keys(columns)) if (!(column in (actual.tables[table] || {}))) absent++;
+    }
+    report.metricas.objetos_ausentes = absent;
+    report.metricas.migraciones = 0;
+    report.metricas.checksums_inesperados = 0;
+    if ((await q("SELECT to_regclass('public.schema_migrations') AS t")).rows[0]?.t) {
+      const ledger = await q('SELECT version, checksum FROM schema_migrations LIMIT 1001');
+      if (ledger.rows.length > 1000) throw new Error('limite');
+      report.metricas.migraciones = ledger.rows.length;
+      report.metricas.checksums_inesperados = ledger.rows.filter(row =>
+        files.find(file => file.version === row.version)?.checksum !== row.checksum).length;
+    }
+    for (const [key, sql] of Object.entries(metricSql)) {
+      if (sql) report.metricas[key] = integer((await q(sql, key === 'correos_invalidos' ? [emailPattern] : [])).rows[0]?.n);
+    }
+    let references = 0;
+    for (const [source, table, array] of [
+      ['notas','notes','images'],
+      ['grupos','group_notes','images'],
+      ['perfiles','users',"CASE WHEN profile_image IS NULL THEN ARRAY[]::text[] ELSE ARRAY[profile_image] END"],
+    ]) {
+      for (const category of referenceCategories) report.metricas[source + '_' + category] = 0;
+      await q('DECLARE refs NO SCROLL CURSOR FOR SELECT left(r,501) AS ref FROM ' + table +
+        ', unnest(' + array + ") r WHERE r IS NOT NULL AND btrim(r)<>''");
+      for (;;) {
+        const { rows } = await q('FETCH FORWARD 500 FROM refs');
+        if (!rows.length) break;
+        references += rows.length;
+        if (references > 100000) throw new Error('limite');
+        for (const row of rows) {
+          if (typeof row.ref !== 'string' || row.ref.length > 500) throw new Error('limite');
+          const key = source + '_' + classifyReference(row.ref, origins);
+          report.metricas[key] = (report.metricas[key] as number) + 1;
+        }
+      }
+      await q('CLOSE refs');
+    }
+    if (failed) throw new Error('conexion');
+  } catch {
+    report.metricas.errores_bd = 1;
+  } finally {
+    await client.query('ROLLBACK').catch(() => { report.metricas.errores_bd = 1; });
+    await client.end().catch(() => { report.metricas.errores_bd = 1; });
+    clearTimeout(timer);
+  }
+  return report;
+}
+export async function runPreflight(work: () => Promise<Report>): Promise<number> {
+  let report: Report;
+  try { report = await work(); }
+  catch {
+    report = emptyReport();
+    report.metricas.errores_disco = 1;
+  }
+  const aggregateLine = encodeReport(report);
+  process.stdout.write(aggregateLine + '\n');
+  console.error('preflight_incompleto');
+  return 2;
+}
+if (require.main === module) {
+  void runPreflight(async () => {
+    const dir = path.resolve(__dirname, '../../migrations');
+    const config = buildClientConfig();
+    const origins = [process.env.API_URL, process.env.APP_URL, process.env.APP_URL_2]
+      .filter((value): value is string => Boolean(value))
+      .map(value => {
+        const url = new URL(value);
+        if (!['http:','https:'].includes(url.protocol)) throw new Error('configuracion');
+        return url.origin;
+      });
+    if (!origins.length) throw new Error('configuracion');
+    return inspectPreflight(
+      new Client({ ...config, connectionTimeoutMillis: 2000, statement_timeout: 3000, query_timeout: 4000 }),
+      JSON.parse(fs.readFileSync(path.join(dir, 'baseline-manifest.json'),'utf8')),
+      loadMigrations(dir), origins
+    );
+  }).then(code => { process.exitCode = code; }, () => {
+    console.error('preflight_incompleto');
+    process.exitCode = 2;
+  });
+}
+~~~
+
+La transacción protege las lecturas aunque el usuario SQL pueda escribir. Hay 30 s totales, 3 s por sentencia, 1 s de espera de cerrojo, 5 s ocioso, conexión 2 s, lotes de 500 referencias y máximo 100.000 referencias de longitud 500. Un límite produce informe incompleto y código 2, sin resultados truncados presentados como completos. En B5 todos los resultados impiden el corte por faltar la parte física; por eso todavía no existe un resultado apto.
+
+La salida JSON se escribe en stdout únicamente después de `encodeReport`, que verifica claves cerradas, categorías cerradas y enteros seguros. Las pruebas intentan inyectar una clave y un valor señuelo y capturan stdout y stderr. Las llamadas nuevas de consola usan únicamente `console.error('preflight_incompleto')`, con categoría literal cerrada. `logSinks.test.ts` debe pasar tal como está, incluidos scripts y ambos árboles: no necesita añadir nombres a `safe` ni exclusiones. Nunca se registra `error.message`, conforme a `b2m_log_clash_closed_category_2026_12_08`.
+
+- [ ] **Step 4: Verde, formato y tipos.**
+
+~~~bash
+frontend/node_modules/.bin/prettier --write backend/src/scripts/preflightB.ts backend/src/scripts/preflightMetrics.ts backend/src/__tests__/preflightB.test.ts backend/src/__tests__/pg/preflightB.test.ts
+(cd backend && npm test -- --runInBand src/__tests__/preflightB.test.ts src/__tests__/logSinks.test.ts)
+(cd backend && npm run test:pg -- src/__tests__/pg/preflightB.test.ts)
+(cd backend && npm run typecheck)
+~~~
+
+Esperado: formato código 0; dos suites unitarias, 10 casos verdes, ocho nuevos; PG una suite, cuatro casos verdes. Typecheck sin diagnósticos nuevos según la aceptación del bloque. No se ejecuta la entrada CLI con la configuración del checkout. Variación: backend +1 suite/+8 casos, PG +1/+4, frontend +0/+0. Acumulado desde 9fdb733: 48/467, 4/40 y 22/120.
+
+- [ ] **Step 5: Commit.**
+
+~~~bash
+git add backend/src/scripts/preflightB.ts backend/src/scripts/preflightMetrics.ts backend/src/__tests__/preflightB.test.ts backend/src/__tests__/pg/preflightB.test.ts
+git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(privacidad): añade preflight agregado de solo lectura"
+~~~
+
+Esperado: un commit con esos cuatro archivos, sin informe ni datos.
+
+### Task 5.2: B-M1, backfill coherente y unicidad frente a carreras SQL
+
+**Files:** crear `backend/migrations/004_identidad_normalizada.sql` y `backend/src/__tests__/pg/identityMigration.test.ts`; modificar `backend/src/__tests__/pg/migrate.test.ts`.
+
+**Interfaces:**
+
+- Consumes: número 004 confirmado por el coordinador, runner de A y `testDb`, esquema anterior y datos sintéticos.
+- Produces: columnas generadas almacenadas `username_key` y `email_key`, NOT NULL, índices únicos y validación de datos históricos. PostgreSQL calcula `lower(btrim(valor))` al rellenar, insertar y editar. `btrim` recorta el espacio U+0020; ni el cliente ni una función JavaScript definen igualdad. Las contraseñas no se recortan.
+
+- [ ] **Step 1: Pruebas rojas.** Crear `identityMigration.test.ts`:
+
+~~~ts
+import fs from 'fs';
+import path from 'path';
+import { Pool } from 'pg';
+import { createEmptyDb, applyHistorically, withClient, EmptyDb, MANIFEST_PATH, MIGRATIONS_DIR } from '../helpers/testDb';
+import { runMigrations } from '../../migrator/runner';
+import { readManifest, diffManifests } from '../../migrator/manifest';
+let db: EmptyDb;
+let pool: Pool;
+const options = (d: EmptyDb) => ({ connection: d.connection, migrationsDir: MIGRATIONS_DIR, manifestPath: MANIFEST_PATH });
+beforeEach(async () => { db = await createEmptyDb(); pool = new Pool({ ...db.connection, max: 4 }); });
+afterEach(async () => { await pool.end(); await db.drop(); });
+const insert = (name: string, email: string) => pool.query(
+  'INSERT INTO users(username,email,password) VALUES($1,$2,$3) RETURNING id,username_key,email_key',
+  [name,email,'sintetica']
+);
+it('rellena sin cambiar visibles, ids ni destinatarios históricos', async () => {
+  await applyHistorically(db.connection);
+  const a = (await pool.query("INSERT INTO users(username,email,password) VALUES(' Ana ',' ANA@example.test ','x') RETURNING id")).rows[0].id;
+  const b = (await pool.query("INSERT INTO users(username,email,password) VALUES('Bea','bea@example.test','x') RETURNING id")).rows[0].id;
+  const note = (await pool.query("INSERT INTO notes(title,user_id) VALUES('Sintética',$1) RETURNING id",[a])).rows[0].id;
+  await pool.query('INSERT INTO shared_notes(note_id,owner_id,shared_with_id) VALUES($1,$2,$3)',[note,a,b]);
+  await runMigrations(options(db));
+  expect((await pool.query('SELECT id,username,email,username_key,email_key FROM users WHERE id=$1',[a])).rows[0])
+    .toEqual({id:a,username:' Ana ',email:' ANA@example.test ',username_key:'ana',email_key:'ana@example.test'});
+  expect((await pool.query('SELECT owner_id,shared_with_id FROM shared_notes')).rows).toEqual([{owner_id:a,shared_with_id:b}]);
+});
+it('base vacía y antigua convergen en esquema y claves', async () => {
+  const fresh = await createEmptyDb();
+  try {
+    await applyHistorically(db.connection);
+    await pool.query("INSERT INTO users(username,email,password) VALUES('Ana','ANA@example.test','x')");
+    await runMigrations(options(db));
+    await runMigrations(options(fresh));
+    await withClient(fresh.connection,c => c.query("INSERT INTO users(username,email,password) VALUES('Ana','ANA@example.test','x')"));
+    const oldManifest = await withClient(db.connection,readManifest);
+    const newManifest = await withClient(fresh.connection,readManifest);
+    expect(diffManifests(oldManifest,newManifest)).toEqual([]);
+    const sql = 'SELECT username,email,username_key,email_key FROM users';
+    expect((await withClient(fresh.connection,c=>c.query(sql))).rows).toEqual((await pool.query(sql)).rows);
+  } finally { await fresh.drop(); }
+});
+it('ledger repetible y SQL idempotente sin tocar baseline', async () => {
+  await runMigrations(options(db));
+  expect((await runMigrations(options(db))).applied).toEqual([]);
+  const sql = fs.readFileSync(path.join(MIGRATIONS_DIR,'004_identidad_normalizada.sql'),'utf8');
+  await withClient(db.connection,async client=>{
+    await client.query('BEGIN');
+    try { await client.query(sql); await client.query('COMMIT'); }
+    catch(error) { await client.query('ROLLBACK'); throw error; }
+  });
+  expect((await pool.query("SELECT count(*)::int AS n FROM schema_migrations WHERE version='004'")).rows[0].n).toBe(1);
+});
+it.each([
+  ['nombre duplicado', [['Ana','a@example.test'],[' ana ','b@example.test']]],
+  ['email duplicado', [['Ana','A@example.test'],['Bea',' a@example.test ']]],
+  ['nombre vacío', [[' ','a@example.test']]],
+  ['email vacío', [['Ana',' ']]],
+  ['nombre incompatible', [['éva','a@example.test']]],
+  ['email inválido', [['Ana','invalido']]],
+])('bloquea %s sin rellenar parcialmente ni anotar 004', async (_label, rows) => {
+  await applyHistorically(db.connection);
+  for (const [name,email] of rows) await pool.query('INSERT INTO users(username,email,password) VALUES($1,$2,$3)',[name,email,'x']);
+  await expect(runMigrations(options(db))).rejects.toMatchObject({code:'23514'});
+  expect((await pool.query("SELECT count(*)::int AS n FROM schema_migrations WHERE version='004'")).rows[0].n).toBe(0);
+  expect((await pool.query("SELECT count(*)::int AS n FROM information_schema.columns WHERE table_name='users' AND column_name='username_key'")).rows[0].n).toBe(0);
+  expect((await pool.query('SELECT count(*)::int AS n FROM users')).rows[0].n).toBe(rows.length);
+});
+it('la base impide claves falsas y recalcula al editar', async () => {
+  await runMigrations(options(db));
+  const id = (await insert('Ana','ANA@example.test')).rows[0].id;
+  await expect(pool.query("UPDATE users SET username_key='otra' WHERE id=$1",[id])).rejects.toMatchObject({code:'428C9'});
+  await pool.query("UPDATE users SET username=' Bea ',email=' BEA@example.test ' WHERE id=$1",[id]);
+  expect((await pool.query('SELECT username_key,email_key FROM users WHERE id=$1',[id])).rows[0])
+    .toEqual({username_key:'bea',email_key:'bea@example.test'});
+  await expect(pool.query("UPDATE users SET username=' ' WHERE id=$1",[id])).rejects.toMatchObject({code:'23514'});
+});
+it.each(['username','email'])('dos altas concurrentes chocan por %s', async field => {
+  await runMigrations(options(db));
+  const args = field==='username'
+    ? [['Ana','a@example.test'],[' ANA ','b@example.test']]
+    : [['Ana','a@example.test'],['Bea',' A@example.test ']];
+  const results = await Promise.allSettled(args.map(([name,email])=>insert(name,email)));
+  expect(results.filter(r=>r.status==='fulfilled')).toHaveLength(1);
+  expect(results.filter(r=>r.status==='rejected')).toHaveLength(1);
+  expect((results.find(r=>r.status==='rejected') as PromiseRejectedResult).reason.code).toBe('23505');
+  expect((await pool.query('SELECT count(*)::int AS n FROM users')).rows[0].n).toBe(1);
+});
+it.each(['username','email'])('dos ediciones concurrentes chocan por %s', async field => {
+  await runMigrations(options(db));
+  const a=(await insert('Ana','a@example.test')).rows[0].id;
+  const b=(await insert('Bea','b@example.test')).rows[0].id;
+  const values=field==='username' ? ['Nueva',' NUEVA '] : ['nueva@example.test',' NUEVA@example.test '];
+  const results=await Promise.allSettled([a,b].map((id,i)=>
+    pool.query('UPDATE users SET '+field+'=$1 WHERE id=$2',[values[i],id])));
+  expect(results.filter(r=>r.status==='fulfilled')).toHaveLength(1);
+  expect((results.find(r=>r.status==='rejected') as PromiseRejectedResult).reason.code).toBe('23505');
+});
+~~~
+
+- [ ] **Step 2: Ejecutar y observar el rojo.**
+
+~~~bash
+(cd backend && npm run test:pg -- src/__tests__/pg/identityMigration.test.ts)
+~~~
+
+Esperado en el gate PG: código 1 por columnas/migración ausentes y colisiones aceptadas; 14 casos nuevos. No sustituir estas carreras por mocks.
+
+- [ ] **Step 3: Implementación mínima.** Crear `004_identidad_normalizada.sql`:
+
+~~~sql
+LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE;
+
+DO $identity$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM users
+    WHERE btrim(username) !~ '^[A-Za-z0-9_-]{3,50}$'
+       OR btrim(email) !~* $email$^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$$email$
+  ) OR EXISTS (
+    SELECT 1 FROM users GROUP BY lower(btrim(username)) HAVING count(*) > 1
+  ) OR EXISTS (
+    SELECT 1 FROM users GROUP BY lower(btrim(email)) HAVING count(*) > 1
+  ) THEN
+    RAISE EXCEPTION 'identidad_bloqueada' USING ERRCODE = '23514';
+  END IF;
+END
+$identity$;
+
+ALTER TABLE users
+  ADD COLUMN IF NOT EXISTS username_key text GENERATED ALWAYS AS (lower(btrim(username))) STORED,
+  ADD COLUMN IF NOT EXISTS email_key text GENERATED ALWAYS AS (lower(btrim(email))) STORED;
+ALTER TABLE users ALTER COLUMN username_key SET NOT NULL;
+ALTER TABLE users ALTER COLUMN email_key SET NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS users_username_key_unique ON users(username_key);
+CREATE UNIQUE INDEX IF NOT EXISTS users_email_key_unique ON users(email_key);
+
+DO $identity$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='users'::regclass AND conname='users_identity_valid') THEN
+    ALTER TABLE users ADD CONSTRAINT users_identity_valid CHECK (
+      username_key <> '' AND email_key <> ''
+      AND btrim(username) ~ '^[A-Za-z0-9_-]{3,50}$'
+      AND btrim(email) ~* $email$^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$$email$
+    );
+  END IF;
+END
+$identity$;
+~~~
+
+No hay control de transacción de primer nivel. Los BEGIN internos de DO están permitidos por el README. El runner toma su cerrojo, abre la transacción y anota 004 solo al confirmar. Las columnas generadas hacen el backfill sin UPDATE de visibles ni disparo artificial de updated_at. El bloqueo impide nuevas escrituras entre comprobación y restricciones; después mandan los índices únicos. La expresión regular de email es la de zod 4.1.13 ya fijado, con igualdad por minúsculas y recorte, sin reglas de proveedor.
+
+Aislar los fixtures de `pg/migrate.test.ts`, que prueban el runner con 004 sintética. Cambiar la importación `migrationsWith` a `migrationsWith as copyMigrations`. Añadir antes de `const options`:
+
+~~~ts
+const fixtureDirs: string[] = [];
+function migrationsWith(extra: Record<string,string>): string {
+  const dir = copyMigrations({});
+  fixtureDirs.push(dir);
+  for (const file of fs.readdirSync(dir)) {
+    if (file.endsWith('.sql') && file.slice(0,3) > '003') fs.unlinkSync(path.join(dir,file));
+  }
+  for (const [file,sql] of Object.entries(extra)) fs.writeFileSync(path.join(dir,file),sql);
+  return dir;
+}
+const runnerBaselineDir = migrationsWith({});
+afterAll(() => {
+  for (const dir of fixtureDirs) fs.rmSync(dir,{recursive:true,force:true});
+});
+~~~
+
+En `options`, sustituir únicamente `migrationsDir: MIGRATIONS_DIR` por `migrationsDir: runnerBaselineDir`. Los casos del runner conservan sus nombres, expectativas y pruebas de cerrojo, checksum, transacción y adopción. `createTestDb` sigue ejecutando todas las migraciones reales. La nueva suite prueba específicamente B-M1; no se excluye 004 del gate de aplicación.
+
+- [ ] **Step 4: Verde, manifiesto, formato y tipos.**
+
+~~~bash
+frontend/node_modules/.bin/prettier --write backend/src/__tests__/pg/identityMigration.test.ts backend/src/__tests__/pg/migrate.test.ts
+(cd backend && npm run test:pg)
+(cd backend && npm run migrate:manifest:check)
+(cd backend && npm run typecheck)
+git diff -- backend/migrations/000_baseline.sql backend/migrations/001_add_token_tables.sql backend/migrations/002_note_groups_fk_index.sql backend/migrations/003_db_constraints.sql backend/migrations/baseline-manifest.json
+~~~
+
+Esperado: formato y typecheck código 0; PG 5 suites/54 casos verdes; manifiesto código 0, «baseline-manifest.json coincide con 000 a 003 aplicadas en limpio»; diff vacío. Prettier no tiene parser SQL instalado: no se le pasa SQL ni se instala uno. Variación: backend +0/+0, PG +1/+14, frontend +0/+0. Acumulado: 48/467, 5/54, 22/120.
+
+- [ ] **Step 5: Commit.**
+
+~~~bash
+git add backend/migrations/004_identidad_normalizada.sql backend/src/__tests__/pg/identityMigration.test.ts backend/src/__tests__/pg/migrate.test.ts
+git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(identidad): impone claves normalizadas únicas en PostgreSQL"
+~~~
+
+Esperado: un commit con esos tres archivos.
+
+### Task 5.3: Accesos por email normalizado y conflicto seguro
+
+**Files:** modificar `backend/src/validation/schemas/user.schema.ts`, `backend/src/controllers/auth.controller.ts`, `backend/src/controllers/accountController.ts`, `backend/src/controllers/passwordController.ts`, `backend/src/controllers/usergroup/GroupMemberController.ts`, `backend/src/__tests__/auth.controller.test.ts` y `backend/src/__tests__/password.controller.test.ts`; crear `backend/src/__tests__/identityAuth.test.ts` y `backend/src/__tests__/pg/identityApi.test.ts`.
+
+**Interfaces:**
+
+- Consumes: B-M1, esquemas parseados B4, contraseñas actuales sin transformar, `ConflictError` ya existente y servicio de correo de A2.
+- Produces: registro y edición con 409 cerrado para 23505; login y reset por `email_key`; correo al destino almacenado normalizado, sin elegir la primera de varias cuentas.
+
+- [ ] **Step 1: Pruebas rojas.** Crear `identityAuth.test.ts`:
+
+~~~ts
+import { Request, Response } from 'express';
+import bcrypt from 'bcrypt';
+import { pool } from '../database';
+import { register, login } from '../controllers/auth.controller';
+import { accountController } from '../controllers/accountController';
+import { passwordController } from '../controllers/passwordController';
+import { emailService } from '../services/emailService';
+import { registerSchema, loginSchema, updateUserSchema, requestResetSchema } from '../validation/schemas/user.schema';
+jest.mock('../database',()=>({pool:{query:jest.fn()}}));
+jest.mock('bcrypt',()=>({hash:jest.fn(async()=> 'hash_sintetico'),compare:jest.fn(async()=>true)}));
+jest.mock('../services/emailService',()=>({emailService:{sendPasswordResetEmail:jest.fn(async()=>true)}}));
+const q=pool.query as jest.Mock;
+const res=()=>({status:jest.fn().mockReturnThis(),json:jest.fn(),cookie:jest.fn()}) as unknown as Response;
+const req=(body: object)=>({body,user:{id:'550e8400-e29b-41d4-a716-446655440000'}}) as Request;
+beforeEach(()=>{q.mockReset();});
+it('recorta identidad ASCII y conserva visibles y contraseña literal',()=>{
+  expect(registerSchema.parse({username:' Ana ',email:' ANA@example.test ',password:' Clave123 '}))
+    .toEqual({username:'Ana',email:'ANA@example.test',password:' Clave123 '});
+  expect(loginSchema.parse({email:' ANA@example.test ',password:' vieja '}))
+    .toEqual({email:'ANA@example.test',password:' vieja '});
+  expect(updateUserSchema.parse({email:' ANA@example.test ',currentPassword:' vieja '}))
+    .toEqual({email:'ANA@example.test',currentPassword:' vieja '});
+});
+it('rechaza correo inválido sin aplicar reglas de proveedor',()=>{
+  expect(requestResetSchema.safeParse({email:'a..b@example.test'}).success).toBe(false);
+  expect(requestResetSchema.parse({email:' A+B@example.test '})).toEqual({email:'A+B@example.test'});
+});
+it('registro 23505 produce 409 sin detalle de otra cuenta',async()=>{
+  q.mockRejectedValueOnce(Object.assign(new Error('SEÑUELO_otro_email'),{code:'23505',detail:'SEÑUELO'}));
+  const next=jest.fn();
+  await register(req({username:'Ana',email:'a@example.test',password:'Clave123'}),res(),next);
+  expect(next).toHaveBeenCalledWith(expect.objectContaining({statusCode:409,message:'El usuario o correo ya existe',code:'USER_EXISTS'}));
+  expect(next.mock.calls[0][0].message).not.toContain('SEÑUELO');
+});
+it('edición 23505 produce el mismo conflicto cerrado',async()=>{
+  q.mockResolvedValueOnce({rows:[{username:'Ana',email:'a@example.test',password:'hash'}]})
+    .mockRejectedValueOnce(Object.assign(new Error('SEÑUELO'),{code:'23505'}));
+  const next=jest.fn();
+  await accountController.updateUser(req({username:'Bea',currentPassword:' vieja '}),res(),next);
+  expect(next).toHaveBeenCalledWith(expect.objectContaining({statusCode:409,message:'El usuario o correo ya existe'}));
+});
+it('login consulta la clave SQL y no transforma la contraseña',async()=>{
+  q.mockResolvedValueOnce({rows:[{id:'u',username:'Ana',email:'ana@example.test',password:'hash'}]})
+    .mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[]});
+  await login(req({email:' ANA@example.test ',password:' vieja '}),res(),jest.fn());
+  expect(q).toHaveBeenCalledWith(expect.stringContaining('email_key = lower(btrim($1))'),[' ANA@example.test ']);
+  expect(bcrypt.compare).toHaveBeenCalledWith(' vieja ','hash');
+});
+it('reset usa la clave y el destino almacenado',async()=>{
+  q.mockResolvedValueOnce({rows:[{id:'u',username:'Ana',email:'ana@example.test'}]})
+    .mockResolvedValueOnce({rows:[]});
+  await passwordController.requestReset(req({email:' ANA@example.test '}),res());
+  expect(q.mock.calls[0]).toEqual([expect.stringContaining('email_key = lower(btrim($1))'),[' ANA@example.test ']]);
+  expect(emailService.sendPasswordResetEmail).toHaveBeenCalledWith('ana@example.test',expect.any(String),'Ana');
+});
+it('edición parcial conserva identidad y compara contraseña literal',async()=>{
+  q.mockResolvedValueOnce({rows:[{username:'Ana',email:'a@example.test',password:'hash'}]})
+    .mockResolvedValueOnce({rows:[{id:'u',username:'Ana',email:'a@example.test',profile_image:null}]});
+  await accountController.updateUser(req({currentPassword:' vieja ',newPassword:' Nueva123 '}),res(),jest.fn());
+  expect(bcrypt.compare).toHaveBeenCalledWith(' vieja ','hash');
+  expect(bcrypt.hash).toHaveBeenCalledWith(' Nueva123 ',10);
+  expect(q.mock.calls[1][1].slice(0,2)).toEqual(['Ana','a@example.test']);
+});
+~~~
+
+Crear `pg/identityApi.test.ts`. Esta suite se ampliará en 5.4 y 5.5; sus conexiones y datos son propios. No simula PostgreSQL:
+
+~~~ts
+import request from 'supertest';
+import { Express } from 'express';
+import { Pool } from 'pg';
+import { TestDb, createTestDb } from '../helpers/testDb';
+let db: TestDb, app: Express, appPool: Pool;
+const previousDb=process.env.DB_NAME;
+const H={'X-Requested-With':'XMLHttpRequest'};
+beforeAll(async()=>{
+  db=await createTestDb();
+  process.env.DB_NAME=db.name;
+  jest.resetModules();
+  ({pool:appPool}=await import('../../database'));
+  app=(await import('../../app')).createApp();
+});
+beforeEach(async()=>{await db.pool.query('TRUNCATE users CASCADE');});
+afterAll(async()=>{
+  if(appPool) await appPool.end();
+  if(previousDb===undefined) delete process.env.DB_NAME; else process.env.DB_NAME=previousDb;
+  if(db) await db.drop();
+});
+const signup=(username:string,email:string)=>request(app).post('/api/auth/register').set(H).send({username,email,password:'Clave123'});
+async function actor(username:string,email:string) {
+  const created=await signup(username,email);
+  expect(created.status).toBe(201);
+  const login=await request(app).post('/api/auth/login').set(H).send({email,password:'Clave123'});
+  expect(login.status).toBe(200);
+  return {id:created.body.user.id as string,auth:{Authorization:'Bearer '+login.body.token}};
+}
+it.each(['username','email'])('altas HTTP concurrentes: un 201 y un 409 por %s',async field=>{
+  const results=await Promise.all(field==='username'
+    ? [signup('Ana','a@example.test'),signup(' ANA ','b@example.test')]
+    : [signup('Ana','a@example.test'),signup('Bea',' A@example.test ')]);
+  expect(results.map(r=>r.status).sort()).toEqual([201,409]);
+  const conflict=results.find(r=>r.status===409)!;
+  expect(JSON.stringify(conflict.body)).not.toContain('example.test');
+  expect((await db.pool.query('SELECT count(*)::int AS n FROM users')).rows[0].n).toBe(1);
+});
+it('login y edición usan claves y conservan la identidad devuelta',async()=>{
+  const a=await actor('Ana','ANA@example.test');
+  const login=await request(app).post('/api/auth/login').set(H).send({email:' ana@EXAMPLE.test ',password:'Clave123'});
+  expect(login.status).toBe(200);
+  expect(login.body.user.id).toBe(a.id);
+  const saved=await request(app).put('/api/account/update').set(H).set(a.auth)
+    .send({username:'Nueva',email:' NUEVA@example.test ',currentPassword:'Clave123'});
+  expect(saved.status).toBe(200);
+  expect(saved.body.user).toMatchObject({id:a.id,username:'Nueva',email:'NUEVA@example.test'});
+  expect((await db.pool.query('SELECT username_key,email_key FROM users WHERE id=$1',[a.id])).rows[0])
+    .toEqual({username_key:'nueva',email_key:'nueva@example.test'});
+});
+it('ediciones HTTP concurrentes reciben un conflicto seguro',async()=>{
+  const a=await actor('Ana','a@example.test'), b=await actor('Bea','b@example.test');
+  const results=await Promise.all([a,b].map((u,i)=>request(app).put('/api/account/update').set(H).set(u.auth)
+    .send({username:i?' NUEVA ':'Nueva',currentPassword:'Clave123'})));
+  expect(results.map(r=>r.status).sort()).toEqual([200,409]);
+  expect(JSON.stringify(results.find(r=>r.status===409)!.body)).not.toContain('example.test');
+});
+~~~
+
+- [ ] **Step 2: Ejecutar y observar el rojo.**
+
+~~~bash
+(cd backend && npm test -- --runInBand src/__tests__/identityAuth.test.ts)
+(cd backend && npm run test:pg -- src/__tests__/pg/identityApi.test.ts)
+~~~
+
+Esperado: código 1 por falta de recorte, búsquedas con email visible y conflicto 400/500; PG no debe fallar por ausencia del servidor.
+
+- [ ] **Step 3: Implementación mínima.** En `user.schema.ts`, sustituir `emailSchema` por:
+
+~~~ts
+const emailSchema = z.string()
+  .transform(value => value.replace(/^ +| +$/g,''))
+  .pipe(z.string().email('Formato de email inválido').min(1,'El email es requerido'));
+~~~
+
+En `usernameSchema`, insertar `.transform(value => value.replace(/^ +| +$/g,''))` después de `z.string()` y envolver la cadena de `.min(3)...max(50)...regex(...)` existente en `.pipe(z.string()...)`. El símbolo completo queda:
+
+~~~ts
+const usernameSchema = z.string()
+  .transform(value => value.replace(/^ +| +$/g,''))
+  .pipe(z.string()
+    .min(3,'El nombre de usuario debe tener al menos 3 caracteres')
+    .max(50,'El nombre de usuario no puede exceder 50 caracteres')
+    .regex(/^[a-zA-Z0-9_-]+$/,'El nombre de usuario solo puede contener letras, números, guiones y guiones bajos'));
+~~~
+
+No modificar los esquemas de contraseña. En `auth.controller.ts`, añadir `ConflictError` a la importación de `../errors`, cambiar el retorno del catch de registro por:
+
+~~~ts
+return next(new ConflictError('El usuario o correo ya existe', 'USER_EXISTS'));
+~~~
+
+Sustituir la consulta de login por:
+
+~~~ts
+const result = await pool.query(
+  'SELECT id, username, email, password, profile_image, created_at FROM users WHERE email_key = lower(btrim($1))',
+  [email]
+);
+~~~
+
+En `accountController.updateUser`, sustituir `let values = [username, email]` por:
+
+~~~ts
+let values = [username ?? user.username, email ?? user.email];
+~~~
+
+Añadir `ConflictError` a su importación de `../errors/AppError` y sustituir únicamente el catch de `updateUser` por:
+
+~~~ts
+} catch (error) {
+  if ((error as {code?:string})?.code === '23505')
+    return next(new ConflictError('El usuario o correo ya existe','USER_EXISTS'));
+  next(error);
+}
+~~~
+
+En `passwordController.requestReset`, sustituir la consulta de usuario y el envío:
+
+~~~ts
+const userResult = await pool.query(
+  'SELECT id, username, email_key AS email FROM users WHERE email_key = lower(btrim($1))',
+  [email]
+);
+~~~
+
+~~~ts
+await emailService.sendPasswordResetEmail(user.email, resetToken, user.username);
+~~~
+
+En la consulta histórica de `GroupMemberController.inviteUserByEmail`, sustituir `WHERE email = $1` por `WHERE email_key = lower(btrim($1))`. La tarea 5.5 retirará ese acceso al cambiar la ruta a id. Ningún acceso de identidad por email queda sin normalizar durante esta transición.
+
+Adaptar las dos expectativas existentes con estas sustituciones exactas; no cambiar nombres ni eliminar casos:
+
+~~~bash
+node <<'NODE'
+const fs=require('fs');
+const a='backend/src/__tests__/auth.controller.test.ts';
+let s=fs.readFileSync(a,'utf8');
+s=s.replace("message: 'El usuario o correo ya existe',\n          statusCode: 400", "message: 'El usuario o correo ya existe',\n          statusCode: 409");
+fs.writeFileSync(a,s);
+const p='backend/src/__tests__/password.controller.test.ts';
+s=fs.readFileSync(p,'utf8').replace("{ id: 'user-id-1', username: 'testuser' }","{ id: 'user-id-1', username: 'testuser', email: 'user@example.com' }");
+fs.writeFileSync(p,s);
+NODE
+~~~
+
+Esperado: código 0; el caso de usuario duplicado conserva mensaje y ahora exige 409. El reset sigue enviando al usuario encontrado. `settingsAccountSync`, épocas de sesión y cierre inmediato se ejecutan sin modificaciones.
+
+- [ ] **Step 4: Verde, formato y tipos.**
+
+~~~bash
+frontend/node_modules/.bin/prettier --write backend/src/validation/schemas/user.schema.ts backend/src/controllers/auth.controller.ts backend/src/controllers/accountController.ts backend/src/controllers/passwordController.ts backend/src/controllers/usergroup/GroupMemberController.ts backend/src/__tests__/auth.controller.test.ts backend/src/__tests__/password.controller.test.ts backend/src/__tests__/identityAuth.test.ts backend/src/__tests__/pg/identityApi.test.ts
+(cd backend && npm test -- --runInBand src/__tests__/identityAuth.test.ts src/__tests__/auth.controller.test.ts src/__tests__/account.controller.test.ts src/__tests__/password.controller.test.ts src/__tests__/validation.test.ts src/__tests__/logSinks.test.ts)
+(cd backend && npm run test:pg)
+(cd backend && npm run typecheck)
+~~~
+
+Esperado: código 0, siete casos unitarios nuevos, cuatro HTTP/PG nuevos y ninguna regresión de los casos existentes. Variación: backend +1/+7, PG +1/+4, frontend +0/+0. Acumulado: 49/474, 6/58, 22/120.
+
+- [ ] **Step 5: Commit.**
+
+~~~bash
+git add backend/src/validation/schemas/user.schema.ts backend/src/controllers/auth.controller.ts backend/src/controllers/accountController.ts backend/src/controllers/passwordController.ts backend/src/controllers/usergroup/GroupMemberController.ts backend/src/__tests__/auth.controller.test.ts backend/src/__tests__/password.controller.test.ts backend/src/__tests__/identityAuth.test.ts backend/src/__tests__/pg/identityApi.test.ts
+git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(identidad): normaliza accesos y devuelve conflictos seguros"
+~~~
+
+Esperado: un commit con esos nueve archivos.
+
+### Task 5.4: Búsqueda exacta autenticada sin directorio de datos personales
+
+**Files:** modificar `backend/src/validation/schemas/operations.schema.ts`, `backend/src/controllers/note/NoteSharingController.ts`, `backend/src/controllers/usergroup/GroupMemberController.ts`, `backend/src/__tests__/noteSharing.controller.test.ts` y `backend/src/__tests__/pg/identityApi.test.ts`; crear `backend/src/__tests__/recipientSearch.test.ts`.
+
+**Interfaces:**
+
+- Consumes: `username_key`, rutas autenticadas actuales `GET /api/notes/users?query=` y `GET /api/user-groups/:id/search-users?q=`, validación B4.
+- Produces: cero o un destinatario `{id,username}`, sin email ni perfil; comparación SQL por igualdad. Mantener el requisito de pertenencia al grupo y excluir miembros ya presentes.
+
+- [ ] **Step 1: Pruebas rojas.** Crear `recipientSearch.test.ts`:
+
+~~~ts
+import express from 'express';
+import request from 'supertest';
+import { pool } from '../database';
+import notes from '../routes/noteRoutes';
+import groups from '../routes/userGroupsRoutes';
+import { errorHandler } from '../middleware/errorHandler';
+jest.mock('../database',()=>({pool:{query:jest.fn(),connect:jest.fn()}}));
+jest.mock('../middleware/auth',()=>({
+  authenticateToken:(req:express.Request,res:express.Response,next:express.NextFunction)=>{
+    if(!req.headers.authorization) return res.sendStatus(401);
+    req.user={id:'550e8400-e29b-41d4-a716-446655440000',email:'actor@example.test'};
+    next();
+  },
+}));
+const id='550e8400-e29b-41d4-a716-446655440001';
+const app=express();
+app.use('/notes',notes); app.use('/groups',groups); app.use(errorHandler);
+const q=pool.query as jest.Mock;
+beforeEach(()=>q.mockReset());
+it.each([
+  '/notes/users?query=%25','/notes/users?query=ana&query=bea','/notes/users?query=ab',
+  '/groups/'+id+'/search-users?q=%25','/groups/'+id+'/search-users?q=ana&q=bea','/groups/'+id+'/search-users?q=ab',
+])('rechaza query inválida antes de SQL: %s',async url=>{
+  expect((await request(app).get(url).set('Authorization','doble')).status).toBe(400);
+  expect(q).not.toHaveBeenCalled();
+});
+it.each(['/notes/users?query=ana','/groups/'+id+'/search-users?q=ana'])('requiere autenticación: %s',async url=>{
+  expect((await request(app).get(url)).status).toBe(401);
+  expect(q).not.toHaveBeenCalled();
+});
+it('nota usa igualdad literal y proyecta solo id y nombre',async()=>{
+  q.mockResolvedValueOnce({rows:[{id,username:'A_B',email:'SEÑUELO',profile_image:'SEÑUELO'}]});
+  const r=await request(app).get('/notes/users').query({query:' A_B '}).set('Authorization','doble');
+  expect(r.body).toEqual({users:[{id,username:'A_B'}]});
+  expect(q.mock.calls[0][0]).toContain('username_key = lower(btrim($1))');
+  expect(q.mock.calls[0][0]).not.toMatch(/ILIKE|LIKE/);
+  expect(q.mock.calls[0][1]).toEqual(['A_B']);
+});
+it('grupo filtra membresía en SQL y no proyecta perfil',async()=>{
+  q.mockResolvedValueOnce({rows:[{is_member:true}]})
+    .mockResolvedValueOnce({rows:[{id,username:'Ana',profile_image:'SEÑUELO',email:'SEÑUELO'}]});
+  const r=await request(app).get('/groups/'+id+'/search-users?q=ana').set('Authorization','doble');
+  expect(r.body).toEqual({users:[{id,username:'Ana'}]});
+  expect(q.mock.calls[1][0]).toContain('NOT EXISTS');
+  expect(q.mock.calls[1][0]).toContain('username_key = lower(btrim($1))');
+  expect(q.mock.calls[1][1]).toEqual(['ana',id]);
+});
+it('un ajeno no busca destinatarios del grupo',async()=>{
+  q.mockResolvedValueOnce({rows:[{is_member:false}]});
+  expect((await request(app).get('/groups/'+id+'/search-users?q=ana').set('Authorization','doble')).status).toBe(403);
+  expect(q).toHaveBeenCalledTimes(1);
+});
+~~~
+
+Añadir estos tres casos al final de `pg/identityApi.test.ts`, usando su app y base reales:
+
+~~~ts
+it('ambas búsquedas deniegan al anónimo',async()=>{
+  expect((await request(app).get('/api/notes/users?query=ana')).status).toBe(401);
+  expect((await request(app).get('/api/user-groups/550e8400-e29b-41d4-a716-446655440001/search-users?q=ana')).status).toBe(401);
+});
+it('igualdad normalizada exacta, guion bajo literal y respuesta mínima',async()=>{
+  const a=await actor('Actor','actor@example.test');
+  const target=await actor('A_B','ab@example.test');
+  await signup('AxB','axb@example.test');
+  const exact=await request(app).get('/api/notes/users').set(a.auth).query({query:' a_b '});
+  expect(exact.body).toEqual({users:[{id:target.id,username:'A_B'}]});
+  expect((await request(app).get('/api/notes/users?query=Act').set(a.auth)).body).toEqual({users:[]});
+  for(const query of ['query=%25','query=a_b&query=AxB']) {
+    expect((await request(app).get('/api/notes/users?'+query).set(a.auth)).status).toBe(400);
+  }
+});
+it('búsqueda de grupo requiere pertenencia y excluye miembros',async()=>{
+  const a=await actor('Actor','actor@example.test'), b=await actor('Bea','b@example.test');
+  const group=(await db.pool.query("INSERT INTO user_groups(name,owner_id) VALUES('Sintético',$1) RETURNING id",[a.id])).rows[0].id;
+  await db.pool.query("INSERT INTO group_members(group_id,user_id,role) VALUES($1,$2,'owner')",[group,a.id]);
+  const url='/api/user-groups/'+group+'/search-users';
+  expect((await request(app).get(url).set(b.auth).query({q:'Actor'})).status).toBe(403);
+  expect((await request(app).get(url).set(a.auth).query({q:'Actor'})).body).toEqual({users:[]});
+  expect((await request(app).get(url).set(a.auth).query({q:' bEA '})).body)
+    .toEqual({users:[{id:b.id,username:'Bea'}]});
+});
+~~~
+
+- [ ] **Step 2: Ejecutar y observar el rojo.**
+
+~~~bash
+(cd backend && npm test -- --runInBand src/__tests__/recipientSearch.test.ts)
+(cd backend && npm run test:pg -- src/__tests__/pg/identityApi.test.ts)
+~~~
+
+Esperado: código 1 por prefijos, comodines, query de dos caracteres y perfil en la respuesta de grupo. La suite PG tiene ahora siete casos.
+
+- [ ] **Step 3: Implementación mínima.** Sustituir `searchUsersQuery` y `searchGroupUsersQuery` en `operations.schema.ts`:
+
+~~~ts
+const exactUsername = z.string().max(100)
+  .transform(value=>value.replace(/^ +| +$/g,''))
+  .pipe(z.string().min(3).max(50).regex(/^[A-Za-z0-9_-]+$/));
+export const searchUsersQuery = z.object({query:exactUsername}).strict();
+export const searchGroupUsersQuery = z.object({q:exactUsername}).strict();
+~~~
+
+Sustituir `NoteSharingController.searchUsers` completo:
+
+~~~ts
+async searchUsers(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    if (!searchUsersQuery.safeParse(req.query).success)
+      throw new BadRequestError('Nombre de usuario inválido');
+    const {query}=queryInput(req,searchUsersQuery);
+    const result=await pool.query(
+      'SELECT id, username FROM users WHERE username_key = lower(btrim($1)) LIMIT 1',[query]
+    );
+    res.json({users:result.rows.slice(0,1).map(row=>({id:row.id,username:row.username}))});
+  } catch(error) { next(error); }
+}
+~~~
+
+Sustituir `GroupMemberController.searchUsers` completo:
+
+~~~ts
+async searchUsers(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    if (!searchGroupUsersQuery.safeParse(req.query).success)
+      throw new BadRequestError('Nombre de usuario inválido');
+    const {q:query}=queryInput(req,searchGroupUsersQuery);
+    const groupId=req.params.id;
+    const membership=await pool.query(
+      'SELECT EXISTS(SELECT 1 FROM group_members WHERE group_id=$1 AND user_id=$2) AS is_member',
+      [groupId,req.user!.id]
+    );
+    if (!membership.rows[0]?.is_member) throw new ForbiddenError('No tienes acceso a este grupo');
+    const result=await pool.query(
+      'SELECT u.id, u.username FROM users u WHERE u.username_key = lower(btrim($1)) '+
+      'AND NOT EXISTS (SELECT 1 FROM group_members m WHERE m.group_id=$2 AND m.user_id=u.id) LIMIT 1',
+      [query,groupId]
+    );
+    res.json({users:result.rows.slice(0,1).map(row=>({id:row.id,username:row.username}))});
+  } catch(error) { next(error); }
+}
+~~~
+
+En el caso `devuelve usuarios sin campo email (protección PII)` de `noteSharing.controller.test.ts`, sustituir `query: 'ali'` por `query: 'alice'` y el fixture `users` por:
+
+~~~ts
+const users = [{ id: 'u1', username: 'alice' }];
+~~~
+
+Cambiar su `rowCount: 2` a `rowCount: 1`. Mantener todas sus aserciones. Los casos de query ausente/corta siguen esperando 400, también en llamadas directas al controlador. Ninguna ruta nueva ni límite configurable ficticio.
+
+- [ ] **Step 4: Verde, formato y tipos.**
+
+~~~bash
+frontend/node_modules/.bin/prettier --write backend/src/validation/schemas/operations.schema.ts backend/src/controllers/note/NoteSharingController.ts backend/src/controllers/usergroup/GroupMemberController.ts backend/src/__tests__/noteSharing.controller.test.ts backend/src/__tests__/recipientSearch.test.ts backend/src/__tests__/pg/identityApi.test.ts
+(cd backend && npm test -- --runInBand src/__tests__/recipientSearch.test.ts src/__tests__/noteSharing.controller.test.ts src/__tests__/operations.schema.test.ts)
+(cd backend && npm run test:pg -- src/__tests__/pg/identityApi.test.ts)
+(cd backend && npm run typecheck)
+~~~
+
+Esperado: código 0, once casos unitarios nuevos y siete PG en la suite dirigida, tres nuevos. Variación: backend +1/+11, PG +0/+3, frontend +0/+0. Acumulado: 50/485, 6/61, 22/120.
+
+- [ ] **Step 5: Commit.**
+
+~~~bash
+git add backend/src/validation/schemas/operations.schema.ts backend/src/controllers/note/NoteSharingController.ts backend/src/controllers/usergroup/GroupMemberController.ts backend/src/__tests__/noteSharing.controller.test.ts backend/src/__tests__/recipientSearch.test.ts backend/src/__tests__/pg/identityApi.test.ts
+git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(privacidad): busca destinatarios por nombre exacto"
+~~~
+
+Esperado: un commit con esos seis archivos.
+
+### Task 5.5: Concesiones y altas de miembros reciben exclusivamente ids
+
+**Files:** modificar `backend/src/validation/schemas/operations.schema.ts`, `backend/src/validation/schemas/group.schema.ts`, `backend/src/controllers/note/NoteSharingController.ts`, `backend/src/controllers/usergroup/GroupMemberController.ts`, `backend/src/__tests__/noteSharing.controller.test.ts`, `backend/src/__tests__/groupMember.controller.test.ts`, `backend/src/__tests__/operations.schema.test.ts`, `backend/src/__tests__/writeContracts.routes.test.ts`, `backend/src/__tests__/validation.test.ts` y `backend/src/__tests__/pg/identityApi.test.ts`; crear `backend/src/__tests__/recipientMutations.test.ts`.
+
+**Interfaces:**
+
+- Consumes: selección resuelta a id, validación estricta, permisos actuales y transacción de miembros con rollback esperado antes de liberar.
+- Produces: `recipientUserId` en compartir, editar permisos, añadir miembro y el alias antiguo `/:id/invite`. Ningún nombre o email permite seleccionar destinatario al escribir.
+
+El endpoint histórico invite sigue siendo un alta inmediata de miembro hasta B14, igual que members; `/:id/invite` pasa de HTTP 200 a 201 al delegar en `addGroupMember`, y no tiene llamador en el frontend. No se inventan ahora invitaciones pendientes ni se presenta ese alta como aceptación: B14 añadirá sus cinco estados y retirará el alias/nombre interno histórico. Se adelanta a B5 el rechazo de su payload email para satisfacer el cierre de rutas antiguas de la spec 3.1. El método y el esquema conservan provisionalmente su nombre interno `inviteUserByEmail`/`inviteByEmailSchema`, pero su único destinatario válido es un id; no queda búsqueda por email en ese camino.
+
+- [ ] **Step 1: Pruebas rojas.** Crear `recipientMutations.test.ts`:
+
+~~~ts
+import express from 'express';
+import request from 'supertest';
+import { pool } from '../database';
+import notes from '../routes/noteRoutes';
+import groups from '../routes/userGroupsRoutes';
+import { errorHandler } from '../middleware/errorHandler';
+jest.mock('../database',()=>({pool:{query:jest.fn(),connect:jest.fn()}}));
+jest.mock('../middleware/auth',()=>({
+  authenticateToken:(req:express.Request,_res:express.Response,next:express.NextFunction)=>{
+    req.user={id:'550e8400-e29b-41d4-a716-446655440000',email:'actor@example.test'}; next();
+  },
+}));
+const id='550e8400-e29b-41d4-a716-446655440001';
+const app=express(); app.use(express.json()); app.use('/notes',notes); app.use('/groups',groups); app.use(errorHandler);
+const endpoints = [
+  ['post','/notes/share',{noteId:id}],
+  ['put','/notes/'+id+'/share-permissions',{canEdit:true}],
+  ['post','/groups/'+id+'/members',{}],
+  ['post','/groups/'+id+'/invite',{}],
+] as const;
+beforeEach(()=>{(pool.query as jest.Mock).mockReset();(pool.connect as jest.Mock).mockReset();});
+it.each(endpoints.flatMap(([method,url,base])=>[
+  [method,url,{...base,username:'Ana'}],
+  [method,url,{...base,email:'ana@example.test'}],
+  [method,url,{...base,recipientUserId:id,username:'Ana'}],
+  [method,url,{...base,recipientUserId:'id_invalido'}],
+] as const))('rechaza contrato antiguo o ambiguo %#',async(method,url,body)=>{
+  const result=await request(app)[method](url).send(body);
+  expect(result.status).toBe(400);
+  expect(pool.query).not.toHaveBeenCalled();
+  expect(pool.connect).not.toHaveBeenCalled();
+});
+~~~
+
+Añadir estos dos casos a `pg/identityApi.test.ts`:
+
+~~~ts
+it('compartir y cambiar permisos conservan destino tras renombrar',async()=>{
+  const a=await actor('Actor','actor@example.test'), b=await actor('Bea','b@example.test');
+  const note=(await db.pool.query("INSERT INTO notes(title,user_id) VALUES('Sintética',$1) RETURNING id",[a.id])).rows[0].id;
+  expect((await request(app).post('/api/notes/share').set(H).set(a.auth)
+    .send({noteId:note,recipientUserId:b.id,canEdit:false,includeImages:false})).status).toBe(200);
+  await db.pool.query("UPDATE users SET username='Renombrada' WHERE id=$1",[b.id]);
+  await signup('Bea','nueva@example.test');
+  expect((await request(app).put('/api/notes/'+note+'/share-permissions').set(H).set(a.auth)
+    .send({recipientUserId:b.id,canEdit:true})).status).toBe(200);
+  expect((await db.pool.query('SELECT shared_with_id,can_edit,include_images FROM shared_notes WHERE note_id=$1',[note])).rows)
+    .toEqual([{shared_with_id:b.id,can_edit:true,include_images:false}]);
+});
+it('members e invite escriben ids con las mismas autorizaciones',async()=>{
+  const a=await actor('Actor','actor@example.test'), b=await actor('Bea','b@example.test'), c=await actor('Celia','c@example.test');
+  const group=(await db.pool.query("INSERT INTO user_groups(name,owner_id) VALUES('Sintético',$1) RETURNING id",[a.id])).rows[0].id;
+  await db.pool.query("INSERT INTO group_members(group_id,user_id,role) VALUES($1,$2,'owner')",[group,a.id]);
+  const root='/api/user-groups/'+group;
+  expect((await request(app).post(root+'/invite').set(H).set(b.auth).send({recipientUserId:c.id})).status).toBe(403);
+  expect((await request(app).post(root+'/members').set(H).set(a.auth).send({recipientUserId:b.id})).status).toBe(201);
+  expect((await request(app).post(root+'/invite').set(H).set(a.auth).send({recipientUserId:c.id})).status).toBe(201);
+  expect((await db.pool.query('SELECT user_id,role FROM group_members WHERE group_id=$1 AND user_id<>$2 ORDER BY user_id',[group,a.id])).rows)
+    .toEqual([b.id,c.id].sort().map(user_id=>({user_id,role:'member'})));
+});
+~~~
+
+- [ ] **Step 2: Ejecutar y observar el rojo.**
+
+~~~bash
+(cd backend && npm test -- --runInBand src/__tests__/recipientMutations.test.ts)
+(cd backend && npm run test:pg -- src/__tests__/pg/identityApi.test.ts)
+~~~
+
+Esperado: código 1 porque las rutas antiguas todavía admiten username/email y rechazan ids. Dieciséis casos unitarios y nueve PG en la suite ampliada.
+
+- [ ] **Step 3: Implementación mínima.** En `operations.schema.ts`, sustituir `shareBody` y `sharePermissionsBody`:
+
+~~~ts
+export const shareBody = z.object({
+  noteId:uuid, recipientUserId:uuid,
+  canEdit:z.boolean().default(false), includeImages:z.boolean().default(true),
+}).strict();
+export const sharePermissionsBody = z.object({
+  recipientUserId:uuid, canEdit:z.boolean().optional(), includeImages:z.boolean().optional(),
+}).strict().refine(data=>data.canEdit!==undefined || data.includeImages!==undefined,'Faltan permisos');
+~~~
+
+Eliminar el `const username` local de ese archivo, ya sin consumidores. En `group.schema.ts`, sustituir los dos esquemas:
+
+~~~ts
+export const addGroupMemberSchema = z.object({
+  recipientUserId:z.string().uuid(),
+  role:z.enum(['admin','member'],{
+    error:'Rol debe ser admin o member (owner solo puede haber uno)',
+  }).default('member'),
+}).strict();
+export const inviteByEmailSchema = z.object({recipientUserId:z.string().uuid()}).strict();
+~~~
+
+En `NoteSharingController.shareNote`, sustituir la desestructuración, la comprobación de campos y la consulta de destinatario por estos bloques; conservar el resto del método y su orden:
+
+~~~ts
+const {noteId,recipientUserId,includeImages=true,canEdit=false}=req.body;
+~~~
+
+~~~ts
+if (!noteId || !recipientUserId || 'username' in req.body || 'email' in req.body)
+  return next(new BadRequestError('Se requieren noteId y recipientUserId'));
+~~~
+
+~~~ts
+const targetUser=await pool.query('SELECT id FROM users WHERE id = $1',[recipientUserId]);
+~~~
+
+En `updateSharedNotePermissions`, sustituir desestructuración y consulta:
+
+~~~ts
+const {recipientUserId,canEdit,includeImages}=req.body;
+if (!recipientUserId || 'username' in req.body || 'email' in req.body)
+  return next(new BadRequestError('Se requiere recipientUserId'));
+~~~
+
+~~~ts
+const targetUser=await pool.query('SELECT id FROM users WHERE id = $1',[recipientUserId]);
+~~~
+
+Ambos métodos siguen tomando `sharedWithId` de la fila encontrada, comprobando existencia y permisos. Los ids recibidos son valores de consulta, nunca fragmentos SQL. La gestión completa de permisos, papelera y sus carreras queda en B6.
+
+En `GroupMemberController.addGroupMember`, conservar BEGIN, todas las salidas con ROLLBACK, roles, consultas de membresía y finally/release; sustituir exactamente desestructuración, validación y búsqueda:
+
+~~~ts
+const {recipientUserId,role='member'}=req.body;
+if (!recipientUserId || 'username' in req.body || 'email' in req.body) {
+  await client.query('ROLLBACK');
+  return next(new BadRequestError('El destinatario es obligatorio'));
+}
+~~~
+
+~~~ts
+const findUserResult=await client.query('SELECT id FROM users WHERE id = $1',[recipientUserId]);
+~~~
+
+Sustituir todo `inviteUserByEmail` por la delegación al camino transaccional:
+
+~~~ts
+async inviteUserByEmail(
+  req: BodyRequest<typeof schema_group.inviteByEmailSchema>,
+  res: Response, next: NextFunction
+): Promise<void> {
+  const memberReq=req as BodyRequest<typeof schema_group.addGroupMemberSchema>;
+  memberReq.body={...req.body,role:'member'};
+  await this.addGroupMember(memberReq,res,next);
+}
+~~~
+
+El spread conserva cualquier campo prohibido en llamadas directas para que también lo rechace el control defensivo. HTTP ya lo rechazó en el esquema estricto.
+
+Adaptar fixtures existentes mediante este comando, conservando todos los títulos y las comprobaciones del hotfix:
+
+~~~bash
+node <<'NODE'
+const fs=require('fs');
+function edit(file,work){fs.writeFileSync(file,work(fs.readFileSync(file,'utf8')));}
+edit('backend/src/__tests__/noteSharing.controller.test.ts',s=>{
+  for(const name of ['targetuser','unknownuser','nobody']) s=s.replaceAll("username: '"+name+"'","recipientUserId: OTHER_USER_ID");
+  return s.replaceAll("username: 'myself'","recipientUserId: OWNER_ID");
+});
+edit('backend/src/__tests__/groupMember.controller.test.ts',s=>
+  s.replace(/body: \{ username: '[^']+'/g,'body: { recipientUserId: MEMBER_ID'));
+for(const f of ['operations.schema.test.ts','writeContracts.routes.test.ts']){
+  edit('backend/src/__tests__/'+f,s=>s.replaceAll("username: 'ana'","recipientUserId: id"));
+}
+edit('backend/src/__tests__/validation.test.ts',s=>{
+  for(const name of ['newmember','newadmin','someuser'])
+    s=s.replaceAll("username: '"+name+"'","recipientUserId: '550e8400-e29b-41d4-a716-446655440001'");
+  return s.replace("it('should reject invalid username characters', () => {",
+    "it('should reject invalid username characters', () => {\n      // Título histórico: ahora se rechaza porque falta recipientUserId, no por los caracteres de username.");
+});
+NODE
+~~~
+
+Esperado: código 0. El caso histórico «should reject invalid username characters» conserva el título y el payload antiguo; el comentario aclara que ahora se rechaza por faltar recipientUserId, no por los caracteres de username; los casos de rol usan ahora un UUID válido para que el rechazo siga probando el rol. Las regresiones de booleanos conservan `canEdit: 'false'` con destinatario válido. Los casos «falta username» no contienen destinatario y siguen comprobando rollback antes de release; no se cambia su nombre.
+
+- [ ] **Step 4: Verde, formato y tipos.**
+
+~~~bash
+frontend/node_modules/.bin/prettier --write backend/src/validation/schemas/operations.schema.ts backend/src/validation/schemas/group.schema.ts backend/src/controllers/note/NoteSharingController.ts backend/src/controllers/usergroup/GroupMemberController.ts backend/src/__tests__/noteSharing.controller.test.ts backend/src/__tests__/groupMember.controller.test.ts backend/src/__tests__/operations.schema.test.ts backend/src/__tests__/writeContracts.routes.test.ts backend/src/__tests__/validation.test.ts backend/src/__tests__/recipientMutations.test.ts backend/src/__tests__/pg/identityApi.test.ts
+(cd backend && npm test -- --runInBand src/__tests__/recipientMutations.test.ts src/__tests__/noteSharing.controller.test.ts src/__tests__/groupMember.controller.test.ts src/__tests__/operations.schema.test.ts src/__tests__/writeContracts.routes.test.ts src/__tests__/validation.test.ts src/__tests__/groupAccess.test.ts src/__tests__/ownerExit.test.ts)
+(cd backend && npm run test:pg -- src/__tests__/pg/identityApi.test.ts)
+(cd backend && npm run typecheck)
+rg -n 'WHERE (username|email) =|ILIKE' backend/src/controllers/note/NoteSharingController.ts backend/src/controllers/usergroup/GroupMemberController.ts backend/src/controllers/auth.controller.ts backend/src/controllers/passwordController.ts
+~~~
+
+Esperado: pruebas y typecheck código 0; nueve PG en la suite dirigida, dos nuevos. La búsqueda final no encuentra accesos antiguos, código 1. Variación: backend +1/+16, PG +0/+2, frontend +0/+0. Acumulado: 51/501, 6/63, 22/120.
+
+- [ ] **Step 5: Commit.**
+
+~~~bash
+git add backend/src/validation/schemas/operations.schema.ts backend/src/validation/schemas/group.schema.ts backend/src/controllers/note/NoteSharingController.ts backend/src/controllers/usergroup/GroupMemberController.ts backend/src/__tests__/noteSharing.controller.test.ts backend/src/__tests__/groupMember.controller.test.ts backend/src/__tests__/operations.schema.test.ts backend/src/__tests__/writeContracts.routes.test.ts backend/src/__tests__/validation.test.ts backend/src/__tests__/recipientMutations.test.ts backend/src/__tests__/pg/identityApi.test.ts
+git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(privacidad): exige destinatarios por id y devuelve 201 en invite"
+~~~
+
+Esperado: un commit con esos once archivos.
+
+### Task 5.6: Selección reutilizable con cancelación y transporte por id
+
+**Files:** crear `frontend/src/hooks/useRecipientSelection.ts`, `frontend/src/hooks/__tests__/useRecipientSelection.test.ts` y `frontend/src/services/__tests__/recipientTransport.test.ts`; modificar `frontend/src/services/api.ts`.
+
+**Interfaces:**
+
+- Consumes: las dos búsquedas de 5.4 y las mutaciones de 5.5.
+- Produces: estado de selección explícita con id, debounce de 350 ms, AbortSignal, descarte por generación y caché de una sola consulta exacta por contexto. No se normaliza a minúsculas en cliente ni se usa su caché para decidir igualdad de cuentas.
+
+- [ ] **Step 1: Pruebas rojas.** Crear `useRecipientSelection.test.ts`:
+
+~~~ts
+import { act, renderHook } from '@testing-library/react';
+import { beforeEach, afterEach, expect, it, jest } from '@jest/globals';
+import { useRecipientSelection } from '../useRecipientSelection';
+type Answer={users:{id:string;username:string}[]};
+const ana={id:'a',username:'Ana'};
+const mockSearch=jest.fn(async(_q:string,_signal?:AbortSignal):Promise<Answer>=>({users:[ana]}));
+const mockGroup=jest.fn(async(_g:string,q:string,signal?:AbortSignal)=>mockSearch(q,signal));
+jest.mock('../../services/api',()=>({
+  noteService:{
+    searchUsers:(q:string,s?:AbortSignal)=>mockSearch(q,s),
+    searchGroupUsers:(g:string,q:string,s?:AbortSignal)=>mockGroup(g,q,s),
+  },
+}));
+beforeEach(()=>{
+  jest.useFakeTimers();
+  mockSearch.mockReset().mockResolvedValue({users:[ana]});
+  mockGroup.mockReset().mockImplementation(async(_g:string,q:string,signal?:AbortSignal)=>mockSearch(q,signal));
+});
+afterEach(()=>{jest.useRealTimers();});
+const tick=async(ms=350)=>{await act(async()=>{jest.advanceTimersByTime(ms);});};
+it('espera entrada válida y 350 ms antes de buscar',async()=>{
+  const {result}=renderHook(()=>useRecipientSelection());
+  act(()=>result.current.change('Ana'));
+  await tick(349); expect(mockSearch).not.toHaveBeenCalled();
+  await tick(1); expect(mockSearch).toHaveBeenCalledTimes(1);
+  expect(result.current.selected).toBeNull();
+  expect(result.current.candidate).toEqual(ana);
+});
+it('no consulta entradas cortas, comodines o correo',async()=>{
+  const {result}=renderHook(()=>useRecipientSelection());
+  for(const text of ['a','ab','%','a@example.test']){
+    act(()=>result.current.change(text));await tick();
+  }
+  expect(mockSearch).not.toHaveBeenCalled();
+});
+it('seleccionar confirma id y editar lo invalida inmediatamente',async()=>{
+  const {result}=renderHook(()=>useRecipientSelection());
+  act(()=>result.current.change('Ana'));await tick();
+  act(()=>result.current.select());
+  expect(result.current.selected).toEqual(ana);
+  act(()=>result.current.change('Bea'));
+  expect(result.current.selected).toBeNull();
+});
+it('aborta la anterior y descarta su éxito tardío',async()=>{
+  let finish:(value:Answer)=>void=()=>{};
+  mockSearch.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
+  const {result}=renderHook(()=>useRecipientSelection());
+  act(()=>result.current.change('Ana'));await tick();
+  const signal=mockSearch.mock.calls[0][1]!;
+  act(()=>result.current.change('Bea'));
+  expect(signal.aborted).toBe(true);
+  mockSearch.mockResolvedValueOnce({users:[{id:'b',username:'Bea'}]});
+  await tick();
+  await act(async()=>finish({users:[ana]}));
+  expect(result.current.candidate?.id).toBe('b');
+});
+it('desmontar aborta y no consume una respuesta tardía',async()=>{
+  let finish:(value:Answer)=>void=()=>{};
+  mockSearch.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
+  const {result,unmount}=renderHook(()=>useRecipientSelection());
+  act(()=>result.current.change('Ana'));await tick();
+  const signal=mockSearch.mock.calls[0][1]!;
+  unmount();
+  expect(signal.aborted).toBe(true);
+  await act(async()=>finish({users:[ana]}));
+  expect(result.current.selected).toBeNull();
+});
+it('cambiar de grupo borra selección y cambia el ámbito de búsqueda',async()=>{
+  const {result,rerender}=renderHook(({group})=>useRecipientSelection(group),{initialProps:{group:'g1'}});
+  act(()=>result.current.change('Ana'));await tick();act(()=>result.current.select());
+  rerender({group:'g2'});
+  expect(result.current.selected).toBeNull();
+  act(()=>result.current.change('Ana'));await tick();
+  expect(mockGroup.mock.calls.map(c=>c[0])).toEqual(['g1','g2']);
+});
+it('repetir el texto exacto reutiliza solo la última respuesta del ámbito',async()=>{
+  const {result}=renderHook(()=>useRecipientSelection());
+  act(()=>result.current.change('Ana'));await tick();
+  act(()=>result.current.change(''));await tick();
+  act(()=>result.current.change('Ana'));await tick();
+  expect(mockSearch).toHaveBeenCalledTimes(1);
+  expect(result.current.selected).toBeNull();
+});
+it('un fallo o 429 no reintenta ni confirma destinatario',async()=>{
+  mockSearch.mockRejectedValueOnce({response:{status:429},message:'SEÑUELO'});
+  const {result}=renderHook(()=>useRecipientSelection());
+  act(()=>result.current.change('Ana'));await tick();await tick(10000);
+  expect(mockSearch).toHaveBeenCalledTimes(1);
+  expect(result.current.selected).toBeNull();
+  expect(result.current.error).toBe('No se pudo buscar. Inténtalo más tarde.');
+});
+~~~
+
+Crear `recipientTransport.test.ts`, con adaptador Axios real sin red:
+
+~~~ts
+import { AxiosAdapter } from 'axios';
+import { beforeEach, expect, it } from '@jest/globals';
+import api,{noteService} from '../api';
+const sent:{url:string;body:unknown;signal:unknown}[]=[];
+const adapter:AxiosAdapter=async config=>{
+  sent.push({url:api.getUri(config),body:config.data?JSON.parse(config.data):undefined,signal:config.signal});
+  return {data:{users:[]},status:200,statusText:'OK',headers:{},config};
+};
+beforeEach(()=>{sent.length=0;api.defaults.baseURL='http://api.test/api';api.defaults.adapter=adapter;});
+it('ambas búsquedas transmiten señal y rutas de user-groups',async()=>{
+  const controller=new AbortController();
+  await noteService.searchUsers('A_B',controller.signal);
+  await noteService.searchGroupUsers('g','Ana',controller.signal);
+  expect(sent.map(r=>r.url)).toEqual([
+    'http://api.test/api/notes/users?query=A_B',
+    'http://api.test/api/user-groups/g/search-users?q=Ana',
+  ]);
+  expect(sent.every(r=>r.signal===controller.signal)).toBe(true);
+});
+it('compartir y editar permisos envían únicamente recipientUserId',async()=>{
+  await noteService.shareNote('n','u',{canEdit:false,includeImages:false});
+  await noteService.updateSharedNotePermissions('n','u',{canEdit:true});
+  expect(sent.map(r=>r.body)).toEqual([
+    {noteId:'n',recipientUserId:'u',canEdit:false,includeImages:false},
+    {recipientUserId:'u',canEdit:true},
+  ]);
+});
+it('la cancelación se propaga al consumidor sin ocultarla como lista vacía',async()=>{
+  const controller=new AbortController();controller.abort();
+  await expect(noteService.searchUsers('Ana',controller.signal)).rejects.toMatchObject({code:'ERR_CANCELED'});
+  expect(sent).toHaveLength(0);
+});
+~~~
+
+- [ ] **Step 2: Ejecutar y observar el rojo.**
+
+~~~bash
+(cd frontend && CI=true npm test -- --watchAll=false --runInBand src/hooks/__tests__/useRecipientSelection.test.ts src/services/__tests__/recipientTransport.test.ts)
+~~~
+
+Esperado: código 1, dos suites fallidas y tres casos fallidos; el hook no llega a registrar sus casos porque falta el módulo. Los fallos del transporte son el body con username, la ruta groups incorrecta y la cancelación resuelta como lista vacía. Ningún fallo de hoisting ni una implementación borrada por resetMocks es un rojo válido.
+
+- [ ] **Step 3: Implementación mínima.** En `api.ts`, añadir esta interfaz exportada:
+
+~~~ts
+export interface Recipient { id:string; username:string; }
+~~~
+
+En `noteService.shareNote` y `updateSharedNotePermissions`, cambiar el parámetro `username: string` por `recipientUserId: string` y la propiedad abreviada del body `username,` por `recipientUserId,`. Mantener opciones booleanas, defaults y el resto del transporte. Sustituir completamente `searchUsers` y `searchGroupUsers`:
+
+~~~ts
+searchUsers: async(query:string,signal?:AbortSignal):Promise<{users:Recipient[]}>=>{
+  const response=await api.get('notes/users',{params:{query},signal});
+  return response.data;
+},
+searchGroupUsers: async(groupId:string,query:string,signal?:AbortSignal):Promise<{users:Recipient[]}>=>{
+  const response=await api.get('user-groups/'+groupId+'/search-users',{params:{q:query},signal});
+  return response.data;
+},
+~~~
+
+Crear `useRecipientSelection.ts`:
+
+~~~ts
+import { useCallback,useEffect,useRef,useState } from 'react';
+import { noteService,Recipient } from '../services/api';
+type Scoped={scope:string;user:Recipient};
+export function useRecipientSelection(groupId?:string,context='') {
+  const scope=(groupId || '')+':'+context;
+  const [text,setText]=useState('');
+  const [candidateState,setCandidate]=useState<Scoped|null>(null);
+  const [selectedState,setSelected]=useState<Scoped|null>(null);
+  const [error,setError]=useState('');
+  const generation=useRef(0);
+  const request=useRef<AbortController|null>(null);
+  const cache=useRef<{scope:string;query:string;user:Recipient|null}|null>(null);
+  const selected=selectedState?.scope===scope?selectedState.user:null;
+  const candidate=candidateState?.scope===scope?candidateState.user:null;
+  const change=useCallback((value:string)=>{
+    generation.current++;
+    request.current?.abort();
+    setText(value);setCandidate(null);setSelected(null);setError('');
+  },[]);
+  useEffect(()=>{change('');cache.current=null;},[scope,change]);
+  useEffect(()=>{
+    const epoch=++generation.current;
+    request.current?.abort();
+    const controller=new AbortController();
+    request.current=controller;
+    const query=text.replace(/^ +| +$/g,'');
+    if(selected || !/^[A-Za-z0-9_-]{3,50}$/.test(query)) return ()=>controller.abort();
+    const current=()=>epoch===generation.current && !controller.signal.aborted;
+    const accept=(user:Recipient|null)=>{
+      if(!current())return;
+      cache.current={scope,query,user};
+      setCandidate(user?{scope,user}:null);
+    };
+    const timer=setTimeout(()=>{
+      if(cache.current?.scope===scope && cache.current.query===query){
+        accept(cache.current.user);return;
+      }
+      const pending=groupId
+        ? noteService.searchGroupUsers(groupId,query,controller.signal)
+        : noteService.searchUsers(query,controller.signal);
+      void pending.then(answer=>accept(answer.users[0] || null)).catch(()=>{
+        if(current()){setCandidate(null);setError('No se pudo buscar. Inténtalo más tarde.');}
+      });
+    },350);
+    return ()=>{clearTimeout(timer);controller.abort();};
+  },[text,scope,groupId,selected]);
+  const select=()=>{
+    if(!candidate)return;
+    generation.current++;request.current?.abort();
+    setSelected({scope,user:candidate});setText(candidate.username);setCandidate(null);
+  };
+  return {text,change,candidate,select,selected,error,reset:()=>change('')};
+}
+~~~
+
+Editar el campo invalida selección antes de esperar el siguiente efecto; abortar y la generación protegen incluso si el transporte ignora AbortSignal. La caché guarda solo una respuesta, no una selección, y se vacía al cambiar de contexto. El objeto devuelto por el servidor es la identidad; escribir exactamente el mismo nombre nunca equivale a seleccionarlo.
+
+- [ ] **Step 4: Verde, formato y tipos.**
+
+~~~bash
+frontend/node_modules/.bin/prettier --write frontend/src/services/api.ts frontend/src/hooks/useRecipientSelection.ts frontend/src/hooks/__tests__/useRecipientSelection.test.ts frontend/src/services/__tests__/recipientTransport.test.ts
+(cd frontend && CI=true npm test -- --watchAll=false --runInBand src/hooks/__tests__/useRecipientSelection.test.ts src/services/__tests__/recipientTransport.test.ts src/services/__tests__/api.test.ts)
+(cd frontend
+node -e 'const fs=require("fs"),c=require("./tsconfig.json");c.compilerOptions.moduleResolution="node";delete c.compilerOptions.allowImportingTsExtensions;fs.writeFileSync("tsconfig.interim.json",JSON.stringify(c,null,2))'
+node_modules/.bin/tsc --noEmit --pretty false -p tsconfig.interim.json
+B_TYPES_RC=$?
+rm -f tsconfig.interim.json
+exit "$B_TYPES_RC"
+)
+(cd backend && npm test -- --runInBand src/__tests__/logSinks.test.ts)
+~~~
+
+Esperado: formato y tests código 0; tres suites y 15 casos verdes: hook 8/8, transporte 3/3 y api.test 4/4. Hay once casos frontend nuevos. Typecheck provisional código 2 por deuda anterior, cero diagnósticos nuevos normalizados; si A ya arregló la configuración, ejecutar en su lugar `(cd frontend && npm run typecheck)` con código 0. No hay nuevas llamadas de log. Variación: backend +0/+0, PG +0/+0, frontend +2/+11. Acumulado: 51/501, 6/63, 24/131.
+
+- [ ] **Step 5: Commit.**
+
+~~~bash
+git add frontend/src/services/api.ts frontend/src/hooks/useRecipientSelection.ts frontend/src/hooks/__tests__/useRecipientSelection.test.ts frontend/src/services/__tests__/recipientTransport.test.ts
+git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(privacidad): prepara selección cancelable de destinatarios"
+~~~
+
+Esperado: un commit con esos cuatro archivos.
+
+### Task 5.7: Confirmación visible en compartir y añadir miembro
+
+**Files:** modificar `frontend/src/components/Notes/ShareNote.tsx`, `frontend/src/components/UserGroups/AddMemberModal.tsx`, `frontend/src/hooks/useUserGroups.ts`, `frontend/src/types/index.ts`, `frontend/src/pages/Groups.tsx` y `frontend/src/services/__tests__/recipientTransport.test.ts`; crear `frontend/src/components/__tests__/recipientUi.test.tsx` y `frontend/src/pages/__tests__/Groups.recipient.test.tsx`.
+
+**Interfaces:**
+
+- Consumes: estado de selección y servicios de 5.6, callback de Groups y resultado booleano de `useUserGroups.addGroupMember`.
+- Produces: confirmación visible del nombre seleccionado, mutación por id y botones deshabilitados sin selección. Conserva foco, Escape y cierre del modal; un fallo al añadir no borra la selección ni aparenta éxito.
+
+- [ ] **Step 1: Pruebas rojas.** Crear `recipientUi.test.tsx`:
+
+~~~tsx
+import React from 'react';
+import {act,render,screen,fireEvent,cleanup} from '@testing-library/react';
+import {beforeEach,afterEach,expect,it,jest} from '@jest/globals';
+import ShareNote from '../Notes/ShareNote';
+import AddMemberModal from '../UserGroups/AddMemberModal';
+const user={id:'550e8400-e29b-41d4-a716-446655440001',username:'Ana'};
+const mockSearch=jest.fn(async(_query:string,_signal?:AbortSignal)=>({users:[user]}));
+const mockGroup=jest.fn(async(_group:string,q:string,s?:AbortSignal)=>mockSearch(q,s));
+const mockShare=jest.fn(async(_id:string,_recipient:string,_options:unknown)=>({success:true}));
+jest.mock('../../services/api',()=>({
+  noteService:{
+    searchUsers:(q:string,s?:AbortSignal)=>mockSearch(q,s),
+    searchGroupUsers:(g:string,q:string,s?:AbortSignal)=>mockGroup(g,q,s),
+    shareNote:(n:string,u:string,o:unknown)=>mockShare(n,u,o),
+  },
+}));
+beforeEach(()=>{
+  jest.useFakeTimers();
+  mockSearch.mockReset().mockResolvedValue({users:[user]});
+  mockGroup.mockReset().mockImplementation(async(_g:string,q:string,s?:AbortSignal)=>mockSearch(q,s));
+  mockShare.mockReset().mockResolvedValue({success:true});
+});
+afterEach(()=>{cleanup();jest.useRealTimers();});
+async function typeAndWait() {
+  fireEvent.change(screen.getByLabelText('Nombre de usuario'),{target:{value:'Ana'}});
+  await act(async()=>{jest.advanceTimersByTime(350);});
+}
+it('compartir exige seleccionar y envía el id con opciones',async()=>{
+  render(<ShareNote noteId="n"/>);
+  await typeAndWait();
+  fireEvent.click(screen.getByRole('button',{name:'Compartir'}));
+  expect(mockShare).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button',{name:'Seleccionar Ana'}));
+  expect(screen.getByText('Destinatario: Ana')).toBeTruthy();
+  fireEvent.click(screen.getByLabelText('Compartir imágenes'));
+  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Compartir'}));});
+  expect(mockShare).toHaveBeenCalledWith('n',user.id,{includeImages:false,canEdit:false});
+});
+it('editar el nombre quita la confirmación y bloquea compartir',async()=>{
+  render(<ShareNote noteId="n"/>);await typeAndWait();
+  fireEvent.click(screen.getByRole('button',{name:'Seleccionar Ana'}));
+  fireEvent.change(screen.getByLabelText('Nombre de usuario'),{target:{value:'Bea'}});
+  expect(screen.queryByText('Destinatario: Ana')).toBeNull();
+  expect((screen.getByRole('button',{name:'Compartir'}) as HTMLButtonElement).disabled).toBe(true);
+});
+it('cancelar el modal aborta la búsqueda y no añade a nadie',async()=>{
+  mockSearch.mockImplementationOnce(()=>new Promise(()=>{}));
+  const add=jest.fn((_id:string)=>{}),close=jest.fn();
+  const view=render(<AddMemberModal groupId="g" onClose={close} onAddMember={add}/>);
+  await typeAndWait();
+  fireEvent.click(screen.getByRole('button',{name:'Cancelar'}));
+  expect(close).toHaveBeenCalledTimes(1);
+  view.unmount();
+  expect(mockSearch.mock.calls[0][1]?.aborted).toBe(true);
+  expect(add).not.toHaveBeenCalled();
+});
+it('añadir confirma id, usa grupo y conserva selección si falla',async()=>{
+  const add=jest.fn(async(_id:string)=>false);
+  render(<AddMemberModal groupId="g" onClose={()=>{}} onAddMember={add}/>);
+  await typeAndWait();
+  expect(mockGroup.mock.calls[0][0]).toBe('g');
+  fireEvent.click(screen.getByRole('button',{name:'Seleccionar Ana'}));
+  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Añadir'}));});
+  expect(add).toHaveBeenCalledWith(user.id);
+  expect(screen.getByText('Destinatario: Ana')).toBeTruthy();
+  expect(screen.getByRole('alert').textContent).toBe('No se pudo añadir el miembro.');
+});
+it('Escape cierra y el desmontaje devuelve el foco',()=>{
+  const opener=document.createElement('button');document.body.appendChild(opener);opener.focus();
+  const close=jest.fn();
+  const view=render(<AddMemberModal onClose={close} onAddMember={()=>{}}/>);
+  expect(document.activeElement).toBe(screen.getByLabelText('Nombre de usuario'));
+  fireEvent.keyDown(document,{key:'Escape'});
+  expect(close).toHaveBeenCalledTimes(1);
+  view.unmount();expect(document.activeElement).toBe(opener);opener.remove();
+});
+~~~
+
+Crear `Groups.recipient.test.tsx`:
+
+~~~tsx
+import React from 'react';
+import {render,screen,fireEvent,waitFor} from '@testing-library/react';
+import {beforeEach,expect,it,jest} from '@jest/globals';
+import Groups from '../Groups';
+const mockAdd=jest.fn(async(_data:unknown)=>true);
+const mockClose=jest.fn();
+jest.mock('../../hooks/useAuth',()=>({useAuth:()=>({user:{id:'actor'}})}));
+jest.mock('../../hooks/useUserGroups',()=>({
+  useUserGroups:()=>({
+    userGroups:[],selectedGroup:{id:'g',name:'Sintético',members:[]},
+    groupNotes:[],loading:false,newUserGroup:{name:'',description:''},
+    newNote:{title:'',content:'',images:[]},editingNote:{},
+    showAddMemberModal:true,
+    addGroupMember:(data:unknown)=>mockAdd(data),
+    setShowAddMemberModal:(value:boolean)=>mockClose(value),
+  }),
+}));
+jest.mock('../../components/UserGroups/AddMemberModal',()=>({
+  __esModule:true,
+  default:(props:{groupId?:string;onAddMember:(id:string)=>void})=>
+    require('react').createElement('button',{onClick:()=>props.onAddMember('recipient')},'Confirmar '+props.groupId),
+}));
+jest.mock('../../components/UserGroups/GroupNotesGrid',()=>()=>null);
+jest.mock('../../components/UserGroups/UserGroupSidebar',()=>()=>null);
+jest.mock('../../components/UserGroups/CreateGroupNoteForm',()=>()=>null);
+jest.mock('../../components/UserGroups/GroupOfMembersList',()=>()=>null);
+jest.mock('../../components/UserGroups/GroupTabs',()=>()=>null);
+beforeEach(()=>{mockAdd.mockReset().mockResolvedValue(true);mockClose.mockClear();});
+it('Groups pasa ámbito y recipientUserId y espera éxito antes de cerrar',async()=>{
+  render(<Groups/>);
+  fireEvent.click(screen.getByRole('button',{name:'Confirmar g'}));
+  await waitFor(()=>expect(mockAdd).toHaveBeenCalledWith({groupId:'g',recipientUserId:'recipient'}));
+  expect(mockClose).toHaveBeenCalledWith(false);
+});
+~~~
+
+En `recipientTransport.test.ts`, añadir imports de `act, renderHook, waitFor` desde Testing Library y `useUserGroups` desde `../../hooks/useUserGroups`. En el adaptador, sustituir el valor `data: {users:[]}` por:
+
+~~~ts
+data: config.url==='/user-groups' ? {groups:[]} :
+  config.method==='post' && config.url?.endsWith('/members')
+    ? {member:{id:'m',user_id:'u',username:'Ana',role:'member'}}
+    : {users:[]},
+~~~
+
+Añadir este caso:
+
+~~~ts
+it('el hook de grupos envía id y rol hasta Axios',async()=>{
+  const {result}=renderHook(()=>useUserGroups());
+  await waitFor(()=>expect(result.current.loading).toBe(false));
+  await act(async()=>{
+    expect(await result.current.addGroupMember({groupId:'g',recipientUserId:'u'})).toBe(true);
+  });
+  expect(sent.find(r=>r.url.endsWith('/members'))?.body).toEqual({recipientUserId:'u',role:'member'});
+});
+~~~
+
+- [ ] **Step 2: Ejecutar y observar el rojo.**
+
+~~~bash
+(cd frontend && CI=true npm test -- --watchAll=false --runInBand src/components/__tests__/recipientUi.test.tsx src/pages/__tests__/Groups.recipient.test.tsx src/services/__tests__/recipientTransport.test.ts)
+~~~
+
+Esperado: código 1, tres suites fallidas, seis casos fallidos y cuatro pasados; pasan Escape y los tres casos anteriores del transporte. Los fallos corresponden a etiqueta o selección ausente, búsqueda sin ámbito de grupo, body de members con nombre y GroupId no entregado por Groups. Siete casos nuevos en esta tarea. No aceptar un error de configuración, hoisting o implementación borrada por resetMocks como prueba del comportamiento.
+
+- [ ] **Step 3: Implementación mínima.** Sustituir `ShareNote.tsx`:
+
+~~~tsx
+import React,{useState} from 'react';
+import toast from 'react-hot-toast';
+import {noteService} from '../../services/api';
+import {useRecipientSelection} from '../../hooks/useRecipientSelection';
+interface ShareNoteProps {noteId:string;}
+const ShareNote:React.FC<ShareNoteProps>=({noteId})=>{
+  const recipient=useRecipientSelection(undefined,noteId);
+  const [isSharing,setIsSharing]=useState(false);
+  const [includeImages,setIncludeImages]=useState(true);
+  const [canEdit,setCanEdit]=useState(false);
+  const share=async()=>{
+    if(!recipient.selected || isSharing)return;
+    const id=recipient.selected.id;
+    setIsSharing(true);
+    try {
+      await noteService.shareNote(noteId,id,{includeImages,canEdit});
+      toast.success('Nota compartida exitosamente');recipient.reset();
+    } catch {toast.error('Error al compartir la nota');}
+    finally {setIsSharing(false);}
+  };
+  return <div className="share-note-container">
+    <label>Nombre de usuario
+      <input value={recipient.text} onChange={e=>recipient.change(e.target.value)}
+        autoComplete="off" disabled={isSharing}/>
+    </label>
+    {recipient.candidate && <button type="button" onClick={recipient.select}>
+      Seleccionar {recipient.candidate.username}
+    </button>}
+    {recipient.selected && <p role="status">Destinatario: {recipient.selected.username}</p>}
+    {recipient.error && <p role="alert">{recipient.error}</p>}
+    <div className="share-options">
+      <label><input type="checkbox" checked={includeImages} onChange={e=>setIncludeImages(e.target.checked)}/>Compartir imágenes</label>
+      <label><input type="checkbox" checked={canEdit} onChange={e=>setCanEdit(e.target.checked)}/>Permitir edición</label>
+      <button className="share-button" onClick={share} disabled={isSharing || !recipient.selected}>
+        {isSharing?'Compartiendo...':'Compartir'}
+      </button>
+    </div>
+  </div>;
+};
+export default ShareNote;
+~~~
+
+Sustituir `AddMemberModal.tsx`:
+
+~~~tsx
+import React,{useState,useRef,useEffect} from 'react';
+import {useRecipientSelection} from '../../hooks/useRecipientSelection';
+interface AddMemberModalProps {
+  onClose:()=>void;
+  onAddMember:(recipientUserId:string)=>void|boolean|Promise<void|boolean>;
+  groupId?:string;
+}
+const getFocusableElements=(container:HTMLElement)=>Array.from(
+  container.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
+);
+const AddMemberModal:React.FC<AddMemberModalProps>=({onClose,onAddMember,groupId})=>{
+  const recipient=useRecipientSelection(groupId);
+  const [isSubmitting,setIsSubmitting]=useState(false);
+  const [error,setError]=useState('');
+  const modalRef=useRef<HTMLDivElement>(null);
+  const firstInputRef=useRef<HTMLInputElement>(null);
+  const previousFocusRef=useRef<Element|null>(null);
+  const closeRef=useRef(onClose);closeRef.current=onClose;
+  useEffect(()=>{
+    previousFocusRef.current=document.activeElement;firstInputRef.current?.focus();
+    const keydown=(e:KeyboardEvent)=>{
+      if(e.key==='Escape'){closeRef.current();return;}
+      if(e.key!=='Tab' || !modalRef.current)return;
+      const focusable=getFocusableElements(modalRef.current);
+      if(!focusable.length)return;
+      const first=focusable[0],last=focusable[focusable.length-1];
+      if(e.shiftKey && document.activeElement===first){e.preventDefault();last.focus();}
+      else if(!e.shiftKey && document.activeElement===last){e.preventDefault();first.focus();}
+    };
+    document.addEventListener('keydown',keydown);
+    return ()=>{
+      document.removeEventListener('keydown',keydown);
+      (previousFocusRef.current as HTMLElement|null)?.focus();
+    };
+  },[]);
+  const submit=async(e:React.FormEvent)=>{
+    e.preventDefault();
+    if(!recipient.selected || isSubmitting)return;
+    const id=recipient.selected.id;
+    setIsSubmitting(true);setError('');
+    try {
+      const success=await onAddMember(id);
+      if(success===false)setError('No se pudo añadir el miembro.');
+      else recipient.reset();
+    } catch {setError('No se pudo añadir el miembro.');}
+    finally {setIsSubmitting(false);}
+  };
+  return <div className="modal-overlay">
+    <div className="modal" role="dialog" aria-modal="true" aria-labelledby="add-member-modal-title" ref={modalRef}>
+      <div className="modal-header">
+        <h2 id="add-member-modal-title">Añadir Miembro</h2>
+        <button className="close-modal-btn" aria-label="Cerrar" onClick={onClose}>&times;</button>
+      </div>
+      <form onSubmit={submit}>
+        <div className="form-group">
+          <label htmlFor="member-username">Nombre de usuario</label>
+          <div className="autocomplete-container">
+            <input ref={firstInputRef} id="member-username" value={recipient.text}
+              onChange={e=>{recipient.change(e.target.value);setError('');}}
+              autoComplete="off" disabled={isSubmitting}/>
+            {recipient.candidate && <div className="user-suggestions">
+              <button type="button" className="suggestion-item" onClick={recipient.select}>
+                <div className="suggestion-content">
+                  <div className="suggestion-info">
+                    <div className="suggestion-username">Seleccionar {recipient.candidate.username}</div>
+                  </div>
+                </div>
+              </button>
+            </div>}
+          </div>
+        </div>
+        {recipient.selected && <p role="status">Destinatario: {recipient.selected.username}</p>}
+        {(error || recipient.error) && <p role="alert">{error || recipient.error}</p>}
+        <div className="modal-actions">
+          <button type="button" className="cancel-btn" onClick={onClose} disabled={isSubmitting}>Cancelar</button>
+          <button type="submit" className="add-btn" disabled={isSubmitting || !recipient.selected}>
+            {isSubmitting?'Añadiendo...':'Añadir'}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>;
+};
+export default AddMemberModal;
+~~~
+
+En `types/index.ts`, sustituir `AddGroupMemberData`:
+
+~~~ts
+export interface AddGroupMemberData {
+  groupId:string;
+  recipientUserId:string;
+  role?:'admin'|'member';
+}
+~~~
+
+En `useUserGroups.addGroupMember`, sustituir exclusivamente el body del POST a `/user-groups/` más groupId más `/members`:
+
+~~~ts
+{recipientUserId:data.recipientUserId,role:data.role || 'member'}
+~~~
+
+Conservar actualización de listas, errores y booleano de retorno. En `Groups.tsx`, sustituir `handleAddMember`:
+
+~~~ts
+const handleAddMember=async(recipientUserId:string)=>{
+  if(!selectedGroup)return false;
+  const success=await addGroupMember({groupId:selectedGroup.id,recipientUserId});
+  if(success)setShowAddMemberModal(false);
+  return success;
+};
+~~~
+
+En el JSX de `AddMemberModal`, añadir `groupId={selectedGroup?.id}` junto a `onClose` y `onAddMember`. El resto de Groups y su `useAuth` permanecen como están; no se recupera identidad de localStorage.
+
+- [ ] **Step 4: Verde, formato, tipos y aceptación completa.**
+
+~~~bash
+frontend/node_modules/.bin/prettier --write frontend/src/components/Notes/ShareNote.tsx frontend/src/components/UserGroups/AddMemberModal.tsx frontend/src/hooks/useUserGroups.ts frontend/src/types/index.ts frontend/src/pages/Groups.tsx frontend/src/services/__tests__/recipientTransport.test.ts frontend/src/components/__tests__/recipientUi.test.tsx frontend/src/pages/__tests__/Groups.recipient.test.tsx
+(cd frontend && CI=true npm test -- --watchAll=false --runInBand src/components/__tests__/recipientUi.test.tsx src/pages/__tests__/Groups.recipient.test.tsx src/services/__tests__/recipientTransport.test.ts src/pages/__tests__/Groups.export.test.tsx src/hooks/__tests__/useUserGroups.uploads.test.ts)
+(cd frontend
+node -e 'const fs=require("fs"),c=require("./tsconfig.json");c.compilerOptions.moduleResolution="node";delete c.compilerOptions.allowImportingTsExtensions;fs.writeFileSync("tsconfig.interim.json",JSON.stringify(c,null,2))'
+node_modules/.bin/tsc --noEmit --pretty false -p tsconfig.interim.json
+B_TYPES_RC=$?
+rm -f tsconfig.interim.json
+exit "$B_TYPES_RC"
+)
+(cd backend && npm run typecheck)
+~~~
+
+Esperado: formato y pruebas código 0; cinco suites y 12 casos verdes: recipientUi 5/5, Groups.recipient 1/1, recipientTransport 4/4, Groups.export 1/1 y useUserGroups.uploads 1/1. Siete casos nuevos, sin perder exportación segura ni regresiones de grupos. Typecheck backend código 0; frontend provisional código 2 sin diagnósticos nuevos normalizados, o `(cd frontend && npm run typecheck)` código 0 cuando A haya arreglado su configuración. Variación: backend +0/+0, PG +0/+0, frontend +2/+7. Acumulado final de B5 sobre 9fdb733: backend 51 suites/501 casos, PG 6/63 y frontend 26/138.
+
+- [ ] **Step 5: Commit y entrada condicionada en lavado.**
+
+~~~bash
+git add frontend/src/components/Notes/ShareNote.tsx frontend/src/components/UserGroups/AddMemberModal.tsx frontend/src/hooks/useUserGroups.ts frontend/src/types/index.ts frontend/src/pages/Groups.tsx frontend/src/services/__tests__/recipientTransport.test.ts frontend/src/components/__tests__/recipientUi.test.tsx frontend/src/pages/__tests__/Groups.recipient.test.tsx
+git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(privacidad): confirma destinatarios antes de compartir o añadir"
+~~~
+
+Esperado: un commit con esos ocho archivos. Comunicar los resultados registrados de cada tarea con su commit. No repetir pruebas de un commit sin cambios; el revisor solo ejecuta las necesarias para una observación concreta. Claude ejecuta una vez el gate completo sobre el candidato final; con lavado en la base indicada, la entrada por fast-forward no crea otro commit ni repite ese gate. Si lavado avanza entretanto, se incorpora mediante merge y se ejecuta el gate completo sobre el commit de merge final, conforme a la aceptación común y la pauta de Nix. Si el gate común ya ejecuta estos comandos, no duplicarlos manualmente:
+
+~~~bash
+(cd backend && npm run test:ci -- --runInBand)
+(cd backend && npm run test:pg)
+(cd backend && npm run migrate:manifest:check)
+(cd backend && npm run typecheck)
+(cd frontend && npm run test:ci -- --runInBand)
+(cd frontend && npm run format:check)
+git diff --check
+~~~
+
+Esperado en esa base: código 0 en todos, 51/501 backend, 6/63 PG y 26/138 frontend; manifiesto de 000 a 003 sin cambios. Claude compara además el typecheck frontend provisional y los demás pasos del gate contra la última aceptación. Se conservan todos los casos del hotfix y B1 a B4, incluidos logSinks, reset en fragmento, proyección de notas, grupos, validación, impresión, guardado de cuenta y carreras de logout. Una integración posterior puede aumentar la base: sumar los incrementos de B5, no exigir estos totales históricos ni permitir pérdidas.
+
+Ninguna imagen que contenga 004 se lleva al servidor antes de ejecutar el preflight productivo aprobado por separado por Nix y resolver con él las colisiones o nombres inválidos detectados, porque 004 aborta con 23514 y haría fallar el servicio Compose `migrate`, del que depende el backend.
+
+La aprobación de integración no autoriza push, despliegue, consultas productivas ni correcciones de datos. Quedan pendientes A4 y el inventario físico de B10, explícitos arriba; las colisiones o datos históricos incompatibles solo los resuelve Nix, sin automatismos del plan.
 
 ## Incremento 6. Gestión de permisos y papelera privada
 
@@ -3000,4 +5003,4 @@ Esperado: un commit solo con esos archivos. Gate sobre `git archive`, revisión 
 
 **Pruebas que lo bloquean:** 26 cuentas tras una IP, diez fallos de login por cuenta y cien por IP/15 min sin contar éxitos; registro 30/h/IP; API 300/min/usuario, medios 120, búsqueda 30, subidas 20/10 min y una decodificación por usuario; techo IP 6000/min. Reset 3/h/cuenta y 100/h/IP, validación y confirmación 30/15 min/IP en cubos separados. 429 con Retry-After, origen exacto y X-Requested-With, forwarded headers falsos y salud fuera del limitador. Cabeceras del documento real, sin scripts inline/eval, sin Google Fonts/cdnjs; impresión funciona con CSP y sandbox, sin solicitudes externas ni acceso al padre por payloads. Escaneo y artefactos sin secretos. Migración vacía/antigua, checksums, relleno interrumpido y restauración real de PostgreSQL y archivos de la misma copia. Ensayo de pausa, drenaje, invalidación de sesiones/resets, verificación sintética autorizada y limpieza completa antes de reabrir. Recuperación en aislamiento, nunca reabrir estáticos públicos ni tokens antiguos; documentar pérdida de cambios posteriores a la copia, retención confirmada e IONOS pendiente.
 
-Los once apartados anteriores son contratos de espera y aceptación, no órdenes de implementación incompletas. Cada uno tendrá su plan detallado con código, pruebas y comandos sobre las interfaces efectivamente entregadas por A. No se asignan ahora números SQL, rutas internas de `testDb` ni comandos de `e2e/` que todavía no existen.
+Los diez apartados anteriores, incrementos 6 a 15, son contratos de espera y aceptación, no órdenes de implementación incompletas. Cada uno tendrá su plan detallado con código, pruebas y comandos sobre las interfaces efectivamente entregadas por A. El incremento 5 ya consume el runner y `testDb` de A2 y usa 004 para B-M1, confirmado por el coordinador; no se asignan aquí números SQL a los incrementos restantes ni archivos o comandos de `e2e/` que todavía no existen.
