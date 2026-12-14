@@ -9,6 +9,8 @@ module.exports = {
     '/__tests__/setup\\.ts$',
     '/__tests__/testUtils\\.ts$',
     '/__tests__/mocks/',
+    // Necesitan Postgres real: corren con `npm run test:pg` (jest.pg.config.js)
+    '/__tests__/pg/',
   ],
   moduleFileExtensions: ['ts', 'js', 'json'],
   collectCoverageFrom: ['src/**/*.ts', '!src/**/*.d.ts', '!src/index.ts', '!src/**/__tests__/**'],
