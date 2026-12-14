@@ -1,33 +1,12 @@
 import { Pool } from 'pg';
-import dotenv from 'dotenv';
+import './config/loadEnv';
+import { buildPoolConfig } from './config/dbConfig';
 import { logger } from './config/logger';
 
-dotenv.config();
-
-const isProduction = process.env.NODE_ENV === 'production';
-
-export const pool = new Pool({
-  user: process.env.DB_USER,
-  host: process.env.DB_HOST,
-  database: process.env.DB_NAME,
-  password: process.env.DB_PASSWORD,
-  port: parseInt(process.env.DB_PORT || '5432'),
-  // Enable SSL in production to encrypt data in transit
-  ssl: isProduction ? { rejectUnauthorized: true } : false,
-  // Pool tuning (overridable via env)
-  max: parseInt(process.env.PG_POOL_MAX || '10'),
-  idleTimeoutMillis: parseInt(process.env.PG_IDLE_TIMEOUT || '30000'),
-  connectionTimeoutMillis: parseInt(process.env.PG_CONN_TIMEOUT || '2000'),
-});
+// El pool no se conecta al importarse: el arranque (index.ts) espera a la base con reintentos y
+// /api/health la comprueba en cada llamada (spec A 3.1, K-21).
+export const pool = new Pool(buildPoolConfig());
 
 pool.on('error', err => {
   logger.error('Unexpected error on idle PostgreSQL client', { message: err.message });
-});
-
-pool.connect((_err, _client, release) => {
-  if (_err) {
-    logger.error('Error al conectar a la base de datos', { message: _err.message });
-    return;
-  }
-  release();
 });

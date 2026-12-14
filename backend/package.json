@@ -6,6 +6,7 @@
     "start": "ts-node src/index.ts",
     "dev": "nodemon src/index.ts",
     "build": "tsc",
+    "postbuild": "node -e \"require('fs').cpSync('src/templates', 'dist/templates', { recursive: true })\"",
     "test": "jest",
     "lint": "eslint . --ext .ts",
     "lint:fix": "eslint . --ext .ts --fix",

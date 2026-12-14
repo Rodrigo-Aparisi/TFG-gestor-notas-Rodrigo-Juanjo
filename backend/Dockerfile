@@ -17,8 +17,10 @@ ENV NODE_ENV=production
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/package.json ./
-COPY --from=builder /app/templates ./templates
 
+# Raíz de los ficheros subidos (K-10): compose monta aquí el volumen uploads_data. Las plantillas
+# de correo van en dist/templates (las copia el postbuild, K-09).
+ENV UPLOADS_DIR=/app/uploads
 RUN mkdir -p uploads/profile-images uploads/note-images uploads/group-note-images
 
 EXPOSE 3001

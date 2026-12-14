@@ -6,7 +6,7 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
-import path from 'path';
+import { getUploadsDir } from '../config/uploads';
 import { safeDeleteFile } from '../utils/pathHelpers';
 import { accountController } from '../controllers/accountController';
 import { NotFoundError, UnauthorizedError, BadRequestError } from '../errors/AppError';
@@ -221,7 +221,7 @@ describe('accountController.deleteAccount', () => {
     expect(next).not.toHaveBeenCalled();
     expect(safeDeleteFile).toHaveBeenCalledWith(
       '/uploads/profile-images/perfil.png',
-      path.join(__dirname, '..', 'uploads')
+      getUploadsDir()
     );
   });
 
