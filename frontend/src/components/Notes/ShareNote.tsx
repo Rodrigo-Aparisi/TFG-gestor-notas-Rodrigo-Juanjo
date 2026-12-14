@@ -1,3 +1,4 @@
+import NotePermissions from './NotePermissions';
 import React, { useState } from 'react';
 import toast from 'react-hot-toast';
 import { noteService } from '../../services/api';
@@ -7,6 +8,7 @@ interface ShareNoteProps {
 }
 const ShareNote: React.FC<ShareNoteProps> = ({ noteId }) => {
   const recipient = useRecipientSelection(undefined, noteId);
+  const [permissionRevision, setPermissionRevision] = useState(0);
   const [isSharing, setIsSharing] = useState(false);
   const [includeImages, setIncludeImages] = useState(true);
   const [canEdit, setCanEdit] = useState(false);
@@ -16,6 +18,7 @@ const ShareNote: React.FC<ShareNoteProps> = ({ noteId }) => {
     setIsSharing(true);
     try {
       await noteService.shareNote(noteId, id, { includeImages, canEdit });
+      setPermissionRevision(n => n + 1);
       toast.success('Nota compartida exitosamente');
       recipient.reset();
     } catch {
@@ -63,6 +66,7 @@ const ShareNote: React.FC<ShareNoteProps> = ({ noteId }) => {
           {isSharing ? 'Compartiendo...' : 'Compartir'}
         </button>
       </div>
+      <NotePermissions key={noteId} noteId={noteId} revision={permissionRevision} />
     </div>
   );
 };

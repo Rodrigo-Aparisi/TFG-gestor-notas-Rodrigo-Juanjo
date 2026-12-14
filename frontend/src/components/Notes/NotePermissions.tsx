@@ -1,0 +1,113 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { noteService, NotePermission } from '../../services/api';
+export default function NotePermissions({
+  noteId,
+  revision,
+}: {
+  noteId: string;
+  revision: number;
+}) {
+  const [data, setData] = useState<{ noteId: string; rows: NotePermission[] } | null>(null);
+  const [reload, setReload] = useState(0),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState('');
+  const epoch = useRef(0);
+  useEffect(() => {
+    const version = ++epoch.current,
+      c = new AbortController();
+    setData(null);
+    setBusy(true);
+    setError('');
+    void noteService
+      .listNotePermissions(noteId, c.signal)
+      .then(result => {
+        if (version === epoch.current && !c.signal.aborted)
+          setData({ noteId, rows: result.permissions });
+      })
+      .catch(() => {
+        if (version === epoch.current && !c.signal.aborted)
+          setError('No se pudieron cargar los permisos.');
+      })
+      .finally(() => {
+        if (version === epoch.current && !c.signal.aborted) setBusy(false);
+      });
+    return () => {
+      ++epoch.current;
+      c.abort();
+    };
+  }, [noteId, revision, reload]);
+  const mutate = async (work: () => Promise<unknown>) => {
+    if (busy) return;
+    const version = epoch.current;
+    setBusy(true);
+    setError('');
+    try {
+      await work();
+      if (version === epoch.current) setReload(n => n + 1);
+    } catch {
+      if (version === epoch.current) setError('No se pudieron cambiar los permisos.');
+    } finally {
+      if (version === epoch.current) setBusy(false);
+    }
+  };
+  const rows = data?.noteId === noteId ? data.rows : [];
+  return (
+    <section aria-label="Permisos de la nota">
+      <h3>Personas con acceso</h3>
+      {error && <p role="alert">{error}</p>}
+      {busy && <p role="status">Cargando permisos</p>}
+      {!busy && data?.noteId === noteId && !rows.length && <p>Sin destinatarios</p>}
+      {error && !data && (
+        <button type="button" onClick={() => setReload(n => n + 1)}>
+          Reintentar
+        </button>
+      )}
+      {rows.map(p => (
+        <div key={p.recipientUserId}>
+          <span>{p.username}</span>
+          <label>
+            <input
+              type="checkbox"
+              aria-label={'Permitir edición a ' + p.username}
+              checked={p.canEdit}
+              disabled={busy}
+              onChange={e => {
+                const canEdit = e.target.checked;
+                void mutate(() =>
+                  noteService.setNotePermission(noteId, p.recipientUserId, { canEdit })
+                );
+              }}
+            />
+            Permitir edición
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              aria-label={'Compartir imágenes con ' + p.username}
+              checked={p.includeImages}
+              disabled={busy}
+              onChange={e => {
+                const includeImages = e.target.checked;
+                void mutate(() =>
+                  noteService.setNotePermission(noteId, p.recipientUserId, { includeImages })
+                );
+              }}
+            />
+            Compartir imágenes
+          </label>
+          <button
+            type="button"
+            disabled={busy}
+            aria-label={'Revocar acceso de ' + p.username}
+            onClick={() => {
+              if (window.confirm('¿Revocar el acceso a esta nota?'))
+                void mutate(() => noteService.revokeNotePermission(noteId, p.recipientUserId));
+            }}
+          >
+            Revocar
+          </button>
+        </div>
+      ))}
+    </section>
+  );
+}

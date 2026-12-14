@@ -4,6 +4,13 @@ import { User, UpdateReminderData, CreateReminderData } from '../types';
 import { emitSessionExpired } from '../utils/authEvents';
 import { isSessionClosedError } from './tokenStore';
 
+export interface NotePermission {
+  recipientUserId: string;
+  username: string;
+  canEdit: boolean;
+  includeImages: boolean;
+}
+
 export interface Recipient {
   id: string;
   username: string;
@@ -111,6 +118,20 @@ api.interceptors.response.use(
 
 // Servicios de notas
 export const noteService = {
+  listNotePermissions: async (
+    noteId: string,
+    signal?: AbortSignal
+  ): Promise<{ permissions: NotePermission[] }> =>
+    (await api.get(`notes/${noteId}/permissions`, { signal })).data,
+  setNotePermission: async (noteId: string, recipientUserId: string, options: ShareNoteOptions) =>
+    (await api.patch(`notes/${noteId}/permissions/${recipientUserId}`, options)).data,
+  revokeNotePermission: async (noteId: string, recipientUserId: string): Promise<void> => {
+    await api.delete(`notes/${noteId}/permissions/${recipientUserId}`);
+  },
+  leaveSharedNote: async (noteId: string): Promise<void> => {
+    await api.delete(`notes/shared-notes/${noteId}/permission`);
+  },
+
   getNotes: async () => {
     try {
       const response = await api.get('notes');

@@ -5902,7 +5902,7 @@ it('cambia cada permiso por id y vuelve a leerlo',async()=>{
   expect(mockList.mock.calls.length).toBeGreaterThanOrEqual(3);
 });
 it('cancelar revocación no muta',async()=>{
-  await show();(window.confirm as jest.Mock).mockReturnValue(false);
+  await show();jest.mocked(window.confirm).mockReturnValue(false);
   fireEvent.click(screen.getByRole('button',{name:'Revocar acceso de Reader'}));
   expect(mockRevoke).not.toHaveBeenCalled();expect(screen.getByText('Reader')).toBeTruthy();
 });
@@ -6139,7 +6139,7 @@ it('abandonar retira la tarjeta y el indicador después del éxito',async()=>{
 });
 it('cancelar salida no llama al servicio',async()=>{
   render(<Harness/>);await screen.findByDisplayValue('Título');
-  (window.confirm as jest.Mock).mockReturnValue(false);
+  jest.mocked(window.confirm).mockReturnValue(false);
   fireEvent.click(screen.getByRole('button',{name:'Dejar de recibir esta nota'}));
   expect(mockLeave).not.toHaveBeenCalled();expect(screen.getByDisplayValue('Título')).toBeTruthy();
 });
@@ -6356,7 +6356,7 @@ function Harness(){
 }
 async function show(){render(<Harness/>);await waitFor(()=>expect(screen.getByTestId('notes').textContent).toBe('1'));}
 it('avisa antes de papelera y cancelar conserva la nota',async()=>{
-  await show();(window.confirm as jest.Mock).mockReturnValue(false);
+  await show();jest.mocked(window.confirm).mockReturnValue(false);
   fireEvent.click(screen.getByText('Eliminar una'));
   expect(window.confirm).toHaveBeenCalledWith('Enviar a la papelera revoca los permisos. Al restaurar tendrás que compartir de nuevo. ¿Continuar?');
   expect(mockDelete).not.toHaveBeenCalled();expect(screen.getByTestId('notes').textContent).toBe('1');

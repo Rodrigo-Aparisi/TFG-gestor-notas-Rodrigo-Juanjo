@@ -9,14 +9,21 @@ const mockGroup = jest.fn(async (_group: string, q: string, s?: AbortSignal) => 
 const mockShare = jest.fn(async (_id: string, _recipient: string, _options: unknown) => ({
   success: true,
 }));
+const mockPermissions = jest.fn(async (_id: string, _signal?: AbortSignal) => ({
+  permissions: [],
+}));
 jest.mock('../../services/api', () => ({
   noteService: {
+    listNotePermissions: (n: string, s?: AbortSignal) => mockPermissions(n, s),
+
     searchUsers: (q: string, s?: AbortSignal) => mockSearch(q, s),
     searchGroupUsers: (g: string, q: string, s?: AbortSignal) => mockGroup(g, q, s),
     shareNote: (n: string, u: string, o: unknown) => mockShare(n, u, o),
   },
 }));
 beforeEach(() => {
+  mockPermissions.mockReset().mockResolvedValue({ permissions: [] });
+
   jest.useFakeTimers();
   mockSearch.mockReset().mockResolvedValue({ users: [user] });
   mockGroup
@@ -45,6 +52,7 @@ it('compartir exige seleccionar y envía el id con opciones', async () => {
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Compartir' }));
   });
+  expect(mockPermissions).toHaveBeenCalledTimes(2);
   expect(mockShare).toHaveBeenCalledWith('n', user.id, { includeImages: false, canEdit: false });
 });
 it('editar el nombre quita la confirmación y bloquea compartir', async () => {
