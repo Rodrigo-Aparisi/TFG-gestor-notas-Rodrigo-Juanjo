@@ -1,6 +1,6 @@
-# Lavado B: privacidad y seguridad (plan ejecutable, incrementos 1 a 5)
+# Lavado B: privacidad y seguridad (plan ejecutable, incrementos 1 a 6)
 
-**Goal:** Entregar el plan ejecutable de los incrementos 1 a 5 de B: cerrar filtraciones y autorizaciones omitidas, retirar credenciales de logs y URLs, construir impresión y correo seguros, entregar validación con zod 4 y añadir preflight, identidad normalizada y destinatarios por id sobre los contratos ya entregados por A2. Los diez incrementos restantes conservan su objetivo, dependencias y aceptación; se detallarán sobre las interfaces efectivamente disponibles de A.
+**Goal:** Entregar el plan ejecutable de los incrementos 1 a 6 de B: cerrar filtraciones y autorizaciones omitidas, retirar credenciales de logs y URLs, construir impresión y correo seguros, entregar validación con zod 4, añadir preflight, identidad normalizada y destinatarios por id, y completar permisos y papelera privada con bloqueos comunes sobre los contratos ya entregados por A2. Los nueve incrementos restantes conservan su objetivo, dependencias y aceptación; se detallarán sobre las interfaces efectivamente disponibles de A.
 
 **Architecture:** Cambios acotados sobre Express 4, PostgreSQL y la SPA actual. Primero se cierran las fronteras existentes sin cambiar el esquema. Después se sustituye el transporte del reset, se elimina la interpolación HTML y se conecta la validación a los valores que usan los controladores. No se anticipan las tablas de sesiones, identidad ni adjuntos. Cada tarea contiene una prueba roja, su ejecución, el código mínimo, la comprobación verde y un commit. Ejecutar en orden; no integrar un incremento incompleto.
 
@@ -4905,13 +4905,1610 @@ La aprobación de integración no autoriza push, despliegue, consultas productiv
 
 ## Incremento 6. Gestión de permisos y papelera privada
 
-**Goal:** Listar, conceder, editar y revocar permisos por id; salida del destinatario; papelera que elimina concesiones y restauración privada, con bloqueo común de nota.
+**Goal:** Listar, conceder, editar y revocar permisos por id; permitir la salida del destinatario; revocar al enviar a papelera y restaurar en privado. Todas las mutaciones correspondientes bloquean primero la misma fila de nota. Conservar la proyección única de B1 y sus rechazos de campos, y todas las regresiones del hotfix y de B1 a B5.
 
-**Files:** nueva B-M3, `NoteSharingController.ts`, `NoteCrudController.ts`, `NoteGroupController.ts`, rutas y esquemas de notas; `ShareNote.tsx`, `SharedNoteCard.tsx`, `NoteImage.tsx`, `useSharedNotes.ts`, `NotesContext.tsx`, pantallas de papelera y sus pruebas. Quitar controles y servicios de añadir/borrar imágenes del destinatario; hacer opcional `onDelete` de `NoteImage` y no renderizar el botón cuando falte.
+**Base y rama:** `lavado-b/06-permisos`, desde `lavado` en `38bb01675a4aba9f3f25ea2ec3cbc1f2f997f1cc`. Este turno solo confirma documentación. Al implementar:
 
-**Interfaz de A que espera:** A2, runner y `testDb` para bloqueos y migración de concesiones en papelera. A4, `e2e/` para los recorridos de permisos. No cambia Caddy.
+~~~bash
+git switch -c lavado-b/06-permisos 38bb01675a4aba9f3f25ea2ec3cbc1f2f997f1cc
+export npm_config_cache="$TMPDIR/npm-cache"
+export npm_config_update_notifier=false
+~~~
 
-**Pruebas que lo bloquean:** matriz propietario/lector/editor/ajeno/revocado en lista y respuestas de edición; ausencia de imágenes y metadatos cuando no se incluyen; ninguna mutación de imágenes por destinatario; revocación idempotente y salida propia; carreras edición/revocación/papelera; operaciones masivas y asociaciones personales ajenas; restauración que nunca reactiva permisos. Mantener proyección y regresiones del incremento 1.
+Esperado: rama creada en la base indicada y código 0. No hacer push ni ejecutar `git config`, `npm ci` o `npm install`. Usar las dependencias instaladas por Claude y el Node del gate vigente. A6 está planificándose en paralelo: Node 24, bcrypt 6 y nodemailer 10 todavía no están integrados. B6 no modifica paquetes, lockfiles, Dockerfiles ni la imagen del gate. Si A entra antes, incorporar lavado mediante merge y conservar sus cambios.
+
+**Interfaces de A:** A2 entrega `backend/src/migrate.ts`, `backend/src/migrator/`, `schema_migrations`, `testDb` y `npm run test:pg`. Lavado ocupa 000 a 004: B-M3 se escribe como `backend/migrations/005_comparticion_privada.sql`; el coordinador confirma ese número antes de implementar. Si asigna otro, cambiar conjuntamente nombre y referencias 005 de este incremento antes del rojo, nunca una migración aplicada. Seguir `backend/migrations/README.md`: sin control de transacción de primer nivel, idempotencia, registro y comprobación del manifiesto. No cambiar 000 a 004 ni `baseline-manifest.json`.
+
+**Aceptación:** gate de Claude sobre `git archive`, comparación con la última aceptación, revisión de Claude y OK de Nix antes de entrar en lavado. Base registrada: backend `test:ci` 51 suites/502 casos; `test:pg` 6/63; frontend `test:ci` 26/138. Los incrementos de recuento indicados abajo se suman también si entra A antes. No eliminar, saltar ni renombrar casos anteriores para cuadrar cifras. Mantener el `jwtid` único de ambos tokens de login, decisión `b5_login_409_product_fix_2026_12_14`. Si una prueba compara tokens o caducidades, fijar `Date.now` con `jest.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 11, 14, 12))` dentro del test y restaurarlo en `finally`: `jsonwebtoken` calcula `iat` en segundos enteros. Las pruebas nuevas de B6 no comparan tokens por el paso del reloj.
+
+Cada rojo y verde se ejecuta una vez sobre su estado. Registrar resultados con el commit; el gate completo se ejecuta una vez sobre el candidato y una vez sobre el merge final, sin repetir pruebas sobre un commit inalterado. Aquí no hay Docker ni PostgreSQL; Claude ejecuta los comandos `test:pg` y `migrate:manifest:check` en el gate con `DB_*` sintéticas y permiso CREATEDB. Supertest requiere abrir un servidor: EPERM en este sandbox no constituye un hallazgo. Los resultados siguientes son expectativas, no ejecuciones de este turno documental.
+
+Frontend: react-scripts 5 aplica `resetMocks: true`. Reponer toda implementación en `beforeEach` o dentro del test; no confiar en `jest.fn(impl)` a nivel de módulo ni en `mockClear()`. Seguir `settingsAccountSync.test.tsx` y B5 para evitar PB-21. Importar globals desde `@jest/globals`; las fábricas hoisted solo llaman a funciones `mock*` después de su inicialización. No ampliar la lista `safe` de `logSinks.test.ts`: este incremento no necesita nuevos logs dinámicos. Los errores visibles son literales y los logs conservados también; nunca registrar `error.message`, conforme a `b2m_log_clash_closed_category_2026_12_08`.
+
+**Producción:** antes de B-M3, el preflight B5 de solo lectura cuenta `notas_estado_nulo`, `concesiones_papelera`, `concesiones_propietario_distinto`, `concesiones_nota_invalida`, `concesiones_propietario_invalido`, `concesiones_destinatario_invalido`, `concesiones_propias`, ambos flags nulos, pares duplicados, notas y grupos personales sin propietario, asociaciones sin nota/grupo o entre propietarios distintos, `activas_con_fecha` y `papelera_sin_fecha`. Sus SQL están en `preflightMetrics.ts`; no crear otro informe con datos personales. Solo `concesiones_papelera` admite una transformación automática prevista: revocar exactamente esas concesiones. Los demás contadores deben ser cero. B-M3 vuelve a verificar bajo bloqueo y aborta con categoría literal `comparticion_bloqueada`, SQLSTATE 23514, como 004, sin anotar 005 ni dejar modificaciones parciales. No convertir NULL en permiso, adivinar propietarios ni reparar datos. La columna de asociación añadida copia únicamente el propietario ya verificado de ambas entidades. Nix decide cualquier saneamiento. Consultar producción y ejecutar allí la migración requieren aprobaciones separadas de Nix; aprobar este plan no las concede. El preflight sigue siendo incompleto hasta B10 y no autoriza el corte.
+
+**Pendiente A4:** probar en navegador real desde los menús de notas listar, conceder, modificar y revocar; abandonar como destinatario; denegación tras revocar; ausencia de controles de imágenes; papelera individual y masiva con aviso previo y restauración privada; cambio de nota durante una carga, teclado y foco. Ahora se entregan pruebas Testing Library con dobles. No inventar archivos ni comandos de `e2e/`, ni presentar JSDOM como navegador. Las URLs de imágenes ya entregadas y los estáticos históricos se cierran en B11/B12; B6 no afirma revocar bytes ya descargados ni adelanta el registro de adjuntos. No cambia Caddy ni los límites aún no configurables de A4.
+
+### Task 6.1: B-M3, integridad de concesiones y asociaciones
+
+**Files:** crear `backend/migrations/005_comparticion_privada.sql` y `backend/src/__tests__/pg/sharingMigration.test.ts`.
+
+**Interfaces:** Consumes: esquema 000 a 004, `runMigrations`, `testDb`, preflight B5. Produces: estado de papelera no ambiguo, concesiones activas y entre cuentas distintas, igualdad de propietarios mediante FKs compuestas, asociaciones personales coherentes y vista sin notas en papelera. Conserva las FKs existentes a usuarios y la unicidad nota/destinatario.
+
+- [ ] **Step 1: Rojo.** Crear `sharingMigration.test.ts` completo:
+
+~~~ts
+import fs from 'fs';
+import path from 'path';
+import { Pool } from 'pg';
+import { createEmptyDb, applyHistorically, withClient, migrationsWith,
+  EmptyDb, MANIFEST_PATH, MIGRATIONS_DIR } from '../helpers/testDb';
+import { runMigrations } from '../../migrator/runner';
+import { readManifest, diffManifests } from '../../migrator/manifest';
+let db: EmptyDb, pool: Pool, dir: string;
+let owner: string, reader: string, note: string, group: number;
+const options = (d: EmptyDb, migrationsDir = MIGRATIONS_DIR) =>
+  ({ connection: d.connection, migrationsDir, manifestPath: MANIFEST_PATH });
+beforeEach(async () => {
+  db = await createEmptyDb();
+  pool = new Pool(db.connection);
+  await applyHistorically(db.connection);
+  dir = migrationsWith({});
+  for (const f of fs.readdirSync(dir))
+    if (f.endsWith('.sql') && f.slice(0, 3) > '004') fs.unlinkSync(path.join(dir, f));
+  await runMigrations(options(db, dir));
+  const users = await pool.query(`INSERT INTO users(username,email,password)
+    VALUES ('Owner','owner@example.test','x'),('Reader','reader@example.test','x') RETURNING id`);
+  [owner, reader] = users.rows.map(r => r.id);
+  note = (await pool.query("INSERT INTO notes(title,user_id) VALUES('Sintética',$1) RETURNING id", [owner])).rows[0].id;
+  group = (await pool.query("INSERT INTO note_groups(name,user_id) VALUES('Personal',$1) RETURNING id", [owner])).rows[0].id;
+  await pool.query('INSERT INTO shared_notes(note_id,owner_id,shared_with_id) VALUES($1,$2,$3)', [note, owner, reader]);
+  await pool.query('INSERT INTO note_group_items(group_id,note_id) VALUES($1,$2)', [group, note]);
+});
+afterEach(async () => {
+  await pool.end(); await db.drop(); fs.rmSync(dir, { recursive: true, force: true });
+});
+it('revoca solo papelera y conserva asociaciones comprobadas', async () => {
+  await pool.query('UPDATE notes SET is_deleted=true,deleted_at=NOW() WHERE id=$1', [note]);
+  await runMigrations(options(db));
+  expect((await pool.query('SELECT * FROM shared_notes')).rows).toEqual([]);
+  expect((await pool.query('SELECT * FROM v_shared_notes')).rows).toEqual([]);
+  expect((await pool.query('SELECT owner_id FROM note_group_items')).rows).toEqual([{ owner_id: owner }]);
+  expect((await pool.query('SELECT user_id,is_deleted FROM notes')).rows).toEqual([{ user_id: owner, is_deleted: true }]);
+});
+it('base vacía y antigua convergen e incluyen 005', async () => {
+  const fresh = await createEmptyDb();
+  try {
+    await runMigrations(options(db)); await runMigrations(options(fresh));
+    expect(diffManifests(await withClient(db.connection, readManifest), await withClient(fresh.connection, readManifest))).toEqual([]);
+    expect((await pool.query('SELECT version FROM schema_migrations ORDER BY version')).rows.map(r => r.version)).toEqual(['000','001','002','003','004','005']);
+  } finally { await fresh.drop(); }
+});
+it('runner y SQL son repetibles y la vista oculta imágenes', async () => {
+  await pool.query("UPDATE notes SET images=ARRAY['/uploads/note-images/privada.png'] WHERE id=$1", [note]);
+  await pool.query('UPDATE shared_notes SET include_images=false');
+  await runMigrations(options(db));
+  expect((await runMigrations(options(db))).applied).toEqual([]);
+  await withClient(db.connection, async c => {
+    await c.query('BEGIN');
+    try {
+      await c.query(fs.readFileSync(path.join(MIGRATIONS_DIR, '005_comparticion_privada.sql'), 'utf8'));
+      await c.query('COMMIT');
+    } catch (e) { await c.query('ROLLBACK'); throw e; }
+  });
+  expect((await pool.query('SELECT images FROM v_shared_notes')).rows).toEqual([{ images: [] }]);
+  expect((await pool.query("SELECT count(*)::int AS n FROM schema_migrations WHERE version='005'")).rows[0].n).toBe(1);
+});
+it.each([
+  'UPDATE notes SET is_deleted=NULL',
+  'UPDATE notes SET deleted_at=NOW()',
+  'UPDATE notes SET is_deleted=true',
+  'UPDATE notes SET user_id=NULL',
+  'UPDATE shared_notes SET note_id=NULL',
+  'UPDATE shared_notes SET owner_id=NULL',
+  'UPDATE shared_notes SET shared_with_id=NULL',
+  'UPDATE shared_notes SET owner_id=shared_with_id',
+  'UPDATE shared_notes SET shared_with_id=owner_id',
+  'UPDATE shared_notes SET can_edit=NULL',
+  'UPDATE shared_notes SET include_images=NULL',
+  'UPDATE note_groups SET user_id=NULL',
+  'UPDATE note_groups SET user_id=(SELECT shared_with_id FROM shared_notes LIMIT 1)',
+])('aborta antes de cambiar datos: %s', async sql => {
+  await pool.query(sql);
+  const before = (await pool.query('SELECT row_to_json(s) AS data FROM shared_notes s')).rows;
+  await expect(runMigrations(options(db))).rejects.toMatchObject({ code: '23514', message: 'comparticion_bloqueada' });
+  expect((await pool.query("SELECT count(*)::int AS n FROM schema_migrations WHERE version='005'")).rows[0].n).toBe(0);
+  expect((await pool.query('SELECT row_to_json(s) AS data FROM shared_notes s')).rows).toEqual(before);
+  expect((await pool.query("SELECT count(*)::int AS n FROM information_schema.columns WHERE table_name='note_group_items' AND column_name='owner_id'")).rows[0].n).toBe(0);
+});
+it.each([
+  ['UPDATE notes SET is_deleted=NULL', '23502'],
+  ['UPDATE notes SET deleted_at=NOW()', '23514'],
+  ['UPDATE shared_notes SET include_images=NULL', '23502'],
+  ['UPDATE shared_notes SET can_edit=NULL', '23502'],
+  ['UPDATE shared_notes SET shared_with_id=owner_id', '23514'],
+  ['UPDATE shared_notes SET owner_id=shared_with_id', '23514'],
+  ['UPDATE note_groups SET user_id=(SELECT shared_with_id FROM shared_notes LIMIT 1)', '23503'],
+  ['UPDATE notes SET user_id=(SELECT shared_with_id FROM shared_notes LIMIT 1)', '23503'],
+])('la base impide %s', async (sql, code) => {
+  await runMigrations(options(db));
+  await expect(pool.query(sql)).rejects.toMatchObject({ code });
+});
+it('las FKs impiden referencias ausentes y asociaciones ajenas nuevas', async () => {
+  await runMigrations(options(db));
+  const foreign = (await pool.query("INSERT INTO notes(title,user_id) VALUES('Ajena',$1) RETURNING id", [reader])).rows[0].id;
+  await expect(pool.query('INSERT INTO note_group_items(group_id,note_id) VALUES($1,$2)', [group, foreign])).rejects.toMatchObject({ code: '23503' });
+  await expect(pool.query("UPDATE shared_notes SET shared_with_id='550e8400-e29b-41d4-a716-446655440099'")).rejects.toMatchObject({ code: '23503' });
+  await pool.query('UPDATE notes SET is_deleted=true,deleted_at=NOW() WHERE id=$1', [note]);
+  await expect(pool.query('INSERT INTO shared_notes(note_id,owner_id,shared_with_id) VALUES($1,$2,$3)', [note, owner, reader])).rejects.toMatchObject({ code: '23514' });
+});
+~~~
+
+- [ ] **Step 2: Ejecutar el rojo en el gate PG.**
+
+~~~bash
+(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/sharingMigration.test.ts)
+~~~
+
+Esperado: suite roja; falta 005, no se revocan concesiones históricas, no existe `note_group_items.owner_id` y se aceptan estados que deberían rechazarse. Son 25 casos: 3 iniciales, 13 de precondiciones, 8 de restricciones y 1 de FKs. Una caída de conexión no acredita este rojo.
+
+- [ ] **Step 3: Implementación mínima.** Crear `005_comparticion_privada.sql` completo:
+
+~~~sql
+LOCK TABLE users, notes, shared_notes, note_groups, note_group_items IN SHARE ROW EXCLUSIVE MODE;
+DO $sharing$
+BEGIN
+  IF EXISTS (SELECT 1 FROM notes n WHERE n.is_deleted IS NULL
+    OR (n.is_deleted AND n.deleted_at IS NULL) OR (NOT n.is_deleted AND n.deleted_at IS NOT NULL)
+    OR NOT EXISTS (SELECT 1 FROM users u WHERE u.id=n.user_id))
+  OR EXISTS (SELECT 1 FROM note_groups g WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.id=g.user_id))
+  OR EXISTS (SELECT 1 FROM shared_notes s LEFT JOIN notes n ON n.id=s.note_id
+    WHERE n.id IS NULL OR s.owner_id IS DISTINCT FROM n.user_id
+      OR NOT EXISTS (SELECT 1 FROM users u WHERE u.id=s.owner_id)
+      OR NOT EXISTS (SELECT 1 FROM users u WHERE u.id=s.shared_with_id)
+      OR s.owner_id=s.shared_with_id OR s.can_edit IS NULL OR s.include_images IS NULL)
+  OR EXISTS (SELECT 1 FROM shared_notes GROUP BY note_id,shared_with_id HAVING count(*)>1)
+  OR EXISTS (SELECT 1 FROM note_group_items i LEFT JOIN notes n ON n.id=i.note_id
+    LEFT JOIN note_groups g ON g.id=i.group_id WHERE n.id IS NULL OR g.id IS NULL
+      OR n.user_id IS DISTINCT FROM g.user_id)
+  THEN RAISE EXCEPTION 'comparticion_bloqueada' USING ERRCODE='23514'; END IF;
+END
+$sharing$;
+
+DELETE FROM shared_notes s USING notes n WHERE n.id=s.note_id AND n.is_deleted IS TRUE;
+ALTER TABLE notes ALTER COLUMN user_id SET NOT NULL, ALTER COLUMN is_deleted SET NOT NULL;
+ALTER TABLE note_groups ALTER COLUMN user_id SET NOT NULL;
+ALTER TABLE shared_notes ALTER COLUMN note_id SET NOT NULL, ALTER COLUMN owner_id SET NOT NULL,
+  ALTER COLUMN shared_with_id SET NOT NULL, ALTER COLUMN can_edit SET NOT NULL,
+  ALTER COLUMN include_images SET NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS notes_owner_pair ON notes(id,user_id);
+CREATE UNIQUE INDEX IF NOT EXISTS personal_owner_pair ON note_groups(id,user_id);
+ALTER TABLE note_group_items ADD COLUMN IF NOT EXISTS owner_id uuid;
+UPDATE note_group_items i SET owner_id=g.user_id FROM note_groups g
+  WHERE g.id=i.group_id AND i.owner_id IS NULL;
+ALTER TABLE note_group_items ALTER COLUMN owner_id SET NOT NULL;
+DO $constraints$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='notes'::regclass AND conname='notes_trash_state') THEN
+    ALTER TABLE notes ADD CONSTRAINT notes_trash_state CHECK
+      ((is_deleted AND deleted_at IS NOT NULL) OR (NOT is_deleted AND deleted_at IS NULL));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='shared_notes'::regclass AND conname='shared_not_self') THEN
+    ALTER TABLE shared_notes ADD CONSTRAINT shared_not_self CHECK (owner_id<>shared_with_id);
+    ALTER TABLE shared_notes ADD CONSTRAINT shared_note_owner FOREIGN KEY(note_id,owner_id)
+      REFERENCES notes(id,user_id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='note_group_items'::regclass AND conname='personal_note_owner') THEN
+    ALTER TABLE note_group_items ADD CONSTRAINT personal_note_owner FOREIGN KEY(note_id,owner_id)
+      REFERENCES notes(id,user_id) ON DELETE CASCADE;
+    ALTER TABLE note_group_items ADD CONSTRAINT personal_group_owner FOREIGN KEY(group_id,owner_id)
+      REFERENCES note_groups(id,user_id) ON DELETE CASCADE;
+  END IF;
+END
+$constraints$;
+CREATE OR REPLACE FUNCTION personal_item_owner() RETURNS trigger LANGUAGE plpgsql AS $fn$
+BEGIN
+  IF NEW.owner_id IS NULL THEN
+    SELECT user_id INTO NEW.owner_id FROM note_groups WHERE id=NEW.group_id FOR KEY SHARE;
+  END IF;
+  RETURN NEW;
+END
+$fn$;
+DROP TRIGGER IF EXISTS personal_item_owner ON note_group_items;
+CREATE TRIGGER personal_item_owner BEFORE INSERT OR UPDATE ON note_group_items
+  FOR EACH ROW EXECUTE FUNCTION personal_item_owner();
+CREATE OR REPLACE FUNCTION shared_active_note() RETURNS trigger LANGUAGE plpgsql AS $fn$
+DECLARE note_owner uuid; trashed boolean;
+BEGIN
+  SELECT user_id,is_deleted INTO note_owner,trashed FROM notes WHERE id=NEW.note_id FOR UPDATE;
+  IF NOT FOUND OR trashed OR note_owner IS DISTINCT FROM NEW.owner_id THEN
+    RAISE EXCEPTION 'concesion_no_activa' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END
+$fn$;
+DROP TRIGGER IF EXISTS shared_active_note ON shared_notes;
+CREATE TRIGGER shared_active_note BEFORE INSERT OR UPDATE ON shared_notes
+  FOR EACH ROW EXECUTE FUNCTION shared_active_note();
+CREATE OR REPLACE FUNCTION revoke_trashed_note() RETURNS trigger LANGUAGE plpgsql AS $fn$
+BEGIN
+  IF NEW.is_deleted OR OLD.is_deleted THEN DELETE FROM shared_notes WHERE note_id=NEW.id; END IF;
+  RETURN NEW;
+END
+$fn$;
+DROP TRIGGER IF EXISTS revoke_trashed_note ON notes;
+CREATE TRIGGER revoke_trashed_note AFTER UPDATE OF is_deleted ON notes
+  FOR EACH ROW EXECUTE FUNCTION revoke_trashed_note();
+DROP VIEW IF EXISTS v_shared_notes;
+CREATE VIEW v_shared_notes AS
+SELECT n.id,n.title,n.content,n.color,
+  CASE WHEN sn.include_images IS TRUE THEN n.images ELSE ARRAY[]::text[] END AS images,
+  u.username AS shared_by,sn.can_edit,sn.include_images,sn.created_at,sn.shared_with_id
+FROM notes n JOIN shared_notes sn ON sn.note_id=n.id AND sn.owner_id=n.user_id
+JOIN users u ON u.id=sn.owner_id WHERE n.is_deleted IS FALSE;
+~~~
+
+`shared_with_id` solo permite filtrar la vista dentro de SQL; nunca se serializa una fila completa. La API sigue usando exclusivamente `sharedNoteColumns` y `projectSharedNote` de B1. El trigger de concesiones bloquea la nota también ante una escritura SQL directa. Las FKs compuestas impiden cambiar propietarios dejando concesiones o asociaciones cruzadas. El backfill no elige entre propietarios discordantes: el bloque previo ya los rechaza. Los `BEGIN/END` dentro de `$...$` son cuerpos PL/pgSQL permitidos por el README.
+
+- [ ] **Step 4: Verde, manifiesto, formato y tipos.**
+
+~~~bash
+backend/node_modules/.bin/prettier --write backend/src/__tests__/pg/sharingMigration.test.ts
+(cd backend && npm run typecheck)
+(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/sharingMigration.test.ts)
+(cd backend && npm run migrate:manifest:check)
+~~~
+
+Esperado: código 0 en los cuatro comandos, 1 suite/25 casos verdes y manifiesto histórico sin diferencias. Prettier no tiene parser SQL instalado: revisar el SQL con el runner real, sin instalar plugins. Delta: `test:pg` +1/+25, acumulado 7/88; backend `test:ci` 51/502 y frontend 26/138 sin variación. No ejecutar SQL productivo.
+
+- [ ] **Step 5: Commit.**
+
+~~~bash
+git add backend/migrations/005_comparticion_privada.sql backend/src/__tests__/pg/sharingMigration.test.ts
+git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(privacidad): protege concesiones y asociaciones en PostgreSQL"
+~~~
+
+Esperado: un commit con esos dos archivos y resultado PG registrado en la revisión.
+
+### Task 6.2: Recurso de permisos y edición serializada
+
+**Files:** crear `backend/src/utils/noteLocks.ts`, `backend/src/__tests__/helpers/sharingFixture.ts` y `backend/src/__tests__/pg/sharingApi.test.ts`; modificar `backend/src/controllers/note/NoteSharingController.ts`, `backend/src/routes/noteRoutes.ts`, `backend/src/validation/schemas/operations.schema.ts`, `backend/src/__tests__/noteSharing.controller.test.ts` y `backend/src/__tests__/sharedNotePrivacy.test.ts`.
+
+**Interfaces:** Consumes: B-M3, `withTransaction`, selección por id B5 y proyección B1. Produces: `GET/POST /api/notes/:id/permissions`, `PATCH/DELETE /api/notes/:id/permissions/:recipientUserId`, `DELETE /api/notes/shared-notes/:id/permission`. Los alias de B5 siguen validados y llaman a los mismos métodos transaccionales. Listar devuelve solo id y nombre visible del destinatario y dos booleanos. Conceder conserva el upsert de B5; modificar no crea una concesión ausente. Revocar y salir responden 204 aunque la concesión ya no exista.
+
+- [ ] **Step 1: Rojo.** Crear el helper `sharingFixture.ts`; no simula la base ni autentica mediante un doble:
+
+~~~ts
+import { Express } from 'express';
+import { Pool } from 'pg';
+import jwt from 'jsonwebtoken';
+import { randomUUID } from 'crypto';
+import { createTestDb, TestDb } from './testDb';
+export interface SharingFixture { db: TestDb; app: Express; close(): Promise<void>; }
+export async function openSharingFixture(): Promise<SharingFixture> {
+  const db = await createTestDb();
+  const previous = process.env.DB_NAME;
+  process.env.DB_NAME = db.name;
+  jest.resetModules();
+  let appPool: Pool | undefined;
+  try {
+    appPool = (await import('../../database')).pool;
+    const app = (await import('../../app')).createApp();
+    return { db, app, close: async () => {
+      await appPool!.end(); await db.drop();
+      if (previous === undefined) delete process.env.DB_NAME; else process.env.DB_NAME = previous;
+    } };
+  } catch (e) {
+    if (appPool) await appPool.end(); await db.drop();
+    if (previous === undefined) delete process.env.DB_NAME; else process.env.DB_NAME = previous;
+    throw e;
+  }
+}
+export async function seedSharing(f: SharingFixture) {
+  await f.db.pool.query('TRUNCATE users CASCADE');
+  const ids: Record<string, string> = {}, headers: Record<string, Record<string, string>> = {};
+  for (const name of ['Owner','Reader','Editor','Stranger','Revoked']) {
+    const email = name.toLowerCase() + '@example.test';
+    ids[name] = (await f.db.pool.query('INSERT INTO users(username,email,password) VALUES($1,$2,$3) RETURNING id', [name,email,'sintetica'])).rows[0].id;
+    headers[name] = { 'X-Requested-With': 'XMLHttpRequest', Authorization: 'Bearer ' + jwt.sign(
+      { id: ids[name], email }, process.env.JWT_SECRET!, { expiresIn: '1h', jwtid: randomUUID() }) };
+  }
+  const note = (await f.db.pool.query("INSERT INTO notes(title,content,user_id,images) VALUES('Sintética','Texto',$1,ARRAY['/uploads/note-images/privada.png']) RETURNING id", [ids.Owner])).rows[0].id as string;
+  for (const name of ['Reader','Editor','Revoked']) await f.db.pool.query(
+    'INSERT INTO shared_notes(note_id,owner_id,shared_with_id,can_edit,include_images) VALUES($1,$2,$3,$4,false)',
+    [note,ids.Owner,ids[name],name === 'Editor']);
+  await f.db.pool.query('DELETE FROM shared_notes WHERE note_id=$1 AND shared_with_id=$2',[note,ids.Revoked]);
+  return { ids, headers, note, root: '/api/notes/' + note };
+}
+~~~
+
+Crear `sharingApi.test.ts` completo:
+
+~~~ts
+import request from 'supertest';
+import { openSharingFixture, seedSharing, SharingFixture } from '../helpers/sharingFixture';
+let f: SharingFixture, s: Awaited<ReturnType<typeof seedSharing>>;
+beforeAll(async () => { f = await openSharingFixture(); });
+beforeEach(async () => { s = await seedSharing(f); });
+afterAll(async () => { if (f) await f.close(); });
+it.each(['Owner','Reader','Editor','Stranger','Revoked'])('proyección y escritura efectiva de %s', async role => {
+  const list = await request(f.app).get('/api/notes/shared-notes').set(s.headers[role]);
+  expect(list.status).toBe(200);
+  expect(list.body.sharedNotes).toHaveLength(['Reader','Editor'].includes(role) ? 1 : 0);
+  const edit = await request(f.app).put('/api/notes/shared-notes/' + s.note).set(s.headers[role]).send({ title: 'Editada' });
+  expect(edit.status).toBe(role === 'Editor' ? 200 : 403);
+  for (const row of [...list.body.sharedNotes, ...(edit.status === 200 ? [edit.body.note] : [])]) {
+    expect(Object.keys(row).sort()).toEqual(['id','title','content','color','images','shared_by','can_edit','include_images','created_at'].sort());
+    expect(row.images).toEqual([]);
+    expect(JSON.stringify(row)).not.toContain('privada.png');
+  }
+});
+it.each(['Reader','Editor','Stranger'])('solo el propietario administra: %s', async role => {
+  expect((await request(f.app).get(s.root + '/permissions').set(s.headers[role])).status).toBe(404);
+  expect((await request(f.app).post(s.root + '/permissions').set(s.headers[role]).send({ recipientUserId: s.ids.Revoked })).status).toBe(404);
+  expect((await request(f.app).patch(s.root + '/permissions/' + s.ids.Reader).set(s.headers[role]).send({ canEdit: true })).status).toBe(403);
+  expect((await request(f.app).delete(s.root + '/permissions/' + s.ids.Reader).set(s.headers[role])).status).toBe(404);
+});
+it('el propietario lista, concede, modifica y revoca idempotentemente por id', async () => {
+  const url = s.root + '/permissions';
+  const list = await request(f.app).get(url).set(s.headers.Owner);
+  expect(list.status).toBe(200);
+  expect(list.body.permissions).toEqual(expect.arrayContaining([
+    { recipientUserId: s.ids.Reader, username: 'Reader', canEdit: false, includeImages: false }
+  ]));
+  expect(JSON.stringify(list.body)).not.toContain('example.test');
+  expect((await request(f.app).post(url).set(s.headers.Owner).send({ recipientUserId: s.ids.Revoked, canEdit: true, includeImages: false })).status).toBe(200);
+  expect((await request(f.app).patch(url + '/' + s.ids.Editor).set(s.headers.Owner).send({ includeImages: true })).status).toBe(200);
+  const edited = await request(f.app).put('/api/notes/shared-notes/' + s.note).set(s.headers.Editor).send({ content: 'Texto nuevo' });
+  expect(edited.body.note.images).toEqual(['/uploads/note-images/privada.png']);
+  for (let i=0;i<2;i++) expect((await request(f.app).delete(url + '/' + s.ids.Editor).set(s.headers.Owner)).status).toBe(204);
+  expect((await request(f.app).put('/api/notes/shared-notes/' + s.note).set(s.headers.Editor).send({ title: 'Denegada' })).status).toBe(403);
+});
+it('salir elimina exclusivamente la concesión del actor y es repetible', async () => {
+  const url = '/api/notes/shared-notes/' + s.note + '/permission';
+  for (let i=0;i<2;i++) expect((await request(f.app).delete(url).set(s.headers.Reader)).status).toBe(204);
+  expect((await f.db.pool.query('SELECT shared_with_id FROM shared_notes ORDER BY shared_with_id')).rows).toEqual([{ shared_with_id: s.ids.Editor }]);
+  expect((await request(f.app).get('/api/notes/shared-notes').set(s.headers.Reader)).body.sharedNotes).toEqual([]);
+});
+it('los alias rechazan destinatarios por nombre y cuerpo ambiguo', async () => {
+  expect((await request(f.app).post('/api/notes/share').set(s.headers.Owner).send({ noteId: s.note, username: 'Reader' })).status).toBe(400);
+  expect((await request(f.app).put(s.root + '/share-permissions').set(s.headers.Owner).send({ recipientUserId: s.ids.Reader, canEdit: true, email: 'reader@example.test' })).status).toBe(400);
+});
+it('los contratos nuevos son cerrados, incluido un editor de imágenes', async () => {
+  for (const body of [{}, { canEdit: 'true' }, { canEdit: true, recipientUserId: s.ids.Reader }])
+    expect((await request(f.app).patch(s.root + '/permissions/' + s.ids.Reader).set(s.headers.Owner).send(body)).status).toBe(400);
+  for (const field of ['images','user_id','is_deleted','color'])
+    expect((await request(f.app).put('/api/notes/shared-notes/' + s.note).set(s.headers.Editor).send({ title: 'x', [field]: 'x' })).status).toBe(400);
+  expect((await request(f.app).delete(s.root + '/permissions/no-uuid').set(s.headers.Owner)).status).toBe(400);
+});
+it('el anónimo no lista ni abandona permisos', async () => {
+  expect((await request(f.app).get(s.root + '/permissions')).status).toBe(401);
+  expect((await request(f.app).delete('/api/notes/shared-notes/' + s.note + '/permission').set('X-Requested-With','XMLHttpRequest')).status).toBe(401);
+});
+it('ninguna ruta administra una nota en papelera', async () => {
+  await f.db.pool.query('UPDATE notes SET is_deleted=true,deleted_at=NOW() WHERE id=$1', [s.note]);
+  expect((await request(f.app).get(s.root + '/permissions').set(s.headers.Owner)).status).toBe(404);
+  expect((await request(f.app).post('/api/notes/share').set(s.headers.Owner).send({ noteId: s.note, recipientUserId: s.ids.Reader })).status).toBe(404);
+  expect((await request(f.app).put(s.root + '/share-permissions').set(s.headers.Owner).send({ recipientUserId: s.ids.Reader, canEdit: true })).status).toBe(403);
+});
+~~~
+
+- [ ] **Step 2: Ejecutar rojo.**
+
+~~~bash
+(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/sharingApi.test.ts)
+~~~
+
+Esperado: 1 suite/14 casos, con fallos por rutas inexistentes y por compartir en papelera. Las pruebas de proyección ya pasan; conservarlas.
+
+- [ ] **Step 3: Implementación mínima.** Crear `noteLocks.ts`:
+
+~~~ts
+import { PoolClient } from 'pg';
+export async function lockNote(client: PoolClient, id: string): Promise<void> {
+  await client.query('SELECT id FROM notes WHERE id=$1 FOR UPDATE /* b6-note */', [id]);
+}
+~~~
+
+En `NoteSharingController.ts` añadir imports de `withTransaction` desde `../../utils/db` y `lockNote` desde `../../utils/noteLocks`. Conservar literalmente `getSharedNotes`, `searchUsers` y los imports de la proyección. Sustituir `shareNote`, `updateSharedNotePermissions` y `updateSharedNote` por estos métodos y añadir los cinco nuevos:
+
+~~~ts
+async shareNote(req: BodyRequest<typeof schema_operations.shareBody>, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { noteId,recipientUserId,includeImages=true,canEdit=false } = req.body;
+    if (!noteId || !recipientUserId || 'username' in req.body || 'email' in req.body)
+      throw new BadRequestError('Se requieren noteId y recipientUserId');
+    await withTransaction(async client => {
+      await lockNote(client, noteId);
+      const ownerId = req.user!.id;
+      const note = await client.query('SELECT id FROM notes WHERE id=$1 AND user_id=$2 AND is_deleted IS FALSE', [noteId,ownerId]);
+      if (!note.rows.length) throw new NotFoundError('Nota no encontrada o no tienes permiso');
+      const target = await client.query('SELECT id FROM users WHERE id=$1', [recipientUserId]);
+      if (!target.rows.length) throw new NotFoundError('Usuario no encontrado');
+      if (recipientUserId === ownerId) throw new BadRequestError('No puedes compartir una nota contigo mismo');
+      const existing = await client.query('SELECT 1 FROM shared_notes WHERE note_id=$1 AND shared_with_id=$2', [noteId,recipientUserId]);
+      if (existing.rows.length) await client.query('UPDATE shared_notes SET can_edit=$1,include_images=$2,updated_at=CURRENT_TIMESTAMP WHERE note_id=$3 AND shared_with_id=$4', [canEdit,includeImages,noteId,recipientUserId]);
+      else await client.query('INSERT INTO shared_notes(note_id,owner_id,shared_with_id,can_edit,include_images) VALUES($1,$2,$3,$4,$5)', [noteId,ownerId,recipientUserId,canEdit,includeImages]);
+    });
+    res.status(200).json({ success: true, message: 'Permisos de nota compartida actualizados' });
+  } catch (error) { next(error); }
+}
+async updateSharedNotePermissions(req: BodyRequest<typeof schema_operations.sharePermissionsBody>, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { recipientUserId,canEdit,includeImages } = req.body;
+    if (!recipientUserId || 'username' in req.body || 'email' in req.body)
+      throw new BadRequestError('Se requiere recipientUserId');
+    await withTransaction(async client => {
+      await lockNote(client, req.params.id);
+      const target = await client.query('SELECT id FROM users WHERE id=$1', [recipientUserId]);
+      if (!target.rows.length) throw new NotFoundError('Usuario no encontrado');
+      const permitted = await client.query(`SELECT 1 FROM shared_notes s JOIN notes n ON n.id=s.note_id
+        WHERE s.note_id=$1 AND s.owner_id=$2 AND s.shared_with_id=$3
+          AND n.user_id=s.owner_id AND n.is_deleted IS FALSE`, [req.params.id,req.user!.id,recipientUserId]);
+      if (!permitted.rows.length) throw new ForbiddenError('No tienes permiso para modificar los permisos de esta nota compartida');
+      const { setClause,values } = buildPartialUpdate({ can_edit: canEdit,include_images: includeImages },4);
+      if (!setClause) throw new BadRequestError('Faltan permisos');
+      await client.query(`UPDATE shared_notes SET updated_at=CURRENT_TIMESTAMP, ${setClause}
+        WHERE note_id=$1 AND owner_id=$2 AND shared_with_id=$3`, [req.params.id,req.user!.id,recipientUserId,...values]);
+    });
+    res.json({ message: 'Permisos actualizados exitosamente' });
+  } catch (error) { next(error); }
+}
+async updateSharedNote(req: BodyRequest<typeof schema_operations.sharedEditBody>, res: Response, next: NextFunction): Promise<void> {
+  try {
+    if (Object.keys(req.body).some(k => !['title','content'].includes(k)))
+      throw new BadRequestError('Solo puedes editar título y contenido');
+    const { setClause,values,nextIndex } = buildPartialUpdate({ title: req.body.title,content: req.body.content });
+    if (!setClause) throw new BadRequestError('No hay campos para actualizar');
+    const note = await withTransaction(async client => {
+      await lockNote(client, req.params.id);
+      const permitted = await client.query(`SELECT sn.can_edit FROM shared_notes sn JOIN notes n ON n.id=sn.note_id
+        WHERE sn.note_id=$1 AND sn.shared_with_id=$2 AND sn.can_edit IS TRUE
+        AND n.is_deleted IS FALSE AND sn.owner_id=n.user_id`, [req.params.id,req.user!.id]);
+      if (!permitted.rows.length) throw new ForbiddenError('No tienes permiso para editar esta nota');
+      const result = await client.query(`WITH edited AS (
+        UPDATE notes n SET ${setClause},updated_at=CURRENT_TIMESTAMP
+        WHERE n.id=$${nextIndex} AND n.is_deleted IS FALSE
+          AND EXISTS (SELECT 1 FROM shared_notes sn WHERE sn.note_id=n.id AND sn.owner_id=n.user_id
+            AND sn.shared_with_id=$${nextIndex+1} AND sn.can_edit IS TRUE)
+        RETURNING n.id,n.title,n.content,n.color,n.images,n.user_id)
+        SELECT ${sharedNoteColumns} FROM edited n JOIN shared_notes sn ON sn.note_id=n.id
+        JOIN users u ON u.id=sn.owner_id WHERE sn.shared_with_id=$${nextIndex+1} AND sn.owner_id=n.user_id`, [...values,req.params.id,req.user!.id]);
+      if (!result.rows.length) throw new NotFoundError('Nota no encontrada');
+      return projectSharedNote(result.rows[0]);
+    });
+    res.json({ success: true,note });
+  } catch (error) { next(error); }
+}
+async listPermissions(req: Request,res: Response,next: NextFunction): Promise<void> {
+  try {
+    const permissions = await withTransaction(async client => {
+      await lockNote(client,req.params.id);
+      const note = await client.query('SELECT id FROM notes WHERE id=$1 AND user_id=$2 AND is_deleted IS FALSE', [req.params.id,req.user!.id]);
+      if (!note.rows.length) throw new NotFoundError('Nota no encontrada');
+      const result = await client.query(`SELECT s.shared_with_id AS "recipientUserId",u.username,
+        s.can_edit AS "canEdit",s.include_images AS "includeImages"
+        FROM shared_notes s JOIN users u ON u.id=s.shared_with_id
+        WHERE s.note_id=$1 ORDER BY u.username,s.shared_with_id`, [req.params.id]);
+      return result.rows;
+    });
+    res.json({ permissions });
+  } catch (error) { next(error); }
+}
+async grantPermission(req: Request,res: Response,next: NextFunction): Promise<void> {
+  req.body = { ...req.body,noteId: req.params.id };
+  await this.shareNote(req,res,next);
+}
+async changePermission(req: Request,res: Response,next: NextFunction): Promise<void> {
+  req.body = { ...req.body,recipientUserId: req.params.recipientUserId };
+  await this.updateSharedNotePermissions(req,res,next);
+}
+async revokePermission(req: Request,res: Response,next: NextFunction): Promise<void> {
+  try {
+    await withTransaction(async client => {
+      await lockNote(client,req.params.id);
+      const note = await client.query('SELECT id FROM notes WHERE id=$1 AND user_id=$2 AND is_deleted IS FALSE', [req.params.id,req.user!.id]);
+      if (!note.rows.length) throw new NotFoundError('Nota no encontrada');
+      await client.query('DELETE FROM shared_notes WHERE note_id=$1 AND shared_with_id=$2', [req.params.id,req.params.recipientUserId]);
+    });
+    res.status(204).end();
+  } catch (error) { next(error); }
+}
+async leavePermission(req: Request,res: Response,next: NextFunction): Promise<void> {
+  try {
+    await withTransaction(async client => {
+      await lockNote(client,req.params.id);
+      await client.query('DELETE FROM shared_notes WHERE note_id=$1 AND shared_with_id=$2 AND owner_id<>$2', [req.params.id,req.user!.id]);
+    });
+    res.status(204).end();
+  } catch (error) { next(error); }
+}
+~~~
+
+El bloqueo se toma antes de consultar estado o permiso, y `res` solo se escribe después del COMMIT. Un fallo hace ROLLBACK y libera el cliente mediante `withTransaction`. Añadir a `operations.schema.ts`, junto a los esquemas de compartición:
+
+~~~ts
+export const permissionParams = z.object({ id: uuid, recipientUserId: uuid }).strict();
+export const permissionGrantBody = shareBody.omit({ noteId: true });
+export const permissionPatchBody = z.object({ canEdit: z.boolean().optional(), includeImages: z.boolean().optional() })
+  .strict().refine(data => data.canEdit !== undefined || data.includeImages !== undefined, 'Faltan permisos');
+~~~
+
+En `noteRoutes.ts` importar `NoteSharingController` desde `../controllers/note/NoteSharingController`, crear `const sharing = new NoteSharingController();` junto a `noteController` y añadir después de `router.use(authenticateToken)`:
+
+~~~ts
+router.get('/:id/permissions',checkParams(op.idParams),checkQuery(op.emptyBody),asyncHandler(sharing.listPermissions.bind(sharing)));
+router.post('/:id/permissions',checkParams(op.idParams),checkBody(op.permissionGrantBody),asyncHandler(sharing.grantPermission.bind(sharing)));
+router.patch('/:id/permissions/:recipientUserId',checkParams(op.permissionParams),checkBody(op.permissionPatchBody),asyncHandler(sharing.changePermission.bind(sharing)));
+router.delete('/:id/permissions/:recipientUserId',checkParams(op.permissionParams),checkBody(op.emptyBody),asyncHandler(sharing.revokePermission.bind(sharing)));
+router.delete('/shared-notes/:id/permission',checkParams(op.idParams),checkBody(op.emptyBody),asyncHandler(sharing.leavePermission.bind(sharing)));
+~~~
+
+Mantener los alias existentes y sus esquemas. Los dos tests unitarios antiguos de compartición usan respuestas en cola para las consultas de negocio. Añadir a cada uno los siguientes dobles, conservando todos sus títulos, cuerpos y aserciones. Solo estos tests unitarios aíslan la transacción y el bloqueo; los tests PG anteriores y las carreras de 6.3 no los simulan:
+
+~~~ts
+jest.mock('../utils/db', () => ({
+  withTransaction: (work: (client: unknown) => unknown) => work(require('../database').pool),
+}));
+jest.mock('../utils/noteLocks', () => ({ lockNote: async () => {} }));
+~~~
+
+- [ ] **Step 4: Verde, formato y tipos.**
+
+~~~bash
+backend/node_modules/.bin/prettier --write backend/src/utils/noteLocks.ts backend/src/controllers/note/NoteSharingController.ts backend/src/routes/noteRoutes.ts backend/src/validation/schemas/operations.schema.ts backend/src/__tests__/helpers/sharingFixture.ts backend/src/__tests__/pg/sharingApi.test.ts backend/src/__tests__/noteSharing.controller.test.ts backend/src/__tests__/sharedNotePrivacy.test.ts
+(cd backend && npm run typecheck)
+(cd backend && npm test -- --runInBand noteSharing.controller sharedNotePrivacy recipientMutations recipientSearch operations.schema logSinks)
+(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/sharingApi.test.ts)
+~~~
+
+Esperado: código 0, seis suites unitarias existentes sin pérdida de casos y 14/14 casos PG. Delta: `test:pg` +1/+14, acumulado 8/102; `test:ci` backend 51/502 y frontend 26/138 sin variación. El comparador conserva los nombres de B1 y B5.
+
+- [ ] **Step 5: Commit.**
+
+~~~bash
+git add backend/src/utils/noteLocks.ts backend/src/controllers/note/NoteSharingController.ts backend/src/routes/noteRoutes.ts backend/src/validation/schemas/operations.schema.ts backend/src/__tests__/helpers/sharingFixture.ts backend/src/__tests__/pg/sharingApi.test.ts backend/src/__tests__/noteSharing.controller.test.ts backend/src/__tests__/sharedNotePrivacy.test.ts
+git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(permisos): administra concesiones con bloqueo común de nota"
+~~~
+
+Esperado: commit de esta unidad con sus resultados registrados.
+
+### Task 6.3: Papelera atómica, caducidad y carreras reales
+
+**Files:** crear `backend/src/utils/noteLifecycle.ts` y `backend/src/__tests__/pg/sharingRaces.test.ts`; modificar `backend/src/controllers/note/NoteCrudController.ts`, `backend/src/controllers/note/NoteGroupController.ts`, `backend/src/utils/cleanupTasks.ts`, `backend/src/routes/noteRoutes.ts`, `backend/src/validation/schemas/operations.schema.ts` y `backend/src/__tests__/notes.controller.test.ts`.
+
+**Interfaces:** Consumes: bloqueo de nota y concesiones de 6.1/6.2, `assertOwnedNotes` de B1. Produces: eliminación individual y masiva con revocación en una transacción, restauración privada, vaciado y caducidad con orden de bloqueo por id. Nueva ruta `POST /api/notes/bulk-delete` con `{noteIds}`; conserva `DELETE /api/notes/trash/empty`. La primera eliminación mueve a papelera; una nota ya en papelera se borra definitivamente, también en el lote. Un lote con un id ajeno falla entero. El registro y la cola física de adjuntos siguen esperando B10/B12.
+
+- [ ] **Step 1: Rojo.** Crear `sharingRaces.test.ts` completo. Los puntos de espera usan `pg_blocking_pids`, no una duración arbitraria como prueba de exclusión:
+
+~~~ts
+import request from 'supertest';
+import { PoolClient } from 'pg';
+import { openSharingFixture, seedSharing, SharingFixture } from '../helpers/sharingFixture';
+let f: SharingFixture, s: Awaited<ReturnType<typeof seedSharing>>;
+let expireTrash: () => Promise<void>;
+beforeAll(async () => {
+  f = await openSharingFixture();
+  expireTrash = async () => {
+    const lifecycle = require('../../utils/noteLifecycle') as { expireTrash(): Promise<void> };
+    await lifecycle.expireTrash();
+  };
+});
+beforeEach(async () => { s = await seedSharing(f); });
+afterEach(async () => {
+  await f.db.pool.query('DROP TRIGGER IF EXISTS b6_pause ON notes; DROP TRIGGER IF EXISTS b6_pause ON shared_notes; DROP FUNCTION IF EXISTS b6_pause()');
+});
+afterAll(async () => { if (f) await f.close(); });
+async function blockedBy(pid: number): Promise<number> {
+  const end = Date.now() + 5000;
+  while (Date.now() < end) {
+    const r = await f.db.pool.query('SELECT pid FROM pg_stat_activity WHERE datname=current_database() AND $1=ANY(pg_blocking_pids(pid))', [pid]);
+    if (r.rows.length) return r.rows[0].pid;
+    await new Promise(resolve => setTimeout(resolve,20));
+  }
+  throw new Error('No apareció el bloqueo esperado');
+}
+async function holder(): Promise<{ client: PoolClient; pid: number }> {
+  const client = await f.db.pool.connect();
+  const pid = (await client.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+  return { client,pid };
+}
+async function pause(table: 'notes'|'shared_notes', event: 'UPDATE OF title'|'DELETE') {
+  await f.db.pool.query(`CREATE FUNCTION b6_pause() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN PERFORM pg_advisory_xact_lock(6006);
+    IF TG_OP='DELETE' THEN RETURN OLD; END IF; RETURN NEW; END $$;
+    CREATE TRIGGER b6_pause BEFORE ${event} ON ${table} FOR EACH ROW EXECUTE FUNCTION b6_pause()`);
+}
+const edit = () => request(f.app).put('/api/notes/shared-notes/' + s.note).set(s.headers.Editor).send({ title: 'Editada' }).then(r => r);
+const revoke = () => request(f.app).delete(s.root + '/permissions/' + s.ids.Editor).set(s.headers.Owner).then(r => r);
+it.each(['revoke','trash'])('la edición autorizada termina antes de %s que espera su nota', async action => {
+  await pause('notes','UPDATE OF title');
+  const h = await holder(); let a: ReturnType<typeof edit> | undefined, b: ReturnType<typeof revoke> | undefined;
+  try {
+    await h.client.query('SELECT pg_advisory_lock(6006)');
+    a = edit(); const editorPid = await blockedBy(h.pid);
+    b = action==='revoke' ? revoke() : request(f.app).delete(s.root).set(s.headers.Owner).then(r=>r);
+    await blockedBy(editorPid);
+    await h.client.query('SELECT pg_advisory_unlock(6006)');
+    expect((await a).status).toBe(200); expect((await b).status).toBe(action==='revoke'?204:200);
+    expect((await edit()).status).toBe(403);
+  } finally {
+    await h.client.query('SELECT pg_advisory_unlock_all()'); h.client.release();
+    await Promise.allSettled([a,b].filter(Boolean));
+  }
+});
+it.each(['revoke','trash'])('la edición que espera %s vuelve a comprobar y no escribe', async action => {
+  await pause('shared_notes','DELETE');
+  const h = await holder(); let a: ReturnType<typeof revoke> | undefined, b: ReturnType<typeof edit> | undefined;
+  try {
+    await h.client.query('SELECT pg_advisory_lock(6006)');
+    a = action==='revoke' ? revoke() : request(f.app).delete(s.root).set(s.headers.Owner).then(r=>r);
+    const revokerPid = await blockedBy(h.pid);
+    b = edit(); await blockedBy(revokerPid);
+    await h.client.query('SELECT pg_advisory_unlock(6006)');
+    expect((await a).status).toBe(action==='revoke'?204:200); expect((await b).status).toBe(403);
+    expect((await f.db.pool.query('SELECT title FROM notes WHERE id=$1',[s.note])).rows[0].title).toBe('Sintética');
+  } finally {
+    await h.client.query('SELECT pg_advisory_unlock_all()'); h.client.release();
+    await Promise.allSettled([a,b].filter(Boolean));
+  }
+});
+it.each(['grant','change','revoke','leave','edit','delete','restore','bulk','empty','expire'])('%s espera la misma fila de nota', async action => {
+  if (['restore','empty','expire'].includes(action))
+    await f.db.pool.query("UPDATE notes SET is_deleted=true,deleted_at=NOW()-INTERVAL '31 days' WHERE id=$1",[s.note]);
+  const h = await holder(); let pending: Promise<{status:number}> | undefined;
+  try {
+    await h.client.query('BEGIN');
+    await h.client.query('SELECT id FROM notes WHERE id=$1 FOR UPDATE',[s.note]);
+    const calls: Record<string,()=>Promise<{status:number}>> = {
+      grant: () => request(f.app).post(s.root+'/permissions').set(s.headers.Owner).send({recipientUserId:s.ids.Revoked}).then(r=>r),
+      change: () => request(f.app).patch(s.root+'/permissions/'+s.ids.Editor).set(s.headers.Owner).send({canEdit:false}).then(r=>r),
+      revoke, edit,
+      leave: () => request(f.app).delete('/api/notes/shared-notes/'+s.note+'/permission').set(s.headers.Editor).then(r=>r),
+      delete: () => request(f.app).delete(s.root).set(s.headers.Owner).then(r=>r),
+      restore: () => request(f.app).post('/api/notes/trash/'+s.note+'/restore').set(s.headers.Owner).then(r=>r),
+      bulk: () => request(f.app).post('/api/notes/bulk-delete').set(s.headers.Owner).send({noteIds:[s.note]}).then(r=>r),
+      empty: () => request(f.app).delete('/api/notes/trash/empty').set(s.headers.Owner).then(r=>r),
+      expire: () => expireTrash().then(()=>({status:200})),
+    };
+    pending = calls[action](); await blockedBy(h.pid);
+    await h.client.query('COMMIT');
+    expect([200,204]).toContain((await pending).status);
+    if (['change','revoke','leave','delete','bulk','empty','expire'].includes(action))
+      expect((await edit()).status).toBe(403);
+  } finally {
+    await h.client.query('ROLLBACK'); h.client.release();
+    if (pending) await Promise.allSettled([pending]);
+  }
+});
+it('borrar después de una restauración concurrente vuelve a leer el estado bajo bloqueo', async () => {
+  await f.db.pool.query('UPDATE notes SET is_deleted=true,deleted_at=NOW() WHERE id=$1',[s.note]);
+  const h=await holder(); let pending:Promise<{status:number}>|undefined;
+  try {
+    await h.client.query('BEGIN');
+    await h.client.query('SELECT id FROM notes WHERE id=$1 FOR UPDATE',[s.note]);
+    pending=request(f.app).delete(s.root).set(s.headers.Owner).then(r=>r);
+    await blockedBy(h.pid);
+    await h.client.query('UPDATE notes SET is_deleted=false,deleted_at=NULL WHERE id=$1',[s.note]);
+    await h.client.query('COMMIT');
+    expect((await pending).status).toBe(200);
+    expect((await f.db.pool.query('SELECT id,is_deleted FROM notes WHERE id=$1',[s.note])).rows).toEqual([{id:s.note,is_deleted:true}]);
+  } finally {
+    await h.client.query('ROLLBACK');h.client.release();
+    if(pending)await Promise.allSettled([pending]);
+  }
+});
+it('papelera individual y restauración nunca recuperan concesiones', async () => {
+  expect((await request(f.app).delete(s.root).set(s.headers.Owner)).status).toBe(200);
+  expect((await f.db.pool.query('SELECT * FROM shared_notes')).rows).toEqual([]);
+  expect((await request(f.app).post('/api/notes/trash/'+s.note+'/restore').set(s.headers.Owner)).status).toBe(200);
+  expect((await request(f.app).get('/api/notes/shared-notes').set(s.headers.Editor)).body.sharedNotes).toEqual([]);
+  expect((await edit()).status).toBe(403);
+  expect((await request(f.app).get(s.root+'/permissions').set(s.headers.Owner)).body.permissions).toEqual([]);
+});
+it('un lote revoca activas y elimina las que ya estaban en papelera', async () => {
+  const old = (await f.db.pool.query("INSERT INTO notes(title,user_id,is_deleted,deleted_at) VALUES('Antigua',$1,true,NOW()) RETURNING id",[s.ids.Owner])).rows[0].id;
+  expect((await request(f.app).post('/api/notes/bulk-delete').set(s.headers.Owner).send({noteIds:[old,s.note]})).status).toBe(200);
+  expect((await f.db.pool.query('SELECT id,is_deleted FROM notes')).rows).toEqual([{id:s.note,is_deleted:true}]);
+  expect((await f.db.pool.query('SELECT * FROM shared_notes')).rows).toEqual([]);
+});
+it('un id ajeno o repetido no produce un lote parcial', async () => {
+  const foreign = (await f.db.pool.query("INSERT INTO notes(title,user_id) VALUES('Ajena',$1) RETURNING id",[s.ids.Stranger])).rows[0].id;
+  expect((await request(f.app).post('/api/notes/bulk-delete').set(s.headers.Owner).send({noteIds:[s.note,foreign]})).status).toBe(404);
+  expect((await request(f.app).post('/api/notes/bulk-delete').set(s.headers.Owner).send({noteIds:[s.note,s.note]})).status).toBe(400);
+  expect((await f.db.pool.query('SELECT is_deleted FROM notes WHERE id=$1',[s.note])).rows[0].is_deleted).toBe(false);
+  expect((await f.db.pool.query('SELECT * FROM shared_notes')).rows).toHaveLength(2);
+});
+it.each(['create','add'])('la asociación %s verifica propiedad después de esperar dentro de la transacción', async action => {
+  const note = (await f.db.pool.query("INSERT INTO notes(title,user_id) VALUES('Sin concesión',$1) RETURNING id",[s.ids.Owner])).rows[0].id;
+  const group = (await f.db.pool.query("INSERT INTO note_groups(name,user_id) VALUES('Personal',$1) RETURNING id",[s.ids.Owner])).rows[0].id;
+  const h = await holder(); let pending: Promise<{status:number}> | undefined;
+  try {
+    await h.client.query('BEGIN');
+    await h.client.query('UPDATE notes SET user_id=$1 WHERE id=$2',[s.ids.Stranger,note]);
+    pending = action==='create'
+      ? request(f.app).post('/api/groups').set(s.headers.Owner).send({name:'Nueva',noteIds:[s.note,note]}).then(r=>r)
+      : request(f.app).post('/api/groups/add-note').set(s.headers.Owner).send({groupId:group,noteId:note}).then(r=>r);
+    await blockedBy(h.pid); await h.client.query('COMMIT');
+    expect((await pending).status).toBe(400);
+    expect((await f.db.pool.query('SELECT * FROM note_group_items')).rows).toEqual([]);
+    expect((await f.db.pool.query('SELECT * FROM note_groups')).rows).toHaveLength(1);
+  } finally {
+    await h.client.query('ROLLBACK'); h.client.release();
+    if (pending) await Promise.allSettled([pending]);
+  }
+});
+it('quitar asociación exige ambas propiedades dentro de la transacción', async () => {
+  const group = (await f.db.pool.query("INSERT INTO note_groups(name,user_id) VALUES('Personal',$1) RETURNING id",[s.ids.Owner])).rows[0].id;
+  await f.db.pool.query('INSERT INTO note_group_items(group_id,note_id) VALUES($1,$2)',[group,s.note]);
+  const url='/api/groups/'+group+'/notes/'+s.note;
+  expect((await request(f.app).delete(url).set(s.headers.Stranger)).status).toBe(400);
+  expect((await f.db.pool.query('SELECT * FROM note_group_items')).rows).toHaveLength(1);
+  expect((await request(f.app).delete(url).set(s.headers.Owner)).status).toBe(200);
+  expect((await f.db.pool.query('SELECT * FROM note_group_items')).rows).toEqual([]);
+});
+it('un fallo después de revocar revierte todo y libera el bloqueo', async () => {
+  await f.db.pool.query(`CREATE FUNCTION b6_pause() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'fallo_sintetico' USING ERRCODE='23514'; END $$;
+    CREATE TRIGGER b6_pause BEFORE UPDATE ON notes FOR EACH ROW EXECUTE FUNCTION b6_pause()`);
+  expect((await request(f.app).delete(s.root).set(s.headers.Owner)).status).toBe(500);
+  expect((await f.db.pool.query('SELECT * FROM shared_notes')).rows).toHaveLength(2);
+  const c=await f.db.pool.connect();
+  try { await c.query('BEGIN'); await c.query('SELECT id FROM notes WHERE id=$1 FOR UPDATE NOWAIT',[s.note]); }
+  finally { await c.query('ROLLBACK'); c.release(); }
+});
+it('la API informa antes de enviar a papelera', async () => {
+  const result=await request(f.app).get('/api/notes/trash-policy').set(s.headers.Owner);
+  expect(result.status).toBe(200);
+  expect(result.body).toEqual({message:'Enviar a la papelera revoca los permisos. Al restaurar tendrás que compartir de nuevo.',restoreIsPrivate:true});
+});
+~~~
+
+- [ ] **Step 2: Ejecutar rojo.**
+
+~~~bash
+(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/sharingRaces.test.ts)
+~~~
+
+Esperado: fallan lote y política por 404, falla el rechazo de `removeNoteFromGroup` con 404 en lugar de comprobar primero la nota y el borrado conserva un estado anterior a la restauración concurrente y fallan los bloqueos que todavía no existen. Solo el caso `expire` carga el módulo nuevo al invocarlo y falla por su ausencia; no impide ejecutar los demás. La prueba contiene 23 casos, sin mocks SQL. Una caída de conexión no acredita este rojo.
+
+- [ ] **Step 3: Implementación mínima.** Crear `noteLifecycle.ts` completo:
+
+~~~ts
+import { withTransaction } from './db';
+import { NotFoundError } from '../errors/AppError';
+export const trashNotice = 'Enviar a la papelera revoca los permisos. Al restaurar tendrás que compartir de nuevo.';
+export async function mutateOwnedNotes(userId: string, ids: string[] | undefined, action: 'delete'|'restore'|'empty') {
+  return withTransaction(async client => {
+    const selected = await client.query(`SELECT id,is_deleted FROM notes WHERE user_id=$1
+      ${ids ? 'AND id=ANY($2::uuid[])' : 'AND is_deleted IS TRUE'} ORDER BY id FOR UPDATE`, ids ? [userId,ids] : [userId]);
+    if (ids && selected.rows.length!==ids.length) throw new NotFoundError('Nota no encontrada');
+    if (action==='restore' && selected.rows.some(n=>n.is_deleted!==true)) throw new NotFoundError('Nota no encontrada en papelera');
+    const all = selected.rows.map(n=>n.id);
+    if (!all.length) return { notes: [], permanent: false };
+    await client.query('DELETE FROM shared_notes WHERE note_id=ANY($1::uuid[])',[all]);
+    if (action==='restore') {
+      const restored=await client.query('UPDATE notes SET is_deleted=false,deleted_at=NULL WHERE id=ANY($1::uuid[]) RETURNING *',[all]);
+      return { notes:restored.rows,permanent:false };
+    }
+    const permanent=selected.rows.filter(n=>n.is_deleted===true).map(n=>n.id);
+    const active=selected.rows.filter(n=>n.is_deleted===false).map(n=>n.id);
+    if (permanent.length) await client.query('DELETE FROM notes WHERE id=ANY($1::uuid[])',[permanent]);
+    if (active.length) await client.query('UPDATE notes SET is_deleted=true,deleted_at=NOW() WHERE id=ANY($1::uuid[])',[active]);
+    return {notes:[],permanent:all.length===permanent.length};
+  });
+}
+export async function expireTrash(): Promise<void> {
+  await withTransaction(async client => {
+    const result=await client.query("SELECT id FROM notes WHERE is_deleted IS TRUE AND deleted_at<NOW()-INTERVAL '30 days' ORDER BY id FOR UPDATE");
+    const ids=result.rows.map(n=>n.id);
+    if (!ids.length) return;
+    await client.query('DELETE FROM shared_notes WHERE note_id=ANY($1::uuid[])',[ids]);
+    await client.query("DELETE FROM notes WHERE id=ANY($1::uuid[]) AND is_deleted IS TRUE AND deleted_at<NOW()-INTERVAL '30 days'",[ids]);
+  });
+}
+~~~
+
+En `NoteCrudController.ts` importar `{ mutateOwnedNotes, trashNotice }` desde `../../utils/noteLifecycle`. Sustituir estos cuatro métodos; conservar los demás, incluida la creación que devuelve el objeto completo:
+
+~~~ts
+async deleteNote(req: Request,res: Response,next: NextFunction): Promise<void> {
+  try {
+    const result=await mutateOwnedNotes(req.user!.id,[req.params.id],'delete');
+    res.json({message:result.permanent?'Nota eliminada permanentemente':'Nota movida a la papelera',privacyNotice:trashNotice});
+  } catch(error) { next(error); }
+}
+async deleteMultipleNotes(req: Request,res: Response,next: NextFunction): Promise<void> {
+  try {
+    await mutateOwnedNotes(req.user!.id,req.body.noteIds,'delete');
+    res.json({success:true,message:'Notas eliminadas exitosamente',privacyNotice:trashNotice});
+  } catch(error) { next(error); }
+}
+async restoreNote(req: Request,res: Response,next: NextFunction): Promise<void> {
+  try {
+    const result=await mutateOwnedNotes(req.user!.id,[req.params.id],'restore');
+    res.json({message:'Nota restaurada exitosamente',note:result.notes[0],privacyNotice:trashNotice});
+  } catch(error) { next(error); }
+}
+async emptyTrash(req: Request,res: Response,next: NextFunction): Promise<void> {
+  try {
+    await mutateOwnedNotes(req.user!.id,undefined,'empty');
+    res.json({message:'Papelera vaciada exitosamente'});
+  } catch(error) { next(error); }
+}
+~~~
+
+En `NoteGroupController.ts`, sustituir `removeNoteFromGroup`:
+
+~~~ts
+async removeNoteFromGroup(req: Request,res: Response,next: NextFunction): Promise<void> {
+  try {
+    await withTransaction(async client => {
+      await assertOwnedNotes(client,req.user!.id,[req.params.noteId]);
+      const group=await client.query('SELECT id FROM note_groups WHERE id=$1 AND user_id=$2 FOR UPDATE',[req.params.groupId,req.user!.id]);
+      if (!group.rows.length) throw new NotFoundError('Grupo no encontrado');
+      await client.query('DELETE FROM note_group_items WHERE group_id=$1 AND note_id=$2',[req.params.groupId,req.params.noteId]);
+    });
+    res.json({message:'Nota eliminada del grupo exitosamente'});
+  } catch(error) { next(error); }
+}
+~~~
+
+`createGroup` y `addNoteToGroup` ya comprueban con `assertOwnedNotes` dentro de su transacción y bloquean notas por id antes del grupo. Conservar ese orden y sus rechazos B1. La carrera PG verifica que no se adelanta esa consulta fuera de la transacción.
+
+Sustituir `cleanupTasks.ts` completo; el único log nuevo/reubicado es una categoría literal admitida por B2:
+
+~~~ts
+import schedule from 'node-schedule';
+import logger from '../config/logger';
+import { expireTrash } from './noteLifecycle';
+export const setupTrashCleanup = () => {
+  schedule.scheduleJob('0 3 * * *',async () => {
+    try { await expireTrash(); }
+    catch { logger.error('Error durante la limpieza de la papelera:'); }
+  });
+};
+~~~
+
+Añadir en `operations.schema.ts`:
+
+~~~ts
+export const bulkDeleteBody = z.object({noteIds:noteIds.refine(ids=>ids.length>0,'Faltan notas')}).strict();
+~~~
+
+En `noteRoutes.ts`, importar `trashNotice` desde `../utils/noteLifecycle` y añadir después de `router.use(authenticateToken)`:
+
+~~~ts
+router.get('/trash-policy',checkQuery(op.emptyBody),(_req,res)=>{res.json({message:trashNotice,restoreIsPrivate:true});});
+router.post('/bulk-delete',checkBody(op.bulkDeleteBody),asyncHandler(noteController.deleteMultipleNotes.bind(noteController)));
+~~~
+
+Actualizar exclusivamente el arnés de los cuatro casos históricos de `notes.controller.test.ts` afectados, sin cambiar sus títulos ni aserciones. Añadir `connect: jest.fn()` al doble de `pool`. En el `beforeEach` del describe principal, después de `jest.clearAllMocks()`, añadir:
+
+~~~ts
+(mockPool.query as jest.Mock).mockReset();
+(mockPool.connect as jest.Mock).mockResolvedValue({
+  query: async (sql:string,args?:unknown[]) => {
+    if (['BEGIN','COMMIT','ROLLBACK'].includes(sql) || sql.startsWith('DELETE FROM shared_notes')) return {rows:[],rowCount:0};
+    return mockPool.query(sql,args);
+  },
+  release:jest.fn(),
+});
+~~~
+
+Las colas de los tres casos `deleteNote` ya representan selección y mutación. En el caso `should restore a deleted note successfully`, sustituir únicamente la preparación `mockResolvedValueOnce` por:
+
+~~~ts
+(mockPool.query as jest.Mock)
+  .mockResolvedValueOnce({rows:[{...restoredNote,is_deleted:true,deleted_at:'2026-12-01'}],rowCount:1})
+  .mockResolvedValueOnce({rows:[restoredNote],rowCount:1});
+~~~
+
+- [ ] **Step 4: Verde, formato y tipos.**
+
+~~~bash
+backend/node_modules/.bin/prettier --write backend/src/utils/noteLifecycle.ts backend/src/utils/cleanupTasks.ts backend/src/controllers/note/NoteCrudController.ts backend/src/controllers/note/NoteGroupController.ts backend/src/routes/noteRoutes.ts backend/src/validation/schemas/operations.schema.ts backend/src/__tests__/notes.controller.test.ts backend/src/__tests__/pg/sharingRaces.test.ts
+(cd backend && npm run typecheck)
+(cd backend && npm test -- --runInBand notes.controller ownedNotes logSinks)
+(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/sharingRaces.test.ts)
+~~~
+
+Esperado: código 0, las tres suites unitarias existentes conservan todos sus casos, 23/23 PG verdes. Delta: `test:pg` +1/+23, acumulado 9/125; backend `test:ci` 51/502 y frontend 26/138 sin variación. El fallo provocado revierte las concesiones y permite un `FOR UPDATE NOWAIT` posterior. Tanto edición antes de revocar o enviar a papelera como revocación o papelera antes de autorizar quedan comprobadas con PostgreSQL real.
+
+- [ ] **Step 5: Commit.**
+
+~~~bash
+git add backend/src/utils/noteLifecycle.ts backend/src/utils/cleanupTasks.ts backend/src/controllers/note/NoteCrudController.ts backend/src/controllers/note/NoteGroupController.ts backend/src/routes/noteRoutes.ts backend/src/validation/schemas/operations.schema.ts backend/src/__tests__/notes.controller.test.ts backend/src/__tests__/pg/sharingRaces.test.ts
+git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(papelera): revoca permisos y serializa borrados y restauraciones"
+~~~
+
+Esperado: commit de la unidad con resultados registrados.
+
+### Task 6.4: Lista y edición de permisos desde Compartir
+
+**Files:** crear `frontend/src/components/Notes/NotePermissions.tsx`, `frontend/src/components/__tests__/notePermissions.test.tsx` y `frontend/src/services/__tests__/permissionTransport.test.ts`; modificar `frontend/src/components/Notes/ShareNote.tsx`, `frontend/src/services/api.ts` y `frontend/src/components/__tests__/recipientUi.test.tsx`.
+
+**Interfaces:** Consumes: selección B5 y recurso 6.2. Produces: lista con nombre e id, booleanos efectivos, cambio de permiso y revocación confirmada, errores recuperables y descarte de respuestas de otra nota. Los servicios históricos conservan su contrato por id para no romper B5.
+
+- [ ] **Step 1: Rojo.** Crear `permissionTransport.test.ts`:
+
+~~~ts
+import { beforeEach,expect,it } from '@jest/globals';
+import { AxiosAdapter } from 'axios';
+import api,{noteService} from '../api';
+const sent:{method:unknown;url:unknown;body:unknown;signal:unknown}[]=[];
+const adapter:AxiosAdapter=async config=>{
+  sent.push({method:config.method,url:config.url,body:config.data?JSON.parse(config.data):undefined,signal:config.signal});
+  return {data:{permissions:[]},status:200,statusText:'OK',headers:{},config};
+};
+beforeEach(()=>{sent.length=0;api.defaults.adapter=adapter;api.defaults.baseURL='http://api.test/api';});
+it('lista, modifica, revoca y abandona mediante ids',async()=>{
+  const c=new AbortController();
+  await noteService.listNotePermissions('n',c.signal);
+  await noteService.setNotePermission('n','u',{canEdit:false,includeImages:false});
+  await noteService.revokeNotePermission('n','u');
+  await noteService.leaveSharedNote('n');
+  expect(sent.map(({method,url,body})=>({method,url,body}))).toEqual([
+    {method:'get',url:'notes/n/permissions',body:undefined},
+    {method:'patch',url:'notes/n/permissions/u',body:{canEdit:false,includeImages:false}},
+    {method:'delete',url:'notes/n/permissions/u',body:undefined},
+    {method:'delete',url:'notes/shared-notes/n/permission',body:undefined},
+  ]);
+  expect(sent[0].signal).toBe(c.signal);
+});
+it('una lista cancelada no se convierte en éxito vacío',async()=>{
+  const c=new AbortController();c.abort();
+  await expect(noteService.listNotePermissions('n',c.signal)).rejects.toMatchObject({code:'ERR_CANCELED'});
+  expect(sent).toHaveLength(0);
+});
+~~~
+
+Crear `notePermissions.test.tsx`:
+
+~~~tsx
+import React from 'react';
+import {act,render,screen,fireEvent,waitFor,cleanup} from '@testing-library/react';
+import {beforeEach,afterEach,expect,it,jest} from '@jest/globals';
+import NotePermissions from '../Notes/NotePermissions';
+import {NotePermission} from '../../services/api';
+const row:NotePermission={recipientUserId:'u',username:'Reader',canEdit:false,includeImages:false};
+const mockList=jest.fn(async(_id:string,_signal?:AbortSignal):Promise<{permissions:NotePermission[]}>=>({permissions:[]}));
+const mockSet=jest.fn(async(_n:string,_u:string,_p:unknown)=>({}));
+const mockRevoke=jest.fn(async(_n:string,_u:string)=>{});
+jest.mock('../../services/api',()=>({noteService:{
+  listNotePermissions:(n:string,s?:AbortSignal)=>mockList(n,s),
+  setNotePermission:(n:string,u:string,p:unknown)=>mockSet(n,u,p),
+  revokeNotePermission:(n:string,u:string)=>mockRevoke(n,u),
+}}));
+beforeEach(()=>{
+  mockList.mockReset().mockResolvedValue({permissions:[row]});
+  mockSet.mockReset().mockResolvedValue({});mockRevoke.mockReset().mockResolvedValue(undefined);
+  jest.spyOn(window,'confirm').mockReturnValue(true);
+});
+afterEach(()=>{cleanup();jest.restoreAllMocks();});
+async function show(){render(<NotePermissions noteId="n" revision={0}/>);await screen.findByText('Reader');}
+it('muestra la lista y los dos permisos efectivos',async()=>{
+  await show();
+  expect((screen.getByLabelText('Permitir edición a Reader') as HTMLInputElement).checked).toBe(false);
+  expect((screen.getByLabelText('Compartir imágenes con Reader') as HTMLInputElement).checked).toBe(false);
+  expect(screen.queryByText(/example.test/)).toBeNull();
+});
+it('cambia cada permiso por id y vuelve a leerlo',async()=>{
+  await show();
+  await act(async()=>{fireEvent.click(screen.getByLabelText('Permitir edición a Reader'));});
+  expect(mockSet).toHaveBeenLastCalledWith('n','u',{canEdit:true});
+  await screen.findByText('Reader');
+  await act(async()=>{fireEvent.click(screen.getByLabelText('Compartir imágenes con Reader'));});
+  expect(mockSet).toHaveBeenLastCalledWith('n','u',{includeImages:true});
+  expect(mockList.mock.calls.length).toBeGreaterThanOrEqual(3);
+});
+it('cancelar revocación no muta',async()=>{
+  await show();(window.confirm as jest.Mock).mockReturnValue(false);
+  fireEvent.click(screen.getByRole('button',{name:'Revocar acceso de Reader'}));
+  expect(mockRevoke).not.toHaveBeenCalled();expect(screen.getByText('Reader')).toBeTruthy();
+});
+it('confirmar revocación elimina el destinatario tras éxito',async()=>{
+  await show();mockList.mockResolvedValue({permissions:[]});
+  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Revocar acceso de Reader'}));});
+  expect(mockRevoke).toHaveBeenCalledWith('n','u');
+  await screen.findByText('Sin destinatarios');
+});
+it('un error conserva la lista y permite reintentar',async()=>{
+  await show();mockSet.mockRejectedValueOnce(new Error('señuelo privado'));
+  await act(async()=>{fireEvent.click(screen.getByLabelText('Permitir edición a Reader'));});
+  expect(screen.getByRole('alert').textContent).toBe('No se pudieron cambiar los permisos.');
+  expect(screen.getByText('Reader')).toBeTruthy();
+  expect((screen.getByLabelText('Permitir edición a Reader') as HTMLInputElement).disabled).toBe(false);
+});
+it('cambiar de nota aborta y descarta la respuesta anterior; desmontar también aborta',async()=>{
+  let finish!:(r:{permissions:NotePermission[]})=>void;
+  mockList.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
+  const view=render(<NotePermissions noteId="n" revision={0}/>);
+  view.rerender(<NotePermissions noteId="otra" revision={0}/>);
+  await waitFor(()=>expect(mockList).toHaveBeenCalledTimes(2));
+  expect(mockList.mock.calls[0][1]?.aborted).toBe(true);
+  await act(async()=>{finish({permissions:[{...row,username:'Antigua'}]});});
+  expect(screen.queryByText('Antigua')).toBeNull();
+  view.unmount();expect(mockList.mock.calls[1][1]?.aborted).toBe(true);
+});
+~~~
+
+- [ ] **Step 2: Ejecutar rojo.**
+
+~~~bash
+(cd frontend && CI=true npm test -- --watchAll=false --runInBand src/components/__tests__/notePermissions.test.tsx src/services/__tests__/permissionTransport.test.ts)
+~~~
+
+Esperado: dos suites rojas porque no existen el componente y los cuatro servicios. Ocho casos declarados. Ningún fallo debe deberse al hoisting de Jest o a implementaciones borradas por resetMocks.
+
+- [ ] **Step 3: Implementación mínima.** En `api.ts` exportar junto a `Recipient`:
+
+~~~ts
+export interface NotePermission {
+  recipientUserId:string;
+  username:string;
+  canEdit:boolean;
+  includeImages:boolean;
+}
+~~~
+
+Añadir estas propiedades a `noteService`, sin cambiar `shareNote` ni `updateSharedNotePermissions`:
+
+~~~ts
+listNotePermissions:async(noteId:string,signal?:AbortSignal):Promise<{permissions:NotePermission[]}>=>
+  (await api.get(`notes/${noteId}/permissions`,{signal})).data,
+setNotePermission:async(noteId:string,recipientUserId:string,options:ShareNoteOptions)=>
+  (await api.patch(`notes/${noteId}/permissions/${recipientUserId}`,options)).data,
+revokeNotePermission:async(noteId:string,recipientUserId:string):Promise<void>=>{
+  await api.delete(`notes/${noteId}/permissions/${recipientUserId}`);
+},
+leaveSharedNote:async(noteId:string):Promise<void>=>{
+  await api.delete(`notes/shared-notes/${noteId}/permission`);
+},
+~~~
+
+Crear `NotePermissions.tsx` completo:
+
+~~~tsx
+import React,{useEffect,useRef,useState} from 'react';
+import {noteService,NotePermission} from '../../services/api';
+export default function NotePermissions({noteId,revision}:{noteId:string;revision:number}) {
+  const [data,setData]=useState<{noteId:string;rows:NotePermission[]}|null>(null);
+  const [reload,setReload]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  const epoch=useRef(0);
+  useEffect(()=>{
+    const version=++epoch.current,c=new AbortController();
+    setData(null);setBusy(true);setError('');
+    void noteService.listNotePermissions(noteId,c.signal).then(result=>{
+      if(version===epoch.current&&!c.signal.aborted)setData({noteId,rows:result.permissions});
+    }).catch(()=>{
+      if(version===epoch.current&&!c.signal.aborted)setError('No se pudieron cargar los permisos.');
+    }).finally(()=>{if(version===epoch.current&&!c.signal.aborted)setBusy(false);});
+    return ()=>{++epoch.current;c.abort();};
+  },[noteId,revision,reload]);
+  const mutate=async(work:()=>Promise<unknown>)=>{
+    if(busy)return;
+    const version=epoch.current;setBusy(true);setError('');
+    try {await work();if(version===epoch.current)setReload(n=>n+1);}
+    catch {if(version===epoch.current)setError('No se pudieron cambiar los permisos.');}
+    finally {if(version===epoch.current)setBusy(false);}
+  };
+  const rows=data?.noteId===noteId?data.rows:[];
+  return <section aria-label="Permisos de la nota">
+    <h3>Personas con acceso</h3>
+    {error&&<p role="alert">{error}</p>}
+    {busy&&<p role="status">Cargando permisos</p>}
+    {!busy&&data?.noteId===noteId&&!rows.length&&<p>Sin destinatarios</p>}
+    {error&&!data&&<button type="button" onClick={()=>setReload(n=>n+1)}>Reintentar</button>}
+    {rows.map(p=><div key={p.recipientUserId}>
+      <span>{p.username}</span>
+      <label><input type="checkbox" aria-label={'Permitir edición a '+p.username} checked={p.canEdit} disabled={busy}
+        onChange={e=>{const canEdit=e.target.checked;void mutate(()=>noteService.setNotePermission(noteId,p.recipientUserId,{canEdit}));}}/>Permitir edición</label>
+      <label><input type="checkbox" aria-label={'Compartir imágenes con '+p.username} checked={p.includeImages} disabled={busy}
+        onChange={e=>{const includeImages=e.target.checked;void mutate(()=>noteService.setNotePermission(noteId,p.recipientUserId,{includeImages}));}}/>Compartir imágenes</label>
+      <button type="button" disabled={busy} aria-label={'Revocar acceso de '+p.username} onClick={()=>{
+        if(window.confirm('¿Revocar el acceso a esta nota?'))void mutate(()=>noteService.revokeNotePermission(noteId,p.recipientUserId));
+      }}>Revocar</button>
+    </div>)}
+  </section>;
+}
+~~~
+
+En `ShareNote.tsx`, importar `NotePermissions` desde `./NotePermissions`; añadir `const [permissionRevision,setPermissionRevision]=useState(0);` junto a los estados. Después del `await noteService.shareNote(...)` exitoso insertar `setPermissionRevision(n=>n+1);`. Antes del cierre del `div.share-note-container` insertar:
+
+~~~tsx
+<NotePermissions key={noteId} noteId={noteId} revision={permissionRevision}/>
+~~~
+
+Conservar selección y confirmación visibles de B5, sus controles y mensajes. En `recipientUi.test.tsx` añadir junto a `mockShare`:
+
+~~~ts
+const mockPermissions=jest.fn(async(_id:string,_signal?:AbortSignal)=>({permissions:[]}));
+~~~
+
+Añadir a `noteService` de su fábrica `jest.mock`:
+
+~~~ts
+listNotePermissions:(n:string,s?:AbortSignal)=>mockPermissions(n,s),
+~~~
+
+Añadir al `beforeEach`:
+
+~~~ts
+mockPermissions.mockReset().mockResolvedValue({permissions:[]});
+~~~
+
+En el caso histórico `compartir exige seleccionar y envía el id con opciones`, después del bloque `act` que pulsa Compartir, añadir `expect(mockPermissions).toHaveBeenCalledTimes(2);`: una lectura inicial y otra tras conceder. Esto mantiene todos los casos B5. El nuevo componente no obtiene permisos de un caché de nombres y no conserva una lista de otra nota.
+
+- [ ] **Step 4: Verde, formato y tipos.**
+
+~~~bash
+frontend/node_modules/.bin/prettier --write frontend/src/components/Notes/NotePermissions.tsx frontend/src/components/Notes/ShareNote.tsx frontend/src/services/api.ts frontend/src/components/__tests__/notePermissions.test.tsx frontend/src/components/__tests__/recipientUi.test.tsx frontend/src/services/__tests__/permissionTransport.test.ts
+(cd frontend && CI=true npm test -- --watchAll=false --runInBand src/components/__tests__/notePermissions.test.tsx src/components/__tests__/recipientUi.test.tsx src/services/__tests__/permissionTransport.test.ts src/services/__tests__/recipientTransport.test.ts)
+(cd backend && npm run typecheck)
+(cd frontend
+node -e 'const fs=require("fs"),c=require("./tsconfig.json");c.compilerOptions.moduleResolution="node";delete c.compilerOptions.allowImportingTsExtensions;fs.writeFileSync("tsconfig.interim.json",JSON.stringify(c,null,2))'
+node_modules/.bin/tsc --noEmit --pretty false -p tsconfig.interim.json
+B_TYPES_RC=$?
+rm -f tsconfig.interim.json
+exit "$B_TYPES_RC"
+)
+~~~
+
+Esperado: formato, pruebas y tipos backend código 0; cuatro suites, 17 casos (6 nuevos DOM, 2 nuevos de transporte, 5 de recipientUi y 4 de recipientTransport). Frontend provisional: deuda preexistente con código 2 y cero diagnósticos nuevos normalizados; si A ya corrigió herramientas, sustituir el bloque provisional por `(cd frontend && npm run typecheck)` y exigir 0, conforme a aceptación común. Delta frontend +2/+8, acumulado 28/146. Backend conserva 51/502 y PG 9/125.
+
+- [ ] **Step 5: Commit.**
+
+~~~bash
+git add frontend/src/components/Notes/NotePermissions.tsx frontend/src/components/Notes/ShareNote.tsx frontend/src/services/api.ts frontend/src/components/__tests__/notePermissions.test.tsx frontend/src/components/__tests__/recipientUi.test.tsx frontend/src/services/__tests__/permissionTransport.test.ts
+git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(permisos): lista y modifica destinatarios desde compartir"
+~~~
+
+Esperado: commit de la unidad con resultados registrados.
+
+### Task 6.5: Salida del destinatario y controles de imágenes solo del propietario
+
+**Files:** crear `frontend/src/components/__tests__/sharedPermissions.test.tsx`; modificar `frontend/src/components/Notes/SharedNoteCard.tsx`, `frontend/src/components/Notes/SharedNotesGrid.tsx`, `frontend/src/components/Notes/NotesContent.tsx`, `frontend/src/components/Notes/NoteImage.tsx`, `frontend/src/components/Notes/NoteActionsMenu.tsx`, `frontend/src/components/Notes/NoteActionsMenuBase.tsx`, `frontend/src/hooks/useSharedNotes.ts`, `frontend/src/pages/Notes.tsx`, `frontend/src/types/index.ts` y `frontend/src/services/api.ts`.
+
+**Interfaces:** Consumes: `leaveSharedNote` de 6.4, `can_edit` e `include_images` efectivos de B1. Produces: abandonar concesión propia con confirmación; editor limitado a título/contenido; visualización de imágenes sin controles de modificación; respuesta tardía que no resucita una concesión abandonada. La API sigue rechazando imágenes aun si se construye una petición a mano.
+
+- [ ] **Step 1: Rojo.** Crear `sharedPermissions.test.tsx`:
+
+~~~tsx
+import React from 'react';
+import {act,render,screen,fireEvent,cleanup,waitFor} from '@testing-library/react';
+import {beforeEach,afterEach,expect,it,jest} from '@jest/globals';
+import SharedNoteCard from '../Notes/SharedNoteCard';
+import NoteImage from '../Notes/NoteImage';
+import {useSharedNotes} from '../../hooks/useSharedNotes';
+import {SharedNote} from '../../types';
+const note:SharedNote={id:'n',title:'Título',content:'Texto',color:'#ffffff',images:['/uploads/note-images/a.png'],can_edit:true,include_images:true,shared_by:'Owner',created_at:'2026-12-01'};
+const mockGet=jest.fn(async():Promise<{sharedNotes:SharedNote[]}>=>({sharedNotes:[]}));
+const mockLeave=jest.fn(async(_id:string)=>{});
+const mockUpdate=jest.fn(async(_id:string,_body:unknown)=>({success:true}));
+jest.mock('../../services/api',()=>({noteService:{
+  getSharedNotes:()=>mockGet(),leaveSharedNote:(id:string)=>mockLeave(id),
+  updateSharedNote:(id:string,body:unknown)=>mockUpdate(id,body),
+}}));
+const mockImage=jest.fn(()=>({loaded:true,error:false}));
+jest.mock('../../hooks/useImageLoader',()=>({useImageLoader:()=>mockImage()}));
+const props={focusedNoteId:null,handleFocus:()=>{},handleFocusIndicatorClick:()=>{},autoResizeTextarea:()=>{}};
+beforeEach(()=>{
+  mockGet.mockReset().mockResolvedValue({sharedNotes:[note]});
+  mockImage.mockReset().mockReturnValue({loaded:true,error:false});
+  mockLeave.mockReset().mockResolvedValue(undefined);mockUpdate.mockReset().mockResolvedValue({success:true});
+  jest.spyOn(window,'confirm').mockReturnValue(true);
+});
+afterEach(()=>{cleanup();jest.restoreAllMocks();});
+function Harness(){
+  const shared=useSharedNotes();
+  return <><span data-testid="has">{String(shared.hasSharedNotes)}</span>
+    <button onClick={()=>void shared.loadSharedNotes()}>Recargar</button>
+    {shared.sharedNotes.map(n=><SharedNoteCard key={n.id} {...props} note={n} handleLeaveSharedNote={shared.handleLeaveSharedNote}/>)}
+  </>;
+}
+it('el editor ve imágenes pero solo guarda título y contenido',async()=>{
+  const view=render(<SharedNoteCard {...props} note={note}/>);
+  expect(screen.getByAltText('Imagen 1')).toBeTruthy();
+  expect(screen.queryByTitle('Eliminar imagen')).toBeNull();
+  expect(screen.queryByTitle('Insertar imagen')).toBeNull();
+  expect(view.container.querySelector('input[type="file"]')).toBeNull();
+  fireEvent.change(screen.getByDisplayValue('Título'),{target:{value:'Nuevo'}});
+  await act(async()=>{fireEvent.blur(screen.getByDisplayValue('Nuevo'));});
+  expect(mockUpdate).toHaveBeenCalledWith('n',{title:'Nuevo',content:'Texto'});
+});
+it('el lector sin imágenes no tiene edición ni descriptores renderizados',()=>{
+  render(<SharedNoteCard {...props} note={{...note,can_edit:false,include_images:false}}/>);
+  expect((screen.getByDisplayValue('Título') as HTMLInputElement).readOnly).toBe(true);
+  expect(screen.queryByAltText('Imagen 1')).toBeNull();
+});
+it('un cambio de permisos con el mismo id actualiza la tarjeta',()=>{
+  const view=render(<SharedNoteCard {...props} note={note}/>);
+  view.rerender(<SharedNoteCard {...props} note={{...note,can_edit:false,include_images:false}}/>);
+  expect((screen.getByDisplayValue('Título') as HTMLInputElement).readOnly).toBe(true);
+  expect(screen.queryByAltText('Imagen 1')).toBeNull();
+});
+it('NoteImage conserva el borrado explícito para su propietario',()=>{
+  const remove=jest.fn();render(<NoteImage imageUrl="/a.png" index={0} onDelete={remove}/>);
+  fireEvent.click(screen.getByTitle('Eliminar imagen'));expect(remove).toHaveBeenCalledTimes(1);
+});
+it('abandonar retira la tarjeta y el indicador después del éxito',async()=>{
+  render(<Harness/>);await screen.findByDisplayValue('Título');
+  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Dejar de recibir esta nota'}));});
+  expect(mockLeave).toHaveBeenCalledWith('n');
+  expect(screen.queryByDisplayValue('Título')).toBeNull();expect(screen.getByTestId('has').textContent).toBe('false');
+});
+it('cancelar salida no llama al servicio',async()=>{
+  render(<Harness/>);await screen.findByDisplayValue('Título');
+  (window.confirm as jest.Mock).mockReturnValue(false);
+  fireEvent.click(screen.getByRole('button',{name:'Dejar de recibir esta nota'}));
+  expect(mockLeave).not.toHaveBeenCalled();expect(screen.getByDisplayValue('Título')).toBeTruthy();
+});
+it('un fallo de salida conserva la nota y vuelve a habilitar el botón',async()=>{
+  render(<Harness/>);await screen.findByDisplayValue('Título');
+  mockLeave.mockRejectedValueOnce(new Error('señuelo privado'));
+  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Dejar de recibir esta nota'}));});
+  expect(screen.getByDisplayValue('Título')).toBeTruthy();
+  expect((screen.getByRole('button',{name:'Dejar de recibir esta nota'}) as HTMLButtonElement).disabled).toBe(false);
+});
+it('una recarga anterior a la salida no vuelve a insertar la nota',async()=>{
+  render(<Harness/>);await screen.findByDisplayValue('Título');
+  let finish!:(r:{sharedNotes:SharedNote[]})=>void;
+  mockGet.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
+  fireEvent.click(screen.getByText('Recargar'));
+  await waitFor(()=>expect(mockGet).toHaveBeenCalledTimes(2));
+  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Dejar de recibir esta nota'}));});
+  await act(async()=>{finish({sharedNotes:[note]});});
+  expect(screen.queryByDisplayValue('Título')).toBeNull();
+});
+~~~
+
+- [ ] **Step 2: Ejecutar rojo.**
+
+~~~bash
+(cd frontend && CI=true npm test -- --watchAll=false --runInBand src/components/__tests__/sharedPermissions.test.tsx)
+~~~
+
+Esperado: 1 suite/8 casos, con controles de imágenes presentes, tarjeta que ignora cambios de flags y salida inexistente. El caso del propietario debe continuar pasando.
+
+- [ ] **Step 3: Implementación mínima.** En `types/index.ts`, sustituir el interfaz `SharedNote` completo por el DTO publicado por B1, sin heredar campos privados de `Note` ni fechas inexistentes en la respuesta:
+
+~~~ts
+export interface SharedNote {
+  id:string;
+  title:string;
+  content:string|null;
+  color:string|null;
+  images:string[];
+  shared_by:string;
+  can_edit:boolean;
+  include_images:boolean;
+  created_at:string;
+}
+~~~
+
+En `NotesContentProps`, sustituir el miembro de exportación por `handleExportSharedNote: (format:string,noteData:string|SharedNote)=>void;` para conservar el contrato real del hook y de la tarjeta.
+
+En `NoteImageProps`, sustituir el miembro `onDelete` por `onDelete?: () => void;`. Sustituir su botón completo por:
+
+~~~tsx
+{onDelete&&<button title="Eliminar imagen" className="delete-image-button" onClick={e=>{e.stopPropagation();onDelete();}}>
+  <i className="fas fa-times"></i>
+</button>}
+~~~
+
+En `NoteActionsMenuProps` y `NoteActionsMenuBaseProps`, cambiar el miembro a `onImageUpload?: () => void;`. Sustituir el `div.menu-item-container` que contiene el botón `Insertar imagen` por:
+
+~~~tsx
+{onImageUpload&&<div className="menu-item-container">
+  <button className="list-button" onClick={onImageUpload} title="Insertar imagen"><i className="fas fa-image"></i></button>
+</div>}
+~~~
+
+En `useSharedNotes.ts`, añadir `useRef` al import de React. Eliminar enteras las funciones `handleDeleteSharedImage` y `handleAddSharedImage` y sus miembros de retorno. Eliminar el estado independiente `hasSharedNotes` y su setter; después de declarar el estado `sharedNotes`, insertar `const hasSharedNotes=sharedNotes.length>0;`. Añadir `const requestVersion=useRef(0);` junto a los estados. Sustituir `loadSharedNotes` y `checkSharedNotes` por:
+
+~~~ts
+const loadSharedNotes=useCallback(async()=>{
+  const version=++requestVersion.current;setIsLoading(true);
+  try {
+    const data=await noteService.getSharedNotes();
+    if(version!==requestVersion.current)return;
+    const rows=data.sharedNotes.map((note:SharedNote)=>({...note,shared_note_id:note.id,id:note.id}));
+    setSharedNotes(rows);
+  } catch {if(version===requestVersion.current)console.error('Error al cargar notas compartidas:');}
+  finally {if(version===requestVersion.current)setIsLoading(false);}
+},[]);
+const checkSharedNotes=loadSharedNotes;
+const handleLeaveSharedNote=async(noteId:string):Promise<boolean>=>{
+  try {
+    await noteService.leaveSharedNote(noteId);
+    ++requestVersion.current;setIsLoading(false);
+    setSharedNotes(rows=>rows.filter(n=>n.id!==noteId));
+    return true;
+  } catch {return false;}
+};
+~~~
+
+Sustituir el efecto final que invoca `checkSharedNotes` por:
+
+~~~ts
+useEffect(()=>{
+  void checkSharedNotes();
+  return ()=>{++requestVersion.current;};
+},[checkSharedNotes]);
+~~~
+
+Añadir `handleLeaveSharedNote` al retorno. Conservar exportación TXT/PDF, pestañas y `handleTabChange`. En `api.ts` eliminar por completo la propiedad `updateSharedNoteImages`; la subida del propietario permanece.
+
+En `SharedNoteCard.tsx` eliminar los dos props de imágenes, su destructuración, las funciones `handleImageUpload` y `handleDeleteImage`, el input `shared-image-input-*` y el prop `onImageUpload` del menú. Añadir al interfaz y destructuración, respectivamente:
+
+~~~ts
+handleLeaveSharedNote?: (noteId:string)=>Promise<boolean>;
+~~~
+
+~~~ts
+handleLeaveSharedNote,
+~~~
+
+Cambiar la condición de la sección de imágenes y su hijo `NoteImage` por estas expresiones, conservando el contenedor existente:
+
+~~~tsx
+{note.include_images===true&&note.images&&note.images.length>0&&(
+  <div className="note-images">{note.images.map((imageUrl:string,index:number)=>(
+    <NoteImage key={index} imageUrl={imageUrl} index={index}/>
+  ))}</div>
+)}
+~~~
+
+Añadir antes del indicador de guardado:
+
+~~~tsx
+{handleLeaveSharedNote&&<button type="button" disabled={isSaving} onClick={async e=>{
+  e.stopPropagation();
+  if(!window.confirm('¿Dejar de recibir esta nota?'))return;
+  setIsSaving(true);
+  try {
+    if(!await handleLeaveSharedNote(note.id))toast.error('No se pudo abandonar la nota.');
+  } catch {toast.error('No se pudo abandonar la nota.');}
+  finally {setIsSaving(false);}
+}}>Dejar de recibir esta nota</button>}
+~~~
+
+Sustituir el `export default memo(...)` completo por `export default memo(SharedNoteCard);`: la comparación anterior omitía los permisos. Conservar las funciones de edición de texto y exportación y sus llamadas a la API.
+
+En `SharedNotesGrid.tsx` y `NotesContent.tsx` eliminar los miembros, destructuración y props JSX `handleDeleteSharedImage` y `handleAddSharedImage`. En ambos interfaces añadir `handleLeaveSharedNote: (noteId:string)=>Promise<boolean>;`, añadirlo a la destructuración e introducir `handleLeaveSharedNote={handleLeaveSharedNote}` en su hijo `SharedNoteCard` o `SharedNotesGrid`, respectivamente. En `Notes.tsx`, sustituir ambos nombres del resultado de `useSharedNotes()` por `handleLeaveSharedNote` y ambos props de `NotesContent` por el mismo prop nuevo. Esas son las únicas apariciones de los callbacks retirados; la búsqueda siguiente lo comprueba. `NotesContext` se ocupa de notas propias, no debe recibir una operación de adjuntos compartidos.
+
+- [ ] **Step 4: Verde, formato y tipos.**
+
+~~~bash
+if rg 'handleDeleteSharedImage|handleAddSharedImage|updateSharedNoteImages|shared-image-input-' frontend/src; then exit 1; fi
+frontend/node_modules/.bin/prettier --write frontend/src/components/Notes/SharedNoteCard.tsx frontend/src/components/Notes/SharedNotesGrid.tsx frontend/src/components/Notes/NotesContent.tsx frontend/src/components/Notes/NoteImage.tsx frontend/src/components/Notes/NoteActionsMenu.tsx frontend/src/components/Notes/NoteActionsMenuBase.tsx frontend/src/hooks/useSharedNotes.ts frontend/src/pages/Notes.tsx frontend/src/types/index.ts frontend/src/services/api.ts frontend/src/components/__tests__/sharedPermissions.test.tsx
+(cd frontend && CI=true npm test -- --watchAll=false --runInBand src/components/__tests__/sharedPermissions.test.tsx)
+(cd backend && npm test -- --runInBand logSinks)
+(cd backend && npm run typecheck)
+(cd frontend
+node -e 'const fs=require("fs"),c=require("./tsconfig.json");c.compilerOptions.moduleResolution="node";delete c.compilerOptions.allowImportingTsExtensions;fs.writeFileSync("tsconfig.interim.json",JSON.stringify(c,null,2))'
+node_modules/.bin/tsc --noEmit --pretty false -p tsconfig.interim.json
+B_TYPES_RC=$?
+rm -f tsconfig.interim.json
+exit "$B_TYPES_RC"
+)
+~~~
+
+Esperado: búsqueda sin coincidencias, formato y pruebas código 0, 8/8 nuevos casos DOM y 2/2 sumideros B2. Tipos backend 0; frontend con el criterio de deuda y sustitución por el typecheck real de A indicado en 6.4. Delta frontend +1/+8, acumulado 29/154. Backend conserva 51/502 y PG 9/125.
+
+- [ ] **Step 5: Commit.**
+
+~~~bash
+git add frontend/src/components/Notes/SharedNoteCard.tsx frontend/src/components/Notes/SharedNotesGrid.tsx frontend/src/components/Notes/NotesContent.tsx frontend/src/components/Notes/NoteImage.tsx frontend/src/components/Notes/NoteActionsMenu.tsx frontend/src/components/Notes/NoteActionsMenuBase.tsx frontend/src/hooks/useSharedNotes.ts frontend/src/pages/Notes.tsx frontend/src/types/index.ts frontend/src/services/api.ts frontend/src/components/__tests__/sharedPermissions.test.tsx
+git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(privacidad): permite salir y retira edición de imágenes compartidas"
+~~~
+
+Esperado: commit de la unidad con resultados registrados.
+
+### Task 6.6: Aviso previo, lote único y restauración privada en la interfaz
+
+**Files:** crear `frontend/src/pages/__tests__/Trash.privacy.test.tsx`; modificar `frontend/src/hooks/useNotes.ts`, `frontend/src/components/Notes/NoteCard.tsx`, `frontend/src/contexts/NotesContext.tsx`, `frontend/src/pages/Trash.tsx`, `frontend/src/services/api.ts` y `frontend/src/services/__tests__/permissionTransport.test.ts`.
+
+**Interfaces:** Consumes: ciclo de vida 6.3 y contrato estable `NotesContext.handleDeleteNote`. Produces: confirmación previa que explica revocación y restauración privada, un solo POST por lote, lista local que cambia solo después del éxito y papelera que recuerda la privacidad al restaurar. `NotesContext` documenta que el callback confirma: las tarjetas no deben confirmar por segunda vez.
+
+- [ ] **Step 1: Rojo.** Crear `Trash.privacy.test.tsx` completo; son pruebas DOM con servicios y agrupaciones doblados, no navegador:
+
+~~~tsx
+import React from 'react';
+import {act,render,screen,fireEvent,cleanup,waitFor} from '@testing-library/react';
+import {beforeEach,afterEach,expect,it,jest} from '@jest/globals';
+import {useNotes} from '../../hooks/useNotes';
+import Trash from '../Trash';
+const note={id:'n',title:'Sintética',content:'Texto',images:[],user_id:'u',is_pinned:false,is_marked:false,color:null,created_at:'2026-12-01',updated_at:'2026-12-01',is_deleted:false,deleted_at:null};
+const mockGet=jest.fn(async()=>({notes:[note]}));
+const mockTrash=jest.fn(async()=>({notes:[{...note,is_deleted:true,deleted_at:'2026-12-01'}]}));
+const mockDelete=jest.fn(async(_id:string)=>{});
+const mockBulk=jest.fn(async(_ids:string[])=>({success:true}));
+const mockRestore=jest.fn(async(_id:string)=>({note}));
+const mockEmpty=jest.fn(async()=>({}));
+const mockGroups=jest.fn(()=>({groups:[],activeGroup:'main',handleGroupSelect:()=>{},handleDeleteGroup:async()=>{}}));
+const mockSort=jest.fn(()=>null);
+const mockNavigate=jest.fn();
+jest.mock('react-router-dom',()=>({useNavigate:()=>mockNavigate}),{virtual:true});
+jest.mock('../../services/api',()=>({noteService:{
+  getNotes:()=>mockGet(),getTrashNotes:()=>mockTrash(),deleteNote:(id:string)=>mockDelete(id),
+  deleteMultipleNotes:(ids:string[])=>mockBulk(ids),restoreNote:(id:string)=>mockRestore(id),emptyTrash:()=>mockEmpty(),
+}}));
+jest.mock('../../hooks/useNoteGroups',()=>({useGroups:()=>mockGroups()}));
+jest.mock('../../components/Notes/NoteSort',()=>({__esModule:true,default:()=>mockSort()}));
+beforeEach(()=>{
+  window.history.replaceState({},'','/notes');
+  mockGet.mockReset().mockResolvedValue({notes:[note]});
+  mockTrash.mockReset().mockResolvedValue({notes:[{...note,is_deleted:true,deleted_at:'2026-12-01'}]});
+  mockDelete.mockReset().mockResolvedValue(undefined);mockBulk.mockReset().mockResolvedValue({success:true});
+  mockRestore.mockReset().mockResolvedValue({note});mockEmpty.mockReset().mockResolvedValue({});
+  mockGroups.mockReset().mockImplementation(()=>({groups:[],activeGroup:'main',handleGroupSelect:()=>{},handleDeleteGroup:async()=>{}}));
+  mockSort.mockReset().mockReturnValue(null);mockNavigate.mockReset().mockImplementation(()=>undefined);
+  jest.spyOn(window,'confirm').mockReturnValue(true);
+});
+afterEach(()=>{cleanup();jest.restoreAllMocks();});
+function Harness(){
+  const n=useNotes();
+  return <><span data-testid="notes">{n.notes.length}</span><span data-testid="marked">{n.markedNotes.length}</span>
+    <button onClick={()=>void n.handleDeleteNote('n')}>Eliminar una</button>
+    <button onClick={()=>n.setMarkedNotes(['n','m'])}>Marcar dos</button>
+    <button onClick={()=>void n.handleDeleteMarkedNotes()}>Eliminar marcadas</button></>;
+}
+async function show(){render(<Harness/>);await waitFor(()=>expect(screen.getByTestId('notes').textContent).toBe('1'));}
+it('avisa antes de papelera y cancelar conserva la nota',async()=>{
+  await show();(window.confirm as jest.Mock).mockReturnValue(false);
+  fireEvent.click(screen.getByText('Eliminar una'));
+  expect(window.confirm).toHaveBeenCalledWith('Enviar a la papelera revoca los permisos. Al restaurar tendrás que compartir de nuevo. ¿Continuar?');
+  expect(mockDelete).not.toHaveBeenCalled();expect(screen.getByTestId('notes').textContent).toBe('1');
+});
+it('aceptar elimina una vez y actualiza la lista después del éxito',async()=>{
+  await show();await act(async()=>{fireEvent.click(screen.getByText('Eliminar una'));});
+  expect(mockDelete).toHaveBeenCalledTimes(1);expect(mockDelete).toHaveBeenCalledWith('n');
+  expect(screen.getByTestId('notes').textContent).toBe('0');
+});
+it('el lote usa una petición con todos los ids y aviso de revocación',async()=>{
+  await show();fireEvent.click(screen.getByText('Marcar dos'));
+  await act(async()=>{fireEvent.click(screen.getByText('Eliminar marcadas'));});
+  expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('revoca los permisos'));
+  expect(mockBulk).toHaveBeenCalledTimes(1);expect(mockBulk).toHaveBeenCalledWith(['n','m']);
+  expect(mockDelete).not.toHaveBeenCalled();expect(screen.getByTestId('marked').textContent).toBe('0');
+});
+it('un fallo del lote conserva notas y marcas para reintentar',async()=>{
+  await show();fireEvent.click(screen.getByText('Marcar dos'));mockBulk.mockRejectedValueOnce(new Error('señuelo privado'));
+  await act(async()=>{fireEvent.click(screen.getByText('Eliminar marcadas'));});
+  expect(screen.getByTestId('notes').textContent).toBe('1');expect(screen.getByTestId('marked').textContent).toBe('2');
+});
+it('la pantalla explica restauración privada y retira la nota restaurada',async()=>{
+  window.history.replaceState({},'','/trash');render(<Trash/>);
+  await screen.findByText('Sintética');
+  expect(screen.getByText('Al restaurar, la nota será privada. Tendrás que compartirla de nuevo.')).toBeTruthy();
+  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Restaurar'}));});
+  expect(mockRestore).toHaveBeenCalledWith('n');expect(screen.queryByText('Sintética')).toBeNull();
+});
+it('vaciar conserva confirmación y limpia la pantalla tras éxito',async()=>{
+  window.history.replaceState({},'','/trash');render(<Trash/>);
+  await screen.findByText('Sintética');
+  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Vaciar papelera'}));});
+  expect(mockEmpty).toHaveBeenCalledTimes(1);expect(screen.queryByText('Sintética')).toBeNull();
+});
+~~~
+
+Añadir a `permissionTransport.test.ts` este caso, conservando los dos de 6.4:
+
+~~~ts
+it('el lote es un único POST y vaciar conserva DELETE trash/empty',async()=>{
+  await noteService.deleteMultipleNotes(['a','b']);await noteService.emptyTrash();
+  expect(sent.map(({method,url,body})=>({method,url,body}))).toEqual([
+    {method:'post',url:'notes/bulk-delete',body:{noteIds:['a','b']}},
+    {method:'delete',url:'notes/trash/empty',body:undefined},
+  ]);
+});
+~~~
+
+- [ ] **Step 2: Ejecutar rojo.**
+
+~~~bash
+(cd frontend && CI=true npm test -- --watchAll=false --runInBand src/pages/__tests__/Trash.privacy.test.tsx src/services/__tests__/permissionTransport.test.ts)
+~~~
+
+Esperado: dos suites con 9 casos; fallan aviso, lote único y texto de restauración. Los casos de salida de datos de 6.4 y vaciado previo siguen verdes.
+
+- [ ] **Step 3: Implementación mínima.** Añadir a `noteService`:
+
+~~~ts
+deleteMultipleNotes:async(noteIds:string[])=>
+  (await api.post('notes/bulk-delete',{noteIds})).data,
+~~~
+
+En `useNotes.ts`, al principio de `handleDeleteNote`, antes de su `try`, insertar:
+
+~~~ts
+const message=window.location.pathname==='/trash'
+  ? '¿Eliminar permanentemente esta nota? Esta acción no se puede deshacer.'
+  : 'Enviar a la papelera revoca los permisos. Al restaurar tendrás que compartir de nuevo. ¿Continuar?';
+if(!window.confirm(message))return;
+~~~
+
+En `NoteCard.tsx`, sustituir el `onClick` del botón `Eliminar` por:
+
+~~~tsx
+onClick={e=>{e.stopPropagation();void handleDeleteNote(note.id);}}
+~~~
+
+En `NotesContextType`, sustituir la declaración de `handleDeleteNote` por la misma firma con su contrato explícito:
+
+~~~ts
+/** Confirma papelera o borrado permanente antes de mutar; la tarjeta no vuelve a confirmar. */
+handleDeleteNote: (id: string) => Promise<void>;
+~~~
+
+Sustituir `handleDeleteMarkedNotes` completo en `useNotes.ts`:
+
+~~~ts
+const handleDeleteMarkedNotes=async()=>{
+  if(!markedNotes.length)return;
+  const ids=[...markedNotes],permanent=window.location.pathname==='/trash';
+  const message=permanent
+    ? '¿Eliminar permanentemente las notas marcadas? Esta acción no se puede deshacer.'
+    : 'Enviar a la papelera revoca los permisos. Al restaurar tendrás que compartir de nuevo. ¿Continuar con las notas marcadas?';
+  if(!window.confirm(message))return;
+  try {
+    await noteService.deleteMultipleNotes(ids);
+    if(permanent)setTrashNotes(rows=>rows.filter(note=>!ids.includes(note.id)));
+    else {
+      setNotes(rows=>rows.filter(note=>!ids.includes(note.id)));
+      setFilteredNotes(rows=>rows.filter(note=>!ids.includes(note.id)));
+    }
+    setMarkedNotes(rows=>rows.filter(id=>!ids.includes(id)));
+    toast.success(permanent?'Notas eliminadas permanentemente':'Notas movidas a la papelera');
+  } catch {
+    clientLogger.error('Error al procesar notas');
+    toast.error('Error al procesar las notas');
+  }
+};
+~~~
+
+En `handleRestoreNote`, sustituir solo el mensaje de éxito por `toast.success('Nota restaurada en privado. Puedes compartirla de nuevo.');`. Conservar `handleEmptyTrash` y el transporte `DELETE /notes/trash/empty`. En `Trash.tsx`, inmediatamente después del párrafo que explica los 30 días, añadir:
+
+~~~tsx
+<p>Al restaurar, la nota será privada. Tendrás que compartirla de nuevo.</p>
+~~~
+
+- [ ] **Step 4: Formato y tipos; reservar el verde al gate de este candidato.**
+
+~~~bash
+frontend/node_modules/.bin/prettier --write frontend/src/hooks/useNotes.ts frontend/src/components/Notes/NoteCard.tsx frontend/src/contexts/NotesContext.tsx frontend/src/pages/Trash.tsx frontend/src/services/api.ts frontend/src/pages/__tests__/Trash.privacy.test.tsx frontend/src/services/__tests__/permissionTransport.test.ts
+(cd backend && npm run typecheck)
+(cd frontend
+node -e 'const fs=require("fs"),c=require("./tsconfig.json");c.compilerOptions.moduleResolution="node";delete c.compilerOptions.allowImportingTsExtensions;fs.writeFileSync("tsconfig.interim.json",JSON.stringify(c,null,2))'
+node_modules/.bin/tsc --noEmit --pretty false -p tsconfig.interim.json
+B_TYPES_RC=$?
+rm -f tsconfig.interim.json
+exit "$B_TYPES_RC"
+)
+~~~
+
+Esperado: formato y tipos backend código 0. No ejecutar aquí otra selección de tests: el verde de esta tarea lo acredita la ejecución completa del paso 5 sobre su commit, incluyendo los 6 casos nuevos DOM, los 3 de transporte, todos los casos históricos de NotesContext y los 2 sumideros B2. Tipos frontend según aceptación común, con cero diagnósticos nuevos o código 0 si A ya corrigió herramientas. Delta de esta tarea: frontend +1 suite/+7 casos, acumulado 30/161. Backend `test:ci` 51/502; PG 9/125. Ningún incremento de backend `test:ci` se oculta en el total PG: los 62 casos nuevos de base real pertenecen exclusivamente a `test:pg`.
+
+- [ ] **Step 5: Commit y aceptación.**
+
+~~~bash
+git add frontend/src/hooks/useNotes.ts frontend/src/components/Notes/NoteCard.tsx frontend/src/contexts/NotesContext.tsx frontend/src/pages/Trash.tsx frontend/src/services/api.ts frontend/src/pages/__tests__/Trash.privacy.test.tsx frontend/src/services/__tests__/permissionTransport.test.ts
+git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(papelera): explica revocación y envía los lotes de forma atómica"
+~~~
+
+Esperado: commit de esta unidad; adjuntar sus resultados en cuanto termine el gate siguiente. Claude ejecuta a continuación la cadena vigente sobre `git archive` de ese candidato, incluyendo estos pasos reales, sin reejecutar aisladamente lo que ya registró para el mismo estado:
+
+~~~bash
+(cd backend && npm run test:ci -- --runInBand)
+(cd backend && npm run test:pg)
+(cd backend && npm run migrate:manifest:check)
+(cd backend && npm run format:check)
+(cd frontend && npm run test:ci -- --runInBand)
+(cd frontend && npm run format:check)
+~~~
+
+Esperado respecto a 38bb016: backend 51 suites/502 casos; PG 9/125; frontend 30/161; manifiesto y formatos código 0. La cadena incluye además sus builds, typechecks y comparación vigentes, sin fijar una imagen Node anterior a A6. Claude debe obtener `VERDICT: acceptable (no new failure)` y comprobar las regresiones de aceptación común, proyección única, B1 a B5 y el login de ambos tokens con jwtid. Los resultados se registran con el candidato. Tras revisión y OK de Nix, integrar en lavado y ejecutar una vez el gate completo sobre el merge final. Si aparece un fallo, corregir, confirmar y probar el nuevo estado; no repetir pruebas de un commit inalterado. Los recorridos de navegador enumerados arriba continúan pendientes de A4 y no se marcan verdes por estas pruebas DOM.
 
 ## Incremento 7. Coordinación de sesión dentro y entre pestañas
 
@@ -5003,4 +6600,4 @@ La aprobación de integración no autoriza push, despliegue, consultas productiv
 
 **Pruebas que lo bloquean:** 26 cuentas tras una IP, diez fallos de login por cuenta y cien por IP/15 min sin contar éxitos; registro 30/h/IP; API 300/min/usuario, medios 120, búsqueda 30, subidas 20/10 min y una decodificación por usuario; techo IP 6000/min. Reset 3/h/cuenta y 100/h/IP, validación y confirmación 30/15 min/IP en cubos separados. 429 con Retry-After, origen exacto y X-Requested-With, forwarded headers falsos y salud fuera del limitador. Cabeceras del documento real, sin scripts inline/eval, sin Google Fonts/cdnjs; impresión funciona con CSP y sandbox, sin solicitudes externas ni acceso al padre por payloads. Escaneo y artefactos sin secretos. Migración vacía/antigua, checksums, relleno interrumpido y restauración real de PostgreSQL y archivos de la misma copia. Ensayo de pausa, drenaje, invalidación de sesiones/resets, verificación sintética autorizada y limpieza completa antes de reabrir. Recuperación en aislamiento, nunca reabrir estáticos públicos ni tokens antiguos; documentar pérdida de cambios posteriores a la copia, retención confirmada e IONOS pendiente.
 
-Los diez apartados anteriores, incrementos 6 a 15, son contratos de espera y aceptación, no órdenes de implementación incompletas. Cada uno tendrá su plan detallado con código, pruebas y comandos sobre las interfaces efectivamente entregadas por A. El incremento 5 ya consume el runner y `testDb` de A2 y usa 004 para B-M1, confirmado por el coordinador; no se asignan aquí números SQL a los incrementos restantes ni archivos o comandos de `e2e/` que todavía no existen.
+Los nueve apartados anteriores, incrementos 7 a 15, son contratos de espera y aceptación, no órdenes de implementación incompletas. Cada uno tendrá su plan detallado con código, pruebas y comandos sobre las interfaces efectivamente entregadas por A. El incremento 5 ya consume el runner y `testDb` de A2 y usa 004 para B-M1, confirmado por el coordinador; el incremento 6 usa para B-M3 el número de migración que confirme el coordinador antes de implementar, propuesto aquí como 005. No se asignan números SQL a los incrementos restantes ni archivos o comandos de `e2e/` que todavía no existen.
