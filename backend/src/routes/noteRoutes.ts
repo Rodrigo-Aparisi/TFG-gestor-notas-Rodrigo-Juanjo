@@ -1,3 +1,4 @@
+import { NoteSharingController } from '../controllers/note/NoteSharingController';
 import * as op from '../validation/schemas/operations.schema';
 import {
   validate as checkBody,
@@ -15,8 +16,39 @@ import { asyncHandler } from '../middleware/errorHandler';
 
 const router = express.Router();
 const noteController = new NoteController();
+const sharing = new NoteSharingController();
 
 router.use(authenticateToken);
+router.get(
+  '/:id/permissions',
+  checkParams(op.idParams),
+  checkQuery(op.emptyBody),
+  asyncHandler(sharing.listPermissions.bind(sharing))
+);
+router.post(
+  '/:id/permissions',
+  checkParams(op.idParams),
+  checkBody(op.permissionGrantBody),
+  asyncHandler(sharing.grantPermission.bind(sharing))
+);
+router.patch(
+  '/:id/permissions/:recipientUserId',
+  checkParams(op.permissionParams),
+  checkBody(op.permissionPatchBody),
+  asyncHandler(sharing.changePermission.bind(sharing))
+);
+router.delete(
+  '/:id/permissions/:recipientUserId',
+  checkParams(op.permissionParams),
+  checkBody(op.emptyBody),
+  asyncHandler(sharing.revokePermission.bind(sharing))
+);
+router.delete(
+  '/shared-notes/:id/permission',
+  checkParams(op.idParams),
+  checkBody(op.emptyBody),
+  asyncHandler(sharing.leavePermission.bind(sharing))
+);
 
 // Rutas de notas
 router.post(

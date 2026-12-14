@@ -58,3 +58,8 @@ it.each(['images', 'user_id', 'is_deleted', 'color'])('rechaza %s antes de SQL',
   expect(next).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
   expect(query).not.toHaveBeenCalled();
 });
+
+jest.mock('../utils/db', () => ({
+  withTransaction: (work: (client: unknown) => unknown) => work(require('../database').pool),
+}));
+jest.mock('../utils/noteLocks', () => ({ lockNote: async () => {} }));

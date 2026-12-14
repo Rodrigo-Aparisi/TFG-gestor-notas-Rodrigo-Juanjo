@@ -402,3 +402,8 @@ describe('NoteSharingController', () => {
     });
   });
 });
+
+jest.mock('../utils/db', () => ({
+  withTransaction: (work: (client: unknown) => unknown) => work(require('../database').pool),
+}));
+jest.mock('../utils/noteLocks', () => ({ lockNote: async () => {} }));

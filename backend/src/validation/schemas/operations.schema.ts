@@ -172,3 +172,13 @@ export const reminderSearchQuery = z
 export type SharedEditInput = z.output<typeof sharedEditBody>;
 export type GroupNoteInput = z.output<typeof groupNoteCreateBody>;
 export type PersonalCreateInput = z.output<typeof personalCreateBody>;
+
+export const permissionParams = z.object({ id: uuid, recipientUserId: uuid }).strict();
+export const permissionGrantBody = shareBody.omit({ noteId: true });
+export const permissionPatchBody = z
+  .object({ canEdit: z.boolean().optional(), includeImages: z.boolean().optional() })
+  .strict()
+  .refine(
+    data => data.canEdit !== undefined || data.includeImages !== undefined,
+    'Faltan permisos'
+  );
