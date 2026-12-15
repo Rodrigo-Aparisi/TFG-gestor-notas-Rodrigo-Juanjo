@@ -20,7 +20,8 @@ origen, con los límites de peticiones configurables. Desde el incremento 9 el g
 comprueban por sha256. Los cuatro fallos que el gate arrastra desde A1 se cierran aquí: `backend: npm run lint` en
 el 7; `frontend: npm run typecheck`, `frontend: npm run build` y el paso `frontend: interim typecheck` (que se
 retira) en el 8. El coordinador adapta su cadena de aceptación dos veces: en el 8, `compare-gate.py` aprende la
-salida de Vitest y el guion del gate pasa a v3 (con línea `rerun`); en el 9, `gate-run.sh` corre el
+salida de Vitest e identifica cada test por suite y nombre, y el guion del gate pasa a v3 (con línea `rerun`,
+validada antes contra la última aceptada); en el 9, `gate-run.sh` corre el
 `scripts/gate.sh` del candidato y la regla pasa a "todo verde".
 
 **Tech Stack:** `node:24` (Node v24.24.0, npm 11.21.3, digest
@@ -109,20 +110,25 @@ salida de Vitest y el guion del gate pasa a v3 (con línea `rerun`); en el 9, `g
     `import.meta.env.PROD`/`DEV`. `.env.docker.example` no cambia.
 11. **Gate v3 en el 8** (coordinador, Anexo D): el frontend recibe también `VITE_API_URL`, se añade
     `frontend: npm run lint` y se quita `frontend: interim typecheck`. Como quita un paso y añade otro que falla en
-    la base, lleva línea `rerun` (la base A4.inc7 corrida con v3). `compare-gate.py` aprende la salida de Vitest
-    (Anexo B).
+    la base, lleva línea `rerun` (la base A4.inc7 corrida con v3, CRA con `--verbose` para que nombre sus tests).
+    `compare-gate.py` aprende la salida de Vitest y la identidad (suite, nombre) en los dos lados; la línea `rerun`
+    se compara con la última aceptada antes de escribirse y solo puede quitar o añadir los pasos que se nombran
+    (Task 8.1, Anexo B).
 12. **`scripts/gate.sh` en el 9** con los mismos pasos y el mismo formato de cabeceras (`##### paso`,
     `##### exit[paso]=rc`) que el gate v3, más `backend: npm run format:check` si pasa en la base (decisión de Nix 6); acepta
     `backend`, `frontend` o nada (los dos). CI lo llama por partes. `gate-run.sh` corre el del candidato si existe
-    (Anexo C). E2E va aparte: `scripts/e2e.sh`, que levanta el perfil `e2e` y corre Playwright en contenedor.
+    (Anexo C). E2E va aparte: `scripts/e2e.sh`, que levanta la pila e2e aislada (override `docker-compose.e2e.yml`,
+    proyecto `olympus-e2e`) y corre Playwright en contenedor.
 13. **E2E**: `e2e/` con su `package.json` y lock (`@playwright/test` 1.66.0), en la imagen
     `mcr.microsoft.com/playwright:v1.66.0-noble`, solo Chromium en el 9 (WebKit y Firefox cuando B los necesite);
     Caddy de prueba `caddy:2.11.9-alpine` con `tls internal` y `ignoreHTTPSErrors: true` en Playwright (solo e2e);
     Mailpit `axllent/mailpit:v1.35.1` (la pila de A2 usa `latest`). Proyecto compose `olympus-e2e`, puertos en
-    127.0.0.1: 18443 (Caddy) y 18026 (Mailpit).
+    127.0.0.1: 18443 (Caddy) y 18026 (Mailpit). Un solo origen en todo el e2e: `https://localhost:18443` para el
+    navegador, `APP_URL`, `ALLOWED_ORIGINS`, `API_URL` y los enlaces del correo; Playwright corre con
+    `--network host` y no usa nombres internos de compose.
 14. **Límites**: un `RATE_LIMIT_<LIMITADOR>_MAX` por limitador (8), validado en `backend/src/config/env.ts` como
     entero positivo opcional, con los máximos de hoy por defecto; las ventanas no cambian (decisión de Nix 7). `.env.ci`
-    los sube. Siguen activos en e2e porque la pila corre con `NODE_ENV=production`.
+    los sube y `docker-compose.yml` los pasa al backend (su `environment` es una lista cerrada). Siguen activos en e2e porque la pila corre con `NODE_ENV=production`.
 15. **Acciones de GitHub**: `actions/checkout@v7`, `actions/setup-node@v7`, `actions/upload-artifact@v7`
     (`registry/actions.txt`: v7.0.1, v7.2.0, v7.0.2); se revisan otra vez al implementar el 9 (spec 3.3).
 16. **Fragmento viejo: aviso, sin recarga automática** (Task 8.7, decisión de Nix 4). Desviación de la spec 6
@@ -208,17 +214,20 @@ ficheros de `backend/src` que tengan errores (M7.2: `curly` en código y tests, 
 
 **Incremento 9.** Crea `scripts/gate.sh`, `scripts/e2e.sh`, `.env.ci`, `e2e/package.json`, `e2e/package-lock.json`,
 `e2e/playwright.config.ts`, `e2e/tsconfig.json`, `e2e/helpers/*.ts`, `e2e/tests/*.spec.ts`, `e2e/Caddyfile`,
-`docker-compose.e2e.yml` (o el perfil `e2e` dentro de `docker-compose.yml`; ver Task 9.4). Cambia
+`docker-compose.e2e.yml` (override; Task 9.3). Cambia
 `.github/workflows/ci.yml` (nuevo), `backend/src/middleware/rateLimiter.ts`, `backend/src/config/env.ts`, sus
-tests, `.prettierignore` (`e2e/test-results`, `e2e/playwright-report`) y `.gitignore`.
+tests, `docker-compose.yml` (solo las 8 variables de límites), `.env.docker.example`, `backend/.env.example`, `.prettierignore` (`e2e/test-results`, `e2e/playwright-report`) y `.gitignore`.
 
-| Commit | sha256 de los cuatro `package*.json` |
+Primeros 8 caracteres del sha256 de `backend/package.json`, `backend/package-lock.json`, `frontend/package.json` y
+`frontend/package-lock.json`, en ese orden:
+
+| Commit | Prefijos |
 |---|---|
-| base (fa43ae9) | `36039e45... 4ff888e9... 280e1905... 607071ec...` |
-| 7.1 | `0917ae81... 1648f73d... 280e1905... 607071ec...` (M7.1, con los scripts `lint` y `lint:fix`) |
-| 7.3 | `a12722f2... 1648f73d... 280e1905... 607071ec...` (`build` con `tsconfig.build.json`; `mediciones/informe-inc7.md`) |
-| 8.1 | se mide en el build (M8.1; el prototipo midió solo el final del 8) |
-| 8.6 (final del 8) | `a12722f2... 1648f73d... ab1ab8e4... caf09ed0...` (M8.1, P8 con 8.3 a 8.7; `mediciones/M8.1.txt`) |
+| base (fa43ae9) | `36039e45 4ff888e9 280e1905 607071ec` |
+| 7.1 | `0917ae81 1648f73d 280e1905 607071ec` (M7.1, con los scripts `lint` y `lint:fix`) |
+| 7.3 | `a12722f2 1648f73d 280e1905 607071ec` (`build` con `tsconfig.build.json`; `mediciones/informe-inc7.md`) |
+| 8.3 | se mide en el build (M8.1; el prototipo midió solo el final del 8) |
+| final del 8 | `a12722f2 1648f73d 9b476d40 caf09ed0` (P8 con 8.3 a 8.7 y `--reporter=verbose` en `test:ci`; `mediciones/M8.1-verbose.txt`; sin él, `ab1ab8e4`, `M8.1.txt`) |
 | 9.x (`e2e/package*.json` aparte) | se mide en el build (M9.1) |
 
 ## Preparación común (implementador, al empezar cada incremento)
@@ -246,15 +255,17 @@ jf() { docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e npm_config_cac
     -e REACT_APP_API_URL=http://localhost:3001/api -e VITE_API_URL=http://localhost:3001/api \
     -v "$PWD":/w -w /w/frontend node:24 "$@"; }
 nuevas() { python3 -I $E/05-impl-a/inc6-plan/herramientas/nuevas.py $E/05-impl-a/tools/compare-gate.py "$BASE" "$1" "$2"; }
-sha() { local got; got=$(sha256sum backend/package.json backend/package-lock.json frontend/package.json \
-    frontend/package-lock.json | cut -c1-64 | paste -sd' ' -)
-  if [ "$got" = "$(grep "^$1	" $SCRATCH/sha.tsv | cut -f2)" ]; then echo "sha $1 ok"; else echo "sha $1 DISTINTO: $got"; return 1; fi; }
+# sha <commit> [4 prefijos de la tabla]: sin prefijos solo imprime los medidos (filas "se mide en el build")
+sha() { local tag=$1; shift; local got; got=$(sha256sum backend/package.json backend/package-lock.json \
+    frontend/package.json frontend/package-lock.json | cut -c1-8 | paste -sd' ' -)
+  if [ $# -eq 0 ]; then echo "sha $tag medido: $got"; elif [ "$got" = "$*" ]; then echo "sha $tag ok"
+  else echo "sha $tag DISTINTO: $got (esperado $*)"; return 1; fi; }
 EOF
 . "$SCRATCH/a4.sh"; echo "$BASE"
 ```
 
-Expected: `git status` vacío; la punta de `lavado` es la última línea de `accepted.tsv`. `sha.tsv` se escribe con
-las filas de la tabla de "Ficheros" (las que dicen "se mide en el build" las añade el implementador). Cada bloque empieza con
+Expected: `git status` vacío; la punta de `lavado` es la última línea de `accepted.tsv`; `sha base <fila>` da `sha base
+ok` con la fila de fa43ae9 en el 7, la de 7.3 en el 8 y la del final del 8 en el 9. Cada bloque empieza con
 `. <SCRATCH>/a4.sh; cd "$WA"`.
 
 ## Incremento 7: ESLint 9 plano en el backend y `tsconfig.build.json` (`lavado-a/07-eslint`)
@@ -268,10 +279,9 @@ las filas de la tabla de "Ficheros" (las que dicen "se mide en el build" las añ
 ```bash
 npm24 backend uninstall @typescript-eslint/eslint-plugin @typescript-eslint/parser
 npm24 backend install --save-dev --save-exact=false eslint@^9.39.5 @eslint/js@^9.39.5 typescript-eslint@^8.75.0 globals@^17.15.0
-sha 7.1
 ```
 
-Expected: `sha 7.1 ok`; `npm24 backend ls typescript-eslint eslint` da 8.75.0 y 9.39.5 (M7.1, `inc7-plan/mediciones/M7.1.txt`). En el lock solo cambian `@eslint/js`, `eslint` y `globals`
+Expected: `npm24 backend ls typescript-eslint eslint` da 8.75.0 y 9.39.5 (M7.1, `inc7-plan/mediciones/M7.1.txt`). En el lock solo cambian `@eslint/js`, `eslint` y `globals`
 (14.0.0 a 17.15.0; 14.0.0 sigue anidado bajo `@eslint/eslintrc`), y entra `typescript-eslint`.
 
 - [ ] **Step 2: `eslint.config.mjs`**
@@ -320,7 +330,8 @@ amplían tipos (`src/middleware/auth.ts:7`, `src/__tests__/setup.ts:78`), no esp
 
 Se usa `defineConfig` de `eslint/config` (lo exporta ESLint 9.39.5) y no `tseslint.config`, que typescript-eslint
 8.75.0 marca `@deprecated` en favor de aquel (`inc7-plan/registry/tarballs-f1.txt`). Scripts: `"lint": "eslint ."`,
-`"lint:fix": "eslint . --fix"`. Se borra `.eslintrc.js`.
+`"lint:fix": "eslint . --fix"`. Se borra `.eslintrc.js`. Con los scripts ya puestos, `sha 7.1 0917ae81 1648f73d
+280e1905 607071ec` da `sha 7.1 ok`.
 
 - [ ] **Step 3: Rojo**
 
@@ -368,7 +379,8 @@ y 130 avisos, `no-non-null-assertion` 77, `no-unused-vars` 28, `no-explicit-any`
 
 `"build": "tsc -p tsconfig.build.json"`; `postbuild` no cambia (copia `src/templates`).
 
-- [ ] **Step 3: Verde**: el mismo `find` da 0; `ls backend/dist/index.js backend/dist/migrate.js
+- [ ] **Step 3: Verde**: `rm -rf backend/dist && jb npm run build && find backend/dist -path '*__tests__*' -name
+  '*.js' | wc -l` da 0 (`tsc` no borra lo que ya hay en `dist/`); `sha 7.3 a12722f2 1648f73d 280e1905 607071ec` ok; `ls backend/dist/index.js backend/dist/migrate.js
   backend/dist/templates/emails/reminder.ejs` existe; total de ficheros en `dist/` antes y después en el informe
   (M7.4). `jb npm run typecheck` sigue en 0 y sigue mirando los tests.
 - [ ] **Step 4: Commit 3**: `build(backend): tsconfig.build.json deja los tests fuera de dist`.
@@ -408,8 +420,9 @@ supported`, consecuencia aceptada de la decisión de Nix 1; se anota al aceptar.
 
 ### Task 8.1: la cadena de aceptación para Vitest (coordinador, antes del implementador)
 
-- [ ] **Step 1**: aplicar el Anexo B a `05-impl-a/tools/compare-gate.py` (hecho en el prototipo:
-  `inc7-plan/herramientas/compare-gate-a4.py`). Medido (M8.8): A3.inc6 contra sí misma da la misma salida que el
+- [ ] **Step 1**: aplicar el Anexo B a `05-impl-a/tools/compare-gate.py` (sobre el que esté en vigor, con la fecha
+  anclada de `inc7-plan/compare-gate-fecha/propuesta-v2.diff` si ya se aplicó; prototipo:
+  `inc7-plan/herramientas/compare-gate-a4-v2.py`, pruebas en `herramientas/pruebas-v2/`). Medido (M8.8): A3.inc6 contra sí misma da la misma salida que el
   original (26 pasos, acceptable); el gate v3 sobre el prototipo del 8 contra A3.inc6 encuentra las 30 rutas de suite
   de CRA en Vitest más `src/lazyPage.test.tsx`, `tests 161 -> 164/164; suites 31`, y sale REJECTED solo por el paso
   `frontend: interim typecheck`, que v3 quita (`mediciones/M8.8-parte2.txt`). Por eso la aceptación del 8 compara
@@ -418,9 +431,20 @@ supported`, consecuencia aceptada de la decisión de Nix 1; se anota al aceptar.
   `--reporter=verbose` (Task 8.3) y el implementador comprueba que `compare-gate-a4.py` los cuenta (se mide en el
   build, M8.8).
 - [ ] **Step 2**: gate v3 (Anexo D) bajo el cerrojo, con párrafo en el README de `lavado-gate`.
-- [ ] **Step 3: `rerun`**: correr v3 sobre `A4.inc7` en una carpeta `05-impl-a/inc8/rerun-<sha12>/gate` y añadir
-  la línea `rerun` según el README. Expected: igual que la aceptación del 7, sin `interim typecheck` y con
-  `frontend: npm run lint` fallando (no hay script: "Missing script", rc 1, `mediciones/M8.9-P7.txt`).
+- [ ] **Step 3: `rerun`**: correr v3 sobre `A4.inc7` en una carpeta `05-impl-a/inc8/rerun-<sha12>/gate` y,
+  antes de escribir la línea, compararla con la aceptada de `A4.inc7`:
+
+```bash
+D=$E/05-impl-a/inc8/rerun-<sha12>/gate
+$E/lavado-gate/gate-compare.sh $D/node24-run.txt $D/compare-rerun.md --dropped "frontend: interim typecheck" \
+  --new-may-fail "frontend: npm run lint" --require-names "frontend: npm run test:ci"
+```
+
+  Expected: `VERDICT: acceptable`, con `interim typecheck` como `dropped`, `frontend: npm run lint` rc 1 ("Missing
+  script", `mediciones/M8.9-P7.txt`) y `frontend: npm run test:ci` con `named tests 161`; el resto, igual que la
+  aceptación del 7. Cualquier otro paso ausente o en rojo la rechaza (prueba T4b: quitar `backend: npm run lint`
+  da `BAD ARGUMENTS`; T5: una pasada de CRA sin nombres da REJECTED). Solo entonces se añade la línea `rerun`
+  según el README.
 
 ### Task 8.2: capturas "antes" (coordinador)
 
@@ -511,8 +535,9 @@ temporizadores falsos si existe el global `jest` (`@testing-library/dom`, `jestF
   `vi.mock` (6 ficheros con `require(`, entre ellos `Header.test.tsx`, `AuthContext.logoutRaces.test.tsx`,
   `Groups.export.test.tsx`, `Groups.recipient.test.tsx` y `ResetPassword.test.tsx`; la lista exacta en
   `mediciones/P8.patch`). Del prototipo (M8.2): `{ virtual: true }` se quita; los mocks `() => () => null` de un
-  módulo con export por defecto pasan a `() => ({ default: () => null })`; `vi.fn<A, B>` pasa a la firma de Vitest
-  `vi.fn<(...args: A) => B>`. Los temporizadores falsos de
+  módulo con export por defecto pasan a `() => ({ default: () => null })`; `jest.fn<R, A>` (Jest: primero el
+  retorno, después los argumentos) pasa a `vi.fn<(...args: A) => R>`. El prototipo lo invirtió en
+  `ResetPassword.test.tsx:8` y de ahí salen 2 de los 24 errores de M8.3 (líneas 79 y 80, TS2558 y TS2345). Los temporizadores falsos de
   Vitest no fingen `queueMicrotask` ni `nextTick` por defecto, igual que los "modern" de Jest 27; si
   `AuthContext.logoutRaces` cambia de resultado, se para y se estudia (M8.2).
 - [ ] **Step 4: Verde**
@@ -524,7 +549,7 @@ jf npx vite build 2>&1 | tee $SCRATCH/build-8.1.txt | tail -n 15; grep -c DEP017
 
 Expected: `Test Files  30 passed (30)` y `Tests  161 passed (161)` (M8.2, con el global `jest`); build con rc 0,
 `dist/index.html`, 0 líneas DEP0176 y 0 avisos con `vite.config.mts` (M8.5: 190 módulos, 355 ms; con `.ts`, 1
-aviso). `sha 8.1 ok`.
+aviso). `sha 8.3` imprime los prefijos para el informe (fila "se mide en el build").
 
 - [ ] **Step 5: Commit 1**: `build(frontend): Vite, Vitest y TypeScript 5 en lugar de CRA`.
 
@@ -545,10 +570,11 @@ ${REACT_APP_API_URL:-http://localhost:3001/api}`. `ci.yml`: los pasos del fronte
 
 ### Task 8.5: errores de tipos (commit 3)
 
-Rojo: `jf npx tsc --noEmit --pretty false | grep -c "error TS"` da 24 (M8.3, tras 8.3 y 8.4). Los 8 de
+Rojo: `jf npx tsc --noEmit --pretty false | grep -c "error TS"` da 22 (M8.3 midió 24 con el `vi.fn` invertido del prototipo; con la conversión de 8.3 sus 2 no salen:
+inferido, se confirma en el build). Los 8 de
 `RefObject` y el de `apiError.ts:28` desaparecen con los tipos 18; salen 2 de `NodeJS` (`BulkActionsMenu.tsx:27`,
-`NoteActionsMenuBase.tsx:59`, porque `types` ya no trae `node`) y 4 en tests (`User` sin `created_at` ni
-`updated_at`, 2; `vi.fn<A, B>`, 2). Se arreglan sin cambiar comportamiento: `images` en `NotesContent.tsx`,
+`NoteActionsMenuBase.tsx:59`, porque `types` ya no trae `node`) y 2 en tests (`User` sin `created_at` ni
+`updated_at`). Se arreglan sin cambiar comportamiento: `images` en `NotesContent.tsx`,
 `Groups.tsx`, `Notes.tsx`, `Trash.tsx`, `GroupOfMembersList.tsx`, parámetros sin tipo, los de `NodeJS` y los de
 tests. La clave duplicada `borderLeft` de `BulkActionsMenu.tsx` tiene el mismo valor en las líneas 159 y 165; se
 borra la de la 165. Verde: 0 errores; `vitest run` igual. Commit:
@@ -590,7 +616,7 @@ Commit: `feat(frontend): aviso ante un fragmento viejo`.
 ### Task 8.8: comprobación final (implementador)
 
 `jf npm ci && jf npm run lint && jf npm run typecheck && jf npm run test:ci && jf npm run build` una vez sobre el
-commit final; tiempos y avisos de `npm ci` en el informe; `npm24 frontend audit --omit=dev`, antes y después: 56 hallazgos (1
+commit final; `sha 8.8 a12722f2 1648f73d 9b476d40 caf09ed0` da `sha 8.8 ok`; tiempos y avisos de `npm ci` en el informe; `npm24 frontend audit --omit=dev`, antes y después: 56 hallazgos (1
 crítico, 9 altos y 46 moderados, todos bajo `react-scripts`) a 0 en el prototipo (M8.10, `mediciones/M8.10-antes.txt`
 y `M8.10-despues.txt`). Confirma también la causa del punto abierto de la Task 8.2 (puntos 2 y 3) y la anota en
 su informe.
@@ -616,10 +642,37 @@ su informe.
 
 ### Task 9.1: `scripts/gate.sh` (commit 1)
 
-Mismos pasos y cabeceras que el gate v3 (Anexo D), en el mismo orden, con `set -u`, sin `set -e`, `rc` por paso y
-`exit` final 1 si algún paso falla. Argumento `backend`, `frontend` o ninguno. Variables: `GATE_PG_HOST` (por
-defecto `localhost`, el servicio de CI). `backend: npm run format:check` entra si pasa en la base del 9 (la punta de `lavado` con A4.inc8, M9.2); si no
-pasa, se anota en el informe y queda fuera (decisión de Nix 6).
+Mismos pasos y cabeceras que el gate v3 (Anexo D), en el mismo orden:
+
+```bash
+#!/usr/bin/env bash
+# Gate de lavado (pasos y cabeceras del gate v3). Uso: scripts/gate.sh [backend|frontend]
+set -u -o pipefail
+case "${1:-}" in ''|backend|frontend) ;; *) echo "uso: $0 [backend|frontend]" >&2; exit 2 ;; esac
+ROOT=${GATE_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}
+OUT=$(mktemp); trap 'rm -f "$OUT"' EXIT; fail=0
+step() { echo "##### $1: $2"; (cd "$ROOT/$1" && bash -c "$3") > "$OUT" 2>&1; local rc=$?; cat "$OUT"
+  echo "##### exit[$1: $2]=$rc"; [ "$rc" -eq 0 ] || fail=1; }
+run() { step "$1" "$2" "$2"; }
+if [ "${1:-}" != frontend ]; then
+  export NODE_ENV=test JWT_SECRET=test-jwt-secret-key-for-ci-pipeline-only-32chars DB_HOST=localhost \
+    DB_USER=test DB_PASSWORD=test DB_NAME=test
+  for s in "npm ci" "npm run test:ci" "npm run lint" "npm run typecheck" "npm run build"; do run backend "$s"; done
+  # "npm run format:check" del backend va aquí solo si pasa en la base del 9 (decisión de Nix 6, M9.2)
+  export DB_HOST=${GATE_PG_HOST:-localhost}
+  for s in "npm run test:pg" "npm run migrate:manifest:check"; do run backend "$s"; done
+  unset NODE_ENV
+fi
+if [ "${1:-}" != backend ]; then
+  export CI=true VITE_API_URL=http://localhost:3001/api
+  for s in "npm ci" "npm run lint" "npm run test:ci" "npm run typecheck" "npm run build" "npm run format:check"; do
+    run frontend "$s"; done
+fi
+exit "$fail"
+```
+
+`GATE_ROOT` lo pone `gate-run.sh` (`/w`, Anexo C); en CI y en local vale la raíz del repositorio. La base del 9 es la
+punta de `lavado` con A4.inc8; si `backend: npm run format:check` no pasa en ella, se anota y queda fuera.
 Prueba: el implementador lo corre una vez en `node:24` sobre su commit con un PostgreSQL propio
 (`a4-gate-pg-<pid>`), y todos los pasos dan 0 (M9.2, con tiempos).
 
@@ -629,13 +682,38 @@ Prueba: el implementador lo corre una vez en `node:24` sobre su commit con un Po
 `..._STRICT_MAX`, `..._CONTACT_MAX`, `..._REGISTER_MAX`, `..._UPLOADS_MAX`: `z.coerce.number().int().positive()`
 opcional, con los máximos de hoy por defecto. `rateLimiter.ts` lee el valor validado. Tests: un valor por defecto
 igual al de hoy en cada limitador; un valor puesto cambia el máximo; un valor `0`, negativo o no numérico hace
-fallar `validateEnv`. Rojo y verde con `jb npx jest src/__tests__/<fichero>`. `.env.docker.example` documenta las
-variables comentadas. Commit: `feat(backend): máximos de los limitadores por variables de entorno`.
+fallar `validateEnv`. Esquema: `optionalText(z.coerce.number().int().positive())` (`env.ts:26` trata `''` como
+ausente). El `environment` del backend en `docker-compose.yml` es una lista cerrada: gana
+`RATE_LIMIT_<X>_MAX: ${RATE_LIMIT_<X>_MAX:-}` por cada una (vacío = máximo de hoy). `.env.docker.example` y
+`backend/.env.example` las listan sin comentar (`RATE_LIMIT_LOGIN_MAX=`): `config.envExamples.test.ts` solo cuenta
+las líneas `^KEY=` y exige que coincidan con `ENV_KEYS` y con los `${VAR` de `docker-compose.yml`. Rojo y verde con
+`jb npx jest src/__tests__/<fichero> src/__tests__/config.envExamples.test.ts`; además,
+`"${DC[@]}" config | grep -c 'RATE_LIMIT_.*_MAX'` (Task 9.5) da 8. Commit: `feat(backend): máximos de los limitadores por variables de entorno`.
 
-### Task 9.3: el perfil `e2e` (commit 3)
+### Task 9.3: la pila e2e aislada (commit 3)
 
-Servicios con `profiles: ["e2e"]`: `mailpit` (`axllent/mailpit:v1.35.1`, `127.0.0.1:18026:8025`) y `caddy-e2e`
-(`caddy:2.11.9-alpine`, `127.0.0.1:18443:443`, `e2e/Caddyfile` de solo lectura):
+`docker-compose.e2e.yml`, override que solo se usa con `-p olympus-e2e` (`docker-compose.yml` no cambia aquí: sus
+`container_name` fijos los quita el override, así que no choca con producción ni con la pila de A2):
+
+```yaml
+services:
+  postgres: { container_name: !reset null }
+  migrate: { container_name: !reset null }
+  backend: { container_name: !reset null, ports: !reset [] }
+  frontend: { container_name: !reset null, ports: !reset [] }
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports: ['127.0.0.1:18026:8025']
+    networks: [app]
+  caddy-e2e:
+    image: caddy:2.11.9-alpine
+    ports: ['127.0.0.1:18443:443']
+    volumes: ['./e2e/Caddyfile:/etc/caddy/Caddyfile:ro']
+    depends_on: [backend, frontend]
+    networks: [app]
+```
+
+`!reset` lo admite Compose 2.24 o posterior (en el anfitrión, 5.8.1). `e2e/Caddyfile`:
 
 ```caddyfile
 {
@@ -650,54 +728,111 @@ https://localhost {
 ```
 
 Las rutas son las que la spec 3.4 atribuye al Caddy de producción, que no está en el repo; el coordinador las
-coteja con él sin tocarlo (M9.3). `.env.ci`: valores de prueba (`JWT_SECRET` de prueba, `SMTP_HOST=mailpit`, `SMTP_PORT=1025`,
-`API_URL=https://localhost:18443/api`, `APP_URL` y `ALLOWED_ORIGINS` con `https://localhost:18443`,
-`REACT_APP_API_URL=/api`, los `RATE_LIMIT_*_MAX` altos; nombres de `.env.docker.example`). El nombre del host que ve el navegador (`localhost:18443` en local y en CI) y las
-cookies `Secure` se prueban en M9.4. Commit: `test(e2e): perfil e2e con Mailpit y Caddy de prueba`.
+coteja con él sin tocarlo (M9.3). `.env.ci`, con los nombres de `.env.docker.example` y solo valores de prueba:
+
+```dotenv
+DB_USER=e2e
+DB_PASSWORD=e2e-solo-pruebas
+DB_NAME=olympus_e2e
+JWT_SECRET=e2e-jwt-secret-solo-pruebas-de-32-caracteres
+API_URL=https://localhost:18443/api
+APP_URL=https://localhost:18443
+ALLOWED_ORIGINS=https://localhost:18443
+SMTP_HOST=mailpit
+SMTP_PORT=1025
+SMTP_SECURE=false
+MAIL_FROM=e2e@localhost
+REACT_APP_API_URL=/api
+TZ=Europe/Madrid
+RATE_LIMIT_LOGIN_MAX=1000
+RATE_LIMIT_PASSWORD_RESET_MAX=1000
+RATE_LIMIT_PASSWORD_RESET_CONFIRM_MAX=1000
+RATE_LIMIT_GENERAL_MAX=10000
+RATE_LIMIT_STRICT_MAX=1000
+RATE_LIMIT_CONTACT_MAX=1000
+RATE_LIMIT_REGISTER_MAX=1000
+RATE_LIMIT_UPLOADS_MAX=1000
+```
+
+Un solo origen, `https://localhost:18443`, en el navegador, los enlaces del correo, CORS y las URL de imágenes. Que
+Caddy acepte `Host: localhost:18443` con la dirección `https://localhost` y que las cookies `Secure` vuelvan se
+prueba en M9.4; si no, la dirección pasa a `https://localhost:18443` con `auto_https disable_redirects`. Commit: `test(e2e): pila e2e aislada con Mailpit y Caddy de prueba`.
 
 ### Task 9.4: `e2e/` y los recorridos (commit 4)
 
 `e2e/package.json` con `@playwright/test` 1.66.0 y `typescript` 5.9.3, lock propio por `npm24 e2e install`.
 `playwright.config.ts`: `baseURL` de `E2E_BASE_URL`, `ignoreHTTPSErrors: true`, un proyecto `chromium`, `retries:
 0`, reporter `list` y `html` (a `e2e/playwright-report`). Ayudas: `helpers/users.ts` (usuario único por test vía la
-API de registro), `helpers/mailpit.ts` (buscar el último correo para una dirección por la API de Mailpit en
-`http://mailpit:8025/api/v1`). Recorridos (spec 3.4), un fichero cada uno: registro; login; nota crear, editar y
+API de registro), `helpers/mailpit.ts` (buscar el último correo para una dirección por la API de Mailpit en `MAILPIT_API`,
+`http://127.0.0.1:18026/api/v1`). Recorridos (spec 3.4), un fichero cada uno: registro; login; nota crear, editar y
 borrar; compartir solo lectura; recordatorio (crear, editar, completar, la hora mostrada es la guardada); imagen de
 nota (subir, ver, sustituir, borrar) y otra vez tras recrear contenedores (proyecto `tras-recrear`, que
-`scripts/e2e.sh` corre después de `docker compose up -d --force-recreate backend frontend`); imagen de perfil e
+`scripts/e2e.sh` corre después de recrear backend y frontend: la imagen subida antes, con su id guardado en
+`e2e/test-results/antes.json`, sigue sirviéndose con 200 y el mismo tamaño); imagen de perfil e
 imagen de nota de grupo con URL bajo `API_URL`; restablecer contraseña con el enlace del correo; Ajustes hace como
 mucho 5 peticiones a `/api/account/settings` en 10 s. Tiempo total y recuento: se mide en el build (M9.5).
 
 ### Task 9.5: `scripts/e2e.sh` y CI nueva (commit 5)
 
-`scripts/e2e.sh`: `docker compose -p olympus-e2e --env-file .env.ci --profile e2e up -d --build --wait`, Playwright
-en `mcr.microsoft.com/playwright:v1.66.0-noble` en la red del proyecto con `E2E_BASE_URL=https://caddy-e2e`
-(si el certificado interno vale para ese nombre o hace falta `localhost` con `extra_hosts` se mide en el build,
-M9.4),
-la fase `tras-recrear`, y `down -v` siempre al salir. `ci.yml` según spec 3.3: disparadores; jobs `backend` (Node
-24, servicio `postgres:16-alpine`, `scripts/gate.sh backend`), `frontend` (`scripts/gate.sh frontend`), `docker`
-(`compose config`, build, `scripts/e2e.sh`, informe de Playwright como artefacto), `audit` (`npm audit --omit=dev
---audit-level=high` en los dos, con `continue-on-error: true` y un comentario que cita el item del pin de `zod`
-mientras falle en la base por él; resultado en la base del 9: backend rc 1 solo por `zod` 4.1.13 (GHSA-mrhx-c7xc-m3w5, 1 alto; el lock del backend
-no cambia en el 8, `mediciones/M9.7-backend.txt`), frontend rc 0 (0 hallazgos sin `react-scripts`,
-`mediciones/M8.10-despues.txt`), M9.7; decisión de Nix 9; si falla por otra
-causa, el coordinador lo lleva a Nix antes del build del 9). El coordinador abre
-ese item al aceptar el 9; cuando se cierre, el job pasa a bloquear. Cobertura como artefacto.
+`scripts/e2e.sh` (siempre con proyecto y `--env-file` explícitos; sin `container_name` fijos, Task 9.3):
+
+```bash
+#!/usr/bin/env bash
+# E2E sobre la pila aislada olympus-e2e. Borra sus contenedores y volúmenes al salir, pase lo que pase.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+DC=(docker compose -p olympus-e2e --env-file .env.ci -f docker-compose.yml -f docker-compose.e2e.yml)
+trap '"${DC[@]}" down -v --remove-orphans' EXIT
+"${DC[@]}" up -d --build --wait
+pw() { docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/tmp \
+  -e npm_config_cache=/tmp/npm-cache -e npm_config_update_notifier=false \
+  -e E2E_BASE_URL=https://localhost:18443 -e MAILPIT_API=http://127.0.0.1:18026/api/v1 \
+  -v "$PWD/e2e":/e2e -w /e2e mcr.microsoft.com/playwright:v1.66.0-noble "$@"; }
+pw npm ci
+pw npx playwright test --project=chromium
+"${DC[@]}" up -d --force-recreate --wait backend frontend
+pw npx playwright test --project=tras-recrear
+```
+
+`ci.yml` según spec 3.3, solo los pasos clave (el YAML completo lo escribe el implementador):
+
+- `permissions: contents: read` arriba; disparadores `push` y `pull_request`.
+- `backend`: Node 24, servicio `postgres:16-alpine` (usuario, clave y base `test`, puerto 5432),
+  `actions/checkout@v7`, `actions/setup-node@v7`, y `GATE_PG_HOST=localhost scripts/gate.sh backend`.
+- `frontend`: los mismos `checkout` y `setup-node`, y `scripts/gate.sh frontend`.
+- `docker`: `docker compose -p olympus-e2e --env-file .env.ci -f docker-compose.yml -f docker-compose.e2e.yml config -q`,
+  `scripts/e2e.sh`, y `actions/upload-artifact@v7` de `e2e/playwright-report` con `if: always()`.
+- `audit`: `npm audit --omit=dev --audit-level=high` en `backend` y `frontend`, con `continue-on-error: true` y un
+  comentario que cita el item del pin de `zod` mientras falle en la base por él. Resultado en la base del 9: backend rc
+  1 solo por `zod` 4.1.13 (GHSA-mrhx-c7xc-m3w5, 1 alto; el lock del backend no cambia en el 8,
+  `mediciones/M9.7-backend.txt`), frontend rc 0 (0 hallazgos sin `react-scripts`, `mediciones/M8.10-despues.txt`),
+  M9.7; decisión de Nix 9; si falla por otra causa, el coordinador lo lleva a Nix antes del build del 9. El
+  coordinador abre ese item al aceptar el 9; cuando se cierre, el job pasa a bloquear. Puede esperar (se decide al
+  construir el 9): estrechar la exención al aviso de `zod`, comparando los ids de `npm audit --json` con
+  GHSA-mrhx-c7xc-m3w5 en vez de un `continue-on-error` general, para que otro aviso alto sí falle.
+- Cobertura como artefacto.
+
 Comprobación local de sintaxis: `docker run --rm rhysd/actionlint:1.7.12` (existe; mismo digest que `latest`,
-`sha256:b1934ee5...`, creada el 2026-03-30, `mediciones/M9.6-imagen.txt`); su resultado sobre `ci.yml` se mide en el
+`sha256:b1934ee5`, creada el 2026-03-30, `mediciones/M9.6-imagen.txt`); su resultado sobre `ci.yml` se mide en el
 build (M9.6).
 
 ### Task 9.6: aceptación (coordinador)
 
 - [ ] **Step 1**: Anexo C en `gate-run.sh` (usa `scripts/gate.sh` del candidato si existe) y README: "desde
   A4.inc9 el gate es el del candidato y la aceptación exige todo verde".
-- [ ] **Step 2: `rerun`**: el `scripts/gate.sh` del candidato sobre `A4.inc8` (copiado dentro del árbol extraído)
-  y línea `rerun`; Expected: todo 0 salvo los pasos nuevos que no existan en la base.
+- [ ] **Step 2: `rerun`**: el `scripts/gate.sh` del candidato sobre `A4.inc8`
+  (`GATE_SCRIPT=<árbol del candidato>/scripts/gate.sh`, Anexo C). Antes de escribir la línea `rerun`, se compara con
+  la última línea aceptada (`A4.inc8`): `$E/lavado-gate/gate-compare.sh $D/node24-run.txt $D/compare-rerun.md`, más
+  `--new-may-fail "backend: npm run format:check"` solo si ese paso entró (decisión de Nix 6) y falla en la base.
+  Expected: `acceptable`; cualquier otro paso que falle, o un test perdido, rechaza.
 - [ ] **Step 3: Gate del candidato**, comparación, y además `grep -c '^##### exit\[.*\]=[1-9]'` da 0.
 - [ ] **Step 4**: `scripts/e2e.sh` sobre un `git archive`: todos los recorridos pasan (M9.5); pila de A2
   `STACK OK`.
 - [ ] **Step 5**: revisión de Codex del 9, con sus hallazgos cerrados.
-- [ ] **Step 6: Push** (coordinador, no el implementador; decisión de Nix 5): `git -C "$WA" push -u origin
+- [ ] **Step 6: Push** (coordinador, no el implementador; decisión de Nix 5). Antes, la pregunta 12 de Nix:
+  `gh api repos/{owner}/{repo} --jq .security_and_analysis` muestra `secret_scanning` y
+  `secret_scanning_push_protection` en `enabled`; si no, no hay push hasta que Nix decida. Después,
+  `git -C "$WA" push -u origin
   lavado-a/09-gate-e2e` y esperar la CI del commit. Expected: jobs `backend`, `frontend` y `docker` en verde;
   `audit` puede fallar solo por el pin de `zod` (decisión de Nix 9).
 - [ ] **Step 7**: OK de Nix con el enlace de la CI; merge y línea `A4.inc9`.
@@ -731,7 +866,9 @@ e2e ya en verde.
   `print()` (1746) es un proyecto nuevo de Playwright que añade B.
 - Lo que B espera de A4 (6519 a 6599): e2e con varias pestañas (Playwright lo da), Caddy HTTPS, límites
   configurables y Mailpit, en el 9; `security-headers.conf` y nginx, en el 10, no aquí.
-- `.env.ci` y el perfil `e2e` son de A; B añade variables con su propio prefijo.
+- Un solo origen en todo el e2e, también en B7: las pestañas y los tests de sesión y cookies de B usan
+  `https://localhost:18443` (decisión 13); B no añade otro origen ni otra entrada a `ALLOWED_ORIGINS`.
+- `.env.ci` y la pila e2e (`docker-compose.e2e.yml`) son de A; B añade variables con su propio prefijo.
 
 ## Decisiones de Nix (2026-12-15)
 
@@ -759,59 +896,76 @@ aplican.
 11. **`jsx-a11y`** (2026-12-15, `a4_jsx_a11y_2026_12_15`): las 7 reglas que dan los 79 errores se dejan en `off` en A
     y su arreglo pasa a C. El 8 sigue sin cambios de comportamiento.
 
+**Pregunta para Nix (12, abierta)**: la spec 3.3 pide secret scanning y push protection en GitHub. Es un ajuste del
+repositorio, no una herramienta nueva: ¿los activa Nix (o da permiso al coordinador para hacerlo) antes del push de
+Task 9.6? Sin respuesta, el Step 6 de la 9.6 espera.
+
 ## Anexo A: evidencia de este plan
 
 `05-impl-a/inc7-plan/`: `planner-brief.md`, `registry/npm-view.txt` (la consulta sin filtrar por fecha, que mostró
 el problema), `registry/npm-view-fecha.txt`, `registry/npm-extra.txt`, `registry/images.txt`,
 `registry/actions.txt`, `registry/tarballs-f1.txt`, `mediciones-pendientes.md`. Herramientas en `inc7-plan/herramientas/`
-(`view2.sh`, `resolve.js`, `extra.sh`, `compare-gate-a4.py`, `capturas.mjs`); mediciones en `inc7-plan/mediciones/`.
+(`view2.sh`, `resolve.js`, `extra.sh`, `compare-gate-a4.py`, `capturas.mjs`, y desde la revisión de Codex
+`compare-gate-a4-v2.py`, `compare-gate-a4-v2.diff` y `pruebas-v2/` con `resultado.txt`); mediciones en
+`inc7-plan/mediciones/` (entre ellas `M8.1-verbose.txt` y `gate-script-v3-a4.sh`); la fecha anclada del comparador en
+`inc7-plan/compare-gate-fecha/` (`compare-gate.py.propuesto.v2`, `propuesta-v2.diff`, `prueba-v2.py`,
+`prueba-v2-resultado.txt`).
 
-## Anexo B: `compare-gate.py` con Vitest (probado en M8.8)
+## Anexo B: `compare-gate.py` con Vitest e identidad por suite
+
+El cambio entero es `inc7-plan/herramientas/compare-gate-a4-v2.diff` (contra `05-impl-a/tools/compare-gate.py`);
+el fichero resultante, `compare-gate-a4-v2.py`. Reglas:
+
+- Lee el resumen de Jest y el de Vitest (`Tests  N passed (N)`); la línea por fichero de Vitest (`✓ src/a.test.tsx
+  (3 tests) 12ms`) es la suite y no cuenta como test con nombre.
+- Un test es el par (suite, nombre) en los dos lados: la suite es la ruta del fichero (la misma en CRA y Vitest, las
+  30 coinciden, M8.8). Un test que cambia de suite cuenta como perdido.
+- `--require-names "<paso>"`: el paso debe dar tantos tests con nombre como pasan en su resumen; si no, rechaza.
+- `--dropped "<paso>"`: el paso puede faltar en el candidato; `--new-may-fail "<paso>"`: un paso que no existe en
+  la base puede fallar. Un nombre que no está en el lado que toca da `BAD ARGUMENTS` (rc 2).
+
+Pruebas (`pruebas-v2/resultado.txt`, rc 0): T1 A3 contra sí mismo acepta; T2 M8.8 contra A3 rechaza solo por el
+typecheck interino; T3a Vitest verbose acepta; T3b perder 3 y ganar 3 con el mismo total rechaza; T3c sin nombres
+rechaza; T3d un test que cambia de suite rechaza (la v1 lo aceptaba); T4a el `rerun` correcto acepta; T4b un `rerun`
+sin el lint del backend, validado contra la última línea aceptada, da `BAD ARGUMENTS`; T4c la cadena de Codex (164 a
+161 aceptado, lint quitado y aceptado tras el nuevo `rerun`) la acepta la v1 si el `rerun` no se valida, y T4d muestra
+que validarlo contra la línea aceptada la corta; T5 A3 con `--require-names "frontend: npm run test:ci"` rechaza
+("named tests 0 < passed 161"), por eso el gate v3 corre CRA con `--verbose`.
+
+## Anexo C: `gate-run.sh` con el gate del candidato
+
+Contra `05-impl-a/a2/gate-run.sh` (líneas 33 y 40 de hoy):
 
 ```diff
--CHECK = re.compile(r"^\s*[✓✔√]\s+(.*?)(\s+\(\d+(\.\d+)?\s*m?s\))?\s*$")
--SUITE = re.compile(r"^(PASS|FAIL)\s+(\S+)")
-+CHECK = re.compile(r"^\s*[✓✔√]\s+(.*?)(\s+\(?\d+(\.\d+)?\s*m?s\)?)?\s*$")
-+SUITE = re.compile(r"^(PASS|FAIL)\s+(\S+)")
-+# Vitest: " ✓ src/a.test.tsx (3 tests) 12ms" o " ❯ src/a.test.tsx (3 tests | 1 failed) 12ms"
-+VSUITE = re.compile(r"^\s*([✓❯×])\s+(\S+\.(?:test|spec)\.[cm]?[jt]sx?)\s+\(\d+ tests?")
-@@ def jest_counts(lines):
-     for line in lines:
-         m = re.match(r"^Tests:\s+(.*)$", line)
-         if m:
-             ...
-+        m = re.match(r"^\s*Tests\s{2,}(.*?)\s+\((\d+)\)\s*$", line)
-+        if m:
-+            parts = dict((k, int(v)) for v, k in re.findall(r"(\d+) (passed|failed|skipped|todo)", m.group(1)))
-+            return parts.get("passed", 0), parts.get("failed", 0), int(m.group(2))
-     return None
-@@ def test_identity(lines):
--    suites = Counter(m.group(2) for m in (SUITE.match(l) for l in lines) if m)
--    tests = Counter(m.group(1).strip() for m in (CHECK.match(l) for l in lines) if m)
-+    suites = Counter(m.group(2) for m in (SUITE.match(l) or VSUITE.match(l) for l in lines) if m)
-+    tests = Counter(m.group(1).strip() for m in (CHECK.match(l) for l in lines if not VSUITE.match(l)) if m)
+-cp "${GATE_SCRIPT:-$E/lavado-gate/gate-script.sh}" "$OUT/gate-script.sh"
++if [ -n "${GATE_SCRIPT:-}" ]; then S=$GATE_SCRIPT
++elif [ -f "$W/scripts/gate.sh" ]; then S=$W/scripts/gate.sh
++else S=$E/lavado-gate/gate-script.sh; fi
++cp "$S" "$OUT/gate-script.sh"
 @@
--            return False, "no Jest summary in candidate", review
-+            return False, "no test summary (Jest or Vitest) in candidate", review
+-docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp --network "$NET" -e GATE_PG_HOST="$PG" -v "$W":/w \
++docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp --network "$NET" -e GATE_PG_HOST="$PG" -e GATE_ROOT=/w -v "$W":/w \
+   -v "$OUT/gate-script.sh":/s.sh:ro "$IMG" bash /s.sh > "$OUT/$RUN" 2>&1 || rc=$?
 ```
 
-Con esto, la clave de suite de Vitest es la ruta (`src/App.test.tsx`), la misma que imprime CRA (las 30 coinciden, M8.8), y la línea por fichero de Vitest no cuenta como test con
-nombre.
+`GATE_ROOT=/w` hace falta porque el guion corre como `/s.sh`, fuera del árbol; los guiones v1 a v3 lo ignoran.
+`GATE_SCRIPT` permite la línea `rerun` (el guion del candidato sobre la base, Task 9.6). Se aplica en Task 9.6 Step 1;
+si `gate-run.sh` cambió para entonces, el coordinador rehace el diff sobre el vigente con las mismas dos piezas.
 
-## Anexo C: `gate-run.sh` con el gate del candidato (borrador)
+## Anexo D: gate v3
 
-```diff
--docker run ... -v "$SCRIPT":/s.sh:ro "$IMG" bash /s.sh
-+if [ -z "${GATE_SCRIPT:-}" ] && [ -f "$W/scripts/gate.sh" ]; then SCRIPT=$W/scripts/gate.sh; fi
-+cp "$SCRIPT" "$OUT/gate-script.sh"
-+docker run ... -v "$SCRIPT":/s.sh:ro "$IMG" bash /s.sh
+Es `inc7-plan/mediciones/gate-script-v3-a4.sh` (sobre `lavado-gate/gate-script.sh`: el frontend exporta también
+`VITE_API_URL=http://localhost:3001/api`, se quita `frontend: interim typecheck` y se añade `frontend: npm run lint`
+entre `npm ci` y `test:ci`), con el bucle del frontend partido para que CRA imprima los nombres (T5 del Anexo B):
+
+```bash
+for s in "npm ci" "npm run lint"; do run frontend "$s"; done
+step frontend "npm run test:ci" 'if grep -q "\"react-scripts\"" package.json; then npm run test:ci -- --verbose; else npm run test:ci; fi'
+run frontend "npm run typecheck"
+for s in "npm run build" "npm run format:check"; do run frontend "$s"; done
 ```
 
-`GATE_SCRIPT` permite la línea `rerun` (el guion del candidato sobre la base). Las líneas exactas se escriben contra
-el `gate-run.sh` vigente al implementar.
-
-## Anexo D: gate v3 (borrador)
-
-Sobre `lavado-gate/gate-script.sh`: el bloque del frontend exporta también `VITE_API_URL=http://localhost:3001/api`;
-se quita el paso `frontend: interim typecheck`; se añade `frontend: npm run lint` entre `npm ci` y `test:ci`. El
-resto igual. Se guarda como `lavado-gate/gate-script-v3.sh` y el README dice desde qué línea rige.
+`step` es la del propio guion v3 (la misma forma que en `scripts/gate.sh`): cabecera con el nombre del paso y orden
+distinta. Con Vite el
+`--verbose` sobra porque `test:ci` ya usa el reporter `verbose` (M8.1-verbose). Se guarda como
+`lavado-gate/gate-script-v3.sh` y el README dice desde qué línea rige.
