@@ -27,7 +27,9 @@ export async function buildBaselineManifest(
     try {
       await client.query(files[0].sql);
       const after000 = await readManifest(client);
-      for (const f of files.slice(1)) await client.query(f.sql);
+      for (const f of files.slice(1)) {
+        await client.query(f.sql);
+      }
       const afterAll = await readManifest(client);
       const differences = diffManifests(after000, afterAll);
       if (differences.length > 0) {

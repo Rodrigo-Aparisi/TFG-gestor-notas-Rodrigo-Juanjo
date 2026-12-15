@@ -24,15 +24,23 @@ export async function openSharingFixture(): Promise<SharingFixture> {
       close: async () => {
         await appPool!.end();
         await db.drop();
-        if (previous === undefined) delete process.env.DB_NAME;
-        else process.env.DB_NAME = previous;
+        if (previous === undefined) {
+          delete process.env.DB_NAME;
+        } else {
+          process.env.DB_NAME = previous;
+        }
       },
     };
   } catch (e) {
-    if (appPool) await appPool.end();
+    if (appPool) {
+      await appPool.end();
+    }
     await db.drop();
-    if (previous === undefined) delete process.env.DB_NAME;
-    else process.env.DB_NAME = previous;
+    if (previous === undefined) {
+      delete process.env.DB_NAME;
+    } else {
+      process.env.DB_NAME = previous;
+    }
     throw e;
   }
 }
@@ -64,11 +72,12 @@ export async function seedSharing(f: SharingFixture) {
       [ids.Owner]
     )
   ).rows[0].id as string;
-  for (const name of ['Reader', 'Editor', 'Revoked'])
+  for (const name of ['Reader', 'Editor', 'Revoked']) {
     await f.db.pool.query(
       'INSERT INTO shared_notes(note_id,owner_id,shared_with_id,can_edit,include_images) VALUES($1,$2,$3,$4,false)',
       [note, ids.Owner, ids[name], name === 'Editor']
     );
+  }
   await f.db.pool.query('DELETE FROM shared_notes WHERE note_id=$1 AND shared_with_id=$2', [
     note,
     ids.Revoked,

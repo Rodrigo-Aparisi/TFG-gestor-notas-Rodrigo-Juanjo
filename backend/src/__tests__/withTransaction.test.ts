@@ -46,7 +46,9 @@ describe('withTransaction', () => {
 
   it('libera el cliente incluso si la query falla', async () => {
     mockClient.query.mockImplementation((sql: string) => {
-      if (sql === 'BOOM') return Promise.reject(new Error('query fail'));
+      if (sql === 'BOOM') {
+        return Promise.reject(new Error('query fail'));
+      }
       return Promise.resolve({ rows: [] });
     });
 

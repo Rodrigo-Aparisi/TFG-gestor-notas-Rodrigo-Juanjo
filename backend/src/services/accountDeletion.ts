@@ -18,7 +18,9 @@ export async function deleteAccountSafely(
       'SELECT password, profile_image FROM users WHERE id = $1 FOR UPDATE',
       [userId]
     );
-    if (!result.rows.length) throw new NotFoundError('Usuario no encontrado');
+    if (!result.rows.length) {
+      throw new NotFoundError('Usuario no encontrado');
+    }
     if (!(await bcrypt.compare(password, result.rows[0].password))) {
       throw new UnauthorizedError('Contraseña incorrecta');
     }

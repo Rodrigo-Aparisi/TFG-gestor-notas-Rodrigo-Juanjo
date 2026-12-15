@@ -33,8 +33,11 @@ beforeAll(async () => {
 afterAll(async () => {
   await appPool.end();
   for (const [key, value] of Object.entries(saved)) {
-    if (value === undefined) delete process.env[key];
-    else process.env[key] = value;
+    if (value === undefined) {
+      delete process.env[key];
+    } else {
+      process.env[key] = value;
+    }
   }
   fs.rmSync(uploads, { recursive: true, force: true });
   await db.drop();

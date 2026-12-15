@@ -187,7 +187,9 @@ for (const [source, table, column] of [
   );
   metricSql[source + '_referencias_vacias'] =
     'SELECT count(*)::text AS n FROM ' + table + ', unnest(' + array + ") r WHERE btrim(r)=''";
-  for (const category of referenceCategories) metricSql[source + '_' + category] = '';
+  for (const category of referenceCategories) {
+    metricSql[source + '_' + category] = '';
+  }
 }
 export const deferredMetrics = [
   'local_presentes',
@@ -250,8 +252,9 @@ export function classifyReference(
   value: string,
   origins: string[]
 ): (typeof referenceCategories)[number] {
-  if (/[\\\\%\s]/.test(value) || value.includes('..') || value.startsWith('//'))
+  if (/[\\\\%\s]/.test(value) || value.includes('..') || value.startsWith('//')) {
     return 'path_inseguro';
+  }
   let url: URL;
   const relative = value.startsWith('/');
   try {
@@ -259,14 +262,21 @@ export function classifyReference(
   } catch {
     return 'formato_no_reconocido';
   }
-  if (!['http:', 'https:'].includes(url.protocol)) return 'esquema_no_http';
-  if (url.username || url.password || url.search || url.hash) return 'path_inseguro';
-  if (!relative && !origins.includes(url.origin)) return 'absoluta_no_admitida';
+  if (!['http:', 'https:'].includes(url.protocol)) {
+    return 'esquema_no_http';
+  }
+  if (url.username || url.password || url.search || url.hash) {
+    return 'path_inseguro';
+  }
+  if (!relative && !origins.includes(url.origin)) {
+    return 'absoluta_no_admitida';
+  }
   if (
     !/^\/(?:note-images|uploads\/(?:note-images|group-note-images|profile-images))\/[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(
       url.pathname
     )
-  )
+  ) {
     return 'formato_no_reconocido';
+  }
   return relative ? 'relativa_admitida' : 'absoluta_admitida';
 }

@@ -80,8 +80,12 @@ export function createApp(): express.Express {
         callback: (err: Error | null, allow?: boolean) => void
       ) => {
         // Allow requests without Origin header (mobile apps, curl, server-to-server)
-        if (!origin) return callback(null, true);
-        if (allowedOrigins.includes(origin)) return callback(null, true);
+        if (!origin) {
+          return callback(null, true);
+        }
+        if (allowedOrigins.includes(origin)) {
+          return callback(null, true);
+        }
         logger.warn('[CORS] Request rejected from unlisted origin');
         callback(new Error(`CORS: Origin "${origin}" not in allowed list`));
       },

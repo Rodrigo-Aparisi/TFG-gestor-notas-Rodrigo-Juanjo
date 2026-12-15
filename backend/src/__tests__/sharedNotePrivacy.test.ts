@@ -60,6 +60,7 @@ it.each(['images', 'user_id', 'is_deleted', 'color'])('rechaza %s antes de SQL',
 });
 
 jest.mock('../utils/db', () => ({
-  withTransaction: (work: (client: unknown) => unknown) => work(require('../database').pool),
+  withTransaction: (work: (client: unknown) => unknown) =>
+    work(jest.requireMock('../database').pool),
 }));
 jest.mock('../utils/noteLocks', () => ({ lockNote: async () => {} }));

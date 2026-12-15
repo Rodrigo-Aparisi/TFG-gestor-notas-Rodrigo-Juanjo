@@ -146,7 +146,9 @@ describe('waitForDatabase', () => {
       'La base de datos no responde tras 3 intentos: timeout'
     );
     expect(pool.clients).toHaveLength(3);
-    for (const client of pool.clients) expect(client.release).toHaveBeenCalledWith(true);
+    for (const client of pool.clients) {
+      expect(client.release).toHaveBeenCalledWith(true);
+    }
   });
 
   it('only exposes the authentication category to callbacks and the final error', async () => {

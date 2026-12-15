@@ -2,7 +2,7 @@
 describe('logger redactSensitive format', () => {
   it('redacts password fields in log metadata', () => {
     jest.resetModules();
-    const { logger } = require('../config/logger');
+    const { logger } = jest.requireActual('../config/logger');
 
     const spy = jest.spyOn(logger.transports[0], 'write').mockImplementation(() => true);
 
@@ -19,7 +19,7 @@ describe('logger redactSensitive format', () => {
 
   it('does not redact non-sensitive fields', () => {
     jest.resetModules();
-    const { logger } = require('../config/logger');
+    const { logger } = jest.requireActual('../config/logger');
 
     const spy = jest.spyOn(logger.transports[0], 'write').mockImplementation(() => true);
 
@@ -35,7 +35,7 @@ describe('logger redactSensitive format', () => {
 
   it('redacts token fields (case-insensitive)', () => {
     jest.resetModules();
-    const { logger } = require('../config/logger');
+    const { logger } = jest.requireActual('../config/logger');
 
     const spy = jest.spyOn(logger.transports[0], 'write').mockImplementation(() => true);
 
@@ -51,7 +51,7 @@ describe('logger redactSensitive format', () => {
 
   it('redacts sensitive fields in nested objects', () => {
     jest.resetModules();
-    const { logger } = require('../config/logger');
+    const { logger } = jest.requireActual('../config/logger');
 
     const spy = jest.spyOn(logger.transports[0], 'write').mockImplementation(() => true);
 
@@ -66,7 +66,7 @@ describe('logger redactSensitive format', () => {
   });
   it('conserva categoría, evento e id operativo en el helper de autenticación', () => {
     jest.resetModules();
-    const { logger, log } = require('../config/logger');
+    const { logger, log } = jest.requireActual('../config/logger');
     const spy = jest.spyOn(logger, 'info').mockImplementation(() => logger);
     try {
       log.auth('Login exitoso', 'usuario-id');

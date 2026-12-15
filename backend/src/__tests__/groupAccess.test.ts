@@ -48,14 +48,18 @@ beforeEach(() => {
   parser.mockClear();
   (deleteImage as jest.Mock).mockClear();
   query.mockReset().mockImplementation(async (sql: string) => {
-    if (sql.includes('JOIN group_members'))
+    if (sql.includes('JOIN group_members')) {
       return { rows: member ? [note] : [], rowCount: member ? 1 : 0 };
-    if (sql.includes('FROM group_members'))
+    }
+    if (sql.includes('FROM group_members')) {
       return {
         rows: member ? [{ role: 'member', is_member: true }] : [],
         rowCount: member ? 1 : 0,
       };
-    if (sql.includes('SELECT username')) return { rows: [{ username: 'Autor' }] };
+    }
+    if (sql.includes('SELECT username')) {
+      return { rows: [{ username: 'Autor' }] };
+    }
     return { rows: [note], rowCount: 1 };
   });
 });

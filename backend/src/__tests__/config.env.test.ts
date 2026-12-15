@@ -14,7 +14,9 @@ describe('validateEnv', () => {
   afterEach(() => {
     // Restore by mutation instead of reference replacement
     Object.keys(process.env).forEach(key => {
-      if (!(key in original)) delete process.env[key];
+      if (!(key in original)) {
+        delete process.env[key];
+      }
     });
     Object.assign(process.env, original);
   });
@@ -26,7 +28,7 @@ describe('validateEnv', () => {
     process.env.DB_PASSWORD = 'p';
     process.env.DB_NAME = 'db';
 
-    const { validateEnv } = require('../config/env');
+    const { validateEnv } = jest.requireActual('../config/env');
     expect(() => validateEnv()).toThrow('JWT_SECRET');
   });
 
@@ -37,7 +39,7 @@ describe('validateEnv', () => {
     process.env.DB_PASSWORD = 'p';
     process.env.DB_NAME = 'db';
 
-    const { validateEnv } = require('../config/env');
+    const { validateEnv } = jest.requireActual('../config/env');
     expect(() => validateEnv()).toThrow('32');
   });
 
@@ -50,7 +52,7 @@ describe('validateEnv', () => {
     process.env.DB_PORT = '5432';
     process.env.NODE_ENV = 'test';
 
-    const { validateEnv } = require('../config/env');
+    const { validateEnv } = jest.requireActual('../config/env');
     const result = validateEnv();
 
     expect(result.JWT_SECRET).toHaveLength(32);
@@ -66,7 +68,7 @@ describe('validateEnv', () => {
     delete process.env.DB_PASSWORD;
     delete process.env.DB_NAME;
 
-    const { validateEnv } = require('../config/env');
+    const { validateEnv } = jest.requireActual('../config/env');
     expect(() => validateEnv()).toThrow('Invalid environment variables');
   });
 });

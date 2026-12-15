@@ -50,7 +50,9 @@ export class MigrationError extends Error {}
  * solo salen la categoría y el código: su mensaje puede llevar valores de datos o de conexión.
  */
 export function describeMigrationFailure(error: unknown): string {
-  if (error instanceof MigrationError) return error.message;
+  if (error instanceof MigrationError) {
+    return error.message;
+  }
   const code = error && typeof error === 'object' ? (error as { code?: unknown }).code : undefined;
   const suffix =
     typeof code === 'string' && /^[A-Z0-9_]{2,40}$/.test(code) ? `, código ${code}` : '';
@@ -74,8 +76,12 @@ export function loadMigrations(dir: string): MigrationFile[] {
   const seen = new Set<string>();
   return files.map(file => {
     const m = FILE_PATTERN.exec(file);
-    if (!m) throw new MigrationError(`Nombre de migración no válido: ${file} (NNN_nombre.sql)`);
-    if (seen.has(m[1])) throw new MigrationError(`Versión repetida: ${m[1]}`);
+    if (!m) {
+      throw new MigrationError(`Nombre de migración no válido: ${file} (NNN_nombre.sql)`);
+    }
+    if (seen.has(m[1])) {
+      throw new MigrationError(`Versión repetida: ${m[1]}`);
+    }
     seen.add(m[1]);
     const raw = fs.readFileSync(path.join(dir, file));
     return {
@@ -172,10 +178,16 @@ async function inTransaction(
     // así que un SET dentro del fichero no cambia cómo se lee ese mismo fichero.
     await client.query('SET LOCAL standard_conforming_strings = on');
     const token = await setMarker(client);
-    if (step.sql !== undefined) await client.query(step.sql);
+    if (step.sql !== undefined) {
+      await client.query(step.sql);
+    }
     await assertMarker(client, token, name);
-    if (step.createLedger) await client.query(CREATE_LEDGER);
-    for (const f of step.record) await record(client, f);
+    if (step.createLedger) {
+      await client.query(CREATE_LEDGER);
+    }
+    for (const f of step.record) {
+      await record(client, f);
+    }
     await options.beforeCommit?.(name, client);
     await client.query('COMMIT');
   } catch (error) {

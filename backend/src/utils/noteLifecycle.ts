@@ -13,11 +13,16 @@ export async function mutateOwnedNotes(
       ${ids ? 'AND id=ANY($2::uuid[])' : 'AND is_deleted IS TRUE'} ORDER BY id FOR UPDATE`,
       ids ? [userId, ids] : [userId]
     );
-    if (ids && selected.rows.length !== ids.length) throw new NotFoundError('Nota no encontrada');
-    if (action === 'restore' && selected.rows.some(n => n.is_deleted !== true))
+    if (ids && selected.rows.length !== ids.length) {
+      throw new NotFoundError('Nota no encontrada');
+    }
+    if (action === 'restore' && selected.rows.some(n => n.is_deleted !== true)) {
       throw new NotFoundError('Nota no encontrada en papelera');
+    }
     const all = selected.rows.map(n => n.id);
-    if (!all.length) return { notes: [], permanent: false };
+    if (!all.length) {
+      return { notes: [], permanent: false };
+    }
     await client.query('DELETE FROM shared_notes WHERE note_id=ANY($1::uuid[])', [all]);
     if (action === 'restore') {
       const restored = await client.query(
@@ -28,13 +33,15 @@ export async function mutateOwnedNotes(
     }
     const permanent = selected.rows.filter(n => n.is_deleted === true).map(n => n.id);
     const active = selected.rows.filter(n => n.is_deleted === false).map(n => n.id);
-    if (permanent.length)
+    if (permanent.length) {
       await client.query('DELETE FROM notes WHERE id=ANY($1::uuid[])', [permanent]);
-    if (active.length)
+    }
+    if (active.length) {
       await client.query(
         'UPDATE notes SET is_deleted=true,deleted_at=NOW() WHERE id=ANY($1::uuid[])',
         [active]
       );
+    }
     return { notes: [], permanent: all.length === permanent.length };
   });
 }
@@ -44,7 +51,9 @@ export async function expireTrash(): Promise<void> {
       "SELECT id FROM notes WHERE is_deleted IS TRUE AND deleted_at<NOW()-INTERVAL '30 days' ORDER BY id FOR UPDATE"
     );
     const ids = result.rows.map(n => n.id);
-    if (!ids.length) return;
+    if (!ids.length) {
+      return;
+    }
     await client.query('DELETE FROM shared_notes WHERE note_id=ANY($1::uuid[])', [ids]);
     await client.query(
       "DELETE FROM notes WHERE id=ANY($1::uuid[]) AND is_deleted IS TRUE AND deleted_at<NOW()-INTERVAL '30 days'",

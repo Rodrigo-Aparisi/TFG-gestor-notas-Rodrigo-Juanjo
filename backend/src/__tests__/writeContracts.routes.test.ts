@@ -80,15 +80,22 @@ it('la imagen guardada por el contrato sigue llegando a unlink al borrar la nota
   let storedImages: string[] = [];
   const unlink = jest.spyOn(fs.promises, 'unlink').mockResolvedValue(undefined);
   (pool.query as jest.Mock).mockImplementation(async (sql: string, values: unknown[] = []) => {
-    if (sql.includes('FROM group_members'))
+    if (sql.includes('FROM group_members')) {
       return { rows: [{ role: 'member', is_member: true }], rowCount: 1 };
+    }
     if (sql.includes('INSERT INTO group_notes')) {
       storedImages = values[4] as string[];
       return { rows: [{ id: noteId, user_id: id, group_id: id, images: storedImages }] };
     }
-    if (sql.includes('SELECT username')) return { rows: [{ username: 'Ana' }] };
-    if (sql.includes('SELECT images')) return { rows: [{ images: storedImages }] };
-    if (sql.includes('SELECT user_id')) return { rows: [{ user_id: id }] };
+    if (sql.includes('SELECT username')) {
+      return { rows: [{ username: 'Ana' }] };
+    }
+    if (sql.includes('SELECT images')) {
+      return { rows: [{ images: storedImages }] };
+    }
+    if (sql.includes('SELECT user_id')) {
+      return { rows: [{ user_id: id }] };
+    }
     return { rows: [], rowCount: 1 };
   });
   try {

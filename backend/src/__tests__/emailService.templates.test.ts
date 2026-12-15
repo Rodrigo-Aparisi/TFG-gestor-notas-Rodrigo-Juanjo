@@ -24,8 +24,8 @@ type EmailModule = typeof import('../services/emailService');
 /** El módulo recién cargado, con el usuario de la base simulada preparado. */
 function freshModule(): EmailModule {
   jest.resetModules();
-  const mod: EmailModule = require('../services/emailService');
-  const { pool } = require('../database');
+  const mod: EmailModule = jest.requireActual('../services/emailService');
+  const { pool } = jest.requireMock('../database');
   (pool.query as jest.Mock).mockResolvedValue({
     rows: [{ email: 'ana@example.test', username: 'ana' }],
   });
@@ -38,8 +38,11 @@ beforeEach(() => {
   process.env.MAIL_FROM = 'olympus@example.test';
 });
 afterAll(() => {
-  if (savedMailFrom === undefined) delete process.env.MAIL_FROM;
-  else process.env.MAIL_FROM = savedMailFrom;
+  if (savedMailFrom === undefined) {
+    delete process.env.MAIL_FROM;
+  } else {
+    process.env.MAIL_FROM = savedMailFrom;
+  }
 });
 
 describe('email templates', () => {
@@ -114,8 +117,11 @@ describe('contact form', () => {
         })
       );
     } finally {
-      if (savedUser === undefined) delete process.env.EMAIL_USER;
-      else process.env.EMAIL_USER = savedUser;
+      if (savedUser === undefined) {
+        delete process.env.EMAIL_USER;
+      } else {
+        process.env.EMAIL_USER = savedUser;
+      }
     }
   });
 });

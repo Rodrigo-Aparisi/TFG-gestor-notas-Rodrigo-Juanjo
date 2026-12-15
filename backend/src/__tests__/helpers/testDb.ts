@@ -93,7 +93,9 @@ export function migrationsWith(extra: Record<string, string>): string {
       fs.copyFileSync(path.join(MIGRATIONS_DIR, file), path.join(dir, file));
     }
   }
-  for (const [file, sql] of Object.entries(extra)) fs.writeFileSync(path.join(dir, file), sql);
+  for (const [file, sql] of Object.entries(extra)) {
+    fs.writeFileSync(path.join(dir, file), sql);
+  }
   return dir;
 }
 

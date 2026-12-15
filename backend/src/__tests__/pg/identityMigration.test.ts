@@ -132,12 +132,13 @@ it.each([
   ['email inválido', [['Ana', 'invalido']]],
 ])('bloquea %s sin rellenar parcialmente ni anotar 004', async (_label, rows) => {
   await applyHistorically(db.connection);
-  for (const [name, email] of rows)
+  for (const [name, email] of rows) {
     await pool.query('INSERT INTO users(username,email,password) VALUES($1,$2,$3)', [
       name,
       email,
       'x',
     ]);
+  }
   await expect(runMigrations(options(db))).rejects.toMatchObject({ code: '23514' });
   expect(
     (await pool.query("SELECT count(*)::int AS n FROM schema_migrations WHERE version='004'"))

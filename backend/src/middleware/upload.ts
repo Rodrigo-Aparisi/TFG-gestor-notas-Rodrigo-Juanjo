@@ -35,7 +35,9 @@ const imageFileFilter: multer.Options['fileFilter'] = (_req, file, cb) => {
 };
 
 function ensureDir(dir: string): void {
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
 }
 
 // ─── Storage: notes and group notes (routed by request URL) ───────────────────
@@ -118,7 +120,9 @@ export const deleteImage = async (imageUrl: string): Promise<void> => {
     let relativePath = imageUrl.startsWith('/') ? imageUrl.slice(1) : imageUrl;
     if (isGroupNoteImageUrl(imageUrl)) {
       const filename = extractGroupNoteImageFilename(imageUrl);
-      if (!filename || !isSafeFilename(filename)) return;
+      if (!filename || !isSafeFilename(filename)) {
+        return;
+      }
       relativePath = `group-note-images/${filename}`;
     }
     const deleted = await safeDeleteFile(relativePath, getUploadsDir());

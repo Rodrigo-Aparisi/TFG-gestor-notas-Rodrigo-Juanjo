@@ -50,7 +50,9 @@ export function getAppUrl2(): string {
  * @returns Full URL (e.g., "http://localhost:3001/profile-images/photo.jpg")
  */
 export function getProfileImageUrl(relativePath: string | null | undefined): string | null {
-  if (!relativePath) return null;
+  if (!relativePath) {
+    return null;
+  }
 
   const baseUrl = getBaseServerUrl();
   // Handle both "/profile-images/..." and "profile-images/..." formats
@@ -94,7 +96,9 @@ export function isGroupNoteImageUrl(url: string): boolean {
  * @returns Filename or null if not a valid group note image URL
  */
 export function extractGroupNoteImageFilename(url: string): string | null {
-  if (!isGroupNoteImageUrl(url)) return null;
+  if (!isGroupNoteImageUrl(url)) {
+    return null;
+  }
 
   const parts = url.split('/');
   return parts[parts.length - 1] || null;

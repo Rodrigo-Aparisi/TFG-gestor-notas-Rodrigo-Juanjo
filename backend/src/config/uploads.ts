@@ -15,5 +15,7 @@ export function getUploadsDir(): string {
 }
 
 export function ensureUploadDirs(root: string = getUploadsDir()): void {
-  for (const dir of UPLOAD_SUBDIRS) fs.mkdirSync(path.join(root, dir), { recursive: true });
+  for (const dir of UPLOAD_SUBDIRS) {
+    fs.mkdirSync(path.join(root, dir), { recursive: true });
+  }
 }

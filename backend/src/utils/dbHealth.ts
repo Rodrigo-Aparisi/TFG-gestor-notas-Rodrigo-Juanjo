@@ -14,7 +14,9 @@ export type DbFailureReason = 'timeout' | 'connection_refused' | 'authentication
 
 /** Solo salen categorías: los mensajes de pg pueden contener datos de conexión. */
 export function classifyDbFailure(error: unknown): DbFailureReason {
-  if (!error || typeof error !== 'object') return 'other';
+  if (!error || typeof error !== 'object') {
+    return 'other';
+  }
   const { code, message } = error as { code?: unknown; message?: unknown };
   if (
     code === 'ETIMEDOUT' ||
@@ -23,8 +25,12 @@ export function classifyDbFailure(error: unknown): DbFailureReason {
   ) {
     return 'timeout';
   }
-  if (code === 'ECONNREFUSED') return 'connection_refused';
-  if (typeof code === 'string' && /^28[A-Z0-9]{3}$/.test(code)) return 'authentication';
+  if (code === 'ECONNREFUSED') {
+    return 'connection_refused';
+  }
+  if (typeof code === 'string' && /^28[A-Z0-9]{3}$/.test(code)) {
+    return 'authentication';
+  }
   return 'other';
 }
 
@@ -73,8 +79,11 @@ export async function checkDatabase(
   } finally {
     finished = true;
     clearTimeout(timer);
-    if (ok) client?.release();
-    else client?.release(true);
+    if (ok) {
+      client?.release();
+    } else {
+      client?.release(true);
+    }
   }
   return ok;
 }
@@ -93,7 +102,9 @@ export async function waitForDatabase(pool: HealthPool, options: WaitOptions): P
     const ok = await checkDatabase(pool, options.timeoutMs, r => {
       reason = r;
     });
-    if (ok) return;
+    if (ok) {
+      return;
+    }
     if (attempt < options.attempts) {
       options.onRetry?.(attempt, reason);
       await new Promise(resolve => setTimeout(resolve, options.delayMs));

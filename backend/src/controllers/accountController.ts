@@ -152,8 +152,9 @@ export const accountController = {
         user: userResponse,
       });
     } catch (error) {
-      if ((error as { code?: string })?.code === '23505')
+      if ((error as { code?: string })?.code === '23505') {
         return next(new ConflictError('El usuario o correo ya existe', 'USER_EXISTS'));
+      }
       next(error);
     }
   },
@@ -192,7 +193,9 @@ export const accountController = {
       const profileImage = await deleteAccountSafely(req.user!.id, req.body.password);
       if (profileImage) {
         const safePath = extractSafeRelativePath(profileImage, '/uploads/');
-        if (safePath) await safeDeleteFile(safePath, getUploadsDir());
+        if (safePath) {
+          await safeDeleteFile(safePath, getUploadsDir());
+        }
       }
       res.json({ message: 'Cuenta eliminada exitosamente' });
     } catch (error) {

@@ -19,7 +19,9 @@ async function main(): Promise<void> {
     logger.error('[STARTUP] Configuración de entorno inválida');
     process.exit(1);
   }
-  for (const warning of startupWarnings(env)) logger.warn(`[STARTUP] ${warning}`);
+  for (const warning of startupWarnings(env)) {
+    logger.warn(`[STARTUP] ${warning}`);
+  }
 
   const uploadsDir = getUploadsDir();
   ensureUploadDirs(uploadsDir);

@@ -396,15 +396,18 @@ export class GroupMemberController {
   // Search users to add to group
   async searchUsers(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      if (!searchGroupUsersQuery.safeParse(req.query).success)
+      if (!searchGroupUsersQuery.safeParse(req.query).success) {
         throw new BadRequestError('Nombre de usuario inválido');
+      }
       const { q: query } = queryInput(req, searchGroupUsersQuery);
       const groupId = req.params.id;
       const membership = await pool.query(
         'SELECT EXISTS(SELECT 1 FROM group_members WHERE group_id=$1 AND user_id=$2) AS is_member',
         [groupId, req.user!.id]
       );
-      if (!membership.rows[0]?.is_member) throw new ForbiddenError('No tienes acceso a este grupo');
+      if (!membership.rows[0]?.is_member) {
+        throw new ForbiddenError('No tienes acceso a este grupo');
+      }
       const result = await pool.query(
         'SELECT u.id, u.username FROM users u WHERE u.username_key = lower(btrim($1)) ' +
           'AND NOT EXISTS (SELECT 1 FROM group_members m WHERE m.group_id=$2 AND m.user_id=u.id) LIMIT 1',

@@ -6,8 +6,11 @@ import { ensureUploadDirs, getUploadsDir } from '../config/uploads';
 describe('uploads root (K-10)', () => {
   const saved = process.env.UPLOADS_DIR;
   afterEach(() => {
-    if (saved === undefined) delete process.env.UPLOADS_DIR;
-    else process.env.UPLOADS_DIR = saved;
+    if (saved === undefined) {
+      delete process.env.UPLOADS_DIR;
+    } else {
+      process.env.UPLOADS_DIR = saved;
+    }
   });
 
   it('is UPLOADS_DIR when it is set', () => {

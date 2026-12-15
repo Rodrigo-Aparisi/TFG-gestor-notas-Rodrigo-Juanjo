@@ -21,8 +21,9 @@ export class NoteSharingController {
   ): Promise<void> {
     try {
       const { noteId, recipientUserId, includeImages = true, canEdit = false } = req.body;
-      if (!noteId || !recipientUserId || 'username' in req.body || 'email' in req.body)
+      if (!noteId || !recipientUserId || 'username' in req.body || 'email' in req.body) {
         throw new BadRequestError('Se requieren noteId y recipientUserId');
+      }
       await withTransaction(async client => {
         await lockNote(client, noteId);
         const ownerId = req.user!.id;
@@ -30,25 +31,31 @@ export class NoteSharingController {
           'SELECT id FROM notes WHERE id=$1 AND user_id=$2 AND is_deleted IS FALSE',
           [noteId, ownerId]
         );
-        if (!note.rows.length) throw new NotFoundError('Nota no encontrada o no tienes permiso');
+        if (!note.rows.length) {
+          throw new NotFoundError('Nota no encontrada o no tienes permiso');
+        }
         const target = await client.query('SELECT id FROM users WHERE id=$1', [recipientUserId]);
-        if (!target.rows.length) throw new NotFoundError('Usuario no encontrado');
-        if (recipientUserId === ownerId)
+        if (!target.rows.length) {
+          throw new NotFoundError('Usuario no encontrado');
+        }
+        if (recipientUserId === ownerId) {
           throw new BadRequestError('No puedes compartir una nota contigo mismo');
+        }
         const existing = await client.query(
           'SELECT 1 FROM shared_notes WHERE note_id=$1 AND shared_with_id=$2',
           [noteId, recipientUserId]
         );
-        if (existing.rows.length)
+        if (existing.rows.length) {
           await client.query(
             'UPDATE shared_notes SET can_edit=$1,include_images=$2,updated_at=CURRENT_TIMESTAMP WHERE note_id=$3 AND shared_with_id=$4',
             [canEdit, includeImages, noteId, recipientUserId]
           );
-        else
+        } else {
           await client.query(
             'INSERT INTO shared_notes(note_id,owner_id,shared_with_id,can_edit,include_images) VALUES($1,$2,$3,$4,$5)',
             [noteId, ownerId, recipientUserId, canEdit, includeImages]
           );
+        }
       });
       res.status(200).json({ success: true, message: 'Permisos de nota compartida actualizados' });
     } catch (error) {
@@ -84,27 +91,33 @@ export class NoteSharingController {
   ): Promise<void> {
     try {
       const { recipientUserId, canEdit, includeImages } = req.body;
-      if (!recipientUserId || 'username' in req.body || 'email' in req.body)
+      if (!recipientUserId || 'username' in req.body || 'email' in req.body) {
         throw new BadRequestError('Se requiere recipientUserId');
+      }
       await withTransaction(async client => {
         await lockNote(client, req.params.id);
         const target = await client.query('SELECT id FROM users WHERE id=$1', [recipientUserId]);
-        if (!target.rows.length) throw new NotFoundError('Usuario no encontrado');
+        if (!target.rows.length) {
+          throw new NotFoundError('Usuario no encontrado');
+        }
         const permitted = await client.query(
           `SELECT 1 FROM shared_notes s JOIN notes n ON n.id=s.note_id
         WHERE s.note_id=$1 AND s.owner_id=$2 AND s.shared_with_id=$3
           AND n.user_id=s.owner_id AND n.is_deleted IS FALSE`,
           [req.params.id, req.user!.id, recipientUserId]
         );
-        if (!permitted.rows.length)
+        if (!permitted.rows.length) {
           throw new ForbiddenError(
             'No tienes permiso para modificar los permisos de esta nota compartida'
           );
+        }
         const { setClause, values } = buildPartialUpdate(
           { can_edit: canEdit, include_images: includeImages },
           4
         );
-        if (!setClause) throw new BadRequestError('Faltan permisos');
+        if (!setClause) {
+          throw new BadRequestError('Faltan permisos');
+        }
         await client.query(
           `UPDATE shared_notes SET updated_at=CURRENT_TIMESTAMP, ${setClause}
         WHERE note_id=$1 AND owner_id=$2 AND shared_with_id=$3`,
@@ -123,13 +136,16 @@ export class NoteSharingController {
     next: NextFunction
   ): Promise<void> {
     try {
-      if (Object.keys(req.body).some(k => !['title', 'content'].includes(k)))
+      if (Object.keys(req.body).some(k => !['title', 'content'].includes(k))) {
         throw new BadRequestError('Solo puedes editar título y contenido');
+      }
       const { setClause, values, nextIndex } = buildPartialUpdate({
         title: req.body.title,
         content: req.body.content,
       });
-      if (!setClause) throw new BadRequestError('No hay campos para actualizar');
+      if (!setClause) {
+        throw new BadRequestError('No hay campos para actualizar');
+      }
       const note = await withTransaction(async client => {
         await lockNote(client, req.params.id);
         const permitted = await client.query(
@@ -138,8 +154,9 @@ export class NoteSharingController {
         AND n.is_deleted IS FALSE AND sn.owner_id=n.user_id`,
           [req.params.id, req.user!.id]
         );
-        if (!permitted.rows.length)
+        if (!permitted.rows.length) {
           throw new ForbiddenError('No tienes permiso para editar esta nota');
+        }
         const result = await client.query(
           `WITH edited AS (
         UPDATE notes n SET ${setClause},updated_at=CURRENT_TIMESTAMP
@@ -151,7 +168,9 @@ export class NoteSharingController {
         JOIN users u ON u.id=sn.owner_id WHERE sn.shared_with_id=$${nextIndex + 1} AND sn.owner_id=n.user_id`,
           [...values, req.params.id, req.user!.id]
         );
-        if (!result.rows.length) throw new NotFoundError('Nota no encontrada');
+        if (!result.rows.length) {
+          throw new NotFoundError('Nota no encontrada');
+        }
         return projectSharedNote(result.rows[0]);
       });
       res.json({ success: true, note });
@@ -162,8 +181,9 @@ export class NoteSharingController {
 
   async searchUsers(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      if (!searchUsersQuery.safeParse(req.query).success)
+      if (!searchUsersQuery.safeParse(req.query).success) {
         throw new BadRequestError('Nombre de usuario inválido');
+      }
       const { query } = queryInput(req, searchUsersQuery);
       const result = await pool.query(
         'SELECT id, username FROM users WHERE username_key = lower(btrim($1)) LIMIT 1',
@@ -184,7 +204,9 @@ export class NoteSharingController {
           'SELECT id FROM notes WHERE id=$1 AND user_id=$2 AND is_deleted IS FALSE',
           [req.params.id, req.user!.id]
         );
-        if (!note.rows.length) throw new NotFoundError('Nota no encontrada');
+        if (!note.rows.length) {
+          throw new NotFoundError('Nota no encontrada');
+        }
         const result = await client.query(
           `SELECT s.shared_with_id AS "recipientUserId",u.username,
         s.can_edit AS "canEdit",s.include_images AS "includeImages"
@@ -215,7 +237,9 @@ export class NoteSharingController {
           'SELECT id FROM notes WHERE id=$1 AND user_id=$2 AND is_deleted IS FALSE',
           [req.params.id, req.user!.id]
         );
-        if (!note.rows.length) throw new NotFoundError('Nota no encontrada');
+        if (!note.rows.length) {
+          throw new NotFoundError('Nota no encontrada');
+        }
         await client.query('DELETE FROM shared_notes WHERE note_id=$1 AND shared_with_id=$2', [
           req.params.id,
           req.params.recipientUserId,

@@ -16,10 +16,17 @@ beforeEach(async () => {
   await db.pool.query('TRUNCATE users CASCADE');
 });
 afterAll(async () => {
-  if (appPool) await appPool.end();
-  if (previousDb === undefined) delete process.env.DB_NAME;
-  else process.env.DB_NAME = previousDb;
-  if (db) await db.drop();
+  if (appPool) {
+    await appPool.end();
+  }
+  if (previousDb === undefined) {
+    delete process.env.DB_NAME;
+  } else {
+    process.env.DB_NAME = previousDb;
+  }
+  if (db) {
+    await db.drop();
+  }
 });
 const signup = (username: string, email: string) =>
   request(app).post('/api/auth/register').set(H).send({ username, email, password: 'Clave123' });

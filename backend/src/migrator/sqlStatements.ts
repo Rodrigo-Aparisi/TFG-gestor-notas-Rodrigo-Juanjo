@@ -53,7 +53,9 @@ function continuation(sql: string, from: number): number {
     } else if (c === ' ' || c === '\t' || c === '\f') {
       i++;
     } else if (c === '-' && sql[i + 1] === '-') {
-      while (i < sql.length && sql[i] !== '\n' && sql[i] !== '\r') i++;
+      while (i < sql.length && sql[i] !== '\n' && sql[i] !== '\r') {
+        i++;
+      }
     } else {
       return newline && c === "'" ? i + 1 : -1;
     }
@@ -64,15 +66,21 @@ function continuation(sql: string, from: number): number {
 function endOfQuoted(sql: string, from: number, quote: string, backslash: boolean): number {
   let i = from + 1;
   while (i < sql.length) {
-    if (backslash && sql[i] === '\\') i += 2;
-    else if (sql[i] === quote && sql[i + 1] === quote) i += 2;
-    else if (sql[i] === quote) {
+    if (backslash && sql[i] === '\\') {
+      i += 2;
+    } else if (sql[i] === quote && sql[i + 1] === quote) {
+      i += 2;
+    } else if (sql[i] === quote) {
       // La parte con que sigue una cadena continuada se lee con sus mismas reglas: tras E'...',
       // \' sigue siendo un escape (PostgreSQL vuelve al estado de la cadena que continúa).
       const next = quote === "'" ? continuation(sql, i + 1) : -1;
-      if (next === -1) return i + 1;
+      if (next === -1) {
+        return i + 1;
+      }
       i = next;
-    } else i++;
+    } else {
+      i++;
+    }
   }
   return i;
 }
@@ -88,7 +96,9 @@ export function tokenize(sql: string): Token[] {
     if (c === '-' && sql[i + 1] === '-') {
       // Como en PostgreSQL: el comentario acaba en el primer LF o CR, que ya es espacio.
       end = i + 2;
-      while (end < sql.length && sql[end] !== '\n' && sql[end] !== '\r') end++;
+      while (end < sql.length && sql[end] !== '\n' && sql[end] !== '\r') {
+        end++;
+      }
       kind = 'comment';
     } else if (c === '/' && sql[i + 1] === '*') {
       end = endOfBlockComment(sql, i);
@@ -112,15 +122,20 @@ export function tokenize(sql: string): Token[] {
       kind = 'semicolon';
     } else if (SPACE.test(c)) {
       end = i + 1;
-      while (end < sql.length && SPACE.test(sql[end])) end++;
+      while (end < sql.length && SPACE.test(sql[end])) {
+        end++;
+      }
       kind = 'space';
     } else {
       end = i + 1;
       kind = 'word';
     }
     const last = tokens[tokens.length - 1];
-    if (kind === 'word' && last?.kind === 'word') last.text += sql.slice(i, end);
-    else tokens.push({ kind, text: sql.slice(i, end) });
+    if (kind === 'word' && last?.kind === 'word') {
+      last.text += sql.slice(i, end);
+    } else {
+      tokens.push({ kind, text: sql.slice(i, end) });
+    }
     i = end;
   }
   return tokens;
@@ -132,8 +147,11 @@ const significant = (t: Token) => t.kind === 'word' || t.kind === 'quoted';
 function statementTokens(sql: string): Token[][] {
   const statements: Token[][] = [[]];
   for (const token of tokenize(sql)) {
-    if (token.kind === 'semicolon') statements.push([]);
-    else statements[statements.length - 1].push(token);
+    if (token.kind === 'semicolon') {
+      statements.push([]);
+    } else {
+      statements[statements.length - 1].push(token);
+    }
   }
   return statements.filter(tokens => tokens.some(significant));
 }
@@ -165,8 +183,11 @@ export function stripLeadingComments(statement: string): string {
 export function normalizeSql(sql: string): string {
   const parts: string[] = [];
   for (const token of tokenize(sql)) {
-    if (token.kind !== 'comment' && token.kind !== 'space') parts.push(token.text);
-    else if (parts.length > 0 && parts[parts.length - 1] !== ' ') parts.push(' ');
+    if (token.kind !== 'comment' && token.kind !== 'space') {
+      parts.push(token.text);
+    } else if (parts.length > 0 && parts[parts.length - 1] !== ' ') {
+      parts.push(' ');
+    }
   }
   return parts.join('').trim();
 }

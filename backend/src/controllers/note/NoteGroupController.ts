@@ -158,12 +158,16 @@ export class NoteGroupController {
           'SELECT id FROM note_groups WHERE id = $1 AND user_id = $2 FOR UPDATE',
           [groupId, userId]
         );
-        if (!group.rows.length) throw new NotFoundError('Grupo no encontrado');
+        if (!group.rows.length) {
+          throw new NotFoundError('Grupo no encontrado');
+        }
         const existing = await client.query(
           'SELECT 1 FROM note_group_items WHERE group_id = $1 AND note_id = $2',
           [groupId, noteId]
         );
-        if (existing.rows.length) throw new BadRequestError('La nota ya está en este grupo');
+        if (existing.rows.length) {
+          throw new BadRequestError('La nota ya está en este grupo');
+        }
         await client.query('INSERT INTO note_group_items (group_id, note_id) VALUES ($1, $2)', [
           groupId,
           noteId,
@@ -183,7 +187,9 @@ export class NoteGroupController {
           'SELECT id FROM note_groups WHERE id=$1 AND user_id=$2 FOR UPDATE',
           [req.params.groupId, req.user!.id]
         );
-        if (!group.rows.length) throw new NotFoundError('Grupo no encontrado');
+        if (!group.rows.length) {
+          throw new NotFoundError('Grupo no encontrado');
+        }
         await client.query('DELETE FROM note_group_items WHERE group_id=$1 AND note_id=$2', [
           req.params.groupId,
           req.params.noteId,

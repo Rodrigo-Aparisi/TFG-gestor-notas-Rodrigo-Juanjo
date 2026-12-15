@@ -178,7 +178,9 @@ export function buildPartialUpdate(
   let index = startIndex;
 
   for (const [column, value] of Object.entries(fields)) {
-    if (value === undefined) continue;
+    if (value === undefined) {
+      continue;
+    }
     if (!isSafeColumnName(column)) {
       throw new Error(`Nombre de columna inseguro en update parcial: ${column}`);
     }

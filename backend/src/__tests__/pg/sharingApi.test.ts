@@ -9,7 +9,9 @@ beforeEach(async () => {
   s = await seedSharing(f);
 });
 afterAll(async () => {
-  if (f) await f.close();
+  if (f) {
+    await f.close();
+  }
 });
 it.each(['Owner', 'Reader', 'Editor', 'Stranger', 'Revoked'])(
   'proyección y escritura efectiva de %s',
@@ -107,7 +109,7 @@ it('el propietario lista, concede, modifica y revoca idempotentemente por id', a
     .set(s.headers.Editor)
     .send({ content: 'Texto nuevo' });
   expect(edited.body.note.images).toEqual(['/uploads/note-images/privada.png']);
-  for (let i = 0; i < 2; i++)
+  for (let i = 0; i < 2; i++) {
     expect(
       (
         await request(f.app)
@@ -115,6 +117,7 @@ it('el propietario lista, concede, modifica y revoca idempotentemente por id', a
           .set(s.headers.Owner)
       ).status
     ).toBe(204);
+  }
   expect(
     (
       await request(f.app)
@@ -126,8 +129,9 @@ it('el propietario lista, concede, modifica y revoca idempotentemente por id', a
 });
 it('salir elimina exclusivamente la concesión del actor y es repetible', async () => {
   const url = '/api/notes/shared-notes/' + s.note + '/permission';
-  for (let i = 0; i < 2; i++)
+  for (let i = 0; i < 2; i++) {
     expect((await request(f.app).delete(url).set(s.headers.Reader)).status).toBe(204);
+  }
   expect(
     (await f.db.pool.query('SELECT shared_with_id FROM shared_notes ORDER BY shared_with_id')).rows
   ).toEqual([{ shared_with_id: s.ids.Editor }]);
@@ -154,7 +158,7 @@ it('los alias rechazan destinatarios por nombre y cuerpo ambiguo', async () => {
   ).toBe(400);
 });
 it('los contratos nuevos son cerrados, incluido un editor de imágenes', async () => {
-  for (const body of [{}, { canEdit: 'true' }, { canEdit: true, recipientUserId: s.ids.Reader }])
+  for (const body of [{}, { canEdit: 'true' }, { canEdit: true, recipientUserId: s.ids.Reader }]) {
     expect(
       (
         await request(f.app)
@@ -163,7 +167,8 @@ it('los contratos nuevos son cerrados, incluido un editor de imágenes', async (
           .send(body)
       ).status
     ).toBe(400);
-  for (const field of ['images', 'user_id', 'is_deleted', 'color'])
+  }
+  for (const field of ['images', 'user_id', 'is_deleted', 'color']) {
     expect(
       (
         await request(f.app)
@@ -172,6 +177,7 @@ it('los contratos nuevos son cerrados, incluido un editor de imágenes', async (
           .send({ title: 'x', [field]: 'x' })
       ).status
     ).toBe(400);
+  }
   expect(
     (
       await request(f.app)

@@ -25,8 +25,11 @@ beforeEach(async () => {
   pool = new Pool(db.connection);
   await applyHistorically(db.connection);
   dir = migrationsWith({});
-  for (const f of fs.readdirSync(dir))
-    if (f.endsWith('.sql') && f.slice(0, 3) > '004') fs.unlinkSync(path.join(dir, f));
+  for (const f of fs.readdirSync(dir)) {
+    if (f.endsWith('.sql') && f.slice(0, 3) > '004') {
+      fs.unlinkSync(path.join(dir, f));
+    }
+  }
   await runMigrations(options(db, dir));
   const users = await pool.query(`INSERT INTO users(username,email,password)
     VALUES ('Owner','owner@example.test','x'),('Reader','reader@example.test','x') RETURNING id`);

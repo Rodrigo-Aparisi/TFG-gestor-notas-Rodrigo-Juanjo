@@ -33,8 +33,7 @@ describe('handleMulterError', () => {
   });
 
   it('returns 400 with 25MB message on LIMIT_FILE_SIZE', () => {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const multer = require('multer');
+    const multer = jest.requireActual('multer');
     const err = new multer.MulterError('LIMIT_FILE_SIZE');
     handleMulterError(err, {} as Request, res as Response, next);
     expect(res.status).toHaveBeenCalledWith(400);
@@ -45,8 +44,7 @@ describe('handleMulterError', () => {
   });
 
   it('returns 400 with generic message on other MulterErrors', () => {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const multer = require('multer');
+    const multer = jest.requireActual('multer');
     const err = new multer.MulterError('LIMIT_UNEXPECTED_FILE');
     handleMulterError(err, {} as Request, res as Response, next);
     expect(res.status).toHaveBeenCalledWith(400);

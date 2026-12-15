@@ -45,7 +45,9 @@ export const dateUtils = {
         if (dateText.includes(day)) {
           const currentDay = now.getDay();
           let daysToAdd = index - currentDay;
-          if (daysToAdd <= 0) daysToAdd += 7; // Si ya pasó este día de la semana, ir al próximo
+          if (daysToAdd <= 0) {
+            daysToAdd += 7;
+          } // Si ya pasó este día de la semana, ir al próximo
           targetDate.setDate(targetDate.getDate() + daysToAdd);
           break;
         }
@@ -252,7 +254,9 @@ export const dateUtils = {
       if (message.includes(nombre)) {
         const today = new Date().getDay(); // 0-6, donde 0 es domingo
         let daysToAdd = index - today;
-        if (daysToAdd <= 0) daysToAdd += 7; // Si ya pasó este día, ir al próximo
+        if (daysToAdd <= 0) {
+          daysToAdd += 7;
+        } // Si ya pasó este día, ir al próximo
 
         const targetDate = new Date();
         targetDate.setDate(targetDate.getDate() + daysToAdd);
@@ -343,9 +347,13 @@ export const dateUtils = {
 
       // Ajustar AM/PM
       if (period.includes('pm') || period.includes('tarde') || period.includes('noche')) {
-        if (hour < 12) hour += 12;
+        if (hour < 12) {
+          hour += 12;
+        }
       } else if (period.includes('am') || period.includes('mañana')) {
-        if (hour === 12) hour = 0;
+        if (hour === 12) {
+          hour = 0;
+        }
       }
       // Si no hay AM/PM pero es 12, asumimos mediodía
       else if (hour === 12 || period.includes('mediodía')) {

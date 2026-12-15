@@ -19,7 +19,9 @@ beforeAll(async () => {
     const pipe = (from: net.Socket, to: net.Socket) => {
       sockets.add(from);
       from.on('data', data => {
-        if (!frozen) to.write(data);
+        if (!frozen) {
+          to.write(data);
+        }
       });
       from.on('error', () => undefined);
       from.on('close', () => to.destroy());
@@ -31,7 +33,9 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  for (const socket of sockets) socket.destroy();
+  for (const socket of sockets) {
+    socket.destroy();
+  }
   await new Promise(resolve => proxy.close(resolve));
 });
 

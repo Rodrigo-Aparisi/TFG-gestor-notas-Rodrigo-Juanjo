@@ -34,7 +34,9 @@ const SENSITIVE_KEYS = [
  */
 const redactSensitive = winston.format(info => {
   const redact = (obj: Record<string, unknown>, seen = new WeakSet()): void => {
-    if (seen.has(obj)) return;
+    if (seen.has(obj)) {
+      return;
+    }
     seen.add(obj);
     for (const key of Object.keys(obj)) {
       if (SENSITIVE_KEYS.includes(key.toLowerCase())) {

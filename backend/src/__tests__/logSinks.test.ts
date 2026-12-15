@@ -25,7 +25,9 @@ const safe: Record<string, string[]> = {
 const helpers = new Set(['backend/src/config/logger.ts', 'frontend/src/utils/clientLogger.ts']);
 function sources(dir: string): string[] {
   return fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap(entry => {
-    if (entry.name === '__tests__' || entry.name === 'setupTests.ts') return [];
+    if (entry.name === '__tests__' || entry.name === 'setupTests.ts') {
+      return [];
+    }
     const file = `${dir}/${entry.name}`;
     return entry.isDirectory() ? sources(file) : /\.tsx?$/.test(file) ? [file] : [];
   });
@@ -48,17 +50,23 @@ it.each(['backend', 'frontend'])(
           ts.isStringLiteral(node) ||
           ts.isNoSubstitutionTemplateLiteral(node) ||
           ts.isNumericLiteral(node)
-        )
+        ) {
           return true;
-        if (node.kind === ts.SyntaxKind.TrueKeyword || node.kind === ts.SyntaxKind.FalseKeyword)
+        }
+        if (node.kind === ts.SyntaxKind.TrueKeyword || node.kind === ts.SyntaxKind.FalseKeyword) {
           return true;
-        if ((safe[file] || []).includes(node.getText(tree))) return true;
-        if (ts.isTemplateExpression(node))
+        }
+        if ((safe[file] || []).includes(node.getText(tree))) {
+          return true;
+        }
+        if (ts.isTemplateExpression(node)) {
           return node.templateSpans.every(span => allowed(span.expression));
-        if (ts.isObjectLiteralExpression(node))
+        }
+        if (ts.isObjectLiteralExpression(node)) {
           return node.properties.every(
             property => ts.isPropertyAssignment(property) && allowed(property.initializer)
           );
+        }
         return false;
       };
       function visit(node: ts.Node): void {

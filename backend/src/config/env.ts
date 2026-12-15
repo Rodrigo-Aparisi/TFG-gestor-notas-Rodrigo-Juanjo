@@ -10,7 +10,9 @@ const intVar = (name: string, min: number, max: number, def: number) =>
     .string()
     .optional()
     .transform((value, ctx) => {
-      if (value === undefined) return def;
+      if (value === undefined) {
+        return def;
+      }
       const n = /^\d+$/.test(value) ? Number(value) : NaN;
       if (!Number.isInteger(n) || n < min || n > max) {
         ctx.addIssue({
@@ -88,7 +90,9 @@ const envShape = {
 export const ENV_KEYS = Object.keys(envShape);
 
 const checkDbSsl = (env: { DB_SSL: boolean; DB_SSL_CA?: string }, ctx: z.RefinementCtx) => {
-  if (env.DB_SSL_CA === undefined) return;
+  if (env.DB_SSL_CA === undefined) {
+    return;
+  }
   if (!env.DB_SSL) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
@@ -161,7 +165,9 @@ export function validateMailEnv(source: NodeJS.ProcessEnv = process.env): MailEn
 
 /** Avisos del arranque que no impiden servir (K-50): fuera de producción y de los tests. */
 export function startupWarnings(env: Pick<AppEnv, 'NODE_ENV'>): string[] {
-  if (env.NODE_ENV !== 'development') return [];
+  if (env.NODE_ENV !== 'development') {
+    return [];
+  }
   return [
     'NODE_ENV=development: los límites de peticiones, las cookies Secure, HSTS y trust proxy ' +
       'están desactivados; en un despliegue tiene que ser production',

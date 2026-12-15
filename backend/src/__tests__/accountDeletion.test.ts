@@ -12,9 +12,12 @@ beforeEach(() => {
 });
 function arrange(blocked: boolean) {
   client.query.mockImplementation(async (sql: string) => {
-    if (sql.includes('FOR UPDATE'))
+    if (sql.includes('FOR UPDATE')) {
       return { rows: [{ password: 'hash', profile_image: '/uploads/profile-images/a.png' }] };
-    if (sql.includes('AS blocked')) return { rows: [{ blocked }] };
+    }
+    if (sql.includes('AS blocked')) {
+      return { rows: [{ blocked }] };
+    }
     return { rows: [], rowCount: 1 };
   });
 }
@@ -43,7 +46,9 @@ it('contraseña incorrecta no alcanza el DELETE', async () => {
 it('fallo SQL revierte y libera', async () => {
   arrange(false);
   client.query.mockImplementation(async (sql: string) => {
-    if (sql.includes('FOR UPDATE')) throw new Error('fallo sintético');
+    if (sql.includes('FOR UPDATE')) {
+      throw new Error('fallo sintético');
+    }
     return { rows: [] };
   });
   await expect(deleteAccountSafely('u', 'Pass1234')).rejects.toThrow('fallo sintético');

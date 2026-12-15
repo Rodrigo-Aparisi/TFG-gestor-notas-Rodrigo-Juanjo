@@ -12,9 +12,13 @@ function middleware<S extends z.ZodType>(schema: S, source: Source) {
   return async (req: Request, res: Response, next: NextFunction) => {
     try {
       const parsed = await schema.parseAsync(req[source]);
-      if (source === 'body') req.body = parsed;
-      else if (source === 'params') req.params = parsed as Request['params'];
-      else queries.set(req, parsed);
+      if (source === 'body') {
+        req.body = parsed;
+      } else if (source === 'params') {
+        req.params = parsed as Request['params'];
+      } else {
+        queries.set(req, parsed);
+      }
       next();
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -27,7 +31,9 @@ function middleware<S extends z.ZodType>(schema: S, source: Source) {
           details: errors.map(item => `${item.field}: ${item.message}`).join('\n'),
           errors,
         });
-      } else res.status(500).json({ error: 'Error al validar datos' });
+      } else {
+        res.status(500).json({ error: 'Error al validar datos' });
+      }
     }
   };
 }
@@ -35,10 +41,14 @@ export const validate = <S extends z.ZodType>(schema: S) => middleware(schema, '
 export const validateParams = <S extends z.ZodType>(schema: S) => middleware(schema, 'params');
 export const validateQuery = <S extends z.ZodType>(schema: S) => middleware(schema, 'query');
 export function queryInput<S extends z.ZodType>(req: Request, schema: S): z.output<S> {
-  if (queries.has(req)) return queries.get(req) as z.output<S>;
+  if (queries.has(req)) {
+    return queries.get(req) as z.output<S>;
+  }
   // Las llamadas directas de tests también validan; HTTP ya pasó por el middleware.
   const parsed = schema.safeParse(req.query);
-  if (!parsed.success) throw new BadRequestError('Parámetros de consulta inválidos');
+  if (!parsed.success) {
+    throw new BadRequestError('Parámetros de consulta inválidos');
+  }
   return parsed.data;
 }
 export type BodyRequest<S extends z.ZodType> = Request<Request['params'], unknown, z.output<S>>;

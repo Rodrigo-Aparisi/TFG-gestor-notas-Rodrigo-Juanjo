@@ -68,7 +68,9 @@ export const generalApiLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   skip: (req: Request) => {
-    if (process.env.NODE_ENV !== 'production') return true;
+    if (process.env.NODE_ENV !== 'production') {
+      return true;
+    }
     return req.path.startsWith('/uploads/');
   },
 });

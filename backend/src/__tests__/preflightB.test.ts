@@ -16,12 +16,21 @@ const manifest = {
 function fake(fail?: string) {
   let onError = () => {};
   const query = jest.fn(async (sql: string) => {
-    if (sql === fail) throw new Error(decoy);
-    if (sql === 'SHOW transaction_read_only') return { rows: [{ transaction_read_only: 'on' }] };
-    if (sql.includes("to_regclass('public.schema_migrations')")) return { rows: [{ t: null }] };
-    if (sql.startsWith('SELECT count(') || sql.startsWith('SELECT coalesce(sum'))
+    if (sql === fail) {
+      throw new Error(decoy);
+    }
+    if (sql === 'SHOW transaction_read_only') {
+      return { rows: [{ transaction_read_only: 'on' }] };
+    }
+    if (sql.includes("to_regclass('public.schema_migrations')")) {
+      return { rows: [{ t: null }] };
+    }
+    if (sql.startsWith('SELECT count(') || sql.startsWith('SELECT coalesce(sum')) {
       return { rows: [{ n: '0' }] };
-    if (sql.startsWith('FETCH')) return { rows: [] };
+    }
+    if (sql.startsWith('FETCH')) {
+      return { rows: [] };
+    }
     return { rows: [] };
   });
   const client = {
@@ -60,8 +69,9 @@ it('abre READ ONLY antes de leer y termina con ROLLBACK y cierre', async () => {
     "SET LOCAL lock_timeout = '1s'",
     "SET LOCAL idle_in_transaction_session_timeout = '5s'",
     "SET LOCAL work_mem = '4MB'",
-  ])
+  ]) {
     expect(query).toHaveBeenCalledWith(setting, []);
+  }
   expect(query.mock.calls[0][0]).toBe('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   expect(query.mock.calls.findIndex(([s]) => s === 'SHOW transaction_read_only')).toBeLessThan(
     query.mock.calls.findIndex(([s]) => s.includes('pg_extension'))

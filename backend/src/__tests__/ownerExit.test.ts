@@ -23,9 +23,12 @@ const app = express();
 app.use(express.json(), userGroups, errorHandler);
 beforeEach(() =>
   query.mockReset().mockImplementation(async (sql: string, values: string[]) => {
-    if (sql.includes('FROM user_groups')) return { rows: [{ owner_id: owner }] };
-    if (sql.includes('SELECT role'))
+    if (sql.includes('FROM user_groups')) {
+      return { rows: [{ owner_id: owner }] };
+    }
+    if (sql.includes('SELECT role')) {
       return { rows: [{ role: values[1] === owner ? 'owner' : 'member' }] };
+    }
     return { rows: [{ user_id: values[1] }], rowCount: 1 };
   })
 );

@@ -31,7 +31,7 @@ const imagesSchema = z
       .string()
       .refine(
         url =>
-          /^\/(note-images|uploads\/note-images|uploads\/group-note-images)\/[\w.\-]+$/.test(url),
+          /^\/(note-images|uploads\/note-images|uploads\/group-note-images)\/[\w.-]+$/.test(url),
         { message: 'URL de imagen no permitida: debe ser una imagen subida al servidor' }
       )
   )

@@ -268,7 +268,9 @@ export class NoteCrudController {
     } catch (error) {
       if (req.file) {
         fs.unlink(req.file.path, err => {
-          if (err) console.error('Error eliminando archivo temporal:');
+          if (err) {
+            console.error('Error eliminando archivo temporal:');
+          }
         });
       }
       next(error);

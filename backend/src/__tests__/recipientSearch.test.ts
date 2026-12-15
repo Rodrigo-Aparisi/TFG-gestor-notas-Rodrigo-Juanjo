@@ -7,7 +7,9 @@ import { errorHandler } from '../middleware/errorHandler';
 jest.mock('../database', () => ({ pool: { query: jest.fn(), connect: jest.fn() } }));
 jest.mock('../middleware/auth', () => ({
   authenticateToken: (req: express.Request, res: express.Response, next: express.NextFunction) => {
-    if (!req.headers.authorization) return res.sendStatus(401);
+    if (!req.headers.authorization) {
+      return res.sendStatus(401);
+    }
     req.user = { id: '550e8400-e29b-41d4-a716-446655440000', email: 'actor@example.test' };
     next();
   },

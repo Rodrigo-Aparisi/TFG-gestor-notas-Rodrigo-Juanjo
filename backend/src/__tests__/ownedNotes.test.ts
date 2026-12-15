@@ -30,8 +30,12 @@ it.each(['createGroup', 'addNoteToGroup'] as const)(
   'no inserta asociaciones ajenas en %s',
   async method => {
     const query = jest.fn(async (sql: string) => {
-      if (sql.includes('FROM notes')) return { rows: [] };
-      if (sql.includes('MAX(position)')) return { rows: [{ max_position: 0 }] };
+      if (sql.includes('FROM notes')) {
+        return { rows: [] };
+      }
+      if (sql.includes('MAX(position)')) {
+        return { rows: [{ max_position: 0 }] };
+      }
       return { rows: [{ id: 1 }] };
     });
     const release = jest.fn();

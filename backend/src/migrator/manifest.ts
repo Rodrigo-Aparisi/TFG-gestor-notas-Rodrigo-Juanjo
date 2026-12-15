@@ -159,11 +159,16 @@ export function diffManifests(expected: SchemaManifest, actual: SchemaManifest):
   const out: string[] = [];
   const compare = (label: string, e: Record<string, string>, a: Record<string, string>) => {
     for (const name of Object.keys(e)) {
-      if (!(name in a)) out.push(`falta ${label} ${name}`);
-      else if (e[name] !== a[name]) out.push(`distinto ${label} ${name}`);
+      if (!(name in a)) {
+        out.push(`falta ${label} ${name}`);
+      } else if (e[name] !== a[name]) {
+        out.push(`distinto ${label} ${name}`);
+      }
     }
     for (const name of Object.keys(a)) {
-      if (!(name in e)) out.push(`sobra ${label} ${name}`);
+      if (!(name in e)) {
+        out.push(`sobra ${label} ${name}`);
+      }
     }
   };
   // Una tabla es distinta si cambia su clase (tableKinds); sus columnas van aparte.

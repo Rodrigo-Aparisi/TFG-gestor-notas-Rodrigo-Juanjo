@@ -15,8 +15,12 @@ import {
 type Value = number | 'no_medido' | 'pendiente_incremento_10';
 export function emptyReport() {
   const metricas: Record<string, Value> = {};
-  for (const key of Object.keys(metricSql)) metricas[key] = 'no_medido';
-  for (const key of deferredMetrics) metricas[key] = 'pendiente_incremento_10';
+  for (const key of Object.keys(metricSql)) {
+    metricas[key] = 'no_medido';
+  }
+  for (const key of deferredMetrics) {
+    metricas[key] = 'pendiente_incremento_10';
+  }
   return { version: 1, modo: 'previo', resultado: 'incompleto', metricas };
 }
 type Report = ReturnType<typeof emptyReport>;
@@ -28,23 +32,31 @@ export function encodeReport(report: Report): string {
     report.modo !== 'previo' ||
     report.resultado !== 'incompleto' ||
     Object.keys(report.metricas).join() !== Object.keys(template.metricas).join()
-  )
+  ) {
     throw new Error('informe_invalido');
+  }
   for (const [key, value] of Object.entries(report.metricas)) {
     if (deferredMetrics.includes(key)) {
-      if (value !== 'pendiente_incremento_10') throw new Error('informe_invalido');
+      if (value !== 'pendiente_incremento_10') {
+        throw new Error('informe_invalido');
+      }
     } else if (
       value !== 'no_medido' &&
       !(typeof value === 'number' && Number.isSafeInteger(value) && value >= 0)
-    )
+    ) {
       throw new Error('informe_invalido');
+    }
   }
   return JSON.stringify(report);
 }
 function integer(value: unknown): number {
-  if (typeof value !== 'string' || !/^[0-9]+$/.test(value)) throw new Error('contador_invalido');
+  if (typeof value !== 'string' || !/^[0-9]+$/.test(value)) {
+    throw new Error('contador_invalido');
+  }
   const n = Number(value);
-  if (!Number.isSafeInteger(n)) throw new Error('contador_invalido');
+  if (!Number.isSafeInteger(n)) {
+    throw new Error('contador_invalido');
+  }
   return n;
 }
 export async function inspectPreflight(
@@ -64,7 +76,9 @@ export async function inspectPreflight(
     void client.end().catch(() => undefined);
   }, 30000);
   const q = async (sql: string, values: unknown[] = []) => {
-    if (failed || Date.now() >= deadline) throw new Error('limite');
+    if (failed || Date.now() >= deadline) {
+      throw new Error('limite');
+    }
     return client.query(sql, values);
   };
   try {
@@ -75,8 +89,9 @@ export async function inspectPreflight(
     await q("SET LOCAL idle_in_transaction_session_timeout = '5s'");
     await q("SET LOCAL work_mem = '4MB'");
     await q('SET LOCAL search_path = public, pg_catalog');
-    if ((await q('SHOW transaction_read_only')).rows[0]?.transaction_read_only !== 'on')
+    if ((await q('SHOW transaction_read_only')).rows[0]?.transaction_read_only !== 'on') {
       throw new Error('lectura_no_confirmada');
+    }
     report.metricas.errores_bd = 0;
     report.metricas.errores_disco = 0;
     report.metricas.errores_decodificador = 0;
@@ -90,29 +105,41 @@ export async function inspectPreflight(
       'functions',
       'triggers',
     ] as const) {
-      for (const key of Object.keys(expected[section])) if (!(key in actual[section])) absent++;
+      for (const key of Object.keys(expected[section])) {
+        if (!(key in actual[section])) {
+          absent++;
+        }
+      }
     }
     for (const [table, columns] of Object.entries(expected.tables)) {
-      if (!(table in actual.tables)) absent++;
-      for (const column of Object.keys(columns))
-        if (!(column in (actual.tables[table] || {}))) absent++;
+      if (!(table in actual.tables)) {
+        absent++;
+      }
+      for (const column of Object.keys(columns)) {
+        if (!(column in (actual.tables[table] || {}))) {
+          absent++;
+        }
+      }
     }
     report.metricas.objetos_ausentes = absent;
     report.metricas.migraciones = 0;
     report.metricas.checksums_inesperados = 0;
     if ((await q("SELECT to_regclass('public.schema_migrations') AS t")).rows[0]?.t) {
       const ledger = await q('SELECT version, checksum FROM schema_migrations LIMIT 1001');
-      if (ledger.rows.length > 1000) throw new Error('limite');
+      if (ledger.rows.length > 1000) {
+        throw new Error('limite');
+      }
       report.metricas.migraciones = ledger.rows.length;
       report.metricas.checksums_inesperados = ledger.rows.filter(
         row => files.find(file => file.version === row.version)?.checksum !== row.checksum
       ).length;
     }
     for (const [key, sql] of Object.entries(metricSql)) {
-      if (sql)
+      if (sql) {
         report.metricas[key] = integer(
           (await q(sql, key === 'correos_invalidos' ? [emailPattern] : [])).rows[0]?.n
         );
+      }
     }
     let references = 0;
     for (const [source, table, array] of [
@@ -124,7 +151,9 @@ export async function inspectPreflight(
         'CASE WHEN profile_image IS NULL THEN ARRAY[]::text[] ELSE ARRAY[profile_image] END',
       ],
     ]) {
-      for (const category of referenceCategories) report.metricas[source + '_' + category] = 0;
+      for (const category of referenceCategories) {
+        report.metricas[source + '_' + category] = 0;
+      }
       await q(
         'DECLARE refs NO SCROLL CURSOR FOR SELECT left(r,501) AS ref FROM ' +
           table +
@@ -134,18 +163,26 @@ export async function inspectPreflight(
       );
       for (;;) {
         const { rows } = await q('FETCH FORWARD 500 FROM refs');
-        if (!rows.length) break;
+        if (!rows.length) {
+          break;
+        }
         references += rows.length;
-        if (references > 100000) throw new Error('limite');
+        if (references > 100000) {
+          throw new Error('limite');
+        }
         for (const row of rows) {
-          if (typeof row.ref !== 'string' || row.ref.length > 500) throw new Error('limite');
+          if (typeof row.ref !== 'string' || row.ref.length > 500) {
+            throw new Error('limite');
+          }
           const key = source + '_' + classifyReference(row.ref, origins);
           report.metricas[key] = (report.metricas[key] as number) + 1;
         }
       }
       await q('CLOSE refs');
     }
-    if (failed) throw new Error('conexion');
+    if (failed) {
+      throw new Error('conexion');
+    }
   } catch {
     report.metricas.errores_bd = 1;
   } finally {
@@ -180,10 +217,14 @@ if (require.main === module) {
       .filter((value): value is string => Boolean(value))
       .map(value => {
         const url = new URL(value);
-        if (!['http:', 'https:'].includes(url.protocol)) throw new Error('configuracion');
+        if (!['http:', 'https:'].includes(url.protocol)) {
+          throw new Error('configuracion');
+        }
         return url.origin;
       });
-    if (!origins.length) throw new Error('configuracion');
+    if (!origins.length) {
+      throw new Error('configuracion');
+    }
     return inspectPreflight(
       new Client({
         ...config,

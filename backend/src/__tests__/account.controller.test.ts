@@ -193,8 +193,12 @@ describe('accountController.deleteAccount', () => {
   beforeEach(() => {
     (mockPool.connect as jest.Mock).mockResolvedValue({
       query: jest.fn((sql: string, values?: unknown[]) => {
-        if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(sql)) return Promise.resolve({ rows: [] });
-        if (sql.includes('AS blocked')) return Promise.resolve({ rows: [{ blocked: false }] });
+        if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(sql)) {
+          return Promise.resolve({ rows: [] });
+        }
+        if (sql.includes('AS blocked')) {
+          return Promise.resolve({ rows: [{ blocked: false }] });
+        }
         return (mockPool.query as jest.Mock)(sql, values);
       }),
       release: jest.fn(),
@@ -202,7 +206,7 @@ describe('accountController.deleteAccount', () => {
   });
 
   it('borra el perfil en la misma raíz que Multer y el estático', async () => {
-    const bcrypt = require('bcrypt');
+    const bcrypt = jest.requireMock('bcrypt');
     (bcrypt.compare as jest.Mock).mockReset().mockResolvedValue(true);
     (mockPool.query as jest.Mock)
       .mockReset()
@@ -243,7 +247,7 @@ describe('accountController.deleteAccount', () => {
     const next = mockNext();
 
     // Mock bcrypt.compare to return false (password mismatch)
-    const bcrypt = require('bcrypt');
+    const bcrypt = jest.requireMock('bcrypt');
     (bcrypt.compare as jest.Mock).mockResolvedValueOnce(false);
 
     (mockPool.query as jest.Mock).mockResolvedValueOnce({
@@ -272,7 +276,7 @@ describe('accountController.deleteAccount', () => {
     const next = mockNext();
 
     // Mock bcrypt.compare to return true (password match)
-    const bcrypt = require('bcrypt');
+    const bcrypt = jest.requireMock('bcrypt');
     (bcrypt.compare as jest.Mock).mockResolvedValueOnce(true);
 
     // First query: SELECT user

@@ -92,8 +92,9 @@ describe('Notes Controller', () => {
         if (
           ['BEGIN', 'COMMIT', 'ROLLBACK'].includes(sql) ||
           sql.startsWith('DELETE FROM shared_notes')
-        )
+        ) {
           return { rows: [], rowCount: 0 };
+        }
         return mockPool.query(sql, args);
       },
       release: jest.fn(),

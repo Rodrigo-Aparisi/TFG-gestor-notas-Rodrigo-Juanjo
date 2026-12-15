@@ -7,7 +7,9 @@ let expireTrash: () => Promise<void>;
 beforeAll(async () => {
   f = await openSharingFixture();
   expireTrash = async () => {
-    const lifecycle = require('../../utils/noteLifecycle') as { expireTrash(): Promise<void> };
+    const lifecycle = jest.requireActual('../../utils/noteLifecycle') as {
+      expireTrash(): Promise<void>;
+    };
     await lifecycle.expireTrash();
   };
 });
@@ -20,7 +22,9 @@ afterEach(async () => {
   );
 });
 afterAll(async () => {
-  if (f) await f.close();
+  if (f) {
+    await f.close();
+  }
 });
 async function blockedBy(pid: number): Promise<number> {
   const end = Date.now() + 5000;
@@ -29,7 +33,9 @@ async function blockedBy(pid: number): Promise<number> {
       'SELECT pid FROM pg_stat_activity WHERE datname=current_database() AND $1=ANY(pg_blocking_pids(pid))',
       [pid]
     );
-    if (r.rows.length) return r.rows[0].pid;
+    if (r.rows.length) {
+      return r.rows[0].pid;
+    }
     await new Promise(resolve => setTimeout(resolve, 20));
   }
   throw new Error('No apareció el bloqueo esperado');
@@ -128,11 +134,12 @@ it.each([
   'empty',
   'expire',
 ])('%s espera la misma fila de nota', async action => {
-  if (['restore', 'empty', 'expire'].includes(action))
+  if (['restore', 'empty', 'expire'].includes(action)) {
     await f.db.pool.query(
       "UPDATE notes SET is_deleted=true,deleted_at=NOW()-INTERVAL '31 days' WHERE id=$1",
       [s.note]
     );
+  }
   const h = await holder();
   let pending: Promise<{ status: number }> | undefined;
   try {
@@ -185,12 +192,15 @@ it.each([
     await blockedBy(h.pid);
     await h.client.query('COMMIT');
     expect([200, 204]).toContain((await pending).status);
-    if (['change', 'revoke', 'leave', 'delete', 'bulk', 'empty', 'expire'].includes(action))
+    if (['change', 'revoke', 'leave', 'delete', 'bulk', 'empty', 'expire'].includes(action)) {
       expect((await edit()).status).toBe(403);
+    }
   } finally {
     await h.client.query('ROLLBACK');
     h.client.release();
-    if (pending) await Promise.allSettled([pending]);
+    if (pending) {
+      await Promise.allSettled([pending]);
+    }
   }
 });
 it('borrar después de una restauración concurrente vuelve a leer el estado bajo bloqueo', async () => {
@@ -214,7 +224,9 @@ it('borrar después de una restauración concurrente vuelve a leer el estado baj
   } finally {
     await h.client.query('ROLLBACK');
     h.client.release();
-    if (pending) await Promise.allSettled([pending]);
+    if (pending) {
+      await Promise.allSettled([pending]);
+    }
   }
 });
 it('papelera individual y restauración nunca recuperan concesiones', async () => {
@@ -326,7 +338,9 @@ it.each(['create', 'add'])(
     } finally {
       await h.client.query('ROLLBACK');
       h.client.release();
-      if (pending) await Promise.allSettled([pending]);
+      if (pending) {
+        await Promise.allSettled([pending]);
+      }
     }
   }
 );

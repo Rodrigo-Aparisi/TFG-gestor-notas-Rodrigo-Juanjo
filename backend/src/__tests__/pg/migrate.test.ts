@@ -25,7 +25,9 @@ const expected: SchemaManifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8
 const ledger = (connection: ClientConfig) =>
   withClient(connection, async c => {
     const exists = await c.query("SELECT to_regclass('public.schema_migrations') AS t");
-    if (exists.rows[0].t === null) return null;
+    if (exists.rows[0].t === null) {
+      return null;
+    }
     const { rows } = await c.query('SELECT version FROM schema_migrations ORDER BY version');
     return rows.map(r => r.version as string);
   });
@@ -39,14 +41,20 @@ function migrationsWith(extra: Record<string, string>): string {
   const dir = copyMigrations({});
   fixtureDirs.push(dir);
   for (const file of fs.readdirSync(dir)) {
-    if (file.endsWith('.sql') && file.slice(0, 3) > '003') fs.unlinkSync(path.join(dir, file));
+    if (file.endsWith('.sql') && file.slice(0, 3) > '003') {
+      fs.unlinkSync(path.join(dir, file));
+    }
   }
-  for (const [file, sql] of Object.entries(extra)) fs.writeFileSync(path.join(dir, file), sql);
+  for (const [file, sql] of Object.entries(extra)) {
+    fs.writeFileSync(path.join(dir, file), sql);
+  }
   return dir;
 }
 const runnerBaselineDir = migrationsWith({});
 afterAll(() => {
-  for (const dir of fixtureDirs) fs.rmSync(dir, { recursive: true, force: true });
+  for (const dir of fixtureDirs) {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 const options = (db: EmptyDb, extra: Partial<RunOptions> = {}): RunOptions => ({
@@ -234,7 +242,9 @@ describe('adoption of an existing database without ledger', () => {
     await withClient(db.connection, c => c.query(change));
     const error = await rejection(runMigrations(options(db)));
     expect(error.message).toContain('El esquema no coincide con 000 a 003');
-    for (const difference of differences) expect(error.message).toContain(difference);
+    for (const difference of differences) {
+      expect(error.message).toContain(difference);
+    }
     expect(await ledger(db.connection)).toBeNull();
   });
 

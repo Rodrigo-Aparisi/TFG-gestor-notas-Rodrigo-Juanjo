@@ -22,8 +22,9 @@ const image = z
   .max(500)
   .refine(value => {
     try {
-      if (/[\\%"'<>\s]/.test(value) || value.includes('..') || value.startsWith('//'))
+      if (/[\\%"'<>\s]/.test(value) || value.includes('..') || value.startsWith('//')) {
         throw new Error();
+      }
       const base = new URL(getBaseServerUrl());
       const url = new URL(value, base);
       const origins = new Set([base.origin, new URL(getAppUrl2()).origin]);
@@ -36,8 +37,9 @@ const image = z
         !/^\/(?:note-images|uploads\/note-images|uploads\/group-note-images)\/[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(
           url.pathname
         )
-      )
+      ) {
         throw new Error();
+      }
       return true;
     } catch {
       return false;

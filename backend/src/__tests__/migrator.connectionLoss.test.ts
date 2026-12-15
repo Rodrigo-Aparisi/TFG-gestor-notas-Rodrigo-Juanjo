@@ -85,11 +85,15 @@ describe('connection lost while the baseline manifest is built', () => {
     async ({ error, lost, inFlight, lines, reported }) => {
       let fired = false;
       pgMock.Client.onQuery = async client => {
-        if (fired || !isTemporary(client)) return;
+        if (fired || !isTemporary(client)) {
+          return;
+        }
         fired = true;
         setImmediate(() => lost(pgMock.Client.instances).lose(error));
         await nextTurn();
-        if (inFlight) throw error;
+        if (inFlight) {
+          throw error;
+        }
       };
       const logged: string[] = [];
 
