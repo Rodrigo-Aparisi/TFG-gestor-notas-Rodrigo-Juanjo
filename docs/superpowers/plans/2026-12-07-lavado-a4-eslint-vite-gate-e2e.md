@@ -741,7 +741,7 @@ ALLOWED_ORIGINS=https://localhost:18443
 SMTP_HOST=mailpit
 SMTP_PORT=1025
 SMTP_SECURE=false
-MAIL_FROM=e2e@localhost
+MAIL_FROM=e2e@example.test
 REACT_APP_API_URL=/api
 TZ=Europe/Madrid
 RATE_LIMIT_LOGIN_MAX=1000
@@ -761,14 +761,15 @@ prueba en M9.4; si no, la dirección pasa a `https://localhost:18443` con `auto_
 ### Task 9.4: `e2e/` y los recorridos (commit 4)
 
 `e2e/package.json` con `@playwright/test` 1.66.0 y `typescript` 5.9.3, lock propio por `npm24 e2e install`.
-`playwright.config.ts`: `baseURL` de `E2E_BASE_URL`, `ignoreHTTPSErrors: true`, un proyecto `chromium`, `retries:
-0`, reporter `list` y `html` (a `e2e/playwright-report`). Ayudas: `helpers/users.ts` (usuario único por test vía la
+`playwright.config.ts`: `baseURL` de `E2E_BASE_URL`, `ignoreHTTPSErrors: true`, dos proyectos: `chromium` (todo salvo
+`tras-recrear.spec.ts`) y `tras-recrear` (`testMatch: 'tras-recrear.spec.ts'`), `retries: 0`, reporter `list` y `html` (a `e2e/playwright-report`). Ayudas: `helpers/users.ts` (usuario único por test vía la
 API de registro), `helpers/mailpit.ts` (buscar el último correo para una dirección por la API de Mailpit en `MAILPIT_API`,
 `http://127.0.0.1:18026/api/v1`). Recorridos (spec 3.4), un fichero cada uno: registro; login; nota crear, editar y
 borrar; compartir solo lectura; recordatorio (crear, editar, completar, la hora mostrada es la guardada); imagen de
 nota (subir, ver, sustituir, borrar) y otra vez tras recrear contenedores (proyecto `tras-recrear`, que
 `scripts/e2e.sh` corre después de recrear backend y frontend: la imagen subida antes, con su id guardado en
-`e2e/test-results/antes.json`, sigue sirviéndose con 200 y el mismo tamaño); imagen de perfil e
+`e2e/estado/antes.json`, fuera de `test-results/` porque Playwright vacía esa carpeta al empezar cada
+ejecución; `e2e/estado/` va en `.gitignore`, sigue sirviéndose con 200 y el mismo tamaño); imagen de perfil e
 imagen de nota de grupo con URL bajo `API_URL`; restablecer contraseña con el enlace del correo; Ajustes hace como
 mucho 5 peticiones a `/api/account/settings` en 10 s. Tiempo total y recuento: se mide en el build (M9.5).
 
