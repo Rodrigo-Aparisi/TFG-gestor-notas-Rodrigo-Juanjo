@@ -2,7 +2,7 @@
 
 ## Requisitos previos
 
-- Node.js >= 18, npm >= 9, PostgreSQL >= 14 (ver [README.md](README.md))
+- Node.js 24, npm >= 9, PostgreSQL >= 14 (ver [README.md](README.md))
 
 ## Setup
 

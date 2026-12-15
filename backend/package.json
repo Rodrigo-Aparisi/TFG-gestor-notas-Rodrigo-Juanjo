@@ -31,7 +31,7 @@
     "@types/jest": "^29.5.14",
     "@types/jsonwebtoken": "^9.0.8",
     "@types/multer": "^2.1.0",
-    "@types/node": "^22.10.9",
+    "@types/node": "^24.19.5",
     "@types/node-schedule": "^2.1.7",
     "@types/nodemailer": "^6.4.17",
     "@types/pg": "^8.10.9",
@@ -71,5 +71,8 @@
   "description": "",
   "overrides": {
     "tar": "^7.5.11"
+  },
+  "engines": {
+    "node": ">=24 <25"
   }
 }

@@ -16,5 +16,8 @@
     "frontend/src/**/*.{ts,tsx}": [
       "frontend/node_modules/.bin/prettier --write --ignore-unknown"
     ]
+  },
+  "engines": {
+    "node": ">=24 <25"
   }
 }

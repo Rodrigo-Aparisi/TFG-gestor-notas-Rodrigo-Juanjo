@@ -28,7 +28,7 @@ Aplicación web para gestionar notas personales, recordatorios y grupos colabora
 | Frontend | react-hot-toast | 2.6.0 |
 | Frontend | axios | 1.7.9 |
 | Frontend | DOMPurify | 3.3.1 |
-| Backend | Node.js | >= 18 |
+| Backend | Node.js | 24 (`>=24 <25`) |
 | Backend | Express | 4.21.2 |
 | Backend | TypeScript | 5.7.3 |
 | Backend | pg (node-postgres) | 8.11.3 |
@@ -47,7 +47,7 @@ Aplicación web para gestionar notas personales, recordatorios y grupos colabora
 
 ## Requisitos previos
 
-- **Node.js** >= 18 (se recomienda LTS)
+- **Node.js** 24 (`.nvmrc`; los `package.json` piden `>=24 <25`)
 - **npm** >= 9
 - **PostgreSQL** >= 14 en ejecución local o remota
 
