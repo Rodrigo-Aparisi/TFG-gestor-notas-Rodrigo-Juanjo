@@ -1,4 +1,4 @@
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import { Request } from 'express';
 
 // En desarrollo se salta el rate limiting para no interferir con las pruebas
