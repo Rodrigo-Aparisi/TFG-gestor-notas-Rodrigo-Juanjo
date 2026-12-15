@@ -6,7 +6,15 @@ import prettierRecommended from 'eslint-plugin-prettier/recommended';
 import globals from 'globals';
 
 export default defineConfig(
-  globalIgnores(['node_modules/', 'dist/', 'coverage/', '**/*.d.ts', '**/*.js', '**/*.cjs', '**/*.mjs']),
+  globalIgnores([
+    'node_modules/',
+    'dist/',
+    'coverage/',
+    '**/*.d.ts',
+    '**/*.js',
+    '**/*.cjs',
+    '**/*.mjs',
+  ]),
   js.configs.recommended,
   tseslint.configs.recommended,
   prettierRecommended,
