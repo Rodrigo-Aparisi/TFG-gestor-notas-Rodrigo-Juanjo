@@ -101,9 +101,8 @@ salida de Vitest y el guion del gate pasa a v3 (con línea `rerun`); en el 9, `g
    Medido (M8.4): `jsxA11y.flatConfigs.recommended` da 79 errores en 7 reglas que CRA no tenía
    (`click-events-have-key-events` 25, `no-static-element-interactions` 22, `label-has-associated-control` 14,
    `mouse-events-have-key-events` 10, `no-noninteractive-element-interactions` 4, `interactive-supports-focus` 3,
-   `no-noninteractive-tabindex` 1). Arreglarlas cambia el marcado y el teclado. El prototipo las deja en `off` y las
-   pasa a C, como las del compilador; es una pregunta nueva para Nix, que el coordinador le lleva antes del build
-   del 8 (Task 8.6).
+   `no-noninteractive-tabindex` 1). Arreglarlas cambia el marcado y el teclado. Decisión de Nix (11, abajo): se dejan en
+   `off`, como en el prototipo, y pasan a C, como las del compilador (Task 8.6).
 10. **`VITE_API_URL`** sustituye a `REACT_APP_API_URL` en el código (6 ficheros de `src`), el Dockerfile (ARG y
     ENV), `docker-compose.yml` (arg `VITE_API_URL: ${REACT_APP_API_URL:-http://localhost:3001/api}`, la clave del
     `.env` no cambia), CI, `README.md` y `CONTRIBUTING.md`. `process.env.NODE_ENV` (2 ficheros) pasa a
@@ -563,9 +562,8 @@ eslint-plugin-react-hooks@^7.1.1 eslint-plugin-jsx-a11y@^6.10.2 eslint-config-pr
 `globals.vitest`, que globals 17.15.0 trae: `tarballs-f1.txt`); `"lint":
 "eslint ."`. Rojo (M8.4): 145 mensajes, 90 errores y 55 avisos; 79 errores son de las 7 reglas de `jsx-a11y` de la
 decisión 9, y el resto `exhaustive-deps` 4, `prefer-const` 4, `anchor-is-valid` 2, `no-unused-expressions` 1,
-`no-unused-vars` 54 avisos y `no-explicit-any` 1. Las 7 reglas de `jsx-a11y` quedan como diga Nix (pregunta de la
-decisión 9; el prototipo las deja en `off`, `mediciones/P8.patch`). Si Nix pide arreglarlas en A, esta Task se parte
-y el coordinador revisa el plan del 8 antes de seguir. Pasada aparte con `reactHooks.configs.flat.recommended`, solo
+`no-unused-vars` 54 avisos y `no-explicit-any` 1. Las 7 reglas de `jsx-a11y` se dejan en `off` y pasan a C
+(decisión de Nix 11; igual que el prototipo, `mediciones/P8.patch`). Pasada aparte con `reactHooks.configs.flat.recommended`, solo
 recuento: 28 mensajes más de 6 de las 14 reglas del compilador, que van a C. Arreglos:
 `exhaustive-deps` con `useCallback` o dependencias completas cuando no cambian cuándo corre el efecto; si lo
 cambian, excepción de línea con motivo y nota para C. `anchor-is-valid` en `Login.tsx`: `<button type="button">` con
@@ -737,7 +735,7 @@ e2e ya en verde.
 
 ## Decisiones de Nix (2026-12-15)
 
-Respuestas de Nix a las diez preguntas de la fase 1, transmitidas por el coordinador. Los pasos de arriba ya las
+Respuestas de Nix a las diez preguntas de la fase 1 (1 a 10) y a la de `jsx-a11y` (11), transmitidas por el coordinador. Los pasos de arriba ya las
 aplican.
 
 1. **ESLint 9.39.5 en backend y frontend** (decisión 1). Se revisa cuando `jsx-a11y` acepte ESLint 10.
@@ -758,6 +756,8 @@ aplican.
    resolverlo (Task 9.5). Si M9.7 muestra que falla en la base por otra causa, el coordinador lo lleva a Nix antes
    del build del 9.
 10. **Capturas**: las compara el coordinador y solo pasa a Nix las diferencias (Task 8.9).
+11. **`jsx-a11y`** (2026-12-15, `a4_jsx_a11y_2026_12_15`): las 7 reglas que dan los 79 errores se dejan en `off` en A
+    y su arreglo pasa a C. El 8 sigue sin cambios de comportamiento.
 
 ## Anexo A: evidencia de este plan
 
