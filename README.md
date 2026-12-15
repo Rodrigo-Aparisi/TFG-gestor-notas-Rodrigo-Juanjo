@@ -34,7 +34,7 @@ Aplicación web para gestionar notas personales, recordatorios y grupos colabora
 | Backend | pg (node-postgres) | 8.11.3 |
 | Backend | Zod | 3.25.76 |
 | Backend | jsonwebtoken | 9.0.2 |
-| Backend | bcrypt | 5.1.1 |
+| Backend | bcrypt | 6.0.0 |
 | Backend | Nodemailer | 7.0.3 |
 | Backend | Multer | 1.4.5-lts.1 |
 | Backend | Helmet | 8.1.0 |
