@@ -1,6 +1,6 @@
-# Lavado B: privacidad y seguridad (plan ejecutable, incrementos 1 a 6)
+# Lavado B: privacidad y seguridad (plan ejecutable, incrementos 1 a 7)
 
-**Goal:** Entregar el plan ejecutable de los incrementos 1 a 6 de B: cerrar filtraciones y autorizaciones omitidas, retirar credenciales de logs y URLs, construir impresión y correo seguros, entregar validación con zod 4, añadir preflight, identidad normalizada y destinatarios por id, y completar permisos y papelera privada con bloqueos comunes sobre los contratos ya entregados por A2. Los nueve incrementos restantes conservan su objetivo, dependencias y aceptación; se detallarán sobre las interfaces efectivamente disponibles de A.
+**Goal:** Entregar el plan ejecutable de los incrementos 1 a 7 de B: cerrar filtraciones y autorizaciones omitidas, retirar credenciales de logs y URLs, construir impresión y correo seguros, entregar validación con zod 4, añadir preflight, identidad normalizada y destinatarios por id, completar permisos y papelera privada, y coordinar sesión, medios e impresión dentro y entre pestañas antes de activar la rotación del servidor. Los ocho incrementos restantes conservan su objetivo, dependencias y aceptación; se detallarán sobre las interfaces efectivamente disponibles de A.
 
 **Architecture:** Cambios acotados sobre Express 4, PostgreSQL y la SPA actual. Primero se cierran las fronteras existentes sin cambiar el esquema. Después se sustituye el transporte del reset, se elimina la interpolación HTML y se conecta la validación a los valores que usan los controladores. No se anticipan las tablas de sesiones, identidad ni adjuntos. Cada tarea contiene una prueba roja, su ejecución, el código mínimo, la comprobación verde y un commit. Ejecutar en orden; no integrar un incremento incompleto.
 
@@ -6512,13 +6512,1558 @@ Esperado respecto a 38bb016: backend 51 suites/502 casos; PG 9/125; frontend 30/
 
 ## Incremento 7. Coordinación de sesión dentro y entre pestañas
 
-**Goal:** Una renovación compartida por pestaña, exclusión mediante Web Locks y comunicación por BroadcastChannel, pendientes siempre resueltos, un único reintento y cierre de medios e impresión. Preparar al cliente antes de activar la rotación del servidor.
+**Goal:** Compartir el arranque y la renovación, resolver todos los pendientes, limitar cada petición original a un reintento y cerrar inmediatamente trabajo privado, medios e impresión. Preparar el cliente antes de activar la rotación del servidor.
 
-**Files:** `frontend/src/services/api.ts`, `auth.ts`, `tokenStore.ts`, nuevo coordinador de sesión, `AuthContext.tsx`, `authEvents.ts`, `exportHelpers.ts`, pruebas de bootstrap, refresh, logout y guardado de cuenta.
+**Base y rama:** `lavado-b/07-sesion`, desde `lavado` en `ecfb382857f1e5d7a43930fafa1e0b536bec12c2`. Al implementar, ejecutar desde la raíz:
 
-**Interfaz de A que espera:** A4, `e2e/` con varias pestañas, Caddy de prueba HTTPS y límites configurables. A2, `testDb` para ensayar el protocolo con el servidor del incremento 8. La unidad de coordinación puede desarrollarse antes, pero no se declara integrado el protocolo sin ambos extremos.
+~~~bash
+git switch -c lavado-b/07-sesion ecfb382857f1e5d7a43930fafa1e0b536bec12c2
+~~~
 
-**Pruebas que lo bloquean:** bootstrap y múltiples 401, dos pestañas con la misma cookie, fallo de red y respuesta perdida, entorno sin Web Locks/BroadcastChannel y cierre acotado. Conservar época de `tokenStore`; refresh tardío lanza `SessionClosedError`, sin token, usuario, reintento ni aviso de sesión expirada. Logout sale inmediatamente, sin esperar acceso, con tres segundos de máximo y limpieza incondicional; el login espera todos los logouts registrados durante la espera. Guardar cuenta actualiza identidad sin revivir una época cerrada. Conservar logout por cookie con CSRF y Bearer opcional hasta su adaptación del 8.
+Esperado: código 0, rama creada en esa base. Este turno solo escribe y confirma el plan. No ejecutar instalaciones, pruebas ni Docker durante su redacción. Para implementar, Claude prepara las dependencias y el entorno de aceptación; usar Node 24, Vitest y los comandos actuales, no CRA, Jest frontend ni el typecheck provisional de los primeros incrementos. No hacer push ni ejecutar `git config`. Entrada en lavado solo después del gate, revisión de Claude y OK de Nix. Si lavado avanza, incorporarlo mediante merge y conservar los cambios de A.
+
+**Interfaces de A:** A4 ya entrega `e2e/`, `createUser`, `loginUI`, `apiToken`, `auth`, `png`, Caddy HTTPS y Mailpit. A9 entrega límites configurables, `scripts/gate.sh` y `scripts/e2e.sh`. Este último no acepta filtros: levanta la pila aislada, ejecuta Chromium, recrea backend/frontend, ejecuta `tras-recrear` y elimina sus volúmenes al salir. No modificarlo ni sustituir HTTPS por HTTP. A2 entrega `testDb`; sus pruebas del protocolo de rotación se ejecutarán con el servidor de B8. B7 acepta la coordinación del cliente frente al servidor actual, sin afirmar integrada la rotación, los digests, la cookie de medios ni la revocación persistida de B8/B11.
+
+**Migración y concurrencia con A:** ninguna migración prevista; si aparece una necesidad real, proponer `006_<nombre>.sql` y confirmar el número con el coordinador antes de escribirla. No modificar Dockerfiles, `docker-compose*.yml`, `frontend/nginx.conf`, `frontend/security-headers.conf`, `backend/src/config/logger.ts`, `backend/src/index.ts`, `backend/src/utils/shutdown.ts`, `backend/start.sh` ni los documentos que A5 retira en `lavado-a/10-imagenes`. Este diseño no necesita ninguno. Una necesidad sobrevenida se plantea a Nix con el cambio concreto.
+
+**Aceptación:** base backend `test:ci` 53 suites/563 casos, PostgreSQL 9/125, frontend 31 archivos/164 casos; e2e rc 0. Cada tarea indica su delta y acumulado; no son resultados ejecutados al redactar. Se conservan todos los casos del hotfix, incluidos `AuthContext.logoutRaces`, `tokenStore`, `settingsAccountSync`, `api`, `auth.routes` y `auth.controller`. Las pruebas nuevas de Vitest usan JSDOM y dobles, nunca lo presentan como navegador. Con `mockReset: true` de `frontend/vite.config.mts`, toda implementación de un `vi.fn` se fija en `beforeEach` o dentro del caso. No añadir logs: `logSinks.test.ts` debe pasar sin ampliar `safe`, y nunca se registra `error.message` (`b2m_log_clash_closed_category_2026_12_08`).
+
+La credencial de acceso solo reside en memoria o en mensajes efímeros del canal del mismo origen. El almacenamiento conserva el marcador `user` existente y únicamente metadatos de coordinación nuevos: versión aleatoria no autenticadora y plazos de logout. No guarda tokens ni respuestas de refresh. Un mensaje sin correlación, de otra versión o tardío no instala una credencial. Sin Web Locks o BroadcastChannel se mantiene el plazo global de cinco segundos, a lo sumo dos POST de refresh si el primero devuelve 409 y un solo reintento de la petición original. El fallo puede exigir login. El 409 se ensaya con dobles del cliente; la ventana de cinco segundos y su decisión transaccional siguen siendo trabajo del servidor B8.
+
+Los pasos rojos y verdes corresponden a árboles distintos. Ejecutar una vez las pruebas de cada cambio y registrar el resultado con su commit; no repetirlas sobre un commit sin cambios. Claude ejecutará una vez el gate completo del candidato final sobre `git archive`. Si hay merge, ejecutar una vez el gate completo sobre ese commit final. No duplicar manualmente pasos ya incluidos por el runner del coordinador.
+
+### Task 7.1: Promesa compartida, plazo y época de renovación
+
+**Files:** crear `frontend/src/services/sessionCoordinator.ts` y `frontend/src/services/__tests__/sessionCoordinator.test.ts`; modificar `frontend/src/services/tokenStore.ts`.
+
+**Interfaces:** Consumes: `tokenStore.epoch`, `SessionClosedError`, señal de cierre privado y transporte de refresh sin interceptor. Produces: `createSessionCoordinator`, una promesa por época, cancelación que no depende de que el transporte coopere, plazo total de 5000 ms, extensión de exclusión y consulta de pares para 7.2.
+
+- [ ] **Step 1: Rojo.** Crear `sessionCoordinator.test.ts` completo:
+
+~~~ts
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createSessionCoordinator, RefreshPorts } from '../sessionCoordinator';
+import { isSessionClosedError } from '../tokenStore';
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
+  return { promise, resolve, reject };
+}
+function fixture() {
+  let epoch = 0;
+  let token: string | null = null;
+  const listeners = new Set<() => void>();
+  const store = {
+    get: () => token,
+    set: (value: string | null) => { token = value; },
+    epoch: () => epoch,
+    subscribeClose: (listener: () => void) => {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+    clear: () => { epoch += 1; token = null; listeners.forEach(fn => fn()); },
+  };
+  const request = vi.fn<RefreshPorts['request']>();
+  request.mockResolvedValue('nuevo');
+  return { store, request };
+}
+beforeEach(() => { vi.useFakeTimers(); localStorage.clear(); sessionStorage.clear(); });
+afterEach(() => { vi.useRealTimers(); });
+
+it('bootstrap y tres consumidores comparten exactamente la promesa', async () => {
+  const f = fixture();
+  const reply = deferred<string>();
+  f.request.mockReturnValue(reply.promise);
+  const c = createSessionCoordinator(f);
+  const a = c.refresh();
+  expect(c.refresh()).toBe(a);
+  expect(c.refresh()).toBe(a);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(f.request).toHaveBeenCalledTimes(1);
+  reply.resolve('nuevo');
+  await expect(a).resolves.toBe('nuevo');
+  expect(f.store.get()).toBe('nuevo');
+});
+it('rechaza todos los pendientes cuando falla la red', async () => {
+  const f = fixture();
+  f.request.mockRejectedValue(new Error('red'));
+  const c = createSessionCoordinator(f);
+  const results = await Promise.allSettled([c.refresh(), c.refresh(), c.refresh()]);
+  expect(results.map(r => r.status)).toEqual(['rejected', 'rejected', 'rejected']);
+  expect(f.request).toHaveBeenCalledTimes(1);
+});
+it('el plazo incluye la espera del lock y no deja pendientes', async () => {
+  const f = fixture();
+  const exclusive = vi.fn<NonNullable<RefreshPorts['exclusive']>>();
+  exclusive.mockReturnValue(new Promise<string>(() => {}));
+  const c = createSessionCoordinator({ ...f, exclusive });
+  const result = c.refresh().catch(error => error);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect((await result).name).toBe('RefreshTimeoutError');
+  expect(f.request).not.toHaveBeenCalled();
+});
+it('logout rechaza ya y un transporte tardío no escribe token', async () => {
+  const f = fixture();
+  const reply = deferred<string>();
+  f.request.mockReturnValue(reply.promise);
+  const result = createSessionCoordinator(f).refresh().catch(error => error);
+  await vi.advanceTimersByTimeAsync(0);
+  f.store.clear();
+  expect(isSessionClosedError(await result)).toBe(true);
+  reply.resolve('tardío');
+  await vi.advanceTimersByTimeAsync(0);
+  expect(f.store.get()).toBeNull();
+  expect(f.request.mock.calls[0][0].aborted).toBe(true);
+});
+it('el fallo antiguo no modifica el token de un login posterior', async () => {
+  const f = fixture();
+  const reply = deferred<string>();
+  f.request.mockReturnValue(reply.promise);
+  const result = createSessionCoordinator(f).refresh().catch(error => error);
+  await vi.advanceTimersByTimeAsync(0);
+  f.store.clear();
+  f.store.set('login-nuevo');
+  reply.reject(new Error('red'));
+  expect(isSessionClosedError(await result)).toBe(true);
+  expect(f.store.get()).toBe('login-nuevo');
+});
+it('un conflicto permite solo un intento adicional con la cookie actual', async () => {
+  const f = fixture();
+  f.request.mockRejectedValueOnce(409).mockResolvedValue('sucesor');
+  const c = createSessionCoordinator({ ...f, conflict: error => error === 409 });
+  await expect(c.refresh()).resolves.toBe('sucesor');
+  expect(f.request).toHaveBeenCalledTimes(2);
+});
+it('dos conflictos terminan sin recursión', async () => {
+  const f = fixture();
+  f.request.mockRejectedValue(409);
+  const c = createSessionCoordinator({ ...f, conflict: error => error === 409 });
+  await expect(c.refresh()).rejects.toBe(409);
+  expect(f.request).toHaveBeenCalledTimes(2);
+});
+it('no persiste credenciales y rechaza una versión cambiada sin evento', async () => {
+  const f = fixture();
+  let version = 'a';
+  const reply = deferred<string>();
+  f.request.mockReturnValue(reply.promise);
+  const result = createSessionCoordinator({ ...f, version: () => version })
+    .refresh().catch(error => error);
+  await vi.advanceTimersByTimeAsync(0);
+  version = 'b';
+  reply.resolve('secreto-sintético');
+  expect(isSessionClosedError(await result)).toBe(true);
+  expect(f.store.get()).toBeNull();
+  expect(localStorage.length + sessionStorage.length).toBe(0);
+});
+~~~
+
+- [ ] **Step 2: Ejecutar el rojo.**
+
+~~~bash
+(cd frontend && npx vitest run src/services/__tests__/sessionCoordinator.test.ts)
+~~~
+
+Esperado: código 1 por módulo nuevo ausente. Después de crear sus exports, los ocho contratos deben fallar contra un transporte directo sin coordinación; no aceptar errores de hoisting ni de mocks reiniciados como evidencia funcional.
+
+- [ ] **Step 3: Implementación mínima.** En `tokenStore.ts`, ampliar el import de `authEvents` y sustituir `clear`; añadir `subscribeClose` al objeto, conservando sin cambios `SessionClosedError`, `trackLogout` y el bucle de `logoutsSettled`:
+
+~~~ts
+import { authEvents, emitPrivateSessionClosed, PRIVATE_SESSION_CLOSED_EVENT } from '../utils/authEvents';
+// Miembros del objeto tokenStore:
+clear: (): void => {
+  accessToken = null;
+  epoch += 1;
+  emitPrivateSessionClosed();
+},
+subscribeClose: (listener: () => void): (() => void) => {
+  authEvents.addEventListener(PRIVATE_SESSION_CLOSED_EVENT, listener);
+  return () => authEvents.removeEventListener(PRIVATE_SESSION_CLOSED_EVENT, listener);
+},
+~~~
+
+Crear `sessionCoordinator.ts` completo:
+
+~~~ts
+import { sessionClosedError } from './tokenStore';
+export interface RefreshPorts {
+  store: {
+    get(): string | null;
+    set(token: string | null): void;
+    epoch(): number;
+    subscribeClose(listener: () => void): () => void;
+  };
+  request(signal: AbortSignal): Promise<string>;
+  version?: () => string;
+  exclusive?: (signal: AbortSignal, work: () => Promise<string>) => Promise<string>;
+  peer?: (excluded: string | null, signal: AbortSignal) => Promise<string | null>;
+  conflict?: (error: unknown) => boolean;
+}
+export function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    signal.addEventListener('abort', abort, { once: true });
+    if (signal.aborted) abort();
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+  });
+}
+export function createSessionCoordinator(ports: RefreshPorts) {
+  let flight: { epoch: number; promise: Promise<string> } | undefined;
+  return {
+    refresh(excluded: string | null = ports.store.get()): Promise<string> {
+      const epoch = ports.store.epoch();
+      if (flight?.epoch === epoch) return flight.promise;
+      const version = ports.version?.();
+      const controller = new AbortController();
+      const signal = controller.signal;
+      const unsubscribe = ports.store.subscribeClose(() => controller.abort(sessionClosedError()));
+      const timer = setTimeout(() => {
+        const error = new Error('No se pudo renovar la sesión a tiempo');
+        error.name = 'RefreshTimeoutError';
+        controller.abort(error);
+      }, 5000);
+      const check = () => {
+        if (ports.store.epoch() !== epoch || ports.version?.() !== version) throw sessionClosedError();
+        if (signal.aborted) throw signal.reason;
+      };
+      const accept = (token: string) => {
+        check();
+        if (!token || typeof token !== 'string') throw new Error('Respuesta de sesión inválida');
+        ports.store.set(token);
+        return token;
+      };
+      const work = async () => {
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          check();
+          const shared = await ports.peer?.(excluded, signal);
+          check();
+          if (shared) return accept(shared);
+          try {
+            return accept(await ports.request(signal));
+          } catch (error) {
+            check();
+            if (attempt === 1 || !ports.conflict?.(error)) throw error;
+          }
+        }
+        throw new Error('Renovación agotada');
+      };
+      const started = Promise.resolve().then(() => {
+        check();
+        return ports.exclusive
+          ? ports.exclusive(signal, () => abortable(work(), signal))
+          : work();
+      });
+      const promise = abortable(started, signal)
+        .catch(error => {
+          if (ports.store.epoch() !== epoch || ports.version?.() !== version) throw sessionClosedError();
+          throw error;
+        })
+        .finally(() => {
+          clearTimeout(timer);
+          unsubscribe();
+          if (flight?.promise === promise) flight = undefined;
+        });
+      flight = { epoch, promise };
+      return promise;
+    },
+  };
+}
+~~~
+
+- [ ] **Step 4: Ejecutar el verde.**
+
+~~~bash
+(cd frontend && npx vitest run src/services/__tests__/sessionCoordinator.test.ts src/services/__tests__/tokenStore.test.ts)
+~~~
+
+Esperado: código 0, 2 archivos/13 casos; ocho nuevos y cinco conservados. Delta backend 0/0, PG 0/0, frontend +1/+8. Acumulado 53/563, 9/125 y 32/172.
+
+- [ ] **Step 5: Formato y tipos.**
+
+~~~bash
+(cd frontend && npx prettier --write src/services/sessionCoordinator.ts src/services/tokenStore.ts src/services/__tests__/sessionCoordinator.test.ts && npm run typecheck)
+~~~
+
+Esperado: código 0, formato aplicado y ningún diagnóstico. El formato no cambia el comportamiento ni justifica repetir la misma prueba.
+
+- [ ] **Step 6: Commit.**
+
+~~~bash
+git add frontend/src/services/sessionCoordinator.ts frontend/src/services/tokenStore.ts frontend/src/services/__tests__/sessionCoordinator.test.ts
+git -c user.name=Codex -c user.email=codex@localhost commit -m "fix(sesion): comparte y acota la renovación por época"
+~~~
+
+Esperado: un commit con esos tres archivos y sus resultados registrados en la entrega al coordinador.
+
+### Task 7.2: Exclusión entre pestañas y barreras de cambio de sesión
+
+**Files:** crear `frontend/src/services/sessionBridge.ts`, `sessionLifecycle.ts`, `frontend/src/services/__tests__/sessionBridge.test.ts` y `sessionLifecycle.test.ts`; modificar `frontend/src/services/auth.ts`.
+
+**Interfaces:** Consumes: coordinador de 7.1, Web Locks, BroadcastChannel, `storage`, `trackLogout` y cookie HttpOnly existente. Produces: consulta correlacionada al poseedor del token mientras se tiene el lock, versión común sin secretos, cierre remoto y espera de todos los logouts registrados, incluso los que aparecen durante la espera. El logout no espera el lock del refresh. Un cambio de cuenta cierra el árbol privado de las otras pestañas; estas pueden recargar para arrancar la nueva sesión.
+
+- [ ] **Step 1: Rojo.** Crear `sessionBridge.test.ts` completo. Los dobles representan capacidades, no un navegador ni cookies reales:
+
+~~~ts
+import { expect, it, vi } from 'vitest';
+import { createSessionBridge, ChannelPort } from '../sessionBridge';
+import { abortable, createSessionCoordinator } from '../sessionCoordinator';
+
+function channels() {
+  const peers: Array<EventTarget> = [];
+  return (): ChannelPort => {
+    const target = new EventTarget();
+    peers.push(target);
+    return {
+      addEventListener: target.addEventListener.bind(target),
+      removeEventListener: target.removeEventListener.bind(target),
+      postMessage: (data: unknown) => {
+        peers.filter(peer => peer !== target).forEach(peer => {
+          queueMicrotask(() => peer.dispatchEvent(new MessageEvent('message', { data })));
+        });
+      },
+      close: () => { peers.splice(peers.indexOf(target), 1); },
+    };
+  };
+}
+function pair(locks: boolean, broadcast: boolean) {
+  const channel = channels();
+  let tail = Promise.resolve();
+  const lock = (signal: AbortSignal, work: () => Promise<string>) => {
+    const pending = tail.then(() => {
+      if (signal.aborted) throw signal.reason;
+      return work();
+    });
+    tail = pending.then(() => undefined, () => undefined);
+    return abortable(pending, signal);
+  };
+  const request = vi.fn<(signal: AbortSignal) => Promise<string>>();
+  request.mockResolvedValue('compartido');
+  const tabs = [0, 1].map(() => {
+    let token: string | null = null;
+    const store = {
+      get: () => token,
+      set: (value: string | null) => { token = value; },
+      epoch: () => 0,
+      subscribeClose: () => () => {},
+    };
+    const bridge = createSessionBridge({
+      getToken: store.get, version: () => 'v1', localVersion: () => 'v1',
+      channel: broadcast ? channel() : undefined, lock: locks ? lock : undefined,
+    });
+    return { store, bridge, coordinator: createSessionCoordinator({ ...bridge, store, request }) };
+  });
+  return { tabs, request };
+}
+it('dos pestañas con ambas capacidades hacen un POST y comparten el resultado', async () => {
+  const { tabs, request } = pair(true, true);
+  try {
+    expect(await Promise.all(tabs.map(tab => tab.coordinator.refresh()))).toEqual(['compartido', 'compartido']);
+    expect(request).toHaveBeenCalledTimes(1);
+  } finally { tabs.forEach(tab => tab.bridge.dispose()); }
+});
+it.each([[false, false], [true, false], [false, true]])(
+  'sin capacidades completas (%s, %s) todas las promesas terminan', async (locks, broadcast) => {
+    const { tabs, request } = pair(locks, broadcast);
+    try {
+      const results = await Promise.allSettled(tabs.map(tab => tab.coordinator.refresh()));
+      expect(results.every(result => result.status === 'fulfilled')).toBe(true);
+      expect(request.mock.calls.length).toBeLessThanOrEqual(2);
+      tabs.forEach(tab => tab.store.set(null));
+      request.mockRejectedValue(new Error('red'));
+      const failed = await Promise.allSettled(tabs.map(tab => tab.coordinator.refresh()));
+      expect(failed.every(result => result.status === 'rejected')).toBe(true);
+    } finally { tabs.forEach(tab => tab.bridge.dispose()); }
+  }
+);
+it('ignora mensajes malformados, sin correlación y de otra versión', async () => {
+  const channel = channels();
+  const a = channel();
+  const b = channel();
+  const bridge = createSessionBridge({ getToken: () => null, version: () => 'v2', localVersion: () => 'v2', channel: a });
+  try {
+    const result = bridge.peer(null, new AbortController().signal);
+    b.postMessage({ type: 'answer', version: 'v1', id: 'ajeno', token: 'antiguo' });
+    b.postMessage({ type: 'answer', version: 'v2', id: 'ajeno', token: 'antiguo' });
+    b.postMessage(null);
+    await expect(result).resolves.toBeNull();
+  } finally { bridge.dispose(); b.close(); }
+});
+it('un par cuya versión local ya no es vigente no ofrece su token antiguo', async () => {
+  const channel = channels();
+  const a = createSessionBridge({ getToken: () => 'antiguo', version: () => 'v2', localVersion: () => 'v1', channel: channel() });
+  const b = createSessionBridge({ getToken: () => null, version: () => 'v2', localVersion: () => 'v2', channel: channel() });
+  try { await expect(b.peer(null, new AbortController().signal)).resolves.toBeNull(); }
+  finally { a.dispose(); b.dispose(); }
+});
+~~~
+
+Crear `sessionLifecycle.test.ts` completo:
+
+~~~ts
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { beginLogout, beginSession, sessionVersion, synchronizeSession, waitForSessionLogouts } from '../sessionLifecycle';
+import { tokenStore, trackLogout } from '../tokenStore';
+beforeEach(() => { vi.useFakeTimers(); localStorage.clear(); tokenStore.clear(); });
+afterEach(() => { vi.useRealTimers(); });
+it('beginLogout cierra ya y el plazo remoto no excede tres segundos', async () => {
+  tokenStore.set('viejo');
+  localStorage.setItem('user', '{}');
+  localStorage.setItem('olympus.session.logout.corrupt', String(Date.now() + 10000));
+  const finish = beginLogout();
+  expect(tokenStore.get()).toBeNull();
+  expect(localStorage.getItem('user')).toBeNull();
+  let ready = false;
+  const waiting = waitForSessionLogouts().then(() => { ready = true; });
+  await vi.advanceTimersByTimeAsync(2999);
+  expect(ready).toBe(false);
+  await vi.advanceTimersByTimeAsync(1);
+  await waiting;
+  expect(ready).toBe(true);
+  finish();
+});
+it('login espera también un segundo logout registrado durante su espera', async () => {
+  let endA!: () => void;
+  let endB!: () => void;
+  trackLogout(new Promise<void>(resolve => { endA = resolve; }));
+  let ready = false;
+  const waiting = waitForSessionLogouts().then(() => { ready = true; });
+  trackLogout(new Promise<void>(resolve => { endB = resolve; }));
+  endA();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(ready).toBe(false);
+  endB();
+  await waiting;
+  expect(ready).toBe(true);
+});
+it('una versión remota borra la memoria sin borrar el usuario de la nueva cuenta', () => {
+  beginSession();
+  tokenStore.set('viejo');
+  localStorage.setItem('user', '{"id":"otra"}');
+  localStorage.setItem('olympus.session.version', 'otra-version');
+  window.dispatchEvent(new StorageEvent('storage', { key: 'olympus.session.version' }));
+  expect(tokenStore.get()).toBeNull();
+  expect(localStorage.getItem('user')).toBe('{"id":"otra"}');
+  expect(synchronizeSession()).toBe(false);
+});
+it('cambiar de cuenta cambia versión y época antes de instalar credenciales', () => {
+  const epoch = tokenStore.epoch();
+  const version = sessionVersion();
+  tokenStore.set('viejo');
+  beginSession();
+  expect(tokenStore.epoch()).toBeGreaterThan(epoch);
+  expect(sessionVersion()).not.toBe(version);
+  expect(tokenStore.get()).toBeNull();
+  expect(Object.values(localStorage).some(value => value === 'viejo')).toBe(false);
+});
+~~~
+
+- [ ] **Step 2: Ejecutar el rojo.**
+
+~~~bash
+(cd frontend && npx vitest run src/services/__tests__/sessionBridge.test.ts src/services/__tests__/sessionLifecycle.test.ts)
+~~~
+
+Esperado: código 1 por los dos módulos ausentes. Son diez casos nuevos: seis de capacidades/canal y cuatro de ciclo de sesión.
+
+- [ ] **Step 3: Implementación mínima.** Crear `sessionBridge.ts` completo:
+
+~~~ts
+export interface ChannelPort {
+  postMessage(data: unknown): void;
+  addEventListener(type: string, listener: EventListener): void;
+  removeEventListener(type: string, listener: EventListener): void;
+  close(): void;
+}
+interface BridgePorts {
+  getToken(): string | null;
+  version(): string;
+  localVersion(): string;
+  channel?: ChannelPort;
+  lock?: (signal: AbortSignal, work: () => Promise<string>) => Promise<string>;
+}
+export function createSessionBridge(ports: BridgePorts) {
+  const pending = new Map<string, { version: string; finish: (token: string | null) => void }>();
+  const send = (data: unknown): boolean => {
+    try { ports.channel?.postMessage(data); return Boolean(ports.channel); }
+    catch { return false; }
+  };
+  const receive: EventListener = event => {
+    const value: unknown = (event as MessageEvent<unknown>).data;
+    if (!value || typeof value !== 'object') return;
+    const data = value as Record<string, unknown>;
+    if (typeof data.id !== 'string' || typeof data.version !== 'string') return;
+    if (data.version !== ports.version() || data.version !== ports.localVersion()) return;
+    if (data.type === 'query' && (data.excluded === null || typeof data.excluded === 'string')) {
+      const token = ports.getToken();
+      if (token && token !== data.excluded) send({ type: 'answer', id: data.id, version: data.version, token });
+    }
+    if (data.type === 'answer' && typeof data.token === 'string' && data.token) {
+      const waiting = pending.get(data.id);
+      if (waiting?.version === data.version) waiting.finish(data.token);
+    }
+  };
+  ports.channel?.addEventListener('message', receive);
+  return {
+    exclusive: (signal: AbortSignal, work: () => Promise<string>): Promise<string> =>
+      ports.lock ? ports.lock(signal, work) : work(),
+    peer: (excluded: string | null, signal: AbortSignal): Promise<string | null> => {
+      if (!ports.channel || signal.aborted) return Promise.resolve(null);
+      const id = crypto.randomUUID();
+      const version = ports.version();
+      return new Promise(resolve => {
+        const finish = (token: string | null) => {
+          clearTimeout(timer);
+          pending.delete(id);
+          signal.removeEventListener('abort', abort);
+          resolve(token === excluded ? null : token);
+        };
+        const abort = () => finish(null);
+        const timer = setTimeout(() => finish(null), 100);
+        pending.set(id, { version, finish });
+        signal.addEventListener('abort', abort, { once: true });
+        if (!send({ type: 'query', id, version, excluded })) finish(null);
+      });
+    },
+    dispose: () => {
+      pending.forEach(waiting => waiting.finish(null));
+      ports.channel?.removeEventListener('message', receive);
+      ports.channel?.close();
+    },
+  };
+}
+~~~
+
+Crear `sessionLifecycle.ts` completo. La limpieza remota no borra el marcador que acaba de escribir una nueva cuenta:
+
+~~~ts
+import { logoutsSettled, tokenStore } from './tokenStore';
+const VERSION = 'olympus.session.version';
+const LOGOUT = 'olympus.session.logout.';
+export const sessionVersion = (): string => localStorage.getItem(VERSION) || 'legacy';
+let localVersion = sessionVersion();
+export const localSessionVersion = (): string => localVersion;
+export function synchronizeSession(): boolean {
+  const current = sessionVersion();
+  if (current === localVersion) return false;
+  localVersion = current;
+  tokenStore.clear();
+  return true;
+}
+window.addEventListener('storage', event => {
+  if (event.key === VERSION || event.key === null) synchronizeSession();
+});
+export function beginSession(): void {
+  localVersion = crypto.randomUUID();
+  localStorage.setItem(VERSION, localVersion);
+  localStorage.removeItem('user');
+  tokenStore.clear();
+}
+export const closeSession = beginSession;
+export function beginLogout(): () => void {
+  const key = LOGOUT + crypto.randomUUID();
+  localStorage.setItem(key, String(Date.now() + 3000));
+  closeSession();
+  return () => localStorage.removeItem(key);
+}
+export async function waitForSessionLogouts(): Promise<void> {
+  for (;;) {
+    await logoutsSettled();
+    const now = Date.now();
+    let until = now;
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith(LOGOUT)) continue;
+      const deadline = Number(localStorage.getItem(key));
+      if (!Number.isFinite(deadline) || deadline <= now || deadline > now + 3000) localStorage.removeItem(key);
+      else until = Math.max(until, deadline);
+    }
+    if (until === now) return;
+    await new Promise<void>(resolve => setTimeout(resolve, Math.min(50, until - now)));
+  }
+}
+~~~
+
+En `auth.ts`, sustituir el import de `tokenStore` y añadir estos imports y este bloque inmediatamente después de crear su instancia `api`:
+
+~~~ts
+import { tokenStore, sessionClosedError, isSessionClosedError } from './tokenStore';
+import { createSessionCoordinator } from './sessionCoordinator';
+import { createSessionBridge, ChannelPort } from './sessionBridge';
+import { beginSession, closeSession, sessionVersion, localSessionVersion, synchronizeSession, waitForSessionLogouts } from './sessionLifecycle';
+
+let channel: ChannelPort | undefined;
+try {
+  if (window.isSecureContext && typeof BroadcastChannel !== 'undefined') {
+    channel = new BroadcastChannel('olympus-session-v1');
+  }
+} catch { channel = undefined; }
+const bridge = createSessionBridge({
+  getToken: tokenStore.get, version: sessionVersion, localVersion: localSessionVersion, channel,
+  lock: typeof navigator.locks?.request === 'function'
+    ? (signal, work) => navigator.locks.request('olympus-session-refresh', { mode: 'exclusive', signal }, work)
+    : undefined,
+});
+const refresh = createSessionCoordinator({
+  store: tokenStore, version: sessionVersion, ...bridge,
+  request: async signal => (await api.post<{ token: string }>('/auth/refresh', {}, { signal })).data.token,
+  conflict: error => axios.isAxiosError(error) && error.response?.status === 409,
+});
+~~~
+
+Sustituir por completo estos miembros de `authService`; conservar registro y los demás métodos:
+
+~~~ts
+login: async (credentials: LoginCredentials): Promise<AuthResponse> => {
+  await waitForSessionLogouts();
+  synchronizeSession();
+  const epoch = tokenStore.epoch();
+  const version = sessionVersion();
+  try {
+    const response = await api.post<AuthResponse>('/auth/login', credentials);
+    if (tokenStore.epoch() !== epoch || sessionVersion() !== version) throw sessionClosedError();
+    if (response.data?.token) {
+      beginSession();
+      tokenStore.set(response.data.token);
+      localStorage.setItem('user', JSON.stringify(response.data.user));
+    }
+    return response.data;
+  } catch (error: unknown) {
+    if (isSessionClosedError(error)) throw error;
+    throw new Error(getFriendlyErrorMessage(error, 'Error en el inicio de sesión'));
+  }
+},
+refreshAccessToken: (excluded?: string | null): Promise<string> => {
+  if (synchronizeSession()) return Promise.reject(sessionClosedError());
+  return refresh.refresh(excluded);
+},
+logout: () => {
+  themeService.resetToDefault();
+  closeSession();
+},
+updateUser: async (userData: UpdateUserData): Promise<UpdateResponse> => {
+  const epoch = tokenStore.epoch();
+  const version = sessionVersion();
+  try {
+    const response = await api.put<UpdateResponse>('/auth/update', userData, {
+      headers: { Authorization: `Bearer ${tokenStore.get()}` },
+    });
+    if (tokenStore.epoch() !== epoch || sessionVersion() !== version) throw sessionClosedError();
+    if (response.data.user) localStorage.setItem('user', JSON.stringify(response.data.user));
+    return response.data;
+  } catch (error: unknown) {
+    if (isSessionClosedError(error)) throw error;
+    throw new Error(getFriendlyErrorMessage(error, 'Error al actualizar el usuario'));
+  }
+},
+~~~
+
+Sustituir `revokeSession` por este miembro. Mantener `withCredentials` y `X-Requested-With` en la instancia independiente; jamás pasa por el interceptor de 401:
+
+~~~ts
+revokeSession: async (accessToken: string | null, signal?: AbortSignal): Promise<void> => {
+  await api.post('/auth/logout', {}, {
+    signal, timeout: 3000,
+    ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}),
+  });
+},
+~~~
+ El número de versión no tiene privilegios en el servidor. El único origen de un token compartido es memoria del mismo origen, ligado a una consulta aleatoria y a la versión vigente. Los 100 ms son plazo de consulta de pares, no un retardo fijo de carga de imágenes.
+
+- [ ] **Step 4: Ejecutar el verde.**
+
+~~~bash
+(cd frontend && npx vitest run src/services/__tests__/sessionBridge.test.ts src/services/__tests__/sessionLifecycle.test.ts)
+~~~
+
+Esperado: código 0, 2 archivos/10 casos. Delta backend 0/0, PG 0/0, frontend +2/+10. Acumulado 53/563, 9/125 y 34/182.
+
+- [ ] **Step 5: Formato y tipos.**
+
+~~~bash
+(cd frontend && npx prettier --write src/services/sessionBridge.ts src/services/sessionLifecycle.ts src/services/auth.ts src/services/__tests__/sessionBridge.test.ts src/services/__tests__/sessionLifecycle.test.ts && npm run typecheck)
+~~~
+
+Esperado: código 0 y ningún diagnóstico. No editar `vite.config.mts`, paquetes ni lockfiles.
+
+- [ ] **Step 6: Commit.**
+
+~~~bash
+git add frontend/src/services/sessionBridge.ts frontend/src/services/sessionLifecycle.ts frontend/src/services/auth.ts frontend/src/services/__tests__/sessionBridge.test.ts frontend/src/services/__tests__/sessionLifecycle.test.ts
+git -c user.name=Codex -c user.email=codex@localhost commit -m "fix(sesion): coordina pestañas y espera los cierres pendientes"
+~~~
+
+Esperado: un commit con esos cinco archivos, sin secretos ni resultados de pruebas ficticios.
+
+### Task 7.3: Integrar bootstrap, interceptores, logout e identidad
+
+**Files:** modificar `frontend/src/services/api.ts`, `tokenStore.ts`, `accountService.ts`, `frontend/src/contexts/AuthContext.tsx`, `frontend/src/utils/authEvents.ts`, `frontend/src/pages/settings.tsx`, `frontend/src/pages/__tests__/settingsAccountSync.test.tsx` y `frontend/src/contexts/__tests__/AuthContext.logoutRaces.test.tsx`; crear `frontend/src/contexts/__tests__/sessionIntegration.test.tsx`.
+
+**Interfaces:** Consumes: promesa común de `authService.refreshAccessToken`, versión/época, eventos privados y barreras de logout. Produces: `_retry` por petición antes de esperar, cancelación de solicitudes privadas, ninguna respuesta antigua aplicada, contexto sincronizado con memoria y usuario actualizado solo en su época. Conserva el POST inmediato de logout por cookie, CSRF, Bearer opcional y plazo de tres segundos.
+
+- [ ] **Step 1: Rojo.** Crear `sessionIntegration.test.tsx` completo:
+
+~~~tsx
+import React from 'react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
+import { AuthProvider, useAuth } from '../AuthContext';
+import api from '../../services/api';
+import { authService } from '../../services/auth';
+import { tokenStore, isSessionClosedError } from '../../services/tokenStore';
+import { closeSession } from '../../services/sessionLifecycle';
+import { authEvents, SESSION_EXPIRED_EVENT } from '../../utils/authEvents';
+
+type Transport = (config: InternalAxiosRequestConfig) => Promise<AxiosResponse>;
+let transport: Transport;
+vi.mock('axios', async () => {
+  const actual = await vi.importActual<typeof import('axios')>('axios');
+  actual.default.defaults.adapter = (config: InternalAxiosRequestConfig) => transport(config);
+  return actual;
+});
+let sent: InternalAxiosRequestConfig[];
+const ok = (config: InternalAxiosRequestConfig, data: unknown = {}): AxiosResponse =>
+  ({ config, data, status: 200, statusText: 'OK', headers: {} });
+const denied = (config: InternalAxiosRequestConfig) => new AxiosError('Unauthorized', 'ERR_BAD_REQUEST', config, null,
+  { ...ok(config), status: 401, statusText: 'Unauthorized' });
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(yes => { resolve = yes; });
+  return { promise, resolve };
+}
+const count = (url: string) => sent.filter(config => config.url === url).length;
+function Probe() {
+  const { token, isAuthenticated, loading, logout } = useAuth();
+  return <><output data-testid="state">{loading ? 'loading' : isAuthenticated ? token : 'closed'}</output>
+    <button onClick={() => void logout()}>Salir</button></>;
+}
+function mount() {
+  localStorage.setItem('user', JSON.stringify({ id: 'u1', username: 'uno', email: 'uno@example.test' }));
+  return render(<AuthProvider><Probe /></AuthProvider>);
+}
+beforeEach(() => {
+  localStorage.clear(); closeSession(); sent = [];
+  transport = async config => {
+    sent.push(config);
+    return ok(config, config.url === '/auth/refresh' ? { token: 'boot' } : {});
+  };
+});
+afterEach(() => { vi.useRealTimers(); });
+
+it('bootstrap y varios 401 comparten el mismo refresh', async () => {
+  const reply = deferred<string>();
+  transport = async config => {
+    sent.push(config);
+    if (config.url === '/auth/refresh') return ok(config, { token: await reply.promise });
+    if (config.headers.Authorization !== 'Bearer boot') throw denied(config);
+    return ok(config);
+  };
+  mount();
+  const waiting = Promise.all([api.get('uno'), api.get('dos'), api.get('tres')]);
+  await waitFor(() => expect(count('tres')).toBe(1));
+  await act(async () => { reply.resolve('boot'); await waiting; });
+  expect(count('/auth/refresh')).toBe(1);
+  expect(screen.getByTestId('state')).toHaveTextContent('boot');
+});
+it('el fallo de renovación rechaza todos los 401 y emite una sola expiración', async () => {
+  mount();
+  await screen.findByText('boot');
+  const expired = vi.fn();
+  authEvents.addEventListener(SESSION_EXPIRED_EVENT, expired);
+  transport = async config => { sent.push(config); throw denied(config); };
+  try {
+    let results: PromiseSettledResult<AxiosResponse>[] = [];
+    await act(async () => { results = await Promise.allSettled([api.get('uno'), api.get('dos'), api.get('tres')]); });
+    expect(results.map(result => result.status)).toEqual(['rejected', 'rejected', 'rejected']);
+    expect(expired).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('state')).toHaveTextContent('closed');
+  } finally { authEvents.removeEventListener(SESSION_EXPIRED_EVENT, expired); }
+});
+it('cada original, incluidos los que esperan, se reintenta como máximo una vez', async () => {
+  mount(); await screen.findByText('boot'); sent = [];
+  transport = async config => {
+    sent.push(config);
+    if (config.url === '/auth/refresh') return ok(config, { token: 'renovado' });
+    throw denied(config);
+  };
+  await act(async () => { await Promise.allSettled([api.get('uno'), api.get('dos'), api.get('tres')]); });
+  expect(['uno', 'dos', 'tres'].map(count)).toEqual([2, 2, 2]);
+  expect(count('/auth/refresh')).toBe(1);
+});
+it('una respuesta privada posterior al cierre termina con SessionClosedError', async () => {
+  mount(); await screen.findByText('boot');
+  const reply = deferred<void>();
+  transport = async config => { sent.push(config); await reply.promise; return ok(config, { privado: true }); };
+  const result = api.get('lento').catch(error => error);
+  await waitFor(() => expect(count('lento')).toBe(1));
+  act(() => closeSession());
+  reply.resolve();
+  expect(isSessionClosedError(await result)).toBe(true);
+  expect(screen.getByTestId('state')).toHaveTextContent('closed');
+});
+it('logout envía ya y limpia la vista antes de que responda el servidor', async () => {
+  vi.useFakeTimers();
+  mount();
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+  transport = async config => { sent.push(config); return new Promise<AxiosResponse>(() => {}); };
+  fireEvent.click(screen.getByText('Salir'));
+  expect(count('/auth/logout')).toBe(1);
+  expect(screen.getByTestId('state')).toHaveTextContent('closed');
+  const config = sent.find(item => item.url === '/auth/logout')!;
+  expect(config.headers.Authorization).toBe('Bearer boot');
+  expect(config.headers['X-Requested-With']).toBe('XMLHttpRequest');
+  expect(config.withCredentials).toBe(true);
+  await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+  expect(config.signal?.aborted).toBe(true);
+});
+it('un login cuya época se cierra en vuelo no instala identidad ni token', async () => {
+  const reply = deferred<void>();
+  transport = async config => {
+    sent.push(config); await reply.promise;
+    return ok(config, { token: 'tardío', user: { id: 'u2' } });
+  };
+  const result = authService.login({ email: 'dos@example.test', password: 'Sintética123' }).catch(error => error);
+  await waitFor(() => expect(count('/auth/login')).toBe(1));
+  closeSession(); reply.resolve();
+  expect(isSessionClosedError(await result)).toBe(true);
+  expect(tokenStore.get()).toBeNull();
+  expect(localStorage.getItem('user')).toBeNull();
+});
+~~~
+
+En `settingsAccountSync.test.tsx`, añadir `act` al import de Testing Library e importar `tokenStore` de `../../services/tokenStore`. Añadir estos dos casos dentro del `describe`, conservando el caso existente y su `beforeEach`:
+
+~~~tsx
+it.each(['', 'Nueva1234'])('un guardado tardío (%s) no revive ni cierra otra cuenta', async newPassword => {
+  let deliver!: (value: unknown) => void;
+  mockUpdateUser.mockReturnValue(new Promise(resolve => { deliver = resolve; }));
+  const user = userEvent.setup();
+  renderApp();
+  await user.click(await screen.findByRole('button', { name: 'Editar datos' }));
+  await user.type(passwordField('currentPassword'), 'Actual123');
+  if (newPassword) {
+    await user.type(passwordField('newPassword'), newPassword);
+    await user.type(passwordField('confirmNewPassword'), newPassword);
+  }
+  await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+  await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledTimes(1));
+  act(() => {
+    tokenStore.clear();
+    tokenStore.set('otra-cuenta');
+    localStorage.setItem('user', '{"id":"otra"}');
+  });
+  await act(async () => { deliver({ user: { ...storedUser, username: 'tardío' } }); });
+  expect(tokenStore.get()).toBe('otra-cuenta');
+  expect(localStorage.getItem('user')).toBe('{"id":"otra"}');
+});
+~~~
+
+En `AuthContext.logoutRaces.test.tsx`, importar `closeSession` de `../../services/sessionLifecycle`. En los dos `beforeEach` existentes, sustituir únicamente la pareja `localStorage.clear(); tokenStore.clear();` por este bloque. Conserva todos los casos y aserciones; el fixture debe inicializar también la versión de sesión introducida en 7.2, sin producir un cambio remoto artificial al arrancar el siguiente caso:
+
+~~~ts
+localStorage.clear();
+closeSession();
+~~~
+
+- [ ] **Step 2: Ejecutar el rojo.**
+
+~~~bash
+(cd frontend && npx vitest run src/contexts/__tests__/sessionIntegration.test.tsx src/pages/__tests__/settingsAccountSync.test.tsx)
+~~~
+
+Esperado: código 1. La cola antigua deja pendientes al fallar, sus suscriptores pueden reintentar sin marca, logout retiene la vista hasta la respuesta y el guardado tardío cambia la identidad. El límite de Vitest denuncia los pendientes; no alargarlo para ocultarlos.
+
+- [ ] **Step 3: Implementación mínima.** En `authEvents.ts`, añadir:
+
+~~~ts
+export const TOKEN_UPDATED_EVENT = 'token-updated';
+~~~
+
+En `tokenStore.ts`, incluir `TOKEN_UPDATED_EVENT` en el import de eventos y sustituir `set`:
+
+~~~ts
+set: (token: string | null): void => {
+  accessToken = token;
+  authEvents.dispatchEvent(new Event(TOKEN_UPDATED_EVENT));
+},
+~~~
+
+En `api.ts`, incluir `InternalAxiosRequestConfig` en el import de axios, sustituir el import de eventos y el de tokenStore, añadir el de ciclo de sesión y sustituir desde el interceptor de petición hasta el final del interceptor de respuesta. Conservar íntegros todos los servicios posteriores:
+
+~~~ts
+import { authEvents, emitSessionExpired, PRIVATE_SESSION_CLOSED_EVENT } from '../utils/authEvents';
+import { isSessionClosedError, sessionClosedError, tokenStore } from './tokenStore';
+import { sessionVersion, synchronizeSession } from './sessionLifecycle';
+
+interface SessionRequest extends InternalAxiosRequestConfig {
+  _epoch?: number;
+  _version?: string;
+  _retry?: boolean;
+  _release?: () => void;
+}
+const outdated = (config: SessionRequest) =>
+  config._epoch !== tokenStore.epoch() || config._version !== sessionVersion();
+api.interceptors.request.use((config: SessionRequest) => {
+  if (synchronizeSession()) throw sessionClosedError();
+  if (config._epoch !== undefined && outdated(config)) throw sessionClosedError();
+  config._epoch = tokenStore.epoch();
+  config._version = sessionVersion();
+  const controller = new AbortController();
+  const external = config.signal;
+  const abort = () => controller.abort();
+  external?.addEventListener?.('abort', abort);
+  if (external?.aborted) abort();
+  authEvents.addEventListener(PRIVATE_SESSION_CLOSED_EVENT, abort);
+  config.signal = controller.signal;
+  config._release = () => {
+    external?.removeEventListener?.('abort', abort);
+    authEvents.removeEventListener(PRIVATE_SESSION_CLOSED_EVENT, abort);
+  };
+  const token = authService.getToken();
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  else delete config.headers.Authorization;
+  return config;
+});
+api.interceptors.response.use(
+  response => {
+    const config = response.config as SessionRequest;
+    config._release?.();
+    if (outdated(config)) throw sessionClosedError();
+    return response;
+  },
+  async (error: unknown) => {
+    if (isSessionClosedError(error)) throw error;
+    if (!axios.isAxiosError(error) || !error.config) throw error;
+    const original = error.config as SessionRequest;
+    original._release?.();
+    if (outdated(original)) throw sessionClosedError();
+    if (error.response?.status !== 401 || original._retry) throw error;
+    original._retry = true;
+    const authorization = original.headers.Authorization;
+    const rejected = typeof authorization === 'string' && authorization.startsWith('Bearer ')
+      ? authorization.slice(7) : null;
+    try {
+      const current = tokenStore.get();
+      const token = current && current !== rejected ? current : await authService.refreshAccessToken(rejected);
+      if (outdated(original)) throw sessionClosedError();
+      original.headers.Authorization = `Bearer ${token}`;
+      return api(original);
+    } catch (refreshError) {
+      if (isSessionClosedError(refreshError) || outdated(original)) throw sessionClosedError();
+      authService.logout();
+      emitSessionExpired();
+      throw error;
+    }
+  }
+);
+~~~
+
+Se elimina por completo `isRefreshing`, `refreshSubscribers`, `subscribeTokenRefresh` y `onTokenRefreshed`. El retorno `api(original)` no se espera dentro del `try`: su segundo 401 llega directamente al consumidor y no se confunde con un fallo del refresh. Todas las peticiones, también subidas, reciben señal cancelable. Una respuesta de otra época se rechaza incluso si el adaptador no atendió la cancelación.
+
+Sustituir `AuthContext.tsx` completo:
+
+~~~tsx
+import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { User } from '../types';
+import { authService } from '../services/auth';
+import { tokenStore, isSessionClosedError, trackLogout } from '../services/tokenStore';
+import { beginLogout, closeSession, sessionVersion } from '../services/sessionLifecycle';
+import { authEvents, PRIVATE_SESSION_CLOSED_EVENT, TOKEN_UPDATED_EVENT } from '../utils/authEvents';
+interface AuthContextType {
+  user: User | null;
+  token: string | null;
+  loading: boolean;
+  isAuthenticated: boolean;
+  setUser: (user: User) => void;
+  setToken: (token: string) => void;
+  updateUserProfile: (updates: Partial<User>) => void;
+  logout: () => Promise<void>;
+}
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const [user, setUserState] = useState<User | null>(() => {
+    const saved = localStorage.getItem('user');
+    return saved ? JSON.parse(saved) : null;
+  });
+  const [token, setTokenState] = useState<string | null>(() => tokenStore.get());
+  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('user')));
+  const renderEpoch = tokenStore.epoch();
+  const renderVersion = sessionVersion();
+  useEffect(() => {
+    const closed = () => { setUserState(null); setTokenState(null); setLoading(false); };
+    const changed = () => setTokenState(tokenStore.get());
+    authEvents.addEventListener(PRIVATE_SESSION_CLOSED_EVENT, closed);
+    authEvents.addEventListener(TOKEN_UPDATED_EVENT, changed);
+    return () => {
+      authEvents.removeEventListener(PRIVATE_SESSION_CLOSED_EVENT, closed);
+      authEvents.removeEventListener(TOKEN_UPDATED_EVENT, changed);
+    };
+  }, []);
+  const setUser = (value: User) => {
+    setUserState(value);
+    localStorage.setItem('user', JSON.stringify(value));
+  };
+  const setToken = (value: string) => { tokenStore.set(value); setTokenState(value); };
+  const updateUserProfile = (updates: Partial<User>) => {
+    if (!user || renderEpoch !== tokenStore.epoch() || renderVersion !== sessionVersion()) return;
+    if (updates.id && updates.id !== user.id) return;
+    setUser({ ...user, ...updates });
+  };
+  const logout = (): Promise<void> => {
+    const access = tokenStore.get();
+    const finish = beginLogout();
+    setUserState(null); setTokenState(null); setLoading(false);
+    const ending = (async () => {
+      const request = new AbortController();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          authService.revokeSession(access, request.signal),
+          new Promise<void>(resolve => {
+            timer = setTimeout(() => { request.abort(); resolve(); }, 3000);
+          }),
+        ]);
+      } catch {
+        // La limpieza local ya se hizo, incluso si el servidor falla.
+      } finally {
+        clearTimeout(timer);
+        finish();
+      }
+    })();
+    trackLogout(ending);
+    return ending;
+  };
+  useEffect(() => {
+    let cancelled = false;
+    const epoch = tokenStore.epoch();
+    const version = sessionVersion();
+    const current = () => !cancelled && epoch === tokenStore.epoch() && version === sessionVersion();
+    const bootstrap = async () => {
+      if (!localStorage.getItem('user')) { setLoading(false); return; }
+      try {
+        const value = await authService.refreshAccessToken();
+        if (current()) setTokenState(value);
+      } catch (error) {
+        if (current() && !isSessionClosedError(error)) closeSession();
+      } finally {
+        if (current()) setLoading(false);
+      }
+    };
+    void bootstrap();
+    return () => { cancelled = true; };
+  }, []);
+  return <AuthContext.Provider value={{ user, token, loading, isAuthenticated: Boolean(user), setUser, setToken, updateUserProfile, logout }}>
+    {children}
+  </AuthContext.Provider>;
+};
+export const useAuth = (): AuthContextType => {
+  const context = useContext(AuthContext);
+  if (!context) throw new Error('useAuth must be used within an AuthProvider');
+  return context;
+};
+export default AuthContext;
+~~~
+
+En `settings.tsx`, importar `tokenStore` e `isSessionClosedError` desde `../services/tokenStore` y `sessionVersion` desde `../services/sessionLifecycle`. En `handleSubmit`, inmediatamente después de `e.preventDefault()` y antes de `setLoading(true)`, insertar:
+
+~~~ts
+const savingEpoch = tokenStore.epoch();
+const savingVersion = sessionVersion();
+const currentSave = () => savingEpoch === tokenStore.epoch() && savingVersion === sessionVersion();
+~~~
+
+Justo después del `await accountService.updateUser(...)`, antes de `if (response.user)`, insertar:
+
+~~~ts
+if (!currentSave()) return;
+~~~
+
+Como primera instrucción de su `catch`, insertar:
+
+~~~ts
+if (!currentSave() || isSessionClosedError(error)) return;
+~~~
+
+Dentro de `requiresRelogin`, sustituir el `setTimeout` de navegación posterior a `await authLogout()` por `navigate('/login', { replace: true });`. Así no queda una navegación de dos segundos capaz de expulsar un login nuevo. Conservar el resto del guardado y su texto visible. En `accountService.ts`, importar `isSessionClosedError` de `./tokenStore` y añadir como primera instrucción del `catch` de `updateUser`:
+
+~~~ts
+if (isSessionClosedError(error)) throw error;
+~~~
+
+- [ ] **Step 4: Ejecutar el verde y las regresiones afectadas.**
+
+~~~bash
+(cd frontend && npx vitest run src/contexts/__tests__/sessionIntegration.test.tsx src/contexts/__tests__/AuthContext.test.tsx src/contexts/__tests__/AuthContext.logoutRaces.test.tsx src/pages/__tests__/settingsAccountSync.test.tsx src/pages/__tests__/settings.test.tsx)
+~~~
+
+Esperado: código 0, seis casos nuevos de integración y dos de guardado tardío; todos los casos previos se conservan verdes. En particular, el test del segundo logout sigue esperando ambos y ningún refresh tardío emite expiración ni modifica una sesión nueva. Delta backend 0/0, PG 0/0, frontend +1/+8. Acumulado 53/563, 9/125 y 35/190.
+
+- [ ] **Step 5: Formato y tipos.**
+
+~~~bash
+(cd frontend && npx prettier --write src/services/api.ts src/services/tokenStore.ts src/services/accountService.ts src/contexts/AuthContext.tsx src/utils/authEvents.ts src/pages/settings.tsx src/pages/__tests__/settingsAccountSync.test.tsx src/contexts/__tests__/sessionIntegration.test.tsx src/contexts/__tests__/AuthContext.logoutRaces.test.tsx && npm run typecheck)
+~~~
+
+Esperado: código 0 y ningún diagnóstico. Ningún nuevo sumidero de logs ni cambio de `safe`.
+
+- [ ] **Step 6: Commit.**
+
+~~~bash
+git add frontend/src/services/api.ts frontend/src/services/tokenStore.ts frontend/src/services/accountService.ts frontend/src/contexts/AuthContext.tsx frontend/src/utils/authEvents.ts frontend/src/pages/settings.tsx frontend/src/pages/__tests__/settingsAccountSync.test.tsx frontend/src/contexts/__tests__/sessionIntegration.test.tsx frontend/src/contexts/__tests__/AuthContext.logoutRaces.test.tsx
+git -c user.name=Codex -c user.email=codex@localhost commit -m "fix(sesion): integra renovación y evita respuestas de épocas cerradas"
+~~~
+
+Esperado: un commit con esos nueve archivos y los resultados de esta tarea.
+
+### Task 7.4: Cancelar medios e impresión y demostrar el flujo en HTTPS
+
+**Files:** crear `frontend/src/utils/privateMedia.ts`, `frontend/src/hooks/__tests__/privateMedia.test.tsx`, `e2e/tests/sesion-coordinada.spec.ts` y `e2e/tests/sesion-medios.spec.ts`; modificar `frontend/src/hooks/useProfileImage.ts`, `useImageLoader.ts`, `frontend/src/utils/exportHelpers.ts` y `frontend/src/utils/__tests__/exportHelpers.test.ts`.
+
+**Interfaces:** Consumes: cierre privado de `tokenStore`, `AuthContext.loading`, guardia existente `PrivateRoute`, renderer DOM y helpers reales de e2e. Produces: ninguna precarga privada antes del bootstrap, retirada de `src` y callbacks de cargas pendientes, cancelación de iframe y pruebas en dos páginas del mismo contexto. Mantiene los paths históricos hasta B11/B12; cancelar una carga no revoca bytes descargados ni certifica autorización de esos estáticos.
+
+- [ ] **Step 1: Rojo.** Crear `privateMedia.test.tsx` completo:
+
+~~~tsx
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { useAuth } from '../../contexts/AuthContext';
+import { useProfileImage } from '../useProfileImage';
+import { useImageLoader } from '../useImageLoader';
+import { tokenStore } from '../../services/tokenStore';
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: vi.fn() }));
+let images: HTMLImageElement[];
+function session(id: string, loading: boolean) {
+  vi.mocked(useAuth).mockReturnValue({
+    user: { id, username: id, email: id + '@example.test', profile_image: '/uploads/profile-images/' + id + '.png', created_at: new Date(0), updated_at: new Date(0) },
+    loading, token: null, isAuthenticated: true,
+    setUser: vi.fn(), setToken: vi.fn(), updateUserProfile: vi.fn(),
+    logout: vi.fn().mockResolvedValue(undefined),
+  });
+}
+beforeEach(() => {
+  images = [];
+  tokenStore.clear();
+  session('uno', false);
+  vi.stubGlobal('Image', function () {
+    const image = document.createElement('img'); images.push(image); return image;
+  });
+});
+afterEach(() => { vi.unstubAllGlobals(); document.querySelectorAll('[data-b7]').forEach(node => node.remove()); });
+it('el perfil espera al bootstrap y retira la precarga al cerrar', () => {
+  session('uno', true);
+  const { result, rerender } = renderHook(() => useProfileImage());
+  expect(images).toHaveLength(0);
+  expect(result.current.profileImageUrl).toBeNull();
+  session('uno', false); rerender();
+  expect(images).toHaveLength(1);
+  act(() => tokenStore.clear());
+  expect(images[0].getAttribute('src')).toBeNull();
+  expect(images[0].onload).toBeNull();
+  expect(result.current.profileImageUrl).toBeNull();
+});
+it('cierra precargas y elementos privados sin retirar imágenes públicas', () => {
+  const { result } = renderHook(() => useImageLoader('/note-images/uno.png'));
+  const callback = images[0].onload;
+  const privateImage = document.createElement('img'); privateImage.dataset.b7 = '';
+  privateImage.src = '/uploads/note-images/uno.png'; document.body.appendChild(privateImage);
+  const logo = document.createElement('img'); logo.dataset.b7 = '';
+  logo.src = '/sandalias_aladas.svg'; document.body.appendChild(logo);
+  act(() => {
+    tokenStore.clear();
+    callback?.call(images[0], new Event('load'));
+  });
+  expect(result.current.loaded).toBe(false);
+  expect(images[0].getAttribute('src')).toBeNull();
+  expect(privateImage.getAttribute('src')).toBeNull();
+  expect(logo.getAttribute('src')).toBe('/sandalias_aladas.svg');
+});
+it('un callback de la cuenta anterior no marca como cargada la imagen nueva', () => {
+  const { result, rerender } = renderHook(() => useProfileImage());
+  const old = images[0]; const callback = old.onload;
+  session('dos', false);
+  act(() => tokenStore.clear()); rerender();
+  expect(old.getAttribute('src')).toBeNull();
+  act(() => { callback?.call(old, new Event('load')); });
+  expect(result.current.imageLoaded).toBe(false);
+  expect(result.current.profileImageUrl).toContain('/dos.png');
+});
+~~~
+
+Añadir el import de `tokenStore` desde `../../services/tokenStore` y estos dos casos a `exportHelpers.test.ts`, sin retirar los dos existentes:
+
+~~~ts
+it('el cierre de sesión retira el src y el iframe pendiente sin imprimir', async () => {
+  const pending = exportAsPDF('Privado', 'Texto', { images: ['/note-images/uno.png'] });
+  const frame = document.querySelector('iframe')!;
+  const image = frame.contentDocument!.querySelector('img')!;
+  const print = vi.spyOn(frame.contentWindow!, 'print').mockImplementation(() => {});
+  tokenStore.clear();
+  await pending;
+  expect(image.getAttribute('src')).toBeNull();
+  expect(frame.isConnected).toBe(false);
+  expect(print).not.toHaveBeenCalled();
+});
+it('una exportación nueva cancela completamente la anterior', async () => {
+  const first = exportAsPDF('Primera', 'Texto', { images: ['/note-images/uno.png'] });
+  const old = document.querySelector('iframe')!;
+  const image = old.contentDocument!.querySelector('img')!;
+  const second = exportAsPDF('Segunda', 'Texto', { images: ['/note-images/dos.png'] });
+  cancelPrint();
+  await Promise.all([first, second]);
+  expect(image.getAttribute('src')).toBeNull();
+  expect(document.querySelector('iframe')).toBeNull();
+});
+~~~
+
+Crear `e2e/tests/sesion-coordinada.spec.ts` completo. Todos los helpers importados existen en la base; `latch` es una función local definida aquí para controlar la entrega de respuestas, sin endpoints ni hooks de producción nuevos:
+
+~~~ts
+import { expect, Page, test } from '@playwright/test';
+import { createUser, loginUI } from '../helpers/users';
+// about:blank cierra ambos documentos antes de arrancarlos de nuevo; conserva las cookies
+// y localStorage del contexto, pero no deja un tercer token vivo que evite el refresh.
+function latch() {
+  let release!: () => void;
+  const promise = new Promise<void>(resolve => { release = resolve; });
+  return { promise, release };
+}
+test('dos pestañas: bootstrap y varios 401 comparten una renovación', async ({ page, context, request }) => {
+  const user = await createUser(request);
+  await loginUI(page, user);
+  const other = await context.newPage();
+  await other.goto('/notes');
+  await expect(other.getByPlaceholder('Añade una nota...')).toBeVisible();
+  const cookie = (await context.cookies()).find(value => value.name === 'refresh_token')!;
+  expect(cookie.secure && cookie.httpOnly).toBe(true);
+  expect(cookie.sameSite).toBe('Strict');
+  expect(cookie.path).toBe('/api/auth');
+  expect(await page.evaluate(() => Boolean(navigator.locks && window.BroadcastChannel))).toBe(true);
+  const gate = latch(); let refreshes = 0;
+  const denied = new Set<Page>();
+  await context.route('**/api/auth/refresh', async route => {
+    refreshes += 1; await gate.promise; await route.continue();
+  });
+  await context.route('**/api/account/settings', async route => {
+    const source = route.request().frame().page();
+    if (!denied.has(source)) {
+      denied.add(source);
+      await route.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"sesión"}' });
+    } else await route.continue();
+  });
+  try {
+    await Promise.all([page.goto('about:blank'), other.goto('about:blank')]);
+    await Promise.all([page.goto('/notes', { waitUntil: 'domcontentloaded' }), other.goto('/notes', { waitUntil: 'domcontentloaded' })]);
+    await expect.poll(() => denied.size).toBe(2);
+    await expect.poll(() => refreshes).toBe(1);
+    gate.release();
+    for (const tab of [page, other]) {
+      await expect(tab.getByPlaceholder('Añade una nota...')).toBeVisible();
+      await expect(tab).toHaveURL(/\/notes$/);
+      expect(await tab.evaluate(() => {
+        const values = [...Object.values(localStorage), ...Object.values(sessionStorage)];
+        return values.some(value => /eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\./.test(value));
+      })).toBe(false);
+    }
+    expect(refreshes).toBe(1);
+  } finally { gate.release(); }
+});
+for (const mode of ['red', 'respuesta perdida']) {
+  test(`dos pestañas terminan tras ${mode}`, async ({ page, context, request }) => {
+    const user = await createUser(request);
+    await loginUI(page, user);
+    const other = await context.newPage();
+    await other.goto('/notes');
+    await expect(other.getByPlaceholder('Añade una nota...')).toBeVisible();
+    let refreshes = 0;
+    await context.route('**/api/auth/refresh', async route => {
+      refreshes += 1;
+      if (mode === 'respuesta perdida') {
+        const response = await route.fetch();
+        expect(response.status()).toBe(200);
+      }
+      await route.abort('failed');
+    });
+    await Promise.all([page.goto('about:blank'), other.goto('about:blank')]);
+    await Promise.all([page.goto('/notes'), other.goto('/notes')]);
+    for (const tab of [page, other]) {
+      await expect(tab).toHaveURL(/\/login$/, { timeout: 8000 });
+      await expect(tab.locator('.page-loader')).toHaveCount(0);
+      await expect(tab.locator('img.note-image, #pdf-print-frame')).toHaveCount(0);
+      expect(await tab.evaluate(() => localStorage.getItem('user'))).toBeNull();
+    }
+    expect(refreshes).toBeGreaterThanOrEqual(1);
+    expect(refreshes).toBeLessThanOrEqual(2);
+  });
+}
+test('un segundo 401 no vuelve a renovar ni a repetir cada original', async ({ page, context, request }) => {
+  const user = await createUser(request);
+  await loginUI(page, user);
+  const other = await context.newPage();
+  await other.goto('/notes');
+  await expect(other.getByPlaceholder('Añade una nota...')).toBeVisible();
+  const requests = new Map<Page, number>(); let refreshes = 0;
+  const both = latch();
+  context.on('request', req => { if (new URL(req.url()).pathname === '/api/auth/refresh') refreshes += 1; });
+  await context.route('**/api/notes', async route => {
+    const source = route.request().frame().page();
+    requests.set(source, (requests.get(source) || 0) + 1);
+    if (requests.size === 2) both.release();
+    await both.promise;
+    await route.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"sesión"}' });
+  });
+  await Promise.all([page.goto('about:blank'), other.goto('about:blank')]);
+    await Promise.all([page.goto('/notes'), other.goto('/notes')]);
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(other).toHaveURL(/\/login$/);
+  expect(requests.size).toBe(2);
+  expect([...requests.values()].every(count => count >= 1 && count <= 2)).toBe(true);
+  // Un arranque común y como máximo una renovación por pestaña: el JWT antiguo puede
+  // resultar idéntico si el servidor actual lo emite en el mismo segundo.
+  expect(refreshes).toBeLessThanOrEqual(3);
+});
+~~~
+
+Crear `e2e/tests/sesion-medios.spec.ts` completo:
+
+~~~ts
+import { expect, test } from '@playwright/test';
+import { apiToken, auth, createUser, loginUI } from '../helpers/users';
+import { png } from '../helpers/images';
+test('logout remoto cancela imágenes e impresión y el cambio de cuenta no las recupera', async ({ page, context, request }) => {
+  const owner = await createUser(request);
+  const next = await createUser(request);
+  const token = await apiToken(request, owner);
+  const created = await request.post('/api/notes', {
+    headers: auth(token), data: { title: 'Privada B7', content: '<script>parent.__b7Ran=true</script>' },
+  });
+  expect(created.status()).toBe(201);
+  const note = (await created.json()).note;
+  await loginUI(page, owner);
+  const uploaded = page.waitForResponse(response => response.url().endsWith('/api/notes/upload-image'));
+  const saved = page.waitForResponse(response => response.url().endsWith(`/api/notes/${note.id}`) && response.request().method() === 'PUT');
+  await page.locator(`#image-input-${note.id}`).setInputFiles(png('rojo'));
+  expect((await uploaded).ok()).toBe(true);
+  expect((await saved).ok()).toBe(true);
+  await expect(page.locator(`.note-card[data-note-id="${note.id}"] img.note-image`)).toHaveClass(/loaded/);
+  let releaseImages!: () => void;
+  const images = new Promise<void>(resolve => { releaseImages = resolve; });
+  let releaseLogout!: () => void;
+  const logout = new Promise<void>(resolve => { releaseLogout = resolve; });
+  let pendingImages = 0;
+  await context.route(/\/(?:uploads\/)?note-images\//, async route => {
+    pendingImages += 1; await images;
+    await route.abort().catch(() => undefined);
+  });
+  await context.route('**/api/auth/logout', async route => {
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    await logout;
+    await route.abort().catch(() => undefined);
+  });
+  const other = await context.newPage();
+  try {
+    await other.goto('/notes');
+    const card = other.locator(`.note-card[data-note-id="${note.id}"]`);
+    await expect(card).toBeVisible();
+    await expect.poll(() => pendingImages).toBeGreaterThan(0);
+    await card.getByTitle('Exportar', { exact: true }).hover();
+    await other.getByRole('menuitem', { name: 'PDF', exact: true }).click();
+    const frame = other.locator('#pdf-print-frame');
+    await expect(frame).toHaveCount(1);
+    await expect(frame).toHaveAttribute('sandbox', 'allow-same-origin allow-modals');
+    const isolation = await other.evaluate(() => {
+      const host = window as Window & { __b7Ran?: boolean; __b7Image?: HTMLImageElement };
+      host.__b7Ran = false;
+      const frame = document.querySelector<HTMLIFrameElement>('#pdf-print-frame')!;
+      const doc = frame.contentDocument!;
+      host.__b7Image = doc.querySelector('img')!;
+      const safe = doc.querySelectorAll('script').length === 0 && doc.body.textContent!.includes('<script>');
+      const script = doc.createElement('script');
+      script.textContent = 'parent.__b7Ran=true';
+      doc.body.appendChild(script);
+      return { safe, csp: doc.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content') };
+    });
+    expect(isolation.safe).toBe(true);
+    expect(isolation.csp).toContain("script-src 'none'");
+    expect(await other.evaluate(() => (window as Window & { __b7Ran?: boolean }).__b7Ran)).toBe(false);
+    const sent = page.waitForRequest(req => req.url().endsWith('/api/auth/logout'));
+    await page.getByRole('button', { name: 'Menú de usuario' }).click();
+    await page.getByRole('menuitem', { name: 'Cerrar Sesión' }).click();
+    expect((await sent).headers()['x-requested-with']).toBe('XMLHttpRequest');
+    await expect(other).toHaveURL(/\/login$/, { timeout: 2000 });
+    await expect(frame).toHaveCount(0);
+    await expect(other.locator('img.note-image')).toHaveCount(0);
+    expect(await other.evaluate(() => (window as Window & { __b7Image?: HTMLImageElement }).__b7Image?.getAttribute('src'))).toBeNull();
+    await expect(page).toHaveURL(/\/login$/, { timeout: 4500 });
+    releaseLogout(); releaseImages();
+    await context.unrouteAll({ behavior: 'wait' });
+    await loginUI(page, next);
+    await other.reload();
+    await expect(other.getByPlaceholder('Añade una nota...')).toBeVisible();
+    for (const tab of [page, other]) {
+      await expect(tab.locator(`.note-card[data-note-id="${note.id}"]`)).toHaveCount(0);
+      await expect(tab.locator('#pdf-print-frame')).toHaveCount(0);
+    }
+  } finally { releaseImages(); releaseLogout(); }
+});
+~~~
+
+El caso de respuesta perdida hace llegar el POST al servidor con `route.fetch()` y descarta su entrega al cliente. No pretende probar aún pérdida de la cookie sucesora de una rotación inexistente: ese contrato HTTP y sus carreras SQL pertenecen a B8. La manipulación de respuestas no simula Web Locks ni BroadcastChannel: esas capacidades, el DOM, el sandbox y HTTPS son reales en Chromium. No se desactiva Secure ni se cambia Caddy; `ignoreHTTPSErrors` solo acepta la CA interna ya configurada por A.
+
+- [ ] **Step 2: Ejecutar el rojo.** En el entorno de implementación preparado por Claude, no en el turno documental:
+
+~~~bash
+(cd frontend && npx vitest run src/hooks/__tests__/privateMedia.test.tsx src/utils/__tests__/exportHelpers.test.ts)
+bash scripts/e2e.sh
+~~~
+
+Esperado: Vitest código 1 por precarga durante bootstrap y `src` conservados; e2e código 1 si una carga o iframe sobrevive al cierre, o si falla cualquiera de los contratos de coordinación. Los tests previos del navegador se ejecutan también porque el script existente no admite selección. No tolerar fallos del resto de la suite.
+
+- [ ] **Step 3: Implementación mínima.** Crear `privateMedia.ts` completo:
+
+~~~ts
+import { authEvents, PRIVATE_SESSION_CLOSED_EVENT } from './authEvents';
+const pending = new Set<HTMLImageElement>();
+function stop(image: HTMLImageElement): void {
+  image.onload = null;
+  image.onerror = null;
+  image.removeAttribute('src');
+}
+export function trackPrivateImage(image: HTMLImageElement): () => void {
+  pending.add(image);
+  return () => { pending.delete(image); stop(image); };
+}
+export function cancelPrivateMedia(): void {
+  pending.forEach(stop);
+  pending.clear();
+  document.querySelectorAll<HTMLImageElement>('img[src]').forEach(image => {
+    const path = new URL(image.src, window.location.origin).pathname;
+    if (/^\/(?:uploads\/|note-images\/|api\/media\/)/.test(path)) stop(image);
+  });
+}
+authEvents.addEventListener(PRIVATE_SESSION_CLOSED_EVENT, cancelPrivateMedia);
+~~~
+
+Sustituir `useProfileImage.ts` completo:
+
+~~~ts
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { useAuth } from '../contexts/AuthContext';
+import { getFullImageUrl } from '../utils/imageHelpers';
+import { tokenStore } from '../services/tokenStore';
+import { trackPrivateImage } from '../utils/privateMedia';
+export function useProfileImage() {
+  const { user, loading } = useAuth();
+  const userId = user?.id;
+  const [profileImageUrl, setProfileImageUrl] = useState<string | null>(null);
+  const [imageLoaded, setImageLoaded] = useState(false);
+  const [imageError, setImageError] = useState(false);
+  const owner = useRef<string>();
+  const active = useRef<HTMLImageElement>();
+  const dispose = useRef<() => void>();
+  const clear = useCallback(() => {
+    dispose.current?.(); dispose.current = undefined; active.current = undefined; owner.current = undefined;
+    setProfileImageUrl(null); setImageLoaded(false); setImageError(false);
+  }, []);
+  const loadImage = useCallback((path: string) => {
+    clear();
+    if (loading || !userId) return;
+    const epoch = tokenStore.epoch();
+    const image = new Image();
+    active.current = image; owner.current = userId;
+    dispose.current = trackPrivateImage(image);
+    const valid = () => epoch === tokenStore.epoch() && active.current === image;
+    image.onload = () => { if (valid()) { setImageLoaded(true); setImageError(false); } };
+    image.onerror = () => { if (valid()) { setImageLoaded(false); setImageError(true); } };
+    const url = getFullImageUrl(path);
+    setProfileImageUrl(url);
+    image.src = url;
+  }, [clear, loading, userId]);
+  useEffect(() => tokenStore.subscribeClose(clear), [clear]);
+  useEffect(() => {
+    if (!loading && user?.profile_image) loadImage(user.profile_image);
+    else clear();
+    return () => { dispose.current?.(); active.current = undefined; };
+  }, [loading, user?.profile_image, loadImage, clear]);
+  const refreshProfileImage = useCallback((newPath?: string) => {
+    const path = newPath ?? user?.profile_image;
+    if (path) loadImage(path);
+  }, [user?.profile_image, loadImage]);
+  return {
+    profileImageUrl: !loading && owner.current === userId ? profileImageUrl : null,
+    imageLoaded, imageError, setImageError, setImageLoaded, refreshProfileImage,
+  };
+}
+~~~
+
+En `useImageLoader.ts`, importar `tokenStore` desde `../services/tokenStore` y `trackPrivateImage` desde `../utils/privateMedia`; sustituir su efecto completo:
+
+~~~ts
+useEffect(() => {
+  setError(false); setLoaded(false);
+  if (!imageUrl) { setError(true); return; }
+  const epoch = tokenStore.epoch();
+  const img = new Image();
+  const dispose = trackPrivateImage(img);
+  let active = true;
+  const valid = () => active && epoch === tokenStore.epoch();
+  img.onload = () => { if (valid()) { setLoaded(true); setError(false); } };
+  img.onerror = () => { if (valid()) { setError(true); setLoaded(false); } };
+  img.src = imageUrl.startsWith('http') ? imageUrl
+    : `${import.meta.env.VITE_API_URL?.replace('/api', '')}${imageUrl}`;
+  return () => { active = false; dispose(); };
+}, [imageUrl]);
+~~~
+
+Se retira el log redundante de fallo de imagen, sin añadir ninguno. `PrivateRoute` ya impide montar notas y grupos durante bootstrap; el perfil exterior a esa guardia queda cubierto por el hook. Las solicitudes Axios se cancelan en 7.3 y los árboles privados se desmontan al cambiar `user` a null.
+
+En `exportHelpers.ts`, sustituir únicamente la función local `remove` de `exportAsPDF`:
+
+~~~ts
+const remove = () => {
+  frame.contentDocument?.querySelectorAll('img').forEach(image => image.removeAttribute('src'));
+  frame.remove();
+};
+~~~
+
+Conservar el evento de cancelación, la comparación de época, la espera de carga/fallo con plazo, la confirmación de impresión incompleta y el sandbox sin scripts. No introducir `document.write`, HTML interpolado ni una autorización de imágenes inventada antes de B11.
+
+- [ ] **Step 4: Ejecutar el verde.**
+
+~~~bash
+(cd frontend && npx vitest run src/hooks/__tests__/privateMedia.test.tsx src/utils/__tests__/exportHelpers.test.ts)
+bash scripts/e2e.sh
+~~~
+
+Esperado: Vitest código 0, 2 archivos/7 casos, cinco nuevos. E2e código 0: cinco casos nuevos de B7 más todos los anteriores, incluidos los de Mailpit y el de recreación; en esta base son 16 Chromium y 1 `tras-recrear`. Delta backend 0/0, PG 0/0, frontend +1/+5; acumulado 53/563, 9/125 y 36/195. E2e +2 archivos/+5 casos. Registrar por separado el resultado real de cada runner, sin atribuir pruebas de navegador a Vitest.
+
+- [ ] **Step 5: Formato y tipos.**
+
+~~~bash
+(cd frontend && npx prettier --write src/utils/privateMedia.ts src/hooks/useProfileImage.ts src/hooks/useImageLoader.ts src/hooks/__tests__/privateMedia.test.tsx src/utils/exportHelpers.ts src/utils/__tests__/exportHelpers.test.ts ../e2e/tests/sesion-coordinada.spec.ts ../e2e/tests/sesion-medios.spec.ts && npm run typecheck)
+(cd frontend && npx tsc --noEmit --pretty false -p ../e2e/tsconfig.json)
+~~~
+
+Esperado: ambos comandos código 0 y ningún diagnóstico. El segundo usa el TypeScript instalado del frontend y los tipos de Playwright de `e2e/node_modules` que prepara el runner existente; `e2e/package.json` no tiene un script `typecheck`. No inventarlo ni instalar dependencias en este turno.
+
+- [ ] **Step 6: Commit y aceptación final.**
+
+~~~bash
+git add frontend/src/utils/privateMedia.ts frontend/src/hooks/useProfileImage.ts frontend/src/hooks/useImageLoader.ts frontend/src/hooks/__tests__/privateMedia.test.tsx frontend/src/utils/exportHelpers.ts frontend/src/utils/__tests__/exportHelpers.test.ts e2e/tests/sesion-coordinada.spec.ts e2e/tests/sesion-medios.spec.ts
+git -c user.name=Codex -c user.email=codex@localhost commit -m "test(sesion): prueba pestañas y cancela medios e impresión"
+~~~
+
+Esperado: un commit con esos ocho archivos. Para la aceptación de Claude sobre el archivo del candidato, los comandos reales de la cadena son:
+
+~~~bash
+bash scripts/gate.sh
+bash scripts/e2e.sh
+~~~
+
+Esperado: código 0 en ambos, backend 53/563, PostgreSQL 9/125, frontend 36/195 y cinco casos e2e nuevos sin perder ninguno. `scripts/gate.sh` incluye instalaciones, lint, tipos, build, formato, cobertura, PostgreSQL y manifest; se ejecuta en el entorno preparado de aceptación, nunca en este turno sin dependencias y con Docker prohibido. Su `test:ci` backend incluye `logSinks.test.ts` y las regresiones HTTP de logout por cookie, CSRF y Bearer opcional. Si el runner común ya invoca alguno de estos comandos, no invocarlo otra vez. Guardar evidencia con el hash que se revisa. No hacer push; pedir el OK de Nix sobre el candidato revisado antes de entrar en lavado.
+
+No queda una espera de A4: los cinco casos de navegador anteriores son parte bloqueante de B7. Sigue pendiente, deliberadamente, el extremo servidor de B8: sesiones persistidas, digests, rotación atómica, tolerancia y replay, revocación concurrente y sustitución de la blacklist. Su entrada exige pruebas HTTP con `testDb` y repetir la aceptación sobre el nuevo cambio, sin reinterpretar los dobles de 409 de B7 como prueba SQL. La cookie de medios y el rechazo de estáticos siguen en B11/B12.
+
 
 ## Incremento 8. Sesiones persistidas y rotación de refresh
 
@@ -6600,4 +8145,4 @@ Esperado respecto a 38bb016: backend 51 suites/502 casos; PG 9/125; frontend 30/
 
 **Pruebas que lo bloquean:** 26 cuentas tras una IP, diez fallos de login por cuenta y cien por IP/15 min sin contar éxitos; registro 30/h/IP; API 300/min/usuario, medios 120, búsqueda 30, subidas 20/10 min y una decodificación por usuario; techo IP 6000/min. Reset 3/h/cuenta y 100/h/IP, validación y confirmación 30/15 min/IP en cubos separados. 429 con Retry-After, origen exacto y X-Requested-With, forwarded headers falsos y salud fuera del limitador. Cabeceras del documento real, sin scripts inline/eval, sin Google Fonts/cdnjs; impresión funciona con CSP y sandbox, sin solicitudes externas ni acceso al padre por payloads. Escaneo y artefactos sin secretos. Migración vacía/antigua, checksums, relleno interrumpido y restauración real de PostgreSQL y archivos de la misma copia. Ensayo de pausa, drenaje, invalidación de sesiones/resets, verificación sintética autorizada y limpieza completa antes de reabrir. Recuperación en aislamiento, nunca reabrir estáticos públicos ni tokens antiguos; documentar pérdida de cambios posteriores a la copia, retención confirmada e IONOS pendiente.
 
-Los nueve apartados anteriores, incrementos 7 a 15, son contratos de espera y aceptación, no órdenes de implementación incompletas. Cada uno tendrá su plan detallado con código, pruebas y comandos sobre las interfaces efectivamente entregadas por A. El incremento 5 ya consume el runner y `testDb` de A2 y usa 004 para B-M1, confirmado por el coordinador; el incremento 6 usa para B-M3 el número de migración que confirme el coordinador antes de implementar, propuesto aquí como 005. No se asignan números SQL a los incrementos restantes ni archivos o comandos de `e2e/` que todavía no existen.
+Los ocho apartados anteriores, incrementos 8 a 15, son contratos de espera y aceptación, no órdenes de implementación incompletas. Cada uno tendrá su plan detallado con código, pruebas y comandos sobre las interfaces efectivamente entregadas por A. El incremento 5 consume el runner y `testDb` de A2 y ocupa 004 para B-M1; el incremento 6 ocupa 005 para B-M3. El incremento 7 no prevé migraciones y ya consume los helpers y comandos existentes de `e2e/`. Los números SQL de los incrementos restantes los confirma el coordinador antes de implementar.
