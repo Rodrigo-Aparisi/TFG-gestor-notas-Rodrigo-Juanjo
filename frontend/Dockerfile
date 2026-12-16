@@ -1,5 +1,5 @@
 # ── Build stage ────────────────────────────────────────────────────────────────
-FROM node:24-alpine AS builder
+FROM node:24.24.0-alpine3.25 AS builder
 WORKDIR /app
 
 COPY package*.json ./
@@ -13,7 +13,7 @@ RUN npm run build
 
 # ── Runtime stage ──────────────────────────────────────────────────────────────
 # nginx sin root (usuario nginx): escucha en el 8080 (plan A5, decisión 3)
-FROM nginxinc/nginx-unprivileged:alpine AS runner
+FROM nginxinc/nginx-unprivileged:1.31.7-alpine3.24 AS runner
 
 COPY --from=builder /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf

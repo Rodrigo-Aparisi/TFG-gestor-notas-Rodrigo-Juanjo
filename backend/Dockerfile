@@ -1,5 +1,5 @@
 # ── Build stage: dependencias completas y compilación ──────────────────────────
-FROM node:24-alpine AS builder
+FROM node:24.24.0-alpine3.25 AS builder
 WORKDIR /app
 
 COPY package*.json ./
@@ -11,14 +11,14 @@ RUN npm run build
 # ── Dependencias de producción: sin devDependencies (jest, ts-node, eslint...) ──
 # bcrypt 6 trae binarios precompilados para musl (prebuilds/linux-*/bcrypt.musl.node): no hace
 # falta compilar nada en Alpine.
-FROM node:24-alpine AS deps
+FROM node:24.24.0-alpine3.25 AS deps
 WORKDIR /app
 
 COPY package*.json ./
 RUN npm ci --omit=dev
 
 # ── Runtime stage ──────────────────────────────────────────────────────────────
-FROM node:24-alpine AS runner
+FROM node:24.24.0-alpine3.25 AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
