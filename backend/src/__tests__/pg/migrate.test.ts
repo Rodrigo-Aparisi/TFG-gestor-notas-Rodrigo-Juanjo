@@ -143,6 +143,38 @@ describe('adoption of an existing database without ledger', () => {
     expect(users.rows[0].n).toBe(1);
   });
 
+  it('adopts 000 to 003 with CHECK constraints in the form produced by pg_restore', async () => {
+    const db = await newDb();
+    await applyHistorically(db.connection);
+    // pg_restore reparte el cast del array entre sus elementos al volver a analizar el CHECK.
+    await withClient(db.connection, c =>
+      c.query(`
+        ALTER TABLE group_members
+          DROP CONSTRAINT group_members_role_check,
+          ADD CONSTRAINT group_members_role_check
+          CHECK (((role)::text = ANY (ARRAY[('owner'::character varying)::text,
+            ('admin'::character varying)::text, ('member'::character varying)::text])));
+        ALTER TABLE reminder_recurrence
+          DROP CONSTRAINT reminder_recurrence_frequency_check,
+          ADD CONSTRAINT reminder_recurrence_frequency_check
+          CHECK (((frequency)::text = ANY (ARRAY[('daily'::character varying)::text,
+            ('weekly'::character varying)::text, ('monthly'::character varying)::text,
+            ('yearly'::character varying)::text])));
+      `)
+    );
+    const restored = await manifestOf(db.connection);
+    expect(restored.constraints['group_members.group_members_role_check']).not.toBe(
+      expected.constraints['group_members.group_members_role_check']
+    );
+    expect(
+      restored.constraints['reminder_recurrence.reminder_recurrence_frequency_check']
+    ).not.toBe(expected.constraints['reminder_recurrence.reminder_recurrence_frequency_check']);
+    expect(diffManifests(expected, restored)).toEqual([]);
+    expect(diffManifests(restored, expected)).toEqual([]);
+    await expect(runMigrations(options(db))).resolves.toEqual({ mode: 'adopted', applied: [] });
+    expect(await ledger(db.connection)).toEqual(BASELINE);
+  });
+
   it('ignores the order of the columns (production has them earlier in notes and note_groups)', async () => {
     const db = await newDb();
     const baseline = fs.readFileSync(path.join(MIGRATIONS_DIR, '000_baseline.sql'), 'utf8');
