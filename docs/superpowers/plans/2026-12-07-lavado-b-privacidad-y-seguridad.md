@@ -1,6 +1,6 @@
-# Lavado B: privacidad y seguridad (plan ejecutable, incrementos 1 a 7)
+# Lavado B: privacidad y seguridad (plan ejecutable, incrementos 1 a 8)
 
-**Goal:** Entregar el plan ejecutable de los incrementos 1 a 7 de B: cerrar filtraciones y autorizaciones omitidas, retirar credenciales de logs y URLs, construir impresión y correo seguros, entregar validación con zod 4, añadir preflight, identidad normalizada y destinatarios por id, completar permisos y papelera privada, y coordinar sesión, medios e impresión dentro y entre pestañas antes de activar la rotación del servidor. Los ocho incrementos restantes conservan su objetivo, dependencias y aceptación; se detallarán sobre las interfaces efectivamente disponibles de A.
+**Goal:** Entregar el plan ejecutable de los incrementos 1 a 8 de B: cerrar filtraciones y autorizaciones omitidas, retirar credenciales de logs y URLs, construir impresión y correo seguros, entregar validación con zod 4, añadir preflight, identidad normalizada y destinatarios por id, completar permisos y papelera privada, coordinar sesión, medios e impresión dentro y entre pestañas, y activar sesiones persistidas, rotación y revocación en el servidor. Los siete incrementos restantes conservan su objetivo, dependencias y aceptación; se detallarán sobre las interfaces efectivamente disponibles de A.
 
 **Architecture:** Cambios acotados sobre Express 4, PostgreSQL y la SPA actual. Primero se cierran las fronteras existentes sin cambiar el esquema. Después se sustituye el transporte del reset, se elimina la interpolación HTML y se conecta la validación a los valores que usan los controladores. No se anticipan las tablas de sesiones, identidad ni adjuntos. Cada tarea contiene una prueba roja, su ejecución, el código mínimo, la comprobación verde y un commit. Ejecutar en orden; no integrar un incremento incompleto.
 
@@ -8067,13 +8067,1535 @@ No queda una espera de A4: los cinco casos de navegador anteriores son parte blo
 
 ## Incremento 8. Sesiones persistidas y rotación de refresh
 
-**Goal:** B-M2, acceso de diez minutos y sesión de siete días absolutos, digests de refresh, rotación transaccional, versión de autenticación y revocación consultadas en cada petición.
+**Base, rama y aceptación:** `lavado-b/08-sesiones`, desde `lavado` una vez integrado B7. El coordinador entrega el hash exacto al iniciar la construcción; comprobarlo con `git rev-parse lavado` antes de `git switch -c lavado-b/08-sesiones lavado`. La referencia documental es `a1995d8d653d7017d8eb2ace5eb4044a2e9dfe33`, no la futura base de implementación. Entrada en lavado solo después del gate sobre `git archive`, revisión de Claude y OK de Nix. No push. Si entra A, incorporar lavado mediante merge, sin rebase. Node 24, bcrypt 6, Vite y Vitest de A están disponibles. Este turno solo escribe el plan: no instala dependencias ni ejecuta pruebas.
 
-**Files:** nueva migración de sesiones, servicios/repositorios de sesión, `auth.controller.ts`, `middleware/auth.ts`, `accountController.ts`, cookies, limpieza y pruebas HTTP de autenticación.
+**Goal:** B-M2, acceso de diez minutos, sesión de siete días absolutos, renovación opaca de 256 bits con SHA-256, revocación consultada en cada petición y cambio de contraseña que revoca conjuntamente. Una familia es una sesión; nunca se entrega el sucesor al portador del digest consumido. En los primeros 5000 ms desde el consumo, inclusive, devolver 409 `REFRESH_CONFLICT`, sin token ni Set-Cookie. Después, confirmar la revocación y devolver 401. El tiempo se toma después de adquirir los bloqueos, mediante una función inyectable. No usar esperas reales para demostrar carreras.
 
-**Interfaz de A que espera:** A2, runner, ledger y `testDb`; A4, Caddy HTTPS y `e2e/` para cookies. Configuración de secretos de A, sin copiar valores a fixtures.
+**Interfaces y límites:** A2 entrega runner, lock asesor, ledger, manifiesto y `testDb`; A9 entrega `scripts/gate.sh`, `scripts/e2e.sh`, Caddy HTTPS y helpers de Playwright. B-M2 ocupa `006_sesiones_persistidas.sql`, después de 005. No editar migraciones aplicadas ni el manifiesto de 000 a 003. Reservar `auth_reset_digests`, pero B9 implementa emisión, consumo condicional, invalidación de hermanos y limpieza de reset; hasta entonces se conserva el controlador histórico, con sus filas invalidadas al cambiar contraseña. Este incremento intermedio no es desplegable por separado. B11 consume el JWT de propósito media y su cookie, sin adelantar aquí las rutas privadas de imágenes.
 
-**Pruebas que lo bloquean:** algoritmo, issuer, audience y propósito; JWT antiguo rechazado; fallo PostgreSQL devuelve error temporal; refresh concurrente, rollback, vencimiento absoluto y reutilización. Dentro de cinco segundos, conflicto sin emitir token ni cambiar cookie; fuera, revocar familia. Logout con cookie vigente o digest consumido retenido, sin Bearer obligatorio, con `X-Requested-With` y origen permitido; Bearer opcional válido revoca además su sesión sin blacklist de JWT en claro. Serializar logout/rotación y login/cambio de contraseña con bloqueo usuario, sesión, token. Cookies Secure, HttpOnly, SameSite=Strict, host-only y rutas exactas sobre HTTPS.
+**Producción:** decisión `a5_single_deployment_2026_12_16`: 006 solo se ejecuta dentro del único corte al terminar B, con escrituras paradas, API anterior detenida, trabajos drenados y copia consistente previa de PostgreSQL y uploads. Invalida los tokens heredados, no los convierte. No retirar todavía las tablas antiguas ni su función: B9 y B15 eliminan sus consumidores antes de retirarlas. La recuperación de 8.1 completa `docs/despliegue.md` de A11; requiere el arreglo de adopción tras pg_dump/pg_restore de `75164fe`, integrado o contenido en la base. No se toca producción al construir esta rama.
+
+**Recuentos:** referencia anterior a B7: backend 54 suites/572 casos, PG 9/125, frontend 31 archivos/164 casos, navegador 13 Chromium + 1 tras-recrear. Registrar los recuentos reales de B7 integrado como B7-B, B7-P, B7-F y B7-E. Los deltas de cada tarea se suman a ellos, sin sustituirlos por los números antiguos del plan B7. Se conservan todos los casos previos y los nombres históricos, aunque su aserción SQL pase de blacklist a sesión. Cada rojo y verde se ejecuta una vez sobre su árbol correspondiente; registrar el resultado con el commit. El gate completo se ejecuta una vez sobre el candidato y una vez sobre el merge final; no volver a ejecutar pruebas sobre un commit inalterado. Los resultados de abajo son expectativas futuras, no resultados obtenidos en este turno.
+
+Frontend usa `mockReset: true`: toda implementación de un mock se instala en `beforeEach` o dentro del test. Las carreras SQL usan PostgreSQL real, sin doblar BEGIN, COMMIT, ROLLBACK ni las consultas transaccionales. Los dobles de controladores prueban únicamente traducción HTTP. No añadir logs dinámicos ni ampliar `safe` en `logSinks.test.ts`; las nuevas llamadas de log son literales. Nunca registrar `error.message`, conforme a `b2m_log_clash_closed_category_2026_12_08`.
+
+### Task 8.1: B-M2 y recuperación con volúmenes limpios
+
+**Files:** crear `backend/migrations/006_sesiones_persistidas.sql` y `backend/src/__tests__/pg/sessionMigration.test.ts`; modificar `backend/src/__tests__/pg/sharingMigration.test.ts` y completar `docs/despliegue.md` después de integrar A11.
+
+**Interfaces:** Consumes: 000 a 005, `runMigrations`, `createEmptyDb`, `applyHistorically`, `migrationsWith` y procedimiento A11. Produces: sesiones, linaje de digests y reserva de reset, fechas `timestamptz`, invalidación heredada y recuperación que libera el nombre `olympus-scribe` conservando una copia verificable del estado fallido.
+
+- [ ] **Step 1: Rojo.** Crear `sessionMigration.test.ts`:
+
+~~~ts
+import fs from 'fs';
+import path from 'path';
+import { Pool } from 'pg';
+import { createEmptyDb, applyHistorically, migrationsWith, EmptyDb,
+  MIGRATIONS_DIR, MANIFEST_PATH } from '../helpers/testDb';
+import { runMigrations } from '../../migrator/runner';
+let db: EmptyDb, pool: Pool, dir: string, user: string;
+const options = () => ({ connection: db.connection, migrationsDir: MIGRATIONS_DIR, manifestPath: MANIFEST_PATH });
+beforeEach(async () => {
+  db = await createEmptyDb(); pool = new Pool(db.connection);
+  await applyHistorically(db.connection);
+  dir = migrationsWith({});
+  for (const file of fs.readdirSync(dir)) {
+    if (file.endsWith('.sql') && file.slice(0, 3) > '005') { fs.unlinkSync(path.join(dir, file)); }
+  }
+  await runMigrations({ ...options(), migrationsDir: dir });
+  user = (await pool.query("INSERT INTO users(username,email,password) VALUES('Sesion','sesion@example.test','hash') RETURNING id")).rows[0].id;
+  for (const table of ['refresh_tokens', 'revoked_tokens', 'password_reset_tokens']) {
+    await pool.query(`INSERT INTO ${table}(user_id,token,expires_at) VALUES($1,'sintetico',NOW()+interval '1 day')`, [user]);
+  }
+});
+afterEach(async () => { await pool.end(); await db.drop(); fs.rmSync(dir, { recursive: true, force: true }); });
+it('adopta el histórico y anota 006 una sola vez', async () => {
+  await runMigrations(options()); await runMigrations(options());
+  expect((await pool.query("SELECT count(*)::int n FROM schema_migrations WHERE version='006'")).rows[0].n).toBe(1);
+  expect((await pool.query('SELECT auth_version FROM users')).rows).toEqual([{ auth_version: 1 }]);
+  expect((await pool.query('SELECT * FROM auth_reset_digests')).rows).toEqual([]);
+});
+it('invalida todos los secretos heredados sin crear sesiones', async () => {
+  await runMigrations(options());
+  for (const table of ['refresh_tokens', 'revoked_tokens', 'password_reset_tokens', 'auth_sessions']) {
+    expect((await pool.query(`SELECT count(*)::int n FROM ${table}`)).rows[0].n).toBe(0);
+  }
+});
+it('un fallo antes de confirmar conserva datos y no anota 006', async () => {
+  await expect(runMigrations({ ...options(), beforeCommit: async (_step, client) => {
+    const found = await client.query("SELECT to_regclass('auth_sessions') t");
+    if (found.rows[0].t) { throw new Error('corte_sintetico'); }
+  } })).rejects.toThrow();
+  expect((await pool.query("SELECT to_regclass('auth_sessions') t")).rows[0].t).toBeNull();
+  expect((await pool.query("SELECT count(*)::int n FROM schema_migrations WHERE version='006'")).rows[0].n).toBe(0);
+  expect((await pool.query('SELECT count(*)::int n FROM refresh_tokens')).rows[0].n).toBe(1);
+  await runMigrations(options());
+});
+it('usa timestamptz y rechaza digest que no sea SHA-256 hexadecimal', async () => {
+  await runMigrations(options());
+  const columns = await pool.query("SELECT data_type FROM information_schema.columns WHERE table_name LIKE 'auth_%' AND column_name IN ('created_at','expires_at','consumed_at','revoked_at','used_at','invalidated_at')");
+  expect(columns.rows.length).toBeGreaterThan(7);
+  expect(columns.rows.every(r => r.data_type === 'timestamp with time zone')).toBe(true);
+  await expect(pool.query("INSERT INTO auth_reset_digests(digest,user_id,expires_at) VALUES('secreto',$1,NOW())", [user])).rejects.toMatchObject({ code: '23514' });
+});
+it('instala 006 también en una base vacía', async () => {
+  const empty = await createEmptyDb();
+  try {
+    await runMigrations({ ...options(), connection: empty.connection });
+    const p = new Pool(empty.connection);
+    try { expect((await p.query("SELECT version FROM schema_migrations ORDER BY version")).rows.map(r => r.version)).toEqual(['000','001','002','003','004','005','006']); }
+    finally { await p.end(); }
+  } finally { await empty.drop(); }
+});
+it('dos runners serializan 006 sin duplicar el ledger', async () => {
+  await Promise.all([runMigrations(options()), runMigrations(options())]);
+  expect((await pool.query("SELECT count(*)::int n FROM schema_migrations WHERE version='006'")).rows[0].n).toBe(1);
+});
+~~~
+
+- [ ] **Step 2: Ejecutar el rojo.**
+
+~~~bash
+(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/sessionMigration.test.ts)
+~~~
+
+Esperado: código 1; falla la presencia de 006/tablas/columna y la invalidación. No aceptar falta de PostgreSQL como rojo funcional. Para la parte documental, `rg -q 'B8: liberar el proyecto tras un corte fallido' docs/despliegue.md` devuelve 1 sobre A11.
+
+- [ ] **Step 3: Implementación mínima.** Crear 006; el runner aporta la transacción y su lock asesor, igual que para 004 y 005:
+
+~~~sql
+LOCK TABLE users, refresh_tokens, revoked_tokens, password_reset_tokens IN SHARE ROW EXCLUSIVE MODE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS auth_version integer NOT NULL DEFAULT 1 CHECK (auth_version > 0);
+CREATE TABLE IF NOT EXISTS auth_sessions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  auth_version integer NOT NULL CHECK (auth_version > 0),
+  created_at timestamptz NOT NULL,
+  expires_at timestamptz NOT NULL,
+  revoked_at timestamptz,
+  CHECK (expires_at > created_at AND expires_at <= created_at + interval '168 hours'),
+  UNIQUE (id, expires_at)
+);
+CREATE INDEX IF NOT EXISTS auth_sessions_user ON auth_sessions(user_id, id);
+CREATE INDEX IF NOT EXISTS auth_sessions_expiry ON auth_sessions(expires_at, id);
+CREATE TABLE IF NOT EXISTS auth_refresh_digests (
+  digest text PRIMARY KEY CHECK (digest ~ '^[0-9a-f]{64}$'),
+  session_id uuid NOT NULL,
+  expires_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL,
+  consumed_at timestamptz,
+  successor_digest text,
+  UNIQUE (digest, session_id),
+  FOREIGN KEY (session_id, expires_at) REFERENCES auth_sessions(id, expires_at) ON DELETE CASCADE,
+  FOREIGN KEY (successor_digest, session_id) REFERENCES auth_refresh_digests(digest, session_id) DEFERRABLE INITIALLY DEFERRED
+);
+CREATE UNIQUE INDEX IF NOT EXISTS auth_refresh_current ON auth_refresh_digests(session_id) WHERE consumed_at IS NULL;
+CREATE INDEX IF NOT EXISTS auth_refresh_expiry ON auth_refresh_digests(expires_at, digest);
+CREATE TABLE IF NOT EXISTS auth_reset_digests (
+  digest text PRIMARY KEY CHECK (digest ~ '^[0-9a-f]{64}$'),
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT NOW(),
+  expires_at timestamptz NOT NULL,
+  used_at timestamptz,
+  invalidated_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS auth_reset_user ON auth_reset_digests(user_id);
+DELETE FROM refresh_tokens;
+DELETE FROM revoked_tokens;
+DELETE FROM password_reset_tokens;
+~~~
+
+En `sharingMigration.test.ts`, en «base vacía y antigua convergen e incluyen 005», sustituir únicamente la expectativa del ledger por:
+
+~~~ts
+.toEqual(['000','001','002','003','004','005','006']);
+~~~
+
+El caso conserva su nombre y comprobación de convergencia; no se elimina ni se duplica.
+
+En `docs/despliegue.md`, sustituir el párrafo de «Restauración en volúmenes limpios» que deja pendiente liberar el proyecto por «Si quedan volúmenes del corte fallido, ejecutar primero B8: liberar el proyecto tras un corte fallido. No restaurar sobre ellos». Añadir antes de esa sección este texto completo. Es un procedimiento futuro de producción, no órdenes para este turno ni para el gate:
+
+~~~markdown
+### B8: liberar el proyecto tras un corte fallido
+
+La recuperación conserva el estado fallido como archivos verificados en el circuito privado de copias y elimina después sus volúmenes. Así se reutiliza `olympus-scribe` con volúmenes vacíos, sin cambiar nombres fijos de contenedores ni publicar otra pila. No basta `down` sin `-v`: dejaría los volúmenes y bloquearía la restauración limpia.
+
+Con mantenimiento público activo, detener y drenar API y workers. No arrancar ejecutables antiguos. Desde el árbol del corte fallido, con su configuración operativa ya cargada, ejecutar:
+
+```bash
+set -euo pipefail
+B8_FAILED="$PWD/recuperacion-fallida-$(date -u +%Y%m%dT%H%M%SZ)"
+install -d -m 700 "$B8_FAILED"
+docker compose -p olympus-scribe stop backend frontend
+docker compose -p olympus-scribe exec -T postgres sh -c 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' > "$B8_FAILED/db.dump"
+docker compose -p olympus-scribe exec -T postgres pg_restore -l < "$B8_FAILED/db.dump" > "$B8_FAILED/db.lista"
+docker run --rm -v olympus-scribe_uploads_data:/data:ro alpine tar -C /data -cf - . > "$B8_FAILED/uploads.tar"
+tar -tf "$B8_FAILED/uploads.tar" > "$B8_FAILED/uploads.lista"
+(cd "$B8_FAILED" && sha256sum db.dump uploads.tar > SHA256SUMS && sha256sum -c SHA256SUMS)
+chmod 600 "$B8_FAILED"/*
+```
+
+Esperado: código 0, catálogo y tar legibles, dos comprobaciones OK. Guardar esta carpeta fuera de los volúmenes, en el circuito privado de recuperación. Si PostgreSQL no permite el dump, no continuar: detener postgres y conservar también una copia física completa de su volumen para diagnóstico. No borrar el único estado fallido.
+
+Conservar los archivos de diagnóstico y sus checksums fuera de Docker. La copia previa al corte sigue siendo la pareja elegida para recuperar el servicio, cuyo procedimiento de restauración real ya debe haberse ensayado con A11; nunca confundirla con esta copia del fallo. Una vez verificados los catálogos, checksums y disponibilidad de la pareja previa:
+
+```bash
+docker compose -p olympus-scribe down -v --remove-orphans
+test -z "$(docker volume ls -q --filter label=com.docker.compose.project=olympus-scribe)"
+```
+
+Esperado: código 0 y ningún volumen del proyecto. Seguir ahora «Restauración en volúmenes limpios» con la pareja previa al corte, en el árbol de B corregido. El migrador debe contener 75164fe, que admite los CHECK varchar IN reparsados por pg_restore. No editar el dump para simular una adopción válida. Mantener el tráfico público cerrado durante la restauración, nueva invalidación de sesiones y reset, reconciliación de revocaciones, migraciones y comprobación sintética autorizada. No reabrir estáticos públicos ni tokens antiguos. Si la copia es posterior a 006, invalidar también auth_sessions y auth_reset_digests antes de arrancar la API; el ledger impide volver a ejecutar 006 como método de invalidación.
+
+```bash
+docker compose -p olympus-scribe exec -T postgres sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+BEGIN;
+LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE;
+UPDATE users SET auth_version=auth_version+1;
+UPDATE auth_sessions SET revoked_at=COALESCE(revoked_at,NOW());
+UPDATE auth_reset_digests SET invalidated_at=COALESCE(invalidated_at,NOW());
+DELETE FROM password_reset_tokens;
+DELETE FROM refresh_tokens;
+DELETE FROM revoked_tokens;
+COMMIT;
+SQL
+```
+
+Este SQL corresponde al esquema de B8 a B14; B15 lo ajustará al retirar tablas antiguas. Si la copia es anterior a 006, ejecutar primero las migraciones del B corregido con la API detenida y después el mismo SQL. Esperado: transacción confirmada sin exponer filas. Si ya se habían reabierto escrituras, se pierden los cambios posteriores a la copia y Nix reconcilia revocaciones, bajas y transferencias antes de reabrir. La aceptación de esta documentación no autoriza ejecutar el corte ni crear usuarios sintéticos en producción.
+~~~
+
+- [ ] **Step 4: Ejecutar el verde.**
+
+~~~bash
+(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/sessionMigration.test.ts src/__tests__/pg/sharingMigration.test.ts && npm run migrate:manifest:check)
+rg -q 'B8: liberar el proyecto tras un corte fallido' docs/despliegue.md
+~~~
+
+Esperado: código 0, seis casos nuevos y todos los casos previos de sharingMigration pasados, manifiesto de baseline sin cambios y marcador documental presente. Delta relativo a B7: backend 0/0, PG +1/+6, frontend 0/0, navegador 0. No afirma haber ensayado producción; la restauración completa sigue en el ensayo final de B15.
+
+- [ ] **Step 5: Formato y tipos.**
+
+~~~bash
+(cd backend && npx prettier --write src/__tests__/pg/sessionMigration.test.ts src/__tests__/pg/sharingMigration.test.ts && npm run typecheck)
+git diff --check
+~~~
+
+Esperado: código 0; SQL y Markdown se revisan con `git diff --check`, sin plugin SQL ni formateador de Markdown nuevo.
+
+- [ ] **Step 6: Commit.**
+
+~~~bash
+git add backend/migrations/006_sesiones_persistidas.sql backend/src/__tests__/pg/sessionMigration.test.ts backend/src/__tests__/pg/sharingMigration.test.ts docs/despliegue.md
+git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(seguridad): crea sesiones persistidas y documenta su recuperación"
+~~~
+
+Esperado: un commit con esos cuatro archivos y resultado PG registrado en la entrega.
+
+### Task 8.2: Contrato criptográfico y cookies por propósito
+
+**Files:** crear `backend/src/services/sessionCredentials.ts` y `backend/src/__tests__/sessionCredentials.test.ts`.
+
+**Interfaces:** Consumes: `JWT_SECRET` de A y `jsonwebtoken`, `crypto`, Express. Produces: JWT HS256 con issuer, audience, propósito, usuario, sesión, versión, exp e id único; renovación opaca; cookies Secure incluso en integración, sin Domain, rutas `/api/auth` y `/api/media`. El acceso dura como máximo 600 s y media 300 s, ambos acotados por la sesión.
+
+- [ ] **Step 1: Rojo.** Crear el test completo:
+
+~~~ts
+import jwt from 'jsonwebtoken';
+import { randomUUID } from 'crypto';
+import { mint, readAccess, digest, opaque, setSessionCookies, clearSessionCookies } from '../services/sessionCredentials';
+import { Response } from 'express';
+const now = new Date('2026-12-16T12:00:00Z');
+const session = { id: randomUUID(), user_id: randomUUID(), auth_version: 3, expires_at: new Date(now.getTime()+604800000) };
+it('limita acceso a diez minutos y medios a cinco', () => {
+  const a = mint(session, now, 'access'), m = mint(session, now, 'media');
+  expect(readAccess(a, now)).toMatchObject({ id: session.user_id, sid: session.id, ver: 3, purpose: 'access' });
+  const access = jwt.decode(a) as jwt.JwtPayload, media = jwt.decode(m) as jwt.JwtPayload;
+  expect(access.exp! - access.iat!).toBe(600); expect(media.exp! - media.iat!).toBe(300);
+  expect(access.jti).not.toBe((jwt.decode(mint(session, now, 'access')) as jwt.JwtPayload).jti);
+});
+it.each(['issuer','audience','algorithm','purpose','legacy'] as const)('rechaza contrato %s', field => {
+  const claims: Record<string, unknown> = { id: session.user_id, sid: session.id, ver: 3, purpose: 'access', iat: now.getTime()/1000, exp: now.getTime()/1000+600 };
+  if (field === 'purpose') { claims.purpose='media'; }
+  if (field === 'legacy') { delete claims.sid; delete claims.ver; delete claims.purpose; }
+  const token = jwt.sign(claims, process.env.JWT_SECRET!, {
+    issuer: field === 'issuer' ? 'otro' : 'olympus-scribe',
+    audience: field === 'audience' ? 'otro' : 'olympus-api',
+    algorithm: field === 'algorithm' ? 'HS384' : 'HS256',
+  });
+  expect(() => readAccess(token, now)).toThrow();
+});
+it('rechaza media como acceso y acceso vencido', () => {
+  expect(() => readAccess(mint(session, now, 'media'), now)).toThrow();
+  expect(() => readAccess(mint(session, now, 'access'), new Date(now.getTime()+600000))).toThrow();
+});
+it('no prolonga la fecha absoluta ni acepta exp ausente', () => {
+  const end = new Date(session.expires_at.getTime()-2000);
+  expect((jwt.decode(mint(session, end, 'access')) as jwt.JwtPayload).exp).toBe(session.expires_at.getTime()/1000);
+  const token = jwt.sign({ id: session.user_id, sid: session.id, ver: 3, purpose: 'access' }, process.env.JWT_SECRET!, { issuer: 'olympus-scribe', audience: 'olympus-api' });
+  expect(() => readAccess(token, now)).toThrow();
+});
+it('genera 256 bits y solo un digest de 64 hexadecimales', () => {
+  const a = opaque(), b = opaque();
+  expect(Buffer.from(a, 'base64url')).toHaveLength(32); expect(a).not.toBe(b);
+  expect(digest(a)).toMatch(/^[a-f0-9]{64}$/); expect(digest(a)).not.toContain(a);
+});
+it('emite y borra ambas cookies con atributos y rutas exactas', () => {
+  const res = { cookie: jest.fn(), clearCookie: jest.fn() } as unknown as Response;
+  setSessionCookies(res, 'opaco', 'media', session.expires_at, now);
+  expect(res.cookie).toHaveBeenNthCalledWith(1, 'refresh_token', 'opaco', { httpOnly: true, secure: true, sameSite: 'strict', path: '/api/auth', expires: session.expires_at });
+  expect(res.cookie).toHaveBeenNthCalledWith(2, 'media_token', 'media', { httpOnly: true, secure: true, sameSite: 'strict', path: '/api/media', expires: new Date(now.getTime()+300000) });
+  clearSessionCookies(res);
+  expect(res.clearCookie).toHaveBeenCalledWith('refresh_token', { httpOnly: true, secure: true, sameSite: 'strict', path: '/api/auth' });
+  expect(res.clearCookie).toHaveBeenCalledWith('media_token', { httpOnly: true, secure: true, sameSite: 'strict', path: '/api/media' });
+});
+~~~
+
+- [ ] **Step 2: Ejecutar el rojo.**
+
+~~~bash
+(cd backend && npm test -- --runInBand --runTestsByPath src/__tests__/sessionCredentials.test.ts)
+~~~
+
+Esperado: código 1 por módulo ausente. Tras crear exports, los diez casos deben comprobar contratos, no errores de compilación.
+
+- [ ] **Step 3: Implementación mínima.** Crear `sessionCredentials.ts`:
+
+~~~ts
+import { createHash, randomBytes, randomUUID } from 'crypto';
+import jwt from 'jsonwebtoken';
+import { CookieOptions, Response } from 'express';
+import { UnauthorizedError } from '../errors/AppError';
+export const sessionClock = { now: (): Date => new Date() };
+export interface SessionIdentity { id: string; user_id: string; auth_version: number; expires_at: Date; }
+export interface AccessClaims { id: string; sid: string; ver: number; purpose: 'access'; }
+export const opaque = (): string => randomBytes(32).toString('base64url');
+export const digest = (token: string): string => createHash('sha256').update(token).digest('hex');
+export function mint(s: SessionIdentity, now: Date, purpose: 'access' | 'media'): string {
+  const iat = Math.floor(now.getTime()/1000);
+  const exp = Math.min(iat + (purpose === 'access' ? 600 : 300), Math.floor(s.expires_at.getTime()/1000));
+  return jwt.sign({ id: s.user_id, sid: s.id, ver: s.auth_version, purpose, iat, exp }, process.env.JWT_SECRET!, {
+    algorithm: 'HS256', issuer: 'olympus-scribe', audience: purpose === 'access' ? 'olympus-api' : 'olympus-media', jwtid: randomUUID(),
+  });
+}
+export function readAccess(token: string, now: Date = sessionClock.now()): AccessClaims {
+  const p = jwt.verify(token, process.env.JWT_SECRET!, { algorithms: ['HS256'], issuer: 'olympus-scribe', audience: 'olympus-api', clockTimestamp: Math.floor(now.getTime()/1000) });
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (typeof p === 'string' || p.purpose !== 'access' || !uuid.test(p.id) || !uuid.test(p.sid) || !Number.isSafeInteger(p.ver) || p.ver < 1 || typeof p.exp !== 'number' || typeof p.iat !== 'number' || p.exp-p.iat > 600) {
+    throw new UnauthorizedError('Token inválido', 'INVALID_TOKEN');
+  }
+  return { id: p.id, sid: p.sid, ver: p.ver, purpose: 'access' };
+}
+const options = (path: string): CookieOptions => ({ httpOnly: true, secure: true, sameSite: 'strict', path });
+export function setSessionCookies(res: Response, refresh: string, media: string, expires: Date, now: Date): void {
+  res.cookie('refresh_token', refresh, { ...options('/api/auth'), expires });
+  res.cookie('media_token', media, { ...options('/api/media'), expires: new Date(Math.min(expires.getTime(), now.getTime()+300000)) });
+}
+export function clearSessionCookies(res: Response): void {
+  res.clearCookie('refresh_token', options('/api/auth'));
+  res.clearCookie('media_token', options('/api/media'));
+}
+~~~
+
+- [ ] **Step 4: Ejecutar el verde.**
+
+~~~bash
+(cd backend && npm test -- --runInBand --runTestsByPath src/__tests__/sessionCredentials.test.ts)
+~~~
+
+Esperado: código 0, diez casos. Delta de tarea backend +1/+10, PG 0/0, frontend 0/0, navegador 0. Acumulado sobre B7: backend +1/+10, PG +1/+6.
+
+- [ ] **Step 5: Formato y tipos.**
+
+~~~bash
+(cd backend && npx prettier --write src/services/sessionCredentials.ts src/__tests__/sessionCredentials.test.ts && npm run typecheck)
+~~~
+
+Esperado: código 0, sin diagnósticos.
+
+- [ ] **Step 6: Commit.**
+
+~~~bash
+git add backend/src/services/sessionCredentials.ts backend/src/__tests__/sessionCredentials.test.ts
+git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(seguridad): separa credenciales y fija cookies seguras"
+~~~
+
+Esperado: commit de dos archivos con diez casos registrados.
+
+### Task 8.3: Repositorio transaccional, carreras y revocación conjunta
+
+**Files:** crear `backend/src/services/sessions.ts` y `backend/src/__tests__/pg/sessions.test.ts`.
+
+**Interfaces:** Consumes: 006, credenciales 8.2, Pool de pg y reloj `() => Date`. Produces: `createSessionService` y singleton `sessions`, login, refresh, logout por dos credenciales opcionales, autorización actual y cambio de cuenta. Orden de bloqueo: usuarios por id, sesiones por id, digest. Login compara bcrypt dentro del bloqueo del usuario; cambiar contraseña también lo hace dentro, sin ventana entre comprobación y escritura. Logout puede identificar dos usuarios distintos y los ordena antes de bloquear sesiones. Los errores SQL inesperados se convierten en 503; un 23505 sigue llegando al adaptador como conflicto de identidad.
+
+- [ ] **Step 1: Rojo.** Crear `sessions.test.ts` completo. Los triggers de fallo y los bloqueos son reales; el reloj controla vencimiento, no la sincronización del scheduler:
+
+~~~ts
+import bcrypt from 'bcrypt';
+import { createTestDb, TestDb } from '../helpers/testDb';
+import { createSessionService } from '../../services/sessions';
+import { digest, readAccess } from '../../services/sessionCredentials';
+let db: TestDb, svc: ReturnType<typeof createSessionService>, now: Date, id: string;
+const password = ' Clave123 ';
+beforeAll(async () => { db = await createTestDb(); });
+beforeEach(async () => {
+  await db.pool.query('TRUNCATE users CASCADE');
+  now = new Date('2026-12-16T12:00:00Z'); svc = createSessionService(db.pool, () => now);
+  id = (await db.pool.query('INSERT INTO users(username,email,password) VALUES($1,$2,$3) RETURNING id', ['Ana','ana@example.test',await bcrypt.hash(password, 4)])).rows[0].id;
+});
+afterEach(async () => {
+  await db.pool.query('DROP TRIGGER IF EXISTS fail_refresh ON auth_refresh_digests; DROP FUNCTION IF EXISTS fail_refresh(); DROP TRIGGER IF EXISTS fail_password ON auth_sessions; DROP FUNCTION IF EXISTS fail_password()');
+});
+afterAll(async () => { await db.drop(); });
+const login = () => svc.login(' ANA@example.test ', password);
+async function blocked(n: number) {
+  const end = Date.now()+5000;
+  while (Date.now()<end) {
+    const r = await db.pool.query("SELECT count(*)::int n FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'");
+    if (r.rows[0].n >= n) { return; }
+  }
+  throw new Error('no_se_observo_el_bloqueo');
+}
+async function race<T>(work: () => Promise<T>): Promise<T> {
+  const c = await db.pool.connect();
+  try {
+    await c.query('BEGIN'); await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [id]);
+    const result = work();
+    try { await blocked(2); } finally { await c.query('COMMIT'); }
+    return await result;
+  } finally { c.release(); }
+}
+it('login conserva contraseña literal, normaliza identidad y guarda solo digests', async () => {
+  const a = await login(), b = await login();
+  expect(a.refresh).not.toBe(b.refresh); expect(a.token).not.toBe(b.token);
+  const rows = (await db.pool.query('SELECT * FROM auth_refresh_digests')).rows;
+  expect(rows).toHaveLength(2); expect(rows.map(r => r.digest)).toContain(digest(a.refresh));
+  expect(JSON.stringify(rows)).not.toContain(a.refresh);
+  expect((await db.pool.query('SELECT count(*)::int n FROM refresh_tokens')).rows[0].n).toBe(0);
+  await expect(svc.login('ana@example.test', password.trim())).rejects.toMatchObject({ statusCode: 401 });
+});
+it('rota, conserva el consumido y enlaza su sucesor en la misma familia', async () => {
+  const a = await login(), b = await svc.rotate(a.refresh);
+  expect(b.refresh).not.toBe(a.refresh); expect(b.sessionId).toBe(a.sessionId);
+  expect(b.expiresAt).toEqual(a.expiresAt);
+  const old = (await db.pool.query('SELECT * FROM auth_refresh_digests WHERE digest=$1', [digest(a.refresh)])).rows[0];
+  expect(old.consumed_at).toEqual(now); expect(old.successor_digest).toBe(digest(b.refresh));
+});
+it.each([0,4999,5000])('repetición a %i ms: conflicto sin sucesor ni revocación', async elapsed => {
+  const a = await login(); await svc.rotate(a.refresh); now = new Date(now.getTime()+elapsed);
+  await expect(svc.rotate(a.refresh)).rejects.toMatchObject({ statusCode: 409, code: 'REFRESH_CONFLICT' });
+  expect((await db.pool.query('SELECT count(*)::int n FROM auth_refresh_digests')).rows[0].n).toBe(2);
+  expect((await db.pool.query('SELECT revoked_at FROM auth_sessions')).rows[0].revoked_at).toBeNull();
+});
+it('a 5001 ms confirma revocación aunque la respuesta sea un error', async () => {
+  const a = await login(), b = await svc.rotate(a.refresh); now = new Date(now.getTime()+5001);
+  await expect(svc.rotate(a.refresh)).rejects.toMatchObject({ statusCode: 401 });
+  await expect(svc.rotate(b.refresh)).rejects.toMatchObject({ statusCode: 401 });
+  await expect(svc.authorize(readAccess(b.token, now))).rejects.toMatchObject({ statusCode: 401 });
+  expect((await db.pool.query('SELECT revoked_at FROM auth_sessions')).rows[0].revoked_at).toEqual(now);
+});
+it('dos renovaciones bloqueadas producen un éxito y un conflicto', async () => {
+  const a = await login();
+  const results = await race(() => Promise.allSettled([svc.rotate(a.refresh),svc.rotate(a.refresh)]));
+  expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1);
+  expect(results.find(r => r.status === 'rejected')).toMatchObject({ reason: { code: 'REFRESH_CONFLICT' } });
+  expect((await db.pool.query('SELECT count(*)::int n FROM auth_refresh_digests WHERE consumed_at IS NULL')).rows[0].n).toBe(1);
+});
+it('un error SQL revierte consumo y sucesor', async () => {
+  const a = await login();
+  await db.pool.query("CREATE FUNCTION fail_refresh() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'fallo_sintetico'; END $$; CREATE TRIGGER fail_refresh BEFORE INSERT ON auth_refresh_digests FOR EACH ROW EXECUTE FUNCTION fail_refresh()");
+  await expect(svc.rotate(a.refresh)).rejects.toMatchObject({ statusCode: 503 });
+  const r = (await db.pool.query('SELECT consumed_at,successor_digest FROM auth_refresh_digests')).rows;
+  expect(r).toEqual([{ consumed_at: null, successor_digest: null }]);
+  await db.pool.query('DROP TRIGGER fail_refresh ON auth_refresh_digests; DROP FUNCTION fail_refresh()');
+  await expect(svc.rotate(a.refresh)).resolves.toHaveProperty('token');
+});
+it('la respuesta perdida no convierte la tolerancia en acceso permanente', async () => {
+  const a = await login(); await svc.rotate(a.refresh);
+  await expect(svc.rotate(a.refresh)).rejects.toMatchObject({ code: 'REFRESH_CONFLICT' });
+  now = new Date(now.getTime()+5001);
+  await expect(svc.rotate(a.refresh)).rejects.toMatchObject({ statusCode: 401 });
+});
+it('siete días absolutos: la última rotación no amplía la sesión', async () => {
+  const a = await login(); now = new Date(a.expiresAt.getTime()-1000);
+  const b = await svc.rotate(a.refresh); expect(b.expiresAt).toEqual(a.expiresAt);
+  now = a.expiresAt;
+  await expect(svc.rotate(b.refresh)).rejects.toMatchObject({ statusCode: 401 });
+  await expect(svc.authorize({ id, sid: a.sessionId, ver: 1, purpose: 'access' })).rejects.toMatchObject({ statusCode: 401 });
+});
+it('logout reconoce el digest consumido y el Bearer de otra sesión', async () => {
+  const a = await login(), b = await svc.rotate(a.refresh), c = await login();
+  await svc.logout(a.refresh,c.token);
+  await expect(svc.rotate(b.refresh)).rejects.toMatchObject({ statusCode: 401 });
+  await expect(svc.authorize(readAccess(c.token,now))).rejects.toMatchObject({ statusCode: 401 });
+  expect((await db.pool.query('SELECT count(*)::int n FROM revoked_tokens')).rows[0].n).toBe(0);
+});
+it('un Bearer inválido no impide logout con cookie', async () => {
+  const a = await login(); await svc.logout(a.refresh,'invalido');
+  await expect(svc.rotate(a.refresh)).rejects.toMatchObject({ statusCode: 401 });
+});
+it('logout y rotación serializados nunca dejan acceso utilizable', async () => {
+  const a = await login();
+  const results = await race(() => Promise.allSettled([svc.rotate(a.refresh),svc.logout(a.refresh)] as const));
+  expect(results[1].status).toBe('fulfilled');
+  if (results[0].status === 'fulfilled') { await expect(svc.authorize(readAccess(results[0].value!.token,now))).rejects.toMatchObject({ statusCode: 401 }); }
+  await expect(svc.rotate(a.refresh)).rejects.toMatchObject({ statusCode: 401 });
+});
+it('cambiar contraseña revoca sesiones, resets reservados y resets heredados', async () => {
+  const a = await login(), b = await login();
+  await db.pool.query("INSERT INTO auth_reset_digests(digest,user_id,expires_at) VALUES($1,$2,$3)",[digest('reset'),id,a.expiresAt]);
+  await db.pool.query("INSERT INTO password_reset_tokens(user_id,token,expires_at) VALUES($1,'reset',NOW()+interval '1 hour')",[id]);
+  await svc.updateAccount(readAccess(a.token,now),{ currentPassword: password, newPassword: 'Nueva123' });
+  await expect(svc.authorize(readAccess(b.token,now))).rejects.toMatchObject({ statusCode: 401 });
+  expect((await db.pool.query('SELECT auth_version FROM users')).rows[0].auth_version).toBe(2);
+  expect((await db.pool.query('SELECT invalidated_at FROM auth_reset_digests')).rows[0].invalidated_at).toEqual(now);
+  expect((await db.pool.query('SELECT count(*)::int n FROM password_reset_tokens')).rows[0].n).toBe(0);
+});
+it('login concurrente al cambio no sobrevive con la contraseña antigua', async () => {
+  const a = await login();
+  const r = await race(() => Promise.allSettled([login(),svc.updateAccount(readAccess(a.token,now),{ currentPassword: password, newPassword: 'Nueva123' })] as const));
+  expect(r[1].status).toBe('fulfilled');
+  if (r[0].status === 'fulfilled') { await expect(svc.authorize(readAccess(r[0].value.token,now))).rejects.toMatchObject({ statusCode: 401 }); }
+  await expect(login()).rejects.toMatchObject({ statusCode: 401 });
+  await expect(svc.login('ana@example.test','Nueva123')).resolves.toHaveProperty('token');
+});
+it('refresh frente a cambio de contraseña no deja un sucesor autorizado', async () => {
+  const a = await login();
+  const r = await race(() => Promise.allSettled([svc.rotate(a.refresh),svc.updateAccount(readAccess(a.token,now),{currentPassword:password,newPassword:'Nueva123'})] as const));
+  expect(r[1].status).toBe('fulfilled');
+  if(r[0].status==='fulfilled') { await expect(svc.authorize(readAccess(r[0].value.token,now))).rejects.toMatchObject({statusCode:401}); }
+  await expect(svc.rotate(a.refresh)).rejects.toMatchObject({statusCode:401});
+});
+it('el fallo del cambio de contraseña revierte versión y revocaciones', async () => {
+  const a = await login();
+  await db.pool.query("CREATE FUNCTION fail_password() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'fallo_sintetico'; END $$; CREATE TRIGGER fail_password BEFORE UPDATE ON auth_sessions FOR EACH ROW EXECUTE FUNCTION fail_password()");
+  await expect(svc.updateAccount(readAccess(a.token,now),{ currentPassword: password, newPassword: 'Nueva123' })).rejects.toMatchObject({ statusCode: 503 });
+  expect((await db.pool.query('SELECT auth_version FROM users')).rows[0].auth_version).toBe(1);
+  await expect(svc.authorize(readAccess(a.token,now))).resolves.toHaveProperty('id',id);
+});
+it('solo identidad no revoca y una petición con versión antigua no cambia contraseña', async () => {
+  const a = await login();
+  const changed = await svc.updateAccount(readAccess(a.token,now),{ currentPassword: password, username: 'Nueva' });
+  expect(changed.user.username).toBe('Nueva'); expect(changed.reloginRequired).toBe(false);
+  await svc.updateAccount(readAccess(a.token,now),{ currentPassword: password, newPassword: 'Nueva123' });
+  await expect(svc.updateAccount(readAccess(a.token,now),{ currentPassword: 'Nueva123', newPassword: 'Otra123' })).rejects.toMatchObject({ statusCode: 401 });
+});
+~~~
+
+- [ ] **Step 2: Ejecutar el rojo.**
+
+~~~bash
+(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/sessions.test.ts)
+~~~
+
+Esperado: código 1 por módulo ausente. Después de crear exports, no aceptar una transacción doblada ni error de harness como evidencia de las carreras.
+
+- [ ] **Step 3: Implementación mínima.** Crear `sessions.ts` completo:
+
+~~~ts
+import bcrypt from 'bcrypt';
+import { randomUUID } from 'crypto';
+import { Pool, PoolClient } from 'pg';
+import { pool } from '../database';
+import { AppError, ConflictError, NotFoundError, UnauthorizedError, ServiceUnavailableError } from '../errors/AppError';
+import { AccessClaims, SessionIdentity, digest, opaque, mint, readAccess, sessionClock } from './sessionCredentials';
+interface UserRow { id: string; username: string; email: string; password: string; auth_version: number; profile_image: string | null; created_at: Date; }
+interface SessionRow extends SessionIdentity { revoked_at: Date | null; }
+interface RefreshRow { digest: string; session_id: string; expires_at: Date; consumed_at: Date | null; }
+export interface AccountChange { username?: string; email?: string; currentPassword: string; newPassword?: string; }
+const denied = () => new UnauthorizedError('Sesión no válida', 'SESSION_REVOKED');
+export function createSessionService(db: Pool, clock: () => Date = () => sessionClock.now()) {
+  async function database<T>(work: () => Promise<T>): Promise<T> {
+    try { return await work(); }
+    catch (error) {
+      if (error instanceof AppError || (error as { code?: string })?.code === '23505') { throw error; }
+      throw new ServiceUnavailableError('Servicio temporalmente no disponible', 'AUTH_UNAVAILABLE');
+    }
+  }
+  async function tx<T>(work: (c: PoolClient) => Promise<T>): Promise<T> {
+    return database(async () => {
+      const c = await db.connect();
+      try {
+        await c.query('BEGIN');
+        const result = await work(c);
+        await c.query('COMMIT'); return result;
+      } catch (error) { await c.query('ROLLBACK'); throw error; }
+      finally { c.release(); }
+    });
+  }
+  const publicUser = (u: UserRow) => ({ id: u.id, username: u.username, email: u.email, profile_image: u.profile_image, created_at: u.created_at });
+  function valid(s: SessionRow | undefined, u: UserRow | undefined, now: Date): s is SessionRow {
+    return Boolean(s && u && !s.revoked_at && s.expires_at > now && s.auth_version === u.auth_version);
+  }
+  async function grant(c: PoolClient, u: UserRow, s: SessionRow, refresh: string, now: Date) {
+    const settings = (await c.query('SELECT theme, notifications_enabled, language FROM settings WHERE user_id = $1',[u.id])).rows[0] || { theme: 'dark', notifications_enabled: true, language: 'es' };
+    return { token: mint(s,now,'access'), media: mint(s,now,'media'), refresh, expiresAt: s.expires_at, issuedAt: now, sessionId: s.id, user: publicUser(u), settings };
+  }
+  async function locate(c: PoolClient, raw: string) {
+    if (!/^[A-Za-z0-9_-]{43}$/.test(raw)) { return undefined; }
+    return (await c.query<{ user_id: string; session_id: string }>('SELECT s.user_id,r.session_id FROM auth_refresh_digests r JOIN auth_sessions s ON s.id=r.session_id WHERE r.digest=$1',[digest(raw)])).rows[0];
+  }
+  const service = {
+    login: async (email: string, password: string) => tx(async c => {
+      const u = (await c.query<UserRow>('SELECT * FROM users WHERE email_key = lower(btrim($1)) FOR UPDATE',[email])).rows[0];
+      if (!u) { throw new NotFoundError('Correo no encontrado','USER_NOT_FOUND'); }
+      if (!await bcrypt.compare(password,u.password)) { throw new UnauthorizedError('Contraseña incorrecta','INVALID_PASSWORD'); }
+      const now = clock(), expires = new Date(now.getTime()+604800000), raw = opaque();
+      const s = (await c.query<SessionRow>('INSERT INTO auth_sessions(id,user_id,auth_version,created_at,expires_at) VALUES($1,$2,$3,$4,$5) RETURNING *',[randomUUID(),u.id,u.auth_version,now,expires])).rows[0];
+      await c.query('INSERT INTO auth_refresh_digests(digest,session_id,expires_at,created_at) VALUES($1,$2,$3,$4)',[digest(raw),s.id,expires,now]);
+      return grant(c,u,s,raw,now);
+    }),
+    rotate: async (raw: string) => {
+      const result = await tx(async c => {
+        const found = await locate(c,raw); if (!found) { throw denied(); }
+        const u = (await c.query<UserRow>('SELECT * FROM users WHERE id=$1 FOR UPDATE',[found.user_id])).rows[0];
+        const s = (await c.query<SessionRow>('SELECT * FROM auth_sessions WHERE id=$1 FOR UPDATE',[found.session_id])).rows[0];
+        const r = (await c.query<RefreshRow>('SELECT * FROM auth_refresh_digests WHERE digest=$1 FOR UPDATE',[digest(raw)])).rows[0];
+        const now = clock();
+        if (!valid(s,u,now) || !r || r.expires_at <= now) { throw denied(); }
+        if (r.consumed_at) {
+          if (now.getTime()-r.consumed_at.getTime() <= 5000) { return { error: new ConflictError('Renovación en curso','REFRESH_CONFLICT') }; }
+          await c.query('UPDATE auth_sessions SET revoked_at=$2 WHERE id=$1',[s.id,now]);
+          return { error: denied() };
+        }
+        const next = opaque(), nextDigest = digest(next);
+        await c.query('UPDATE auth_refresh_digests SET consumed_at=$2,successor_digest=$3 WHERE digest=$1',[r.digest,now,nextDigest]);
+        await c.query('INSERT INTO auth_refresh_digests(digest,session_id,expires_at,created_at) VALUES($1,$2,$3,$4)',[nextDigest,s.id,s.expires_at,now]);
+        return { value: await grant(c,u,s,next,now) };
+      });
+      // El replay se responde después de COMMIT; lanzarlo dentro revertiría la revocación.
+      if (result.error) { throw result.error; }
+      return result.value!;
+    },
+    authorize: async (p: AccessClaims) => database(async () => {
+      const r = await db.query('SELECT u.id,u.email FROM auth_sessions s JOIN users u ON u.id=s.user_id WHERE s.id=$1 AND s.user_id=$2 AND s.auth_version=$3 AND u.auth_version=$3 AND s.revoked_at IS NULL AND s.expires_at>$4',[p.sid,p.id,p.ver,clock()]);
+      if (!r.rows[0]) { throw denied(); }
+      return { id: r.rows[0].id as string, email: r.rows[0].email as string, sessionId: p.sid, authVersion: p.ver };
+    }),
+    logout: async (raw?: string, bearer?: string) => {
+      let access: AccessClaims | undefined;
+      if (bearer) { try { access = readAccess(bearer,clock()); } catch { /* Cookie válida sigue siendo suficiente. */ } }
+      if (!raw && !access) { return; }
+      await tx(async c => {
+        const cookie = raw ? await locate(c,raw) : undefined;
+        const candidates = [cookie,access ? { user_id: access.id, session_id: access.sid } : undefined].filter((v): v is { user_id: string; session_id: string } => Boolean(v));
+        for (const user of [...new Set(candidates.map(v => v.user_id))].sort()) { await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[user]); }
+        for (const s of candidates.sort((a,b) => a.session_id.localeCompare(b.session_id))) {
+          await c.query('SELECT id FROM auth_sessions WHERE id=$1 AND user_id=$2 FOR UPDATE',[s.session_id,s.user_id]);
+          if (cookie?.session_id === s.session_id) { await c.query('SELECT digest FROM auth_refresh_digests WHERE digest=$1 FOR UPDATE',[digest(raw!)]); }
+          await c.query('UPDATE auth_sessions SET revoked_at=COALESCE(revoked_at,$3) WHERE id=$1 AND user_id=$2',[s.session_id,s.user_id,clock()]);
+        }
+      });
+    },
+    updateAccount: async (p: AccessClaims, input: AccountChange) => tx(async c => {
+      const u = (await c.query<UserRow>('SELECT * FROM users WHERE id=$1 FOR UPDATE',[p.id])).rows[0];
+      if (!u) { throw new NotFoundError('Usuario no encontrado'); }
+      // Bloquear todas las sesiones en orden antes de revocar, también la solicitante.
+      const all = (await c.query<SessionRow>('SELECT * FROM auth_sessions WHERE user_id=$1 ORDER BY id FOR UPDATE',[p.id])).rows;
+      const s = all.find(row => row.id === p.sid), now = clock();
+      if (!valid(s,u,now) || p.ver !== u.auth_version) { throw denied(); }
+      if (!await bcrypt.compare(input.currentPassword,u.password)) { throw new UnauthorizedError('Contraseña actual incorrecta'); }
+      const changed = Boolean(input.newPassword);
+      const hash = changed ? await bcrypt.hash(input.newPassword!,10) : u.password;
+      const updated = (await c.query<UserRow>('UPDATE users SET username=$1,email=$2,password=$3,auth_version=auth_version+$4,updated_at=NOW() WHERE id=$5 RETURNING *',[input.username ?? u.username,input.email ?? u.email,hash,changed ? 1 : 0,u.id])).rows[0];
+      if (changed) {
+        await c.query('UPDATE auth_sessions SET revoked_at=COALESCE(revoked_at,$2) WHERE user_id=$1',[u.id,now]);
+        await c.query('UPDATE auth_reset_digests SET invalidated_at=COALESCE(invalidated_at,$2) WHERE user_id=$1',[u.id,now]);
+        await c.query('DELETE FROM password_reset_tokens WHERE user_id=$1',[u.id]);
+      }
+      return { user: publicUser(updated), reloginRequired: changed };
+    }),
+  };
+  return service;
+}
+export const sessions = createSessionService(pool);
+~~~
+
+- [ ] **Step 4: Ejecutar el verde.**
+
+~~~bash
+(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/sessions.test.ts)
+~~~
+
+Esperado: código 0, dieciocho casos, ningún mock de transacción ni sleep. El pool de cinco conexiones permite bloqueador, dos operaciones y observador. Delta de tarea PG +1/+18, restantes 0. Acumulado sobre B7: backend +1/+10, PG +2/+24.
+
+- [ ] **Step 5: Formato y tipos.**
+
+~~~bash
+(cd backend && npx prettier --write src/services/sessions.ts src/__tests__/pg/sessions.test.ts && npm run typecheck)
+~~~
+
+Esperado: código 0, sin diagnósticos.
+
+- [ ] **Step 6: Commit.**
+
+~~~bash
+git add backend/src/services/sessions.ts backend/src/__tests__/pg/sessions.test.ts
+git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(seguridad): serializa renovación y revocación de sesiones"
+~~~
+
+Esperado: commit de dos archivos con las carreras reales registradas.
+
+### Task 8.4: Activar sesiones en HTTP y conservar las regresiones
+
+**Files:** crear `backend/src/__tests__/pg/sessionHttp.test.ts`; modificar `backend/src/controllers/auth.controller.ts`, `backend/src/controllers/accountController.ts`, `backend/src/middleware/auth.ts`, `backend/src/models/types.ts`, `backend/src/app.ts`, `backend/src/__tests__/auth.controller.test.ts`, `backend/src/__tests__/auth.routes.test.ts`, `backend/src/__tests__/middleware.auth.test.ts`, `backend/src/__tests__/identityAuth.test.ts`, `backend/src/__tests__/helpers/sharingFixture.ts` y `backend/src/__tests__/pg/app.test.ts`.
+
+**Interfaces:** Consumes: servicios 8.3, rutas reales, CSRF global y configuración `ALLOWED_ORIGINS` de A. Produces: cookies exclusivamente como transporte de refresh, sin fallback al body; respuesta temporal 503; sesión consultada en cada petición; cambio de contraseña con revocación y borrado de cookies; logout sin acceso obligatorio. El control de origen exacto existente sigue admitiendo clientes sin Origin que llevan X-Requested-With; rechaza `Origin: null` y orígenes ajenos. No se infiere origen de Host ni X-Forwarded-Host.
+
+- [ ] **Step 1: Rojo.** Crear `sessionHttp.test.ts`:
+
+~~~ts
+import request from 'supertest';
+import jwt from 'jsonwebtoken';
+import { openSharingFixture, SharingFixture } from '../helpers/sharingFixture';
+let f: SharingFixture, now: Date, clock: { now(): Date };
+const H = { 'X-Requested-With': 'XMLHttpRequest' };
+const cookies = (r: request.Response): string[] => ([] as string[]).concat(r.headers['set-cookie'] || []);
+const refreshCookie = (r: request.Response): string => cookies(r).find(v => v.startsWith('refresh_token='))!.split(';')[0];
+const refresh = (cookie: string) => request(f.app).post('/api/auth/refresh').set(H).set('Cookie',cookie);
+const profile = (token: string) => request(f.app).get('/api/account/profile').set('Authorization','Bearer '+token);
+beforeAll(async () => { f = await openSharingFixture(); clock = (await import('../../services/sessionCredentials')).sessionClock; });
+beforeEach(async () => {
+  await f.db.pool.query('TRUNCATE users CASCADE');
+  now = new Date('2026-12-16T12:00:00Z'); jest.spyOn(clock,'now').mockImplementation(() => now);
+});
+afterEach(() => { jest.restoreAllMocks(); });
+afterAll(async () => { await f.close(); });
+async function actor(name='Usuario') {
+  const data = { username: name, email: name.toLowerCase()+'@example.test', password: 'Clave123' };
+  expect((await request(f.app).post('/api/auth/register').set(H).send(data)).status).toBe(201);
+  const r = await request(f.app).post('/api/auth/login').set(H).send({ email:data.email,password:data.password });
+  expect(r.status).toBe(200); return r;
+}
+it('login entrega acceso y ambas cookies, nunca refresh en el body', async () => {
+  const a = await actor(); expect(a.body.refresh).toBeUndefined(); expect(a.body.refreshToken).toBeUndefined();
+  expect(cookies(a)).toHaveLength(2);
+  for (const c of cookies(a)) { expect(c).toMatch(/Secure/); expect(c).toMatch(/HttpOnly/); expect(c).toMatch(/SameSite=Strict/); expect(c).not.toMatch(/Domain=/i); }
+  expect(cookies(a).join('\n')).toMatch(/Path=\/api\/media/);
+  expect((await profile(a.body.token)).status).toBe(200);
+});
+it('rota y un conflicto no emite token ni modifica cookies', async () => {
+  const a=await actor(), b=await refresh(refreshCookie(a)), conflict=await refresh(refreshCookie(a));
+  expect(b.status).toBe(200); expect(refreshCookie(b)).not.toBe(refreshCookie(a));
+  expect(conflict.status).toBe(409); expect(conflict.body.error.code).toBe('REFRESH_CONFLICT');
+  expect(conflict.body.token).toBeUndefined(); expect(cookies(conflict)).toEqual([]);
+  expect(conflict.headers['retry-after']).toBe('1');
+});
+it('replay fuera de ventana revoca también el acceso ya emitido', async () => {
+  const a=await actor(), b=await refresh(refreshCookie(a)); now=new Date(now.getTime()+5001);
+  expect((await refresh(refreshCookie(a))).status).toBe(401);
+  expect((await profile(b.body.token)).status).toBe(401);
+});
+it('refresh simultáneo HTTP produce un 200 y un 409', async () => {
+  const a=await actor();
+  const r=await Promise.all([refresh(refreshCookie(a)),refresh(refreshCookie(a))]);
+  expect(r.map(v=>v.status).sort()).toEqual([200,409]);
+  expect(cookies(r.find(v=>v.status===409)!)).toEqual([]);
+});
+it('rollback de rotación HTTP conserva cookie anterior y no entrega ninguna nueva', async () => {
+  const a=await actor();
+  await f.db.pool.query("CREATE FUNCTION fail_http() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'sintetico'; END $$; CREATE TRIGGER fail_http BEFORE INSERT ON auth_refresh_digests FOR EACH ROW EXECUTE FUNCTION fail_http()");
+  try { const r=await refresh(refreshCookie(a)); expect(r.status).toBe(503); expect(cookies(r)).toEqual([]); }
+  finally { await f.db.pool.query('DROP TRIGGER fail_http ON auth_refresh_digests; DROP FUNCTION fail_http()'); }
+  expect((await refresh(refreshCookie(a))).status).toBe(200);
+});
+it('logout por cookie consumida funciona sin Bearer y borra ambas rutas', async () => {
+  const a=await actor(), b=await refresh(refreshCookie(a));
+  const r=await request(f.app).post('/api/auth/logout').set(H).set('Cookie',refreshCookie(a));
+  expect(r.status).toBe(200); expect((await profile(b.body.token)).status).toBe(401);
+  expect(cookies(r).some(c=>c.startsWith('refresh_token=;')&&c.includes('Path=/api/auth'))).toBe(true);
+  expect(cookies(r).some(c=>c.startsWith('media_token=;')&&c.includes('Path=/api/media'))).toBe(true);
+});
+it('el Bearer opcional revoca además la sesión de otra cuenta', async () => {
+  const a=await actor('Primera'), b=await actor('Segunda');
+  expect((await request(f.app).post('/api/auth/logout').set(H).set('Cookie',refreshCookie(a)).set('Authorization','Bearer '+b.body.token)).status).toBe(200);
+  expect((await profile(a.body.token)).status).toBe(401); expect((await profile(b.body.token)).status).toBe(401);
+});
+it.each(['missing','null','https://ajeno.example.test'])('logout rechaza CSRF/origen %s', async origin => {
+  const a=await actor(); let r=request(f.app).post('/api/auth/logout').set('Cookie',refreshCookie(a));
+  if(origin!=='missing') { r=r.set(H).set('Origin',origin); }
+  expect((await r).status).toBe(403); expect((await profile(a.body.token)).status).toBe(200);
+});
+it('rechaza JWT antiguo, cookie media como refresh y refresh en body', async () => {
+  const a=await actor();
+  const old=jwt.sign({ id:a.body.user.id,email:a.body.user.email },process.env.JWT_SECRET!,{ expiresIn:'1h' });
+  expect([401,403]).toContain((await profile(old)).status);
+  const media=cookies(a).find(c=>c.startsWith('media_token='))!.split(';')[0].slice('media_token='.length);
+  expect((await refresh('refresh_token='+media)).status).toBe(401);
+  expect((await request(f.app).post('/api/auth/refresh').set(H).send({refreshToken:refreshCookie(a).split('=')[1]})).status).toBe(401);
+});
+it('el cambio de contraseña termina las dos sesiones y no emite sustitutas', async () => {
+  const a=await actor();
+  const b=await request(f.app).post('/api/auth/login').set(H).send({email:'usuario@example.test',password:'Clave123'});
+  const r=await request(f.app).put('/api/account/update').set(H).set('Authorization','Bearer '+a.body.token).send({currentPassword:'Clave123',newPassword:'Nueva123'});
+  expect(r.status).toBe(200); expect(r.body.reloginRequired).toBe(true); expect(r.body.token).toBeUndefined();
+  expect((await profile(b.body.token)).status).toBe(401); expect(cookies(r)).toHaveLength(2);
+});
+it('la caída SQL deniega con 503, sin detalles ni cookies nuevas', async () => {
+  const a=await actor(); await f.db.pool.query('ALTER TABLE auth_sessions RENAME TO auth_sessions_unavailable');
+  try {
+    const r=await profile(a.body.token); expect(r.status).toBe(503); expect(r.body.code).toBe('AUTH_UNAVAILABLE');
+    const renewed=await refresh(refreshCookie(a)); expect(renewed.status).toBe(503); expect(cookies(renewed)).toEqual([]);
+    expect(JSON.stringify(r.body)).not.toContain('relation');
+  } finally { await f.db.pool.query('ALTER TABLE auth_sessions_unavailable RENAME TO auth_sessions'); }
+});
+~~~
+
+Son trece casos. Mantener el `jest.resetModules` del helper: importar el reloj después de abrirlo, para inyectar exactamente el que usa la aplicación.
+
+- [ ] **Step 2: Ejecutar el rojo.**
+
+~~~bash
+(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/sessionHttp.test.ts)
+~~~
+
+Esperado: código 1 por refresh sin rotación, cookies incompletas, sesión antigua aceptada, ausencia de revocación o fallo SQL confundido con credenciales inválidas. Los tres rechazos de CSRF/origen pueden pasar ya parcialmente; no cuentan como rojo de rotación.
+
+- [ ] **Step 3: Implementación mínima.** En `auth.controller.ts`, conservar `register` completo. Retirar imports jwt, randomUUID, logger y errores que ya no se usan; conservar bcrypt y pool para registro. Añadir estos imports y sustituir login, refreshAccessToken y logout completos:
+
+~~~ts
+import { sessions } from '../services/sessions';
+import { setSessionCookies, clearSessionCookies } from '../services/sessionCredentials';
+
+export const login = async (req: BodyRequest<typeof schema_user.loginSchema>, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const {email,password}=req.body;
+    if (!email || !password) { throw new BadRequestError('Todos los campos son requeridos','MISSING_FIELDS'); }
+    const result=await sessions.login(email,password);
+    setSessionCookies(res,result.refresh,result.media,result.expiresAt,result.issuedAt);
+    res.json({success:true,message:'Login exitoso',token:result.token,user:{...result.user,profile_image:getProfileImageUrl(result.user.profile_image)},settings:result.settings});
+  } catch(error) { next(error); }
+};
+export const refreshAccessToken = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const raw=req.cookies?.refresh_token;
+    if(typeof raw!=='string' || !raw) { throw new UnauthorizedError('Refresh token requerido','MISSING_REFRESH_TOKEN'); }
+    const result=await sessions.rotate(raw);
+    setSessionCookies(res,result.refresh,result.media,result.expiresAt,result.issuedAt);
+    res.json({success:true,message:'Token renovado exitosamente',token:result.token});
+  } catch(error) {
+    if ((error as {code?:string})?.code==='REFRESH_CONFLICT') { res.setHeader('Retry-After','1'); }
+    next(error);
+  }
+};
+export const logout = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const raw=typeof req.cookies?.refresh_token==='string' ? req.cookies.refresh_token : undefined;
+    const bearer=req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
+    await sessions.logout(raw,bearer);
+    clearSessionCookies(res);
+    res.json({success:true,message:'Logout exitoso'});
+  } catch(error) { clearSessionCookies(res); next(error); }
+};
+~~~
+
+No borrar cookies en 409 ni en un refresh que falle: una respuesta paralela podría haber instalado la cookie válida. Logout las borra también ante fallo de base; el cliente conserva su plazo de tres segundos y limpieza local.
+
+En `models/types.ts`, añadir a `AuthUser` dos propiedades opcionales para no romper fixtures de controladores que inyectan solo identidad. El middleware siempre las establece; `updateUser` las exige:
+
+~~~ts
+sessionId?: string;
+authVersion?: number;
+~~~
+
+Sustituir `middleware/auth.ts` completo:
+
+~~~ts
+import { Request, Response, NextFunction } from 'express';
+import jwt from 'jsonwebtoken';
+import { AuthUser } from '../models/types';
+import { AppError } from '../errors/AppError';
+import { readAccess } from '../services/sessionCredentials';
+import { sessions } from '../services/sessions';
+declare global { namespace Express { interface Request { user?: AuthUser; } } }
+export const authenticateToken = async (req: Request,res: Response,next: NextFunction) => {
+  const token=req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
+  if(!token) { return res.status(401).json({success:false,error:'Access denied - No token'}); }
+  try { req.user=await sessions.authorize(readAccess(token)); next(); }
+  catch(error) {
+    if(error instanceof jwt.TokenExpiredError) { return res.status(401).json({success:false,error:'Token expired',code:'TOKEN_EXPIRED'}); }
+    if(error instanceof AppError) { return res.status(error.statusCode).json({success:false,error:error.message,code:error.code}); }
+    return res.status(403).json({success:false,error:'Invalid token',code:'INVALID_TOKEN'});
+  }
+};
+~~~
+
+`AppError.message` se usa como texto HTTP cerrado de nuestros errores, nunca como argumento de logger. PostgreSQL pasa por el mapeo cerrado de 8.3. En `app.ts`, importar `ForbiddenError` de `./errors/AppError` y sustituir exclusivamente el callback CORS que interpola el origen:
+
+~~~ts
+callback(new ForbiddenError('Origen no permitido','ORIGIN_DENIED'));
+~~~
+
+En `accountController.ts`, añadir imports de `sessions` y `clearSessionCookies`, retirar bcrypt si queda sin otros usos y sustituir `updateUser`:
+
+~~~ts
+updateUser: async (req: BodyRequest<typeof schema_user.updateUserSchema>,res: Response,next: NextFunction): Promise<void> => {
+  try {
+    if(!req.user?.sessionId || !req.user.authVersion) { throw new UnauthorizedError('Sesión no válida','SESSION_REVOKED'); }
+    const result=await sessions.updateAccount({id:req.user.id,sid:req.user.sessionId,ver:req.user.authVersion,purpose:'access'},req.body);
+    if(result.reloginRequired) { clearSessionCookies(res); }
+    res.json({message:'Usuario actualizado exitosamente',user:{...result.user,profile_image:getProfileImageUrl(result.user.profile_image)},reloginRequired:result.reloginRequired});
+  } catch(error) {
+    if((error as {code?:string})?.code==='23505') { return next(new ConflictError('El usuario o correo ya existe','USER_EXISTS')); }
+    next(error);
+  }
+},
+~~~
+
+Adaptar las fixtures a sesiones válidas, sin permitir JWT antiguo por compatibilidad. En `sharingFixture.ts`, sustituir el import jwt por `mint` de `../../services/sessionCredentials`. Dentro del bucle de `seedSharing`, después de insertar el usuario y antes de `headers[name]`, insertar:
+
+~~~ts
+const now = new Date();
+const session = (await f.db.pool.query('INSERT INTO auth_sessions(id,user_id,auth_version,created_at,expires_at) VALUES($1,$2,1,$3,$4) RETURNING *',[randomUUID(),ids[name],now,new Date(now.getTime()+604800000)])).rows[0];
+~~~
+
+Sustituir la expresión `jwt.sign(...)` de esa cabecera por `mint(session,now,'access')`. En los dos recuentos de `pg/app.test.ts`, sustituir solo `FROM refresh_tokens` por `FROM auth_sessions`; conservan la prueba de creación y de eliminación por cascada.
+
+Las pruebas unitarias históricas mantienen todos sus nombres y aserciones de negocio. Su SQL interno ya no es la interfaz del controlador. En `auth.controller.test.ts`, añadir el import de `sessions` y este mock, y retirar imports de generación de tokens y bcrypt que queden sin uso:
+
+~~~ts
+jest.mock('../services/sessions',()=>({sessions:{login:jest.fn(),rotate:jest.fn(),logout:jest.fn()}}));
+const grantForTest = () => ({token:'acceso',refresh:'renovacion',media:'medios',sessionId:'s',expiresAt:new Date('2026-12-23T12:00:00Z'),issuedAt:new Date('2026-12-16T12:00:00Z'),user:{id:'u',username:'Ana',email:'ana@example.test',profile_image:null,created_at:new Date()},settings:{theme:'dark',notifications_enabled:true,language:'es'}});
+~~~
+
+Conservar `describe('register')` y el beforeEach existente. Añadir a ese beforeEach:
+
+~~~ts
+jest.mocked(sessions.login).mockReset().mockResolvedValue(grantForTest());
+jest.mocked(sessions.rotate).mockReset().mockResolvedValue(grantForTest());
+jest.mocked(sessions.logout).mockReset().mockResolvedValue(undefined);
+mockRes.setHeader=jest.fn().mockReturnThis();
+~~~
+
+Sustituir los otros tres bloques describe completos. Sus nombres permanecen aunque cambie la implementación del almacenamiento:
+
+~~~ts
+describe('login',()=>{
+  it('should login user successfully',async()=>{
+    mockReq.body={email:'ana@example.test',password:'Clave123'};
+    await login(mockReq as Request,mockRes as Response,mockNext);
+    expect(sessions.login).toHaveBeenCalledWith('ana@example.test','Clave123');
+    expect(mockRes.cookie).toHaveBeenCalledWith('refresh_token','renovacion',expect.objectContaining({httpOnly:true,secure:true,sameSite:'strict'}));
+    expect(mockRes.json).toHaveBeenCalledWith(expect.objectContaining({success:true,token:'acceso',user:expect.objectContaining({email:'ana@example.test'})}));
+  });
+  it('should issue different refresh tokens for two logins in the same second',async()=>{
+    const a=grantForTest(), b={...grantForTest(),refresh:'otra',token:'otro'};
+    jest.mocked(sessions.login).mockResolvedValueOnce(a).mockResolvedValueOnce(b);
+    mockReq.body={email:'ana@example.test',password:'Clave123'};
+    await login(mockReq as Request,mockRes as Response,mockNext); await login(mockReq as Request,mockRes as Response,mockNext);
+    expect(mockRes.cookie).toHaveBeenCalledWith('refresh_token',a.refresh,expect.any(Object));
+    expect(mockRes.cookie).toHaveBeenCalledWith('refresh_token',b.refresh,expect.any(Object));
+    expect(mockNext).not.toHaveBeenCalled();
+  });
+  it('should return error when user not found',async()=>{
+    const error=new NotFoundError('Correo no encontrado','USER_NOT_FOUND'); jest.mocked(sessions.login).mockRejectedValueOnce(error);
+    mockReq.body={email:'ausente@example.test',password:'Clave123'};
+    await login(mockReq as Request,mockRes as Response,mockNext); expect(mockNext).toHaveBeenCalledWith(error);
+  });
+  it('should return error when password is incorrect',async()=>{
+    const error=new UnauthorizedError('Contraseña incorrecta','INVALID_PASSWORD'); jest.mocked(sessions.login).mockRejectedValueOnce(error);
+    mockReq.body={email:'ana@example.test',password:'otra'};
+    await login(mockReq as Request,mockRes as Response,mockNext); expect(mockNext).toHaveBeenCalledWith(error);
+  });
+  it('should return error when fields are missing',async()=>{
+    mockReq.body={email:'ana@example.test'}; await login(mockReq as Request,mockRes as Response,mockNext);
+    expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({statusCode:400})); expect(sessions.login).not.toHaveBeenCalled();
+  });
+});
+describe('refreshAccessToken',()=>{
+  it('should refresh token successfully',async()=>{
+    mockReq.cookies={refresh_token:'opaco'}; await refreshAccessToken(mockReq as Request,mockRes as Response,mockNext);
+    expect(sessions.rotate).toHaveBeenCalledWith('opaco'); expect(mockRes.json).toHaveBeenCalledWith(expect.objectContaining({token:'acceso',success:true}));
+  });
+  it('should return error when refresh token is missing',async()=>{
+    await refreshAccessToken(mockReq as Request,mockRes as Response,mockNext);
+    expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({statusCode:401,code:'MISSING_REFRESH_TOKEN'}));
+  });
+  it('should return error when refresh token is invalid',async()=>{
+    const error=new UnauthorizedError('Sesión no válida'); jest.mocked(sessions.rotate).mockRejectedValueOnce(error);
+    mockReq.cookies={refresh_token:'invalido'}; await refreshAccessToken(mockReq as Request,mockRes as Response,mockNext);
+    expect(mockNext).toHaveBeenCalledWith(error); expect(mockRes.cookie).not.toHaveBeenCalled();
+  });
+  it('should return error when refresh token not in database',async()=>{
+    const error=new UnauthorizedError('Sesión no válida'); jest.mocked(sessions.rotate).mockRejectedValueOnce(error);
+    mockReq.cookies={refresh_token:'ausente'}; await refreshAccessToken(mockReq as Request,mockRes as Response,mockNext);
+    expect(mockNext).toHaveBeenCalledWith(error); expect(mockRes.cookie).not.toHaveBeenCalled();
+  });
+});
+describe('logout',()=>{
+  it('should logout successfully with both tokens',async()=>{
+    mockReq.cookies={refresh_token:'opaco'}; mockReq.headers={authorization:'Bearer acceso'};
+    await logout(mockReq as Request,mockRes as Response,mockNext);
+    expect(sessions.logout).toHaveBeenCalledWith('opaco','acceso'); expect(mockRes.json).toHaveBeenCalledWith(expect.objectContaining({success:true}));
+  });
+  it('revokes the refresh token from the cookie and clears the cookie',async()=>{
+    mockReq.cookies={refresh_token:'opaco'}; await logout(mockReq as Request,mockRes as Response,mockNext);
+    expect(sessions.logout).toHaveBeenCalledWith('opaco',undefined);
+    expect(mockRes.clearCookie).toHaveBeenCalledWith('refresh_token',expect.objectContaining({path:'/api/auth'}));
+    expect(mockRes.clearCookie).toHaveBeenCalledWith('media_token',expect.objectContaining({path:'/api/media'}));
+  });
+  it('should logout successfully without refresh token',async()=>{
+    mockReq.headers={authorization:'Bearer acceso'}; await logout(mockReq as Request,mockRes as Response,mockNext);
+    expect(sessions.logout).toHaveBeenCalledWith(undefined,'acceso'); expect(mockRes.json).toHaveBeenCalledWith(expect.objectContaining({success:true}));
+  });
+  it('should logout successfully without any tokens',async()=>{
+    await logout(mockReq as Request,mockRes as Response,mockNext);
+    expect(sessions.logout).toHaveBeenCalledWith(undefined,undefined); expect(mockRes.json).toHaveBeenCalledWith(expect.objectContaining({success:true}));
+  });
+});
+~~~
+
+Añadir `NotFoundError, UnauthorizedError` desde `../errors/AppError` al test. La unicidad criptográfica real en el mismo segundo queda además cubierta por 8.2 y 8.3, no solo por este doble de transporte.
+
+En `auth.routes.test.ts`, añadir el mock de `sessions.logout` y su import, manteniendo ambos casos, su app y el mock de pool. En beforeEach instalar `jest.mocked(sessions.logout).mockReset().mockResolvedValue(undefined)`. Sustituir la aserción SQL del primer caso por:
+
+~~~ts
+expect(sessions.logout).toHaveBeenCalledWith('refresh-123',undefined);
+~~~
+
+El segundo mantiene `expect(mockQuery).not.toHaveBeenCalled()` y añade `expect(sessions.logout).toHaveBeenCalledWith(undefined,undefined)`. La consulta real y ausencia de Bearer se prueban en PG; el middleware CSRF global se comprueba allí también.
+
+En `middleware.auth.test.ts`, mantener los ocho casos y sus nombres. Sustituir los dos generadores por estos, añadir `randomUUID` de crypto y los imports `sessions`, `mint`; mockear solo `sessions.authorize`, no las transacciones:
+
+~~~ts
+jest.mock('../services/sessions',()=>({sessions:{authorize:jest.fn()}}));
+const userUuid='550e8400-e29b-41d4-a716-446655440000';
+const makeAccessToken=(_payload:Record<string,unknown>={},expiresIn=600):string=>{
+  const now=new Date();
+  return mint({id:randomUUID(),user_id:userUuid,auth_version:1,expires_at:new Date(now.getTime()+expiresIn*1000)},now,'access');
+};
+const makeExpiredToken=():string=>{
+  const past=new Date(Date.now()-7200000);
+  return mint({id:randomUUID(),user_id:userUuid,auth_version:1,expires_at:new Date(past.getTime()+600000)},past,'access');
+};
+~~~
+
+En beforeEach, añadir:
+
+~~~ts
+jest.mocked(sessions.authorize).mockReset().mockResolvedValue({id:'user-xyz',email:'user@test.com',sessionId:'s',authVersion:1});
+~~~
+
+Eliminar los tres `mockPool.query.mockResolvedValueOnce`/`mockRejectedValueOnce` de los casos válido, blacklist y caída, y retirar el import y constante `mockPool` sin uso. En blacklist instalar `jest.mocked(sessions.authorize).mockRejectedValueOnce(new UnauthorizedError('Sesión revocada','SESSION_REVOKED'))`; sustituir sus aserciones por:
+
+~~~ts
+expect(res.status).toHaveBeenCalledWith(401);
+expect(res.json).toHaveBeenCalledWith(expect.objectContaining({code:'SESSION_REVOKED'}));
+expect(mockNext).not.toHaveBeenCalled();
+~~~
+
+En caída instalar `jest.mocked(sessions.authorize).mockRejectedValueOnce(new ServiceUnavailableError('Servicio temporalmente no disponible','AUTH_UNAVAILABLE'))`; la aserción 403 pasa a `expect(res.status).toHaveBeenCalledWith(503)`. Importar ambos errores de `../errors/AppError`. El nombre histórico «devuelve 403 (fail-closed)» se conserva para el comparador del gate, con comentario de que B8 exige 503. En el caso refresh-como-access, sustituir la declaración `refreshToken` por el código siguiente y cambiar la aserción de estado a `expect(res.status).toHaveBeenCalledWith(403)`, porque falla audience antes de propósito:
+
+~~~ts
+const now=new Date();
+const refreshToken=mint({id:randomUUID(),user_id:userUuid,auth_version:1,expires_at:new Date(now.getTime()+604800000)},now,'media');
+~~~
+ Conservar su aserción `success:false` y ausencia de next; 8.2 prueba además el propósito incorrecto con audience correcta.
+
+En `identityAuth.test.ts`, conservar los siete nombres. Añadir `createSessionService` y `AccessClaims` a los imports, ampliar el mock de pool con `connect:jest.fn()`, y añadir este bloque. Se usa solo para comprobar identidad y contraseña literal, nunca para carreras:
+
+~~~ts
+const principal:AccessClaims={id:'550e8400-e29b-41d4-a716-446655440000',sid:'550e8400-e29b-41d4-a716-446655440001',ver:1,purpose:'access'};
+const oldUser={id:principal.id,username:'Ana',email:'a@example.test',password:'hash',auth_version:1,profile_image:null,created_at:new Date()};
+const live={id:principal.sid,user_id:principal.id,auth_version:1,expires_at:new Date(Date.now()+604800000),revoked_at:null};
+const identityService=createSessionService(pool);
+beforeEach(()=>{
+  jest.mocked(pool.connect).mockImplementation((async()=>({
+    query:async(sql:string,params?:unknown[])=>/^(BEGIN|COMMIT|ROLLBACK)$/.test(sql)?{rows:[]}:q(sql,params),release:jest.fn(),
+  })) as unknown as typeof pool.connect);
+  jest.mocked(bcrypt.compare).mockImplementation(async()=>true);
+  jest.mocked(bcrypt.hash).mockImplementation(async()=> 'hash_sintetico');
+});
+~~~
+
+Reemplazar solo los cuerpos de estos tres casos por los siguientes, manteniendo sus títulos. «edición 23505 produce el mismo conflicto cerrado» sigue llamando al controlador: añadir `sessionId` y `authVersion` a `req().user`, devolver `[oldUser]`, `[live]` y después rechazar con 23505 en las tres llamadas q; el código exacto del cuerpo es:
+
+~~~ts
+q.mockResolvedValueOnce({rows:[oldUser]}).mockResolvedValueOnce({rows:[live]}).mockRejectedValueOnce(Object.assign(new Error('SEÑUELO'),{code:'23505'}));
+const next=jest.fn();
+await accountController.updateUser(req({username:'Bea',currentPassword:' vieja '}),res(),next);
+expect(next).toHaveBeenCalledWith(expect.objectContaining({statusCode:409,message:'El usuario o correo ya existe'}));
+~~~
+
+El cuerpo de «login consulta la clave SQL y no transforma la contraseña» queda:
+
+~~~ts
+q.mockResolvedValueOnce({rows:[oldUser]}).mockResolvedValueOnce({rows:[live]}).mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[]});
+await identityService.login(' ANA@example.test ',' vieja ');
+expect(q).toHaveBeenCalledWith(expect.stringContaining('email_key = lower(btrim($1))'),[' ANA@example.test ']);
+expect(bcrypt.compare).toHaveBeenCalledWith(' vieja ','hash');
+~~~
+
+El cuerpo de «edición parcial conserva identidad y compara contraseña literal» queda:
+
+~~~ts
+q.mockResolvedValueOnce({rows:[oldUser]}).mockResolvedValueOnce({rows:[live]}).mockResolvedValueOnce({rows:[oldUser]}).mockResolvedValue({rows:[]});
+await identityService.updateAccount(principal,{currentPassword:' vieja ',newPassword:' Nueva123 '});
+expect(bcrypt.compare).toHaveBeenCalledWith(' vieja ','hash');
+expect(bcrypt.hash).toHaveBeenCalledWith(' Nueva123 ',10);
+expect(q.mock.calls.find(([sql])=>sql.startsWith('UPDATE users'))![1].slice(0,2)).toEqual(['Ana','a@example.test']);
+~~~
+
+En el helper `req`, el objeto user pasa a `{id:principal.id,sessionId:principal.sid,authVersion:1}`. Retirar el import `login` sin uso; los otros cuatro casos conservan su código. No añadir una excepción al escáner de logs.
+
+- [ ] **Step 4: Ejecutar el verde y los consumidores afectados.**
+
+~~~bash
+(cd backend && npm test -- --runInBand --runTestsByPath src/__tests__/auth.controller.test.ts src/__tests__/auth.routes.test.ts src/__tests__/middleware.auth.test.ts src/__tests__/identityAuth.test.ts src/__tests__/account.controller.test.ts src/__tests__/csrf.middleware.test.ts src/__tests__/logSinks.test.ts)
+(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/sessionHttp.test.ts src/__tests__/pg/app.test.ts src/__tests__/pg/identityApi.test.ts src/__tests__/pg/sharingApi.test.ts src/__tests__/pg/sharingRaces.test.ts)
+~~~
+
+Esperado: código 0, trece casos HTTP nuevos y todos los anteriores conservados. Delta de tarea PG +1/+13, restantes 0. Acumulado sobre B7: backend +1/+10, PG +3/+37. La prueba de caída usa una tabla temporalmente renombrada en una base sintética, no un mock de error de transacción.
+
+- [ ] **Step 5: Formato y tipos.**
+
+~~~bash
+(cd backend && npx prettier --write src/controllers/auth.controller.ts src/controllers/accountController.ts src/middleware/auth.ts src/models/types.ts src/app.ts src/__tests__/auth.controller.test.ts src/__tests__/auth.routes.test.ts src/__tests__/middleware.auth.test.ts src/__tests__/identityAuth.test.ts src/__tests__/helpers/sharingFixture.ts src/__tests__/pg/app.test.ts src/__tests__/pg/sessionHttp.test.ts && npm run typecheck)
+~~~
+
+Esperado: código 0, sin diagnósticos ni llamadas nuevas rechazadas por logSinks.
+
+- [ ] **Step 6: Commit.**
+
+~~~bash
+git add backend/src/controllers/auth.controller.ts backend/src/controllers/accountController.ts backend/src/middleware/auth.ts backend/src/models/types.ts backend/src/app.ts backend/src/__tests__/auth.controller.test.ts backend/src/__tests__/auth.routes.test.ts backend/src/__tests__/middleware.auth.test.ts backend/src/__tests__/identityAuth.test.ts backend/src/__tests__/helpers/sharingFixture.ts backend/src/__tests__/pg/app.test.ts backend/src/__tests__/pg/sessionHttp.test.ts
+git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(seguridad): exige sesión vigente y revoca al cerrar o cambiar contraseña"
+~~~
+
+Esperado: commit de doce archivos con resultados unitarios y PG registrados.
+
+### Task 8.5: Espera acotada del conflicto y conservación de B7
+
+**Files:** crear `frontend/src/services/refreshConflict.ts` y `frontend/src/services/__tests__/refreshConflict.test.ts`; modificar `frontend/src/services/sessionCoordinator.ts`, `frontend/src/services/auth.ts` y `frontend/src/services/__tests__/sessionCoordinator.test.ts`.
+
+**Interfaces:** Consumes: `RefreshPorts`, bridge Web Locks/BroadcastChannel y transporte independiente de B7. Produces: reconocimiento exclusivo de `409 REFRESH_CONFLICT`, espera abortable de un segundo dentro del plazo total de cinco, consulta posterior del resultado del par y como máximo un segundo POST con la cookie actual. Los tres archivos modificados dependen del código de B7: **depends on B7 as merged**. Comparar sus símbolos con el plan 7.1/7.2 al recibir la base, conservando las correcciones de revisión de B7.
+
+- [ ] **Step 1: Rojo.** Crear `refreshConflict.test.ts`:
+
+~~~ts
+import { afterEach,beforeEach,expect,it,vi } from 'vitest';
+import { isRefreshConflict,waitRefreshConflict } from '../refreshConflict';
+beforeEach(()=>{vi.useFakeTimers();});
+afterEach(()=>{vi.useRealTimers();});
+it('solo acepta el conflicto cerrado de renovación',()=>{
+  expect(isRefreshConflict({isAxiosError:true,response:{status:409,data:{error:{code:'REFRESH_CONFLICT'}}}})).toBe(true);
+  expect(isRefreshConflict({isAxiosError:true,response:{status:409,data:{error:{code:'USER_EXISTS'}}}})).toBe(false);
+  expect(isRefreshConflict({isAxiosError:true,response:{status:503,data:{}}})).toBe(false);
+});
+it('espera un segundo antes de permitir otro intento',async()=>{
+  const done=vi.fn(); const c=new AbortController(); const p=waitRefreshConflict(c.signal).then(done);
+  await vi.advanceTimersByTimeAsync(999); expect(done).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1); await p; expect(done).toHaveBeenCalledTimes(1);
+});
+it('el cierre cancela el plazo y retira el timer',async()=>{
+  const c=new AbortController(); const error=new Error('cerrada');
+  const p=waitRefreshConflict(c.signal).catch(e=>e); c.abort(error);
+  expect(await p).toBe(error); expect(vi.getTimerCount()).toBe(0);
+});
+~~~
+
+Añadir estos tres casos al fichero de B7 `sessionCoordinator.test.ts`, usando sus `fixture` y `deferred` existentes y su beforeEach con timers falsos:
+
+~~~ts
+it('tras conflicto espera al par y no envía un segundo POST si recibió su token',async()=>{
+  const f=fixture(), waiting=deferred<void>();
+  const peer=vi.fn<NonNullable<RefreshPorts['peer']>>(); peer.mockResolvedValue(null);
+  const wait=vi.fn<NonNullable<RefreshPorts['conflictWait']>>(); wait.mockReturnValue(waiting.promise);
+  f.request.mockRejectedValueOnce(409);
+  const p=createSessionCoordinator({...f,peer,conflict:e=>e===409,conflictWait:wait}).refresh();
+  await vi.advanceTimersByTimeAsync(0); expect(wait).toHaveBeenCalledTimes(1);
+  peer.mockResolvedValue('ganador'); waiting.resolve();
+  await expect(p).resolves.toBe('ganador'); expect(f.request).toHaveBeenCalledTimes(1);
+});
+it('logout durante la espera de conflicto rechaza todo sin reintentar',async()=>{
+  const f=fixture(), waiting=deferred<void>();
+  f.request.mockRejectedValueOnce(409);
+  const wait=vi.fn<NonNullable<RefreshPorts['conflictWait']>>(); wait.mockReturnValue(waiting.promise);
+  const c=createSessionCoordinator({...f,conflict:e=>e===409,conflictWait:wait});
+  const a=c.refresh().catch(e=>e), b=c.refresh().catch(e=>e);
+  await vi.advanceTimersByTimeAsync(0); f.store.clear();
+  expect(isSessionClosedError(await a)).toBe(true); expect(isSessionClosedError(await b)).toBe(true);
+  waiting.resolve(); await vi.advanceTimersByTimeAsync(0);
+  expect(f.request).toHaveBeenCalledTimes(1); expect(f.store.get()).toBeNull();
+});
+it('la espera de conflicto consume el mismo presupuesto de cinco segundos',async()=>{
+  const f=fixture(); f.request.mockRejectedValueOnce(409);
+  const wait=vi.fn<NonNullable<RefreshPorts['conflictWait']>>(); wait.mockReturnValue(new Promise(()=>{}));
+  const p=createSessionCoordinator({...f,conflict:e=>e===409,conflictWait:wait}).refresh().catch(e=>e);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect((await p).name).toBe('RefreshTimeoutError'); expect(f.request).toHaveBeenCalledTimes(1);
+});
+~~~
+
+- [ ] **Step 2: Ejecutar el rojo.**
+
+~~~bash
+(cd frontend && npx vitest run src/services/__tests__/refreshConflict.test.ts src/services/__tests__/sessionCoordinator.test.ts)
+~~~
+
+Esperado: código 1 por módulo nuevo ausente y espera no invocada. Los ocho casos previos del coordinador siguen siendo obligatorios; el rojo no puede ser PB-21 ni una implementación de mock borrada por `mockReset`.
+
+- [ ] **Step 3: Implementación mínima, depends on B7 as merged.** Crear `refreshConflict.ts`:
+
+~~~ts
+import axios from 'axios';
+export const isRefreshConflict=(error:unknown):boolean=>axios.isAxiosError(error)&&error.response?.status===409&&error.response?.data?.error?.code==='REFRESH_CONFLICT';
+export function waitRefreshConflict(signal:AbortSignal):Promise<void>{
+  return new Promise((resolve,reject)=>{
+    const finish=()=>{signal.removeEventListener('abort',abort);resolve();};
+    const timer=setTimeout(finish,1000);
+    const abort=()=>{clearTimeout(timer);signal.removeEventListener('abort',abort);reject(signal.reason);};
+    signal.addEventListener('abort',abort,{once:true});
+    if(signal.aborted) { abort(); }
+  });
+}
+~~~
+
+En `RefreshPorts` añadir `conflictWait?: (signal: AbortSignal) => Promise<void>;`. En el catch de `work`, inmediatamente después de `if (attempt === 1 || !ports.conflict?.(error)) throw error;`, insertar:
+
+~~~ts
+await abortable(ports.conflictWait?.(signal) ?? Promise.resolve(),signal);
+check();
+~~~
+
+En `auth.ts`, importar ambos exports de `./refreshConflict`; sustituir el miembro `conflict` del `createSessionCoordinator` de B7 y añadir el miembro de espera:
+
+~~~ts
+conflict: isRefreshConflict,
+conflictWait: waitRefreshConflict,
+~~~
+
+No cambia el bucle de dos intentos, el peer al principio de cada intento, la exclusión Web Locks ni la época. Si se perdió Set-Cookie y ningún par entrega el resultado, el segundo 409 termina; no se repite indefinidamente. B7 ya fuerza nuevo login al guardar una contraseña y no reinstala identidad de una época cerrada; sus `settings.tsx`, `accountService.ts` y `AuthContext.tsx` se consumen tal como fueron integrados, sin editarlos aquí.
+
+- [ ] **Step 4: Ejecutar el verde.**
+
+~~~bash
+(cd frontend && npx vitest run src/services/__tests__/refreshConflict.test.ts src/services/__tests__/sessionCoordinator.test.ts src/services/__tests__/sessionBridge.test.ts src/services/__tests__/sessionLifecycle.test.ts src/services/__tests__/tokenStore.test.ts src/contexts/__tests__/sessionIntegration.test.tsx src/contexts/__tests__/AuthContext.logoutRaces.test.tsx src/pages/__tests__/settingsAccountSync.test.tsx)
+~~~
+
+Esperado: código 0, seis casos nuevos y todas las regresiones de B7 verdes, incluido `SessionClosedError` sin reintento ni aviso de expiración. Delta de tarea frontend +1/+6, restantes 0. Acumulado sobre B7: backend +1/+10, PG +3/+37, frontend +1/+6.
+
+- [ ] **Step 5: Formato y tipos.**
+
+~~~bash
+(cd frontend && npx prettier --write src/services/refreshConflict.ts src/services/sessionCoordinator.ts src/services/auth.ts src/services/__tests__/refreshConflict.test.ts src/services/__tests__/sessionCoordinator.test.ts && npm run typecheck)
+~~~
+
+Esperado: código 0, usando el typecheck real de A8, sin tsconfig provisional.
+
+- [ ] **Step 6: Commit.**
+
+~~~bash
+git add frontend/src/services/refreshConflict.ts frontend/src/services/sessionCoordinator.ts frontend/src/services/auth.ts frontend/src/services/__tests__/refreshConflict.test.ts frontend/src/services/__tests__/sessionCoordinator.test.ts
+git -c user.name=Codex -c user.email=codex@localhost commit -m "fix(sesion): espera el conflicto de renovación sin perder la época"
+~~~
+
+Esperado: commit de cinco archivos con el resultado Vitest registrado.
+
+### Task 8.6: Limpieza de familias vencidas sin perder detección de replay
+
+**Files:** crear `backend/src/services/sessionCleanup.ts` y `backend/src/__tests__/pg/sessionCleanup.test.ts`; modificar `backend/src/index.ts`.
+
+**Interfaces:** Consumes: 006, pool y tareas drenables de A10. Produces: un lote de hasta cien familias por ejecución, exclusivamente después de su límite absoluto. Revocar antes no permite eliminar el digest consumido. B9 completa los lotes de reset y B15 retira la limpieza heredada. No añadir un scheduler paralelo: usar el que ya detiene y espera `shutdown.ts`.
+
+- [ ] **Step 1: Rojo.** Crear `sessionCleanup.test.ts`:
+
+~~~ts
+import bcrypt from 'bcrypt';
+import { createTestDb,TestDb } from '../helpers/testDb';
+import { createSessionService } from '../../services/sessions';
+import { cleanupSessions } from '../../services/sessionCleanup';
+let db:TestDb, now:Date, svc:ReturnType<typeof createSessionService>;
+beforeAll(async()=>{db=await createTestDb();});
+beforeEach(async()=>{
+  await db.pool.query('TRUNCATE users CASCADE'); now=new Date('2026-12-16T12:00:00Z');
+  svc=createSessionService(db.pool,()=>now);
+  await db.pool.query('INSERT INTO users(username,email,password) VALUES($1,$2,$3)',['Limpieza','limpieza@example.test',await bcrypt.hash('Clave123',4)]);
+});
+afterAll(async()=>{await db.drop();});
+const login=()=>svc.login('limpieza@example.test','Clave123');
+it('retiene digests consumidos y revocados antes del límite absoluto',async()=>{
+  const a=await login(); await svc.rotate(a.refresh); await svc.logout(a.refresh);
+  expect(await cleanupSessions(db.pool,()=>now)).toBe(0);
+  expect((await db.pool.query('SELECT count(*)::int n FROM auth_refresh_digests')).rows[0].n).toBe(2);
+});
+it('el lote respeta el máximo y una repetición termina sin huérfanos',async()=>{
+  const a=await login(); await svc.rotate(a.refresh); await login(); now=a.expiresAt;
+  expect(await cleanupSessions(db.pool,()=>now,1)).toBe(1);
+  expect((await db.pool.query('SELECT count(*)::int n FROM auth_sessions')).rows[0].n).toBe(1);
+  expect(await cleanupSessions(db.pool,()=>now,1)).toBe(1);
+  expect(await cleanupSessions(db.pool,()=>now,1)).toBe(0);
+  expect((await db.pool.query('SELECT count(*)::int n FROM auth_refresh_digests')).rows[0].n).toBe(0);
+});
+it('un fallo del borrado revierte el lote y conserva la familia',async()=>{
+  const a=await login(); now=a.expiresAt;
+  await db.pool.query("CREATE FUNCTION fail_cleanup() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'sintetico'; END $$; CREATE TRIGGER fail_cleanup BEFORE DELETE ON auth_sessions FOR EACH ROW EXECUTE FUNCTION fail_cleanup()");
+  try { await expect(cleanupSessions(db.pool,()=>now)).rejects.toThrow(); }
+  finally { await db.pool.query('DROP TRIGGER fail_cleanup ON auth_sessions; DROP FUNCTION fail_cleanup()'); }
+  expect((await db.pool.query('SELECT count(*)::int n FROM auth_refresh_digests')).rows[0].n).toBe(1);
+});
+~~~
+
+- [ ] **Step 2: Ejecutar el rojo.**
+
+~~~bash
+(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/sessionCleanup.test.ts)
+~~~
+
+Esperado: código 1 por módulo ausente. Tres contratos de PG real, sin sustituir el fallo del trigger por un mock.
+
+- [ ] **Step 3: Implementación mínima.** Crear `sessionCleanup.ts`:
+
+~~~ts
+import { Pool } from 'pg';
+import { sessionClock } from './sessionCredentials';
+export async function cleanupSessions(db:Pool,clock:()=>Date=()=>sessionClock.now(),limit=100):Promise<number>{
+  if(!Number.isInteger(limit)||limit<1||limit>100) { throw new Error('lote_invalido'); }
+  const c=await db.connect();
+  try{
+    await c.query('BEGIN');
+    const now=clock();
+    const candidates=(await c.query<{id:string;user_id:string}>('SELECT id,user_id FROM auth_sessions WHERE expires_at<=$1 ORDER BY user_id,id LIMIT $2',[now,limit])).rows;
+    for(const user of [...new Set(candidates.map(s=>s.user_id))].sort()) { await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[user]); }
+    let removed=0;
+    for(const s of candidates){
+      await c.query('SELECT id FROM auth_sessions WHERE id=$1 FOR UPDATE',[s.id]);
+      const r=await c.query('DELETE FROM auth_sessions WHERE id=$1 AND expires_at<=$2',[s.id,now]);
+      removed+=r.rowCount??0;
+    }
+    await c.query('COMMIT'); return removed;
+  }catch(error){await c.query('ROLLBACK');throw error;}
+  finally{c.release();}
+}
+~~~
+
+El lote cuenta familias, y la cascada elimina todos sus digests juntos para no dejar roto el linaje. En `index.ts`, junto a los imports dinámicos de arranque añadir:
+
+~~~ts
+const { cleanupSessions } = await import('./services/sessionCleanup');
+~~~
+
+En el try de la función existente `cleanupExpiredTokens`, antes del DELETE de resets heredados, insertar:
+
+~~~ts
+await cleanupSessions(pool);
+~~~
+
+Conservar `tokenRuns`, `cleanupIntervalId`, `stop`, `inFlight` y el catch con `logger.error('Error al limpiar tokens')`. No se añade log dinámico; `safe` no cambia. El reset heredado se sigue limpiando hasta que B9 lo sustituya, y nunca se eliminan refresh consumidos por su `consumed_at`.
+
+- [ ] **Step 4: Ejecutar el verde.**
+
+~~~bash
+(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/sessionCleanup.test.ts)
+(cd backend && npm test -- --runInBand --runTestsByPath src/__tests__/logSinks.test.ts src/__tests__/shutdown.test.ts)
+~~~
+
+Esperado: código 0, tres casos PG nuevos, logs y apagado verdes. Delta de tarea PG +1/+3, restantes 0. Acumulado sobre B7: backend +1/+10, PG +4/+40, frontend +1/+6.
+
+- [ ] **Step 5: Formato y tipos.**
+
+~~~bash
+(cd backend && npx prettier --write src/services/sessionCleanup.ts src/index.ts src/__tests__/pg/sessionCleanup.test.ts && npm run typecheck)
+~~~
+
+Esperado: código 0, sin diagnósticos.
+
+- [ ] **Step 6: Commit.**
+
+~~~bash
+git add backend/src/services/sessionCleanup.ts backend/src/index.ts backend/src/__tests__/pg/sessionCleanup.test.ts
+git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(seguridad): limpia familias vencidas conservando los digests necesarios"
+~~~
+
+Esperado: commit de tres archivos y resultados registrados.
+
+### Task 8.7: Cookies, rotación y vencimiento real en Chromium sobre HTTPS
+
+**Files:** crear `e2e/tests/sesiones-persistidas.spec.ts`; modificar `e2e/tests/sesion-coordinada.spec.ts`, `scripts/e2e.sh` y `.gitignore`.
+
+**Interfaces:** Consumes: `createUser`, `loginUI`, `XRW` de `e2e/helpers/users.ts`, `context.newPage()`, el Caddy HTTPS existente y el servicio real 8.3. Produces: cinco casos Chromium y dos familias sintéticas de preparación. La sesión vencida se crea con reloj inyectado siete días y un segundo atrás; la de replay se rota seis segundos atrás. El servidor HTTP conserva su reloj real. No se añade endpoint, variable de producción para reducir TTL, helper imaginario, puerto PostgreSQL ni dependencia de e2e. La provisión se ejecuta en el contenedor backend de la pila `olympus-e2e`, donde ya existen pg y bcrypt.
+
+- [ ] **Step 1: Rojo.** Crear el spec completo:
+
+~~~ts
+import fs from 'node:fs';
+import path from 'node:path';
+import { test,expect } from '@playwright/test';
+import { createUser,loginUI,XRW } from '../helpers/users';
+interface Seed { user:{id:string;username:string;email:string}; refresh:string; token:string; }
+const seeds=():{expired:Seed;replay:Seed}=>JSON.parse(fs.readFileSync(path.join(__dirname,'../.session-fixtures.json'),'utf8'));
+test('cookies host-only con atributos y rutas exactas tras Caddy HTTPS',async({context})=>{
+  const user=await createUser(context.request), page=await context.newPage();
+  const response=page.waitForResponse(r=>r.url().endsWith('/api/auth/login')&&r.request().method()==='POST');
+  await loginUI(page,user); const headers=await (await response).allHeaders();
+  expect(headers['set-cookie']).not.toMatch(/Domain=/i);
+  const values=await context.cookies();
+  for(const [name,route] of [['refresh_token','/api/auth'],['media_token','/api/media']]){
+    const cookie=values.find(c=>c.name===name)!;
+    expect(cookie).toMatchObject({domain:'localhost',path:route,secure:true,httpOnly:true,sameSite:'Strict'});
+  }
+  expect(await page.evaluate(()=>document.cookie)).not.toMatch(/refresh_token|media_token/);
+});
+test('dos páginas comparten cookie rotada sin ampliar el límite absoluto',async({context})=>{
+  const user=await createUser(context.request), first=await context.newPage(), second=await context.newPage();
+  await loginUI(first,user); await second.goto('/login');
+  const before=(await context.cookies()).find(c=>c.name==='refresh_token')!;
+  const result=await second.evaluate(async()=>{
+    const r=await fetch('/api/auth/refresh',{method:'POST',headers:{'X-Requested-With':'XMLHttpRequest'}});
+    return {status:r.status,body:await r.json()};
+  });
+  expect(result.status).toBe(200); expect(result.body.token).toBeTruthy();
+  const after=(await context.cookies()).find(c=>c.name==='refresh_token')!;
+  expect(after.value).not.toBe(before.value); expect(after.expires).toBe(before.expires);
+  const check=await first.evaluate(async token=>(await fetch('/api/account/profile',{headers:{Authorization:'Bearer '+token}})).status,result.body.token);
+  expect(check).toBe(200);
+  for(const page of [first,second]){
+    const storage=await page.evaluate(()=>JSON.stringify({local:{...localStorage},session:{...sessionStorage}}));
+    expect(storage).not.toContain(after.value); expect(storage).not.toContain(result.body.token);
+  }
+});
+test('reutilizar un refresh consumido revoca la familia en ambas páginas',async({context})=>{
+  const seed=seeds().replay, first=await context.newPage(), second=await context.newPage();
+  await first.goto('/login'); await second.goto('/login');
+  await context.addCookies([{name:'refresh_token',value:seed.refresh,domain:'localhost',path:'/api/auth',secure:true,httpOnly:true,sameSite:'Strict',expires:Date.now()/1000+60}]);
+  const replay=await first.evaluate(async()=>{
+    const r=await fetch('/api/auth/refresh',{method:'POST',headers:{'X-Requested-With':'XMLHttpRequest'}});
+    return {status:r.status,body:await r.json()};
+  });
+  expect(replay.status).toBe(401); expect(replay.body.token).toBeUndefined();
+  for(const page of [first,second]){
+    expect(await page.evaluate(async token=>(await fetch('/api/account/profile',{headers:{Authorization:'Bearer '+token}})).status,seed.token)).toBe(401);
+  }
+});
+test('el límite absoluto del servidor termina el arranque en dos páginas',async({context})=>{
+  const seed=seeds().expired, first=await context.newPage(), second=await context.newPage();
+  await first.goto('/login'); await second.goto('/login');
+  await first.evaluate(user=>localStorage.setItem('user',JSON.stringify(user)),seed.user);
+  // La cookie se mantiene en el navegador para demostrar el rechazo por la fecha SQL.
+  await context.addCookies([{name:'refresh_token',value:seed.refresh,domain:'localhost',path:'/api/auth',secure:true,httpOnly:true,sameSite:'Strict',expires:Date.now()/1000+60}]);
+  const rejected=first.waitForResponse(r=>r.url().endsWith('/api/auth/refresh'));
+  await first.goto('/notes'); expect((await rejected).status()).toBe(401);
+  await second.goto('/notes');
+  await expect(first).toHaveURL(/\/login$/); await expect(second).toHaveURL(/\/login$/);
+  expect((await context.request.post('/api/auth/refresh',{headers:XRW})).status()).toBe(401);
+});
+test('logout propaga cierre y la cookie desaparece en sus dos rutas',async({context})=>{
+  const user=await createUser(context.request), first=await context.newPage(), second=await context.newPage();
+  const login=first.waitForResponse(r=>r.url().endsWith('/api/auth/login')&&r.request().method()==='POST');
+  await loginUI(first,user); const token=(await (await login).json()).token;
+  await second.goto('/notes'); await expect(second.getByPlaceholder('Añade una nota...')).toBeVisible();
+  const logout=first.waitForResponse(r=>r.url().endsWith('/api/auth/logout'));
+  await first.getByRole('button',{name:'Menú de usuario'}).click();
+  await first.getByRole('menuitem',{name:'Cerrar Sesión'}).click();
+  expect((await logout).status()).toBe(200);
+  await expect(first).toHaveURL(/\/login$/); await expect(second).toHaveURL(/\/login$/);
+  expect((await context.cookies()).filter(c=>['refresh_token','media_token'].includes(c.name))).toEqual([]);
+  expect((await context.request.get('/api/account/profile',{headers:{Authorization:'Bearer '+token}})).status()).toBe(401);
+});
+~~~
+
+- [ ] **Step 2: Ejecutar el rojo.**
+
+~~~bash
+bash scripts/e2e.sh
+~~~
+
+Esperado: código 1 porque los dos casos de reloj requieren el fixture aún no provisionado. Este rojo acredita la preparación pendiente, no es evidencia de una vulnerabilidad. Las otras tres pruebas ya deben pasar con 8.4; si fallan, corregir el contrato correspondiente antes de seguir. El script existente no admite filtro: ejecuta todo Chromium y después tras-recrear; no inventar flags para seleccionar este spec.
+
+- [ ] **Step 3: Implementación mínima.** En `.gitignore`, añadir exactamente:
+
+~~~gitignore
+e2e/.session-fixtures.json
+~~~
+
+En `scripts/e2e.sh`, sustituir el trap de A por:
+
+~~~bash
+cleanup() {
+  rm -f e2e/.session-fixtures.json
+  "${DC[@]}" down -v --remove-orphans
+}
+trap cleanup EXIT
+~~~
+
+Inmediatamente después de `"${DC[@]}" up -d --build --wait`, antes de la función `pw`, insertar el bloque completo siguiente:
+
+~~~bash
+umask 077
+"${DC[@]}" exec -T backend node <<'JS' > e2e/.session-fixtures.json
+const { randomUUID } = require('node:crypto');
+const bcrypt = require('bcrypt');
+const { pool } = require('./dist/database');
+const { createSessionService } = require('./dist/services/sessions');
+async function seed(age, rotate) {
+  const suffix = randomUUID().replace(/-/g,'').slice(0,16);
+  const username = 'b8_' + suffix, email = username + '@example.test';
+  const password = 'Solo-e2e-1A';
+  await pool.query('INSERT INTO users(username,email,password) VALUES($1,$2,$3)',[username,email,await bcrypt.hash(password,4)]);
+  const now = new Date(Date.now()-age);
+  const service = createSessionService(pool,()=>now);
+  const initial = await service.login(email,password);
+  const current = rotate ? await service.rotate(initial.refresh) : initial;
+  return {user:initial.user,refresh:initial.refresh,token:current.token};
+}
+(async()=>{
+  try {
+    if(process.env.DB_NAME!=='olympus_e2e') throw new Error('base_no_sintetica');
+    const expired=await seed(604801000,false), replay=await seed(6000,true);
+    process.stdout.write(JSON.stringify({expired,replay}));
+  } catch {
+    process.stderr.write('No se pudieron preparar las sesiones sintéticas\n');
+    process.exitCode=1;
+  } finally { await pool.end(); }
+})();
+JS
+~~~
+
+En `e2e/tests/sesion-coordinada.spec.ts`, **depends on B7 as merged**, sustituir el handler de `context.route('**/api/auth/refresh', ...)` dentro del bucle de modos `red` y `respuesta perdida` por este bloque. Mantener todos los nombres, las dos páginas, el límite de dos peticiones y las aserciones de limpieza de B7. La primera respuesta perdida debe haber rotado realmente; una segunda petición con la cookie anterior puede recibir conflicto o revocación en el servidor nuevo:
+
+~~~ts
+await context.route('**/api/auth/refresh', async route => {
+  const ordinal = ++refreshes;
+  if (mode === 'respuesta perdida') {
+    const response = await route.fetch();
+    if (ordinal === 1) {
+      expect(response.status()).toBe(200);
+    } else {
+      expect([200,409,401]).toContain(response.status());
+    }
+  }
+  await route.abort('failed');
+});
+~~~
+
+Las credenciales de este JSON pertenecen exclusivamente a usuarios aleatorios de la base desechable y el trap retira el archivo incluso ante fallo. El reloj no se cambia en la API ni en el navegador. No modificar `e2e/Caddyfile`, `ignoreHTTPSErrors`, Secure, `docker-compose.e2e.yml` ni los helpers existentes. El fixture de replay no se comparte entre tests; cada uno de los dos objetos tiene un único consumidor.
+
+- [ ] **Step 4: Ejecutar el verde.**
+
+~~~bash
+bash scripts/e2e.sh
+~~~
+
+Esperado: código 0, B7-E Chromium +5 y el mismo caso tras-recrear; ningún caso previo perdido. Se conserva la suite B7 de 401 simultáneos, respuesta perdida, logout tardío y medios. Delta de tarea navegador +5, restantes 0. Acumulado final sobre B7: backend +1 suite/+10 casos, PG +4/+40, frontend +1/+6, Chromium +5, tras-recrear +0. No recalcular una cifra absoluta hasta registrar el resultado real de B7 y cualquier A11 integrado.
+
+- [ ] **Step 5: Formato y tipos.**
+
+~~~bash
+(cd backend && npx prettier --write ../e2e/tests/sesiones-persistidas.spec.ts ../e2e/tests/sesion-coordinada.spec.ts)
+(cd e2e && npx tsc --noEmit)
+bash -n scripts/e2e.sh
+git diff --check
+~~~
+
+Esperado: código 0 en los cuatro comandos. Bash se comprueba sintácticamente; no añadir un formateador ni dependencias. El formato de backend/frontend y sus typechecks ya están en el gate final.
+
+- [ ] **Step 6: Commit.**
+
+~~~bash
+git add e2e/tests/sesiones-persistidas.spec.ts e2e/tests/sesion-coordinada.spec.ts scripts/e2e.sh .gitignore
+git -c user.name=Codex -c user.email=codex@localhost commit -m "test(seguridad): verifica sesiones persistidas en dos pestañas sobre HTTPS"
+~~~
+
+Esperado: commit de cuatro archivos, sin fixture generado ni informe Playwright. Claude registra el resultado completo de e2e y ejecuta el gate del candidato sobre `git archive` con `scripts/gate.sh`; el runner contiene sus instalaciones y no se ejecuta en este turno documental. Revisión de Claude y OK de Nix antes de integrar, sin push. Si el merge final cambia el árbol, gate y e2e completos una vez sobre ese merge. B8 no da por completados B9, B11 ni el corte final.
 
 ## Incremento 9. Reset atómico y revocación conjunta
 
@@ -8145,4 +9667,4 @@ No queda una espera de A4: los cinco casos de navegador anteriores son parte blo
 
 **Pruebas que lo bloquean:** 26 cuentas tras una IP, diez fallos de login por cuenta y cien por IP/15 min sin contar éxitos; registro 30/h/IP; API 300/min/usuario, medios 120, búsqueda 30, subidas 20/10 min y una decodificación por usuario; techo IP 6000/min. Reset 3/h/cuenta y 100/h/IP, validación y confirmación 30/15 min/IP en cubos separados. 429 con Retry-After, origen exacto y X-Requested-With, forwarded headers falsos y salud fuera del limitador. Cabeceras del documento real, sin scripts inline/eval, sin Google Fonts/cdnjs; impresión funciona con CSP y sandbox, sin solicitudes externas ni acceso al padre por payloads. Escaneo y artefactos sin secretos. Migración vacía/antigua, checksums, relleno interrumpido y restauración real de PostgreSQL y archivos de la misma copia. Ensayo de pausa, drenaje, invalidación de sesiones/resets, verificación sintética autorizada y limpieza completa antes de reabrir. Recuperación en aislamiento, nunca reabrir estáticos públicos ni tokens antiguos; documentar pérdida de cambios posteriores a la copia, retención confirmada e IONOS pendiente.
 
-Los ocho apartados anteriores, incrementos 8 a 15, son contratos de espera y aceptación, no órdenes de implementación incompletas. Cada uno tendrá su plan detallado con código, pruebas y comandos sobre las interfaces efectivamente entregadas por A. El incremento 5 consume el runner y `testDb` de A2 y ocupa 004 para B-M1; el incremento 6 ocupa 005 para B-M3. El incremento 7 no prevé migraciones y ya consume los helpers y comandos existentes de `e2e/`. Los números SQL de los incrementos restantes los confirma el coordinador antes de implementar.
+Los siete apartados anteriores, incrementos 9 a 15, son contratos de espera y aceptación, no órdenes de implementación incompletas. Cada uno tendrá su plan detallado con código, pruebas y comandos sobre las interfaces efectivamente entregadas por A. El incremento 5 consume el runner y `testDb` de A2 y ocupa 004 para B-M1; el incremento 6 ocupa 005 para B-M3. El incremento 7 no prevé migraciones y ya consume los helpers y comandos existentes de `e2e/`. Los números SQL de los incrementos restantes los confirma el coordinador antes de implementar.
