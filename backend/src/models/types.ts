@@ -1,4 +1,6 @@
 export interface AuthUser {
+  sessionId?: string;
+  authVersion?: number;
   id: string;
   email: string;
 }

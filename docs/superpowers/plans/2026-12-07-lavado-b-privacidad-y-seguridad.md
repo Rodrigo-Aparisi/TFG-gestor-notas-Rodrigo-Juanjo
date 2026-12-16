@@ -9030,7 +9030,7 @@ Son trece casos. Mantener el `jest.resetModules` del helper: importar el reloj d
 
 Esperado: código 1 por refresh sin rotación, cookies incompletas, sesión antigua aceptada, ausencia de revocación o fallo SQL confundido con credenciales inválidas. Los tres rechazos de CSRF/origen pueden pasar ya parcialmente; no cuentan como rojo de rotación.
 
-- [ ] **Step 3: Implementación mínima.** En `auth.controller.ts`, conservar `register` completo. Retirar imports jwt, randomUUID, logger y errores que ya no se usan; conservar bcrypt y pool para registro. Añadir estos imports y sustituir login, refreshAccessToken y logout completos:
+- [ ] **Step 3: Implementación mínima.** En `auth.controller.ts`, conservar `register` completo. Retirar imports jwt, randomUUID, logger y errores que ya no se usan; conservar bcrypt y pool para registro y `log` para los eventos literales de login, fallo de contraseña y logout (PB-27). Añadir estos imports y sustituir login, refreshAccessToken y logout completos:
 
 ~~~ts
 import { sessions } from '../services/sessions';
@@ -9099,7 +9099,7 @@ export const authenticateToken = async (req: Request,res: Response,next: NextFun
 };
 ~~~
 
-`AppError.message` se usa como texto HTTP cerrado de nuestros errores, nunca como argumento de logger. PostgreSQL pasa por el mapeo cerrado de 8.3. En `app.ts`, importar `ForbiddenError` de `./errors/AppError` y sustituir exclusivamente el callback CORS que interpola el origen:
+El middleware devuelve textos HTTP literales según el código cerrado del error, sin copiar `error.message`, conforme a la instrucción de implementación. PostgreSQL pasa por el mapeo cerrado de 8.3. En `app.ts`, importar `ForbiddenError` de `./errors/AppError` y sustituir exclusivamente el callback CORS que interpola el origen:
 
 ~~~ts
 callback(new ForbiddenError('Origen no permitido','ORIGIN_DENIED'));
@@ -9263,7 +9263,7 @@ expect(res.json).toHaveBeenCalledWith(expect.objectContaining({code:'SESSION_REV
 expect(mockNext).not.toHaveBeenCalled();
 ~~~
 
-En caída instalar `jest.mocked(sessions.authorize).mockRejectedValueOnce(new ServiceUnavailableError('Servicio temporalmente no disponible','AUTH_UNAVAILABLE'))`; la aserción 403 pasa a `expect(res.status).toHaveBeenCalledWith(503)`. Importar ambos errores de `../errors/AppError`. El nombre histórico «devuelve 403 (fail-closed)» se conserva para el comparador del gate, con comentario de que B8 exige 503. En el caso refresh-como-access, sustituir la declaración `refreshToken` por el código siguiente y cambiar la aserción de estado a `expect(res.status).toHaveBeenCalledWith(403)`, porque falla audience antes de propósito:
+En caída instalar `jest.mocked(sessions.authorize).mockRejectedValueOnce(new ServiceUnavailableError('Servicio temporalmente no disponible','AUTH_UNAVAILABLE'))`; la aserción 403 pasa a `expect(res.status).toHaveBeenCalledWith(503)`. Importar ambos errores de `../errors/AppError`. PB-26 permite renombrar «devuelve 403 (fail-closed)» a «devuelve 503 (fail-closed)», «devuelve 403 cuando el token aparece en revoked_tokens» a «devuelve 401 cuando la sesión está revocada» y «devuelve 401» de refresh-como-access a «devuelve 403 para propósito media». Registrar los tres renombres para el comparador del gate. En el caso refresh-como-access, sustituir la declaración `refreshToken` por el código siguiente y cambiar la aserción de estado a `expect(res.status).toHaveBeenCalledWith(403)`, porque falla audience antes de propósito:
 
 ~~~ts
 const now=new Date();
@@ -9315,7 +9315,7 @@ expect(bcrypt.hash).toHaveBeenCalledWith(' Nueva123 ',10);
 expect(q.mock.calls.find(([sql])=>sql.startsWith('UPDATE users'))![1].slice(0,2)).toEqual(['Ana','a@example.test']);
 ~~~
 
-En el helper `req`, el objeto user pasa a `{id:principal.id,sessionId:principal.sid,authVersion:1}`. Retirar el import `login` sin uso; los otros cuatro casos conservan su código. No añadir una excepción al escáner de logs.
+En el helper `req`, el objeto user pasa a `{id:principal.id,email:'a@example.test',sessionId:principal.sid,authVersion:1}` ; usar `as unknown as Request` como en la respuesta parcial, para que el rojo anterior al cambio de modelo no falle por TS2352. Retirar el import `login` sin uso; los otros cuatro casos conservan su código. No añadir una excepción al escáner de logs.
 
 - [ ] **Step 4: Ejecutar el verde y los consumidores afectados.**
 

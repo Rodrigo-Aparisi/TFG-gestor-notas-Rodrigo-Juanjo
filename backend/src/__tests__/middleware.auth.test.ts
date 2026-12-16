@@ -1,15 +1,19 @@
+import { randomUUID } from 'crypto';
+import { sessions } from '../services/sessions';
+import { mint } from '../services/sessionCredentials';
+import { UnauthorizedError, ServiceUnavailableError } from '../errors/AppError';
 /**
  * Auth Middleware Tests — authenticateToken
  *
  * Casos cubiertos:
  * - Token ausente → 401
  * - Token válido → next() + req.user poblado
- * - Refresh token usado como access token → 401
+ * - JWT de propósito media usado como acceso → 403
  * - Token expirado → 401 + code TOKEN_EXPIRED
  * - Token malformado → 403 + code INVALID_TOKEN
  * - Token firmado con secreto incorrecto → 403
- * - Token en blacklist → 403
- * - Error de BD al comprobar blacklist → 403 (fail-closed)
+ * - Sesión revocada → 401
+ * - Error de BD al comprobar sesión → 503 (fail-closed)
  */
 
 import { Request, Response, NextFunction } from 'express';
@@ -22,18 +26,33 @@ jest.mock('../database', () => ({
   },
 }));
 
-import { pool } from '../database';
-const mockPool = pool as jest.Mocked<typeof pool>;
-
-const JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret';
-
-const makeAccessToken = (payload: Record<string, unknown> = {}, expiresIn = 3600): string =>
-  jwt.sign({ id: 'user-id-abc', email: 'user@test.com', ...payload }, JWT_SECRET, { expiresIn });
-
-const makeExpiredToken = (userId = 'user-id-abc'): string => {
-  const iat = Math.floor(Date.now() / 1000) - 7200;
-  const exp = Math.floor(Date.now() / 1000) - 3600;
-  return jwt.sign({ id: userId, email: 'user@test.com', iat, exp }, JWT_SECRET);
+jest.mock('../services/sessions', () => ({ sessions: { authorize: jest.fn() } }));
+const userUuid = '550e8400-e29b-41d4-a716-446655440000';
+const makeAccessToken = (_payload: Record<string, unknown> = {}, expiresIn = 600): string => {
+  const now = new Date();
+  return mint(
+    {
+      id: randomUUID(),
+      user_id: userUuid,
+      auth_version: 1,
+      expires_at: new Date(now.getTime() + expiresIn * 1000),
+    },
+    now,
+    'access'
+  );
+};
+const makeExpiredToken = (): string => {
+  const past = new Date(Date.now() - 7200000);
+  return mint(
+    {
+      id: randomUUID(),
+      user_id: userUuid,
+      auth_version: 1,
+      expires_at: new Date(past.getTime() + 600000),
+    },
+    past,
+    'access'
+  );
 };
 
 const mockReq = (overrides: Partial<Request> = {}): Partial<Request> => ({
@@ -52,6 +71,15 @@ describe('authenticateToken middleware', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    jest
+      .mocked(sessions.authorize)
+      .mockReset()
+      .mockResolvedValue({
+        id: 'user-xyz',
+        email: 'user@test.com',
+        sessionId: 's',
+        authVersion: 1,
+      });
     mockNext = jest.fn();
   });
 
@@ -74,8 +102,6 @@ describe('authenticateToken middleware', () => {
       const req = mockReq({ headers: { authorization: `Bearer ${token}` } }) as Request;
       const res = mockRes() as Response;
 
-      (mockPool.query as jest.Mock).mockResolvedValueOnce({ rows: [], rowCount: 0 });
-
       await authenticateToken(req, res, mockNext as unknown as NextFunction);
 
       expect(mockNext).toHaveBeenCalledWith();
@@ -85,18 +111,24 @@ describe('authenticateToken middleware', () => {
   });
 
   describe('refresh token usado como access token', () => {
-    it('devuelve 401', async () => {
-      const refreshToken = jwt.sign(
-        { id: 'user-xyz', email: 'user@test.com', type: 'refresh' },
-        JWT_SECRET,
-        { expiresIn: 604800 }
+    it('devuelve 403 para propósito media', async () => {
+      const now = new Date();
+      const refreshToken = mint(
+        {
+          id: randomUUID(),
+          user_id: userUuid,
+          auth_version: 1,
+          expires_at: new Date(now.getTime() + 604800000),
+        },
+        now,
+        'media'
       );
       const req = mockReq({ headers: { authorization: `Bearer ${refreshToken}` } }) as Request;
       const res = mockRes() as Response;
 
       await authenticateToken(req, res, mockNext as unknown as NextFunction);
 
-      expect(res.status).toHaveBeenCalledWith(401);
+      expect(res.status).toHaveBeenCalledWith(403);
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: false }));
       expect(mockNext).not.toHaveBeenCalled();
     });
@@ -143,34 +175,38 @@ describe('authenticateToken middleware', () => {
   });
 
   describe('token en blacklist', () => {
-    it('devuelve 403 cuando el token aparece en revoked_tokens', async () => {
+    it('devuelve 401 cuando la sesión está revocada', async () => {
       const token = makeAccessToken({ id: 'user-xyz' });
       const req = mockReq({ headers: { authorization: `Bearer ${token}` } }) as Request;
       const res = mockRes() as Response;
 
-      (mockPool.query as jest.Mock).mockResolvedValueOnce({ rows: [{ token }], rowCount: 1 });
+      jest
+        .mocked(sessions.authorize)
+        .mockRejectedValueOnce(new UnauthorizedError('Sesión revocada', 'SESSION_REVOKED'));
 
       await authenticateToken(req, res, mockNext as unknown as NextFunction);
 
-      expect(res.status).toHaveBeenCalledWith(403);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({ error: expect.stringContaining('revoked') })
-      );
+      expect(res.status).toHaveBeenCalledWith(401);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'SESSION_REVOKED' }));
       expect(mockNext).not.toHaveBeenCalled();
     });
   });
 
   describe('error de BD al comprobar blacklist', () => {
-    it('devuelve 403 (fail-closed)', async () => {
+    it('devuelve 503 (fail-closed)', async () => {
       const token = makeAccessToken({ id: 'user-xyz' });
       const req = mockReq({ headers: { authorization: `Bearer ${token}` } }) as Request;
       const res = mockRes() as Response;
 
-      (mockPool.query as jest.Mock).mockRejectedValueOnce(new Error('DB connection lost'));
+      jest
+        .mocked(sessions.authorize)
+        .mockRejectedValueOnce(
+          new ServiceUnavailableError('Servicio temporalmente no disponible', 'AUTH_UNAVAILABLE')
+        );
 
       await authenticateToken(req, res, mockNext as unknown as NextFunction);
 
-      expect(res.status).toHaveBeenCalledWith(403);
+      expect(res.status).toHaveBeenCalledWith(503);
       expect(mockNext).not.toHaveBeenCalled();
     });
   });

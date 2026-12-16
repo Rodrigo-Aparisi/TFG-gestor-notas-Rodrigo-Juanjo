@@ -1,3 +1,24 @@
+import { sessions } from '../services/sessions';
+import { NotFoundError, UnauthorizedError } from '../errors/AppError';
+jest.mock('../services/sessions', () => ({
+  sessions: { login: jest.fn(), rotate: jest.fn(), logout: jest.fn() },
+}));
+const grantForTest = () => ({
+  token: 'acceso',
+  refresh: 'renovacion',
+  media: 'medios',
+  sessionId: 's',
+  expiresAt: new Date('2026-12-23T12:00:00Z'),
+  issuedAt: new Date('2026-12-16T12:00:00Z'),
+  user: {
+    id: 'u',
+    username: 'Ana',
+    email: 'ana@example.test',
+    profile_image: null,
+    created_at: new Date(),
+  },
+  settings: { theme: 'dark', notifications_enabled: true, language: 'es' },
+});
 /**
  * Auth Controller Tests
  *
@@ -6,15 +27,8 @@
 
 import { Request, Response, NextFunction } from 'express';
 import bcrypt from 'bcrypt';
-import jwt from 'jsonwebtoken';
 import { register, login, refreshAccessToken, logout } from '../controllers/auth.controller';
-import {
-  createTestUser,
-  createLoginRequest,
-  createRegisterRequest,
-  generateTestToken,
-  generateTestRefreshToken,
-} from './testUtils';
+import { createTestUser, createRegisterRequest } from './testUtils';
 
 // Mock the database
 jest.mock('../database', () => ({
@@ -65,6 +79,10 @@ describe('Auth Controller', () => {
 
     // Clear all mocks
     jest.clearAllMocks();
+    jest.mocked(sessions.login).mockReset().mockResolvedValue(grantForTest());
+    jest.mocked(sessions.rotate).mockReset().mockResolvedValue(grantForTest());
+    jest.mocked(sessions.logout).mockReset().mockResolvedValue(undefined);
+    mockRes.setHeader = jest.fn().mockReturnThis();
   });
 
   describe('register', () => {
@@ -133,340 +151,117 @@ describe('Auth Controller', () => {
 
   describe('login', () => {
     it('should login user successfully', async () => {
-      const loginData = createLoginRequest();
-      mockReq.body = loginData;
-
-      const hashedPassword = await bcrypt.hash(loginData.password, 10);
-      const mockUser = createTestUser({
-        email: loginData.email,
-        password_hash: hashedPassword,
-      });
-
-      // Mock user query - returns user with 'password' field
-      (mockPool.query as jest.Mock)
-        .mockResolvedValueOnce({
-          rows: [
-            {
-              id: mockUser.id,
-              username: mockUser.username,
-              email: mockUser.email,
-              password: hashedPassword, // Controller expects 'password' not 'password_hash'
-              profile_image: mockUser.profile_image,
-              created_at: mockUser.created_at,
-            },
-          ],
-          rowCount: 1,
-        })
-        // Mock refresh token INSERT
-        .mockResolvedValueOnce({ rows: [], rowCount: 1 })
-        // Mock settings query
-        .mockResolvedValueOnce({
-          rows: [{ theme: 'dark', notifications_enabled: true, language: 'es' }],
-          rowCount: 1,
-        });
-
+      mockReq.body = { email: 'ana@example.test', password: 'Clave123' };
       await login(mockReq as Request, mockRes as Response, mockNext);
-
+      expect(sessions.login).toHaveBeenCalledWith('ana@example.test', 'Clave123');
       expect(mockRes.cookie).toHaveBeenCalledWith(
         'refresh_token',
-        expect.any(String),
-        expect.objectContaining({ httpOnly: true, sameSite: 'strict' })
+        'renovacion',
+        expect.objectContaining({ httpOnly: true, secure: true, sameSite: 'strict' })
       );
       expect(mockRes.json).toHaveBeenCalledWith(
         expect.objectContaining({
           success: true,
-          message: 'Login exitoso',
-          token: expect.any(String),
-          user: expect.objectContaining({
-            email: loginData.email,
-          }),
+          token: 'acceso',
+          user: expect.objectContaining({ email: 'ana@example.test' }),
         })
       );
     });
-
     it('should issue different refresh tokens for two logins in the same second', async () => {
-      const loginData = createLoginRequest();
-      mockReq.body = loginData;
-
-      const hashedPassword = await bcrypt.hash(loginData.password, 10);
-      const mockUser = createTestUser({
-        email: loginData.email,
-        password_hash: hashedPassword,
-      });
-
-      for (let attempt = 0; attempt < 2; attempt++) {
-        (mockPool.query as jest.Mock)
-          .mockResolvedValueOnce({
-            rows: [
-              {
-                id: mockUser.id,
-                username: mockUser.username,
-                email: mockUser.email,
-                password: hashedPassword,
-                profile_image: mockUser.profile_image,
-                created_at: mockUser.created_at,
-              },
-            ],
-            rowCount: 1,
-          })
-          .mockResolvedValueOnce({ rows: [], rowCount: 1 })
-          .mockResolvedValueOnce({
-            rows: [{ theme: 'dark', notifications_enabled: true, language: 'es' }],
-            rowCount: 1,
-          });
-      }
-
-      const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(1735689600000);
-      try {
-        await login(mockReq as Request, mockRes as Response, mockNext);
-        await login(mockReq as Request, mockRes as Response, mockNext);
-
-        expect(mockNext).not.toHaveBeenCalled();
-        expect(mockRes.json).toHaveBeenCalledTimes(2);
-        expect(mockRes.json).toHaveBeenNthCalledWith(1, expect.objectContaining({ success: true }));
-        expect(mockRes.json).toHaveBeenNthCalledWith(2, expect.objectContaining({ success: true }));
-
-        const tokenInserts = (mockPool.query as jest.Mock).mock.calls.filter(([sql]) =>
-          sql.startsWith('INSERT INTO refresh_tokens')
-        );
-        expect(tokenInserts).toHaveLength(2);
-        expect(tokenInserts[0][1][1]).not.toBe(tokenInserts[1][1][1]);
-      } finally {
-        nowSpy.mockRestore();
-      }
+      const a = grantForTest(),
+        b = { ...grantForTest(), refresh: 'otra', token: 'otro' };
+      jest.mocked(sessions.login).mockResolvedValueOnce(a).mockResolvedValueOnce(b);
+      mockReq.body = { email: 'ana@example.test', password: 'Clave123' };
+      await login(mockReq as Request, mockRes as Response, mockNext);
+      await login(mockReq as Request, mockRes as Response, mockNext);
+      expect(mockRes.cookie).toHaveBeenCalledWith('refresh_token', a.refresh, expect.any(Object));
+      expect(mockRes.cookie).toHaveBeenCalledWith('refresh_token', b.refresh, expect.any(Object));
+      expect(mockNext).not.toHaveBeenCalled();
     });
-
     it('should return error when user not found', async () => {
-      const loginData = createLoginRequest({ email: 'notfound@example.com' });
-      mockReq.body = loginData;
-
-      // Mock empty user query result
-      (mockPool.query as jest.Mock).mockResolvedValueOnce({
-        rows: [],
-        rowCount: 0,
-      });
-
+      const error = new NotFoundError('Correo no encontrado', 'USER_NOT_FOUND');
+      jest.mocked(sessions.login).mockRejectedValueOnce(error);
+      mockReq.body = { email: 'ausente@example.test', password: 'Clave123' };
       await login(mockReq as Request, mockRes as Response, mockNext);
-
-      expect(mockNext).toHaveBeenCalledWith(
-        expect.objectContaining({
-          message: 'Correo no encontrado',
-          statusCode: 404,
-        })
-      );
+      expect(mockNext).toHaveBeenCalledWith(error);
     });
-
     it('should return error when password is incorrect', async () => {
-      const loginData = createLoginRequest();
-      mockReq.body = loginData;
-
-      // Hash a different password
-      const wrongPasswordHash = await bcrypt.hash('DifferentPassword123', 10);
-      const mockUser = createTestUser({ email: loginData.email });
-
-      // Mock user query with wrong password
-      (mockPool.query as jest.Mock).mockResolvedValueOnce({
-        rows: [
-          {
-            ...mockUser,
-            password: wrongPasswordHash,
-          },
-        ],
-        rowCount: 1,
-      });
-
+      const error = new UnauthorizedError('Contraseña incorrecta', 'INVALID_PASSWORD');
+      jest.mocked(sessions.login).mockRejectedValueOnce(error);
+      mockReq.body = { email: 'ana@example.test', password: 'otra' };
       await login(mockReq as Request, mockRes as Response, mockNext);
-
-      expect(mockNext).toHaveBeenCalledWith(
-        expect.objectContaining({
-          message: 'Contraseña incorrecta',
-          statusCode: 401,
-        })
-      );
+      expect(mockNext).toHaveBeenCalledWith(error);
     });
-
     it('should return error when fields are missing', async () => {
-      mockReq.body = { email: 'test@example.com' }; // Missing password
-
+      mockReq.body = { email: 'ana@example.test' };
       await login(mockReq as Request, mockRes as Response, mockNext);
-
-      expect(mockNext).toHaveBeenCalledWith(
-        expect.objectContaining({
-          message: 'Todos los campos son requeridos',
-          statusCode: 400,
-        })
-      );
+      expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
+      expect(sessions.login).not.toHaveBeenCalled();
     });
   });
-
   describe('refreshAccessToken', () => {
     it('should refresh token successfully', async () => {
-      const userId = 'test-user-id-123';
-      const refreshToken = generateTestRefreshToken(userId);
-      mockReq.body = {};
-      mockReq.cookies = { refresh_token: refreshToken };
-
-      const mockUser = createTestUser({ id: userId });
-
-      // Mock token query - token exists and is valid
-      (mockPool.query as jest.Mock)
-        .mockResolvedValueOnce({
-          rows: [
-            { token: refreshToken, user_id: userId, expires_at: new Date(Date.now() + 86400000) },
-          ],
-          rowCount: 1,
-        })
-        // Mock user query
-        .mockResolvedValueOnce({
-          rows: [{ id: mockUser.id, username: mockUser.username, email: mockUser.email }],
-          rowCount: 1,
-        });
-
+      mockReq.cookies = { refresh_token: 'opaco' };
       await refreshAccessToken(mockReq as Request, mockRes as Response, mockNext);
-
+      expect(sessions.rotate).toHaveBeenCalledWith('opaco');
       expect(mockRes.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          success: true,
-          message: 'Token renovado exitosamente',
-          token: expect.any(String),
-        })
+        expect.objectContaining({ token: 'acceso', success: true })
       );
     });
-
     it('should return error when refresh token is missing', async () => {
-      mockReq.body = {};
-      mockReq.cookies = {};
-
       await refreshAccessToken(mockReq as Request, mockRes as Response, mockNext);
-
       expect(mockNext).toHaveBeenCalledWith(
-        expect.objectContaining({
-          message: 'Refresh token requerido',
-          statusCode: 401,
-        })
+        expect.objectContaining({ statusCode: 401, code: 'MISSING_REFRESH_TOKEN' })
       );
     });
-
     it('should return error when refresh token is invalid', async () => {
-      mockReq.body = {};
-      mockReq.cookies = { refresh_token: 'invalid-token' };
-
+      const error = new UnauthorizedError('Sesión no válida');
+      jest.mocked(sessions.rotate).mockRejectedValueOnce(error);
+      mockReq.cookies = { refresh_token: 'invalido' };
       await refreshAccessToken(mockReq as Request, mockRes as Response, mockNext);
-
-      expect(mockNext).toHaveBeenCalledWith(
-        expect.objectContaining({
-          message: 'Refresh token inválido',
-          statusCode: 403,
-        })
-      );
+      expect(mockNext).toHaveBeenCalledWith(error);
+      expect(mockRes.cookie).not.toHaveBeenCalled();
     });
-
     it('should return error when refresh token not in database', async () => {
-      const userId = 'test-user-id-123';
-      const refreshToken = generateTestRefreshToken(userId);
-      mockReq.body = {};
-      mockReq.cookies = { refresh_token: refreshToken };
-
-      // Mock token query - token not found
-      (mockPool.query as jest.Mock).mockResolvedValueOnce({
-        rows: [],
-        rowCount: 0,
-      });
-
+      const error = new UnauthorizedError('Sesión no válida');
+      jest.mocked(sessions.rotate).mockRejectedValueOnce(error);
+      mockReq.cookies = { refresh_token: 'ausente' };
       await refreshAccessToken(mockReq as Request, mockRes as Response, mockNext);
-
-      expect(mockNext).toHaveBeenCalledWith(
-        expect.objectContaining({
-          message: 'Refresh token inválido o expirado',
-          statusCode: 403,
-        })
-      );
+      expect(mockNext).toHaveBeenCalledWith(error);
+      expect(mockRes.cookie).not.toHaveBeenCalled();
     });
   });
-
   describe('logout', () => {
     it('should logout successfully with both tokens', async () => {
-      const userId = 'test-user-id-123';
-      const accessToken = generateTestToken(userId);
-      const refreshToken = generateTestRefreshToken(userId);
-
-      mockReq.body = {};
-      mockReq.cookies = { refresh_token: refreshToken };
-      mockReq.headers = { authorization: `Bearer ${accessToken}` };
-
-      // Mock INSERT revoked token
-      (mockPool.query as jest.Mock)
-        .mockResolvedValueOnce({ rows: [], rowCount: 1 })
-        // Mock DELETE refresh token
-        .mockResolvedValueOnce({ rows: [], rowCount: 1 });
-
+      mockReq.cookies = { refresh_token: 'opaco' };
+      mockReq.headers = { authorization: 'Bearer acceso' };
       await logout(mockReq as Request, mockRes as Response, mockNext);
-
-      expect(mockRes.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          success: true,
-          message: 'Logout exitoso',
-        })
-      );
+      expect(sessions.logout).toHaveBeenCalledWith('opaco', 'acceso');
+      expect(mockRes.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
     });
-
-    // L-06: el frontend ya llama a /api/auth/logout; la sesión debe quedar revocada en la BD
-    // (el refresh token de la cookie deja de valer) y la cookie borrada en su misma ruta.
     it('revokes the refresh token from the cookie and clears the cookie', async () => {
-      const userId = 'test-user-id-123';
-      const accessToken = generateTestToken(userId);
-      const refreshToken = generateTestRefreshToken(userId);
-
-      mockReq.body = {};
-      mockReq.cookies = { refresh_token: refreshToken };
-      mockReq.headers = { authorization: `Bearer ${accessToken}` };
-      (mockPool.query as jest.Mock).mockResolvedValue({ rows: [], rowCount: 1 });
-
+      mockReq.cookies = { refresh_token: 'opaco' };
       await logout(mockReq as Request, mockRes as Response, mockNext);
-
-      expect(mockPool.query).toHaveBeenCalledWith(
-        expect.stringMatching(/DELETE FROM refresh_tokens WHERE token = \$1/),
-        [refreshToken]
-      );
+      expect(sessions.logout).toHaveBeenCalledWith('opaco', undefined);
       expect(mockRes.clearCookie).toHaveBeenCalledWith(
         'refresh_token',
         expect.objectContaining({ path: '/api/auth' })
       );
-      expect(mockNext).not.toHaveBeenCalled();
+      expect(mockRes.clearCookie).toHaveBeenCalledWith(
+        'media_token',
+        expect.objectContaining({ path: '/api/media' })
+      );
     });
-
     it('should logout successfully without refresh token', async () => {
-      const userId = 'test-user-id-123';
-      const accessToken = generateTestToken(userId);
-
-      mockReq.body = {};
-      mockReq.headers = { authorization: `Bearer ${accessToken}` };
-
-      // Mock INSERT revoked token
-      (mockPool.query as jest.Mock).mockResolvedValueOnce({ rows: [], rowCount: 1 });
-
+      mockReq.headers = { authorization: 'Bearer acceso' };
       await logout(mockReq as Request, mockRes as Response, mockNext);
-
-      expect(mockRes.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          success: true,
-          message: 'Logout exitoso',
-        })
-      );
+      expect(sessions.logout).toHaveBeenCalledWith(undefined, 'acceso');
+      expect(mockRes.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
     });
-
     it('should logout successfully without any tokens', async () => {
-      mockReq.body = {};
-      mockReq.headers = {};
-
       await logout(mockReq as Request, mockRes as Response, mockNext);
-
-      expect(mockRes.json).toHaveBeenCalledWith(
-        expect.objectContaining({
-          success: true,
-          message: 'Logout exitoso',
-        })
-      );
+      expect(sessions.logout).toHaveBeenCalledWith(undefined, undefined);
+      expect(mockRes.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
     });
   });
 });

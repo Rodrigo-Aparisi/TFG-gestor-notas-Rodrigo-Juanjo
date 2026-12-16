@@ -1,7 +1,7 @@
 import { jest } from '@jest/globals';
 import { Express } from 'express';
 import { Pool } from 'pg';
-import jwt from 'jsonwebtoken';
+import { mint } from '../../services/sessionCredentials';
 import { randomUUID } from 'crypto';
 import { createTestDb, TestDb } from './testDb';
 export interface SharingFixture {
@@ -56,14 +56,16 @@ export async function seedSharing(f: SharingFixture) {
         [name, email, 'sintetica']
       )
     ).rows[0].id;
+    const now = new Date();
+    const session = (
+      await f.db.pool.query(
+        'INSERT INTO auth_sessions(id,user_id,auth_version,created_at,expires_at) VALUES($1,$2,1,$3,$4) RETURNING *',
+        [randomUUID(), ids[name], now, new Date(now.getTime() + 604800000)]
+      )
+    ).rows[0];
     headers[name] = {
       'X-Requested-With': 'XMLHttpRequest',
-      Authorization:
-        'Bearer ' +
-        jwt.sign({ id: ids[name], email }, process.env.JWT_SECRET!, {
-          expiresIn: '1h',
-          jwtid: randomUUID(),
-        }),
+      Authorization: 'Bearer ' + mint(session, now, 'access'),
     };
   }
   const note = (

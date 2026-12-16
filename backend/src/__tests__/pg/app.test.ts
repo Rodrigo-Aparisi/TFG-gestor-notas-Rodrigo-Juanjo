@@ -108,7 +108,7 @@ describe('app against real PostgreSQL', () => {
     expect(profile.status).toBe(200);
     expect(profile.body.user.username).toBe('ana_pg');
 
-    const { rows } = await db.pool.query('SELECT count(*)::int AS n FROM refresh_tokens');
+    const { rows } = await db.pool.query('SELECT count(*)::int AS n FROM auth_sessions');
     expect(rows[0].n).toBe(1);
   });
 
@@ -132,11 +132,8 @@ describe('app against real PostgreSQL', () => {
     const image = await profileImage(id);
     expect(image.onDisk).toBe(true);
     const sessions = async () =>
-      (
-        await db.pool.query('SELECT count(*)::int AS n FROM refresh_tokens WHERE user_id = $1', [
-          id,
-        ])
-      ).rows[0].n;
+      (await db.pool.query('SELECT count(*)::int AS n FROM auth_sessions WHERE user_id = $1', [id]))
+        .rows[0].n;
     expect(await sessions()).toBe(1);
 
     const wrong = await request(app)

@@ -3,7 +3,8 @@ import * as schema_user from '../validation/schemas/user.schema';
 import * as schema_operations from '../validation/schemas/operations.schema';
 import { Request, Response, NextFunction } from 'express';
 import { pool } from '../database';
-import bcrypt from 'bcrypt';
+import { sessions } from '../services/sessions';
+import { clearSessionCookies } from '../services/sessionCredentials';
 import { QueryResult } from 'pg';
 import fs from 'fs';
 import path from 'path';
@@ -103,53 +104,20 @@ export const accountController = {
     next: NextFunction
   ): Promise<void> => {
     try {
-      const userId = req.user!.id;
-      const { username, email, currentPassword, newPassword } = req.body;
-
-      const userResult: QueryResult = await pool.query('SELECT * FROM users WHERE id = $1', [
-        userId,
-      ]);
-
-      if (userResult.rows.length === 0) {
-        return next(new NotFoundError('Usuario no encontrado'));
+      if (!req.user?.sessionId || !req.user.authVersion) {
+        throw new UnauthorizedError('Sesión no válida', 'SESSION_REVOKED');
       }
-
-      const user = userResult.rows[0];
-
-      // Verificar la contraseña actual
-      const isPasswordValid = await bcrypt.compare(currentPassword, user.password);
-
-      if (!isPasswordValid) {
-        return next(new UnauthorizedError('Contraseña actual incorrecta'));
+      const result = await sessions.updateAccount(
+        { id: req.user.id, sid: req.user.sessionId, ver: req.user.authVersion, purpose: 'access' },
+        req.body
+      );
+      if (result.reloginRequired) {
+        clearSessionCookies(res);
       }
-
-      // Preparar la consulta de actualización
-      let query = 'UPDATE users SET username = $1, email = $2';
-      let values = [username ?? user.username, email ?? user.email];
-
-      if (newPassword) {
-        const hashedPassword = await bcrypt.hash(newPassword, 10);
-        query += ', password = $3';
-        values.push(hashedPassword);
-      }
-
-      query +=
-        ', updated_at = NOW() WHERE id = $' +
-        (values.length + 1) +
-        ' RETURNING id, username, email, profile_image';
-      values.push(userId);
-
-      const result: QueryResult = await pool.query(query, values);
-
-      // Construir respuesta con URL completa de la imagen si existe
-      const userResponse = {
-        ...result.rows[0],
-        profile_image: getProfileImageUrl(result.rows[0].profile_image),
-      };
-
       res.json({
         message: 'Usuario actualizado exitosamente',
-        user: userResponse,
+        user: { ...result.user, profile_image: getProfileImageUrl(result.user.profile_image) },
+        reloginRequired: result.reloginRequired,
       });
     } catch (error) {
       if ((error as { code?: string })?.code === '23505') {

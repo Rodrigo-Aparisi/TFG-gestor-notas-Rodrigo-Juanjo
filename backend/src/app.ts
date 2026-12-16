@@ -1,3 +1,4 @@
+import { ForbiddenError } from './errors/AppError';
 import express from 'express';
 import path from 'path';
 import cors from 'cors';
@@ -87,7 +88,7 @@ export function createApp(): express.Express {
           return callback(null, true);
         }
         logger.warn('[CORS] Request rejected from unlisted origin');
-        callback(new Error(`CORS: Origin "${origin}" not in allowed list`));
+        callback(new ForbiddenError('Origen no permitido', 'ORIGIN_DENIED'));
       },
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],

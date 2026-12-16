@@ -1,3 +1,5 @@
+import { sessions } from '../services/sessions';
+jest.mock('../services/sessions', () => ({ sessions: { logout: jest.fn() } }));
 /**
  * Auth Routes Tests: POST /api/auth/logout
  *
@@ -40,6 +42,7 @@ app.use('/api/auth', authRoutes);
 describe('POST /api/auth/logout', () => {
   beforeEach(() => {
     mockQuery.mockReset();
+    jest.mocked(sessions.logout).mockReset().mockResolvedValue(undefined);
     mockQuery.mockResolvedValue({ rows: [], rowCount: 1 });
   });
 
@@ -50,9 +53,7 @@ describe('POST /api/auth/logout', () => {
       .set('Cookie', 'refresh_token=refresh-123');
 
     expect(res.status).toBe(200);
-    expect(mockQuery).toHaveBeenCalledWith('DELETE FROM refresh_tokens WHERE token = $1', [
-      'refresh-123',
-    ]);
+    expect(sessions.logout).toHaveBeenCalledWith('refresh-123', undefined);
     const setCookie = ([] as string[]).concat(res.headers['set-cookie'] ?? []);
     expect(setCookie.some(c => /^refresh_token=;/.test(c) && /Path=\/api\/auth/.test(c))).toBe(
       true
@@ -66,5 +67,6 @@ describe('POST /api/auth/logout', () => {
 
     expect(res.status).toBe(200);
     expect(mockQuery).not.toHaveBeenCalled();
+    expect(sessions.logout).toHaveBeenCalledWith(undefined, undefined);
   });
 });

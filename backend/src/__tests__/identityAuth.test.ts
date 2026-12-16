@@ -1,7 +1,9 @@
+import { createSessionService } from '../services/sessions';
+import { AccessClaims } from '../services/sessionCredentials';
 import { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
 import { pool } from '../database';
-import { register, login } from '../controllers/auth.controller';
+import { register } from '../controllers/auth.controller';
 import { accountController } from '../controllers/accountController';
 import { passwordController } from '../controllers/passwordController';
 import { emailService } from '../services/emailService';
@@ -11,7 +13,7 @@ import {
   updateUserSchema,
   requestResetSchema,
 } from '../validation/schemas/user.schema';
-jest.mock('../database', () => ({ pool: { query: jest.fn() } }));
+jest.mock('../database', () => ({ pool: { query: jest.fn(), connect: jest.fn() } }));
 jest.mock('bcrypt', () => ({
   hash: jest.fn(async () => 'hash_sintetico'),
   compare: jest.fn(async () => true),
@@ -27,9 +29,44 @@ const res = () =>
     cookie: jest.fn(),
   }) as unknown as Response;
 const req = (body: object) =>
-  ({ body, user: { id: '550e8400-e29b-41d4-a716-446655440000' } }) as Request;
+  ({
+    body,
+    user: { id: principal.id, email: 'a@example.test', sessionId: principal.sid, authVersion: 1 },
+  }) as unknown as Request;
 beforeEach(() => {
   q.mockReset();
+});
+const principal: AccessClaims = {
+  id: '550e8400-e29b-41d4-a716-446655440000',
+  sid: '550e8400-e29b-41d4-a716-446655440001',
+  ver: 1,
+  purpose: 'access',
+};
+const oldUser = {
+  id: principal.id,
+  username: 'Ana',
+  email: 'a@example.test',
+  password: 'hash',
+  auth_version: 1,
+  profile_image: null,
+  created_at: new Date(),
+};
+const live = {
+  id: principal.sid,
+  user_id: principal.id,
+  auth_version: 1,
+  expires_at: new Date(Date.now() + 604800000),
+  revoked_at: null,
+};
+const identityService = createSessionService(pool);
+beforeEach(() => {
+  jest.mocked(pool.connect).mockImplementation((async () => ({
+    query: async (sql: string, params?: unknown[]) =>
+      /^(BEGIN|COMMIT|ROLLBACK)$/.test(sql) ? { rows: [] } : q(sql, params),
+    release: jest.fn(),
+  })) as unknown as typeof pool.connect);
+  jest.mocked(bcrypt.compare).mockImplementation(async () => true);
+  jest.mocked(bcrypt.hash).mockImplementation(async () => 'hash_sintetico');
 });
 it('recorta identidad ASCII y conserva visibles y contraseña literal', () => {
   expect(
@@ -69,9 +106,9 @@ it('registro 23505 produce 409 sin detalle de otra cuenta', async () => {
   expect(next.mock.calls[0][0].message).not.toContain('SEÑUELO');
 });
 it('edición 23505 produce el mismo conflicto cerrado', async () => {
-  q.mockResolvedValueOnce({
-    rows: [{ username: 'Ana', email: 'a@example.test', password: 'hash' }],
-  }).mockRejectedValueOnce(Object.assign(new Error('SEÑUELO'), { code: '23505' }));
+  q.mockResolvedValueOnce({ rows: [oldUser] })
+    .mockResolvedValueOnce({ rows: [live] })
+    .mockRejectedValueOnce(Object.assign(new Error('SEÑUELO'), { code: '23505' }));
   const next = jest.fn();
   await accountController.updateUser(
     req({ username: 'Bea', currentPassword: ' vieja ' }),
@@ -83,12 +120,11 @@ it('edición 23505 produce el mismo conflicto cerrado', async () => {
   );
 });
 it('login consulta la clave SQL y no transforma la contraseña', async () => {
-  q.mockResolvedValueOnce({
-    rows: [{ id: 'u', username: 'Ana', email: 'ana@example.test', password: 'hash' }],
-  })
+  q.mockResolvedValueOnce({ rows: [oldUser] })
+    .mockResolvedValueOnce({ rows: [live] })
     .mockResolvedValueOnce({ rows: [] })
     .mockResolvedValueOnce({ rows: [] });
-  await login(req({ email: ' ANA@example.test ', password: ' vieja ' }), res(), jest.fn());
+  await identityService.login(' ANA@example.test ', ' vieja ');
   expect(q).toHaveBeenCalledWith(expect.stringContaining('email_key = lower(btrim($1))'), [
     ' ANA@example.test ',
   ]);
@@ -110,17 +146,18 @@ it('reset usa la clave y el destino almacenado', async () => {
   );
 });
 it('edición parcial conserva identidad y compara contraseña literal', async () => {
-  q.mockResolvedValueOnce({
-    rows: [{ username: 'Ana', email: 'a@example.test', password: 'hash' }],
-  }).mockResolvedValueOnce({
-    rows: [{ id: 'u', username: 'Ana', email: 'a@example.test', profile_image: null }],
+  q.mockResolvedValueOnce({ rows: [oldUser] })
+    .mockResolvedValueOnce({ rows: [live] })
+    .mockResolvedValueOnce({ rows: [oldUser] })
+    .mockResolvedValue({ rows: [] });
+  await identityService.updateAccount(principal, {
+    currentPassword: ' vieja ',
+    newPassword: ' Nueva123 ',
   });
-  await accountController.updateUser(
-    req({ currentPassword: ' vieja ', newPassword: ' Nueva123 ' }),
-    res(),
-    jest.fn()
-  );
   expect(bcrypt.compare).toHaveBeenCalledWith(' vieja ', 'hash');
   expect(bcrypt.hash).toHaveBeenCalledWith(' Nueva123 ', 10);
-  expect(q.mock.calls[1][1].slice(0, 2)).toEqual(['Ana', 'a@example.test']);
+  expect(q.mock.calls.find(([sql]) => sql.startsWith('UPDATE users'))![1].slice(0, 2)).toEqual([
+    'Ana',
+    'a@example.test',
+  ]);
 });
