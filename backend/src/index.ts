@@ -54,7 +54,7 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const { cleanupSessions } = await import('./services/sessionCleanup');
+  const { cleanupSessions, cleanupResets } = await import('./services/sessionCleanup');
   const { createApp } = await import('./app');
   const { setupTrashCleanup } = await import('./utils/cleanupTasks');
   const { setupEmailScheduler } = await import('./utils/emailTasks');
@@ -68,13 +68,8 @@ async function main(): Promise<void> {
       logger.error('Error al limpiar sesiones');
     }
     try {
-      const result = await pool.query(
-        'DELETE FROM password_reset_tokens WHERE expires_at < NOW() OR used = TRUE'
-      );
-      if (result.rowCount && result.rowCount > 0) {
-        logger.info(`Tokens expirados eliminados: ${result.rowCount}`);
-      }
-    } catch (error) {
+      await cleanupResets(pool);
+    } catch {
       logger.error('Error al limpiar tokens de restablecimiento');
     }
   }

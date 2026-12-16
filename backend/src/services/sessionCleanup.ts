@@ -32,12 +32,10 @@ async function cleanupBatch(db: Pool, clock: () => Date, limit: number): Promise
     c.release();
   }
 }
-// Tamaño y número de lotes se pueden reducir en pruebas; producción conserva 100 y 20.
-export async function cleanupSessions(
-  db: Pool,
-  clock: () => Date = () => sessionClock.now(),
-  limit = 100,
-  maxBatches = 20
+async function runBatches(
+  work: () => Promise<number>,
+  limit: number,
+  maxBatches: number
 ): Promise<number> {
   if (
     !Number.isInteger(limit) ||
@@ -51,11 +49,61 @@ export async function cleanupSessions(
   }
   let total = 0;
   for (let batch = 0; batch < maxBatches; batch += 1) {
-    const removed = await cleanupBatch(db, clock, limit);
+    const removed = await work();
     total += removed;
     if (removed < limit) {
       break;
     }
   }
   return total;
+}
+export async function cleanupSessions(
+  db: Pool,
+  clock: () => Date = () => sessionClock.now(),
+  limit = 100,
+  maxBatches = 20
+): Promise<number> {
+  return runBatches(() => cleanupBatch(db, clock, limit), limit, maxBatches);
+}
+async function cleanupResetBatch(db: Pool, clock: () => Date, limit: number): Promise<number> {
+  const c = await db.connect();
+  try {
+    await c.query('BEGIN');
+    const candidates = (
+      await c.query<{ digest: string; user_id: string }>(
+        'SELECT digest,user_id FROM auth_reset_digests WHERE expires_at<=$1 ORDER BY user_id,digest LIMIT $2',
+        [clock(), limit]
+      )
+    ).rows;
+    for (const user of [...new Set(candidates.map(r => r.user_id))].sort()) {
+      await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [user]);
+    }
+    const now = clock();
+    let removed = 0;
+    for (const row of candidates) {
+      await c.query('SELECT digest FROM auth_reset_digests WHERE digest=$1 FOR UPDATE', [
+        row.digest,
+      ]);
+      const r = await c.query('DELETE FROM auth_reset_digests WHERE digest=$1 AND expires_at<=$2', [
+        row.digest,
+        now,
+      ]);
+      removed += r.rowCount ?? 0;
+    }
+    await c.query('COMMIT');
+    return removed;
+  } catch (error) {
+    await c.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    c.release();
+  }
+}
+export async function cleanupResets(
+  db: Pool,
+  clock: () => Date = () => sessionClock.now(),
+  limit = 100,
+  maxBatches = 20
+): Promise<number> {
+  return runBatches(() => cleanupResetBatch(db, clock, limit), limit, maxBatches);
 }
