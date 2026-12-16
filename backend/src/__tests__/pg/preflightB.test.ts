@@ -8,7 +8,7 @@ import {
   MANIFEST_PATH,
   MIGRATIONS_DIR,
 } from '../helpers/testDb';
-import { loadMigrations } from '../../migrator/runner';
+import { loadMigrations, runMigrations } from '../../migrator/runner';
 import { inspectPreflight, encodeReport, runPreflight } from '../../scripts/preflightB';
 
 let db: EmptyDb;
@@ -137,4 +137,108 @@ it('un esquema incompleto entrega informe incompleto y error agregado', async ()
   expect(r.resultado).toBe('incompleto');
   expect(r.metricas.objetos_ausentes).toBeGreaterThan(0);
   expect(r.metricas.errores_bd).toBe(1);
+});
+
+it('antes de 006 cuenta todos los estados heredados y distingue la tabla de digests ausente', async () => {
+  await withClient(db.connection, async c => {
+    const id = (
+      await c.query(
+        "INSERT INTO users(username,email,password) VALUES('Reset','reset@example.test','SEÑUELO') RETURNING id"
+      )
+    ).rows[0].id;
+    await c.query(
+      'ALTER TABLE password_reset_tokens DROP CONSTRAINT password_reset_tokens_user_id_fkey'
+    );
+    await c.query(
+      `INSERT INTO password_reset_tokens(user_id,token,expires_at,used) VALUES
+      ($1,'SEÑUELO_vigente',now()+interval '1 hour',false),
+      ($1,'SEÑUELO_vencido',now()-interval '1 hour',false),
+      ($1,'SEÑUELO_usado',now()+interval '1 hour',true),
+      (null,'SEÑUELO_ambiguo',now(),null),
+      ('00000000-0000-4000-8000-000000000009','SEÑUELO_huerfano',now()+interval '1 hour',false)`,
+      [id]
+    );
+  });
+  const r = await inspect();
+  expect(r.metricas).toMatchObject({
+    reset_vigentes: 2,
+    reset_vencidos: 1,
+    reset_usados: 1,
+    reset_ambiguos: 1,
+    reset_usuario_invalido: 2,
+    errores_bd: 0,
+  });
+  expect(r.metricas.objetos_ausentes).toBeGreaterThan(0);
+  for (const key of [
+    'reset_digests_vigentes',
+    'reset_digests_vencidos',
+    'reset_digests_usados',
+    'reset_digests_invalidados',
+    'reset_digests_ambiguos',
+    'reset_digests_usuario_invalido',
+  ]) {
+    expect(r.metricas[key]).toBe('no_aplicable_tabla_ausente');
+  }
+  expect(encodeReport(r)).not.toContain('SEÑUELO');
+  expect(
+    (
+      await withClient(db.connection, c =>
+        c.query('SELECT count(*)::int n FROM password_reset_tokens')
+      )
+    ).rows[0].n
+  ).toBe(5);
+});
+it('después de 006 separa digests y legado y solo marca no aplicable la tabla ausente', async () => {
+  await runMigrations({
+    connection: db.connection,
+    migrationsDir: MIGRATIONS_DIR,
+    manifestPath: MANIFEST_PATH,
+  });
+  await withClient(db.connection, async c => {
+    const id = (
+      await c.query(
+        "INSERT INTO users(username,email,password) VALUES('Reset','reset@example.test','SEÑUELO') RETURNING id"
+      )
+    ).rows[0].id;
+    await c.query(
+      `INSERT INTO auth_reset_digests(digest,user_id,created_at,expires_at,used_at,invalidated_at) VALUES
+      (repeat('1',64),$1,now(),now()+interval '1 hour',null,null),
+      (repeat('2',64),$1,now()-interval '2 hours',now()-interval '1 hour',null,null),
+      (repeat('3',64),$1,now(),now()+interval '1 hour',now(),now()),
+      (repeat('4',64),$1,now(),now()+interval '1 hour',null,now())`,
+      [id]
+    );
+  });
+  const r = await inspect();
+  expect(r.metricas).toMatchObject({
+    reset_vigentes: 0,
+    reset_vencidos: 0,
+    reset_usados: 0,
+    reset_ambiguos: 0,
+    reset_usuario_invalido: 0,
+    reset_digests_vigentes: 1,
+    reset_digests_vencidos: 1,
+    reset_digests_usados: 1,
+    reset_digests_invalidados: 2,
+    reset_digests_ambiguos: 0,
+    reset_digests_usuario_invalido: 0,
+    errores_bd: 0,
+  });
+  expect(encodeReport(r)).not.toContain('SEÑUELO');
+  expect(encodeReport(r)).not.toContain('1'.repeat(64));
+  await withClient(db.connection, c => c.query('DROP TABLE password_reset_tokens'));
+  const withoutLegacy = await inspect();
+  for (const key of [
+    'reset_vigentes',
+    'reset_vencidos',
+    'reset_usados',
+    'reset_ambiguos',
+    'reset_usuario_invalido',
+  ]) {
+    expect(withoutLegacy.metricas[key]).toBe('no_aplicable_tabla_ausente');
+  }
+  expect(withoutLegacy.metricas.reset_digests_vigentes).toBe(1);
+  expect(withoutLegacy.metricas.errores_bd).toBe(0);
+  expect(withoutLegacy.metricas.objetos_ausentes).toBeGreaterThan(0);
+  expect(withoutLegacy.resultado).toBe('incompleto');
 });

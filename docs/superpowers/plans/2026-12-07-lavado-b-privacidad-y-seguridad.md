@@ -10054,7 +10054,7 @@ export function createPasswordResetService(db: Pool, clock: () => Date = () => s
   return {
     issue: (email: string) => tx(async c => {
       const u = (await c.query<{ id: string; email: string; username: string }>(
-        'SELECT id,email_key AS email,username FROM users WHERE email_key=lower(btrim($1)) FOR UPDATE', [email]
+        'SELECT id,email_key AS email,username FROM users WHERE email_key = lower(btrim($1)) FOR UPDATE', [email]
       )).rows[0];
       if (!u) { return undefined; }
       await c.query('SELECT digest FROM auth_reset_digests WHERE user_id=$1 ORDER BY digest FOR UPDATE', [u.id]);
@@ -10689,6 +10689,8 @@ git -c user.name=Codex -c user.email=codex@localhost commit -m "fix(auth): limpi
 Esperado: commit creado con los resultados dirigidos registrados.
 
 ### Task 9.4: Conservar el inventario heredado y separar las métricas de digests
+
+**Ajuste de construcción B9:** la auditoría de consumidores detectó que el SQL de emisión de 9.1 omitía los espacios de `email_key = lower(btrim($1))` que comprueba la regresión existente `reset usa la clave y el destino almacenado`. Se conserva esa forma literal en el servicio y en el bloque de 9.1, sin cambiar la consulta ni el test. La corrección se incluye con 9.4, donde se detectó, y añade `backend/src/services/passwordReset.ts` y este plan a su commit.
 
 **Files:** modificar `backend/src/scripts/preflightMetrics.ts`, `backend/src/scripts/preflightB.ts`, `backend/src/__tests__/preflightB.test.ts` y `backend/src/__tests__/pg/preflightB.test.ts`.
 

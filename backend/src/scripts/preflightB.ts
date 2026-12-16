@@ -6,13 +6,14 @@ import { loadMigrations, MigrationFile } from '../migrator/runner';
 import { readManifest, SchemaManifest } from '../migrator/manifest';
 import {
   metricSql,
+  resetMetricTables,
   deferredMetrics,
   referenceCategories,
   classifyReference,
   emailPattern,
 } from './preflightMetrics';
 
-type Value = number | 'no_medido' | 'pendiente_incremento_10';
+type Value = number | 'no_medido' | 'pendiente_incremento_10' | 'no_aplicable_tabla_ausente';
 export function emptyReport() {
   const metricas: Record<string, Value> = {};
   for (const key of Object.keys(metricSql)) {
@@ -42,6 +43,10 @@ export function encodeReport(report: Report): string {
       }
     } else if (
       value !== 'no_medido' &&
+      !(
+        Object.prototype.hasOwnProperty.call(resetMetricTables, key) &&
+        value === 'no_aplicable_tabla_ausente'
+      ) &&
       !(typeof value === 'number' && Number.isSafeInteger(value) && value >= 0)
     ) {
       throw new Error('informe_invalido');
@@ -135,6 +140,11 @@ export async function inspectPreflight(
       ).length;
     }
     for (const [key, sql] of Object.entries(metricSql)) {
+      const resetTable = resetMetricTables[key];
+      if (resetTable && !actual.tables[resetTable]) {
+        report.metricas[key] = 'no_aplicable_tabla_ausente';
+        continue;
+      }
       if (sql) {
         report.metricas[key] = integer(
           (await q(sql, key === 'correos_invalidos' ? [emailPattern] : [])).rows[0]?.n

@@ -42,7 +42,7 @@ export function createPasswordResetService(db: Pool, clock: () => Date = () => s
       tx(async c => {
         const u = (
           await c.query<{ id: string; email: string; username: string }>(
-            'SELECT id,email_key AS email,username FROM users WHERE email_key=lower(btrim($1)) FOR UPDATE',
+            'SELECT id,email_key AS email,username FROM users WHERE email_key = lower(btrim($1)) FOR UPDATE',
             [email]
           )
         ).rows[0];

@@ -141,6 +141,24 @@ export const metricSql: Record<string, string> = {
   reset_vencidos: count('password_reset_tokens', 'used IS FALSE AND expires_at<=now()'),
   reset_usados: count('password_reset_tokens', 'used IS TRUE'),
   reset_ambiguos: count('password_reset_tokens', 'used IS NULL OR expires_at IS NULL'),
+  reset_digests_vigentes: count(
+    'auth_reset_digests',
+    'used_at IS NULL AND invalidated_at IS NULL AND expires_at>now()'
+  ),
+  reset_digests_vencidos: count(
+    'auth_reset_digests',
+    'used_at IS NULL AND invalidated_at IS NULL AND expires_at<=now()'
+  ),
+  reset_digests_usados: count('auth_reset_digests', 'used_at IS NOT NULL'),
+  reset_digests_invalidados: count('auth_reset_digests', 'invalidated_at IS NOT NULL'),
+  reset_digests_ambiguos: count(
+    'auth_reset_digests',
+    "expires_at<=created_at OR expires_at>created_at+interval '1 hour'"
+  ),
+  reset_digests_usuario_invalido: count(
+    'auth_reset_digests r',
+    'NOT EXISTS (SELECT 1 FROM users u WHERE u.id=r.user_id)'
+  ),
   notas_mas_diez_referencias: count('notes', 'cardinality(images)>10'),
   grupos_mas_diez_referencias: count('group_notes', 'cardinality(images)>10'),
 };
@@ -158,6 +176,19 @@ for (const [prefix, table] of [
     metricSql[prefix + '_vencidos'] = count(table, 'expires_at<=now()');
   }
 }
+export const resetMetricTables: Record<string, string> = {
+  reset_vigentes: 'password_reset_tokens',
+  reset_vencidos: 'password_reset_tokens',
+  reset_usados: 'password_reset_tokens',
+  reset_ambiguos: 'password_reset_tokens',
+  reset_usuario_invalido: 'password_reset_tokens',
+  reset_digests_vigentes: 'auth_reset_digests',
+  reset_digests_vencidos: 'auth_reset_digests',
+  reset_digests_usados: 'auth_reset_digests',
+  reset_digests_invalidados: 'auth_reset_digests',
+  reset_digests_ambiguos: 'auth_reset_digests',
+  reset_digests_usuario_invalido: 'auth_reset_digests',
+};
 export const referenceCategories = [
   'relativa_admitida',
   'absoluta_admitida',

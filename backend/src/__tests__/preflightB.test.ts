@@ -134,3 +134,15 @@ it('un contador inválido o una referencia fuera de límite hacen fallar cerrado
   expect(oversized.metricas.errores_bd).toBe(1);
   expect(encodeReport(oversized)).not.toContain(decoy);
 });
+
+it('solo las métricas de reset declaradas admiten tabla ausente', () => {
+  const report = emptyReport();
+  report.metricas.reset_vigentes = 'no_aplicable_tabla_ausente' as never;
+  report.metricas.reset_digests_vigentes = 'no_aplicable_tabla_ausente' as never;
+  expect(() => encodeReport(report)).not.toThrow();
+  report.metricas.reset_vigentes = 'no_aplicable_antes_006' as never;
+  expect(() => encodeReport(report)).toThrow('informe_invalido');
+  report.metricas.reset_vigentes = 'no_aplicable_tabla_ausente' as never;
+  report.metricas.usuarios = 'no_aplicable_tabla_ausente' as never;
+  expect(() => encodeReport(report)).toThrow('informe_invalido');
+});
