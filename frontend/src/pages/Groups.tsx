@@ -158,7 +158,7 @@ const Groups: React.FC = () => {
         }));
         toast.success('Imagen subida correctamente');
       }
-    } catch (error) {
+    } catch {
       console.error('Error al subir la imagen:');
       toast.error('Error al subir la imagen');
     }
@@ -205,7 +205,7 @@ const Groups: React.FC = () => {
           }
         }
       }
-    } catch (error) {
+    } catch {
       console.error('Error al subir la imagen:');
       toast.error('Error al subir la imagen');
     }
@@ -233,7 +233,7 @@ const Groups: React.FC = () => {
       await updateGroupNote(noteId);
 
       toast.success('Imagen eliminada correctamente');
-    } catch (error) {
+    } catch {
       console.error('Error al eliminar la imagen:');
       toast.error('Error al eliminar la imagen');
     }
@@ -281,7 +281,7 @@ const Groups: React.FC = () => {
   };
 
   // Función para manejar la edición del nombre del grupo
-  const handleEditGroupName = (groupId: string) => {
+  const handleEditGroupName = (_groupId: string) => {
     if (!selectedGroup) return;
 
     // Verificar si el usuario tiene permisos
@@ -294,7 +294,7 @@ const Groups: React.FC = () => {
   };
 
   // Función para manejar la edición de la descripción del grupo
-  const handleEditGroupDescription = (groupId: string) => {
+  const handleEditGroupDescription = (_groupId: string) => {
     if (!selectedGroup) return;
 
     // Verificar si el usuario tiene permisos

@@ -397,7 +397,7 @@ export const noteService = {
     try {
       const response = await api.get('notes/sort-preferences');
       return response.data;
-    } catch (error) {
+    } catch {
       console.error('Error al obtener preferencias de ordenación:');
 
       // Crear un objeto de respuesta de respaldo con valores por defecto
@@ -576,7 +576,7 @@ export const accountService = {
     }
   },
 
-  getUserSettings: async (userId: string) => {
+  getUserSettings: async (_userId: string) => {
     try {
       const response = await api.get('/account/settings');
       return response.data;

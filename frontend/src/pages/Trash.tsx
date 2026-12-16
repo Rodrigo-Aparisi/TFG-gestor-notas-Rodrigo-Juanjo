@@ -120,7 +120,7 @@ const Trash: React.FC = () => {
             <div className="flex items-center">
               {/* Añadimos un NoteSort vacío para mantener consistencia visual */}
               <div className="mr-4">
-                <NoteSort notes={trashNotes} onNotesFiltered={filtered => {}} />
+                <NoteSort notes={trashNotes} onNotesFiltered={() => {}} />
               </div>
 
               <button

@@ -7,7 +7,7 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { SettingsProvider, useSettings, SettingsState } from '../SettingsContext';
+import { SettingsProvider, useSettings } from '../SettingsContext';
 
 // SettingsContext now calls useAuth() to guard API calls.
 // Provide a minimal mock so tests don't need a full AuthProvider.

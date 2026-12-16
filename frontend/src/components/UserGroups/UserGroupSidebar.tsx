@@ -18,7 +18,6 @@ const UserGroupSidebar: React.FC<UserGroupSidebarProps> = ({
   activeGroup,
   onGroupSelect,
   onEditGroupName,
-  onEditGroupDescription,
 }) => {
   // Mantener una copia local de los grupos para asegurar que los cambios se reflejan
   const [localGroups, setLocalGroups] = useState<SidebarGroup[]>(groups);

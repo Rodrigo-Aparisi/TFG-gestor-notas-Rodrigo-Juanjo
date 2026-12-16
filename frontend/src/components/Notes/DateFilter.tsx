@@ -66,6 +66,7 @@ const DateFilter: React.FC<DateFilterProps> = ({ notes, onDateFilter, onClearFil
         onDateFilter(filtered);
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onDateFilter no es estable: añadirlo cambia cuándo corre el efecto. Se revisa en C.
   }, [startDate, endDate, notes]);
 
   // Función para generar los días del calendario

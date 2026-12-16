@@ -23,5 +23,6 @@ volver a compilar.
 | `npm run preview` | Sirve `dist/` para revisarlo en local |
 | `npm test` | Vitest en modo vigilancia |
 | `npm run test:ci` | Vitest una vez, con cobertura en `coverage/` |
+| `npm run lint` | ESLint 9 (`eslint.config.mjs`) |
 | `npm run typecheck` | TypeScript sin emitir |
 | `npm run format` / `npm run format:check` | Prettier (escritura / comprobación) |

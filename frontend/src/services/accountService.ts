@@ -56,7 +56,7 @@ export const accountService = {
 
           const newSettings = await accountService.updateUserSettings(userId, defaultSettings);
           return newSettings;
-        } catch (createError) {
+        } catch {
           console.error('Error al crear configuración por defecto:');
           return {
             theme: 'dark',

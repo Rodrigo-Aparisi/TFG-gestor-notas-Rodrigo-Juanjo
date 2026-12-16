@@ -132,7 +132,7 @@ export const authService = {
       try {
         JSON.parse(userStr) as User; // Validate JSON
         return true;
-      } catch (error) {
+      } catch {
         console.error('Error parsing user data:');
         themeService.resetToDefault();
         return false;

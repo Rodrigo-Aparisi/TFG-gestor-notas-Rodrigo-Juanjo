@@ -29,11 +29,7 @@ interface GroupNoteProps {
 
 const GroupNotes: React.FC<GroupNoteProps> = ({
   note,
-  currentUserId,
-  isOwnerOrAdmin,
-  editingNote = {},
   focusedNoteId,
-  onEditNote,
   onDeleteNote,
   handleTogglePin,
   handleToggleMark,
@@ -115,7 +111,7 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
           } else {
             setError(null);
           }
-        } catch (err) {
+        } catch {
           console.error('Error al actualizar título:');
           setError('Error al actualizar el título');
           setLocalTitle(note.title || '');
@@ -141,7 +137,7 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
           } else {
             setError(null);
           }
-        } catch (err) {
+        } catch {
           console.error('Error al actualizar contenido:');
           setError('Error al actualizar el contenido');
           setLocalContent(note.content || '');
@@ -155,7 +151,7 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
     try {
       await onDeleteNote(note.id);
       setError(null);
-    } catch (err) {
+    } catch {
       console.error('Error al eliminar nota:');
       setError('Error al eliminar la nota');
     }

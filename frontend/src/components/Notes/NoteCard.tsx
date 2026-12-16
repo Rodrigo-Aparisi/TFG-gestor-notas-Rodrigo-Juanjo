@@ -69,11 +69,12 @@ const NoteCard: React.FC<NoteCardProps> = ({ note }) => {
   }, []);
 
   // Aplicar resize cuando el componente se monta o cuando cambia el contenido o el estado de foco
+  const isFocused = focusedNoteId === note.id;
   useEffect(() => {
     if (textareaRef.current && autoResizeTextarea) {
       autoResizeTextarea(textareaRef.current);
     }
-  }, [note.content, focusedNoteId === note.id, autoResizeTextarea]);
+  }, [note.content, isFocused, autoResizeTextarea]);
 
   return (
     <div
@@ -153,7 +154,7 @@ const NoteCard: React.FC<NoteCardProps> = ({ note }) => {
           value={editingNote[note.id]?.content ?? note.content}
           onChange={e => {
             handleNoteChange(note.id, 'content', e.target.value);
-            autoResizeTextarea && autoResizeTextarea(e.target as HTMLTextAreaElement);
+            autoResizeTextarea?.(e.target as HTMLTextAreaElement);
           }}
           onKeyDown={e => handleKeyDown(e, note.id)}
           onInput={e => autoResizeTextarea && autoResizeTextarea(e.target as HTMLTextAreaElement)}

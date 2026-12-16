@@ -24,7 +24,6 @@ const GroupModal: React.FC<GroupModalProps> = ({
   setNewGroup,
   onClose,
   onCreateGroup,
-  onUpdateGroup,
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
   const firstInputRef = useRef<HTMLInputElement>(null);

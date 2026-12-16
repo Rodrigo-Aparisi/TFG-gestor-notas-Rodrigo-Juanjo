@@ -138,7 +138,7 @@ export function useNotes() {
         forceReorder();
         toast.success('Nota actualizada');
       }
-    } catch (error) {
+    } catch {
       clientLogger.error('Error al actualizar nota');
       toast.error('Error al actualizar la nota');
       setEditingNote(prev => ({
@@ -193,7 +193,7 @@ export function useNotes() {
           }
         }
       }
-    } catch (error) {
+    } catch {
       clientLogger.error('Error uploading image');
       toast.error('Error al subir la imagen');
     }
@@ -218,7 +218,7 @@ export function useNotes() {
 
       setNotes(prevNotes => prevNotes.map(n => (n.id === noteId ? updatedNote : n)));
       toast.success('Imagen eliminada correctamente');
-    } catch (error) {
+    } catch {
       clientLogger.error('Error deleting image');
       toast.error('Error al eliminar la imagen');
     }
@@ -249,7 +249,7 @@ export function useNotes() {
 
         toast.success('Nota movida a la papelera');
       }
-    } catch (error) {
+    } catch {
       clientLogger.error('Error deleting note');
       toast.error('Error al procesar la nota');
     }
@@ -262,7 +262,7 @@ export function useNotes() {
         setTrashNotes(prevNotes => prevNotes.filter(note => note.id !== id));
         toast.success('Nota restaurada en privado. Puedes compartirla de nuevo.');
       }
-    } catch (error) {
+    } catch {
       clientLogger.error('Error al restaurar nota');
       toast.error('Error al restaurar la nota');
     }
@@ -277,7 +277,7 @@ export function useNotes() {
       await noteService.emptyTrash();
       setTrashNotes([]);
       toast.success('Papelera vaciada exitosamente');
-    } catch (error) {
+    } catch {
       clientLogger.error('Error al vaciar papelera');
       toast.error('Error al vaciar la papelera');
     }
@@ -319,7 +319,7 @@ export function useNotes() {
 
       // Llamada a la API sin actualizar el estado de las notas
       await noteService.toggleMark(id);
-    } catch (error) {
+    } catch {
       clientLogger.error('Error al marcar/desmarcar nota');
       // Restaurar el estado anterior en caso de error
       setMarkedNotes(prev => {
@@ -340,7 +340,7 @@ export function useNotes() {
 
         toast.success(response.note.is_pinned ? 'Nota fijada' : 'Nota desfijada');
       }
-    } catch (error) {
+    } catch {
       clientLogger.error('Error al fijar/desfijar nota');
       toast.error('Error al actualizar la nota');
     }

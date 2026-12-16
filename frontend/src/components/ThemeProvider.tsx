@@ -22,7 +22,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         } else {
           themeService.resetToDefault();
         }
-      } catch (error) {
+      } catch {
         console.error('Error al cargar el tema:');
         themeService.resetToDefault();
       }

@@ -62,7 +62,7 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
 
         setReminders(transformedReminders);
       }
-    } catch (error) {
+    } catch {
       console.error('Error loading reminders:');
     } finally {
       setIsLoading(false);

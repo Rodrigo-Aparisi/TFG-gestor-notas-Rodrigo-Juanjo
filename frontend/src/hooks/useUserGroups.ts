@@ -252,7 +252,7 @@ export const useUserGroups = () => {
       if (!originalNote) return false;
 
       // Crear un objeto con los datos a actualizar
-      const updateData: Record<string, any> = {};
+      const updateData: Record<string, unknown> = {};
 
       if (field === 'title' && editedNote) {
         // Validar título vacío
@@ -389,7 +389,7 @@ export const useUserGroups = () => {
             toast.success('Imagen añadida correctamente');
           }
         }
-      } catch (err) {
+      } catch {
         console.error('Error al subir imagen:');
         toast.error('Error al subir la imagen');
       } finally {
@@ -433,7 +433,7 @@ export const useUserGroups = () => {
         );
 
         toast.success('Imagen eliminada correctamente');
-      } catch (err) {
+      } catch {
         console.error('Error al eliminar imagen:');
         toast.error('Error al eliminar la imagen');
       } finally {
@@ -677,7 +677,7 @@ export const useUserGroups = () => {
       await updateGroupNote(noteId);
 
       toast.success('Imagen eliminada correctamente');
-    } catch (error) {
+    } catch {
       console.error('Error al eliminar la imagen:');
       toast.error('Error al eliminar la imagen');
     }

@@ -143,6 +143,7 @@ const Notes: React.FC = () => {
         }
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- filteredNotes cambia dentro del propio efecto: añadirlo cambia cuándo corre. Se revisa en C.
   }, [activeGroup, groups, notes]);
 
   // Create context value for NotesProvider - eliminates prop drilling

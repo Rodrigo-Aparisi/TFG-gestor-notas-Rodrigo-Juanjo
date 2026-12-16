@@ -51,7 +51,7 @@ const Settings = () => {
         refreshProfileImage(response);
 
         showMessage('Imagen de perfil actualizada correctamente', 'success');
-      } catch (error) {
+      } catch {
         console.error('Error subiendo la imagen:');
         showMessage('Error al subir la imagen', 'error');
         setImageError(true);
@@ -162,7 +162,7 @@ const Settings = () => {
         themeService.setTheme(defaultTheme);
         localStorage.setItem('userTheme', defaultTheme);
       }
-    } catch (error) {
+    } catch {
       console.error('Error al cargar configuración:');
       const defaultTheme: ThemeType = 'dark';
       themeService.setTheme(defaultTheme);
@@ -208,7 +208,7 @@ const Settings = () => {
           }
         }
         setIsLoaded(true);
-      } catch (error) {
+      } catch {
         console.error('Error initializing settings:');
       }
     };

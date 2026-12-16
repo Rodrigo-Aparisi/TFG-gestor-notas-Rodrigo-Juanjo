@@ -71,7 +71,7 @@ const Reminders: React.FC = () => {
 
           setReminders(transformedReminders);
         }
-      } catch (error) {
+      } catch {
         console.error('Error loading reminders:');
       }
     };
@@ -177,7 +177,7 @@ const Reminders: React.FC = () => {
       setReminders(prev => prev.filter(reminder => reminder.id !== id));
       // Cerrar el popup o modal
       setFocusedReminder(null);
-    } catch (error) {
+    } catch {
       console.error('Error al eliminar recordatorio:');
     }
   };
@@ -257,7 +257,7 @@ const Reminders: React.FC = () => {
         setFocusedReminder(null);
         document.body.style.overflow = '';
       }
-    } catch (error) {
+    } catch {
       console.error('Error al actualizar recordatorio:');
     }
   };

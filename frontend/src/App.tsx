@@ -80,7 +80,7 @@ const ThemeLoader: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         } else {
           themeService.resetToDefault();
         }
-      } catch (error) {
+      } catch {
         clientLogger.error('Error al cargar el tema');
         themeService.resetToDefault();
       }

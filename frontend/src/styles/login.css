@@ -226,6 +226,24 @@ form .linkTxt {
   pointer-events: auto !important;
 }
 
+/* Botones que cambian entre login y registro: mismo aspecto que el enlace de arriba, sin el de `form button`. */
+.linkTxt p button {
+  all: unset;
+  color: var(--black);
+  font-weight: 600;
+  cursor: pointer;
+  pointer-events: auto !important;
+}
+
+.linkTxt p button:hover {
+  box-shadow: none;
+}
+
+.linkTxt p button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
 .wrapper .form-box.login .animation {
   transform: translateX(0);
   transition: 0.7s ease;

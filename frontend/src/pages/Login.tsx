@@ -272,9 +272,9 @@ const Login: React.FC = () => {
             >
               <p>
                 ¿No tienes cuenta?{' '}
-                <a href="#" className="register-link" onClick={switchToRegister}>
+                <button type="button" className="register-link" onClick={switchToRegister}>
                   Regístrate
-                </a>
+                </button>
               </p>
               <div className="forgot-password">
                 <Link to="/forgot-password">¿Olvidaste tu contraseña?</Link>
@@ -385,9 +385,9 @@ const Login: React.FC = () => {
             >
               <p>
                 ¿Ya tienes cuenta?{' '}
-                <a href="#" className="login-link" onClick={switchToLogin}>
+                <button type="button" className="login-link" onClick={switchToLogin}>
                   Iniciar Sesión
-                </a>
+                </button>
               </p>
             </div>
           </form>

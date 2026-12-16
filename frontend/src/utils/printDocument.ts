@@ -92,7 +92,6 @@ export function waitForImage(
   signal: AbortSignal
 ): Promise<boolean> {
   return new Promise(resolve => {
-    let timer: ReturnType<typeof setTimeout>;
     const finish = (ok: boolean) => {
       clearTimeout(timer);
       image.removeEventListener('load', loaded);
@@ -103,7 +102,7 @@ export function waitForImage(
     };
     const loaded = () => finish(true);
     const failed = () => finish(false);
-    timer = setTimeout(failed, 10000);
+    const timer = setTimeout(failed, 10000);
     image.addEventListener('load', loaded, { once: true });
     image.addEventListener('error', failed, { once: true });
     signal.addEventListener('abort', failed, { once: true });

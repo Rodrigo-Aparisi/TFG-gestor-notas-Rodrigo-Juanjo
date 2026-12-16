@@ -87,7 +87,7 @@ export function useGroups() {
           return true;
         }
         return false;
-      } catch (error) {
+      } catch {
         console.error('Error al crear grupo:');
         toast.error('Error al crear el grupo');
         return false;
@@ -118,7 +118,7 @@ export function useGroups() {
           return true;
         }
         return false;
-      } catch (error) {
+      } catch {
         console.error('Error al actualizar grupo:');
         toast.error('Error al actualizar el grupo');
         return false;
@@ -164,7 +164,7 @@ export function useGroups() {
         const groupIds = newReorderableGroups.map(g => g.id);
 
         await noteService.reorderGroups(groupIds);
-      } catch (error) {
+      } catch {
         console.error('Error al reordenar grupos:');
         toast.error('Error al reordenar los grupos');
 
@@ -203,7 +203,7 @@ export function useGroups() {
 
         toast.success('Nota añadida al grupo exitosamente');
         return true;
-      } catch (error) {
+      } catch {
         console.error('Error al añadir nota al grupo:');
         toast.error('Error al añadir la nota al grupo');
         return false;
@@ -231,7 +231,7 @@ export function useGroups() {
 
       toast.success('Nota eliminada del grupo exitosamente');
       return true;
-    } catch (error) {
+    } catch {
       console.error('Error al eliminar nota del grupo:');
       toast.error('Error al eliminar la nota del grupo');
       return false;
@@ -265,7 +265,7 @@ export function useGroups() {
             navigate('/notes');
           }
           toast.success('Grupo eliminado exitosamente');
-        } catch (error) {
+        } catch {
           console.error('Error al eliminar grupo:');
           toast.error('Error al eliminar el grupo');
         }
@@ -296,7 +296,7 @@ export function useGroups() {
             return mainGroup ? [mainGroup, ...formattedGroups] : formattedGroups;
           });
         }
-      } catch (error) {
+      } catch {
         console.error('Error fetching groups:');
       }
     };

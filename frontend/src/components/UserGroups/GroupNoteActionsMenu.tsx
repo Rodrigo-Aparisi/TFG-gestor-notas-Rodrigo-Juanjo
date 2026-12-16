@@ -11,7 +11,7 @@ interface GroupNoteActionsMenuProps {
 }
 
 // Preserved for backward compatibility with consumers that import this variable
-export let savedGroupSelection: { start: number; end: number; textareaId: string } | null = null;
+export const savedGroupSelection: { start: number; end: number; textareaId: string } | null = null;
 
 const GroupNoteActionsMenu: React.FC<GroupNoteActionsMenuProps> = props => {
   return <NoteActionsMenuBase {...props} closeAfterAction={true} />;

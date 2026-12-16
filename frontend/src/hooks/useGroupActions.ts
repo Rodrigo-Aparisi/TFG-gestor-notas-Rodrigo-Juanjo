@@ -81,7 +81,7 @@ export const useGroupActions = ({
           setShowGroupModal(false);
           setNoteNewGroup({ name: '', color: '#f1c40f' });
         }
-      } catch (error) {
+      } catch {
         console.error('Error updating group:');
         toast.error('Error al actualizar el grupo');
       }
@@ -107,7 +107,7 @@ export const useGroupActions = ({
     try {
       await handleDeleteMarkedNotes();
       setMarkedNotes([]);
-    } catch (error) {
+    } catch {
       console.error('Error deleting marked notes:');
     }
   }, [handleDeleteMarkedNotes, setMarkedNotes]);
@@ -122,7 +122,7 @@ export const useGroupActions = ({
         toast.success('Notas añadidas al grupo exitosamente');
         setMarkedNotes([]);
         loadNotes();
-      } catch (error) {
+      } catch {
         console.error('Error adding notes to group:');
         toast.error('Error al añadir notas al grupo');
       }
@@ -142,7 +142,7 @@ export const useGroupActions = ({
         toast.success('Notas eliminadas del grupo exitosamente');
         setMarkedNotes([]);
         loadNotes();
-      } catch (error) {
+      } catch {
         console.error('Error removing notes from group:');
         toast.error('Error al eliminar notas del grupo');
       }

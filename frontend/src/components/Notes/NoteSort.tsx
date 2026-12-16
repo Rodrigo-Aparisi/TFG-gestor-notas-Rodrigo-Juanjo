@@ -53,7 +53,7 @@ const NoteSort: React.FC<NoteSortProps> = ({ notes, onNotesFiltered }) => {
           localStorage.setItem('notesSortType', response.preferences.sortType);
           localStorage.setItem('notesSortDirection', response.preferences.sortDirection);
         }
-      } catch (error) {
+      } catch {
         console.error('Error al cargar preferencias de usuario:');
 
         // Si hay error, intentar cargar desde localStorage como respaldo
@@ -98,6 +98,7 @@ const NoteSort: React.FC<NoteSortProps> = ({ notes, onNotesFiltered }) => {
         previousDateFilterRef.current = JSON.stringify(dateFilteredNotes);
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sortAndFilterNotes y los *Changed se crean en cada render: añadirlos cambia cuándo corre el efecto. Se revisa en C.
   }, [notes, sortType, sortDirection, searchText, dateFilteredNotes, isLoading]);
 
   // Guardar preferencias de búsqueda en localStorage
@@ -133,7 +134,7 @@ const NoteSort: React.FC<NoteSortProps> = ({ notes, onNotesFiltered }) => {
       // También guardar en localStorage como respaldo
       localStorage.setItem('notesSortType', type);
       localStorage.setItem('notesSortDirection', newDirection);
-    } catch (error) {
+    } catch {
       console.error('Error al guardar preferencias de ordenación:');
     }
 

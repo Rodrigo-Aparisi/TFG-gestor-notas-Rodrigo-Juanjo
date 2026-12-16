@@ -10,11 +10,7 @@ interface ReminderDashboardProps {
   selectedDate: Date;
 }
 
-const ReminderDashboard: React.FC<ReminderDashboardProps> = ({
-  reminders,
-  onReminderClick,
-  selectedDate,
-}) => {
+const ReminderDashboard: React.FC<ReminderDashboardProps> = ({ reminders, onReminderClick }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<number | null>(null);
   const [sortBy, setSortBy] = useState<'date' | 'title' | 'status'>('date');
@@ -67,7 +63,7 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({
 
   const filteredAndSortedReminders = useMemo(() => {
     // Filtrar por búsqueda, estado y fecha
-    let filtered = reminders.filter(reminder => {
+    const filtered = reminders.filter(reminder => {
       const matchesSearch =
         searchTerm === '' ||
         reminder.title.toLowerCase().includes(searchTerm.toLowerCase()) ||

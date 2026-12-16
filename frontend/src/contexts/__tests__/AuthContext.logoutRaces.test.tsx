@@ -8,7 +8,7 @@
  */
 
 import React from 'react';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { AuthProvider, useAuth } from '../AuthContext';
@@ -331,9 +331,13 @@ describe('a login made while a logout is still in flight', () => {
       if (!input) throw new Error(`No se encontró el campo ${name}`);
       return input;
     };
-    await user.type(field('email'), newUser.email);
+    // El enlace a "Iniciar Sesión" del registro es ahora un <button> (lint, anchor-is-valid): el botón se busca
+    // en el formulario de login, tomado antes de escribir (field solo encuentra campos vacíos).
+    const email = field('email');
+    const form = email.closest('form') as HTMLElement;
+    await user.type(email, newUser.email);
     await user.type(field('password'), 'Clave1234');
-    await user.click(screen.getByRole('button', { name: 'Iniciar Sesión' }));
+    await user.click(within(form).getByRole('button', { name: 'Iniciar Sesión' }));
   };
 
   const app = (page?: React.ReactNode) => (
