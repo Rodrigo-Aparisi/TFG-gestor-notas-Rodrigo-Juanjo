@@ -1,0 +1,19 @@
+# Pila e2e aislada (plan A4, Task 9.3). Solo con el proyecto olympus-e2e y .env.ci:
+#   docker compose -p olympus-e2e --env-file .env.ci -f docker-compose.yml -f docker-compose.e2e.yml ...
+# Quita los container_name fijos y los puertos del backend y del frontend, para no chocar con producción ni
+# con otras pilas; delante va un Caddy de prueba en HTTPS (mismo origen) y Mailpit recoge el correo.
+services:
+  postgres: { container_name: !reset null }
+  migrate: { container_name: !reset null }
+  backend: { container_name: !reset null, ports: !reset [] }
+  frontend: { container_name: !reset null, ports: !reset [] }
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports: ['127.0.0.1:18026:8025']
+    networks: [app]
+  caddy-e2e:
+    image: caddy:2.11.9-alpine
+    ports: ['127.0.0.1:18443:443']
+    volumes: ['./e2e/Caddyfile:/etc/caddy/Caddyfile:ro']
+    depends_on: [backend, frontend]
+    networks: [app]
