@@ -6,7 +6,8 @@ export default defineConfig({
   retries: 0,
   timeout: 60_000,
   expect: { timeout: 10_000 },
-  reporter: [['list'], ['html', { outputFolder: 'playwright-report', open: 'never' }]],
+  // scripts/e2e.sh da a cada ejecución su subcarpeta: el informe HTML vacía la suya al generarse
+  reporter: [['list'], ['html', { outputFolder: process.env.E2E_REPORT_DIR || 'playwright-report', open: 'never' }]],
   use: {
     baseURL: process.env.E2E_BASE_URL || 'https://localhost:18443',
     // CA interna del Caddy de prueba
