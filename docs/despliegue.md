@@ -172,7 +172,8 @@ orden.
 ### Restauración en volúmenes limpios
 
 Restaura una copia (`db.dump` y `uploads.tar`) en un proyecto que no tiene volúmenes, sin arrancar el backend hasta
-el final. Se hace en el árbol nuevo (`~/olympus-scribe`, ya sin override).
+el final. Se hace en el árbol nuevo, ya sin override: `~/olympus-scribe` cuando el corte de B ha cambiado los
+nombres de los árboles, `~/olympus-scribe.next` si aún no.
 
 1. El proyecto no tiene volúmenes. Esta orden no debe imprimir nada:
 
