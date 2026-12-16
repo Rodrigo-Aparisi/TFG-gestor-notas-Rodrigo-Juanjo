@@ -1,0 +1,304 @@
+import bcrypt from 'bcrypt';
+import { randomUUID } from 'crypto';
+import { Pool, PoolClient } from 'pg';
+import { pool } from '../database';
+import {
+  AppError,
+  ConflictError,
+  NotFoundError,
+  UnauthorizedError,
+  ServiceUnavailableError,
+} from '../errors/AppError';
+import {
+  AccessClaims,
+  SessionIdentity,
+  digest,
+  opaque,
+  mint,
+  readAccess,
+  sessionClock,
+} from './sessionCredentials';
+interface UserRow {
+  id: string;
+  username: string;
+  email: string;
+  password: string;
+  auth_version: number;
+  profile_image: string | null;
+  created_at: Date;
+}
+interface SessionRow extends SessionIdentity {
+  revoked_at: Date | null;
+}
+interface RefreshRow {
+  digest: string;
+  session_id: string;
+  expires_at: Date;
+  consumed_at: Date | null;
+  successor_digest: string | null;
+}
+export interface AccountChange {
+  username?: string;
+  email?: string;
+  currentPassword: string;
+  newPassword?: string;
+}
+const denied = () => new UnauthorizedError('Sesión no válida', 'SESSION_REVOKED');
+export function createSessionService(db: Pool, clock: () => Date = () => sessionClock.now()) {
+  async function database<T>(work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch (error) {
+      if (error instanceof AppError || (error as { code?: string })?.code === '23505') {
+        throw error;
+      }
+      throw new ServiceUnavailableError('Servicio temporalmente no disponible', 'AUTH_UNAVAILABLE');
+    }
+  }
+  async function tx<T>(work: (c: PoolClient) => Promise<T>): Promise<T> {
+    return database(async () => {
+      const c = await db.connect();
+      try {
+        await c.query('BEGIN');
+        const result = await work(c);
+        await c.query('COMMIT');
+        return result;
+      } catch (error) {
+        await c.query('ROLLBACK').catch(() => {});
+        throw error;
+      } finally {
+        c.release();
+      }
+    });
+  }
+  const publicUser = (u: UserRow) => ({
+    id: u.id,
+    username: u.username,
+    email: u.email,
+    profile_image: u.profile_image,
+    created_at: u.created_at,
+  });
+  function valid(s: SessionRow | undefined, u: UserRow | undefined, now: Date): s is SessionRow {
+    return Boolean(
+      s && u && !s.revoked_at && s.expires_at > now && s.auth_version === u.auth_version
+    );
+  }
+  async function grant(c: PoolClient, u: UserRow, s: SessionRow, refresh: string, now: Date) {
+    const settings = (
+      await c.query(
+        'SELECT theme, notifications_enabled, language FROM settings WHERE user_id = $1',
+        [u.id]
+      )
+    ).rows[0] || { theme: 'dark', notifications_enabled: true, language: 'es' };
+    return {
+      token: mint(s, now, 'access'),
+      media: mint(s, now, 'media'),
+      refresh,
+      expiresAt: s.expires_at,
+      issuedAt: now,
+      sessionId: s.id,
+      user: publicUser(u),
+      settings,
+    };
+  }
+  async function locate(c: PoolClient, raw: string) {
+    if (!/^[A-Za-z0-9_-]{43}$/.test(raw)) {
+      return undefined;
+    }
+    return (
+      await c.query<{ user_id: string; session_id: string }>(
+        'SELECT s.user_id,r.session_id FROM auth_refresh_digests r JOIN auth_sessions s ON s.id=r.session_id WHERE r.digest=$1',
+        [digest(raw)]
+      )
+    ).rows[0];
+  }
+  const service = {
+    login: async (email: string, password: string) =>
+      tx(async c => {
+        const u = (
+          await c.query<UserRow>(
+            'SELECT * FROM users WHERE email_key = lower(btrim($1)) FOR UPDATE',
+            [email]
+          )
+        ).rows[0];
+        if (!u) {
+          throw new NotFoundError('Correo no encontrado', 'USER_NOT_FOUND');
+        }
+        if (!(await bcrypt.compare(password, u.password))) {
+          throw new UnauthorizedError('Contraseña incorrecta', 'INVALID_PASSWORD');
+        }
+        const now = clock(),
+          expires = new Date(now.getTime() + 604800000),
+          raw = opaque();
+        const s = (
+          await c.query<SessionRow>(
+            'INSERT INTO auth_sessions(id,user_id,auth_version,created_at,expires_at) VALUES($1,$2,$3,$4,$5) RETURNING *',
+            [randomUUID(), u.id, u.auth_version, now, expires]
+          )
+        ).rows[0];
+        await c.query(
+          'INSERT INTO auth_refresh_digests(digest,session_id,expires_at,created_at) VALUES($1,$2,$3,$4)',
+          [digest(raw), s.id, expires, now]
+        );
+        return grant(c, u, s, raw, now);
+      }),
+    rotate: async (raw: string) => {
+      const result = await tx(async c => {
+        const found = await locate(c, raw);
+        if (!found) {
+          throw denied();
+        }
+        const u = (
+          await c.query<UserRow>('SELECT * FROM users WHERE id=$1 FOR UPDATE', [found.user_id])
+        ).rows[0];
+        const s = (
+          await c.query<SessionRow>('SELECT * FROM auth_sessions WHERE id=$1 FOR UPDATE', [
+            found.session_id,
+          ])
+        ).rows[0];
+        const r = (
+          await c.query<RefreshRow>(
+            'SELECT * FROM auth_refresh_digests WHERE digest=$1 FOR UPDATE',
+            [digest(raw)]
+          )
+        ).rows[0];
+        const now = clock();
+        if (!valid(s, u, now) || !r || r.expires_at <= now) {
+          throw denied();
+        }
+        if (r.consumed_at) {
+          const successor = (
+            await c.query<RefreshRow>(
+              'SELECT * FROM auth_refresh_digests WHERE digest=$1 AND session_id=$2',
+              [r.successor_digest, s.id]
+            )
+          ).rows[0];
+          if (
+            successor &&
+            !successor.consumed_at &&
+            now.getTime() - r.consumed_at.getTime() <= 5000
+          ) {
+            return { error: new ConflictError('Renovación en curso', 'REFRESH_CONFLICT') };
+          }
+          await c.query('UPDATE auth_sessions SET revoked_at=$2 WHERE id=$1', [s.id, now]);
+          return { error: denied() };
+        }
+        const next = opaque(),
+          nextDigest = digest(next);
+        await c.query(
+          'UPDATE auth_refresh_digests SET consumed_at=$2,successor_digest=$3 WHERE digest=$1',
+          [r.digest, now, nextDigest]
+        );
+        await c.query(
+          'INSERT INTO auth_refresh_digests(digest,session_id,expires_at,created_at) VALUES($1,$2,$3,$4)',
+          [nextDigest, s.id, s.expires_at, now]
+        );
+        return { value: await grant(c, u, s, next, now) };
+      });
+      // El replay se responde después de COMMIT; lanzarlo dentro revertiría la revocación.
+      if (result.error) {
+        throw result.error;
+      }
+      return result.value!;
+    },
+    authorize: async (p: AccessClaims) =>
+      database(async () => {
+        const r = await db.query(
+          'SELECT u.id,u.email FROM auth_sessions s JOIN users u ON u.id=s.user_id WHERE s.id=$1 AND s.user_id=$2 AND s.auth_version=$3 AND u.auth_version=$3 AND s.revoked_at IS NULL AND s.expires_at>$4',
+          [p.sid, p.id, p.ver, clock()]
+        );
+        if (!r.rows[0]) {
+          throw denied();
+        }
+        return {
+          id: r.rows[0].id as string,
+          email: r.rows[0].email as string,
+          sessionId: p.sid,
+          authVersion: p.ver,
+        };
+      }),
+    logout: async (raw?: string, bearer?: string) => {
+      let access: AccessClaims | undefined;
+      if (bearer) {
+        try {
+          access = readAccess(bearer, clock());
+        } catch {
+          /* Cookie válida sigue siendo suficiente. */
+        }
+      }
+      if (!raw && !access) {
+        return;
+      }
+      await tx(async c => {
+        const cookie = raw ? await locate(c, raw) : undefined;
+        const candidates = [
+          cookie,
+          access ? { user_id: access.id, session_id: access.sid } : undefined,
+        ].filter((v): v is { user_id: string; session_id: string } => Boolean(v));
+        for (const user of [...new Set(candidates.map(v => v.user_id))].sort()) {
+          await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [user]);
+        }
+        for (const s of candidates.sort((a, b) => a.session_id.localeCompare(b.session_id))) {
+          await c.query('SELECT id FROM auth_sessions WHERE id=$1 AND user_id=$2 FOR UPDATE', [
+            s.session_id,
+            s.user_id,
+          ]);
+          if (cookie?.session_id === s.session_id) {
+            await c.query('SELECT digest FROM auth_refresh_digests WHERE digest=$1 FOR UPDATE', [
+              digest(raw!),
+            ]);
+          }
+          await c.query(
+            'UPDATE auth_sessions SET revoked_at=COALESCE(revoked_at,$3) WHERE id=$1 AND user_id=$2',
+            [s.session_id, s.user_id, clock()]
+          );
+        }
+      });
+    },
+    updateAccount: async (p: AccessClaims, input: AccountChange) =>
+      tx(async c => {
+        const u = (await c.query<UserRow>('SELECT * FROM users WHERE id=$1 FOR UPDATE', [p.id]))
+          .rows[0];
+        if (!u) {
+          throw new NotFoundError('Usuario no encontrado');
+        }
+        // Bloquear todas las sesiones en orden antes de revocar, también la solicitante.
+        const all = (
+          await c.query<SessionRow>(
+            'SELECT * FROM auth_sessions WHERE user_id=$1 ORDER BY id FOR UPDATE',
+            [p.id]
+          )
+        ).rows;
+        const s = all.find(row => row.id === p.sid),
+          now = clock();
+        if (!valid(s, u, now) || p.ver !== u.auth_version) {
+          throw denied();
+        }
+        if (!(await bcrypt.compare(input.currentPassword, u.password))) {
+          throw new UnauthorizedError('Contraseña actual incorrecta');
+        }
+        const changed = Boolean(input.newPassword);
+        const hash = changed ? await bcrypt.hash(input.newPassword!, 10) : u.password;
+        const updated = (
+          await c.query<UserRow>(
+            'UPDATE users SET username=$1,email=$2,password=$3,auth_version=auth_version+$4,updated_at=NOW() WHERE id=$5 RETURNING *',
+            [input.username ?? u.username, input.email ?? u.email, hash, changed ? 1 : 0, u.id]
+          )
+        ).rows[0];
+        if (changed) {
+          await c.query(
+            'UPDATE auth_sessions SET revoked_at=COALESCE(revoked_at,$2) WHERE user_id=$1',
+            [u.id, now]
+          );
+          await c.query(
+            'UPDATE auth_reset_digests SET invalidated_at=COALESCE(invalidated_at,$2) WHERE user_id=$1',
+            [u.id, now]
+          );
+          await c.query('DELETE FROM password_reset_tokens WHERE user_id=$1', [u.id]);
+        }
+        return { user: publicUser(updated), reloginRequired: changed };
+      }),
+  };
+  return service;
+}
+export const sessions = createSessionService(pool);
