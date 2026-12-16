@@ -11468,7 +11468,7 @@ cleanup() {
   local result=$? scan_result
   trap - EXIT
   set +e
-  "${DC[@]}" logs --no-color 2>&1 | docker run --rm -i --user "$(id -u):$(id -g)" \
+  "${DC[@]}" logs --no-color 2>&1 | docker run --rm -i --network none --user "$(id -u):$(id -g)" \
     -v "$PWD/e2e":/e2e -w /e2e mcr.microsoft.com/playwright:v1.66.0-noble node scan-reset-artifacts.cjs
   scan_result=$?
   if [ "$scan_result" -ne 0 ]; then result=1; fi
@@ -11482,8 +11482,9 @@ cleanup() {
 Después de `trap cleanup EXIT`, añadir `rm -f e2e/.reset-digests` para que cuatro registros correspondan a esta ejecución. Sustituir desde `pw npm ci` hasta el final del script por este bloque. Se conservan los dos proyectos y la recreación; el scanner retiene la salida de Playwright en memoria y solo la muestra después de comprobarla. `pipefail` conserva el fallo original de Playwright aunque la salida sea limpia:
 
 ```bash
+# El escáner no necesita red; el bridge alteraría la red del host durante las pruebas.
 scan_pw_output() {
-  docker run --rm -i --user "$(id -u):$(id -g)" \
+  docker run --rm -i --network none --user "$(id -u):$(id -g)" \
     -v "$PWD/e2e":/e2e -w /e2e mcr.microsoft.com/playwright:v1.66.0-noble node scan-reset-artifacts.cjs --runner-log
 }
 pw npm ci

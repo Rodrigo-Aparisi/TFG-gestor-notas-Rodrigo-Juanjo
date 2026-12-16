@@ -7,7 +7,7 @@ cleanup() {
   local result=$? scan_result
   trap - EXIT
   set +e
-  "${DC[@]}" logs --no-color 2>&1 | docker run --rm -i --user "$(id -u):$(id -g)" \
+  "${DC[@]}" logs --no-color 2>&1 | docker run --rm -i --network none --user "$(id -u):$(id -g)" \
     -v "$PWD/e2e":/e2e -w /e2e mcr.microsoft.com/playwright:v1.66.0-noble node scan-reset-artifacts.cjs
   scan_result=$?
   if [ "$scan_result" -ne 0 ]; then result=1; fi
@@ -66,8 +66,9 @@ pw() { docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/tmp \
   -e E2E_BASE_URL=https://localhost:18443 -e MAILPIT_API=http://127.0.0.1:18026/api/v1 \
   -e E2E_REPORT_DIR="playwright-report/${REPORT:-chromium}" \
   -v "$PWD/e2e":/e2e -w /e2e mcr.microsoft.com/playwright:v1.66.0-noble "$@"; }
+# El escáner no necesita red; el bridge alteraría la red del host durante las pruebas.
 scan_pw_output() {
-  docker run --rm -i --user "$(id -u):$(id -g)" \
+  docker run --rm -i --network none --user "$(id -u):$(id -g)" \
     -v "$PWD/e2e":/e2e -w /e2e mcr.microsoft.com/playwright:v1.66.0-noble node scan-reset-artifacts.cjs --runner-log
 }
 pw npm ci
