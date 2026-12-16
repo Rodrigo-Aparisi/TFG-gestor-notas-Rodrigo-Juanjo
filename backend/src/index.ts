@@ -5,10 +5,11 @@ import './config/loadEnv';
 import { logger } from './config/logger';
 import { AppEnv, startupWarnings, validateEnv } from './config/env';
 import { ensureUploadDirs, getUploadsDir } from './config/uploads';
+import type { ScheduledTask } from './utils/shutdown';
 
 /** Espera a la base al arrancar: 10 intentos de 2 s cada 2 s, unos 40 s antes de rendirse. */
 const DB_WAIT = { attempts: 10, delayMs: 2000, timeoutMs: 2000 };
-/** Lo más que espera el cierre del pool antes de salir con error: una conexión colgada no lo para. */
+/** Lo más que espera el cierre del pool si el arranque falla: una conexión colgada no lo para. */
 const POOL_END_TIMEOUT_MS = 5000;
 
 async function main(): Promise<void> {
@@ -56,6 +57,7 @@ async function main(): Promise<void> {
   const { createApp } = await import('./app');
   const { setupTrashCleanup } = await import('./utils/cleanupTasks');
   const { setupEmailScheduler } = await import('./utils/emailTasks');
+  const { createShutdown, trackRuns } = await import('./utils/shutdown');
   const app = createApp();
 
   async function cleanupExpiredTokens() {
@@ -72,7 +74,19 @@ async function main(): Promise<void> {
   }
 
   // Ejecutar cada día
-  const cleanupIntervalId = setInterval(cleanupExpiredTokens, 24 * 60 * 60 * 1000);
+  const tokenRuns = trackRuns();
+  const cleanupIntervalId = setInterval(
+    () => void tokenRuns.run(cleanupExpiredTokens),
+    24 * 60 * 60 * 1000
+  );
+  // Las tres tareas que el apagado para y espera; las dos últimas arrancan con el servidor.
+  const tasks: ScheduledTask[] = [
+    {
+      name: 'limpieza de tokens',
+      stop: () => clearInterval(cleanupIntervalId),
+      inFlight: tokenRuns.inFlight,
+    },
+  ];
 
   const server = app.listen(env.PORT, () => {
     logger.info(`Servidor ejecutándose en el puerto ${env.PORT}`);
@@ -80,27 +94,18 @@ async function main(): Promise<void> {
     logger.info(`Entorno: ${env.NODE_ENV}`);
 
     // Iniciar tareas programadas
-    setupTrashCleanup();
-    setupEmailScheduler();
+    tasks.push(setupTrashCleanup(), setupEmailScheduler());
   });
 
-  async function shutdown(signal: string): Promise<void> {
-    logger.info(`Señal ${signal} recibida — iniciando apagado graceful`);
-    clearInterval(cleanupIntervalId);
-    server.close(() => {
-      logger.info('Servidor HTTP cerrado');
-    });
-    try {
-      await pool.end();
-      logger.info('Pool de PostgreSQL cerrado correctamente');
-    } catch (err) {
-      logger.error('Error al cerrar el pool de PostgreSQL');
-    }
-    process.exit(0);
-  }
-
-  process.on('SIGTERM', () => shutdown('SIGTERM'));
-  process.on('SIGINT', () => shutdown('SIGINT'));
+  const shutdown = createShutdown({
+    server,
+    pool,
+    tasks,
+    logger,
+    exit: code => process.exit(code),
+  });
+  process.on('SIGTERM', () => void shutdown('SIGTERM'));
+  process.on('SIGINT', () => void shutdown('SIGINT'));
 }
 
 void main();

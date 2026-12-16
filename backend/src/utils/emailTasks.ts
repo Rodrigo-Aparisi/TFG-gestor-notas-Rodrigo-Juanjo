@@ -1,15 +1,22 @@
 import { emailSchedulerService } from '../services/emailSchedulerService';
+import { ScheduledTask, trackRuns } from './shutdown';
 
-// Función para configurar el programador de correos
-export function setupEmailScheduler() {
-  // Ejecutar cada hora
-  setInterval(
-    () => {
-      emailSchedulerService.scheduleEmails();
-    },
-    60 * 60 * 1000
-  ); // 1 hora en milisegundos
+/**
+ * Programa los correos de recordatorio: ahora y después cada hora. Devuelve la tarea para que el
+ * apagado pare el intervalo y espere a la ejecución en curso.
+ */
+export function setupEmailScheduler(): ScheduledTask {
+  const runs = trackRuns();
+  const scheduleEmails = () => {
+    void runs.run(() => emailSchedulerService.scheduleEmails());
+  };
 
-  // Ejecutar inmediatamente al iniciar
-  emailSchedulerService.scheduleEmails();
+  const intervalId = setInterval(scheduleEmails, 60 * 60 * 1000); // 1 hora
+  scheduleEmails();
+
+  return {
+    name: 'programador de correos',
+    stop: () => clearInterval(intervalId),
+    inFlight: runs.inFlight,
+  };
 }

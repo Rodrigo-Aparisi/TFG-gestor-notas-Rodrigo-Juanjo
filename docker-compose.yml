@@ -84,6 +84,8 @@ services:
     container_name: olympus_scribe_backend
     restart: unless-stopped
     logging: *logging
+    # El apagado espera 5 s a peticiones y tareas y 5 s al pool (backend/src/utils/shutdown.ts).
+    stop_grace_period: 15s
     depends_on:
       postgres:
         condition: service_healthy
