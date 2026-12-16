@@ -88,8 +88,8 @@ jobs:
   audit:
     name: npm audit
     runs-on: ubuntu-latest
-    # No bloquea mientras falle en la base solo por zod 4.1.13 (GHSA-mrhx-c7xc-m3w5); lo sigue el item
-    # I-XXXX (pin de zod). Cuando se cierre, se quita continue-on-error y el job pasa a bloquear.
+    # No bloquea mientras falle en la base solo por zod 4.1.13 (GHSA-mrhx-c7xc-m3w5); lo sigue un item
+    # de Nix sobre el pin de zod. Cuando se cierre, se quita continue-on-error y el job pasa a bloquear.
     continue-on-error: true
     steps:
       - uses: actions/checkout@v7
