@@ -69,6 +69,22 @@ const mailShape = {
   EMAIL_APP_PASSWORD: optionalText(z.string()),
 };
 
+/** Máximo de peticiones de un limitador (spec A 3.4): entero positivo; vacío o ausente, el de hoy. */
+const maxVar = (def: number) =>
+  optionalText(z.coerce.number().int().positive()).transform(value => value ?? def);
+
+/** Máximos de los limitadores (rateLimiter.ts); las ventanas no cambian. */
+const rateLimitShape = {
+  RATE_LIMIT_LOGIN_MAX: maxVar(5),
+  RATE_LIMIT_PASSWORD_RESET_MAX: maxVar(3),
+  RATE_LIMIT_PASSWORD_RESET_CONFIRM_MAX: maxVar(3),
+  RATE_LIMIT_GENERAL_MAX: maxVar(100),
+  RATE_LIMIT_STRICT_MAX: maxVar(10),
+  RATE_LIMIT_CONTACT_MAX: maxVar(5),
+  RATE_LIMIT_REGISTER_MAX: maxVar(3),
+  RATE_LIMIT_UPLOADS_MAX: maxVar(300),
+};
+
 const envShape = {
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: intVar('PORT', 1, 65535, 3001),
@@ -84,6 +100,7 @@ const envShape = {
   FRONTEND_URL: optionalText(z.string()),
   APP_URL: optionalText(z.string()),
   ...mailShape,
+  ...rateLimitShape,
 };
 
 /** Claves que valida el arranque (las usa el test que compara con backend/.env.example). */
@@ -120,6 +137,7 @@ const checkSmtpAuth = (env: { SMTP_USER?: string; SMTP_PASS?: string }, ctx: z.R
 
 const dbEnvSchema = z.object(dbShape).superRefine(checkDbSsl);
 const mailEnvSchema = z.object(mailShape).superRefine(checkSmtpAuth);
+const rateLimitEnvSchema = z.object(rateLimitShape);
 
 const envSchema = z.object(envShape).superRefine((env, ctx) => {
   checkDbSsl(env, ctx);
@@ -138,6 +156,7 @@ const envSchema = z.object(envShape).superRefine((env, ctx) => {
 export type AppEnv = z.infer<typeof envSchema>;
 export type DbEnv = z.infer<typeof dbEnvSchema>;
 export type MailEnv = z.infer<typeof mailEnvSchema>;
+export type RateLimitEnv = z.infer<typeof rateLimitEnvSchema>;
 
 function parse<T>(schema: z.ZodType<T, unknown>, source: NodeJS.ProcessEnv): T {
   const result = schema.safeParse(source);
@@ -161,6 +180,11 @@ export function validateDbEnv(source: NodeJS.ProcessEnv = process.env): DbEnv {
 /** Solo las del correo: transporte y remitente. */
 export function validateMailEnv(source: NodeJS.ProcessEnv = process.env): MailEnv {
   return parse(mailEnvSchema, source);
+}
+
+/** Solo los máximos de los limitadores. */
+export function validateRateLimitEnv(source: NodeJS.ProcessEnv = process.env): RateLimitEnv {
+  return parse(rateLimitEnvSchema, source);
 }
 
 /** Avisos del arranque que no impiden servir (K-50): fuera de producción y de los tests. */

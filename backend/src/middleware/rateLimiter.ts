@@ -1,5 +1,10 @@
 import { rateLimit } from 'express-rate-limit';
 import { Request } from 'express';
+import { validateRateLimitEnv } from '../config/env';
+
+// Máximos validados (RATE_LIMIT_*_MAX; sin ellos, los de abajo en los comentarios). El arranque ya ha
+// validado el entorno entero antes de cargar las rutas (index.ts).
+const limits = validateRateLimitEnv();
 
 // En desarrollo se salta el rate limiting para no interferir con las pruebas
 const skipInDevelopment = () => process.env.NODE_ENV !== 'production';
@@ -11,7 +16,7 @@ const skipInDevelopment = () => process.env.NODE_ENV !== 'production';
  */
 export const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 5,
+  max: limits.RATE_LIMIT_LOGIN_MAX,
   message: {
     error:
       'Demasiados intentos de login desde esta IP, por favor intente de nuevo después de 15 minutos',
@@ -28,7 +33,7 @@ export const loginLimiter = rateLimit({
  */
 export const passwordResetLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 3,
+  max: limits.RATE_LIMIT_PASSWORD_RESET_MAX,
   message: {
     error:
       'Demasiadas solicitudes de recuperación de contraseña desde esta IP, por favor intente de nuevo más tarde',
@@ -44,7 +49,7 @@ export const passwordResetLimiter = rateLimit({
  */
 export const passwordResetConfirmLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 3,
+  max: limits.RATE_LIMIT_PASSWORD_RESET_CONFIRM_MAX,
   message: {
     error:
       'Demasiados intentos de cambio de contraseña desde esta IP, por favor intente de nuevo más tarde',
@@ -61,7 +66,7 @@ export const passwordResetConfirmLimiter = rateLimit({
  */
 export const generalApiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 100,
+  max: limits.RATE_LIMIT_GENERAL_MAX,
   message: {
     error: 'Demasiadas solicitudes desde esta IP, por favor intente de nuevo más tarde',
   },
@@ -81,7 +86,7 @@ export const generalApiLimiter = rateLimit({
  */
 export const strictApiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 10,
+  max: limits.RATE_LIMIT_STRICT_MAX,
   message: {
     error: 'Demasiadas solicitudes para esta operación, por favor intente de nuevo más tarde',
   },
@@ -97,7 +102,7 @@ export const strictApiLimiter = rateLimit({
  */
 export const contactLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  max: 5,
+  max: limits.RATE_LIMIT_CONTACT_MAX,
   message: {
     error: 'Demasiados mensajes enviados desde esta IP, por favor intente de nuevo más tarde',
   },
@@ -113,7 +118,7 @@ export const contactLimiter = rateLimit({
  */
 export const registerLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  max: 3,
+  max: limits.RATE_LIMIT_REGISTER_MAX,
   message: {
     error: 'Demasiados registros desde esta IP, por favor intente de nuevo más tarde',
   },
@@ -128,7 +133,7 @@ export const registerLimiter = rateLimit({
  */
 export const uploadsLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 300,
+  max: limits.RATE_LIMIT_UPLOADS_MAX,
   message: { error: 'Demasiadas solicitudes de archivos desde esta IP' },
   standardHeaders: true,
   legacyHeaders: false,
