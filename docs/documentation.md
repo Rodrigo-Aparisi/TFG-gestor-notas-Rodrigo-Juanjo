@@ -62,7 +62,7 @@ cd backend && npm run dev    # http://localhost:3001
 cd frontend && npm start     # http://localhost:3000
 ```
 
-El primer arranque del backend ejecuta `prepare-resources.js` y crea las carpetas de uploads y plantillas de email.
+Al arrancar, el backend crea los subdirectorios de uploads que falten (`UPLOADS_DIR`, por defecto `backend/uploads`).
 
 ### 1.3 Inicialización de la BD por Docker
 
@@ -91,10 +91,8 @@ Cuando se levanta el contenedor por primera vez, PostgreSQL ejecuta automáticam
 | `APP_URL_2`          | string  | —           | URL alternativa (p. ej., dominio de prueba)                          |
 | `EMAIL_USER`         | string  | —           | Cuenta Gmail emisora                                                  |
 | `EMAIL_APP_PASSWORD` | string  | —           | App password de Gmail                                                 |
-| `UPLOAD_DIR`         | string  | uploads     | Subdirectorio para uploads (relativo a `backend/`)                   |
-| `MAX_FILE_SIZE`      | int     | 5 MB        | Límite de tamaño por archivo (informativo; multer usa 25 MB)         |
+| `UPLOADS_DIR`        | string  | uploads     | Raíz de los ficheros subidos (relativa al directorio de trabajo)     |
 | `LOG_LEVEL`          | string  | info        | `debug`/`info`/`warn`/`error`                                         |
-| `DEBUG`              | bool    | false       | Logging extendido                                                     |
 
 ### 2.2 Frontend (`frontend/.env`)
 
@@ -436,7 +434,7 @@ Exporta agrupaciones funcionales: `authService`, `accountService`, `notesService
 
 ### 7.2 Frontend
 
-- Framework: React Testing Library + Jest (vía react-scripts).
+- Framework: React Testing Library + Vitest.
 - Tests existentes: `App.test.tsx` (smoke), `AuthContext.test.tsx`, `NotesContext.test.tsx`, `SettingsContext.test.tsx`, `PasswordStrengthIndicator.test.tsx`, `useClickOutside.test.tsx`.
 - Comando: `cd frontend && npm test`.
 - No hay reporte de cobertura generado.
@@ -453,7 +451,7 @@ No hay Cypress/Playwright. La conjunción frontend↔backend solo se valida manu
 
 | Script        | Comando                       | Uso                                        |
 | ------------- | ----------------------------- | ------------------------------------------ |
-| `npm start`   | `ts-node src/index.ts`        | Arranque en producción manual              |
+| `npm start`   | `node dist/index.js`          | Arranque en producción (tras `npm run build`) |
 | `npm run dev` | `nodemon src/index.ts`        | Desarrollo con recarga automática          |
 | `npm run build` | `tsc`                       | Compila TypeScript a `dist/`               |
 | `npm test`    | `jest`                        | Ejecuta los tests con cobertura            |
@@ -464,10 +462,10 @@ No hay scripts para `lint`, `format`, `typecheck` ni `db:migrate`. ESLint y Pret
 
 | Script         | Comando                  | Uso                                |
 | -------------- | ------------------------ | ---------------------------------- |
-| `npm start`    | `react-scripts start`    | Desarrollo en `http://localhost:3000` |
-| `npm run build`| `react-scripts build`    | Build de producción en `build/`    |
-| `npm test`     | `react-scripts test`     | Tests en watch mode                |
-| `npm run eject`| `react-scripts eject`    | Eject de Create React App          |
+| `npm start`    | `vite`                   | Desarrollo en `http://localhost:3000` |
+| `npm run build`| `vite build`             | Build de producción en `dist/`     |
+| `npm test`     | `vitest`                 | Tests en watch mode                |
+| `npm run typecheck` | `tsc --noEmit`      | TypeScript sin emitir              |
 
 ---
 

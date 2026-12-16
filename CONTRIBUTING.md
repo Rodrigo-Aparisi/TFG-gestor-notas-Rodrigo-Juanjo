@@ -25,10 +25,11 @@
 
 ## Workflow de desarrollo
 
-1. Crea una rama desde `main`: `git checkout -b feat/mi-feature`
+1. Crea una rama desde `main`: `git checkout -b feat/mi-feature`. Mientras el lavado esté en curso, la rama
+   base es `lavado`, que se mezclará en `main`.
 2. Desarrolla con TDD: escribe los tests primero.
 3. Verifica antes de subir (en `backend/`): `npm run typecheck && npm test && npm run lint`
-4. Abre un PR a `main`. El pipeline de CI debe estar en verde.
+4. Abre un PR a `main` (a `lavado` mientras el lavado esté en curso). El pipeline de CI debe estar en verde.
 
 ## Comandos disponibles
 
@@ -37,7 +38,7 @@
 | Comando | Acción |
 |---|---|
 | `npm run dev` | Servidor con hot-reload (nodemon) |
-| `npm start` | Servidor con ts-node |
+| `npm start` | Servidor compilado (`dist/`, después de `npm run build`) |
 | `npm test` | Tests unitarios (Jest) |
 | `npm run test:ci` | Tests con cobertura |
 | `npm run lint` | ESLint |

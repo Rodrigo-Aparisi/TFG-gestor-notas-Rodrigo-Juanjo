@@ -60,8 +60,6 @@ TFG-gestor-notas-Rodrigo-Juanjo/
 │   ├── uploads/                 # Imágenes (gitignored, contiene .gitkeep)
 │   ├── tessdata/ + *.traineddata# Modelos OCR (sin uso aparente en código)
 │   ├── coverage/                # Reporte de Jest
-│   ├── prepare-resources.js     # Crea uploads/, templates/ al arrancar
-│   ├── start.sh + start-backend.js
 │   ├── jest.config.js, tsconfig.json, .eslintrc.js
 │   └── package.json
 ├── frontend/
@@ -76,12 +74,12 @@ TFG-gestor-notas-Rodrigo-Juanjo/
 │   │   ├── utils/               # exportHelpers (PDF/TXT), sanitize (DOMPurify)
 │   │   ├── App.tsx, index.tsx
 │   │   └── setupTests.ts
-│   └── package.json (react-scripts)
+│   └── package.json (Vite y Vitest)
 ├── docker/
 │   └── README.md                     # (el schema vive en database.sql, montado por compose)
 ├── docs/                         # Esta carpeta
 ├── database.sql                  # Schema monolítico (alternativa a docker/init)
-├── docker-compose.yml            # Solo levanta postgres:16-alpine
+├── docker-compose.yml            # postgres, uploads-perms, migrate, backend y frontend
 ├── .env.docker.example
 └── README.md
 ```
@@ -160,7 +158,7 @@ Orden exacto de inicialización (líneas 24-154):
 12. `cleanupExpiredTokens()` se ejecuta cada 24 horas vía `setInterval`.
 13. `app.listen()` arranca el servidor y al callback se invocan `setupTrashCleanup()` y `setupEmailScheduler()`.
 
-No hay handlers de `SIGINT` / `SIGTERM` para apagado limpio en el proceso principal (sí están en `start-backend.js`, pero solo cierran el proceso hijo).
+`SIGTERM` y `SIGINT` llaman al apagado ordenado de `utils/shutdown.ts`: para las tres tareas, espera a las peticiones y a las ejecuciones en curso (5 s), cierra el pool al final (5 s) y sale con 0, o con 1 si tuvo que forzar el cierre.
 
 ### 3.3 Autenticación y autorización
 
@@ -462,20 +460,19 @@ services:
       start_period: 10s
 ```
 
-No hay servicios `backend` ni `frontend` en `docker-compose.yml`. No hay Dockerfile para la app.
+Desde el lavado, `docker-compose.yml` levanta también `uploads-perms`, `migrate`, `backend` y `frontend`, cada uno con su Dockerfile (ver el README).
 
 ### 7.2 Arranque del backend
 
-- `start.sh` (shell, sólo Unix) → invoca `prepare-resources.js` y luego `start-backend.js`.
-- `prepare-resources.js`: crea las carpetas de `uploads/` y `templates/` si faltan, y genera `templates/emails/reminder.ejs` con HTML por defecto.
-- `start-backend.js`: localiza `ts-node` (local o global), ejecuta `src/index.ts` con `--transpile-only`, captura `SIGINT`/`SIGTERM`, reinicia el proceso a los 5 s si finaliza con error (preparado para PM2).
+- En producción, `npm start` ejecuta el código compilado (`node dist/index.js`, después de `npm run build`); la imagen del backend hace lo mismo como usuario `node`.
+- `src/index.ts` valida el entorno, crea los subdirectorios de `UPLOADS_DIR` y comprueba las plantillas de correo antes de servir.
 - En desarrollo se recomienda `npm run dev` (nodemon).
 
 ### 7.3 Frontend
 
-- Build con `react-scripts build` → estáticos en `frontend/build/`.
-- Servido por cualquier CDN/Nginx; ningún SSR.
-- Requiere `REACT_APP_API_URL` apuntando al backend en tiempo de build.
+- Build con `vite build` → estáticos en `frontend/dist/`.
+- La imagen los sirve con nginx sin privilegios en el puerto 8080; ningún SSR.
+- Requiere `VITE_API_URL` apuntando al backend en tiempo de build.
 
 ### 7.4 Almacenamiento de imágenes
 
@@ -518,8 +515,7 @@ No hay servicios `backend` ni `frontend` en `docker-compose.yml`. No hay Dockerf
 | `EMAIL_USER`         | Cuenta Gmail emisora                                          |
 | `EMAIL_APP_PASSWORD` | App password de Gmail                                         |
 | `APP_URL` / `APP_URL_2` | URLs base para construir links de email                   |
-| `UPLOAD_DIR`         | Directorio de uploads (default `uploads`)                     |
-| `MAX_FILE_SIZE`      | Límite en bytes (no aplicado en multerConfig actual)          |
+| `UPLOADS_DIR`        | Raíz de los ficheros subidos (default `uploads`; en la imagen `/app/uploads`) |
 | `LOG_LEVEL`          | Nivel Winston                                                 |
 
 > El README menciona `DATABASE_URL` y `SERVER_URL`, pero el código real usa variables separadas (`DB_USER/DB_HOST/...`) y `APP_URL`. Inconsistencia documentada en `pending-tasks.md`.

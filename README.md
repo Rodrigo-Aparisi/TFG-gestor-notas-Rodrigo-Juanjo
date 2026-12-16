@@ -227,7 +227,9 @@ TFG-gestor-notas-Rodrigo-Juanjo/
 
 ## Docker
 
-El proyecto incluye un `docker-compose.yml` para levantar la base de datos PostgreSQL:
+`docker-compose.yml` levanta la aplicación entera: `postgres`, `uploads-perms` (deja el volumen de ficheros
+subidos a nombre del usuario sin privilegios del backend), `migrate`, `backend` y `frontend` (nginx), que se sirve
+en `127.0.0.1:8080` (`FRONTEND_BIND` y `FRONTEND_PORT` lo cambian):
 
 ```bash
 docker compose up -d

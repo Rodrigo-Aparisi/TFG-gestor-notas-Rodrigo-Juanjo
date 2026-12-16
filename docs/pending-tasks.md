@@ -224,17 +224,15 @@ Cada ítem incluye:
 - **Detalle**: si un controller olvida un `try/catch` y la promesa se rechaza, Express 4 no captura el error y el proceso puede colgarse o devolver una respuesta vacía.
 - **Recomendación**: aplicar `asyncHandler(controller)` en todos los `router.<method>(...)`. Hacerlo en un commit dedicado y verificar tests.
 
-### 3.6 [ALTO] Sin handlers de `SIGINT`/`SIGTERM` en `index.ts`
+### 3.6 [RESUELTO] Sin handlers de `SIGINT`/`SIGTERM` en `index.ts`
 
-- **Ubicación**: `backend/src/index.ts`.
-- **Detalle**: el wrapper `start-backend.js` reenvía señales, pero el proceso Node no cierra el `pool` ni espera a que las tareas programadas terminen.
-- **Recomendación**: registrar handler que llame `await pool.end()` y `schedule.gracefulShutdown()`.
+- **Detalle (original)**: el proceso Node no cerraba el `pool` ni esperaba a que las tareas programadas terminaran.
+- **Resolución** (lavado A5, incremento 10): `backend/src/utils/shutdown.ts` para las tres tareas, espera a las peticiones y a las ejecuciones en curso (5 s), cierra el pool al final y sale con 1 si tuvo que forzar el cierre.
 
-### 3.7 [MEDIO] `cleanupExpiredTokens` con `setInterval` no se cancela
+### 3.7 [RESUELTO] `cleanupExpiredTokens` con `setInterval` no se cancela
 
-- **Ubicación**: `backend/src/index.ts:143`.
-- **Detalle**: el intervalo no se cancela en el shutdown; sumado al 3.6, hay riesgo de cerrar el pool con queries en vuelo.
-- **Recomendación**: guardar el id del intervalo y `clearInterval` en el handler de SIGTERM.
+- **Detalle (original)**: el intervalo no se cancelaba en el apagado.
+- **Resolución** (lavado A5, incremento 10): el apagado para el intervalo y espera a la ejecución en curso.
 
 ### 3.8 [MEDIO] `console.error` mezclado con Winston
 
@@ -347,16 +345,6 @@ Cada ítem incluye:
 - **Ubicación**: `backend/tessdata/`, `backend/eng.traineddata`, `backend/spa.traineddata`.
 - **Detalle**: añade ~48 MB al clone y no aparecen imports de `tesseract.js` ni `tesseract.js-node` en `package.json`.
 - **Recomendación**: confirmar uso. Si no se usa, eliminar y añadir al `.gitignore`. Si se usa, mover a git-lfs o descargar en el build (`npm run prepare`).
-
-### 5.4 [MEDIO] `start.sh` es bash (no compatible con Windows nativo)
-
-- **Detalle**: el proyecto se desarrolla en Windows pero `start.sh` solo corre en Unix.
-- **Recomendación**: añadir alternativa Node (extender `start-backend.js`) y eliminar dependencia de bash.
-
-### 5.5 [MEDIO] `npm install` durante `start.sh`
-
-- **Detalle**: `start.sh` ejecuta `npm install` en cada arranque si falta `ts-node`. En producción puede ser lento o introducir cambios en runtime.
-- **Recomendación**: separar instalación (build/CI) del arranque.
 
 ### 5.6 [BAJO] `docker-compose.yml` sin red explícita
 

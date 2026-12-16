@@ -4,7 +4,7 @@
 
 | Versión | Soporte de seguridad |
 |---|---|
-| rama `main` | Activo |
+| rama `main` (y `lavado` mientras el lavado esté en curso) | Activo |
 | ramas de feature | No |
 
 ## Reportar una vulnerabilidad
@@ -30,6 +30,5 @@ Para reportar una vulnerabilidad de seguridad:
 
 ## Dependencias con vulnerabilidades conocidas
 
-Las CVEs de `react-scripts@5.0.1` (transitivas de webpack) están pendientes de resolución
-mediante la migración a Vite (planificada en el roadmap). No son explotables en el contexto
-de este proyecto: afectan al bundler de desarrollo, no al runtime de producción.
+El frontend se construye con Vite: `react-scripts` y sus CVEs transitivas de webpack salieron del proyecto
+con esa migración.
