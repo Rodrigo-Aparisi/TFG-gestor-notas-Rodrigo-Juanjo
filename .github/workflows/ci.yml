@@ -2,81 +2,104 @@ name: CI
 
 on:
   push:
-    branches: [main, rodrigo, develop]
+    branches: [main, rodrigo, lavado, 'lavado-a/**', 'lavado-b/**']
   pull_request:
-    branches: [main]
+    branches: [main, rodrigo, lavado]
+
+permissions:
+  contents: read
 
 jobs:
   backend:
-    name: Backend — test & typecheck
+    name: Backend (gate)
     runs-on: ubuntu-latest
-
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
-          cache: 'npm'
+          cache: npm
           cache-dependency-path: backend/package-lock.json
-
-      - name: Install dependencies
-        run: npm ci
-        working-directory: backend
-
-      - name: Typecheck
-        run: npx tsc --noEmit
-        working-directory: backend
-
-      - name: Run tests with coverage
-        run: npx jest --coverage --passWithNoTests
-        working-directory: backend
+      - name: Gate del backend
+        run: scripts/gate.sh backend
         env:
-          NODE_ENV: test
-          JWT_SECRET: test-jwt-secret-key-for-ci-pipeline-only-32chars
-          DB_HOST: localhost
-          DB_USER: test
-          DB_PASSWORD: test
-          DB_NAME: test
-
-      - name: Upload coverage report
-        uses: actions/upload-artifact@v4
+          GATE_PG_HOST: localhost
+      - name: Cobertura
         if: always()
+        uses: actions/upload-artifact@v7
         with:
           name: backend-coverage
           path: backend/coverage/
           retention-days: 7
 
   frontend:
-    name: Frontend — test & build
+    name: Frontend (gate)
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
-          cache: 'npm'
+          cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - name: Gate del frontend
+        run: scripts/gate.sh frontend
+      - name: Cobertura
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/
+          retention-days: 7
 
-      - name: Install dependencies
-        run: npm ci
-        working-directory: frontend
+  docker:
+    name: Docker y e2e
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Configuración de compose
+        run: >-
+          docker compose -p olympus-e2e --env-file .env.ci
+          -f docker-compose.yml -f docker-compose.e2e.yml config -q
+      - name: Pila aislada y Playwright
+        run: scripts/e2e.sh
+      - name: Informe de Playwright
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: e2e/playwright-report/
+          retention-days: 7
 
-      - name: Run tests
-        run: npm run test:ci
+  audit:
+    name: npm audit
+    runs-on: ubuntu-latest
+    # No bloquea mientras falle en la base solo por zod 4.1.13 (GHSA-mrhx-c7xc-m3w5); lo sigue el item
+    # I-XXXX (pin de zod). Cuando se cierre, se quita continue-on-error y el job pasa a bloquear.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Backend
+        run: npm audit --omit=dev --audit-level=high
+        working-directory: backend
+      - name: Frontend
+        if: always()
+        run: npm audit --omit=dev --audit-level=high
         working-directory: frontend
-        env:
-          CI: true
-          VITE_API_URL: http://localhost:3001/api
-
-      - name: Build
-        run: npm run build
-        working-directory: frontend
-        env:
-          VITE_API_URL: http://localhost:3001/api
