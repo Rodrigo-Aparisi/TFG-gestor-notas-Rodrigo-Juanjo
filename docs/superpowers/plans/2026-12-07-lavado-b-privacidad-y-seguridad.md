@@ -11248,9 +11248,11 @@ for (const status of [429, 503]) {
     await fill(page);
     await page.route(confirmation, route => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ error: { message: 'Respuesta sintética temporal' } }) }));
     await page.locator('.recovery-button').click();
-    await expect(page.getByText(status === 429
-      ? 'Demasiados intentos. Espera antes de reintentar.'
-      : 'No se pudo restablecer la contraseña. Inténtalo de nuevo.', { exact: true })).toBeVisible();
+    await expect(page.locator('.alert.alert-error')).toContainText(
+      status === 429
+        ? 'Demasiados intentos. Espera antes de reintentar.'
+        : 'No se pudo restablecer la contraseña. Inténtalo de nuevo.'
+    );
     await check(token);
     await page.unroute(confirmation);
     await page.locator('.recovery-button').click(); await expect(page).toHaveURL(/\/login$/);

@@ -180,14 +180,11 @@ for (const status of [429, 503]) {
       })
     );
     await page.locator('.recovery-button').click();
-    await expect(
-      page.getByText(
-        status === 429
-          ? 'Demasiados intentos. Espera antes de reintentar.'
-          : 'No se pudo restablecer la contraseña. Inténtalo de nuevo.',
-        { exact: true }
-      )
-    ).toBeVisible();
+    await expect(page.locator('.alert.alert-error')).toContainText(
+      status === 429
+        ? 'Demasiados intentos. Espera antes de reintentar.'
+        : 'No se pudo restablecer la contraseña. Inténtalo de nuevo.'
+    );
     await check(token);
     await page.unroute(confirmation);
     await page.locator('.recovery-button').click();
