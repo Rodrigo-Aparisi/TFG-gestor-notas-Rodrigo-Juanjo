@@ -11,7 +11,7 @@ import { SettingsProvider, useSettings, SettingsState } from '../SettingsContext
 
 // SettingsContext now calls useAuth() to guard API calls.
 // Provide a minimal mock so tests don't need a full AuthProvider.
-jest.mock('../AuthContext', () => ({
+vi.mock('../AuthContext', () => ({
   useAuth: () => ({ isAuthenticated: false, user: null, token: null }),
 }));
 
@@ -200,7 +200,7 @@ describe('SettingsContext', () => {
   });
 
   it('should throw error when useSettings is used outside provider', () => {
-    const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     expect(() => {
       render(<TestComponent />);

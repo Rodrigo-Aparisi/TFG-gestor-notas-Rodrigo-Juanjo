@@ -1,4 +1,4 @@
-import { beforeEach, expect, it } from '@jest/globals';
+import { beforeEach, expect, it } from 'vitest';
 import { captureResetToken, getResetToken, clearResetToken } from '../resetToken';
 beforeEach(() => clearResetToken());
 it('captura antes del render y elimina el fragmento, también con StrictMode', () => {

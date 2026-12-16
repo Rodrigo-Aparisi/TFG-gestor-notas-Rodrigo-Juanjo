@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
-import { beforeEach, afterEach, expect, it, jest } from '@jest/globals';
+import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import SharedNoteCard from '../Notes/SharedNoteCard';
 import NoteImage from '../Notes/NoteImage';
 import { useSharedNotes } from '../../hooks/useSharedNotes';
@@ -16,18 +16,18 @@ const note: SharedNote = {
   shared_by: 'Owner',
   created_at: '2026-12-01',
 };
-const mockGet = jest.fn(async (): Promise<{ sharedNotes: SharedNote[] }> => ({ sharedNotes: [] }));
-const mockLeave = jest.fn(async (_id: string) => {});
-const mockUpdate = jest.fn(async (_id: string, _body: unknown) => ({ success: true }));
-jest.mock('../../services/api', () => ({
+const mockGet = vi.fn(async (): Promise<{ sharedNotes: SharedNote[] }> => ({ sharedNotes: [] }));
+const mockLeave = vi.fn(async (_id: string) => {});
+const mockUpdate = vi.fn(async (_id: string, _body: unknown) => ({ success: true }));
+vi.mock('../../services/api', () => ({
   noteService: {
     getSharedNotes: () => mockGet(),
     leaveSharedNote: (id: string) => mockLeave(id),
     updateSharedNote: (id: string, body: unknown) => mockUpdate(id, body),
   },
 }));
-const mockImage = jest.fn(() => ({ loaded: true, error: false }));
-jest.mock('../../hooks/useImageLoader', () => ({ useImageLoader: () => mockImage() }));
+const mockImage = vi.fn(() => ({ loaded: true, error: false }));
+vi.mock('../../hooks/useImageLoader', () => ({ useImageLoader: () => mockImage() }));
 const props = {
   focusedNoteId: null,
   handleFocus: () => {},
@@ -39,11 +39,11 @@ beforeEach(() => {
   mockImage.mockReset().mockReturnValue({ loaded: true, error: false });
   mockLeave.mockReset().mockResolvedValue(undefined);
   mockUpdate.mockReset().mockResolvedValue({ success: true });
-  jest.spyOn(window, 'confirm').mockReturnValue(true);
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
 });
 afterEach(() => {
   cleanup();
-  jest.restoreAllMocks();
+  vi.restoreAllMocks();
 });
 function Harness() {
   const shared = useSharedNotes();
@@ -88,7 +88,7 @@ it('un cambio de permisos con el mismo id actualiza la tarjeta', () => {
   expect(screen.queryByAltText('Imagen 1')).toBeNull();
 });
 it('NoteImage conserva el borrado explícito para su propietario', () => {
-  const remove = jest.fn();
+  const remove = vi.fn();
   render(<NoteImage imageUrl="/a.png" index={0} onDelete={remove} />);
   fireEvent.click(screen.getByTitle('Eliminar imagen'));
   expect(remove).toHaveBeenCalledTimes(1);
@@ -106,7 +106,7 @@ it('abandonar retira la tarjeta y el indicador después del éxito', async () =>
 it('cancelar salida no llama al servicio', async () => {
   render(<Harness />);
   await screen.findByDisplayValue('Título');
-  jest.mocked(window.confirm).mockReturnValue(false);
+  vi.mocked(window.confirm).mockReturnValue(false);
   fireEvent.click(screen.getByRole('button', { name: 'Dejar de recibir esta nota' }));
   expect(mockLeave).not.toHaveBeenCalled();
   expect(screen.getByDisplayValue('Título')).toBeTruthy();

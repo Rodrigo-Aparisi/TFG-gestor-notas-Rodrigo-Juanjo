@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useUserGroups } from '../../hooks/useUserGroups';
 import { AxiosAdapter } from 'axios';
-import { beforeEach, expect, it } from '@jest/globals';
+import { beforeEach, expect, it } from 'vitest';
 import api, { noteService } from '../api';
 const sent: { url: string; body: unknown; signal: unknown }[] = [];
 const adapter: AxiosAdapter = async config => {

@@ -1,11 +1,11 @@
-import { expect, it, jest } from '@jest/globals';
+import { expect, it, vi } from 'vitest';
 import api from '../api';
 import { accountService } from '../accountService';
 import { clientLogger } from '../../utils/clientLogger';
 it('no imprime configuración, respuesta ni contraseña de Axios', async () => {
   const marker = 'CREDENCIAL_SINTETICA_B';
-  const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
-  const post = jest.spyOn(api, 'put').mockRejectedValue({
+  const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const post = vi.spyOn(api, 'put').mockRejectedValue({
     isAxiosError: true,
     message: marker,
     config: { data: marker, headers: { Authorization: marker } },
@@ -26,7 +26,7 @@ it('no imprime configuración, respuesta ni contraseña de Axios', async () => {
   }
 });
 it('clientLogger conserva la categoría y el mensaje de operación', () => {
-  const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+  const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
   try {
     clientLogger.error('Error loading notes');
     expect(spy).toHaveBeenCalledWith('[ERROR] Error loading notes');

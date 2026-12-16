@@ -10,11 +10,11 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Home from '../Home';
 
-// Jest 27 (react-scripts) no resuelve react-router-dom 7: mock virtual.
-jest.mock('react-router-dom', () => ({ useNavigate: () => jest.fn() }), { virtual: true });
+// react-router-dom simulado.
+vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
 
 const originalFetch = window.fetch;
-const mockFetch = jest.fn();
+const mockFetch = vi.fn();
 
 describe('Home contact form', () => {
   beforeEach(() => {

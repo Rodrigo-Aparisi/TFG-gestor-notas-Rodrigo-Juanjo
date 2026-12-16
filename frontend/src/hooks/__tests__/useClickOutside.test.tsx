@@ -119,7 +119,7 @@ describe('useClickOutside', () => {
   });
 
   it('should cleanup event listener on unmount', () => {
-    const removeEventListenerSpy = jest.spyOn(document, 'removeEventListener');
+    const removeEventListenerSpy = vi.spyOn(document, 'removeEventListener');
 
     const { unmount } = render(<TestComponent />);
 
@@ -131,7 +131,7 @@ describe('useClickOutside', () => {
   });
 
   it('should add event listener on mount', () => {
-    const addEventListenerSpy = jest.spyOn(document, 'addEventListener');
+    const addEventListenerSpy = vi.spyOn(document, 'addEventListener');
 
     render(<TestComponent />);
 
@@ -141,7 +141,7 @@ describe('useClickOutside', () => {
   });
 
   it('should handle multiple rapid clicks outside', () => {
-    const callbackMock = jest.fn();
+    const callbackMock = vi.fn();
 
     const MultiClickComponent: React.FC = () => {
       const ref = useRef<HTMLDivElement>(null);

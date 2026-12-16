@@ -1,24 +1,24 @@
-import { beforeEach, expect, it, jest } from '@jest/globals';
+import { beforeEach, expect, it, vi } from 'vitest';
 import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import ResetPassword from '../ResetPassword';
 import { captureResetToken, clearResetToken } from '../../services/resetToken';
-const mockNavigate = jest.fn();
-const mockPost = jest.fn<Promise<{ data: { valid: boolean } }>, [string, { token: string }]>();
-jest.mock(
-  'react-router-dom',
-  () => ({
+const mockNavigate = vi.fn();
+const mockPost =
+  vi.fn<(url: string, body: { token: string }) => Promise<{ data: { valid: boolean } }>>();
+vi.mock('react-router-dom', async () => {
+  const { createElement, Fragment } = await import('react');
+  return {
     MemoryRouter: ({ children }: { children: React.ReactNode }) =>
-      require('react').createElement(require('react').Fragment, null, children),
+      createElement(Fragment, null, children),
     Link: ({ children, to }: { children: React.ReactNode; to: string }) =>
-      require('react').createElement('a', { href: to }, children),
+      createElement('a', { href: to }, children),
     useNavigate: () => mockNavigate,
     useParams: () => ({}),
-  }),
-  { virtual: true }
-);
-jest.mock('../../services/api', () => ({
+  };
+});
+vi.mock('../../services/api', () => ({
   __esModule: true,
   default: {
     post: (...args: Parameters<typeof mockPost>) => mockPost(...args),

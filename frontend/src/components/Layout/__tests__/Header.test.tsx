@@ -10,20 +10,19 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Header from '../Header';
 
-// Jest 27 (react-scripts) no resuelve react-router-dom 7: mock virtual.
-const mockNavigate = jest.fn();
-jest.mock(
-  'react-router-dom',
-  () => ({
+// react-router-dom simulado.
+const mockNavigate = vi.fn();
+vi.mock('react-router-dom', async () => {
+  const { createElement } = await import('react');
+  return {
     useNavigate: () => mockNavigate,
-    Link: ({ to, children, ...rest }: { to: string; children?: unknown }) =>
-      require('react').createElement('a', { href: to, ...rest }, children),
-  }),
-  { virtual: true }
-);
+    Link: ({ to, children, ...rest }: { to: string; children?: React.ReactNode }) =>
+      createElement('a', { href: to, ...rest }, children),
+  };
+});
 
-const mockLogout = jest.fn();
-jest.mock('../../../contexts/AuthContext', () => ({
+const mockLogout = vi.fn();
+vi.mock('../../../contexts/AuthContext', () => ({
   useAuth: () => ({
     user: { id: 'user-1', username: 'ana_prueba', email: 'ana@example.test' },
     isAuthenticated: true,

@@ -1,4 +1,4 @@
-import { expect, it, jest } from '@jest/globals';
+import { expect, it, vi } from 'vitest';
 import { buildPrintDocument, localImagePath, waitForImage } from '../printDocument';
 it('título, autor y contenido hostiles son texto; solo genera formato cerrado', () => {
   const doc = document.implementation.createHTMLDocument('');
@@ -26,7 +26,7 @@ it('admite únicamente rutas locales cerradas', () => {
   expect(localImagePath('/uploads/note-images/a.png')).toBe('/uploads/note-images/a.png');
 });
 it('espera load, error o plazo, y permite cancelar', async () => {
-  jest.useFakeTimers();
+  vi.useFakeTimers();
   try {
     const image = document.createElement('img');
     const abort = new AbortController();
@@ -34,7 +34,7 @@ it('espera load, error o plazo, y permite cancelar', async () => {
     image.dispatchEvent(new Event('load'));
     await expect(loaded).resolves.toBe(true);
     const failed = waitForImage(document.createElement('img'), '/note-images/b.png', abort.signal);
-    jest.advanceTimersByTime(10000);
+    vi.advanceTimersByTime(10000);
     await expect(failed).resolves.toBe(false);
     const cancelled = waitForImage(
       document.createElement('img'),
@@ -43,8 +43,8 @@ it('espera load, error o plazo, y permite cancelar', async () => {
     );
     abort.abort();
     await expect(cancelled).resolves.toBe(false);
-    expect(jest.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
   } finally {
-    jest.useRealTimers();
+    vi.useRealTimers();
   }
 });

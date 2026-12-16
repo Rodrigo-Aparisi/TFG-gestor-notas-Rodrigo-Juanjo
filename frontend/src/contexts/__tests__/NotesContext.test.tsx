@@ -15,23 +15,23 @@ const createMockContextValue = (overrides = {}) => ({
   markedNotes: [],
   activeGroup: 'all',
   groups: [],
-  handleNoteChange: jest.fn(),
-  handleUpdateNote: jest.fn().mockResolvedValue(undefined),
-  handleDeleteNote: jest.fn().mockResolvedValue(undefined),
-  handleToggleMark: jest.fn().mockResolvedValue(undefined),
-  handleTogglePin: jest.fn().mockResolvedValue(undefined),
-  handleImageUpload: jest.fn().mockResolvedValue(undefined),
-  handleDeleteImage: jest.fn().mockResolvedValue(undefined),
-  handleExportNote: jest.fn(),
-  handleKeyDown: jest.fn(),
-  insertList: jest.fn(),
-  autoResizeTextarea: jest.fn(),
+  handleNoteChange: vi.fn(),
+  handleUpdateNote: vi.fn().mockResolvedValue(undefined),
+  handleDeleteNote: vi.fn().mockResolvedValue(undefined),
+  handleToggleMark: vi.fn().mockResolvedValue(undefined),
+  handleTogglePin: vi.fn().mockResolvedValue(undefined),
+  handleImageUpload: vi.fn().mockResolvedValue(undefined),
+  handleDeleteImage: vi.fn().mockResolvedValue(undefined),
+  handleExportNote: vi.fn(),
+  handleKeyDown: vi.fn(),
+  insertList: vi.fn(),
+  autoResizeTextarea: vi.fn(),
   focusedNoteId: null,
   sharingNoteId: null,
-  setSharingNoteId: jest.fn(),
-  handleFocus: jest.fn(),
-  handleFocusIndicatorClick: jest.fn(),
-  handleBlur: jest.fn(),
+  setSharingNoteId: vi.fn(),
+  handleFocus: vi.fn(),
+  handleFocusIndicatorClick: vi.fn(),
+  handleBlur: vi.fn(),
   ...overrides,
 });
 
@@ -213,7 +213,7 @@ describe('NotesContext', () => {
   });
 
   it('should throw error when useNotesContext is used outside provider', () => {
-    const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     expect(() => {
       render(<TestComponent />);

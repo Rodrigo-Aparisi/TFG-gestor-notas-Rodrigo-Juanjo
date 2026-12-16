@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
-import { beforeEach, afterEach, expect, it, jest } from '@jest/globals';
+import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { useNotes } from '../../hooks/useNotes';
 import Trash from '../Trash';
 const note = {
@@ -17,24 +17,24 @@ const note = {
   is_deleted: false,
   deleted_at: null,
 };
-const mockGet = jest.fn(async () => ({ notes: [note] }));
-const mockTrash = jest.fn(async () => ({
+const mockGet = vi.fn(async () => ({ notes: [note] }));
+const mockTrash = vi.fn(async () => ({
   notes: [{ ...note, is_deleted: true, deleted_at: '2026-12-01' }],
 }));
-const mockDelete = jest.fn(async (_id: string) => {});
-const mockBulk = jest.fn(async (_ids: string[]) => ({ success: true }));
-const mockRestore = jest.fn(async (_id: string) => ({ note }));
-const mockEmpty = jest.fn(async () => ({}));
-const mockGroups = jest.fn(() => ({
+const mockDelete = vi.fn(async (_id: string) => {});
+const mockBulk = vi.fn(async (_ids: string[]) => ({ success: true }));
+const mockRestore = vi.fn(async (_id: string) => ({ note }));
+const mockEmpty = vi.fn(async () => ({}));
+const mockGroups = vi.fn(() => ({
   groups: [],
   activeGroup: 'main',
   handleGroupSelect: () => {},
   handleDeleteGroup: async () => {},
 }));
-const mockSort = jest.fn(() => null);
-const mockNavigate = jest.fn();
-jest.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate }), { virtual: true });
-jest.mock('../../services/api', () => ({
+const mockSort = vi.fn(() => null);
+const mockNavigate = vi.fn();
+vi.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate }));
+vi.mock('../../services/api', () => ({
   noteService: {
     getNotes: () => mockGet(),
     getTrashNotes: () => mockTrash(),
@@ -44,8 +44,8 @@ jest.mock('../../services/api', () => ({
     emptyTrash: () => mockEmpty(),
   },
 }));
-jest.mock('../../hooks/useNoteGroups', () => ({ useGroups: () => mockGroups() }));
-jest.mock('../../components/Notes/NoteSort', () => ({
+vi.mock('../../hooks/useNoteGroups', () => ({ useGroups: () => mockGroups() }));
+vi.mock('../../components/Notes/NoteSort', () => ({
   __esModule: true,
   default: () => mockSort(),
 }));
@@ -67,11 +67,11 @@ beforeEach(() => {
   }));
   mockSort.mockReset().mockReturnValue(null);
   mockNavigate.mockReset().mockImplementation(() => undefined);
-  jest.spyOn(window, 'confirm').mockReturnValue(true);
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
 });
 afterEach(() => {
   cleanup();
-  jest.restoreAllMocks();
+  vi.restoreAllMocks();
 });
 function Harness() {
   const n = useNotes();
@@ -91,7 +91,7 @@ async function show() {
 }
 it('avisa antes de papelera y cancelar conserva la nota', async () => {
   await show();
-  jest.mocked(window.confirm).mockReturnValue(false);
+  vi.mocked(window.confirm).mockReturnValue(false);
   fireEvent.click(screen.getByText('Eliminar una'));
   expect(window.confirm).toHaveBeenCalledWith(
     'Enviar a la papelera revoca los permisos. Al restaurar tendrás que compartir de nuevo. ¿Continuar?'

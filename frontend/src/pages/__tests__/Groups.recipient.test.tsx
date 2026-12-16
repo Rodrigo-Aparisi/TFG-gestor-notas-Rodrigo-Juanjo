@@ -1,11 +1,11 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { beforeEach, expect, it, jest } from '@jest/globals';
+import { beforeEach, expect, it, vi } from 'vitest';
 import Groups from '../Groups';
-const mockAdd = jest.fn(async (_data: unknown) => true);
-const mockClose = jest.fn();
-jest.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'actor' } }) }));
-jest.mock('../../hooks/useUserGroups', () => ({
+const mockAdd = vi.fn(async (_data: unknown) => true);
+const mockClose = vi.fn();
+vi.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'actor' } }) }));
+vi.mock('../../hooks/useUserGroups', () => ({
   useUserGroups: () => ({
     userGroups: [],
     selectedGroup: { id: 'g', name: 'Sintético', members: [] },
@@ -19,20 +19,23 @@ jest.mock('../../hooks/useUserGroups', () => ({
     setShowAddMemberModal: (value: boolean) => mockClose(value),
   }),
 }));
-jest.mock('../../components/UserGroups/AddMemberModal', () => ({
-  __esModule: true,
-  default: (props: { groupId?: string; onAddMember: (id: string) => void }) =>
-    require('react').createElement(
-      'button',
-      { onClick: () => props.onAddMember('recipient') },
-      'Confirmar ' + props.groupId
-    ),
-}));
-jest.mock('../../components/UserGroups/GroupNotesGrid', () => () => null);
-jest.mock('../../components/UserGroups/UserGroupSidebar', () => () => null);
-jest.mock('../../components/UserGroups/CreateGroupNoteForm', () => () => null);
-jest.mock('../../components/UserGroups/GroupOfMembersList', () => () => null);
-jest.mock('../../components/UserGroups/GroupTabs', () => () => null);
+vi.mock('../../components/UserGroups/AddMemberModal', async () => {
+  const { createElement } = await import('react');
+  return {
+    __esModule: true,
+    default: (props: { groupId?: string; onAddMember: (id: string) => void }) =>
+      createElement(
+        'button',
+        { onClick: () => props.onAddMember('recipient') },
+        'Confirmar ' + props.groupId
+      ),
+  };
+});
+vi.mock('../../components/UserGroups/GroupNotesGrid', () => ({ default: () => null }));
+vi.mock('../../components/UserGroups/UserGroupSidebar', () => ({ default: () => null }));
+vi.mock('../../components/UserGroups/CreateGroupNoteForm', () => ({ default: () => null }));
+vi.mock('../../components/UserGroups/GroupOfMembersList', () => ({ default: () => null }));
+vi.mock('../../components/UserGroups/GroupTabs', () => ({ default: () => null }));
 beforeEach(() => {
   mockAdd.mockReset().mockResolvedValue(true);
   mockClose.mockClear();

@@ -1,22 +1,22 @@
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, afterEach, expect, it, jest } from '@jest/globals';
+import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { useRecipientSelection } from '../useRecipientSelection';
 type Answer = { users: { id: string; username: string }[] };
 const ana = { id: 'a', username: 'Ana' };
-const mockSearch = jest.fn(
+const mockSearch = vi.fn(
   async (_q: string, _signal?: AbortSignal): Promise<Answer> => ({ users: [ana] })
 );
-const mockGroup = jest.fn(async (_g: string, q: string, signal?: AbortSignal) =>
+const mockGroup = vi.fn(async (_g: string, q: string, signal?: AbortSignal) =>
   mockSearch(q, signal)
 );
-jest.mock('../../services/api', () => ({
+vi.mock('../../services/api', () => ({
   noteService: {
     searchUsers: (q: string, s?: AbortSignal) => mockSearch(q, s),
     searchGroupUsers: (g: string, q: string, s?: AbortSignal) => mockGroup(g, q, s),
   },
 }));
 beforeEach(() => {
-  jest.useFakeTimers();
+  vi.useFakeTimers();
   mockSearch.mockReset().mockResolvedValue({ users: [ana] });
   mockGroup
     .mockReset()
@@ -25,11 +25,11 @@ beforeEach(() => {
     );
 });
 afterEach(() => {
-  jest.useRealTimers();
+  vi.useRealTimers();
 });
 const tick = async (ms = 350) => {
   await act(async () => {
-    jest.advanceTimersByTime(ms);
+    vi.advanceTimersByTime(ms);
   });
 };
 it('espera entrada válida y 350 ms antes de buscar', async () => {

@@ -17,15 +17,16 @@ import { tokenStore } from '../../services/tokenStore';
 // logout llama a authService.revokeSession (POST /auth/logout con la cookie y el Bearer).
 // Las carreras con refrescos en curso se prueban con los servicios reales en
 // AuthContext.logoutRaces.test.tsx.
-jest.mock('../../services/auth', () => ({
+vi.mock('../../services/auth', () => ({
   authService: {
-    refreshAccessToken: jest.fn(),
-    revokeSession: jest.fn(),
+    refreshAccessToken: vi.fn(),
+    revokeSession: vi.fn(),
   },
 }));
 import { authService } from '../../services/auth';
-const mockRefresh = authService.refreshAccessToken as jest.Mock;
-const mockRevoke = authService.revokeSession as jest.Mock;
+import type { Mock } from 'vitest';
+const mockRefresh = authService.refreshAccessToken as Mock;
+const mockRevoke = authService.revokeSession as Mock;
 
 // Test component that uses the auth context
 const TestComponent: React.FC = () => {
@@ -196,10 +197,10 @@ describe('AuthContext', () => {
   });
 
   it('clears the local session after the deadline when the logout request never settles', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     try {
       mockRevoke.mockReturnValue(new Promise(() => {}));
-      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 
       render(
         <AuthProvider>
@@ -212,7 +213,7 @@ describe('AuthContext', () => {
       expect(mockRevoke.mock.calls[0][0]).toBe('test-token-123');
 
       await act(async () => {
-        jest.advanceTimersByTime(5000);
+        vi.advanceTimersByTime(5000);
       });
 
       expect(screen.getByTestId('authenticated')).toHaveTextContent('no');
@@ -220,7 +221,7 @@ describe('AuthContext', () => {
       expect(tokenStore.get()).toBeNull();
       expect(localStorage.getItem('user')).toBeNull();
     } finally {
-      jest.useRealTimers();
+      vi.useRealTimers();
     }
   });
 
@@ -287,7 +288,7 @@ describe('AuthContext', () => {
   });
 
   it('should throw error when useAuth is used outside provider', () => {
-    const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     expect(() => {
       render(<TestComponent />);

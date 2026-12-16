@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
-import { beforeEach, afterEach, expect, it, jest } from '@jest/globals';
+import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import NotePermissions from '../Notes/NotePermissions';
 import { NotePermission } from '../../services/api';
 const row: NotePermission = {
@@ -9,14 +9,14 @@ const row: NotePermission = {
   canEdit: false,
   includeImages: false,
 };
-const mockList = jest.fn(
+const mockList = vi.fn(
   async (_id: string, _signal?: AbortSignal): Promise<{ permissions: NotePermission[] }> => ({
     permissions: [],
   })
 );
-const mockSet = jest.fn(async (_n: string, _u: string, _p: unknown) => ({}));
-const mockRevoke = jest.fn(async (_n: string, _u: string) => {});
-jest.mock('../../services/api', () => ({
+const mockSet = vi.fn(async (_n: string, _u: string, _p: unknown) => ({}));
+const mockRevoke = vi.fn(async (_n: string, _u: string) => {});
+vi.mock('../../services/api', () => ({
   noteService: {
     listNotePermissions: (n: string, s?: AbortSignal) => mockList(n, s),
     setNotePermission: (n: string, u: string, p: unknown) => mockSet(n, u, p),
@@ -27,11 +27,11 @@ beforeEach(() => {
   mockList.mockReset().mockResolvedValue({ permissions: [row] });
   mockSet.mockReset().mockResolvedValue({});
   mockRevoke.mockReset().mockResolvedValue(undefined);
-  jest.spyOn(window, 'confirm').mockReturnValue(true);
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
 });
 afterEach(() => {
   cleanup();
-  jest.restoreAllMocks();
+  vi.restoreAllMocks();
 });
 async function show() {
   render(<NotePermissions noteId="n" revision={0} />);
@@ -62,7 +62,7 @@ it('cambia cada permiso por id y vuelve a leerlo', async () => {
 });
 it('cancelar revocación no muta', async () => {
   await show();
-  jest.mocked(window.confirm).mockReturnValue(false);
+  vi.mocked(window.confirm).mockReturnValue(false);
   fireEvent.click(screen.getByRole('button', { name: 'Revocar acceso de Reader' }));
   expect(mockRevoke).not.toHaveBeenCalled();
   expect(screen.getByText('Reader')).toBeTruthy();

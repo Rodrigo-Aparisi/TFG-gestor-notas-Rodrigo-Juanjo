@@ -1,18 +1,18 @@
 import React from 'react';
 import { act, render, screen, fireEvent, cleanup } from '@testing-library/react';
-import { beforeEach, afterEach, expect, it, jest } from '@jest/globals';
+import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import ShareNote from '../Notes/ShareNote';
 import AddMemberModal from '../UserGroups/AddMemberModal';
 const user = { id: '550e8400-e29b-41d4-a716-446655440001', username: 'Ana' };
-const mockSearch = jest.fn(async (_query: string, _signal?: AbortSignal) => ({ users: [user] }));
-const mockGroup = jest.fn(async (_group: string, q: string, s?: AbortSignal) => mockSearch(q, s));
-const mockShare = jest.fn(async (_id: string, _recipient: string, _options: unknown) => ({
+const mockSearch = vi.fn(async (_query: string, _signal?: AbortSignal) => ({ users: [user] }));
+const mockGroup = vi.fn(async (_group: string, q: string, s?: AbortSignal) => mockSearch(q, s));
+const mockShare = vi.fn(async (_id: string, _recipient: string, _options: unknown) => ({
   success: true,
 }));
-const mockPermissions = jest.fn(async (_id: string, _signal?: AbortSignal) => ({
+const mockPermissions = vi.fn(async (_id: string, _signal?: AbortSignal) => ({
   permissions: [],
 }));
-jest.mock('../../services/api', () => ({
+vi.mock('../../services/api', () => ({
   noteService: {
     listNotePermissions: (n: string, s?: AbortSignal) => mockPermissions(n, s),
 
@@ -24,7 +24,7 @@ jest.mock('../../services/api', () => ({
 beforeEach(() => {
   mockPermissions.mockReset().mockResolvedValue({ permissions: [] });
 
-  jest.useFakeTimers();
+  vi.useFakeTimers();
   mockSearch.mockReset().mockResolvedValue({ users: [user] });
   mockGroup
     .mockReset()
@@ -33,12 +33,12 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
-  jest.useRealTimers();
+  vi.useRealTimers();
 });
 async function typeAndWait() {
   fireEvent.change(screen.getByLabelText('Nombre de usuario'), { target: { value: 'Ana' } });
   await act(async () => {
-    jest.advanceTimersByTime(350);
+    vi.advanceTimersByTime(350);
   });
 }
 it('compartir exige seleccionar y envía el id con opciones', async () => {
@@ -67,8 +67,8 @@ it('editar el nombre quita la confirmación y bloquea compartir', async () => {
 });
 it('cancelar el modal aborta la búsqueda y no añade a nadie', async () => {
   mockSearch.mockImplementationOnce(() => new Promise(() => {}));
-  const add = jest.fn((_id: string) => {}),
-    close = jest.fn();
+  const add = vi.fn((_id: string) => {}),
+    close = vi.fn();
   const view = render(<AddMemberModal groupId="g" onClose={close} onAddMember={add} />);
   await typeAndWait();
   fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
@@ -78,7 +78,7 @@ it('cancelar el modal aborta la búsqueda y no añade a nadie', async () => {
   expect(add).not.toHaveBeenCalled();
 });
 it('añadir confirma id, usa grupo y conserva selección si falla', async () => {
-  const add = jest.fn(async (_id: string) => false);
+  const add = vi.fn(async (_id: string) => false);
   render(<AddMemberModal groupId="g" onClose={() => {}} onAddMember={add} />);
   await typeAndWait();
   expect(mockGroup.mock.calls[0][0]).toBe('g');
@@ -94,7 +94,7 @@ it('Escape cierra y el desmontaje devuelve el foco', () => {
   const opener = document.createElement('button');
   document.body.appendChild(opener);
   opener.focus();
-  const close = jest.fn();
+  const close = vi.fn();
   const view = render(<AddMemberModal onClose={close} onAddMember={() => {}} />);
   expect(document.activeElement).toBe(screen.getByLabelText('Nombre de usuario'));
   fireEvent.keyDown(document, { key: 'Escape' });

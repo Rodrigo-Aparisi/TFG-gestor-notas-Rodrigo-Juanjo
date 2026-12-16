@@ -12,17 +12,13 @@ import Settings from '../settings';
 import { SettingsProvider } from '../../contexts/SettingsContext';
 import { accountService } from '../../services/accountService';
 import { User } from '../../types';
+import type { Mock } from 'vitest';
 
-// Jest 27 (react-scripts) no resuelve react-router-dom 7: ignora "exports" y su "main"
-// (dist/main.js) no existe. Se sustituye por un mock virtual con un navigate estable.
-const mockNavigate = jest.fn();
-jest.mock(
-  'react-router-dom',
-  () => ({
-    useNavigate: () => mockNavigate,
-  }),
-  { virtual: true }
-);
+// react-router-dom simulado, con navigate estable.
+const mockNavigate = vi.fn();
+vi.mock('react-router-dom', () => ({
+  useNavigate: () => mockNavigate,
+}));
 
 const baseUser: User = {
   id: 'user-1',
@@ -34,34 +30,34 @@ const baseUser: User = {
 
 // El usuario es estado de AuthContext: misma referencia entre renders hasta que cambia.
 let mockUser: User = baseUser;
-const mockLogout = jest.fn();
-jest.mock('../../contexts/AuthContext', () => ({
+const mockLogout = vi.fn();
+vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({
     user: mockUser,
     isAuthenticated: true,
     loading: false,
     logout: mockLogout,
-    updateUserProfile: jest.fn(),
+    updateUserProfile: vi.fn(),
   }),
 }));
 
 // SettingsProvider carga los ajustes con el cliente de la API; sin red en los tests.
-jest.mock('../../services/api', () => ({
+vi.mock('../../services/api', () => ({
   __esModule: true,
-  default: { get: jest.fn().mockResolvedValue({ data: {} }) },
+  default: { get: vi.fn().mockResolvedValue({ data: {} }) },
 }));
 
-jest.mock('../../services/accountService', () => ({
+vi.mock('../../services/accountService', () => ({
   accountService: {
-    getUserSettings: jest.fn(),
-    updateUser: jest.fn(),
-    deleteUserAccount: jest.fn(),
+    getUserSettings: vi.fn(),
+    updateUser: vi.fn(),
+    deleteUserAccount: vi.fn(),
   },
 }));
 
-const mockGetUserSettings = accountService.getUserSettings as jest.Mock;
-const mockUpdateUser = accountService.updateUser as jest.Mock;
-const mockDeleteUserAccount = accountService.deleteUserAccount as jest.Mock;
+const mockGetUserSettings = accountService.getUserSettings as Mock;
+const mockUpdateUser = accountService.updateUser as Mock;
+const mockDeleteUserAccount = accountService.deleteUserAccount as Mock;
 
 const renderSettings = () =>
   render(
@@ -178,7 +174,7 @@ describe('Settings page', () => {
     let finishLogout: () => void;
 
     beforeEach(() => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       finishLogout = () => {};
       mockLogout.mockReturnValue(
         new Promise<void>(resolve => {
@@ -188,13 +184,13 @@ describe('Settings page', () => {
     });
 
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     const expectRedirectOnlyAfterLogout = async () => {
       await waitFor(() => expect(mockLogout).toHaveBeenCalledTimes(1));
       act(() => {
-        jest.advanceTimersByTime(5000);
+        vi.advanceTimersByTime(5000);
       });
       expect(mockNavigate).not.toHaveBeenCalledWith('/login', { replace: true });
 
@@ -202,14 +198,14 @@ describe('Settings page', () => {
         finishLogout();
       });
       act(() => {
-        jest.advanceTimersByTime(2000);
+        vi.advanceTimersByTime(2000);
       });
       expect(mockNavigate).toHaveBeenCalledWith('/login', { replace: true });
     };
 
     it('waits for logout after changing the password', async () => {
       mockUpdateUser.mockResolvedValue({ user: baseUser });
-      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       renderSettings();
 
       await user.click(screen.getByRole('button', { name: 'Editar datos' }));
@@ -223,7 +219,7 @@ describe('Settings page', () => {
 
     it('waits for logout after deleting the account', async () => {
       mockDeleteUserAccount.mockResolvedValue({ message: 'Cuenta eliminada' });
-      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       renderSettings();
 
       await user.click(screen.getByRole('button', { name: 'Eliminar mi cuenta' }));

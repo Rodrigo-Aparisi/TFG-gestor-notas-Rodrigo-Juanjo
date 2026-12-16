@@ -17,37 +17,37 @@ import { SettingsProvider } from '../../contexts/SettingsContext';
 import { accountService } from '../../services/accountService';
 import { authService } from '../../services/auth';
 import api from '../../services/api';
+import type { Mock } from 'vitest';
 
-// Jest 27 (react-scripts) no resuelve react-router-dom 7: mock virtual, con navigate estable.
-const mockNavigate = jest.fn();
-jest.mock(
-  'react-router-dom',
-  () => ({
+// react-router-dom simulado, con navigate estable.
+const mockNavigate = vi.fn();
+vi.mock('react-router-dom', async () => {
+  const { createElement } = await import('react');
+  return {
     useNavigate: () => mockNavigate,
-    Link: ({ to, children, ...rest }: { to: string; children?: unknown }) =>
-      require('react').createElement('a', { href: to, ...rest }, children),
-  }),
-  { virtual: true }
-);
+    Link: ({ to, children, ...rest }: { to: string; children?: React.ReactNode }) =>
+      createElement('a', { href: to, ...rest }, children),
+  };
+});
 
 // Sin red: el silent refresh de arranque y las peticiones de la API se simulan.
-jest.mock('../../services/auth', () => ({
-  authService: { refreshAccessToken: jest.fn() },
+vi.mock('../../services/auth', () => ({
+  authService: { refreshAccessToken: vi.fn() },
 }));
-jest.mock('../../services/api', () => ({
+vi.mock('../../services/api', () => ({
   __esModule: true,
-  default: { get: jest.fn(), post: jest.fn() },
+  default: { get: vi.fn(), post: vi.fn() },
 }));
-jest.mock('../../services/accountService', () => ({
+vi.mock('../../services/accountService', () => ({
   accountService: {
-    getUserSettings: jest.fn(),
-    updateUser: jest.fn(),
+    getUserSettings: vi.fn(),
+    updateUser: vi.fn(),
   },
 }));
 
-const mockRefresh = authService.refreshAccessToken as jest.Mock;
-const mockGetUserSettings = accountService.getUserSettings as jest.Mock;
-const mockUpdateUser = accountService.updateUser as jest.Mock;
+const mockRefresh = authService.refreshAccessToken as Mock;
+const mockGetUserSettings = accountService.getUserSettings as Mock;
+const mockUpdateUser = accountService.updateUser as Mock;
 
 const storedUser = {
   id: 'user-1',
@@ -84,8 +84,8 @@ describe('Settings account save and the auth session', () => {
     // Sesión previa, como tras iniciar sesión y recargar.
     localStorage.setItem('user', JSON.stringify(storedUser));
     // react-scripts usa resetMocks: las implementaciones se fijan en cada test.
-    (api.get as jest.Mock).mockResolvedValue({ data: {} });
-    (api.post as jest.Mock).mockResolvedValue({ data: {} });
+    (api.get as Mock).mockResolvedValue({ data: {} });
+    (api.post as Mock).mockResolvedValue({ data: {} });
     mockRefresh.mockResolvedValue('access-token');
     mockGetUserSettings.mockResolvedValue({
       theme: 'dark',

@@ -22,26 +22,25 @@ import { authEvents, SESSION_EXPIRED_EVENT } from '../../utils/authEvents';
 
 type Transport = (config: InternalAxiosRequestConfig) => Promise<AxiosResponse>;
 
-// Jest 27 (react-scripts) no resuelve react-router-dom 7: mock virtual, con navigate estable.
-const mockNavigate = jest.fn();
-jest.mock(
-  'react-router-dom',
-  () => ({
-    Navigate: () => require('react').createElement('p', null, 'Redirigido a /login'),
+// react-router-dom simulado, con navigate estable.
+const mockNavigate = vi.fn();
+vi.mock('react-router-dom', async () => {
+  const { createElement } = await import('react');
+  return {
+    Navigate: () => createElement('p', null, 'Redirigido a /login'),
     useNavigate: () => mockNavigate,
     useLocation: () => ({ state: undefined }),
-    Link: ({ to, children, ...rest }: { to: string; children?: unknown }) =>
-      require('react').createElement('a', { href: to, ...rest }, children),
-  }),
-  { virtual: true }
-);
+    Link: ({ to, children, ...rest }: { to: string; children?: React.ReactNode }) =>
+      createElement('a', { href: to, ...rest }, children),
+  };
+});
 
 // Todas las instancias (api.ts y auth.ts) se crean con este adaptador.
 let mockTransport: Transport;
-jest.mock('axios', () => {
-  const axios = jest.requireActual('axios');
-  axios.defaults.adapter = (config: InternalAxiosRequestConfig) => mockTransport(config);
-  return axios;
+vi.mock('axios', async () => {
+  const actual = await vi.importActual<typeof import('axios')>('axios');
+  actual.default.defaults.adapter = (config: InternalAxiosRequestConfig) => mockTransport(config);
+  return actual;
 });
 
 interface Deferred {
@@ -141,12 +140,12 @@ describe('logout while a token refresh is in flight', () => {
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('revokes at once during the startup refresh, and a refresh after the deadline does not restore the session', async () => {
-    jest.useFakeTimers();
-    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    vi.useFakeTimers();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderWithSession();
     await waitFor(() => expect(requestsTo('/auth/refresh')).toHaveLength(1));
 
@@ -162,7 +161,7 @@ describe('logout while a token refresh is in flight', () => {
     await waitFor(() => expect(screen.getByTestId('authenticated')).toHaveTextContent('no'));
 
     await act(async () => {
-      jest.advanceTimersByTime(5000);
+      vi.advanceTimersByTime(5000);
     });
     await act(async () => {
       refreshReplies[0].resolve({ token: 'late-token' });
@@ -207,7 +206,7 @@ describe('logout while a token refresh is in flight', () => {
       if (config.url === 'notes') throw unauthorized(config);
       return respond(config, { success: true });
     };
-    const sessionExpired = jest.fn();
+    const sessionExpired = vi.fn();
     authEvents.addEventListener(SESSION_EXPIRED_EVENT, sessionExpired);
     const user = userEvent.setup();
     renderWithSession();
@@ -341,7 +340,7 @@ describe('a login made while a logout is still in flight', () => {
   );
 
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     localStorage.clear();
     tokenStore.clear();
     sent = [];
@@ -370,7 +369,7 @@ describe('a login made while a logout is still in flight', () => {
   });
 
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   const expectNewSession = () => {
@@ -382,7 +381,7 @@ describe('a login made while a logout is still in flight', () => {
   it.each([['the held logout response arrives'], ['the logout deadline passes']])(
     'session expired in Notes, new login, then %s: the new session survives',
     async ending => {
-      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       localStorage.setItem(
         'user',
         JSON.stringify({ id: 'user-1', username: 'ana', email: 'ana@example.test' })
@@ -404,12 +403,12 @@ describe('a login made while a logout is still in flight', () => {
         if (ending === 'the held logout response arrives') {
           logoutReplies[0].resolve({ success: true });
         } else {
-          jest.advanceTimersByTime(3000);
+          vi.advanceTimersByTime(3000);
         }
       });
       await waitFor(() => expect(screen.getByTestId('token')).toHaveTextContent('login-token'));
       await act(async () => {
-        jest.advanceTimersByTime(5000);
+        vi.advanceTimersByTime(5000);
       });
 
       expectNewSession();
@@ -421,7 +420,7 @@ describe('a login made while a logout is still in flight', () => {
   // Revisión de Codex (ronda 6): el login esperaba solo al logout pendiente al empezar; uno
   // registrado mientras esperaba no se esperaba y su limpieza borraba la sesión nueva.
   it('also waits for a second logout that starts while the login is already waiting', async () => {
-    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     localStorage.setItem(
       'user',
       JSON.stringify({ id: 'user-1', username: 'ana', email: 'ana@example.test' })
@@ -456,7 +455,7 @@ describe('a login made while a logout is still in flight', () => {
     });
     await waitFor(() => expect(screen.getByTestId('token')).toHaveTextContent('login-token'));
     await act(async () => {
-      jest.advanceTimersByTime(5000);
+      vi.advanceTimersByTime(5000);
     });
 
     expectNewSession();
@@ -464,7 +463,7 @@ describe('a login made while a logout is still in flight', () => {
   });
 
   it('aborts a logout request that outlives the deadline, so its late response cannot reach a new login', async () => {
-    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     localStorage.setItem(
       'user',
       JSON.stringify({ id: 'user-1', username: 'ana', email: 'ana@example.test' })
@@ -474,7 +473,7 @@ describe('a login made while a logout is still in flight', () => {
 
     await user.click(screen.getByRole('button', { name: 'Salir' }));
     await act(async () => {
-      jest.advanceTimersByTime(3000);
+      vi.advanceTimersByTime(3000);
     });
     expect(screen.getByTestId('authenticated')).toHaveTextContent('no');
     const [oldLogout] = requestsTo('/auth/logout');

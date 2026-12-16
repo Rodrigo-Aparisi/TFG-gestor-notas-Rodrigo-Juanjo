@@ -1,8 +1,8 @@
-import { beforeEach, expect, it, jest } from '@jest/globals';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { useUserGroups } from '../useUserGroups';
-const mockGet = jest.fn(async () => ({ data: { groups: [] } }));
-jest.mock('../../services/api', () => ({ __esModule: true, default: { get: () => mockGet() } }));
+const mockGet = vi.fn(async () => ({ data: { groups: [] } }));
+vi.mock('../../services/api', () => ({ __esModule: true, default: { get: () => mockGet() } }));
 beforeEach(() => {
   mockGet.mockResolvedValue({ data: { groups: [] } });
 });
