@@ -9892,8 +9892,8 @@ Esperado: commit de cuatro archivos, sin fixture generado ni informe Playwright.
 | 9.2 | 55/609 | 15/183 | 37/214 | 23 + 1 |
 | 9.3 | 55/609 | 16/189 | 37/214 | 23 + 1 |
 | 9.4 | 55/610 | 16/191 | 37/214 | 23 + 1 |
-| 9.5 | 55/610 | 16/191 | 37/222 | 23 + 1 |
-| 9.6 | 55/610 | 16/191 | 37/222 | 26 + 1 |
+| 9.5 | 55/610 | 16/191 | 37/224 | 23 + 1 |
+| 9.6 | 55/610 | 16/191 | 37/224 | 26 + 1 |
 
 No borrar casos para alcanzar estos números. Los diez casos antiguos del controlador se trasladan al contrato de servicio y cuatro se añaden; los cambios de expectativa se detallan en 9.2. Los logs nuevos son literales de categoría cerrada. `logSinks.test.ts` se conserva sin ampliar `safe`; nunca registrar `error.message`, tokens, cuerpos, cookies o cabeceras, conforme a `b2m_log_clash_closed_category_2026_12_08`.
 
@@ -10878,7 +10878,7 @@ Esperado: commit creado con resultados y auditoría registrados.
 
 **Files:** modificar `frontend/src/pages/ResetPassword.tsx`, `frontend/src/pages/__tests__/ResetPassword.test.tsx` y `frontend/src/services/__tests__/resetToken.test.ts`. Consumir sin modificar `resetToken.ts` y `sessionLifecycle.ts`.
 
-**Interfaces:** Consumes: POST de 9.2, fragmento capturado antes de render y `closeSession` de B7. Produces: distinción entre enlace inválido, 429 y fallo temporal tanto al validar como al confirmar; reintento sin perder el token ante fallo temporal y cierre de la sesión local y pestañas tras éxito. Delta: Vitest +8 casos en archivos existentes, total 37/222. Son pruebas JSDOM; los cuatro recorridos de navegador se escriben en 9.6.
+**Interfaces:** Consumes: POST de 9.2, fragmento capturado antes de render y `closeSession` de B7. Produces: distinción entre enlace inválido, 429 y fallo temporal tanto al validar como al confirmar; reintento sin perder el token ante fallo temporal y cierre de la sesión local y pestañas tras éxito. Los 400 de confirmación sin `RESET_INVALID` conservan el token y el formulario con un mensaje fijo de requisitos; el cliente aplica las mismas reglas de contraseña que el servidor. Delta: Vitest +10 casos en archivos existentes, total 37/224, incluidos los dos casos de F1 añadidos sobre `0029282`. Son pruebas JSDOM; los cuatro recorridos de navegador se escriben en 9.6.
 
 - [ ] **Step 1: Escribir las pruebas rojas y las guardas de regresión.** Mantener los tres casos existentes de `ResetPassword.test.tsx`. Añadir `afterEach` a los imports de Vitest; `act` y `fireEvent` a Testing Library; `getResetToken` al import de resetToken. Sustituir la declaración `mockPost` por esta y añadir el mock de cierre. Todos los cuerpos de mocks se instalan en `beforeEach` o en el caso, conforme a PB-21:
 
@@ -10896,46 +10896,115 @@ mockNavigate.mockImplementation(() => undefined);
 mockPost.mockResolvedValue({ data: { valid: true } });
 ```
 
-Añadir este bloque completo de seis casos y limpieza. `reintentar validación temporal conserva el token y recupera el formulario` es una guarda de regresión que ya pasa en `27aaf2e`; se espera verde desde su primera ejecución. Los otros cinco casos comprueban cambios de B9:
+Añadir este bloque completo de ocho casos y limpieza. `reintentar validación temporal conserva el token y recupera el formulario` es una guarda de regresión que ya pasa en `27aaf2e`; se espera verde desde su primera ejecución. Los otros siete casos comprueban cambios de B9, incluidos los dos de F1:
 
 ```tsx
-afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
-function mount() { render(<MemoryRouter><ResetPassword /></MemoryRouter>); }
-function submit() {
-  fireEvent.change(screen.getByPlaceholderText('Ingresa tu nueva contraseña'), { target: { value: 'Nueva123' } });
-  fireEvent.change(screen.getByPlaceholderText('Confirma tu nueva contraseña'), { target: { value: 'Nueva123' } });
+afterEach(() => {
+  vi.clearAllTimers();
+  vi.useRealTimers();
+});
+function mount() {
+  render(
+    <MemoryRouter>
+      <ResetPassword />
+    </MemoryRouter>
+  );
+}
+function submit(password = 'Nueva123') {
+  fireEvent.change(screen.getByPlaceholderText('Ingresa tu nueva contraseña'), {
+    target: { value: password },
+  });
+  fireEvent.change(screen.getByPlaceholderText('Confirma tu nueva contraseña'), {
+    target: { value: password },
+  });
   fireEvent.submit(screen.getByRole('button', { name: 'Actualizar contraseña' }).closest('form')!);
 }
 it('validación 400 elimina la credencial y muestra enlace inválido', async () => {
-  mockPost.mockRejectedValue({ response: { status: 400 } }); mount();
-  await screen.findByText('Enlace inválido'); expect(getResetToken()).toBe('');
+  mockPost.mockRejectedValue({ response: { status: 400, data: { code: 'RESET_INVALID' } } });
+  mount();
+  await screen.findByText('Enlace inválido');
+  expect(getResetToken()).toBe('');
 });
 it.each<[number, string]>([
   [400, 'Enlace inválido'],
   [429, 'Demasiados intentos. Espera antes de reintentar.'],
   [503, 'No se pudo restablecer la contraseña. Inténtalo de nuevo.'],
 ])('confirmación %s ofrece su estado específico', async (status, message) => {
-  mount(); await screen.findByText('Crear nueva contraseña');
-  mockPost.mockRejectedValue({ response: { status, data: { error: { message: 'objeto' } } } });
-  submit(); await screen.findByText(message);
+  mount();
+  await screen.findByText('Crear nueva contraseña');
+  mockPost.mockRejectedValue({
+    response: {
+      status,
+      data: { code: status === 400 ? 'RESET_INVALID' : undefined, error: { message: 'objeto' } },
+    },
+  });
+  submit();
+  await screen.findByText(message);
   expect(screen.queryByText('[object Object]')).toBeNull();
   expect(mockClose).not.toHaveBeenCalled();
   expect(getResetToken()).toBe(status === 400 ? '' : 'sintetico');
 });
+it('confirmación 400 sin RESET_INVALID conserva el token y el formulario', async () => {
+  mount();
+  await screen.findByText('Crear nueva contraseña');
+  mockPost.mockRejectedValue({ response: { status: 400, data: { error: 'texto del servidor' } } });
+  await act(async () => {
+    submit();
+  });
+  expect(getResetToken()).toBe('sintetico');
+  expect(screen.getByText('Crear nueva contraseña')).not.toBeNull();
+  expect(
+    screen.getByRole('button', { name: 'Actualizar contraseña' }).closest('form')
+  ).not.toBeNull();
+  expect(
+    screen.getByText(
+      'La contraseña debe tener al menos 8 caracteres e incluir una mayúscula, una minúscula y un número.'
+    )
+  ).not.toBeNull();
+  expect(screen.queryByText('texto del servidor')).toBeNull();
+  expect(mockClose).not.toHaveBeenCalled();
+});
+it('rechaza una contraseña sin mayúscula ni número antes de enviar el POST', async () => {
+  mount();
+  await screen.findByText('Crear nueva contraseña');
+  mockPost.mockClear();
+  vi.useFakeTimers();
+  await act(async () => {
+    submit('abcdefgh');
+  });
+  expect(mockPost).not.toHaveBeenCalled();
+  expect(
+    screen.getByText('La contraseña debe incluir al menos una letra mayúscula')
+  ).not.toBeNull();
+  expect(getResetToken()).toBe('sintetico');
+  expect(mockClose).not.toHaveBeenCalled();
+});
 it('reintentar validación temporal conserva el token y recupera el formulario', async () => {
-  mockPost.mockRejectedValueOnce({ response: { status: 503 } }); mount();
+  mockPost.mockRejectedValueOnce({ response: { status: 503 } });
+  mount();
   fireEvent.click(await screen.findByRole('button', { name: 'Reintentar' }));
   await screen.findByText('Crear nueva contraseña');
   expect(mockPost).toHaveBeenLastCalledWith('/password/validate-token', { token: 'sintetico' });
 });
 it('éxito cierra sesión, borra el token y exige login sin emitir otra sesión', async () => {
-  mount(); await screen.findByText('Crear nueva contraseña');
+  mount();
+  await screen.findByText('Crear nueva contraseña');
   vi.useFakeTimers();
-  mockPost.mockResolvedValue({ data: { message: 'Contraseña actualizada correctamente', reloginRequired: true } });
-  await act(async () => { submit(); });
-  expect(mockClose).toHaveBeenCalledTimes(1); expect(getResetToken()).toBe('');
-  expect(mockPost).toHaveBeenLastCalledWith('/password/reset', { token: 'sintetico', newPassword: 'Nueva123' });
-  act(() => { vi.advanceTimersByTime(3000); });
+  mockPost.mockResolvedValue({
+    data: { message: 'Contraseña actualizada correctamente', reloginRequired: true },
+  });
+  await act(async () => {
+    submit();
+  });
+  expect(mockClose).toHaveBeenCalledTimes(1);
+  expect(getResetToken()).toBe('');
+  expect(mockPost).toHaveBeenLastCalledWith('/password/reset', {
+    token: 'sintetico',
+    newPassword: 'Nueva123',
+  });
+  act(() => {
+    vi.advanceTimersByTime(3000);
+  });
   expect(mockNavigate).toHaveBeenCalledWith('/login', expect.any(Object));
 });
 ```
@@ -10962,7 +11031,7 @@ npx vitest run src/pages/__tests__/ResetPassword.test.tsx src/services/__tests__
 cd ..
 ```
 
-Esperado: Vitest código 1 por falta de cierre y limpieza, error objeto en confirmación y mensajes no diferenciados. Los casos existentes y las tres guardas nuevas (duplicado, más de 256 caracteres y reintento de validación temporal) permanecen verdes desde `27aaf2e`; el rojo nunca es un mock borrado por `mockReset`. Las guardas son casos añadidos al archivo, por lo que siguen contando en el delta de ocho aunque no necesiten cambiar producción.
+Esperado: Vitest código 1 por falta de cierre y limpieza, error objeto en confirmación y mensajes no diferenciados. Los casos existentes y las tres guardas nuevas (duplicado, más de 256 caracteres y reintento de validación temporal) permanecen verdes desde `27aaf2e`; el rojo nunca es un mock borrado por `mockReset`. Las guardas son casos añadidos al archivo, por lo que siguen contando en el delta de diez aunque no necesiten cambiar producción.
 
 - [ ] **Step 3: Implementación mínima.** En `ResetPassword.tsx`, añadir:
 
@@ -10988,21 +11057,51 @@ Tras el `clearResetToken()` del éxito de `onSubmit`, añadir `closeSession();`.
 ```ts
 } catch (error: unknown) {
   setIsSuccess(false);
-  const status = (error as { response?: { status?: number } }).response?.status;
-  if (status === 400) {
+  const response = (error as { response?: { status?: number; data?: { code?: unknown } } })
+    .response;
+  const status = response?.status;
+  if (status === 400 && response?.data?.code === 'RESET_INVALID') {
     clearResetToken();
     setIsValidToken(false);
     setMessage('');
+  } else if (status === 400) {
+    setMessage(
+      'La contraseña debe tener al menos 8 caracteres e incluir una mayúscula, una minúscula y un número.'
+    );
   } else {
-    setMessage(status === 429
-      ? 'Demasiados intentos. Espera antes de reintentar.'
-      : 'No se pudo restablecer la contraseña. Inténtalo de nuevo.');
+    setMessage(
+      status === 429
+        ? 'Demasiados intentos. Espera antes de reintentar.'
+        : 'No se pudo restablecer la contraseña. Inténtalo de nuevo.'
+    );
   }
   setIsSubmitting(false);
 }
 ```
 
-No se registra el error. El estado de token en memoria se conserva para reintentar 429/503; la URL sigue limpia. `closeSession` retira usuario, avanza época y comunica el cierre entre pestañas; la revocación del resto de dispositivos ya la confirma el servidor.
+Sustituir las reglas de `register('newPassword', ...)` por las del servidor, sin recortar ni transformar la contraseña:
+
+```tsx
+{...register('newPassword', {
+  required: 'La contraseña es requerida',
+  minLength: {
+    value: 8,
+    message: 'La contraseña debe tener al menos 8 caracteres',
+  },
+  validate: {
+    uppercase: value =>
+      /[A-Z]/.test(value) ||
+      'La contraseña debe incluir al menos una letra mayúscula',
+    lowercase: value =>
+      /[a-z]/.test(value) ||
+      'La contraseña debe incluir al menos una letra minúscula',
+    digit: value =>
+      /[0-9]/.test(value) || 'La contraseña debe incluir al menos un número',
+  },
+})}
+```
+
+No se registra el error ni se muestra texto del servidor. Solo el 400 de confirmación con `RESET_INVALID` invalida el enlace. El estado de token en memoria se conserva ante otros 400 y para reintentar 429/503; la URL sigue limpia. `closeSession` retira usuario, avanza época y comunica el cierre entre pestañas; la revocación del resto de dispositivos ya la confirma el servidor.
 
 - [ ] **Step 4: Ejecutar y observar el verde.**
 
@@ -11012,7 +11111,7 @@ npx vitest run src/pages/__tests__/ResetPassword.test.tsx src/services/__tests__
 cd ..
 ```
 
-Esperado: código 0, dos archivos y trece casos (nueve de página y cuatro de fragmento), +8 sobre la base. Las pruebas completas del hotfix se conservan para el gate final.
+Esperado: código 0, dos archivos y quince casos (once de página y cuatro de fragmento), +10 sobre la base. F1 sobre `0029282` debe dar primero dos casos nuevos rojos y trece verdes: el 400 sin código borra la credencial y la contraseña débil llega al POST. Las pruebas completas del hotfix se conservan para el gate final.
 
 - [ ] **Step 5: Prettier y tipos.**
 
@@ -11431,7 +11530,7 @@ scripts/gate.sh backend
 scripts/gate.sh frontend
 ```
 
-Esperado: ambos código 0; backend `test:ci` 55 suites/610 casos, PG 16/191, frontend 37 archivos/222 casos; lint, tipos, build, Prettier y manifiesto verdes. La ejecución e2e de Step 4 aporta 26 + 1 y su evidencia se vincula al mismo contenido del commit. Claude conserva los resultados completos del hotfix y las regresiones de B8, revisa el cambio y solicita el OK de Nix para integrarlo. Si hubo cambios posteriores, el resultado anterior no acredita ese árbol. En el commit final de merge se ejecutan una vez ambos comandos de gate y, después, una vez `scripts/e2e.sh`, con idénticos recuentos mínimos. No hacer push ni tocar producción.
+Esperado: ambos código 0; backend `test:ci` 55 suites/610 casos, PG 16/191, frontend 37 archivos/224 casos; lint, tipos, build, Prettier y manifiesto verdes. La ejecución e2e de Step 4 aporta 26 + 1 y su evidencia se vincula al mismo contenido del commit. Claude conserva los resultados completos del hotfix y las regresiones de B8, revisa el cambio y solicita el OK de Nix para integrarlo. Si hubo cambios posteriores, el resultado anterior no acredita ese árbol. En el commit final de merge se ejecutan una vez ambos comandos de gate y, después, una vez `scripts/e2e.sh`, con idénticos recuentos mínimos. No hacer push ni tocar producción.
 
 B9 queda bloqueado por cualquier consumo doble, resurrección de sesión, ausencia de rollback, lector o escritor antiguo fuera del preflight de solo recuentos, sus fixtures y el ledger, pérdida anticipada de digests, fallo confundido con enlace inválido o secreto en URL, referencia, logs o artefactos. No queda una espera técnica de A ni una decisión nueva de esquema para Nix; permanecen su OK de integración y el único corte de producción al cerrar B.
 

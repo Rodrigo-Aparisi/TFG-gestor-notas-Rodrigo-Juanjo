@@ -88,11 +88,17 @@ const ResetPassword: React.FC = () => {
       }, 3000);
     } catch (error: unknown) {
       setIsSuccess(false);
-      const status = (error as { response?: { status?: number } }).response?.status;
-      if (status === 400) {
+      const response = (error as { response?: { status?: number; data?: { code?: unknown } } })
+        .response;
+      const status = response?.status;
+      if (status === 400 && response?.data?.code === 'RESET_INVALID') {
         clearResetToken();
         setIsValidToken(false);
         setMessage('');
+      } else if (status === 400) {
+        setMessage(
+          'La contraseña debe tener al menos 8 caracteres e incluir una mayúscula, una minúscula y un número.'
+        );
       } else {
         setMessage(
           status === 429
@@ -165,8 +171,18 @@ const ResetPassword: React.FC = () => {
               {...register('newPassword', {
                 required: 'La contraseña es requerida',
                 minLength: {
-                  value: 6,
-                  message: 'La contraseña debe tener al menos 6 caracteres',
+                  value: 8,
+                  message: 'La contraseña debe tener al menos 8 caracteres',
+                },
+                validate: {
+                  uppercase: value =>
+                    /[A-Z]/.test(value) ||
+                    'La contraseña debe incluir al menos una letra mayúscula',
+                  lowercase: value =>
+                    /[a-z]/.test(value) ||
+                    'La contraseña debe incluir al menos una letra minúscula',
+                  digit: value =>
+                    /[0-9]/.test(value) || 'La contraseña debe incluir al menos un número',
                 },
               })}
             />

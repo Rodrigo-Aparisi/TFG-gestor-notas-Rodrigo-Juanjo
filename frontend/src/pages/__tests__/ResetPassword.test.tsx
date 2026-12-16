@@ -76,17 +76,17 @@ function mount() {
     </MemoryRouter>
   );
 }
-function submit() {
+function submit(password = 'Nueva123') {
   fireEvent.change(screen.getByPlaceholderText('Ingresa tu nueva contraseña'), {
-    target: { value: 'Nueva123' },
+    target: { value: password },
   });
   fireEvent.change(screen.getByPlaceholderText('Confirma tu nueva contraseña'), {
-    target: { value: 'Nueva123' },
+    target: { value: password },
   });
   fireEvent.submit(screen.getByRole('button', { name: 'Actualizar contraseña' }).closest('form')!);
 }
 it('validación 400 elimina la credencial y muestra enlace inválido', async () => {
-  mockPost.mockRejectedValue({ response: { status: 400 } });
+  mockPost.mockRejectedValue({ response: { status: 400, data: { code: 'RESET_INVALID' } } });
   mount();
   await screen.findByText('Enlace inválido');
   expect(getResetToken()).toBe('');
@@ -98,12 +98,52 @@ it.each<[number, string]>([
 ])('confirmación %s ofrece su estado específico', async (status, message) => {
   mount();
   await screen.findByText('Crear nueva contraseña');
-  mockPost.mockRejectedValue({ response: { status, data: { error: { message: 'objeto' } } } });
+  mockPost.mockRejectedValue({
+    response: {
+      status,
+      data: { code: status === 400 ? 'RESET_INVALID' : undefined, error: { message: 'objeto' } },
+    },
+  });
   submit();
   await screen.findByText(message);
   expect(screen.queryByText('[object Object]')).toBeNull();
   expect(mockClose).not.toHaveBeenCalled();
   expect(getResetToken()).toBe(status === 400 ? '' : 'sintetico');
+});
+it('confirmación 400 sin RESET_INVALID conserva el token y el formulario', async () => {
+  mount();
+  await screen.findByText('Crear nueva contraseña');
+  mockPost.mockRejectedValue({ response: { status: 400, data: { error: 'texto del servidor' } } });
+  await act(async () => {
+    submit();
+  });
+  expect(getResetToken()).toBe('sintetico');
+  expect(screen.getByText('Crear nueva contraseña')).not.toBeNull();
+  expect(
+    screen.getByRole('button', { name: 'Actualizar contraseña' }).closest('form')
+  ).not.toBeNull();
+  expect(
+    screen.getByText(
+      'La contraseña debe tener al menos 8 caracteres e incluir una mayúscula, una minúscula y un número.'
+    )
+  ).not.toBeNull();
+  expect(screen.queryByText('texto del servidor')).toBeNull();
+  expect(mockClose).not.toHaveBeenCalled();
+});
+it('rechaza una contraseña sin mayúscula ni número antes de enviar el POST', async () => {
+  mount();
+  await screen.findByText('Crear nueva contraseña');
+  mockPost.mockClear();
+  vi.useFakeTimers();
+  await act(async () => {
+    submit('abcdefgh');
+  });
+  expect(mockPost).not.toHaveBeenCalled();
+  expect(
+    screen.getByText('La contraseña debe incluir al menos una letra mayúscula')
+  ).not.toBeNull();
+  expect(getResetToken()).toBe('sintetico');
+  expect(mockClose).not.toHaveBeenCalled();
 });
 it('reintentar validación temporal conserva el token y recupera el formulario', async () => {
   mockPost.mockRejectedValueOnce({ response: { status: 503 } });
