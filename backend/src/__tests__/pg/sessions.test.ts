@@ -186,16 +186,12 @@ it('logout y rotación serializados nunca dejan acceso utilizable', async () => 
   }
   await expect(svc.rotate(a.refresh)).rejects.toMatchObject({ statusCode: 401 });
 });
-it('cambiar contraseña revoca sesiones, resets reservados y resets heredados', async () => {
+it('cambiar contraseña revoca sesiones y digests de reset', async () => {
   const a = await login(),
     b = await login();
   await db.pool.query(
     'INSERT INTO auth_reset_digests(digest,user_id,expires_at) VALUES($1,$2,$3)',
     [digest('reset'), id, a.expiresAt]
-  );
-  await db.pool.query(
-    "INSERT INTO password_reset_tokens(user_id,token,expires_at) VALUES($1,'reset',NOW()+interval '1 hour')",
-    [id]
   );
   await svc.updateAccount(readAccess(a.token, now), {
     currentPassword: password,
@@ -206,9 +202,15 @@ it('cambiar contraseña revoca sesiones, resets reservados y resets heredados', 
   expect(
     (await db.pool.query('SELECT invalidated_at FROM auth_reset_digests')).rows[0].invalidated_at
   ).toEqual(now);
-  expect((await db.pool.query('SELECT count(*)::int n FROM password_reset_tokens')).rows[0].n).toBe(
-    0
-  );
+  expect(
+    (
+      await db.pool.query(
+        'SELECT count(*)::int n FROM auth_reset_digests WHERE invalidated_at IS NULL'
+      )
+    ).rows[0].n
+  ).toBe(0);
+  await expect(svc.rotate(a.refresh)).rejects.toMatchObject({ statusCode: 401 });
+  await expect(svc.rotate(b.refresh)).rejects.toMatchObject({ statusCode: 401 });
 });
 it('login concurrente al cambio no sobrevive con la contraseña antigua', async () => {
   const a = await login();

@@ -44,6 +44,25 @@ export interface AccountChange {
   newPassword?: string;
 }
 const denied = () => new UnauthorizedError('Sesión no válida', 'SESSION_REVOKED');
+// El llamante tiene usuario y sesiones bloqueados, dentro de su transacción.
+export async function revokeUserCredentials(
+  c: PoolClient,
+  userId: string,
+  now: Date
+): Promise<void> {
+  await c.query(
+    'SELECT digest FROM auth_reset_digests WHERE user_id=$1 ORDER BY digest FOR UPDATE',
+    [userId]
+  );
+  await c.query('UPDATE auth_sessions SET revoked_at=COALESCE(revoked_at,$2) WHERE user_id=$1', [
+    userId,
+    now,
+  ]);
+  await c.query(
+    'UPDATE auth_reset_digests SET invalidated_at=COALESCE(invalidated_at,$2) WHERE user_id=$1',
+    [userId, now]
+  );
+}
 export function createSessionService(db: Pool, clock: () => Date = () => sessionClock.now()) {
   async function database<T>(work: () => Promise<T>): Promise<T> {
     try {
@@ -286,15 +305,7 @@ export function createSessionService(db: Pool, clock: () => Date = () => session
           )
         ).rows[0];
         if (changed) {
-          await c.query(
-            'UPDATE auth_sessions SET revoked_at=COALESCE(revoked_at,$2) WHERE user_id=$1',
-            [u.id, now]
-          );
-          await c.query(
-            'UPDATE auth_reset_digests SET invalidated_at=COALESCE(invalidated_at,$2) WHERE user_id=$1',
-            [u.id, now]
-          );
-          await c.query('DELETE FROM password_reset_tokens WHERE user_id=$1', [u.id]);
+          await revokeUserCredentials(c, u.id, now);
         }
         return { user: publicUser(updated), reloginRequired: changed };
       }),
