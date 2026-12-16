@@ -15,3 +15,17 @@ it('no interpreta el path antiguo como credencial', () => {
   captureResetToken();
   expect(getResetToken()).toBe('');
 });
+
+it('rechaza tokens duplicados y elimina todo el fragmento', () => {
+  window.history.replaceState(null, '', '/reset-password#token=uno&token=dos');
+  captureResetToken();
+  expect(getResetToken()).toBe('');
+  expect(window.location.hash).toBe('');
+});
+it('rechaza fragmento excesivo sin persistir ni dejar query', () => {
+  window.history.replaceState(null, '', '/reset-password?origen=correo#token=' + 'a'.repeat(257));
+  captureResetToken();
+  expect(getResetToken()).toBe('');
+  expect(window.location.hash).toBe('');
+  expect(window.location.search).toBe('');
+});

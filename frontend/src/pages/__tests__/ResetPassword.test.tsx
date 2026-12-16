@@ -1,12 +1,19 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import ResetPassword from '../ResetPassword';
-import { captureResetToken, clearResetToken } from '../../services/resetToken';
+import { captureResetToken, clearResetToken, getResetToken } from '../../services/resetToken';
 const mockNavigate = vi.fn();
 const mockPost =
-  vi.fn<(url: string, body: { token: string }) => Promise<{ data: { valid: boolean } }>>();
+  vi.fn<
+    (
+      url: string,
+      body: { token: string; newPassword?: string }
+    ) => Promise<{ data: { valid?: boolean; message?: string; reloginRequired?: boolean } }>
+  >();
+const mockClose = vi.fn();
+vi.mock('../../services/sessionLifecycle', () => ({ closeSession: () => mockClose() }));
 vi.mock('react-router-dom', async () => {
   const { createElement, Fragment } = await import('react');
   return {
@@ -26,6 +33,10 @@ vi.mock('../../services/api', () => ({
 }));
 beforeEach(() => {
   mockPost.mockReset();
+  mockClose.mockImplementation(() => undefined);
+  mockNavigate.mockImplementation(() => undefined);
+  mockPost.mockResolvedValue({ data: { valid: true } });
+
   mockNavigate.mockClear();
   clearResetToken();
   window.history.replaceState(null, '', '/reset-password#token=sintetico');
@@ -52,4 +63,73 @@ it.each([429, 503])('distingue fallo %s del enlace inválido', async status => {
   await waitFor(() => expect(screen.queryByText('Verificando enlace...')).toBeNull());
   expect(screen.queryByText('Enlace inválido')).toBeNull();
   expect(screen.getByRole('button', { name: 'Reintentar' })).not.toBeNull();
+});
+
+afterEach(() => {
+  vi.clearAllTimers();
+  vi.useRealTimers();
+});
+function mount() {
+  render(
+    <MemoryRouter>
+      <ResetPassword />
+    </MemoryRouter>
+  );
+}
+function submit() {
+  fireEvent.change(screen.getByPlaceholderText('Ingresa tu nueva contraseña'), {
+    target: { value: 'Nueva123' },
+  });
+  fireEvent.change(screen.getByPlaceholderText('Confirma tu nueva contraseña'), {
+    target: { value: 'Nueva123' },
+  });
+  fireEvent.submit(screen.getByRole('button', { name: 'Actualizar contraseña' }).closest('form')!);
+}
+it('validación 400 elimina la credencial y muestra enlace inválido', async () => {
+  mockPost.mockRejectedValue({ response: { status: 400 } });
+  mount();
+  await screen.findByText('Enlace inválido');
+  expect(getResetToken()).toBe('');
+});
+it.each<[number, string]>([
+  [400, 'Enlace inválido'],
+  [429, 'Demasiados intentos. Espera antes de reintentar.'],
+  [503, 'No se pudo restablecer la contraseña. Inténtalo de nuevo.'],
+])('confirmación %s ofrece su estado específico', async (status, message) => {
+  mount();
+  await screen.findByText('Crear nueva contraseña');
+  mockPost.mockRejectedValue({ response: { status, data: { error: { message: 'objeto' } } } });
+  submit();
+  await screen.findByText(message);
+  expect(screen.queryByText('[object Object]')).toBeNull();
+  expect(mockClose).not.toHaveBeenCalled();
+  expect(getResetToken()).toBe(status === 400 ? '' : 'sintetico');
+});
+it('reintentar validación temporal conserva el token y recupera el formulario', async () => {
+  mockPost.mockRejectedValueOnce({ response: { status: 503 } });
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Reintentar' }));
+  await screen.findByText('Crear nueva contraseña');
+  expect(mockPost).toHaveBeenLastCalledWith('/password/validate-token', { token: 'sintetico' });
+});
+it('éxito cierra sesión, borra el token y exige login sin emitir otra sesión', async () => {
+  mount();
+  await screen.findByText('Crear nueva contraseña');
+  vi.useFakeTimers();
+  mockPost.mockResolvedValue({
+    data: { message: 'Contraseña actualizada correctamente', reloginRequired: true },
+  });
+  await act(async () => {
+    submit();
+  });
+  expect(mockClose).toHaveBeenCalledTimes(1);
+  expect(getResetToken()).toBe('');
+  expect(mockPost).toHaveBeenLastCalledWith('/password/reset', {
+    token: 'sintetico',
+    newPassword: 'Nueva123',
+  });
+  act(() => {
+    vi.advanceTimersByTime(3000);
+  });
+  expect(mockNavigate).toHaveBeenCalledWith('/login', expect.any(Object));
 });

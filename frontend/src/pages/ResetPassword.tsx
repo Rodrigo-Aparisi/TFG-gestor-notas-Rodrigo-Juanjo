@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate, Link } from 'react-router-dom';
 import api from '../services/api';
+import { closeSession } from '../services/sessionLifecycle';
 import { getResetToken, clearResetToken } from '../services/resetToken';
 import '../styles/pwrecovery.css';
 
@@ -43,13 +44,16 @@ const ResetPassword: React.FC = () => {
       } catch (error: unknown) {
         if (!active) return;
         const status = (error as { response?: { status?: number } }).response?.status;
-        if (status === 400) setIsValidToken(false);
-        else
+        if (status === 400) {
+          clearResetToken();
+          setIsValidToken(false);
+        } else {
           setValidationFailure(
             status === 429
               ? 'Demasiados intentos. Espera antes de reintentar.'
               : 'No se pudo comprobar el enlace. Inténtalo de nuevo.'
           );
+        }
       } finally {
         if (active) setIsLoading(false);
       }
@@ -69,6 +73,7 @@ const ResetPassword: React.FC = () => {
         newPassword: data.newPassword,
       });
       clearResetToken();
+      closeSession();
 
       setIsSuccess(true);
       setMessage(response.data.message);
@@ -83,8 +88,18 @@ const ResetPassword: React.FC = () => {
       }, 3000);
     } catch (error: unknown) {
       setIsSuccess(false);
-      const apiError = error as { response?: { data?: { error?: string } } };
-      setMessage(apiError.response?.data?.error || 'Error al restablecer la contraseña');
+      const status = (error as { response?: { status?: number } }).response?.status;
+      if (status === 400) {
+        clearResetToken();
+        setIsValidToken(false);
+        setMessage('');
+      } else {
+        setMessage(
+          status === 429
+            ? 'Demasiados intentos. Espera antes de reintentar.'
+            : 'No se pudo restablecer la contraseña. Inténtalo de nuevo.'
+        );
+      }
       setIsSubmitting(false);
     }
   };
