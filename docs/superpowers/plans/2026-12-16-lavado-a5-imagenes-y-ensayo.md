@@ -196,7 +196,8 @@ de prueba lleva la etiqueta `a5-<servicio>:<commit corto>` y se borra al final d
   UPLOADS_DIR`, como hoy):
 
   ```dockerfile
-  FROM node:24-alpine AS builder   # etiqueta exacta en 10.4
+  # etiqueta exacta en 10.4 (Dockerfile no admite comentarios al final de una instrucción)
+  FROM node:24-alpine AS builder
   WORKDIR /app
   COPY package*.json ./
   RUN npm ci
@@ -394,6 +395,8 @@ el proyecto no empieza por `a5ensayo`. Árboles, copias y certificados viven en 
   `dc up -d --force-recreate`; URLs de perfil y de grupo con `API_URL`; la hora de los recordatorios igual que antes.
 - [ ] **Step 7: `06-recuperar.sh`**: la recuperación de la spec B 8 (decisión 12), tras un fallo simulado después de
   recrear los contenedores:
+  - antes del fallo, con `05-comprobar.sh a5ensayo` en verde: `03-copia.sh a5ensayo despues-del-corte` (la copia que
+    restaura el Step 8);
   - `dc stop backend frontend` en `a5ensayo` (API y tareas programadas, que corren en el backend);
   - estado fallido en privado: `install -d -m 700 trabajo/fallido` y `03-copia.sh a5ensayo fallido` dentro; `dc down`
     sin `-v`: los volúmenes fallidos se quedan para diagnóstico;
@@ -404,7 +407,9 @@ el proyecto no empieza por `a5ensayo`. Árboles, copias y certificados viven en 
     y `dc run --rm uploads-perms`;
   - lo restaurado coincide con `recuentos-antes.txt` y `ficheros-antes.txt`; el código viejo no se arranca;
   - reabrir es volver a aplicar el corte: `dc up -d` del árbol nuevo en `a5ensayo-rec`, `05-comprobar.sh
-    a5ensayo-rec` y `03-copia.sh a5ensayo-rec tras-recuperacion`.
+    a5ensayo-rec` y `03-copia.sh a5ensayo-rec tras-recuperacion`;
+  - `dc down` sin `-v` en `a5ensayo-rec`, para liberar su puerto antes del Step 8 (sus volúmenes quedan en
+    `recursos.txt` para `99-limpiar.sh`).
 - [ ] **Step 8: `07-restaurar.sh <momento>`**: 4.2 pasos 6 y 7: restaura `despues-del-corte` en `a5ensayo-res1` y
   `tras-recuperacion` en `a5ensayo-res2`, de uno en uno, con las órdenes de restauración del Step 7,
   `uploads-perms`, `dc up -d` y `05-comprobar.sh`; `dc down` sin `-v` antes del siguiente.
