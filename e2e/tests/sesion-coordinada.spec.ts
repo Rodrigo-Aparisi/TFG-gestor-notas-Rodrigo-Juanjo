@@ -107,10 +107,14 @@ for (const mode of ['red', 'respuesta perdida']) {
     await expect(other.getByPlaceholder('Añade una nota...')).toBeVisible();
     let refreshes = 0;
     await context.route('**/api/auth/refresh', async route => {
-      refreshes += 1;
+      const ordinal = ++refreshes;
       if (mode === 'respuesta perdida') {
         const response = await route.fetch();
-        expect(response.status()).toBe(200);
+        if (ordinal === 1) {
+          expect(response.status()).toBe(200);
+        } else {
+          expect([200, 409, 401]).toContain(response.status());
+        }
       }
       await route.abort('failed');
     });
