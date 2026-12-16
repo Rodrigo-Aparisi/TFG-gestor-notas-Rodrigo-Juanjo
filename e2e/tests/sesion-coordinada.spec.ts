@@ -9,7 +9,7 @@ function latch() {
   });
   return { promise, release };
 }
-test('dos pestañas: bootstrap y varios 401 comparten una renovación', async ({
+test('dos pestañas: bootstrap y varios 401 comparten una renovación por fase', async ({
   page,
   context,
   request,
@@ -24,24 +24,42 @@ test('dos pestañas: bootstrap y varios 401 comparten una renovación', async ({
   expect(cookie.sameSite).toBe('Strict');
   expect(cookie.path).toBe('/api/auth');
   expect(await page.evaluate(() => Boolean(navigator.locks && window.BroadcastChannel))).toBe(true);
-  const gate = latch();
+  const bootstrap = latch();
+  const unauthorized = latch();
+  const renewal = latch();
   let refreshes = 0;
+  let bootstrapIssuedAt = 0;
   const denied = new Set<Page>();
+  const retried = new Set<Page>();
+  const settingsRequests = new Map<Page, number>();
   await context.route('**/api/auth/refresh', async route => {
-    refreshes += 1;
-    await gate.promise;
-    await route.continue();
+    const attempt = ++refreshes;
+    await (attempt === 1 ? bootstrap.promise : renewal.promise);
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    if (attempt === 1) {
+      const { token } = await response.json();
+      bootstrapIssuedAt = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).iat;
+    }
+    await route.fulfill({ response });
   });
   await context.route('**/api/account/settings', async route => {
     const source = route.request().frame().page();
+    settingsRequests.set(source, (settingsRequests.get(source) || 0) + 1);
     if (!denied.has(source)) {
       denied.add(source);
+      await unauthorized.promise;
       await route.fulfill({
         status: 401,
         contentType: 'application/json',
         body: '{"error":"sesión"}',
       });
-    } else await route.continue();
+    } else {
+      const response = await route.fetch();
+      expect(response.ok()).toBe(true);
+      await route.fulfill({ response });
+      retried.add(source);
+    }
   });
   try {
     await Promise.all([page.goto('about:blank'), other.goto('about:blank')]);
@@ -49,9 +67,20 @@ test('dos pestañas: bootstrap y varios 401 comparten una renovación', async ({
       page.goto('/notes', { waitUntil: 'domcontentloaded' }),
       other.goto('/notes', { waitUntil: 'domcontentloaded' }),
     ]);
-    await expect.poll(() => denied.size).toBe(2);
+    // SettingsContext espera al bootstrap antes de pedir ajustes.
     await expect.poll(() => refreshes).toBe(1);
-    gate.release();
+    expect(denied.size).toBe(0);
+    bootstrap.release();
+    await expect.poll(() => denied.size).toBe(2);
+    expect(refreshes).toBe(1);
+    // El servidor actual firma refresh sin jti: en el mismo segundo emitiría
+    // el mismo JWT, que las dos pestañas excluirían tras sus 401.
+    await expect.poll(() => Math.floor(Date.now() / 1000)).toBeGreaterThan(bootstrapIssuedAt);
+    unauthorized.release();
+    await expect.poll(() => refreshes).toBe(2);
+    renewal.release();
+    await expect.poll(() => retried.size).toBe(2);
+    expect([...settingsRequests.values()]).toEqual([2, 2]);
     for (const tab of [page, other]) {
       await expect(tab.getByPlaceholder('Añade una nota...')).toBeVisible();
       await expect(tab).toHaveURL(/\/notes$/);
@@ -62,9 +91,11 @@ test('dos pestañas: bootstrap y varios 401 comparten una renovación', async ({
         })
       ).toBe(false);
     }
-    expect(refreshes).toBe(1);
+    expect(refreshes).toBe(2);
   } finally {
-    gate.release();
+    bootstrap.release();
+    unauthorized.release();
+    renewal.release();
   }
 });
 for (const mode of ['red', 'respuesta perdida']) {

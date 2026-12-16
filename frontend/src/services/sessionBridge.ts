@@ -11,6 +11,25 @@ interface BridgePorts {
   channel?: ChannelPort;
   lock?: (signal: AbortSignal, work: () => Promise<string>) => Promise<string>;
 }
+const PEER_TOKEN_EXPIRY_MARGIN_SECONDS = 60;
+
+function isUsablePeerToken(token: string, now: number): boolean {
+  try {
+    const segments = token.split('.');
+    if (segments.length !== 3) return false;
+    const payload: unknown = JSON.parse(atob(segments[1].replace(/-/g, '+').replace(/_/g, '/')));
+    if (!payload || typeof payload !== 'object') return false;
+    const exp = (payload as { exp?: unknown }).exp;
+    return (
+      typeof exp === 'number' &&
+      Number.isFinite(exp) &&
+      exp > now / 1000 + PEER_TOKEN_EXPIRY_MARGIN_SECONDS
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function createSessionBridge(ports: BridgePorts) {
   const pending = new Map<string, { version: string; finish: (token: string | null) => void }>();
   const send = (data: unknown): boolean => {
@@ -29,10 +48,14 @@ export function createSessionBridge(ports: BridgePorts) {
     if (data.version !== ports.version() || data.version !== ports.localVersion()) return;
     if (data.type === 'query' && (data.excluded === null || typeof data.excluded === 'string')) {
       const token = ports.getToken();
-      if (token && token !== data.excluded)
+      if (token && token !== data.excluded && isUsablePeerToken(token, Date.now()))
         send({ type: 'answer', id: data.id, version: data.version, token });
     }
-    if (data.type === 'answer' && typeof data.token === 'string' && data.token) {
+    if (
+      data.type === 'answer' &&
+      typeof data.token === 'string' &&
+      isUsablePeerToken(data.token, Date.now())
+    ) {
       const waiting = pending.get(data.id);
       if (waiting?.version === data.version) waiting.finish(data.token);
     }

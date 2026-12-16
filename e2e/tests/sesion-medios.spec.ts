@@ -55,8 +55,19 @@ test('logout remoto cancela imágenes e impresión y el cambio de cuenta no las 
     const card = other.locator(`.note-card[data-note-id="${note.id}"]`);
     await expect(card).toBeVisible();
     await expect.poll(() => pendingImages).toBeGreaterThan(0);
-    await card.getByTitle('Exportar', { exact: true }).hover();
-    await other.getByRole('menuitem', { name: 'PDF', exact: true }).click();
+    await card.locator('.focus-indicator').click();
+    await expect(card).toHaveClass(/focused/);
+    const exportButton = card.getByTitle('Exportar', { exact: true });
+    // Enter activa el clic sin abrir antes por hover ni armar el cierre al salir.
+    await other.mouse.move(0, 0);
+    await expect(exportButton).toHaveAttribute('aria-expanded', 'false');
+    await exportButton.focus();
+    await exportButton.press('Enter');
+    await expect(exportButton).toHaveAttribute('aria-expanded', 'true');
+    const pdf = other.getByRole('menuitem', { name: 'PDF', exact: true });
+    await expect(pdf).toBeVisible();
+    await pdf.focus();
+    await pdf.press('Enter');
     const frame = other.locator('#pdf-print-frame');
     await expect(frame).toHaveCount(1);
     await expect(frame).toHaveAttribute('sandbox', 'allow-same-origin allow-modals');

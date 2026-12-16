@@ -6802,12 +6802,22 @@ Esperado: un commit con esos tres archivos y sus resultados registrados en la en
 
 **Interfaces:** Consumes: coordinador de 7.1, Web Locks, BroadcastChannel, `storage`, `trackLogout` y cookie HttpOnly existente. Produces: consulta correlacionada al poseedor del token mientras se tiene el lock, versión común sin secretos, cierre remoto y espera de todos los logouts registrados, incluso los que aparecen durante la espera. El logout no espera el lock del refresh. Un cambio de cuenta cierra el árbol privado de las otras pestañas; estas pueden recargar para arrancar la nueva sesión.
 
+Corrección B7f, M1: tanto quien responde como quien recibe exige un JWT decodificable con `exp` numérico finito, estrictamente posterior a ahora más `PEER_TOKEN_EXPIRY_MARGIN_SECONDS` (60 segundos). El helper puro recibe el tiempo como argumento y solo filtra la vigencia del intercambio; la autenticación sigue en el servidor. Sin un token utilizable se conserva el POST de refresh. El backend actual firma el acceso de login y refresh en `backend/src/controllers/auth.controller.ts` con `expiresIn: '1h'`; `jsonwebtoken` añade `exp`. Los trece casos añadidos cubren el par antiguo, el margen, respuestas ilegibles o sin vencimiento válido y la reutilización del token fresco sin POST. Antes del arreglo: doce fallos de aserción y un caso verde, con los seis previos omitidos por el filtro.
+
 - [ ] **Step 1: Rojo.** Crear `sessionBridge.test.ts` completo. Los dobles representan capacidades, no un navegador ni cookies reales:
 
 ~~~ts
 import { expect, it, vi } from 'vitest';
 import { createSessionBridge, ChannelPort } from '../sessionBridge';
 import { abortable, createSessionCoordinator } from '../sessionCoordinator';
+
+function jwt(payload: unknown): string {
+  const encoded = btoa(JSON.stringify(payload))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+  return `eyJhbGciOiJIUzI1NiJ9.${encoded}.firma`;
+}
 
 function channels() {
   const peers: Array<EventTarget> = [];
@@ -6838,7 +6848,8 @@ function pair(locks: boolean, broadcast: boolean) {
     return abortable(pending, signal);
   };
   const request = vi.fn<(signal: AbortSignal) => Promise<string>>();
-  request.mockResolvedValue('compartido');
+  const shared = jwt({ exp: Math.floor(Date.now() / 1000) + 3600 });
+  request.mockResolvedValue(shared);
   const tabs = [0, 1].map(() => {
     let token: string | null = null;
     const store = {
@@ -6847,21 +6858,86 @@ function pair(locks: boolean, broadcast: boolean) {
       epoch: () => 0,
       subscribeClose: () => () => {},
     };
+    const port = broadcast ? channel() : undefined;
     const bridge = createSessionBridge({
       getToken: store.get, version: () => 'v1', localVersion: () => 'v1',
-      channel: broadcast ? channel() : undefined, lock: locks ? lock : undefined,
+      channel: port, lock: locks ? lock : undefined,
     });
-    return { store, bridge, coordinator: createSessionCoordinator({ ...bridge, store, request }) };
+    return { store, bridge, channel: port, coordinator: createSessionCoordinator({ ...bridge, store, request }) };
   });
-  return { tabs, request };
+  return { tabs, request, shared, channel };
 }
 it('dos pestañas con ambas capacidades hacen un POST y comparten el resultado', async () => {
-  const { tabs, request } = pair(true, true);
+  const { tabs, request, shared } = pair(true, true);
   try {
-    expect(await Promise.all(tabs.map(tab => tab.coordinator.refresh()))).toEqual(['compartido', 'compartido']);
+    expect(await Promise.all(tabs.map(tab => tab.coordinator.refresh()))).toEqual([shared, shared]);
     expect(request).toHaveBeenCalledTimes(1);
   } finally { tabs.forEach(tab => tab.bridge.dispose()); }
 });
+it.each([-1, 30, 60])(
+  'la renovación descarta el token antiguo del par con exp a %s segundos',
+  async seconds => {
+    const { tabs, request, shared } = pair(true, true);
+    const now = Math.floor(Date.now() / 1000);
+    const rejected = jwt({ sub: 'T1', exp: now - 1 });
+    const stale = jwt({ sub: 'T0', exp: now + seconds });
+    tabs[0].store.set(rejected);
+    tabs[1].store.set(stale);
+    const answer = vi.spyOn(tabs[1].channel!, 'postMessage');
+    try {
+      await expect(tabs[0].coordinator.refresh(rejected)).resolves.toBe(shared);
+      expect(tabs[0].store.get()).toBe(shared);
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(answer).not.toHaveBeenCalled();
+    } finally {
+      tabs.forEach(tab => tab.bridge.dispose());
+    }
+  }
+);
+it('la renovación acepta el token fresco del par sin POST', async () => {
+  const { tabs, request } = pair(true, true);
+  const fresh = jwt({ sub: 'par', exp: Math.floor(Date.now() / 1000) + 3600 });
+  tabs[0].store.set('rechazado');
+  tabs[1].store.set(fresh);
+  try {
+    await expect(tabs[0].coordinator.refresh('rechazado')).resolves.toBe(fresh);
+    expect(tabs[0].store.get()).toBe(fresh);
+    expect(request).not.toHaveBeenCalled();
+  } finally {
+    tabs.forEach(tab => tab.bridge.dispose());
+  }
+});
+it.each([
+  ['caducado', (): string => jwt({ exp: Math.floor(Date.now() / 1000) - 1 })],
+  ['dentro del margen', (): string => jwt({ exp: Math.floor(Date.now() / 1000) + 30 })],
+  ['sin payload', (): string => 'ilegible'],
+  ['base64 inválido', (): string => 'e30.%.firma'],
+  ['JSON inválido', (): string => `e30.${btoa('no es JSON')}.firma`],
+  ['payload nulo', (): string => jwt(null)],
+  ['sin exp', (): string => jwt({ sub: 'par' })],
+  ['exp no numérico', (): string => jwt({ exp: String(Math.floor(Date.now() / 1000) + 3600) })],
+  ['exp no finito', (): string => `e30.${btoa('{"exp":1e400}')}.firma`],
+] as const)(
+  'ignora una respuesta de un par con token %s y renueva en el servidor',
+  async (_label, token) => {
+    const { tabs, request, shared, channel } = pair(true, true);
+    const peer = channel();
+    peer.addEventListener('message', event => {
+      const data = (event as MessageEvent).data;
+      if (data.type === 'query') {
+        peer.postMessage({ type: 'answer', id: data.id, version: data.version, token: token() });
+      }
+    });
+    try {
+      await expect(tabs[0].coordinator.refresh('rechazado')).resolves.toBe(shared);
+      expect(tabs[0].store.get()).toBe(shared);
+      expect(request).toHaveBeenCalledTimes(1);
+    } finally {
+      tabs.forEach(tab => tab.bridge.dispose());
+      peer.close();
+    }
+  }
+);
 it.each([[false, false], [true, false], [false, true]])(
   'sin capacidades completas (%s, %s) todas las promesas terminan', async (locks, broadcast) => {
     const { tabs, request } = pair(locks, broadcast);
@@ -6883,15 +6959,16 @@ it('ignora mensajes malformados, sin correlación y de otra versión', async () 
   const bridge = createSessionBridge({ getToken: () => null, version: () => 'v2', localVersion: () => 'v2', channel: a });
   try {
     const result = bridge.peer(null, new AbortController().signal);
-    b.postMessage({ type: 'answer', version: 'v1', id: 'ajeno', token: 'antiguo' });
-    b.postMessage({ type: 'answer', version: 'v2', id: 'ajeno', token: 'antiguo' });
+    const token = jwt({ exp: Math.floor(Date.now() / 1000) + 3600 });
+    b.postMessage({ type: 'answer', version: 'v1', id: 'ajeno', token });
+    b.postMessage({ type: 'answer', version: 'v2', id: 'ajeno', token });
     b.postMessage(null);
     await expect(result).resolves.toBeNull();
   } finally { bridge.dispose(); b.close(); }
 });
 it('un par cuya versión local ya no es vigente no ofrece su token antiguo', async () => {
   const channel = channels();
-  const a = createSessionBridge({ getToken: () => 'antiguo', version: () => 'v2', localVersion: () => 'v1', channel: channel() });
+  const a = createSessionBridge({ getToken: () => jwt({ exp: Math.floor(Date.now() / 1000) + 3600 }), version: () => 'v2', localVersion: () => 'v1', channel: channel() });
   const b = createSessionBridge({ getToken: () => null, version: () => 'v2', localVersion: () => 'v2', channel: channel() });
   try { await expect(b.peer(null, new AbortController().signal)).resolves.toBeNull(); }
   finally { a.dispose(); b.dispose(); }
@@ -6982,6 +7059,25 @@ interface BridgePorts {
   channel?: ChannelPort;
   lock?: (signal: AbortSignal, work: () => Promise<string>) => Promise<string>;
 }
+const PEER_TOKEN_EXPIRY_MARGIN_SECONDS = 60;
+
+function isUsablePeerToken(token: string, now: number): boolean {
+  try {
+    const segments = token.split('.');
+    if (segments.length !== 3) return false;
+    const payload: unknown = JSON.parse(atob(segments[1].replace(/-/g, '+').replace(/_/g, '/')));
+    if (!payload || typeof payload !== 'object') return false;
+    const exp = (payload as { exp?: unknown }).exp;
+    return (
+      typeof exp === 'number' &&
+      Number.isFinite(exp) &&
+      exp > now / 1000 + PEER_TOKEN_EXPIRY_MARGIN_SECONDS
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function createSessionBridge(ports: BridgePorts) {
   const pending = new Map<string, { version: string; finish: (token: string | null) => void }>();
   const send = (data: unknown): boolean => {
@@ -6996,9 +7092,13 @@ export function createSessionBridge(ports: BridgePorts) {
     if (data.version !== ports.version() || data.version !== ports.localVersion()) return;
     if (data.type === 'query' && (data.excluded === null || typeof data.excluded === 'string')) {
       const token = ports.getToken();
-      if (token && token !== data.excluded) send({ type: 'answer', id: data.id, version: data.version, token });
+      if (token && token !== data.excluded && isUsablePeerToken(token, Date.now())) send({ type: 'answer', id: data.id, version: data.version, token });
     }
-    if (data.type === 'answer' && typeof data.token === 'string' && data.token) {
+    if (
+      data.type === 'answer' &&
+      typeof data.token === 'string' &&
+      isUsablePeerToken(data.token, Date.now())
+    ) {
       const waiting = pending.get(data.id);
       if (waiting?.version === data.version) waiting.finish(data.token);
     }
@@ -7175,7 +7275,7 @@ revokeSession: async (accessToken: string | null, signal?: AbortSignal): Promise
 (cd frontend && npx vitest run src/services/__tests__/sessionBridge.test.ts src/services/__tests__/sessionLifecycle.test.ts)
 ~~~
 
-Esperado: código 0, 2 archivos/10 casos. Delta backend 0/0, PG 0/0, frontend +2/+10. Acumulado 53/563, 9/125 y 34/182.
+Esperado: código 0, 2 archivos/23 casos. Delta backend 0/0, PG 0/0, frontend +2/+23. Acumulado 53/563, 9/125 y 34/195.
 
 - [ ] **Step 5: Formato y tipos.**
 
@@ -7610,7 +7710,7 @@ if (isSessionClosedError(error)) throw error;
 (cd frontend && npx vitest run src/contexts/__tests__/sessionIntegration.test.tsx src/contexts/__tests__/AuthContext.test.tsx src/contexts/__tests__/AuthContext.logoutRaces.test.tsx src/pages/__tests__/settingsAccountSync.test.tsx src/pages/__tests__/settings.test.tsx)
 ~~~
 
-Esperado: código 0, seis casos nuevos de integración y dos de guardado tardío; todos los casos previos se conservan verdes. En particular, el test del segundo logout sigue esperando ambos y ningún refresh tardío emite expiración ni modifica una sesión nueva. Delta backend 0/0, PG 0/0, frontend +1/+8. Acumulado 53/563, 9/125 y 35/190.
+Esperado: código 0, seis casos nuevos de integración y dos de guardado tardío; todos los casos previos se conservan verdes. En particular, el test del segundo logout sigue esperando ambos y ningún refresh tardío emite expiración ni modifica una sesión nueva. Delta backend 0/0, PG 0/0, frontend +1/+8. Acumulado 53/563, 9/125 y 35/203.
 
 - [ ] **Step 5: Formato y tipos.**
 
@@ -7733,6 +7833,8 @@ it('una exportación nueva cancela completamente la anterior', async () => {
 
 Crear `e2e/tests/sesion-coordinada.spec.ts` completo. Todos los helpers importados existen en la base; `latch` es una función local definida aquí para controlar la entrega de respuestas, sin endpoints ni hooks de producción nuevos:
 
+Corrección B7f, E1: el spec esperaba ajustes mientras bloqueaba el bootstrap, pero `SettingsContext` y `PrivateRoute` esperan a que termine, conforme al arranque coordinado de la sección 3.2 de la spec B. Se comprueba un POST compartido al arrancar y otro para los dos 401 posteriores, con un único reintento de ajustes por pestaña. Antes de liberar los 401 se espera al segundo posterior al `iat` del bootstrap: el refresh del backend actual no añade `jti` y emitiría el mismo JWT en el mismo segundo. No se modifica producción para provocar peticiones antes de disponer del token.
+
 ~~~ts
 import { expect, Page, test } from '@playwright/test';
 import { createUser, loginUI } from '../helpers/users';
@@ -7743,7 +7845,11 @@ function latch() {
   const promise = new Promise<void>(resolve => { release = resolve; });
   return { promise, release };
 }
-test('dos pestañas: bootstrap y varios 401 comparten una renovación', async ({ page, context, request }) => {
+test('dos pestañas: bootstrap y varios 401 comparten una renovación por fase', async ({
+  page,
+  context,
+  request,
+}) => {
   const user = await createUser(request);
   await loginUI(page, user);
   const other = await context.newPage();
@@ -7754,34 +7860,79 @@ test('dos pestañas: bootstrap y varios 401 comparten una renovación', async ({
   expect(cookie.sameSite).toBe('Strict');
   expect(cookie.path).toBe('/api/auth');
   expect(await page.evaluate(() => Boolean(navigator.locks && window.BroadcastChannel))).toBe(true);
-  const gate = latch(); let refreshes = 0;
+  const bootstrap = latch();
+  const unauthorized = latch();
+  const renewal = latch();
+  let refreshes = 0;
+  let bootstrapIssuedAt = 0;
   const denied = new Set<Page>();
+  const retried = new Set<Page>();
+  const settingsRequests = new Map<Page, number>();
   await context.route('**/api/auth/refresh', async route => {
-    refreshes += 1; await gate.promise; await route.continue();
+    const attempt = ++refreshes;
+    await (attempt === 1 ? bootstrap.promise : renewal.promise);
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    if (attempt === 1) {
+      const { token } = await response.json();
+      bootstrapIssuedAt = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).iat;
+    }
+    await route.fulfill({ response });
   });
   await context.route('**/api/account/settings', async route => {
     const source = route.request().frame().page();
+    settingsRequests.set(source, (settingsRequests.get(source) || 0) + 1);
     if (!denied.has(source)) {
       denied.add(source);
-      await route.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"sesión"}' });
-    } else await route.continue();
+      await unauthorized.promise;
+      await route.fulfill({
+        status: 401,
+        contentType: 'application/json',
+        body: '{"error":"sesión"}',
+      });
+    } else {
+      const response = await route.fetch();
+      expect(response.ok()).toBe(true);
+      await route.fulfill({ response });
+      retried.add(source);
+    }
   });
   try {
     await Promise.all([page.goto('about:blank'), other.goto('about:blank')]);
-    await Promise.all([page.goto('/notes', { waitUntil: 'domcontentloaded' }), other.goto('/notes', { waitUntil: 'domcontentloaded' })]);
-    await expect.poll(() => denied.size).toBe(2);
+    await Promise.all([
+      page.goto('/notes', { waitUntil: 'domcontentloaded' }),
+      other.goto('/notes', { waitUntil: 'domcontentloaded' }),
+    ]);
+    // SettingsContext espera al bootstrap antes de pedir ajustes.
     await expect.poll(() => refreshes).toBe(1);
-    gate.release();
+    expect(denied.size).toBe(0);
+    bootstrap.release();
+    await expect.poll(() => denied.size).toBe(2);
+    expect(refreshes).toBe(1);
+    // El servidor actual firma refresh sin jti: en el mismo segundo emitiría
+    // el mismo JWT, que las dos pestañas excluirían tras sus 401.
+    await expect.poll(() => Math.floor(Date.now() / 1000)).toBeGreaterThan(bootstrapIssuedAt);
+    unauthorized.release();
+    await expect.poll(() => refreshes).toBe(2);
+    renewal.release();
+    await expect.poll(() => retried.size).toBe(2);
+    expect([...settingsRequests.values()]).toEqual([2, 2]);
     for (const tab of [page, other]) {
       await expect(tab.getByPlaceholder('Añade una nota...')).toBeVisible();
       await expect(tab).toHaveURL(/\/notes$/);
-      expect(await tab.evaluate(() => {
-        const values = [...Object.values(localStorage), ...Object.values(sessionStorage)];
-        return values.some(value => /eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\./.test(value));
-      })).toBe(false);
+      expect(
+        await tab.evaluate(() => {
+          const values = [...Object.values(localStorage), ...Object.values(sessionStorage)];
+          return values.some(value => /eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\./.test(value));
+        })
+      ).toBe(false);
     }
-    expect(refreshes).toBe(1);
-  } finally { gate.release(); }
+    expect(refreshes).toBe(2);
+  } finally {
+    bootstrap.release();
+    unauthorized.release();
+    renewal.release();
+  }
 });
 for (const mode of ['red', 'respuesta perdida']) {
   test(`dos pestañas terminan tras ${mode}`, async ({ page, context, request }) => {
@@ -7841,6 +7992,8 @@ test('un segundo 401 no vuelve a renovar ni a repetir cada original', async ({ p
 
 Crear `e2e/tests/sesion-medios.spec.ts` completo:
 
+Corrección B7f, E2: `NoteActionsMenuBase` abre por `onMouseEnter`, alterna por clic y cierra 500 ms después de salir; el foco por sí solo no abre. PDF y TXT tienen `role="menuitem"`. El spec enfoca la nota, activa Exportar con foco y Enter, comprueba `aria-expanded` y activa PDF también con teclado, sin depender del hover y su cierre temporizado. El componente del menú queda fuera de este arreglo y no se modifica.
+
 ~~~ts
 import { expect, test } from '@playwright/test';
 import { apiToken, auth, createUser, loginUI } from '../helpers/users';
@@ -7882,8 +8035,19 @@ test('logout remoto cancela imágenes e impresión y el cambio de cuenta no las 
     const card = other.locator(`.note-card[data-note-id="${note.id}"]`);
     await expect(card).toBeVisible();
     await expect.poll(() => pendingImages).toBeGreaterThan(0);
-    await card.getByTitle('Exportar', { exact: true }).hover();
-    await other.getByRole('menuitem', { name: 'PDF', exact: true }).click();
+    await card.locator('.focus-indicator').click();
+    await expect(card).toHaveClass(/focused/);
+    const exportButton = card.getByTitle('Exportar', { exact: true });
+    // Enter activa el clic sin abrir antes por hover ni armar el cierre al salir.
+    await other.mouse.move(0, 0);
+    await expect(exportButton).toHaveAttribute('aria-expanded', 'false');
+    await exportButton.focus();
+    await exportButton.press('Enter');
+    await expect(exportButton).toHaveAttribute('aria-expanded', 'true');
+    const pdf = other.getByRole('menuitem', { name: 'PDF', exact: true });
+    await expect(pdf).toBeVisible();
+    await pdf.focus();
+    await pdf.press('Enter');
     const frame = other.locator('#pdf-print-frame');
     await expect(frame).toHaveCount(1);
     await expect(frame).toHaveAttribute('sandbox', 'allow-same-origin allow-modals');
@@ -8051,7 +8215,7 @@ Conservar el evento de cancelación, la comparación de época, la espera de car
 bash scripts/e2e.sh
 ~~~
 
-Esperado: Vitest código 0, 2 archivos/7 casos, cinco nuevos. E2e código 0: cinco casos nuevos de B7 más todos los anteriores, incluidos los de Mailpit y el de recreación; tras este incremento son 18 Chromium y 1 `tras-recrear`. Delta backend 0/0, PG 0/0, frontend +1/+5; acumulado 53/563, 9/125 y 36/195. E2e +2 archivos/+5 casos. Registrar por separado el resultado real de cada runner, sin atribuir pruebas de navegador a Vitest.
+Esperado: Vitest código 0, 2 archivos/7 casos, cinco nuevos. E2e código 0: cinco casos nuevos de B7 más todos los anteriores, incluidos los de Mailpit y el de recreación; tras este incremento son 18 Chromium y 1 `tras-recrear`. Delta backend 0/0, PG 0/0, frontend +1/+5; acumulado 53/563, 9/125 y 36/208. E2e +2 archivos/+5 casos. Registrar por separado el resultado real de cada runner, sin atribuir pruebas de navegador a Vitest.
 
 - [ ] **Step 5: Formato y tipos.**
 
@@ -8076,7 +8240,7 @@ bash scripts/gate.sh
 bash scripts/e2e.sh
 ~~~
 
-Esperado: código 0 en ambos, backend 53/563, PostgreSQL 9/125, frontend 36/195 y cinco casos e2e nuevos sin perder ninguno. `scripts/gate.sh` incluye instalaciones, lint, tipos, build, formato, cobertura, PostgreSQL y manifest; se ejecuta en el entorno preparado de aceptación, nunca en este turno sin dependencias y con Docker prohibido. Su `test:ci` backend incluye `logSinks.test.ts` y las regresiones HTTP de logout por cookie, CSRF y Bearer opcional. Si el runner común ya invoca alguno de estos comandos, no invocarlo otra vez. Guardar evidencia con el hash que se revisa. No hacer push; pedir el OK de Nix sobre el candidato revisado antes de entrar en lavado.
+Esperado: código 0 en ambos, backend 53/563, PostgreSQL 9/125, frontend 36/208 y cinco casos e2e nuevos sin perder ninguno. `scripts/gate.sh` incluye instalaciones, lint, tipos, build, formato, cobertura, PostgreSQL y manifest; se ejecuta en el entorno preparado de aceptación, nunca en este turno sin dependencias y con Docker prohibido. Su `test:ci` backend incluye `logSinks.test.ts` y las regresiones HTTP de logout por cookie, CSRF y Bearer opcional. Si el runner común ya invoca alguno de estos comandos, no invocarlo otra vez. Guardar evidencia con el hash que se revisa. No hacer push; pedir el OK de Nix sobre el candidato revisado antes de entrar en lavado.
 
 No queda una espera de A4: los cinco casos de navegador anteriores son parte bloqueante de B7. Sigue pendiente, deliberadamente, el extremo servidor de B8: sesiones persistidas, digests, rotación atómica, tolerancia y replay, revocación concurrente y sustitución de la blacklist. Su entrada exige pruebas HTTP con `testDb` y repetir la aceptación sobre el nuevo cambio, sin reinterpretar los dobles de 409 de B7 como prueba SQL. La cookie de medios y el rechazo de estáticos siguen en B11/B12.
 
