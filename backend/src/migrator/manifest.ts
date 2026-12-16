@@ -1,5 +1,5 @@
 import { ClientBase } from 'pg';
-import { normalizeSql } from './sqlStatements';
+import { normalizeSql, tokenize } from './sqlStatements';
 
 /**
  * Manifiesto del esquema `public`: lo que la adopción compara (spec A 3.1). Cada sección es un
@@ -151,17 +151,51 @@ export function isEmptyManifest(m: SchemaManifest): boolean {
 }
 
 /**
+ * Al restaurar un dump, PostgreSQL reparte el cast de un ARRAY de literales varchar a text[]
+ * entre sus elementos. Solo igualamos esas dos formas de ANY, sin quitar tipos ni ordenar valores.
+ * Se hace al comparar: el manifiesto conserva la definición que devuelve PostgreSQL.
+ */
+function normalizeConstraint(def: string): string {
+  if (!def.startsWith('CHECK (')) {
+    return def;
+  }
+  const literal = /'(?:[^']|'')*'::character varying/g;
+  const array = new RegExp(
+    String.raw`\bANY \(\(ARRAY\[(${literal.source}(?:, ${literal.source})*)\]\)::text\[\]\)`,
+    'g'
+  );
+  // El mismo texto dentro de una cadena, un identificador o un comentario no es un cast.
+  let offset = 0;
+  const quoted = tokenize(def).flatMap(token => {
+    const start = offset;
+    offset += token.text.length;
+    return token.kind === 'quoted' || token.kind === 'comment' ? [[start, offset]] : [];
+  });
+  return def.replace(array, (match: string, values: string, start: number) => {
+    if (quoted.some(([from, to]) => from <= start && start < to)) {
+      return match;
+    }
+    return `ANY (ARRAY[${values.replace(literal, value => `(${value})::text`)}])`;
+  });
+}
+
+/**
  * Diferencias por nombre de objeto, sin datos: `falta` (en el esperado y no en la base),
  * `sobra` (al revés) y `distinto` (mismo nombre, otra definición). Las columnas van como
  * `tabla.columna`, solo de las tablas que están en los dos.
  */
 export function diffManifests(expected: SchemaManifest, actual: SchemaManifest): string[] {
   const out: string[] = [];
-  const compare = (label: string, e: Record<string, string>, a: Record<string, string>) => {
+  const compare = (
+    label: string,
+    e: Record<string, string>,
+    a: Record<string, string>,
+    normalize: (def: string) => string = def => def
+  ) => {
     for (const name of Object.keys(e)) {
       if (!(name in a)) {
         out.push(`falta ${label} ${name}`);
-      } else if (e[name] !== a[name]) {
+      } else if (normalize(e[name]) !== normalize(a[name])) {
         out.push(`distinto ${label} ${name}`);
       }
     }
@@ -187,7 +221,7 @@ export function diffManifests(expected: SchemaManifest, actual: SchemaManifest):
     columns(expected.tables, actual.tables),
     columns(actual.tables, expected.tables)
   );
-  compare('restricción', expected.constraints, actual.constraints);
+  compare('restricción', expected.constraints, actual.constraints, normalizeConstraint);
   compare('índice', expected.indexes, actual.indexes);
   compare('vista', expected.views, actual.views);
   compare('función', expected.functions, actual.functions);
