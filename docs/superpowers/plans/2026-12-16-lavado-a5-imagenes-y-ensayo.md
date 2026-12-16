@@ -485,6 +485,9 @@ para que B lo incluya en su lista:
 
 ## Preguntas para Nix
 
+Respondidas el 2026-12-16 (decisions.json `a5_plan_ok_2026_12_16`): 1, 2, 4 y 5 como la propuesta; 3, etiqueta
+exacta; 6, como Codex: Playwright también contra la pila migrada y la restaurada (se detalla en 11.1 antes de su build).
+
 1. Rama de publicación que documentan CONTRIBUTING, SECURITY y `despliegue.md`: propuesta, `main` después de
    mezclar `lavado`, y hasta entonces "`lavado` en curso". Codex: `main`, tras una integración autorizada.
 2. ¿`bcrypt-check.sh` en la VM antes de parar nada en el corte? Propuesta: sí, es lo único que prueba aarch64.
