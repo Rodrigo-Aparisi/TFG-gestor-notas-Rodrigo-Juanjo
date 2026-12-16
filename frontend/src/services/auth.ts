@@ -1,7 +1,17 @@
 import axios from 'axios';
 import { User } from '../types';
 import { themeService } from './themeService';
-import { tokenStore, sessionClosedError, logoutsSettled } from './tokenStore';
+import { tokenStore, sessionClosedError, isSessionClosedError } from './tokenStore';
+import { createSessionCoordinator } from './sessionCoordinator';
+import { createSessionBridge, ChannelPort } from './sessionBridge';
+import {
+  beginSession,
+  closeSession,
+  sessionVersion,
+  localSessionVersion,
+  synchronizeSession,
+  waitForSessionLogouts,
+} from './sessionLifecycle';
 import { getFriendlyErrorMessage } from '../utils/errorMessages';
 
 const api = axios.create({
@@ -10,6 +20,34 @@ const api = axios.create({
   headers: {
     'X-Requested-With': 'XMLHttpRequest', // Defensa CSRF: el backend la exige en métodos mutantes
   },
+});
+
+let channel: ChannelPort | undefined;
+try {
+  if (window.isSecureContext && typeof BroadcastChannel !== 'undefined') {
+    channel = new BroadcastChannel('olympus-session-v1');
+  }
+} catch {
+  channel = undefined;
+}
+const bridge = createSessionBridge({
+  getToken: tokenStore.get,
+  version: sessionVersion,
+  localVersion: localSessionVersion,
+  channel,
+  lock:
+    typeof navigator.locks?.request === 'function'
+      ? async (signal, work) =>
+          navigator.locks.request('olympus-session-refresh', { mode: 'exclusive', signal }, work)
+      : undefined,
+});
+const refresh = createSessionCoordinator({
+  store: tokenStore,
+  version: sessionVersion,
+  ...bridge,
+  request: async signal =>
+    (await api.post<{ token: string }>('/auth/refresh', {}, { signal })).data.token,
+  conflict: error => axios.isAxiosError(error) && error.response?.status === 409,
 });
 
 // Interfaces
@@ -44,20 +82,21 @@ interface UpdateResponse {
 
 export const authService = {
   login: async (credentials: LoginCredentials): Promise<AuthResponse> => {
-    // Antes, que terminen los logouts en curso, también los que empiecen durante la espera
-    // (cada uno, como mucho, su plazo de 3 s).
-    await logoutsSettled();
+    await waitForSessionLogouts();
+    synchronizeSession();
+    const epoch = tokenStore.epoch();
+    const version = sessionVersion();
     try {
       const response = await api.post<AuthResponse>('/auth/login', credentials);
-      if (response.data && response.data.token) {
-        const { token, user } = response.data;
-
-        // Access token en memoria (no localStorage). El user queda como marcador de sesión.
-        tokenStore.set(token);
-        localStorage.setItem('user', JSON.stringify(user));
+      if (tokenStore.epoch() !== epoch || sessionVersion() !== version) throw sessionClosedError();
+      if (response.data?.token) {
+        beginSession();
+        tokenStore.set(response.data.token);
+        localStorage.setItem('user', JSON.stringify(response.data.user));
       }
       return response.data;
     } catch (error: unknown) {
+      if (isSessionClosedError(error)) throw error;
       throw new Error(getFriendlyErrorMessage(error, 'Error en el inicio de sesión'));
     }
   },
@@ -72,20 +111,17 @@ export const authService = {
   },
 
   updateUser: async (userData: UpdateUserData): Promise<UpdateResponse> => {
+    const epoch = tokenStore.epoch();
+    const version = sessionVersion();
     try {
       const response = await api.put<UpdateResponse>('/auth/update', userData, {
-        headers: {
-          Authorization: `Bearer ${tokenStore.get()}`,
-        },
+        headers: { Authorization: `Bearer ${tokenStore.get()}` },
       });
-
-      if (response.data.user) {
-        // Actualizar localStorage (Context API actualizará el estado)
-        localStorage.setItem('user', JSON.stringify(response.data.user));
-      }
-
+      if (tokenStore.epoch() !== epoch || sessionVersion() !== version) throw sessionClosedError();
+      if (response.data.user) localStorage.setItem('user', JSON.stringify(response.data.user));
       return response.data;
     } catch (error: unknown) {
+      if (isSessionClosedError(error)) throw error;
       throw new Error(getFriendlyErrorMessage(error, 'Error al actualizar el usuario'));
     }
   },
@@ -113,6 +149,7 @@ export const authService = {
       {},
       {
         signal,
+        timeout: 3000,
         ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}),
       }
     );
@@ -120,9 +157,7 @@ export const authService = {
 
   logout: () => {
     themeService.resetToDefault();
-    tokenStore.clear();
-    // refreshToken se limpia con clearCookie en el backend
-    localStorage.removeItem('user');
+    closeSession();
   },
 
   isAuthenticated: (): boolean => {
@@ -151,21 +186,9 @@ export const authService = {
     return null;
   },
 
-  refreshAccessToken: async (): Promise<string> => {
-    // No necesita leer refreshToken de localStorage — la cookie se envía automáticamente
-    const epoch = tokenStore.epoch();
-    try {
-      const response = await api.post<{ token: string }>('/auth/refresh', {});
-      if (tokenStore.epoch() === epoch) {
-        const newToken = response.data.token;
-        tokenStore.set(newToken);
-        return newToken;
-      }
-    } catch (error) {
-      if (tokenStore.epoch() === epoch) throw error;
-    }
-    // La sesión se cerró mientras tanto (logout): ni su token ni su fallo deben tocarla.
-    throw sessionClosedError();
+  refreshAccessToken: (excluded?: string | null): Promise<string> => {
+    if (synchronizeSession()) return Promise.reject(sessionClosedError());
+    return refresh.refresh(excluded);
   },
 
   getCurrentUser: (): User | null => {

@@ -7100,7 +7100,7 @@ try {
 const bridge = createSessionBridge({
   getToken: tokenStore.get, version: sessionVersion, localVersion: localSessionVersion, channel,
   lock: typeof navigator.locks?.request === 'function'
-    ? (signal, work) => navigator.locks.request('olympus-session-refresh', { mode: 'exclusive', signal }, work)
+    ? async (signal, work) => navigator.locks.request('olympus-session-refresh', { mode: 'exclusive', signal }, work)
     : undefined,
 });
 const refresh = createSessionCoordinator({
