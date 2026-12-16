@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { CreateGroupNoteData } from '../../types';
 
 interface CreateGroupNoteFormProps {
-  newNote: CreateGroupNoteData & { images: string[] };
+  newNote: CreateGroupNoteData;
   isLoading: boolean;
-  setNewNote: React.Dispatch<React.SetStateAction<CreateGroupNoteData & { images: string[] }>>;
-  handleCreateNote: () => Promise<void>;
+  setNewNote: React.Dispatch<React.SetStateAction<CreateGroupNoteData>>;
+  handleCreateNote: () => Promise<unknown>;
+  // Groups.tsx lo pasa, pero el formulario todavía no sube imágenes.
+  handleImageUpload?: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
   autoResizeTextarea: (element: HTMLTextAreaElement) => void;
 }
 

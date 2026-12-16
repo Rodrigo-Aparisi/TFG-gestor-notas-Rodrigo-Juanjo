@@ -91,7 +91,13 @@ const Probe: React.FC = () => {
         onClick={() => {
           // Lo que hace Login.tsx tras un POST /auth/login correcto.
           setToken('login-token');
-          setUser({ id: 'user-1', username: 'ana', email: 'ana@example.test' });
+          setUser({
+            id: 'user-1',
+            username: 'ana',
+            email: 'ana@example.test',
+            created_at: new Date(0),
+            updated_at: new Date(0),
+          });
         }}
       >
         Entrar

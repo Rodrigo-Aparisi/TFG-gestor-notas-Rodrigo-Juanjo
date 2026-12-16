@@ -26,10 +26,12 @@ interface NotesContentProps {
   onRemoveFromGroup: (groupId: string) => Promise<void>;
 
   // Note creation
-  newNote: { title: string; content: string };
+  newNote: { title: string; content: string; images: string[] };
   isExpanded: boolean;
   isLoading: boolean;
-  setNewNote: React.Dispatch<React.SetStateAction<{ title: string; content: string }>>;
+  setNewNote: React.Dispatch<
+    React.SetStateAction<{ title: string; content: string; images: string[] }>
+  >;
   setIsExpanded: React.Dispatch<React.SetStateAction<boolean>>;
   handleCreateNote: () => Promise<void>;
   handleKeyDown: (

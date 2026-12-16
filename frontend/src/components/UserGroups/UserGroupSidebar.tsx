@@ -2,8 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { Group } from '../../types';
 import { FaEdit } from 'react-icons/fa';
 
+// Solo usa id, name e isDefault; Groups.tsx le pasa UserGroup, que no tiene color ni noteIds.
+type SidebarGroup = Pick<Group, 'id' | 'name' | 'isDefault'>;
+
 interface UserGroupSidebarProps {
-  groups: Group[];
+  groups: SidebarGroup[];
   activeGroup: string;
   onGroupSelect: (groupId: string) => void;
   onEditGroupName: (groupId: string) => void;
@@ -18,7 +21,7 @@ const UserGroupSidebar: React.FC<UserGroupSidebarProps> = ({
   onEditGroupDescription,
 }) => {
   // Mantener una copia local de los grupos para asegurar que los cambios se reflejan
-  const [localGroups, setLocalGroups] = useState<Group[]>(groups);
+  const [localGroups, setLocalGroups] = useState<SidebarGroup[]>(groups);
 
   // Actualizar los grupos locales cuando cambian los props
   useEffect(() => {

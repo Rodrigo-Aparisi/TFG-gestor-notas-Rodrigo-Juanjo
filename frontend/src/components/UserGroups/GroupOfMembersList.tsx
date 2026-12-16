@@ -39,7 +39,9 @@ const GroupOfMembersList: React.FC<GroupOfMembersListProps> = ({
   const handleRoleChange = (memberId: string, newRole: string) => {
     // Actualizar el estado local primero
     setLocalMembers(prevMembers =>
-      prevMembers.map(member => (member.id === memberId ? { ...member, role: newRole } : member))
+      prevMembers.map(member =>
+        member.id === memberId ? { ...member, role: newRole as GroupMember['role'] } : member
+      )
     );
 
     // Luego llamar a la función del prop

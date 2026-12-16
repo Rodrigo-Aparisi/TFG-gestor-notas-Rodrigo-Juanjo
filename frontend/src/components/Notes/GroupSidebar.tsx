@@ -7,8 +7,9 @@ interface GroupSidebarProps {
   activeGroup: string;
   onGroupSelect: (groupId: string) => void;
   onDeleteGroup: (groupId: string, event: React.MouseEvent) => void;
-  onMoveGroup: (groupId: string, direction: 'up' | 'down') => void;
-  onEditGroup: (group: Group, event: React.MouseEvent) => void;
+  // Trash.tsx no los pasa.
+  onMoveGroup?: (groupId: string, direction: 'up' | 'down') => void;
+  onEditGroup?: (group: Group, event: React.MouseEvent) => void;
 }
 
 const GroupSidebar: React.FC<GroupSidebarProps> = ({
@@ -54,7 +55,7 @@ const GroupSidebar: React.FC<GroupSidebarProps> = ({
                   className="action-button edit-button"
                   onClick={e => {
                     e.stopPropagation();
-                    onEditGroup(group, e);
+                    onEditGroup?.(group, e);
                   }}
                   title="Editar grupo"
                 >
@@ -71,7 +72,7 @@ const GroupSidebar: React.FC<GroupSidebarProps> = ({
                     className="action-button"
                     onClick={e => {
                       e.stopPropagation();
-                      onMoveGroup(group.id, 'up');
+                      onMoveGroup?.(group.id, 'up');
                     }}
                     title="Mover hacia arriba"
                   >
@@ -83,7 +84,7 @@ const GroupSidebar: React.FC<GroupSidebarProps> = ({
                     className="action-button"
                     onClick={e => {
                       e.stopPropagation();
-                      onMoveGroup(group.id, 'down');
+                      onMoveGroup?.(group.id, 'down');
                     }}
                     title="Mover hacia abajo"
                   >

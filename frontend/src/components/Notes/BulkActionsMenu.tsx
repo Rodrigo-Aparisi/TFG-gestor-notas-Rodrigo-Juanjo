@@ -24,7 +24,7 @@ const BulkActionsMenu: React.FC<BulkActionsMenuProps> = ({
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0 });
   const [isHovering, setIsHovering] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Función para actualizar la posición del dropdown
   const updateDropdownPosition = () => {
@@ -162,7 +162,6 @@ const BulkActionsMenu: React.FC<BulkActionsMenuProps> = ({
                           color: '#333',
                           background: 'none',
                           border: 'none',
-                          borderLeft: `4px solid ${group.color}`,
                         } as React.CSSProperties
                       }
                       onMouseOver={e => {

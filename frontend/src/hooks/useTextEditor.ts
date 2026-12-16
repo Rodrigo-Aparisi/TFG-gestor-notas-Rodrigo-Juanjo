@@ -2,7 +2,9 @@ import { useCallback } from 'react';
 import toast from 'react-hot-toast';
 
 interface UseTextEditorProps {
-  setNewNote: React.Dispatch<React.SetStateAction<{ title: string; content: string }>>;
+  setNewNote: React.Dispatch<
+    React.SetStateAction<{ title: string; content: string; images: string[] }>
+  >;
   handleNoteChange: (id: string, field: 'title' | 'content', value: string) => void;
 }
 

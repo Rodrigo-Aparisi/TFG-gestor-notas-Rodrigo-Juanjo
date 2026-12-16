@@ -2,7 +2,7 @@ import React from 'react';
 
 interface GroupTabsProps {
   activeTab: 'notes' | 'members';
-  onTabChange: (tab: 'notes' | 'members' | 'papelera') => void;
+  onTabChange: (tab: 'notes' | 'members') => void;
 }
 
 const GroupTabs: React.FC<GroupTabsProps> = ({ activeTab, onTabChange }) => {

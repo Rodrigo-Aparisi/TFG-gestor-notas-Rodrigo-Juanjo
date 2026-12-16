@@ -6,10 +6,10 @@ interface UseGroupActionsProps {
   markedNotes: string[];
   setMarkedNotes: React.Dispatch<React.SetStateAction<string[]>>;
   loadNotes: () => void;
-  handleCreateGroup: (noteIds: string[]) => Promise<boolean>;
+  handleCreateGroup: (noteIds: string[]) => Promise<boolean | undefined>;
   handleUpdateGroup: (groupId: string, data: { name: string; color: string }) => Promise<boolean>;
-  handleAddNoteToGroup: (groupId: string, noteId: string) => Promise<void>;
-  handleRemoveNoteFromGroup: (groupId: string, noteId: string) => Promise<void>;
+  handleAddNoteToGroup: (groupId: string, noteId: string) => Promise<unknown>;
+  handleRemoveNoteFromGroup: (groupId: string, noteId: string) => Promise<unknown>;
   setShowGroupModal: React.Dispatch<React.SetStateAction<boolean>>;
   setNoteNewGroup: React.Dispatch<React.SetStateAction<{ name: string; color: string }>>;
   newNoteGroup: { name: string; color: string };

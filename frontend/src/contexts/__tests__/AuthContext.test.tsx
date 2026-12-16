@@ -40,7 +40,13 @@ const TestComponent: React.FC = () => {
       <button
         data-testid="login-btn"
         onClick={() => {
-          setUser({ id: 'user-1', username: 'testuser', email: 'test@example.com' });
+          setUser({
+            id: 'user-1',
+            username: 'testuser',
+            email: 'test@example.com',
+            created_at: new Date(0),
+            updated_at: new Date(0),
+          });
           setToken('test-token-123');
         }}
       >

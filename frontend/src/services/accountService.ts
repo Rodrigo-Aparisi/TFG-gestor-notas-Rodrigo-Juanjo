@@ -139,7 +139,7 @@ export const accountService = {
     }
   },
 
-  deleteUserAccount: async (userId, password) => {
+  deleteUserAccount: async (userId: string | undefined, password: string) => {
     if (!userId) throw new Error('ID de usuario no proporcionado');
 
     try {

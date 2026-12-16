@@ -75,7 +75,7 @@ export function useGroups() {
             name: response.group.name,
             color: response.group.color,
             noteIds: Array.isArray(response.group.note_ids)
-              ? response.group.note_ids.filter((id): id is string => id !== null)
+              ? response.group.note_ids.filter((id: string | null): id is string => id !== null)
               : [],
             isDefault: false,
           };
