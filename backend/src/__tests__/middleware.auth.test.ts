@@ -71,15 +71,12 @@ describe('authenticateToken middleware', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    jest
-      .mocked(sessions.authorize)
-      .mockReset()
-      .mockResolvedValue({
-        id: 'user-xyz',
-        email: 'user@test.com',
-        sessionId: 's',
-        authVersion: 1,
-      });
+    jest.mocked(sessions.authorize).mockReset().mockResolvedValue({
+      id: 'user-xyz',
+      email: 'user@test.com',
+      sessionId: 's',
+      authVersion: 1,
+    });
     mockNext = jest.fn();
   });
 

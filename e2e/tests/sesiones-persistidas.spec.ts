@@ -97,14 +97,14 @@ test('reutilizar un refresh consumido revoca la familia en ambas páginas', asyn
   expect(replay.status).toBe(401);
   expect(replay.body.token).toBeUndefined();
   for (const page of [first, second]) {
-    expect(
-      await page.evaluate(
-        async token =>
-          (await fetch('/api/account/profile', { headers: { Authorization: 'Bearer ' + token } }))
-            .status,
-        seed.token
-      )
-    ).toBe(401);
+    const profile = await page.evaluate(async token => {
+      const response = await fetch('/api/account/profile', {
+        headers: { Authorization: 'Bearer ' + token },
+      });
+      return { status: response.status, body: await response.json() };
+    }, seed.token);
+    expect(profile.status).toBe(401);
+    expect(profile.body.code).toBe('SESSION_REVOKED');
   }
 });
 test('el límite absoluto del servidor termina el arranque en dos páginas', async ({ context }) => {

@@ -53,7 +53,9 @@ export async function cleanupSessions(
   for (let batch = 0; batch < maxBatches; batch += 1) {
     const removed = await cleanupBatch(db, clock, limit);
     total += removed;
-    if (removed < limit) break;
+    if (removed < limit) {
+      break;
+    }
   }
   return total;
 }

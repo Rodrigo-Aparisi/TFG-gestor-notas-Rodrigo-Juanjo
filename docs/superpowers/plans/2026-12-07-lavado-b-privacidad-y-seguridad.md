@@ -9086,15 +9086,38 @@ import { AuthUser } from '../models/types';
 import { AppError } from '../errors/AppError';
 import { readAccess } from '../services/sessionCredentials';
 import { sessions } from '../services/sessions';
-declare global { namespace Express { interface Request { user?: AuthUser; } } }
-export const authenticateToken = async (req: Request,res: Response,next: NextFunction) => {
-  const token=req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
-  if(!token) { return res.status(401).json({success:false,error:'Access denied - No token'}); }
-  try { req.user=await sessions.authorize(readAccess(token)); next(); }
-  catch(error) {
-    if(error instanceof jwt.TokenExpiredError) { return res.status(401).json({success:false,error:'Token expired',code:'TOKEN_EXPIRED'}); }
-    if(error instanceof AppError) { return res.status(error.statusCode).json({success:false,error:error.message,code:error.code}); }
-    return res.status(403).json({success:false,error:'Invalid token',code:'INVALID_TOKEN'});
+declare global {
+  namespace Express {
+    interface Request {
+      user?: AuthUser;
+    }
+  }
+}
+export const authenticateToken = async (req: Request, res: Response, next: NextFunction) => {
+  const token = req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
+  if (!token) {
+    return res.status(401).json({ success: false, error: 'Access denied - No token' });
+  }
+  try {
+    req.user = await sessions.authorize(readAccess(token));
+    next();
+  } catch (error) {
+    if (error instanceof jwt.TokenExpiredError) {
+      return res
+        .status(401)
+        .json({ success: false, error: 'Token expired', code: 'TOKEN_EXPIRED' });
+    }
+    if (error instanceof AppError) {
+      return res.status(error.statusCode).json({
+        success: false,
+        error:
+          error.code === 'AUTH_UNAVAILABLE'
+            ? 'Servicio temporalmente no disponible'
+            : 'Sesión no válida',
+        code: error.code,
+      });
+    }
+    return res.status(403).json({ success: false, error: 'Invalid token', code: 'INVALID_TOKEN' });
   }
 };
 ~~~
@@ -9252,7 +9275,12 @@ const makeExpiredToken=():string=>{
 En beforeEach, añadir:
 
 ~~~ts
-jest.mocked(sessions.authorize).mockReset().mockResolvedValue({id:'user-xyz',email:'user@test.com',sessionId:'s',authVersion:1});
+jest.mocked(sessions.authorize).mockReset().mockResolvedValue({
+  id: 'user-xyz',
+  email: 'user@test.com',
+  sessionId: 's',
+  authVersion: 1,
+});
 ~~~
 
 Eliminar los tres `mockPool.query.mockResolvedValueOnce`/`mockRejectedValueOnce` de los casos válido, blacklist y caída, y retirar el import y constante `mockPool` sin uso. En blacklist instalar `jest.mocked(sessions.authorize).mockRejectedValueOnce(new UnauthorizedError('Sesión revocada','SESSION_REVOKED'))`; sustituir sus aserciones por:
@@ -9528,23 +9556,64 @@ Esperado: código 1 por módulo ausente. Tres contratos de PG real, sin sustitui
 ~~~ts
 import { Pool } from 'pg';
 import { sessionClock } from './sessionCredentials';
-export async function cleanupSessions(db:Pool,clock:()=>Date=()=>sessionClock.now(),limit=100):Promise<number>{
-  if(!Number.isInteger(limit)||limit<1||limit>100) { throw new Error('lote_invalido'); }
-  const c=await db.connect();
-  try{
+async function cleanupBatch(db: Pool, clock: () => Date, limit: number): Promise<number> {
+  const c = await db.connect();
+  try {
     await c.query('BEGIN');
-    const now=clock();
-    const candidates=(await c.query<{id:string;user_id:string}>('SELECT id,user_id FROM auth_sessions WHERE expires_at<=$1 ORDER BY user_id,id LIMIT $2',[now,limit])).rows;
-    for(const user of [...new Set(candidates.map(s=>s.user_id))].sort()) { await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[user]); }
-    let removed=0;
-    for(const s of candidates){
-      await c.query('SELECT id FROM auth_sessions WHERE id=$1 FOR UPDATE',[s.id]);
-      const r=await c.query('DELETE FROM auth_sessions WHERE id=$1 AND expires_at<=$2',[s.id,now]);
-      removed+=r.rowCount??0;
+    const now = clock();
+    const candidates = (
+      await c.query<{ id: string; user_id: string }>(
+        'SELECT id,user_id FROM auth_sessions WHERE expires_at<=$1 ORDER BY user_id,id LIMIT $2',
+        [now, limit]
+      )
+    ).rows;
+    for (const user of [...new Set(candidates.map(s => s.user_id))].sort()) {
+      await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [user]);
     }
-    await c.query('COMMIT'); return removed;
-  }catch(error){await c.query('ROLLBACK');throw error;}
-  finally{c.release();}
+    let removed = 0;
+    for (const s of candidates) {
+      await c.query('SELECT id FROM auth_sessions WHERE id=$1 FOR UPDATE', [s.id]);
+      const r = await c.query('DELETE FROM auth_sessions WHERE id=$1 AND expires_at<=$2', [
+        s.id,
+        now,
+      ]);
+      removed += r.rowCount ?? 0;
+    }
+    await c.query('COMMIT');
+    return removed;
+  } catch (error) {
+    await c.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    c.release();
+  }
+}
+// Tamaño y número de lotes se pueden reducir en pruebas; producción conserva 100 y 20.
+export async function cleanupSessions(
+  db: Pool,
+  clock: () => Date = () => sessionClock.now(),
+  limit = 100,
+  maxBatches = 20
+): Promise<number> {
+  if (
+    !Number.isInteger(limit) ||
+    limit < 1 ||
+    limit > 100 ||
+    !Number.isInteger(maxBatches) ||
+    maxBatches < 1 ||
+    maxBatches > 20
+  ) {
+    throw new Error('lote_invalido');
+  }
+  let total = 0;
+  for (let batch = 0; batch < maxBatches; batch += 1) {
+    const removed = await cleanupBatch(db, clock, limit);
+    total += removed;
+    if (removed < limit) {
+      break;
+    }
+  }
+  return total;
 }
 ~~~
 
@@ -9554,13 +9623,29 @@ El lote cuenta familias, y la cascada elimina todos sus digests juntos para no d
 const { cleanupSessions } = await import('./services/sessionCleanup');
 ~~~
 
-En el try de la función existente `cleanupExpiredTokens`, antes del DELETE de resets heredados, insertar:
+Sustituir `cleanupExpiredTokens` por dos limpiezas con try/catch independientes, para que el fallo de sesiones no omita el borrado de resets:
 
 ~~~ts
-await cleanupSessions(pool);
+async function cleanupExpiredTokens() {
+  try {
+    await cleanupSessions(pool);
+  } catch {
+    logger.error('Error al limpiar sesiones');
+  }
+  try {
+    const result = await pool.query(
+      'DELETE FROM password_reset_tokens WHERE expires_at < NOW() OR used = TRUE'
+    );
+    if (result.rowCount && result.rowCount > 0) {
+      logger.info(`Tokens expirados eliminados: ${result.rowCount}`);
+    }
+  } catch (error) {
+    logger.error('Error al limpiar tokens de restablecimiento');
+  }
+}
 ~~~
 
-Conservar `tokenRuns`, `cleanupIntervalId`, `stop`, `inFlight` y el catch con `logger.error('Error al limpiar tokens')`. No se añade log dinámico; `safe` no cambia. El reset heredado se sigue limpiando hasta que B9 lo sustituya, y nunca se eliminan refresh consumidos por su `consumed_at`.
+Conservar `tokenRuns`, `cleanupIntervalId`, `stop` e `inFlight`. Cada captura registra su propio texto literal, sin mensajes del error ni identificadores; `safe` no cambia. El reset heredado se sigue limpiando hasta que B9 lo sustituya, y nunca se eliminan refresh consumidos por su `consumed_at`.
 
 - [ ] **Step 4: Ejecutar el verde.**
 
@@ -9642,8 +9727,15 @@ test('reutilizar un refresh consumido revoca la familia en ambas páginas',async
     return {status:r.status,body:await r.json()};
   });
   expect(replay.status).toBe(401); expect(replay.body.token).toBeUndefined();
-  for(const page of [first,second]){
-    expect(await page.evaluate(async token=>(await fetch('/api/account/profile',{headers:{Authorization:'Bearer '+token}})).status,seed.token)).toBe(401);
+  for (const page of [first, second]) {
+    const profile = await page.evaluate(async token => {
+      const response = await fetch('/api/account/profile', {
+        headers: { Authorization: 'Bearer ' + token },
+      });
+      return { status: response.status, body: await response.json() };
+    }, seed.token);
+    expect(profile.status).toBe(401);
+    expect(profile.body.code).toBe('SESSION_REVOKED');
   }
 });
 test('el límite absoluto del servidor termina el arranque en dos páginas',async({context})=>{

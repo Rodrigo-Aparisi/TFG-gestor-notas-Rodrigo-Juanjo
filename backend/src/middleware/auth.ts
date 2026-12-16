@@ -26,16 +26,14 @@ export const authenticateToken = async (req: Request, res: Response, next: NextF
         .json({ success: false, error: 'Token expired', code: 'TOKEN_EXPIRED' });
     }
     if (error instanceof AppError) {
-      return res
-        .status(error.statusCode)
-        .json({
-          success: false,
-          error:
-            error.code === 'AUTH_UNAVAILABLE'
-              ? 'Servicio temporalmente no disponible'
-              : 'Sesión no válida',
-          code: error.code,
-        });
+      return res.status(error.statusCode).json({
+        success: false,
+        error:
+          error.code === 'AUTH_UNAVAILABLE'
+            ? 'Servicio temporalmente no disponible'
+            : 'Sesión no válida',
+        code: error.code,
+      });
     }
     return res.status(403).json({ success: false, error: 'Invalid token', code: 'INVALID_TOKEN' });
   }

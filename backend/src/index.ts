@@ -64,6 +64,10 @@ async function main(): Promise<void> {
   async function cleanupExpiredTokens() {
     try {
       await cleanupSessions(pool);
+    } catch {
+      logger.error('Error al limpiar sesiones');
+    }
+    try {
       const result = await pool.query(
         'DELETE FROM password_reset_tokens WHERE expires_at < NOW() OR used = TRUE'
       );
@@ -71,7 +75,7 @@ async function main(): Promise<void> {
         logger.info(`Tokens expirados eliminados: ${result.rowCount}`);
       }
     } catch (error) {
-      logger.error('Error al limpiar tokens');
+      logger.error('Error al limpiar tokens de restablecimiento');
     }
   }
 
