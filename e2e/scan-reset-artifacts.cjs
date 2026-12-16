@@ -109,6 +109,7 @@ try {
     process.stdout.write('reset_scanner_autoprueba_ok\n');
   } else {
     const runnerLog = process.argv.includes('--runner-log');
+    const runnerOutput = runnerLog ? fs.readFileSync(0) : undefined;
     const hashes = fs
       .readFileSync(path.join(__dirname, '.reset-digests'), 'utf8')
       .trim()
@@ -116,7 +117,7 @@ try {
     if (hashes.length < (runnerLog ? 1 : 4) || hashes.some(h => !/^[0-9a-f]{64}$/.test(h)))
       throw new Error('registro_incompleto');
     const scan = checker(new Set(hashes)),
-      input = fs.readFileSync(0);
+      input = runnerOutput ?? fs.readFileSync(0);
     scan(input);
     if (runnerLog) {
       process.stdout.write(input);
@@ -130,9 +131,23 @@ try {
       process.stdout.write('reset_privacidad_verificada\n');
     }
   }
-} catch {
+} catch (error) {
+  const reason =
+    error instanceof Error &&
+    [
+      'registro_incompleto',
+      'limite',
+      'zip_invalido',
+      'sin_artefactos',
+      'detector_inoperante',
+      'zip_no_admitido',
+      'secreto',
+      'enlace_no_admitido',
+    ].includes(error.message)
+      ? error.message
+      : 'lectura';
   if (!process.argv.includes('--self-test'))
     for (const root of roots) fs.rmSync(root, { recursive: true, force: true });
-  process.stderr.write('reset_privacidad_fallo\n');
+  process.stderr.write('reset_privacidad_fallo ' + reason + '\n');
   process.exitCode = 1;
 }
