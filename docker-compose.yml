@@ -144,12 +144,12 @@ services:
         condition: service_healthy
     ports:
       # 127.0.0.1:8080 por defecto, donde Caddy lo busca en la VM (K-90)
-      - '${FRONTEND_BIND:-127.0.0.1}:${FRONTEND_PORT:-8080}:80'
+      - '${FRONTEND_BIND:-127.0.0.1}:${FRONTEND_PORT:-8080}:8080'
     networks:
       - app
     healthcheck:
       # 127.0.0.1 y no localhost: nginx solo escucha en IPv4 (K-53)
-      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:80/ 2>/dev/null || exit 1']
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:8080/ 2>/dev/null || exit 1']
       interval: 30s
       timeout: 5s
       retries: 3
