@@ -7707,10 +7707,11 @@ Añadir el import de `tokenStore` desde `../../services/tokenStore` y estos dos 
 
 ~~~ts
 it('el cierre de sesión retira el src y el iframe pendiente sin imprimir', async () => {
-  const pending = exportAsPDF('Privado', 'Texto', { images: ['/note-images/uno.png'] });
+  const pending = exportAsPDF('Privado', 'Texto', { images: ['/note-images/uno.png', '/note-images/pendiente.png'] });
   const frame = document.querySelector('iframe')!;
   const image = frame.contentDocument!.querySelector('img')!;
   const print = vi.spyOn(frame.contentWindow!, 'print').mockImplementation(() => {});
+  image.dispatchEvent(new Event('load'));
   tokenStore.clear();
   await pending;
   expect(image.getAttribute('src')).toBeNull();
@@ -7718,9 +7719,10 @@ it('el cierre de sesión retira el src y el iframe pendiente sin imprimir', asyn
   expect(print).not.toHaveBeenCalled();
 });
 it('una exportación nueva cancela completamente la anterior', async () => {
-  const first = exportAsPDF('Primera', 'Texto', { images: ['/note-images/uno.png'] });
+  const first = exportAsPDF('Primera', 'Texto', { images: ['/note-images/uno.png', '/note-images/pendiente.png'] });
   const old = document.querySelector('iframe')!;
   const image = old.contentDocument!.querySelector('img')!;
+  image.dispatchEvent(new Event('load'));
   const second = exportAsPDF('Segunda', 'Texto', { images: ['/note-images/dos.png'] });
   cancelPrint();
   await Promise.all([first, second]);
@@ -8049,7 +8051,7 @@ Conservar el evento de cancelación, la comparación de época, la espera de car
 bash scripts/e2e.sh
 ~~~
 
-Esperado: Vitest código 0, 2 archivos/7 casos, cinco nuevos. E2e código 0: cinco casos nuevos de B7 más todos los anteriores, incluidos los de Mailpit y el de recreación; en esta base son 16 Chromium y 1 `tras-recrear`. Delta backend 0/0, PG 0/0, frontend +1/+5; acumulado 53/563, 9/125 y 36/195. E2e +2 archivos/+5 casos. Registrar por separado el resultado real de cada runner, sin atribuir pruebas de navegador a Vitest.
+Esperado: Vitest código 0, 2 archivos/7 casos, cinco nuevos. E2e código 0: cinco casos nuevos de B7 más todos los anteriores, incluidos los de Mailpit y el de recreación; tras este incremento son 18 Chromium y 1 `tras-recrear`. Delta backend 0/0, PG 0/0, frontend +1/+5; acumulado 53/563, 9/125 y 36/195. E2e +2 archivos/+5 casos. Registrar por separado el resultado real de cada runner, sin atribuir pruebas de navegador a Vitest.
 
 - [ ] **Step 5: Formato y tipos.**
 

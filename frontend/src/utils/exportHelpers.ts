@@ -22,7 +22,10 @@ export async function exportAsPDF(
   frame.setAttribute('title', 'Documento para imprimir');
   frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:800px;height:1px';
   document.body.appendChild(frame);
-  const remove = () => frame.remove();
+  const remove = () => {
+    frame.contentDocument?.querySelectorAll('img').forEach(image => image.removeAttribute('src'));
+    frame.remove();
+  };
   abort.signal.addEventListener('abort', remove, { once: true });
   try {
     const doc = frame.contentDocument;

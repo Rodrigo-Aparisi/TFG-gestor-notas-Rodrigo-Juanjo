@@ -1,3 +1,4 @@
+import { tokenStore } from '../../services/tokenStore';
 import { expect, it, vi } from 'vitest';
 import { exportAsPDF, cancelPrint } from '../exportHelpers';
 it('no imprime antes de cargar y cancela sin anunciar éxito', async () => {
@@ -22,4 +23,31 @@ it('una imagen denegada exige confirmación antes de imprimir', async () => {
   } finally {
     confirm.mockRestore();
   }
+});
+it('el cierre de sesión retira el src y el iframe pendiente sin imprimir', async () => {
+  const pending = exportAsPDF('Privado', 'Texto', {
+    images: ['/note-images/uno.png', '/note-images/pendiente.png'],
+  });
+  const frame = document.querySelector('iframe')!;
+  const image = frame.contentDocument!.querySelector('img')!;
+  const print = vi.spyOn(frame.contentWindow!, 'print').mockImplementation(() => {});
+  image.dispatchEvent(new Event('load'));
+  tokenStore.clear();
+  await pending;
+  expect(image.getAttribute('src')).toBeNull();
+  expect(frame.isConnected).toBe(false);
+  expect(print).not.toHaveBeenCalled();
+});
+it('una exportación nueva cancela completamente la anterior', async () => {
+  const first = exportAsPDF('Primera', 'Texto', {
+    images: ['/note-images/uno.png', '/note-images/pendiente.png'],
+  });
+  const old = document.querySelector('iframe')!;
+  const image = old.contentDocument!.querySelector('img')!;
+  image.dispatchEvent(new Event('load'));
+  const second = exportAsPDF('Segunda', 'Texto', { images: ['/note-images/dos.png'] });
+  cancelPrint();
+  await Promise.all([first, second]);
+  expect(image.getAttribute('src')).toBeNull();
+  expect(document.querySelector('iframe')).toBeNull();
 });

@@ -1,3 +1,5 @@
+import { tokenStore } from '../services/tokenStore';
+import { trackPrivateImage } from '../utils/privateMedia';
 import { useState, useEffect } from 'react';
 
 export const useImageLoader = (imageUrl: string) => {
@@ -5,34 +7,35 @@ export const useImageLoader = (imageUrl: string) => {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
+    setError(false);
+    setLoaded(false);
     if (!imageUrl) {
       setError(true);
-      setLoaded(false);
       return;
     }
-
+    const epoch = tokenStore.epoch();
     const img = new Image();
-
+    const dispose = trackPrivateImage(img);
+    let active = true;
+    const valid = () => active && epoch === tokenStore.epoch();
     img.onload = () => {
-      setLoaded(true);
-      setError(false);
+      if (valid()) {
+        setLoaded(true);
+        setError(false);
+      }
     };
-
     img.onerror = () => {
-      setError(true);
-      setLoaded(false);
-      console.error('Error loading image');
+      if (valid()) {
+        setError(true);
+        setLoaded(false);
+      }
     };
-
-    const fullUrl = imageUrl.startsWith('http')
+    img.src = imageUrl.startsWith('http')
       ? imageUrl
       : `${import.meta.env.VITE_API_URL?.replace('/api', '')}${imageUrl}`;
-
-    img.src = fullUrl;
-
     return () => {
-      img.onload = null;
-      img.onerror = null;
+      active = false;
+      dispose();
     };
   }, [imageUrl]);
 
