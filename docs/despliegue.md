@@ -85,10 +85,13 @@ el directorio del árbol, donde está su `.env`. Las del árbol en uso, desde `~
   ```bash
   docker compose ls
   docker volume ls
-  docker inspect olympus_scribe_backend olympus_scribe_frontend
+  docker inspect --format '{{.Name}} {{.Config.Image}} {{.Image}} {{index .Config.Labels "com.docker.compose.project"}} {{json .Mounts}}' olympus_scribe_backend olympus_scribe_frontend
   ```
 
   Si el proyecto no se llama `olympus-scribe`, no se sigue.
+
+  `docker inspect` va siempre con ese `--format`: sin él imprime también `Config.Env`, con las credenciales de la
+  base, del JWT y del correo.
 
 ### Árbol nuevo e imágenes etiquetadas, sin parar nada
 
@@ -214,7 +217,9 @@ nombres de los árboles, `~/olympus-scribe.next` si aún no.
 4. Lo restaurado coincide con la copia: las órdenes de `recuentos.txt` y `ficheros.txt` de la copia consistente,
    corridas ahora, dan lo mismo que los ficheros guardados.
 
-5. La pila entera y sus comprobaciones:
+5. La pila entera y sus comprobaciones. Antes, la entrada de tráfico del servidor (el Caddy de producción) tiene que
+   estar cerrada, como manda la spec B 8: si no lo está, no se sigue, porque `up` publica el backend y el frontend en
+   sus puertos y el Caddy volvería a mandarles tráfico al momento.
 
    ```bash
    docker compose -p olympus-scribe up -d --wait
