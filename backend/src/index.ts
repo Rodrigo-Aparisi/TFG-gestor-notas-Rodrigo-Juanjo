@@ -54,6 +54,7 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
+  const { cleanupSessions } = await import('./services/sessionCleanup');
   const { createApp } = await import('./app');
   const { setupTrashCleanup } = await import('./utils/cleanupTasks');
   const { setupEmailScheduler } = await import('./utils/emailTasks');
@@ -62,6 +63,7 @@ async function main(): Promise<void> {
 
   async function cleanupExpiredTokens() {
     try {
+      await cleanupSessions(pool);
       const result = await pool.query(
         'DELETE FROM password_reset_tokens WHERE expires_at < NOW() OR used = TRUE'
       );

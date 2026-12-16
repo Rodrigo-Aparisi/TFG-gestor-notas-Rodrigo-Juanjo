@@ -9475,7 +9475,7 @@ Esperado: commit de cinco archivos con el resultado Vitest registrado.
 
 **Files:** crear `backend/src/services/sessionCleanup.ts` y `backend/src/__tests__/pg/sessionCleanup.test.ts`; modificar `backend/src/index.ts`.
 
-**Interfaces:** Consumes: 006, pool y tareas drenables de A10. Produces: un lote de hasta cien familias por ejecución, exclusivamente después de su límite absoluto. Revocar antes no permite eliminar el digest consumido. B9 completa los lotes de reset y B15 retira la limpieza heredada. No añadir un scheduler paralelo: usar el que ya detiene y espera `shutdown.ts`.
+**Interfaces:** Consumes: 006, pool y tareas drenables de A10. Produces: lotes de hasta cien familias, repitiendo mientras se borren cien y con un máximo de veinte lotes por ejecución (PB-28), exclusivamente después de su límite absoluto. Revocar antes no permite eliminar el digest consumido. B9 completa los lotes de reset y B15 retira la limpieza heredada. No añadir un scheduler paralelo: usar el que ya detiene y espera `shutdown.ts`.
 
 - [ ] **Step 1: Rojo.** Crear `sessionCleanup.test.ts`:
 
