@@ -1,4 +1,8 @@
-import { emitPrivateSessionClosed } from '../utils/authEvents';
+import {
+  authEvents,
+  emitPrivateSessionClosed,
+  PRIVATE_SESSION_CLOSED_EVENT,
+} from '../utils/authEvents';
 
 /**
  * In-memory store del access token JWT.
@@ -20,9 +24,13 @@ export const tokenStore = {
     accessToken = token;
   },
   clear: (): void => {
-    emitPrivateSessionClosed();
     accessToken = null;
     epoch += 1;
+    emitPrivateSessionClosed();
+  },
+  subscribeClose: (listener: () => void): (() => void) => {
+    authEvents.addEventListener(PRIVATE_SESSION_CLOSED_EVENT, listener);
+    return () => authEvents.removeEventListener(PRIVATE_SESSION_CLOSED_EVENT, listener);
   },
   epoch: (): number => epoch,
 };

@@ -1,0 +1,83 @@
+import { sessionClosedError } from './tokenStore';
+export interface RefreshPorts {
+  store: {
+    get(): string | null;
+    set(token: string | null): void;
+    epoch(): number;
+    subscribeClose(listener: () => void): () => void;
+  };
+  request(signal: AbortSignal): Promise<string>;
+  version?: () => string;
+  exclusive?: (signal: AbortSignal, work: () => Promise<string>) => Promise<string>;
+  peer?: (excluded: string | null, signal: AbortSignal) => Promise<string | null>;
+  conflict?: (error: unknown) => boolean;
+}
+export function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    signal.addEventListener('abort', abort, { once: true });
+    if (signal.aborted) abort();
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+  });
+}
+export function createSessionCoordinator(ports: RefreshPorts) {
+  let flight: { epoch: number; promise: Promise<string> } | undefined;
+  return {
+    refresh(excluded: string | null = ports.store.get()): Promise<string> {
+      const epoch = ports.store.epoch();
+      if (flight?.epoch === epoch) return flight.promise;
+      const version = ports.version?.();
+      const controller = new AbortController();
+      const signal = controller.signal;
+      const unsubscribe = ports.store.subscribeClose(() => controller.abort(sessionClosedError()));
+      const timer = setTimeout(() => {
+        const error = new Error('No se pudo renovar la sesión a tiempo');
+        error.name = 'RefreshTimeoutError';
+        controller.abort(error);
+      }, 5000);
+      const check = () => {
+        if (ports.store.epoch() !== epoch || ports.version?.() !== version)
+          throw sessionClosedError();
+        if (signal.aborted) throw signal.reason;
+      };
+      const accept = (token: string) => {
+        check();
+        if (!token || typeof token !== 'string') throw new Error('Respuesta de sesión inválida');
+        ports.store.set(token);
+        return token;
+      };
+      const work = async () => {
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          check();
+          const shared = await ports.peer?.(excluded, signal);
+          check();
+          if (shared) return accept(shared);
+          try {
+            return accept(await ports.request(signal));
+          } catch (error) {
+            check();
+            if (attempt === 1 || !ports.conflict?.(error)) throw error;
+          }
+        }
+        throw new Error('Renovación agotada');
+      };
+      const started = Promise.resolve().then(() => {
+        check();
+        return ports.exclusive ? ports.exclusive(signal, () => abortable(work(), signal)) : work();
+      });
+      const promise = abortable(started, signal)
+        .catch(error => {
+          if (ports.store.epoch() !== epoch || ports.version?.() !== version)
+            throw sessionClosedError();
+          throw error;
+        })
+        .finally(() => {
+          clearTimeout(timer);
+          unsubscribe();
+          if (flight?.promise === promise) flight = undefined;
+        });
+      flight = { epoch, promise };
+      return promise;
+    },
+  };
+}
