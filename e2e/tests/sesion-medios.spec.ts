@@ -64,7 +64,7 @@ test('logout remoto cancela imágenes e impresión y el cambio de cuenta no las 
     await exportButton.focus();
     await exportButton.press('Enter');
     await expect(exportButton).toHaveAttribute('aria-expanded', 'true');
-    const pdf = other.getByRole('menuitem', { name: 'PDF', exact: true });
+    const pdf = other.getByRole('menuitem', { name: /PDF$/ });
     await expect(pdf).toBeVisible();
     await pdf.focus();
     await pdf.press('Enter');
