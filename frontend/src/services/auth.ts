@@ -1,3 +1,4 @@
+import { isRefreshConflict, waitRefreshConflict } from './refreshConflict';
 import axios from 'axios';
 import { User } from '../types';
 import { themeService } from './themeService';
@@ -47,7 +48,8 @@ const refresh = createSessionCoordinator({
   ...bridge,
   request: async signal =>
     (await api.post<{ token: string }>('/auth/refresh', {}, { signal })).data.token,
-  conflict: error => axios.isAxiosError(error) && error.response?.status === 409,
+  conflict: isRefreshConflict,
+  conflictWait: waitRefreshConflict,
 });
 
 // Interfaces

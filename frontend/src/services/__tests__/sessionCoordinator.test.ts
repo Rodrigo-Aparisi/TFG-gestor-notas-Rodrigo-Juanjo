@@ -136,3 +136,55 @@ it('no persiste credenciales y rechaza una versión cambiada sin evento', async 
   expect(f.store.get()).toBeNull();
   expect(localStorage.length + sessionStorage.length).toBe(0);
 });
+
+it('tras conflicto espera al par y no envía un segundo POST si recibió su token', async () => {
+  const f = fixture(),
+    waiting = deferred<void>();
+  const peer = vi.fn<NonNullable<RefreshPorts['peer']>>();
+  peer.mockResolvedValue(null);
+  const wait = vi.fn<NonNullable<RefreshPorts['conflictWait']>>();
+  wait.mockReturnValue(waiting.promise);
+  f.request.mockRejectedValueOnce(409);
+  const p = createSessionCoordinator({
+    ...f,
+    peer,
+    conflict: e => e === 409,
+    conflictWait: wait,
+  }).refresh();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(wait).toHaveBeenCalledTimes(1);
+  peer.mockResolvedValue('ganador');
+  waiting.resolve();
+  await expect(p).resolves.toBe('ganador');
+  expect(f.request).toHaveBeenCalledTimes(1);
+});
+it('logout durante la espera de conflicto rechaza todo sin reintentar', async () => {
+  const f = fixture(),
+    waiting = deferred<void>();
+  f.request.mockRejectedValueOnce(409);
+  const wait = vi.fn<NonNullable<RefreshPorts['conflictWait']>>();
+  wait.mockReturnValue(waiting.promise);
+  const c = createSessionCoordinator({ ...f, conflict: e => e === 409, conflictWait: wait });
+  const a = c.refresh().catch(e => e),
+    b = c.refresh().catch(e => e);
+  await vi.advanceTimersByTimeAsync(0);
+  f.store.clear();
+  expect(isSessionClosedError(await a)).toBe(true);
+  expect(isSessionClosedError(await b)).toBe(true);
+  waiting.resolve();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(f.request).toHaveBeenCalledTimes(1);
+  expect(f.store.get()).toBeNull();
+});
+it('la espera de conflicto consume el mismo presupuesto de cinco segundos', async () => {
+  const f = fixture();
+  f.request.mockRejectedValueOnce(409);
+  const wait = vi.fn<NonNullable<RefreshPorts['conflictWait']>>();
+  wait.mockReturnValue(new Promise(() => {}));
+  const p = createSessionCoordinator({ ...f, conflict: e => e === 409, conflictWait: wait })
+    .refresh()
+    .catch(e => e);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect((await p).name).toBe('RefreshTimeoutError');
+  expect(f.request).toHaveBeenCalledTimes(1);
+});

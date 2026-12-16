@@ -11,6 +11,7 @@ export interface RefreshPorts {
   exclusive?: (signal: AbortSignal, work: () => Promise<string>) => Promise<string>;
   peer?: (excluded: string | null, signal: AbortSignal) => Promise<string | null>;
   conflict?: (error: unknown) => boolean;
+  conflictWait?: (signal: AbortSignal) => Promise<void>;
 }
 export function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -57,6 +58,8 @@ export function createSessionCoordinator(ports: RefreshPorts) {
           } catch (error) {
             check();
             if (attempt === 1 || !ports.conflict?.(error)) throw error;
+            await abortable(ports.conflictWait?.(signal) ?? Promise.resolve(), signal);
+            check();
           }
         }
         throw new Error('Renovación agotada');
