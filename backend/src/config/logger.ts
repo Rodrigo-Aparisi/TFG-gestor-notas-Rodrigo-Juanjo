@@ -1,13 +1,13 @@
 /**
  * Winston Logger Configuration
  *
- * Provides structured logging with different levels and transports.
+ * Provides structured logging with different levels, always to stdout (K-89).
  * - Development: Colorized console output
- * - Production: JSON format with file logging
+ * - Production: JSON on stdout; Docker keeps and rotates it (compose `logging`). The image runs
+ *   as `node` and has no writable log directory.
  */
 
 import winston from 'winston';
-import path from 'path';
 
 const { combine, timestamp, printf, colorize, json, errors } = winston.format;
 
@@ -65,15 +65,9 @@ const isProduction = process.env.NODE_ENV === 'production';
 const logLevel = process.env.LOG_LEVEL || (isProduction ? 'info' : 'debug');
 
 /**
- * Log directory for file transports
- */
-const logDir = path.join(__dirname, '..', '..', 'logs');
-
-/**
- * Create transports based on environment
+ * The only transport: the console (stdout), JSON in production.
  */
 const transports: winston.transport[] = [
-  // Console transport (always enabled)
   new winston.transports.Console({
     format: isProduction
       ? combine(timestamp(), json())
@@ -85,27 +79,6 @@ const transports: winston.transport[] = [
         ),
   }),
 ];
-
-// Add file transports in production
-if (isProduction) {
-  transports.push(
-    // Error logs
-    new winston.transports.File({
-      filename: path.join(logDir, 'error.log'),
-      level: 'error',
-      maxsize: 5242880, // 5MB
-      maxFiles: 5,
-      format: combine(timestamp(), json()),
-    }),
-    // Combined logs
-    new winston.transports.File({
-      filename: path.join(logDir, 'combined.log'),
-      maxsize: 5242880, // 5MB
-      maxFiles: 5,
-      format: combine(timestamp(), json()),
-    })
-  );
-}
 
 /**
  * Main logger instance

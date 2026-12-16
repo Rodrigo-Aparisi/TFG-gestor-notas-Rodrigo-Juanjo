@@ -2,11 +2,19 @@
 # sean los mismos aunque cambie el directorio (spec A 3.1).
 name: olympus-scribe
 
+# Logs de todos los servicios: los guarda Docker, con un tope de 3 ficheros de 10 MB (K-89)
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '3'
+
 services:
   postgres:
     image: postgres:16.16-alpine3.25
     container_name: olympus_scribe_db
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_USER: ${DB_USER:-olympus}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?falta DB_PASSWORD}
@@ -34,6 +42,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     restart: 'no'
+    logging: *logging
     command: ['node', 'dist/migrate.js']
     depends_on:
       postgres:
@@ -59,6 +68,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     restart: 'no'
+    logging: *logging
     user: '0:0'
     entrypoint: ['chown', '-R', 'node:node', '/app/uploads']
     network_mode: none
@@ -73,6 +83,7 @@ services:
       dockerfile: Dockerfile
     container_name: olympus_scribe_backend
     restart: unless-stopped
+    logging: *logging
     depends_on:
       postgres:
         condition: service_healthy
@@ -139,6 +150,7 @@ services:
         VITE_API_URL: ${REACT_APP_API_URL:-http://localhost:3001/api}
     container_name: olympus_scribe_frontend
     restart: unless-stopped
+    logging: *logging
     depends_on:
       backend:
         condition: service_healthy

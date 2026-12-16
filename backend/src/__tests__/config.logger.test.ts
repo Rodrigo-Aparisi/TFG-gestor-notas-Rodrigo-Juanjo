@@ -79,3 +79,24 @@ describe('logger redactSensitive format', () => {
     }
   });
 });
+
+describe('logger en producción', () => {
+  const previo = process.env.NODE_ENV;
+  afterEach(() => {
+    process.env.NODE_ENV = previo;
+    jest.resetModules();
+  });
+
+  it('registra solo por stdout: ningún transporte de fichero (K-89)', () => {
+    process.env.NODE_ENV = 'production';
+    jest.resetModules();
+    const winston = jest.requireActual('winston');
+    const { logger } = jest.requireActual('../config/logger');
+
+    expect(logger.transports.length).toBeGreaterThan(0);
+    for (const t of logger.transports) {
+      expect(t).not.toBeInstanceOf(winston.transports.File);
+      expect(t).toBeInstanceOf(winston.transports.Console);
+    }
+  });
+});
