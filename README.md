@@ -235,6 +235,8 @@ en `127.0.0.1:8080` (`FRONTEND_BIND` y `FRONTEND_PORT` lo cambian):
 docker compose up -d
 ```
 
+Despliegue en el servidor, copias y restauración: [docs/despliegue.md](docs/despliegue.md).
+
 ---
 
 ## Documentación adicional
@@ -242,6 +244,7 @@ docker compose up -d
 - [Arquitectura técnica](docs/architecture.md)
 - [Referencia de la API y guía funcional](docs/documentation.md)
 - [Tareas pendientes y deuda técnica](docs/pending-tasks.md)
+- [Despliegue, copias y restauración](docs/despliegue.md)
 - [Cómo contribuir](CONTRIBUTING.md)
 - [Política de seguridad](SECURITY.md)
 
