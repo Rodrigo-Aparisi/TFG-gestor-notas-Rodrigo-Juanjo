@@ -51,6 +51,22 @@ services:
     healthcheck:
       disable: true
 
+  # Un solo uso, con la imagen del backend y como root: pasa a node los ficheros del volumen de
+  # subidas (un volumen de antes de A5 los tiene de root y el backend ya corre como node).
+  # Sin red ni puertos (spec A 3.1).
+  uploads-perms:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: 'no'
+    user: '0:0'
+    entrypoint: ['chown', '-R', 'node:node', '/app/uploads']
+    network_mode: none
+    volumes:
+      - uploads_data:/app/uploads
+    healthcheck:
+      disable: true
+
   backend:
     build:
       context: ./backend
@@ -61,6 +77,8 @@ services:
       postgres:
         condition: service_healthy
       migrate:
+        condition: service_completed_successfully
+      uploads-perms:
         condition: service_completed_successfully
     environment:
       NODE_ENV: production
