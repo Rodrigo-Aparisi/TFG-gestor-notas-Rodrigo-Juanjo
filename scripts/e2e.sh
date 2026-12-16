@@ -4,10 +4,20 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 DC=(docker compose -p olympus-e2e --env-file .env.ci -f docker-compose.yml -f docker-compose.e2e.yml)
 cleanup() {
-  rm -f e2e/.session-fixtures.json
+  local result=$? scan_result
+  trap - EXIT
+  set +e
+  "${DC[@]}" logs --no-color 2>&1 | docker run --rm -i --user "$(id -u):$(id -g)" \
+    -v "$PWD/e2e":/e2e -w /e2e mcr.microsoft.com/playwright:v1.66.0-noble node scan-reset-artifacts.cjs
+  scan_result=$?
+  if [ "$scan_result" -ne 0 ]; then result=1; fi
+  rm -f e2e/.session-fixtures.json e2e/.reset-digests
   "${DC[@]}" down -v --remove-orphans
+  if [ "$?" -ne 0 ]; then result=1; fi
+  exit "$result"
 }
 trap cleanup EXIT
+rm -f e2e/.reset-digests
 "${DC[@]}" up -d --build --wait
 umask 077
 "${DC[@]}" exec -T backend node <<'JS' > e2e/.session-fixtures.json
@@ -15,6 +25,8 @@ const { randomUUID } = require('node:crypto');
 const bcrypt = require('bcrypt');
 const { pool } = require('./dist/database');
 const { createSessionService } = require('./dist/services/sessions');
+const { createPasswordResetService } = require('./dist/services/passwordReset');
+const { emailService } = require('./dist/services/emailService');
 async function seed(age, rotate) {
   const suffix = randomUUID().replace(/-/g,'').slice(0,16);
   const username = 'b8_' + suffix, email = username + '@example.test';
@@ -26,11 +38,23 @@ async function seed(age, rotate) {
   const current = rotate ? await service.rotate(initial.refresh) : initial;
   return {user:initial.user,refresh:initial.refresh,token:current.token};
 }
+async function expiredResetMail() {
+  const suffix = randomUUID().replace(/-/g, '').slice(0, 16);
+  const username = 'b9_' + suffix, email = username + '@example.test';
+  await pool.query('INSERT INTO users(username,email,password) VALUES($1,$2,$3)',
+    [username, email, await bcrypt.hash('Solo-e2e-1A', 4)]);
+  const resets = createPasswordResetService(pool, () => new Date(Date.now() - 3601000));
+  const issued = await resets.issue(email);
+  if (!issued || !await emailService.sendPasswordResetEmail(issued.email, issued.token, issued.username))
+    throw new Error('correo_sintetico_no_enviado');
+  return { email };
+}
 (async()=>{
   try {
     if(process.env.DB_NAME!=='olympus_e2e') throw new Error('base_no_sintetica');
     const expired=await seed(604801000,false), replay=await seed(6000,true);
-    process.stdout.write(JSON.stringify({expired,replay}));
+    const expiredReset = await expiredResetMail();
+    process.stdout.write(JSON.stringify({ expired, replay, expiredReset }));
   } catch {
     process.stderr.write('No se pudieron preparar las sesiones sintéticas\n');
     process.exitCode=1;
@@ -42,7 +66,12 @@ pw() { docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/tmp \
   -e E2E_BASE_URL=https://localhost:18443 -e MAILPIT_API=http://127.0.0.1:18026/api/v1 \
   -e E2E_REPORT_DIR="playwright-report/${REPORT:-chromium}" \
   -v "$PWD/e2e":/e2e -w /e2e mcr.microsoft.com/playwright:v1.66.0-noble "$@"; }
+scan_pw_output() {
+  docker run --rm -i --user "$(id -u):$(id -g)" \
+    -v "$PWD/e2e":/e2e -w /e2e mcr.microsoft.com/playwright:v1.66.0-noble node scan-reset-artifacts.cjs --runner-log
+}
 pw npm ci
-pw npx playwright test --project=chromium
+pw node scan-reset-artifacts.cjs --self-test
+pw npx playwright test --project=chromium 2>&1 | scan_pw_output
 "${DC[@]}" up -d --force-recreate --wait backend frontend
-REPORT=tras-recrear pw npx playwright test --project=tras-recrear
+REPORT=tras-recrear pw npx playwright test --project=tras-recrear 2>&1 | scan_pw_output
