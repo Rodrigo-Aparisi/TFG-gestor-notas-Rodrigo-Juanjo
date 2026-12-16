@@ -26,7 +26,7 @@ export const useImageLoader = (imageUrl: string) => {
 
     const fullUrl = imageUrl.startsWith('http')
       ? imageUrl
-      : `${process.env.REACT_APP_API_URL?.replace('/api', '')}${imageUrl}`;
+      : `${import.meta.env.VITE_API_URL?.replace('/api', '')}${imageUrl}`;
 
     img.src = fullUrl;
 

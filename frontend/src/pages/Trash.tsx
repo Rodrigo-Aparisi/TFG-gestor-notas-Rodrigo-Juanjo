@@ -52,7 +52,7 @@ const Trash: React.FC = () => {
                     {note.images.map((imageUrl, index) => (
                       <img
                         key={index}
-                        src={`${process.env.REACT_APP_API_URL?.replace('/api', '')}${imageUrl}`}
+                        src={`${import.meta.env.VITE_API_URL?.replace('/api', '')}${imageUrl}`}
                         alt="Nota"
                         className="note-image"
                       />

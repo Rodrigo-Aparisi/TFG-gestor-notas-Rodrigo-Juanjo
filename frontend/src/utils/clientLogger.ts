@@ -1,4 +1,4 @@
-const isDev = process.env.NODE_ENV !== 'production';
+const isDev = !import.meta.env.PROD;
 
 export const clientLogger = {
   error: (message: string, ...args: unknown[]): void => {

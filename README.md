@@ -21,7 +21,8 @@ Aplicación web para gestionar notas personales, recordatorios y grupos colabora
 | Capa | Tecnología | Versión |
 |---|---|---|
 | Frontend | React | 18.3.1 |
-| Frontend | TypeScript | 4.9.5 |
+| Frontend | TypeScript | 5.9.3 |
+| Frontend | Vite | 8.4.3 |
 | Frontend | Tailwind CSS | 4.0.6 |
 | Frontend | react-router-dom | 7.1.3 |
 | Frontend | react-hook-form | 7.56.4 |
@@ -41,7 +42,7 @@ Aplicación web para gestionar notas personales, recordatorios y grupos colabora
 | Backend | Winston | 3.19.0 |
 | Base de datos | PostgreSQL | >= 14 |
 | Testing | Jest + Supertest | backend |
-| Testing | Testing Library | frontend |
+| Testing | Vitest + Testing Library | frontend |
 
 ---
 
@@ -89,7 +90,7 @@ cd ../frontend
 npm install
 ```
 
-Crear `frontend/.env` con `REACT_APP_API_URL=http://localhost:3001/api`.
+Crear `frontend/.env` con `VITE_API_URL=http://localhost:3001/api`.
 
 ---
 
@@ -172,7 +173,7 @@ PG_CONN_TIMEOUT=2000
 
 ```env
 # URL base de la API REST
-REACT_APP_API_URL=http://localhost:3001/api
+VITE_API_URL=http://localhost:3001/api
 ```
 
 ---

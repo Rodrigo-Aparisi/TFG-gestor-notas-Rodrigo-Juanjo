@@ -41,7 +41,7 @@ interface ShareNoteOptions {
 
 // Crear instancia de axios
 const api = axios.create({
-  baseURL: process.env.REACT_APP_API_URL,
+  baseURL: import.meta.env.VITE_API_URL,
   withCredentials: true, // Envía cookies automáticamente (incluye refresh_token)
   headers: {
     'Content-Type': 'application/json',

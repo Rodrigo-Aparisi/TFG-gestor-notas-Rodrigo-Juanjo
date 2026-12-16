@@ -20,7 +20,7 @@
    ```bash
    cd frontend
    npm install
-   echo "REACT_APP_API_URL=http://localhost:3001/api" > .env
+   echo "VITE_API_URL=http://localhost:3001/api" > .env
    ```
 
 ## Workflow de desarrollo
@@ -49,7 +49,7 @@
 
 | Comando | Acción |
 |---|---|
-| `npm start` | Dev server (CRA) |
+| `npm start` | Dev server (Vite) |
 | `npm run test:ci` | Tests con cobertura |
 | `npm run typecheck` | TypeScript sin emitir |
 | `npm run format` | Prettier (escritura) |

@@ -9,7 +9,7 @@ interface NoteImageProps {
 
 const NoteImage: React.FC<NoteImageProps> = ({ imageUrl, index, onDelete }) => {
   const { error, loaded } = useImageLoader(imageUrl);
-  const fullImageUrl = `${process.env.REACT_APP_API_URL?.replace('/api', '')}${imageUrl}`;
+  const fullImageUrl = `${import.meta.env.VITE_API_URL?.replace('/api', '')}${imageUrl}`;
 
   if (error) {
     return <div className="image-error">Error al cargar la imagen</div>;

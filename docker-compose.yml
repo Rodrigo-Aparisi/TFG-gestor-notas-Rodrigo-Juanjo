@@ -109,7 +109,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        REACT_APP_API_URL: ${REACT_APP_API_URL:-http://localhost:3001/api}
+        VITE_API_URL: ${REACT_APP_API_URL:-http://localhost:3001/api}
     container_name: olympus_scribe_frontend
     restart: unless-stopped
     depends_on:

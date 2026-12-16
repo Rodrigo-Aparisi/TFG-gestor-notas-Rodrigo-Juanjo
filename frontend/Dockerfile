@@ -7,9 +7,8 @@ RUN npm ci
 
 COPY . .
 
-ARG REACT_APP_API_URL=http://localhost:3001/api
-ENV REACT_APP_API_URL=$REACT_APP_API_URL
-ENV CI=false
+ARG VITE_API_URL=http://localhost:3001/api
+ENV VITE_API_URL=$VITE_API_URL
 RUN npm run build
 
 # ── Runtime stage ──────────────────────────────────────────────────────────────

@@ -69,15 +69,14 @@ jobs:
         working-directory: frontend
 
       - name: Run tests
-        run: npx react-scripts test --watchAll=false --passWithNoTests --ci
+        run: npm run test:ci
         working-directory: frontend
         env:
           CI: true
-          REACT_APP_API_URL: http://localhost:3001/api
+          VITE_API_URL: http://localhost:3001/api
 
       - name: Build
         run: npm run build
         working-directory: frontend
         env:
-          CI: false
-          REACT_APP_API_URL: http://localhost:3001/api
+          VITE_API_URL: http://localhost:3001/api

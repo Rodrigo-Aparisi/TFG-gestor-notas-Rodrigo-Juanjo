@@ -1,14 +1,16 @@
 // src/config/config.ts
 
 // Determinar el entorno actual
-const isProduction = process.env.NODE_ENV === 'production';
+const isProduction = import.meta.env.PROD;
 
 // Configuración base
 const config = {
   // API URLs
-  API_URL: process.env.REACT_APP_API_URL,
-  BASE_URL: process.env.API_URL,
-  FRONT_URL: process.env.FRONT_URL,
+  API_URL: import.meta.env.VITE_API_URL,
+  // Con CRA eran process.env.API_URL y process.env.FRONT_URL, que CRA nunca expone (solo REACT_APP_*):
+  // valían undefined y siguen valiendo undefined. Fallo latente anotado para C.
+  BASE_URL: undefined as string | undefined,
+  FRONT_URL: undefined as string | undefined,
 
   // Rutas para imágenes
   UPLOAD_PATH: '/uploads/profile-images/',
