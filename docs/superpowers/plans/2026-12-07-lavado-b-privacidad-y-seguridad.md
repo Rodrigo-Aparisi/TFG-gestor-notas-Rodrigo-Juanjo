@@ -1,6 +1,6 @@
-# Lavado B: privacidad y seguridad (plan ejecutable, incrementos 1 a 8)
+# Lavado B: privacidad y seguridad (plan ejecutable, incrementos 1 a 9)
 
-**Goal:** Entregar el plan ejecutable de los incrementos 1 a 8 de B: cerrar filtraciones y autorizaciones omitidas, retirar credenciales de logs y URLs, construir impresión y correo seguros, entregar validación con zod 4, añadir preflight, identidad normalizada y destinatarios por id, completar permisos y papelera privada, coordinar sesión, medios e impresión dentro y entre pestañas, y activar sesiones persistidas, rotación y revocación en el servidor. Los siete incrementos restantes conservan su objetivo, dependencias y aceptación; se detallarán sobre las interfaces efectivamente disponibles de A.
+**Goal:** Entregar el plan ejecutable de los incrementos 1 a 9 de B: cerrar filtraciones y autorizaciones omitidas, retirar credenciales de logs y URLs, construir impresión y correo seguros, entregar validación con zod 4, añadir preflight, identidad normalizada y destinatarios por id, completar permisos y papelera privada, coordinar sesión, medios e impresión dentro y entre pestañas, activar sesiones persistidas, rotación y revocación en el servidor, y completar el reset atómico con revocación conjunta y limpieza acotada. Los seis incrementos restantes conservan su objetivo, dependencias y aceptación; se detallarán sobre las interfaces efectivamente disponibles de A.
 
 **Architecture:** Cambios acotados sobre Express 4, PostgreSQL y la SPA actual. Primero se cierran las fronteras existentes sin cambiar el esquema. Después se sustituye el transporte del reset, se elimina la interpolación HTML y se conecta la validación a los valores que usan los controladores. No se anticipan las tablas de sesiones, identidad ni adjuntos. Cada tarea contiene una prueba roja, su ejecución, el código mínimo, la comprobación verde y un commit. Ejecutar en orden; no integrar un incremento incompleto.
 
@@ -9873,13 +9873,1460 @@ Esperado: commit de cuatro archivos, sin fixture generado ni informe Playwright.
 
 ## Incremento 9. Reset atómico y revocación conjunta
 
-**Goal:** Tokens de reset aleatorios con digest y una hora, emisión que invalida hermanos, consumo condicional y cambio de contraseña con incremento de versión y revocación de sesiones en una sola transacción.
+**Base, rama y aceptación:** `lavado-b/09-reset` desde `lavado` en `27aaf2ef980a7be893741767aa3fb23beaf661d7`. Crear la rama de implementación con `git switch -c lavado-b/09-reset 27aaf2ef980a7be893741767aa3fb23beaf661d7`: esperado código 0 y esa base. Entra en lavado después del gate sobre `git archive`, e2e, revisión de Claude y OK de Nix. No push. Si lavado avanza, incorporarlo mediante merge, sin rebase, y aceptar el commit resultante. Este turno es documental: no ejecutar instalaciones, pruebas ni los comandos de construcción que siguen.
 
-**Files:** migración de reset si B-M2 no reservó ya sus tablas, `passwordController.ts`, servicio de recuperación, limpieza por lotes, `ResetPassword.tsx`, correo y pruebas de reset.
+**Goal:** Emitir secretos aleatorios de 256 bits, guardar únicamente SHA-256, caducar a los 3600000 ms y confirmar consumo, contraseña, incremento de `auth_version`, revocación de todas las sesiones e invalidación de hermanos en una transacción. La validación previa no consume. Conservar el fragmento y los POST de B2, las barreras de B7 y las regresiones de logout y refresh de B8 y del hotfix.
 
-**Interfaz de A que espera:** A2, `testDb` y runner; A4, Mailpit y `e2e/` con HTTPS. Mantener el transporte del incremento 2.
+**Interfaces disponibles:** A2 entrega `createTestDb`, `openSharingFixture` y runner con lock y ledger; A8 entrega Vitest con `mockReset: true`; A9 entrega límites configurables, `scripts/gate.sh`, `scripts/e2e.sh`, `createUser`, `apiToken`, `loginUI`, `XRW` y `latestMailTo`; A10 entrega el scheduler drenable y A11 la recuperación. La espera de A del resumen ya está satisfecha. `scripts/e2e.sh` no acepta filtros y ejecuta Chromium y después `tras-recrear`, sobre el Caddy HTTPS existente. No cambiar Caddy, puertos, cookies Secure ni el contrato de shutdown.
 
-**Pruebas que lo bloquean:** exactamente un éxito entre dos consumos concurrentes, emisión frente a consumo, rollback ante fallo, hermanos inválidos y sesiones antiguas denegadas, comprobación previa sin consumo, limpieza que conserva digests necesarios. Navegador distingue enlace inválido, 429 y fallo temporal; token ausente de URL de petición, referrer, logs y artefactos. No volver a habilitar el path de reset.
+**Migración y producción:** no crear 007. La 006 ya tiene `digest`, `user_id`, `created_at`, `expires_at`, `used_at` e `invalidated_at` con `timestamptz`, PK, FK e índice por usuario. El volumen de limpieza queda acotado sin otro índice obligatorio; no justificar una migración por renombrar o volver a crear la tabla. Las migraciones 004 a 006 y su manifiesto permanecen inmutables. La tabla antigua, vaciada por 006, queda sin consumidores; su retirada física junto con el resto de estructuras heredadas corresponde al cierre de B. Solo las migraciones históricas, el manifiesto y sus pruebas de ledger conservan referencias operativas a ella. Conforme a `a5_single_deployment_2026_12_16`, las migraciones de producción solo se ejecutan dentro del único corte al terminar B, con escrituras paradas, API anterior detenida, trabajos drenados y copia consistente. Una necesidad de esquema descubierta al implementar exige explicar qué no cubre 006 y escribir una nueva 007 con lock, ledger y pruebas `test:pg`, sin editar 006.
+
+**Bloqueos, tiempo y retención:** localizar el usuario mediante el digest no lo autoriza. Bloquear usuario, sesiones por id y digests por digest; después consultar el reloj y comprobar de nuevo con UPDATE condicional. Emisión bloquea usuario y sus digests. El cálculo bcrypt se hace dentro del bloqueo para que no haya comprobaciones obsoletas. El correo se envía después de COMMIT. Un envío fallido conserva la misma respuesta genérica; la cola duradera es de C. Un digest usado o invalidado se retiene hasta su `expires_at` original, nunca se elimina por `used_at` o `invalidated_at`. Hasta ese límite permite reconocer reutilización; después cualquier presentación sigue denegada por ausencia o caducidad. La limpieza de reset no toca el linaje de refresh, que B8 retiene hasta el límite absoluto de la sesión.
+
+**Ejecución y recuentos:** Node 24, 3 GiB; un comando de comprobación cada vez. Claude prepara dependencias y PostgreSQL desechable con `DB_*`, `NODE_ENV=test` y `JWT_SECRET` sintéticos como en el gate existente. Los comandos dirigidos de `test:pg` que se enumeran en las tareas usan PostgreSQL real y fallan si falta; nunca doblar BEGIN, COMMIT, ROLLBACK ni sus consultas. Los mocks de correo y de servicios en unitarias solo comprueban transporte. Cada rojo y verde corresponde a un árbol diferente y se registra una vez con el commit; no repetir una ejecución en un commit sin cambios. Los resultados siguientes son expectativas, no pruebas ejecutadas en este turno.
+
+| Al terminar | backend test:ci | test:pg | frontend | Chromium + tras-recrear |
+| --- | --- | --- | --- | --- |
+| Base | 55/605 | 13/168 | 37/214 | 23 + 1 |
+| 9.1 | 55/605 | 14/173 | 37/214 | 23 + 1 |
+| 9.2 | 55/609 | 15/183 | 37/214 | 23 + 1 |
+| 9.3 | 55/609 | 16/189 | 37/214 | 23 + 1 |
+| 9.4 | 55/610 | 16/191 | 37/214 | 23 + 1 |
+| 9.5 | 55/610 | 16/191 | 37/222 | 23 + 1 |
+| 9.6 | 55/610 | 16/191 | 37/222 | 26 + 1 |
+
+No borrar casos para alcanzar estos números. Los diez casos antiguos del controlador se trasladan al contrato de servicio y cuatro se añaden; los cambios de expectativa se detallan en 9.2. Los logs nuevos son literales de categoría cerrada. `logSinks.test.ts` se conserva sin ampliar `safe`; nunca registrar `error.message`, tokens, cuerpos, cookies o cabeceras, conforme a `b2m_log_clash_closed_category_2026_12_08`.
+
+### Task 9.1: Servicio de reset y revocación compartida con B8
+
+**Files:** crear `backend/src/services/passwordReset.ts` y `backend/src/__tests__/pg/passwordReset.test.ts`; modificar `backend/src/services/sessions.ts` y `backend/src/__tests__/pg/sessions.test.ts`.
+
+**Interfaces:** Consumes: tabla de 006, `opaque`, `digest`, `sessionClock`, `createSessionService` y bloqueo por usuario de B8. Produces: `createPasswordResetService(db, clock)`, singleton `passwordResets`, `issue(email)`, `validate(token)`, `confirm(token, password)` y `revokeUserCredentials(client, userId, now)`. Delta: PG +1 archivo/+5 casos, resto cero; acumulado en la tabla.
+
+- [ ] **Step 1: Escribir la prueba que falla.** Crear `passwordReset.test.ts` completo:
+
+```ts
+import bcrypt from 'bcrypt';
+import { createTestDb, TestDb } from '../helpers/testDb';
+import { createPasswordResetService } from '../../services/passwordReset';
+import { createSessionService } from '../../services/sessions';
+import { digest, opaque, readAccess } from '../../services/sessionCredentials';
+let db: TestDb, now: Date, id: string;
+let resets: ReturnType<typeof createPasswordResetService>;
+let sessions: ReturnType<typeof createSessionService>;
+const email = 'ana@example.test', password = ' Clave123 ';
+beforeAll(async () => { db = await createTestDb(); });
+beforeEach(async () => {
+  await db.pool.query('TRUNCATE users CASCADE');
+  now = new Date('2026-12-16T12:00:00Z');
+  resets = createPasswordResetService(db.pool, () => now);
+  sessions = createSessionService(db.pool, () => now);
+  id = (await db.pool.query(
+    'INSERT INTO users(username,email,password) VALUES($1,$2,$3) RETURNING id',
+    ['Ana', email, await bcrypt.hash(password, 4)]
+  )).rows[0].id;
+});
+afterAll(async () => { await db.drop(); });
+it('emite 256 bits, guarda solo digest y caduca en una hora', async () => {
+  const a = (await resets.issue(' ANA@example.test '))!;
+  expect(a.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  expect(a.email).toBe(email);
+  expect(a.expiresAt.getTime() - now.getTime()).toBe(3600000);
+  const rows = (await db.pool.query('SELECT * FROM auth_reset_digests')).rows;
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ digest: digest(a.token), user_id: id, created_at: now,
+    expires_at: a.expiresAt, used_at: null, invalidated_at: null });
+  expect(JSON.stringify(rows).includes(a.token)).toBe(false);
+  expect(await resets.issue('ausente@example.test')).toBeUndefined();
+  expect((await db.pool.query('SELECT count(*)::int n FROM auth_reset_digests')).rows[0].n).toBe(1);
+});
+it('otra emisión invalida hermanos; validar repetidamente no consume ni cierra sesiones', async () => {
+  const login = await sessions.login(email, password);
+  const a = (await resets.issue(email))!, b = (await resets.issue(email))!;
+  expect(a.token === b.token).toBe(false);
+  expect(await resets.validate(a.token)).toBe(false);
+  expect(await resets.validate(b.token)).toBe(true);
+  expect(await resets.validate(b.token)).toBe(true);
+  expect((await db.pool.query('SELECT used_at FROM auth_reset_digests WHERE digest=$1', [digest(b.token)])).rows[0].used_at).toBeNull();
+  await expect(sessions.authorize(readAccess(login.token, now))).resolves.toMatchObject({ id });
+});
+it('vence exactamente a los 3600000 ms con reloj inyectado', async () => {
+  const a = (await resets.issue(email))!;
+  now = new Date(a.expiresAt.getTime() - 1);
+  expect(await resets.validate(a.token)).toBe(true);
+  now = a.expiresAt;
+  expect(await resets.validate(a.token)).toBe(false);
+  await expect(resets.confirm(a.token, 'Nueva123')).rejects.toMatchObject({ code: 'RESET_INVALID' });
+});
+it('confirma contraseña literal, versión, sesiones y hermanos conjuntamente', async () => {
+  const a = await sessions.login(email, password), b = await sessions.login(email, password);
+  const reset = (await resets.issue(email))!, sibling = opaque();
+  await db.pool.query('INSERT INTO auth_reset_digests(digest,user_id,created_at,expires_at) VALUES($1,$2,$3,$4)',
+    [digest(sibling), id, now, reset.expiresAt]);
+  await resets.confirm(reset.token, ' Nueva123 ');
+  const u = (await db.pool.query('SELECT password,auth_version FROM users WHERE id=$1', [id])).rows[0];
+  expect(u.auth_version).toBe(2);
+  expect(await bcrypt.compare(' Nueva123 ', u.password)).toBe(true);
+  expect(await bcrypt.compare('Nueva123', u.password)).toBe(false);
+  for (const grant of [a, b]) {
+    await expect(sessions.authorize(readAccess(grant.token, now))).rejects.toMatchObject({ statusCode: 401 });
+    await expect(sessions.rotate(grant.refresh)).rejects.toMatchObject({ statusCode: 401 });
+  }
+  expect(await resets.validate(sibling)).toBe(false);
+  await expect(resets.confirm(reset.token, 'Otra123')).rejects.toMatchObject({ code: 'RESET_INVALID' });
+  const rows = (await db.pool.query('SELECT * FROM auth_reset_digests ORDER BY digest')).rows;
+  expect(rows).toHaveLength(2);
+  expect(rows.every(r => r.invalidated_at.getTime() === now.getTime())).toBe(true);
+  expect(rows.find(r => r.digest === digest(reset.token)).used_at).toEqual(now);
+  await expect(sessions.login(email, ' Nueva123 ')).resolves.toBeDefined();
+});
+it('acceso, media y refresh no sirven como reset aunque compartan usuario', async () => {
+  const a = await sessions.login(email, password);
+  for (const token of [a.token, a.media, a.refresh, '', 'a'.repeat(80)]) {
+    expect(await resets.validate(token)).toBe(false);
+    await expect(resets.confirm(token, 'Nueva123')).rejects.toMatchObject({ code: 'RESET_INVALID' });
+  }
+});
+```
+
+En el caso existente `cambiar contraseña revoca sesiones, resets reservados y resets heredados` de `pg/sessions.test.ts`, mantener el nombre para la continuidad del gate, retirar únicamente el INSERT y el SELECT de `password_reset_tokens` y añadir estas aserciones tras las que verifican versión y revocación. Su función histórica queda cubierta por la prueba de 006, que se conserva intacta:
+
+```ts
+expect((await db.pool.query('SELECT count(*)::int n FROM auth_reset_digests WHERE invalidated_at IS NULL')).rows[0].n).toBe(0);
+await expect(svc.rotate(a.refresh)).rejects.toMatchObject({ statusCode: 401 });
+await expect(svc.rotate(b.refresh)).rejects.toMatchObject({ statusCode: 401 });
+```
+
+- [ ] **Step 2: Ejecutar y observar el rojo.**
+
+```bash
+npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/passwordReset.test.ts
+```
+
+Esperado: código 1 por módulo `services/passwordReset` inexistente. No atribuir el fallo a conexión, tipos de mocks o dependencias ausentes.
+
+- [ ] **Step 3: Implementación mínima.** En `sessions.ts`, insertar antes de `createSessionService` la función exportada siguiente. En `updateAccount`, conservar el UPDATE de usuario que ya incrementa `auth_version` y sustituir el cuerpo de `if (changed)` por `await revokeUserCredentials(c, u.id, now);`. Así cambio de contraseña y reset usan la misma revocación; no hay DELETE heredado.
+
+```ts
+// El llamante tiene usuario y sesiones bloqueados, dentro de su transacción.
+export async function revokeUserCredentials(c: PoolClient, userId: string, now: Date): Promise<void> {
+  await c.query('SELECT digest FROM auth_reset_digests WHERE user_id=$1 ORDER BY digest FOR UPDATE', [userId]);
+  await c.query('UPDATE auth_sessions SET revoked_at=COALESCE(revoked_at,$2) WHERE user_id=$1', [userId, now]);
+  await c.query('UPDATE auth_reset_digests SET invalidated_at=COALESCE(invalidated_at,$2) WHERE user_id=$1', [userId, now]);
+}
+```
+
+Crear `passwordReset.ts` completo:
+
+```ts
+import bcrypt from 'bcrypt';
+import { Pool, PoolClient } from 'pg';
+import { pool } from '../database';
+import { AppError, BadRequestError, ServiceUnavailableError } from '../errors/AppError';
+import { digest, opaque, sessionClock } from './sessionCredentials';
+import { revokeUserCredentials } from './sessions';
+const invalid = () => new BadRequestError('Enlace inválido o expirado', 'RESET_INVALID');
+const usable = (raw: unknown): raw is string => typeof raw === 'string' && /^[A-Za-z0-9_-]{43}$/.test(raw);
+export function createPasswordResetService(db: Pool, clock: () => Date = () => sessionClock.now()) {
+  async function database<T>(work: () => Promise<T>): Promise<T> {
+    try { return await work(); }
+    catch (error) {
+      if (error instanceof AppError) { throw error; }
+      throw new ServiceUnavailableError('Servicio temporalmente no disponible', 'RESET_UNAVAILABLE');
+    }
+  }
+  async function tx<T>(work: (c: PoolClient) => Promise<T>): Promise<T> {
+    return database(async () => {
+      const c = await db.connect();
+      try {
+        await c.query('BEGIN');
+        const result = await work(c);
+        await c.query('COMMIT');
+        return result;
+      } catch (error) {
+        await c.query('ROLLBACK').catch(() => undefined);
+        throw error;
+      } finally { c.release(); }
+    });
+  }
+  return {
+    issue: (email: string) => tx(async c => {
+      const u = (await c.query<{ id: string; email: string; username: string }>(
+        'SELECT id,email_key AS email,username FROM users WHERE email_key=lower(btrim($1)) FOR UPDATE', [email]
+      )).rows[0];
+      if (!u) { return undefined; }
+      await c.query('SELECT digest FROM auth_reset_digests WHERE user_id=$1 ORDER BY digest FOR UPDATE', [u.id]);
+      const now = clock(), expiresAt = new Date(now.getTime() + 3600000), token = opaque();
+      await c.query('UPDATE auth_reset_digests SET invalidated_at=COALESCE(invalidated_at,$2) WHERE user_id=$1', [u.id, now]);
+      await c.query('INSERT INTO auth_reset_digests(digest,user_id,created_at,expires_at) VALUES($1,$2,$3,$4)',
+        [digest(token), u.id, now, expiresAt]);
+      return { email: u.email, username: u.username, token, expiresAt };
+    }),
+    validate: (raw: string) => database(async () => {
+      if (!usable(raw)) { return false; }
+      const r = await db.query('SELECT 1 FROM auth_reset_digests WHERE digest=$1 AND used_at IS NULL AND invalidated_at IS NULL AND expires_at>$2', [digest(raw), clock()]);
+      return r.rowCount === 1;
+    }),
+    confirm: (raw: string, password: string) => tx(async c => {
+      if (!usable(raw)) { throw invalid(); }
+      const key = digest(raw);
+      const found = (await c.query<{ user_id: string }>('SELECT user_id FROM auth_reset_digests WHERE digest=$1', [key])).rows[0];
+      if (!found) { throw invalid(); }
+      const user = await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [found.user_id]);
+      if (!user.rowCount) { throw invalid(); }
+      await c.query('SELECT id FROM auth_sessions WHERE user_id=$1 ORDER BY id FOR UPDATE', [found.user_id]);
+      await c.query('SELECT digest FROM auth_reset_digests WHERE user_id=$1 ORDER BY digest FOR UPDATE', [found.user_id]);
+      const now = clock();
+      const consumed = await c.query('UPDATE auth_reset_digests SET used_at=$3 WHERE digest=$1 AND user_id=$2 AND used_at IS NULL AND invalidated_at IS NULL AND expires_at>$3 RETURNING digest', [key, found.user_id, now]);
+      if (consumed.rowCount !== 1) { throw invalid(); }
+      const hash = await bcrypt.hash(password, 10);
+      await c.query('UPDATE users SET password=$2,auth_version=auth_version+1,updated_at=$3 WHERE id=$1', [found.user_id, hash, now]);
+      await revokeUserCredentials(c, found.user_id, now);
+    }),
+  };
+}
+export const passwordResets = createPasswordResetService(pool);
+```
+
+- [ ] **Step 4: Ejecutar y observar el verde.**
+
+```bash
+npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/passwordReset.test.ts src/__tests__/pg/sessions.test.ts
+```
+
+Esperado: código 0, cinco casos nuevos y todos los casos de sesiones verdes, incluidos rollback, logout frente a rotación y cambio frente a login/refresh. Delta PG +5.
+
+- [ ] **Step 5: Prettier y tipos, secuencialmente.**
+
+```bash
+cd backend
+npx prettier --write src/services/passwordReset.ts src/services/sessions.ts src/__tests__/pg/passwordReset.test.ts src/__tests__/pg/sessions.test.ts
+npm run typecheck
+cd ..
+```
+
+Esperado: ambos comandos código 0, ningún diagnóstico TypeScript.
+
+- [ ] **Step 6: Commit.**
+
+```bash
+git add backend/src/services/passwordReset.ts backend/src/services/sessions.ts backend/src/__tests__/pg/passwordReset.test.ts backend/src/__tests__/pg/sessions.test.ts
+git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(auth): hace atómico el reset y comparte la revocación"
+```
+
+Esperado: commit creado con los cuatro archivos y resultado dirigido registrado por Claude.
+
+### Task 9.2: Adaptador HTTP, respuesta genérica y carreras reales
+
+**Files:** modificar `backend/src/controllers/passwordController.ts`, `backend/src/__tests__/password.controller.test.ts` y `backend/src/__tests__/resetTransport.test.ts`; crear `backend/src/__tests__/pg/resetHttp.test.ts`. Consumir sin modificar `passwordRoutes.ts`, `emailService.ts`, `urlHelpers.ts` y sus pruebas de privacidad.
+
+**Interfaces:** Consumes: servicio 9.1, rutas POST y validadores existentes, `sendPasswordResetEmail` que devuelve boolean, `clearSessionCookies` y `openSharingFixture`. Produces: solicitud siempre genérica tras entrada válida, validación 200/400, consumo 200/400, fallo temporal 503 y borrado de ambas cookies solo al confirmar. Delta: unitarias +4 casos, PG +1 archivo/+10 casos. No confundir las respuestas de entrada inválida de zod con errores de disponibilidad.
+
+- [ ] **Step 1: Escribir las pruebas que fallan.** Sustituir `password.controller.test.ts` por este archivo completo. Conservar los diez nombres completos y sus grupos para que el gate pueda seguir cada regresión, incluidos los dos títulos históricos que mencionan dos consultas y 500. Las aserciones de esos dos casos pasan a comprobar el servicio y la respuesta 200 genérica exigida por la spec. La atomicidad se acredita en PostgreSQL, no con el antiguo doble de SQL. Añadir cuatro casos sin retirar ninguno:
+
+```ts
+import { Request, Response } from 'express';
+import { passwordController } from '../controllers/passwordController';
+import { passwordResets } from '../services/passwordReset';
+import { emailService } from '../services/emailService';
+import { BadRequestError } from '../errors/AppError';
+import logger from '../config/logger';
+jest.mock('../services/passwordReset', () => ({ passwordResets: { issue: jest.fn(), validate: jest.fn(), confirm: jest.fn() } }));
+jest.mock('../services/emailService', () => ({ emailService: { sendPasswordResetEmail: jest.fn() } }));
+jest.mock('../config/logger', () => ({ __esModule: true, default: { error: jest.fn() } }));
+const generic = { message: 'Si tu correo está registrado, recibirás un enlace para restablecer tu contraseña' };
+const token = 'a'.repeat(43), email = 'ana@example.test';
+const req = (body: object) => ({ body }) as Request;
+const response = () => ({ status: jest.fn().mockReturnThis(), json: jest.fn().mockReturnThis(), clearCookie: jest.fn().mockReturnThis() });
+beforeEach(() => {
+  jest.resetAllMocks();
+  jest.mocked(passwordResets.issue).mockResolvedValue({ token, email, username: 'Ana', expiresAt: new Date() });
+  jest.mocked(passwordResets.validate).mockResolvedValue(true);
+  jest.mocked(passwordResets.confirm).mockResolvedValue(undefined);
+  jest.mocked(emailService.sendPasswordResetEmail).mockResolvedValue(true);
+});
+describe('passwordController', () => {
+describe('requestReset', () => {
+it('returns 400 when email is missing', async () => {
+  const r = response(); await passwordController.requestReset(req({}), r as unknown as Response);
+  expect(r.status).toHaveBeenCalledWith(400);
+  expect(passwordResets.issue).not.toHaveBeenCalled();
+});
+it('returns 200 with generic message when email does not exist in DB', async () => {
+  jest.mocked(passwordResets.issue).mockResolvedValue(undefined);
+  const r = response(); await passwordController.requestReset(req({ email }), r as unknown as Response);
+  expect(r.status).toHaveBeenCalledWith(200); expect(r.json).toHaveBeenCalledWith(generic);
+  expect(emailService.sendPasswordResetEmail).not.toHaveBeenCalled();
+});
+it('generates token, executes 2 queries and sends email when email exists', async () => {
+  const r = response(); await passwordController.requestReset(req({ email }), r as unknown as Response);
+  expect(passwordResets.issue).toHaveBeenCalledWith(email);
+  expect(emailService.sendPasswordResetEmail).toHaveBeenCalledWith(email, token, 'Ana');
+  expect(r.json).toHaveBeenCalledWith(generic);
+});
+it('returns 500 on database error', async () => {
+  jest.mocked(passwordResets.issue).mockRejectedValue(new Error(token));
+  const r = response(); await passwordController.requestReset(req({ email }), r as unknown as Response);
+  expect(r.status).toHaveBeenCalledWith(200); expect(r.json).toHaveBeenCalledWith(generic);
+  expect(JSON.stringify(jest.mocked(logger.error).mock.calls).includes(token)).toBe(false);
+});
+});
+describe('validateToken', () => {
+it('returns 400 when token param is undefined (query returns empty)', async () => {
+  const r = response(); await passwordController.validateToken(req({}), r as unknown as Response);
+  expect(r.status).toHaveBeenCalledWith(400); expect(r.json).toHaveBeenCalledWith({ valid: false });
+});
+it('returns 400 when token is not found or expired', async () => {
+  jest.mocked(passwordResets.validate).mockResolvedValue(false);
+  const r = response(); await passwordController.validateToken(req({ token }), r as unknown as Response);
+  expect(r.status).toHaveBeenCalledWith(400);
+});
+it('returns 200 with valid: true when token is valid', async () => {
+  const r = response(); await passwordController.validateToken(req({ token }), r as unknown as Response);
+  expect(r.json).toHaveBeenCalledWith({ valid: true }); expect(passwordResets.confirm).not.toHaveBeenCalled();
+});
+});
+describe('resetPassword', () => {
+it('returns 400 when token or newPassword is missing', async () => {
+  const r = response(); await passwordController.resetPassword(req({ token }), r as unknown as Response);
+  expect(r.status).toHaveBeenCalledWith(400); expect(passwordResets.confirm).not.toHaveBeenCalled();
+});
+it('returns 400 when token does not exist in DB', async () => {
+  jest.mocked(passwordResets.confirm).mockRejectedValue(new BadRequestError('Enlace inválido', 'RESET_INVALID'));
+  const r = response(); await passwordController.resetPassword(req({ token, newPassword: 'Nueva123' }), r as unknown as Response);
+  expect(r.status).toHaveBeenCalledWith(400); expect(r.clearCookie).not.toHaveBeenCalled();
+});
+it('returns 200, updates password and marks token as used when valid', async () => {
+  const r = response(); await passwordController.resetPassword(req({ token, newPassword: ' Nueva123 ' }), r as unknown as Response);
+  expect(passwordResets.confirm).toHaveBeenCalledWith(token, ' Nueva123 ');
+  expect(r.json).toHaveBeenCalledWith({ message: 'Contraseña actualizada correctamente', reloginRequired: true });
+  for (const [name, path] of [['refresh_token', '/api/auth'], ['media_token', '/api/media']]) {
+    expect(r.clearCookie).toHaveBeenCalledWith(name, { path, secure: true, httpOnly: true, sameSite: 'strict' });
+  }
+});
+});
+it.each(['false', 'throw'])('fallo de correo %s no revela cuenta ni token', async mode => {
+  if (mode === 'false') { jest.mocked(emailService.sendPasswordResetEmail).mockResolvedValue(false); }
+  else { jest.mocked(emailService.sendPasswordResetEmail).mockRejectedValue(new Error(token)); }
+  const r = response(); await passwordController.requestReset(req({ email }), r as unknown as Response);
+  expect(r.status).toHaveBeenCalledWith(200); expect(r.json).toHaveBeenCalledWith(generic);
+  expect(logger.error).toHaveBeenCalled();
+  expect(JSON.stringify(jest.mocked(logger.error).mock.calls).includes(token)).toBe(false);
+});
+it('fallo de validación es temporal', async () => {
+  jest.mocked(passwordResets.validate).mockRejectedValue(new Error(token));
+  const r = response(); await passwordController.validateToken(req({ token }), r as unknown as Response);
+  expect(r.status).toHaveBeenCalledWith(503); expect(r.json).toHaveBeenCalledWith({ error: 'Servicio temporalmente no disponible', code: 'RESET_UNAVAILABLE' });
+});
+it('fallo de confirmación es temporal y no limpia cookies', async () => {
+  jest.mocked(passwordResets.confirm).mockRejectedValue(new Error(token));
+  const r = response(); await passwordController.resetPassword(req({ token, newPassword: 'Nueva123' }), r as unknown as Response);
+  expect(r.status).toHaveBeenCalledWith(503); expect(r.clearCookie).not.toHaveBeenCalled();
+});
+});
+```
+
+Sustituir `resetTransport.test.ts` completo, conservando su único caso y título:
+
+```ts
+import express from 'express';
+import request from 'supertest';
+import passwordRoutes from '../routes/passwordRoutes';
+import { passwordResets } from '../services/passwordReset';
+import { getPasswordResetUrl } from '../utils/urlHelpers';
+import { notFoundHandler, errorHandler } from '../middleware/errorHandler';
+jest.mock('../services/passwordReset', () => ({ passwordResets: { issue: jest.fn(), validate: jest.fn(), confirm: jest.fn() } }));
+jest.mock('../services/emailService', () => ({ emailService: { sendPasswordResetEmail: jest.fn() } }));
+it('enlace y validación no llevan token en path ni query', async () => {
+  const token = 'a'.repeat(43), link = new URL(getPasswordResetUrl(token));
+  expect(link.pathname).toBe('/reset-password'); expect(link.search).toBe('');
+  expect(link.hash).toBe('#token=' + token);
+  jest.mocked(passwordResets.validate).mockResolvedValue(true);
+  const app = express(); app.use(express.json(), passwordRoutes, notFoundHandler, errorHandler);
+  expect((await request(app).post('/validate-token').send({ token })).body).toEqual({ valid: true });
+  const old = await request(app).get('/validate-token/' + token);
+  expect(old.status).toBe(404); expect(JSON.stringify(old.body).includes(token)).toBe(false);
+});
+```
+
+Crear `pg/resetHttp.test.ts` completo. Los únicos dobles son reloj y envío; todo SQL y toda transacción pasan por PostgreSQL real. El trigger y `pg_blocking_pids` fijan los dos órdenes de carrera, sin dormir. El plazo de cinco segundos del sondeo solo evita que una prueba rota se cuelgue; no decide el orden:
+
+```ts
+import request from 'supertest';
+import bcrypt from 'bcrypt';
+import { openSharingFixture, SharingFixture } from '../helpers/sharingFixture';
+import type { emailService } from '../../services/emailService';
+let f: SharingFixture, now: Date, clock: { now(): Date }, id: string;
+let mail: jest.SpyInstance, sent: string[];
+const H = { 'X-Requested-With': 'XMLHttpRequest' }, email = 'ana@example.test';
+const post = (path: string, body: object) => request(f.app).post('/api/password/' + path).set(H).send(body).then(r => r);
+const issue = () => post('request-reset', { email });
+const confirm = (token: string) => post('reset', { token, newPassword: 'Nueva123' });
+const validate = (token: string) => post('validate-token', { token });
+beforeAll(async () => {
+  f = await openSharingFixture();
+  clock = (await import('../../services/sessionCredentials')).sessionClock;
+});
+beforeEach(async () => {
+  await f.db.pool.query('TRUNCATE users CASCADE');
+  now = new Date('2026-12-16T12:00:00Z'); sent = [];
+  jest.spyOn(clock, 'now').mockImplementation(() => now);
+  const emails = (await import('../../services/emailService')).emailService;
+  mail = jest.spyOn(emails, 'sendPasswordResetEmail').mockImplementation(async (_email, token) => { sent.push(token); return true; });
+  id = (await f.db.pool.query('INSERT INTO users(username,email,password) VALUES($1,$2,$3) RETURNING id',
+    ['Ana', email, await bcrypt.hash('Clave123', 4)])).rows[0].id;
+});
+afterEach(async () => {
+  await f.db.pool.query('DROP TRIGGER IF EXISTS b9_pause ON auth_reset_digests; DROP FUNCTION IF EXISTS b9_pause(); DROP TRIGGER IF EXISTS b9_fail ON auth_sessions; DROP TRIGGER IF EXISTS b9_fail ON auth_reset_digests; DROP FUNCTION IF EXISTS b9_fail()');
+  jest.restoreAllMocks();
+});
+afterAll(async () => { await f.close(); });
+async function blockedBy(pid: number): Promise<number> {
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    const r = await f.db.pool.query('SELECT pid FROM pg_stat_activity WHERE datname=current_database() AND $1=ANY(pg_blocking_pids(pid))', [pid]);
+    if (r.rows.length) { return r.rows[0].pid; }
+  }
+  throw new Error('bloqueo_no_observado');
+}
+async function fail(table: 'auth_sessions' | 'auth_reset_digests', event: 'UPDATE' | 'INSERT') {
+  await f.db.pool.query(`CREATE FUNCTION b9_fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'fallo_sintetico'; END $$;
+    CREATE TRIGGER b9_fail BEFORE ${event} ON ${table} FOR EACH ROW EXECUTE FUNCTION b9_fail()`);
+}
+it('dos confirmaciones HTTP simultáneas tienen exactamente un éxito', async () => {
+  await issue(); const token = sent[0];
+  const c = await f.db.pool.connect(); let a: Promise<request.Response> | undefined, b: Promise<request.Response> | undefined;
+  try {
+    await c.query('BEGIN'); await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [id]);
+    const pid = (await c.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+    a = confirm(token); const first = await blockedBy(pid);
+    b = confirm(token);
+    // La segunda espera directamente al dueño de la fila o al primer solicitante.
+    const deadline = Date.now() + 5000;
+    let queued = false;
+    while (Date.now() < deadline) {
+      const r = await f.db.pool.query('SELECT count(*)::int n FROM pg_stat_activity WHERE datname=current_database() AND pid<>$1 AND cardinality(pg_blocking_pids(pid))>0', [first]);
+      if (r.rows[0].n >= 1) { queued = true; break; }
+    }
+    expect(queued).toBe(true);
+    await c.query('COMMIT');
+    const results = await Promise.all([a, b]);
+    expect(results.map(r => r.status).sort()).toEqual([200, 400]);
+    expect((await f.db.pool.query('SELECT auth_version FROM users WHERE id=$1', [id])).rows[0].auth_version).toBe(2);
+    expect((await f.db.pool.query('SELECT count(*)::int n FROM auth_reset_digests WHERE used_at IS NOT NULL')).rows[0].n).toBe(1);
+  } finally { await c.query('ROLLBACK'); c.release(); await Promise.allSettled([a, b]); }
+});
+it.each(['emision', 'confirmacion'])('serializa emisión y confirmación con %s primero', async first => {
+  await issue(); const old = sent[0];
+  const event = first === 'emision' ? 'INSERT' : 'UPDATE OF used_at';
+  await f.db.pool.query(`CREATE FUNCTION b9_pause() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_advisory_xact_lock(9009); RETURN NEW; END $$;
+    CREATE TRIGGER b9_pause BEFORE ${event} ON auth_reset_digests FOR EACH ROW EXECUTE FUNCTION b9_pause()`);
+  const c = await f.db.pool.connect(); let a: Promise<request.Response> | undefined, b: Promise<request.Response> | undefined;
+  try {
+    await c.query('SELECT pg_advisory_lock(9009)');
+    const pid = (await c.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+    a = first === 'emision' ? issue() : confirm(old);
+    const owner = await blockedBy(pid);
+    b = first === 'emision' ? confirm(old) : issue();
+    await blockedBy(owner);
+    await c.query('SELECT pg_advisory_unlock(9009)');
+    expect((await a).status).toBe(200);
+    expect((await b).status).toBe(first === 'emision' ? 400 : 200);
+    expect((await validate(old)).status).toBe(400);
+    expect((await validate(sent[1])).status).toBe(200);
+    expect((await f.db.pool.query('SELECT auth_version FROM users WHERE id=$1', [id])).rows[0].auth_version).toBe(first === 'emision' ? 1 : 2);
+  } finally { await c.query('SELECT pg_advisory_unlock_all()'); c.release(); await Promise.allSettled([a, b]); }
+});
+it('rollback de confirmación conserva contraseña, versión, token, hermano y sesión', async () => {
+  const login = await request(f.app).post('/api/auth/login').set(H).send({ email, password: 'Clave123' });
+  await issue(); const old = sent[0];
+  const { digest, opaque } = await import('../../services/sessionCredentials');
+  const sibling = opaque();
+  await f.db.pool.query('INSERT INTO auth_reset_digests(digest,user_id,created_at,expires_at) VALUES($1,$2,$3,$4)', [digest(sibling), id, now, new Date(now.getTime()+3600000)]);
+  await fail('auth_sessions', 'UPDATE');
+  const r = await confirm(old);
+  expect(r.status).toBe(503); expect(r.headers['set-cookie']).toBeUndefined();
+  const u = (await f.db.pool.query('SELECT password,auth_version FROM users WHERE id=$1', [id])).rows[0];
+  expect(u.auth_version).toBe(1); expect(await bcrypt.compare('Clave123', u.password)).toBe(true);
+  expect((await validate(old)).status).toBe(200); expect((await validate(sibling)).status).toBe(200);
+  expect((await f.db.pool.query('SELECT count(*)::int n FROM auth_reset_digests WHERE used_at IS NOT NULL OR invalidated_at IS NOT NULL')).rows[0].n).toBe(0);
+  expect((await request(f.app).get('/api/account/profile').set('Authorization', 'Bearer ' + login.body.token)).status).toBe(200);
+});
+it('rollback de emisión conserva el enlace anterior y no envía otro correo', async () => {
+  await issue(); await fail('auth_reset_digests', 'INSERT');
+  const r = await issue(); expect(r.status).toBe(200); expect(sent).toHaveLength(1);
+  expect((await validate(sent[0])).status).toBe(200);
+});
+it('validación previa HTTP no consume y el path antiguo sigue retirado', async () => {
+  await issue(); const token = sent[0];
+  expect((await validate(token)).status).toBe(200); expect((await validate(token)).status).toBe(200);
+  const old = await request(f.app).get('/api/password/validate-token/' + token);
+  expect(old.status).toBe(404); expect(JSON.stringify(old.body).includes(token)).toBe(false);
+  expect((await confirm(token)).status).toBe(200);
+});
+it('invalida hermanos y deniega acceso y refresh de todas las sesiones anteriores', async () => {
+  const logins = await Promise.all([1, 2].map(() => request(f.app).post('/api/auth/login').set(H).send({ email, password: 'Clave123' })));
+  await issue(); const old = sent[0]; await issue();
+  expect((await confirm(old)).status).toBe(400);
+  const result = await confirm(sent[1]); expect(result.status).toBe(200);
+  expect(result.body.token).toBeUndefined(); expect(result.body.reloginRequired).toBe(true);
+  for (const login of logins) {
+    expect((await request(f.app).get('/api/account/profile').set('Authorization', 'Bearer ' + login.body.token)).status).toBe(401);
+    const cookie = ([] as string[]).concat(login.headers['set-cookie'] || []).find(c => c.startsWith('refresh_token='))!.split(';')[0];
+    expect((await request(f.app).post('/api/auth/refresh').set(H).set('Cookie', cookie)).status).toBe(401);
+  }
+});
+it('la caducidad se revalida después de esperar el bloqueo de usuario', async () => {
+  await issue(); const c = await f.db.pool.connect(); let pending: Promise<request.Response> | undefined;
+  try {
+    await c.query('BEGIN'); await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [id]);
+    const pid = (await c.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+    pending = confirm(sent[0]); await blockedBy(pid);
+    now = new Date(now.getTime()+3600000); await c.query('COMMIT');
+    expect((await pending).status).toBe(400);
+  } finally { await c.query('ROLLBACK'); c.release(); await Promise.allSettled([pending]); }
+});
+it('caída SQL distingue temporal de enlace inválido sin detalles', async () => {
+  await issue(); await f.db.pool.query('ALTER TABLE auth_reset_digests RENAME TO b9_unavailable');
+  try {
+    for (const r of [await validate(sent[0]), await confirm(sent[0])]) {
+      expect(r.status).toBe(503); expect(r.body.code).toBe('RESET_UNAVAILABLE');
+      expect(JSON.stringify(r.body)).not.toMatch(/relation|b9_unavailable|SELECT/);
+    }
+  } finally { await f.db.pool.query('ALTER TABLE b9_unavailable RENAME TO auth_reset_digests'); }
+});
+it('el correo solo se intenta después del COMMIT visible en otra conexión', async () => {
+  mail.mockImplementation(async (...args: Parameters<typeof emailService.sendPasswordResetEmail>) => {
+    const { digest } = await import('../../services/sessionCredentials');
+    expect((await f.db.pool.query('SELECT count(*)::int n FROM auth_reset_digests WHERE digest=$1', [digest(args[1])])).rows[0].n).toBe(1);
+    return false;
+  });
+  const known = await issue(), absent = await post('request-reset', { email: 'ausente@example.test' });
+  expect(known.status).toBe(200); expect(absent.status).toBe(200); expect(known.body).toEqual(absent.body);
+  expect(mail).toHaveBeenCalledTimes(1);
+});
+```
+
+- [ ] **Step 2: Ejecutar y observar el rojo, un comando cada vez.**
+
+```bash
+npm --prefix backend run test:ci -- --runInBand --runTestsByPath src/__tests__/password.controller.test.ts src/__tests__/resetTransport.test.ts
+npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/resetHttp.test.ts
+```
+
+Esperado: código 1 en ambos: el controlador todavía consulta la tabla antigua, no invoca el servicio, devuelve 500 al fallar la solicitud y no bloquea conforme a los triggers. Los diez casos PG no pueden darse por cubiertos por las unitarias.
+
+- [ ] **Step 3: Implementación mínima.** Sustituir `passwordController.ts` completo:
+
+```ts
+import { Response } from 'express';
+import { BodyRequest } from '../middleware/validate';
+import * as schemas from '../validation/schemas/user.schema';
+import { passwordResets } from '../services/passwordReset';
+import { emailService } from '../services/emailService';
+import { clearSessionCookies } from '../services/sessionCredentials';
+import { AppError } from '../errors/AppError';
+import logger from '../config/logger';
+const generic = { message: 'Si tu correo está registrado, recibirás un enlace para restablecer tu contraseña' };
+const unavailable = { error: 'Servicio temporalmente no disponible', code: 'RESET_UNAVAILABLE' };
+export const passwordController = {
+  async requestReset(req: BodyRequest<typeof schemas.requestResetSchema>, res: Response) {
+    if (!req.body.email) { return res.status(400).json({ error: 'El correo electrónico es requerido' }); }
+    try {
+      const issued = await passwordResets.issue(req.body.email);
+      if (issued) {
+        try {
+          const sent = await emailService.sendPasswordResetEmail(issued.email, issued.token, issued.username);
+          if (!sent) { logger.error('reset_correo_no_enviado'); }
+        } catch { logger.error('reset_correo_no_enviado'); }
+      }
+    } catch { logger.error('reset_emision_no_disponible'); }
+    return res.status(200).json(generic);
+  },
+  async validateToken(req: BodyRequest<typeof schemas.validateResetTokenSchema>, res: Response) {
+    try {
+      const valid = Boolean(req.body.token) && await passwordResets.validate(req.body.token);
+      return res.status(valid ? 200 : 400).json({ valid });
+    } catch {
+      logger.error('reset_validacion_no_disponible');
+      return res.status(503).json(unavailable);
+    }
+  },
+  async resetPassword(req: BodyRequest<typeof schemas.resetPasswordSchema>, res: Response) {
+    const { token, newPassword } = req.body;
+    if (!token || !newPassword) { return res.status(400).json({ error: 'Token y nueva contraseña son requeridos' }); }
+    try {
+      await passwordResets.confirm(token, newPassword);
+      clearSessionCookies(res);
+      return res.status(200).json({ message: 'Contraseña actualizada correctamente', reloginRequired: true });
+    } catch (error) {
+      if (error instanceof AppError && error.code === 'RESET_INVALID') {
+        return res.status(400).json({ error: 'Enlace inválido o expirado', code: 'RESET_INVALID' });
+      }
+      logger.error('reset_confirmacion_no_disponible');
+      return res.status(503).json(unavailable);
+    }
+  },
+};
+```
+
+`emailService` ya escapa HTML, produce texto plano y usa fragmento. Se conserva, incluido su log literal de fallo SMTP. Los cuatro logs añadidos clasifican etapas fijas, sin datos variables ni ampliación de `safe`. El límite y el CSRF permanecen en las rutas y middleware; B15 separa los cubos y fija su política final.
+
+- [ ] **Step 4: Ejecutar y observar el verde, secuencialmente.**
+
+```bash
+npm --prefix backend run test:ci -- --runInBand --runTestsByPath src/__tests__/password.controller.test.ts src/__tests__/resetTransport.test.ts src/__tests__/emailPrivacy.test.ts src/__tests__/logSinks.test.ts
+npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/resetHttp.test.ts src/__tests__/pg/sessionHttp.test.ts
+```
+
+Esperado: código 0, catorce casos del controlador, uno de transporte, dos de correo, dos de sumideros; diez nuevos HTTP PG y todas las regresiones HTTP de B8 verdes. Acumulado 55/609 y 15/183.
+
+- [ ] **Step 5: Prettier y tipos.**
+
+```bash
+cd backend
+npx prettier --write src/controllers/passwordController.ts src/__tests__/password.controller.test.ts src/__tests__/resetTransport.test.ts src/__tests__/pg/resetHttp.test.ts
+npm run typecheck
+cd ..
+```
+
+Esperado: código 0 en ambos, cero diagnósticos.
+
+- [ ] **Step 6: Commit.**
+
+```bash
+git add backend/src/controllers/passwordController.ts backend/src/__tests__/password.controller.test.ts backend/src/__tests__/resetTransport.test.ts backend/src/__tests__/pg/resetHttp.test.ts
+git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(auth): conecta el reset transaccional y oculta fallos de envío"
+```
+
+Esperado: commit creado con resultado dirigido registrado.
+
+### Task 9.3: Limpieza de reset por lotes sin perder reutilización
+
+**Files:** modificar `backend/src/services/sessionCleanup.ts` y `backend/src/index.ts`; crear `backend/src/__tests__/pg/resetCleanup.test.ts`.
+
+**Interfaces:** Consumes: driver de lotes de B8, `sessionClock`, pool y tarea diaria registrada en `trackRuns`. Produces: `cleanupResets(db, clock, limit=100, maxBatches=20)`; retiene usados e invalidados hasta su vencimiento y limita cada ejecución a 2000 filas. Delta: PG +1 archivo/+6 casos, resto cero.
+
+- [ ] **Step 1: Escribir la prueba que falla.** Crear `resetCleanup.test.ts` completo:
+
+```ts
+import { createTestDb, TestDb } from '../helpers/testDb';
+import { cleanupResets } from '../../services/sessionCleanup';
+import { createPasswordResetService } from '../../services/passwordReset';
+import { digest } from '../../services/sessionCredentials';
+let db: TestDb, now: Date, id: string;
+beforeAll(async () => { db = await createTestDb(); });
+beforeEach(async () => {
+  await db.pool.query('TRUNCATE users CASCADE');
+  now = new Date('2026-12-16T12:00:00Z');
+  id = (await db.pool.query("INSERT INTO users(username,email,password) VALUES('Limpieza','limpieza@example.test','hash') RETURNING id")).rows[0].id;
+});
+afterAll(async () => { await db.drop(); });
+async function expired(n: number) {
+  await db.pool.query("INSERT INTO auth_reset_digests(digest,user_id,created_at,expires_at) SELECT lpad(to_hex(n),64,'0'),$1,$2::timestamptz-interval '1 hour',$2 FROM generate_series(1,$3::int) n", [id, now, n]);
+}
+const count = async () => (await db.pool.query('SELECT count(*)::int n FROM auth_reset_digests')).rows[0].n;
+it('retiene activos, usados e invalidados mientras no venza su hora original', async () => {
+  const svc = createPasswordResetService(db.pool, () => now);
+  const used = (await svc.issue('limpieza@example.test'))!;
+  await svc.confirm(used.token, 'Nueva123');
+  const invalidated = (await svc.issue('limpieza@example.test'))!;
+  const active = (await svc.issue('limpieza@example.test'))!;
+  now = new Date(active.expiresAt.getTime()-1);
+  expect(await cleanupResets(db.pool, () => now)).toBe(0);
+  expect(await count()).toBe(3);
+  expect((await db.pool.query('SELECT used_at FROM auth_reset_digests WHERE digest=$1', [digest(used.token)])).rows[0].used_at).not.toBeNull();
+  expect(await svc.validate(used.token)).toBe(false);
+  expect(await svc.validate(invalidated.token)).toBe(false);
+  expect(await svc.validate(active.token)).toBe(true);
+});
+it('repite lotes llenos con cap y permite continuar en otra ejecución', async () => {
+  await expired(5);
+  expect(await cleanupResets(db.pool, () => now, 2, 2)).toBe(4);
+  expect(await count()).toBe(1);
+  expect(await cleanupResets(db.pool, () => now, 2, 2)).toBe(1);
+  expect(await cleanupResets(db.pool, () => now, 2, 2)).toBe(0);
+});
+it('el límite de producción borra como máximo veinte lotes de cien', async () => {
+  await expired(2001);
+  expect(await cleanupResets(db.pool, () => now)).toBe(2000);
+  expect(await count()).toBe(1);
+});
+it('un fallo del segundo borrado revierte el lote entero', async () => {
+  await expired(2);
+  await db.pool.query("CREATE FUNCTION fail_reset_cleanup() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF OLD.digest=lpad('2',64,'0') THEN RAISE EXCEPTION 'sintetico'; END IF; RETURN OLD; END $$; CREATE TRIGGER fail_reset_cleanup BEFORE DELETE ON auth_reset_digests FOR EACH ROW EXECUTE FUNCTION fail_reset_cleanup()");
+  try { await expect(cleanupResets(db.pool, () => now)).rejects.toThrow(); }
+  finally { await db.pool.query('DROP TRIGGER fail_reset_cleanup ON auth_reset_digests; DROP FUNCTION fail_reset_cleanup()'); }
+  expect(await count()).toBe(2);
+});
+it('al vencer elimina el digest usado sin volver a habilitar el secreto', async () => {
+  const svc = createPasswordResetService(db.pool, () => now);
+  const a = (await svc.issue('limpieza@example.test'))!;
+  await svc.confirm(a.token, 'Nueva123');
+  now = a.expiresAt;
+  expect(await cleanupResets(db.pool, () => now)).toBe(1);
+  expect(await svc.validate(a.token)).toBe(false);
+  await expect(svc.confirm(a.token, 'Otra123')).rejects.toMatchObject({ code: 'RESET_INVALID' });
+});
+it('rechaza parámetros que anulan el cap o el tamaño permitido', async () => {
+  await expired(1);
+  for (const [limit, cap] of [[0, 1], [101, 1], [1, 0], [1, 21], [1.5, 1], [1, NaN]]) {
+    await expect(cleanupResets(db.pool, () => now, limit, cap)).rejects.toThrow('lote_invalido');
+  }
+  expect(await count()).toBe(1);
+});
+```
+
+- [ ] **Step 2: Ejecutar y observar el rojo.**
+
+```bash
+npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/resetCleanup.test.ts
+```
+
+Esperado: código 1 porque `cleanupResets` no está exportado.
+
+- [ ] **Step 3: Implementación mínima.** En `sessionCleanup.ts`, conservar `cleanupBatch` de sesiones sin cambios. Sustituir desde el comentario de tamaño de lotes hasta el final por este driver compartido y el lote nuevo:
+
+```ts
+async function runBatches(work: () => Promise<number>, limit: number, maxBatches: number): Promise<number> {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100 ||
+      !Number.isInteger(maxBatches) || maxBatches < 1 || maxBatches > 20) {
+    throw new Error('lote_invalido');
+  }
+  let total = 0;
+  for (let batch = 0; batch < maxBatches; batch += 1) {
+    const removed = await work();
+    total += removed;
+    if (removed < limit) { break; }
+  }
+  return total;
+}
+export async function cleanupSessions(db: Pool, clock: () => Date = () => sessionClock.now(), limit = 100, maxBatches = 20): Promise<number> {
+  return runBatches(() => cleanupBatch(db, clock, limit), limit, maxBatches);
+}
+async function cleanupResetBatch(db: Pool, clock: () => Date, limit: number): Promise<number> {
+  const c = await db.connect();
+  try {
+    await c.query('BEGIN');
+    const candidates = (await c.query<{ digest: string; user_id: string }>(
+      'SELECT digest,user_id FROM auth_reset_digests WHERE expires_at<=$1 ORDER BY user_id,digest LIMIT $2', [clock(), limit]
+    )).rows;
+    for (const user of [...new Set(candidates.map(r => r.user_id))].sort()) {
+      await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [user]);
+    }
+    const now = clock();
+    let removed = 0;
+    for (const row of candidates) {
+      await c.query('SELECT digest FROM auth_reset_digests WHERE digest=$1 FOR UPDATE', [row.digest]);
+      const r = await c.query('DELETE FROM auth_reset_digests WHERE digest=$1 AND expires_at<=$2', [row.digest, now]);
+      removed += r.rowCount ?? 0;
+    }
+    await c.query('COMMIT');
+    return removed;
+  } catch (error) {
+    await c.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally { c.release(); }
+}
+export async function cleanupResets(db: Pool, clock: () => Date = () => sessionClock.now(), limit = 100, maxBatches = 20): Promise<number> {
+  return runBatches(() => cleanupResetBatch(db, clock, limit), limit, maxBatches);
+}
+```
+
+En `index.ts`, sustituir el import dinámico de `cleanupSessions` por:
+
+```ts
+const { cleanupSessions, cleanupResets } = await import('./services/sessionCleanup');
+```
+
+Sustituir `cleanupExpiredTokens` completo, manteniendo `tokenRuns`, intervalo, `stop` e `inFlight`:
+
+```ts
+async function cleanupExpiredTokens() {
+  try { await cleanupSessions(pool); }
+  catch { logger.error('Error al limpiar sesiones'); }
+  try { await cleanupResets(pool); }
+  catch { logger.error('Error al limpiar tokens de restablecimiento'); }
+}
+```
+
+Los try/catch independientes conservan el intento de reset aunque falle sesiones. No añadir scheduler ni log dinámico; `safe` sigue intacto. Los candidatos y bloqueos siguen el orden de B8 y el borrado vuelve a comprobar caducidad.
+
+- [ ] **Step 4: Ejecutar y observar el verde.**
+
+```bash
+npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/resetCleanup.test.ts src/__tests__/pg/sessionCleanup.test.ts
+npm --prefix backend run test:ci -- --runInBand --runTestsByPath src/__tests__/logSinks.test.ts
+```
+
+Esperado: ambos código 0, seis casos nuevos y cuatro de limpieza de sesiones; sumideros sin ampliación de permisos. Acumulado PG 16/189.
+
+- [ ] **Step 5: Prettier y tipos.**
+
+```bash
+cd backend
+npx prettier --write src/services/sessionCleanup.ts src/index.ts src/__tests__/pg/resetCleanup.test.ts
+npm run typecheck
+cd ..
+```
+
+Esperado: ambos código 0, cero diagnósticos.
+
+- [ ] **Step 6: Commit.**
+
+```bash
+git add backend/src/services/sessionCleanup.ts backend/src/index.ts backend/src/__tests__/pg/resetCleanup.test.ts
+git -c user.name=Codex -c user.email=codex@localhost commit -m "fix(auth): limpia resets vencidos por lotes acotados"
+```
+
+Esperado: commit creado con los resultados dirigidos registrados.
+
+### Task 9.4: Retirar el último lector heredado del preflight
+
+**Files:** modificar `backend/src/scripts/preflightMetrics.ts`, `backend/src/scripts/preflightB.ts`, `backend/src/__tests__/preflightB.test.ts` y `backend/src/__tests__/pg/preflightB.test.ts`.
+
+**Interfaces:** Consumes: preflight agregado B5 y esquema B-M2. Produces: métricas de los digests nuevos, categoría cerrada `no_aplicable_antes_006` cuando no existe la tabla nueva y cero lectores de reset antiguo en ejecución. Delta: unitarias +1 caso, PG +2 casos; no archivos de pruebas nuevos. Antes de 006 el preflight de esta rama declara que no mide reset; no convierte la ausencia del esquema nuevo en cero ni consulta secretos heredados. El preflight histórico ya aceptado queda conservado en su commit para el inventario previo al corte; esta rama no mantiene un segundo lector antiguo. El informe sigue siendo `incompleto` mientras B10 no complete disco y adjuntos.
+
+- [ ] **Step 1: Escribir las pruebas que fallan.** Añadir a `__tests__/preflightB.test.ts`:
+
+```ts
+it('solo las métricas de reset admiten no aplicable antes de 006', () => {
+  const report = emptyReport();
+  report.metricas.reset_vigentes = 'no_aplicable_antes_006' as never;
+  expect(() => encodeReport(report)).not.toThrow();
+  report.metricas.usuarios = 'no_aplicable_antes_006' as never;
+  expect(() => encodeReport(report)).toThrow('informe_invalido');
+});
+```
+
+En `pg/preflightB.test.ts`, añadir `runMigrations` al import de `../../migrator/runner`. En el caso `cuenta anomalías de relaciones sin seleccionar contenido ni tokens`, retirar únicamente el INSERT a `password_reset_tokens` y sustituir las dos expectativas de reset por:
+
+```ts
+reset_ambiguos: 'no_aplicable_antes_006',
+reset_usuario_invalido: 'no_aplicable_antes_006',
+```
+
+Añadir estos dos casos completos:
+
+```ts
+it('antes de 006 declara reset no aplicable y conserva el resto del inventario', async () => {
+  const r = await inspect();
+  for (const [key, value] of Object.entries(r.metricas)) {
+    if (key.startsWith('reset_')) { expect(value).toBe('no_aplicable_antes_006'); }
+  }
+  expect(r.metricas.errores_bd).toBe(0);
+  expect(r.metricas.usuarios).toBe(0);
+});
+it('después de 006 cuenta estados sin leer ni emitir secretos', async () => {
+  await runMigrations({ connection: db.connection, migrationsDir: MIGRATIONS_DIR, manifestPath: MANIFEST_PATH });
+  await withClient(db.connection, async c => {
+    const id = (await c.query("INSERT INTO users(username,email,password) VALUES('Reset','reset@example.test','SENUELO') RETURNING id")).rows[0].id;
+    await c.query(`INSERT INTO auth_reset_digests(digest,user_id,created_at,expires_at,used_at,invalidated_at) VALUES
+      (repeat('1',64),$1,now(),now()+interval '1 hour',null,null),
+      (repeat('2',64),$1,now()-interval '2 hours',now()-interval '1 hour',null,null),
+      (repeat('3',64),$1,now(),now()+interval '1 hour',now(),now()),
+      (repeat('4',64),$1,now(),now()+interval '1 hour',null,now())`, [id]);
+  });
+  const r = await inspect();
+  expect(r.metricas).toMatchObject({ reset_vigentes: 1, reset_vencidos: 1,
+    reset_usados: 1, reset_invalidados: 2, reset_ambiguos: 0, reset_usuario_invalido: 0, errores_bd: 0 });
+  expect(encodeReport(r)).not.toContain('SENUELO');
+  expect(encodeReport(r)).not.toContain('1'.repeat(64));
+});
+```
+
+- [ ] **Step 2: Ejecutar y observar el rojo.**
+
+```bash
+npm --prefix backend run test:ci -- --runInBand --runTestsByPath src/__tests__/preflightB.test.ts
+npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/preflightB.test.ts
+```
+
+Esperado: código 1, el codificador rechaza la categoría y las métricas todavía leen la tabla histórica.
+
+- [ ] **Step 3: Implementación mínima.** En `preflightMetrics.ts`, sustituir las cuatro propiedades de reset del objeto `metricSql` por estas cinco y cambiar la pareja `['reset', 'password_reset_tokens']` del bucle por `['reset', 'auth_reset_digests']`:
+
+```ts
+reset_vigentes: count('auth_reset_digests', 'used_at IS NULL AND invalidated_at IS NULL AND expires_at>now()'),
+reset_vencidos: count('auth_reset_digests', 'used_at IS NULL AND invalidated_at IS NULL AND expires_at<=now()'),
+reset_usados: count('auth_reset_digests', 'used_at IS NOT NULL'),
+reset_invalidados: count('auth_reset_digests', 'invalidated_at IS NOT NULL'),
+reset_ambiguos: count('auth_reset_digests', "expires_at<=created_at OR expires_at>created_at+interval '1 hour'"),
+```
+
+`reset_invalidados` incluye los usados invalidados, por lo que estos contadores no forman una partición. `reset_ambiguos` ahora cuenta límites temporales imposibles en el contrato nuevo; no interpreta la antigua columna `used`.
+
+En `preflightB.ts`, sustituir el alias `Value` por:
+
+```ts
+type Value = number | 'no_medido' | 'pendiente_incremento_10' | 'no_aplicable_antes_006';
+```
+
+En `encodeReport`, sustituir el `else if` que valida las métricas numéricas por:
+
+```ts
+} else if (
+  value !== 'no_medido' &&
+  !(key.startsWith('reset_') && value === 'no_aplicable_antes_006') &&
+  !(typeof value === 'number' && Number.isSafeInteger(value) && value >= 0)
+) {
+  throw new Error('informe_invalido');
+}
+```
+
+En `inspectPreflight`, sustituir el bucle que ejecuta `metricSql` completo:
+
+```ts
+for (const [key, sql] of Object.entries(metricSql)) {
+  if (key.startsWith('reset_') && !actual.tables.auth_reset_digests) {
+    report.metricas[key] = 'no_aplicable_antes_006';
+    continue;
+  }
+  if (sql) {
+    report.metricas[key] = integer(
+      (await q(sql, key === 'correos_invalidos' ? [emailPattern] : [])).rows[0]?.n
+    );
+  }
+}
+```
+
+- [ ] **Step 4: Ejecutar y observar el verde y auditar consumidores.**
+
+```bash
+npm --prefix backend run test:ci -- --runInBand --runTestsByPath src/__tests__/preflightB.test.ts
+npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/preflightB.test.ts
+rg -n 'password_reset_tokens' backend/src --glob '!sessionMigration.test.ts'
+```
+
+Esperado: las dos pruebas código 0; `rg` código 1, sin coincidencias. Una coincidencia es un bloqueo que debe resolverse, no una exclusión nueva. La única excepción en fuentes es `pg/sessionMigration.test.ts`, que verifica el vaciado y ledger de 006. El manifiesto y SQL históricos siguen intactos. Acumulado backend 55/610, PG 16/191.
+
+- [ ] **Step 5: Prettier y tipos.**
+
+```bash
+cd backend
+npx prettier --write src/scripts/preflightMetrics.ts src/scripts/preflightB.ts src/__tests__/preflightB.test.ts src/__tests__/pg/preflightB.test.ts
+npm run typecheck
+cd ..
+```
+
+Esperado: ambos código 0, cero diagnósticos.
+
+- [ ] **Step 6: Commit.**
+
+```bash
+git add backend/src/scripts/preflightMetrics.ts backend/src/scripts/preflightB.ts backend/src/__tests__/preflightB.test.ts backend/src/__tests__/pg/preflightB.test.ts
+git -c user.name=Codex -c user.email=codex@localhost commit -m "fix(preflight): cuenta digests y retira el lector de reset heredado"
+```
+
+Esperado: commit creado con resultados y auditoría registrados.
+
+### Task 9.5: Errores de confirmación y cierre local en la página de reset
+
+**Files:** modificar `frontend/src/pages/ResetPassword.tsx`, `frontend/src/pages/__tests__/ResetPassword.test.tsx` y `frontend/src/services/__tests__/resetToken.test.ts`. Consumir sin modificar `resetToken.ts` y `sessionLifecycle.ts`.
+
+**Interfaces:** Consumes: POST de 9.2, fragmento capturado antes de render y `closeSession` de B7. Produces: distinción entre enlace inválido, 429 y fallo temporal tanto al validar como al confirmar; reintento sin perder el token ante fallo temporal y cierre de la sesión local y pestañas tras éxito. Delta: Vitest +8 casos en archivos existentes, total 37/222. Son pruebas JSDOM; los cuatro recorridos de navegador se escriben en 9.6.
+
+- [ ] **Step 1: Escribir las pruebas que fallan.** Mantener los tres casos existentes de `ResetPassword.test.tsx`. Añadir `afterEach` a los imports de Vitest; `act` y `fireEvent` a Testing Library; `getResetToken` al import de resetToken. Sustituir la declaración `mockPost` por esta y añadir el mock de cierre. Todos los cuerpos de mocks se instalan en `beforeEach` o en el caso, conforme a PB-21:
+
+```ts
+const mockPost = vi.fn<(url: string, body: { token: string; newPassword?: string }) => Promise<{ data: { valid?: boolean; message?: string; reloginRequired?: boolean } }>>();
+const mockClose = vi.fn();
+vi.mock('../../services/sessionLifecycle', () => ({ closeSession: () => mockClose() }));
+```
+
+Añadir al `beforeEach` existente:
+
+```ts
+mockClose.mockImplementation(() => undefined);
+mockNavigate.mockImplementation(() => undefined);
+mockPost.mockResolvedValue({ data: { valid: true } });
+```
+
+Añadir este bloque completo de seis casos y limpieza:
+
+```tsx
+afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
+function mount() { render(<MemoryRouter><ResetPassword /></MemoryRouter>); }
+function submit() {
+  fireEvent.change(screen.getByPlaceholderText('Ingresa tu nueva contraseña'), { target: { value: 'Nueva123' } });
+  fireEvent.change(screen.getByPlaceholderText('Confirma tu nueva contraseña'), { target: { value: 'Nueva123' } });
+  fireEvent.submit(screen.getByRole('button', { name: 'Actualizar contraseña' }).closest('form')!);
+}
+it('validación 400 elimina la credencial y muestra enlace inválido', async () => {
+  mockPost.mockRejectedValue({ response: { status: 400 } }); mount();
+  await screen.findByText('Enlace inválido'); expect(getResetToken()).toBe('');
+});
+it.each<[number, string]>([
+  [400, 'Enlace inválido'],
+  [429, 'Demasiados intentos. Espera antes de reintentar.'],
+  [503, 'No se pudo restablecer la contraseña. Inténtalo de nuevo.'],
+])('confirmación %s ofrece su estado específico', async (status, message) => {
+  mount(); await screen.findByText('Crear nueva contraseña');
+  mockPost.mockRejectedValue({ response: { status, data: { error: { message: 'objeto' } } } });
+  submit(); await screen.findByText(message);
+  expect(screen.queryByText('[object Object]')).toBeNull();
+  expect(mockClose).not.toHaveBeenCalled();
+  expect(getResetToken()).toBe(status === 400 ? '' : 'sintetico');
+});
+it('reintentar validación temporal conserva el token y recupera el formulario', async () => {
+  mockPost.mockRejectedValueOnce({ response: { status: 503 } }); mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Reintentar' }));
+  await screen.findByText('Crear nueva contraseña');
+  expect(mockPost).toHaveBeenLastCalledWith('/password/validate-token', { token: 'sintetico' });
+});
+it('éxito cierra sesión, borra el token y exige login sin emitir otra sesión', async () => {
+  mount(); await screen.findByText('Crear nueva contraseña');
+  vi.useFakeTimers();
+  mockPost.mockResolvedValue({ data: { message: 'Contraseña actualizada correctamente', reloginRequired: true } });
+  await act(async () => { submit(); });
+  expect(mockClose).toHaveBeenCalledTimes(1); expect(getResetToken()).toBe('');
+  expect(mockPost).toHaveBeenLastCalledWith('/password/reset', { token: 'sintetico', newPassword: 'Nueva123' });
+  act(() => { vi.advanceTimersByTime(3000); });
+  expect(mockNavigate).toHaveBeenCalledWith('/login', expect.any(Object));
+});
+```
+
+Añadir los dos casos de fragmento a `resetToken.test.ts`:
+
+```ts
+it('rechaza tokens duplicados y elimina todo el fragmento', () => {
+  window.history.replaceState(null, '', '/reset-password#token=uno&token=dos');
+  captureResetToken(); expect(getResetToken()).toBe(''); expect(window.location.hash).toBe('');
+});
+it('rechaza fragmento excesivo sin persistir ni dejar query', () => {
+  window.history.replaceState(null, '', '/reset-password?origen=correo#token=' + 'a'.repeat(257));
+  captureResetToken(); expect(getResetToken()).toBe('');
+  expect(window.location.hash).toBe(''); expect(window.location.search).toBe('');
+});
+```
+
+- [ ] **Step 2: Ejecutar y observar el rojo.**
+
+```bash
+cd frontend
+npx vitest run src/pages/__tests__/ResetPassword.test.tsx src/services/__tests__/resetToken.test.ts --maxWorkers=1
+cd ..
+```
+
+Esperado: Vitest código 1 por falta de cierre y limpieza, error objeto en confirmación y mensajes no diferenciados. Los casos existentes de fragmento y validación temporal permanecen verdes; el rojo nunca es un mock borrado por `mockReset`.
+
+- [ ] **Step 3: Implementación mínima.** En `ResetPassword.tsx`, añadir:
+
+```ts
+import { closeSession } from '../services/sessionLifecycle';
+```
+
+En el efecto de validación, sustituir el `if (status === 400)` y su `else` por:
+
+```ts
+if (status === 400) {
+  clearResetToken();
+  setIsValidToken(false);
+} else {
+  setValidationFailure(status === 429
+    ? 'Demasiados intentos. Espera antes de reintentar.'
+    : 'No se pudo comprobar el enlace. Inténtalo de nuevo.');
+}
+```
+
+Tras el `clearResetToken()` del éxito de `onSubmit`, añadir `closeSession();`. Mantener la navegación al login y su mensaje, sin renovar ni hacer otro login automáticamente. Sustituir el catch de `onSubmit` completo:
+
+```ts
+} catch (error: unknown) {
+  setIsSuccess(false);
+  const status = (error as { response?: { status?: number } }).response?.status;
+  if (status === 400) {
+    clearResetToken();
+    setIsValidToken(false);
+    setMessage('');
+  } else {
+    setMessage(status === 429
+      ? 'Demasiados intentos. Espera antes de reintentar.'
+      : 'No se pudo restablecer la contraseña. Inténtalo de nuevo.');
+  }
+  setIsSubmitting(false);
+}
+```
+
+No se registra el error. El estado de token en memoria se conserva para reintentar 429/503; la URL sigue limpia. `closeSession` retira usuario, avanza época y comunica el cierre entre pestañas; la revocación del resto de dispositivos ya la confirma el servidor.
+
+- [ ] **Step 4: Ejecutar y observar el verde.**
+
+```bash
+cd frontend
+npx vitest run src/pages/__tests__/ResetPassword.test.tsx src/services/__tests__/resetToken.test.ts --maxWorkers=1
+cd ..
+```
+
+Esperado: código 0, dos archivos y trece casos (nueve de página y cuatro de fragmento), +8 sobre la base. Las pruebas completas del hotfix se conservan para el gate final.
+
+- [ ] **Step 5: Prettier y tipos.**
+
+```bash
+cd frontend
+npx prettier --write src/pages/ResetPassword.tsx src/pages/__tests__/ResetPassword.test.tsx src/services/__tests__/resetToken.test.ts
+npm run typecheck
+cd ..
+```
+
+Esperado: ambos código 0, cero diagnósticos; se usa el typecheck real de A8.
+
+- [ ] **Step 6: Commit.**
+
+```bash
+git add frontend/src/pages/ResetPassword.tsx frontend/src/pages/__tests__/ResetPassword.test.tsx frontend/src/services/__tests__/resetToken.test.ts
+git -c user.name=Codex -c user.email=codex@localhost commit -m "fix(auth): distingue fallos de reset y exige nuevo login"
+```
+
+Esperado: commit creado con resultados de Vitest registrados.
+
+### Task 9.6: Mailpit, estados de navegador y evidencia sin secretos
+
+**Files:** modificar `e2e/tests/restablecer.spec.ts`, `scripts/e2e.sh` y `.gitignore`; crear `e2e/scan-reset-artifacts.cjs`. Reutilizar `e2e/helpers/users.ts`, `e2e/helpers/mailpit.ts`, `e2e/playwright.config.ts` y `e2e/Caddyfile` sin modificarlos.
+
+**Interfaces:** Consumes: `latestMailTo`, `createUser`, `loginUI`, `apiToken`, `XRW`, HTTPS y provisión en el contenedor backend de B8. Produces: cuatro specs Chromium en el archivo existente (uno ampliado y tres nuevos), correo real en Mailpit, enlace realmente vencido por reloj inyectado, prueba de UI para 429/503 y escaneo bloqueante de logs y artefactos. Delta navegador +3, total 26 Chromium + 1 tras-recrear. No usar helpers imaginarios: las funciones locales nuevas se escriben completas a continuación. La inyección de 429/503 solo demuestra presentación y reintento en Chromium; la caída SQL real está en 9.2 y los cubos finales del limitador quedan en B15.
+
+Los secretos no se ponen en títulos, mensajes de expect, adjuntos ni llamadas `page.goto(link)`. Desactivar trace, screenshot y video exclusivamente en este spec porque la traza de Playwright incluye cuerpos POST y respuestas de Mailpit. Mantener el resto de trazas de A. La navegación con fragmento se inicia dentro del navegador y las aserciones de privacidad solo emiten booleanos. El scanner revisa también los informes HTML comprimidos; desactivar trazas por sí solo no acredita privacidad.
+
+- [ ] **Step 1: Escribir las pruebas que fallan.** Sustituir `e2e/tests/restablecer.spec.ts` completo, conservando el título del caso original:
+
+```ts
+import fs from 'node:fs';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { expect, test, Page } from '@playwright/test';
+import { latestMailTo } from '../helpers/mailpit';
+import { apiToken, createUser, loginUI, XRW } from '../helpers/users';
+test.use({ trace: 'off', screenshot: 'off', video: 'off' });
+const registry = path.join(__dirname, '../.reset-digests');
+async function mailToken(email: string): Promise<string> {
+  const mail = await latestMailTo(email);
+  const body = mail.Text || mail.HTML.replace(/&amp;/g, '&');
+  const found = body.match(/https?:\/\/[^\s"'<>]*\/reset-password#token=([A-Za-z0-9_-]{43})(?=[\s"'<>]|$)/);
+  expect(Boolean(found), 'correo con contrato de fragmento').toBe(true);
+  const token = found![1];
+  fs.appendFileSync(registry, createHash('sha256').update(token).digest('hex') + '\n', { mode: 0o600 });
+  return token;
+}
+function watch(page: Page) {
+  const records: Promise<string>[] = [], consoleText: string[] = [];
+  page.on('request', req => {
+    records.push(req.allHeaders().then(h => req.url() + '\n' + (h.referer || '')));
+  });
+  page.on('console', message => consoleText.push(message.text()));
+  return async (token: string) => {
+    await page.evaluate(async () => { await fetch('/api/health'); });
+    const values = [...await Promise.all(records), ...consoleText];
+    expect(values.some(v => v.includes(token)), 'sin token en URL, Referer o consola').toBe(false);
+    expect(await page.evaluate(() => location.hash === '' && location.search === '')).toBe(true);
+    expect(await page.evaluate(secret => JSON.stringify({ local: { ...localStorage }, session: { ...sessionStorage } }).includes(secret), token), 'sin token persistido').toBe(false);
+  };
+}
+async function open(page: Page, token: string) {
+  // El paso de Playwright no contiene una URL con el secreto.
+  await page.evaluate(secret => { location.assign('/reset-password#token=' + secret); }, token);
+  await page.waitForURL(/\/reset-password$/);
+}
+async function fill(page: Page) {
+  await page.getByPlaceholder('Ingresa tu nueva contraseña').fill('Nueva-clave-2B');
+  await page.getByPlaceholder('Confirma tu nueva contraseña').fill('Nueva-clave-2B');
+}
+test('restablecer la contraseña con el enlace del correo', async ({ page, context, browser, request }) => {
+  const user = await createUser(request), check = watch(page);
+  const login = page.waitForResponse(r => r.url().endsWith('/api/auth/login') && r.request().method() === 'POST');
+  await loginUI(page, user);
+  const oldAccess = (await (await login).json()).token as string;
+  const peer = await context.newPage(); await peer.goto('/notes');
+  await expect(peer.getByPlaceholder('Añade una nota...')).toBeVisible();
+  const other = await browser.newContext({ baseURL: process.env.E2E_BASE_URL || 'https://localhost:18443', ignoreHTTPSErrors: true });
+  try {
+    const otherAccess = await apiToken(other.request, user);
+    await page.goto('/forgot-password');
+    await page.getByPlaceholder('Ingresa tu correo electrónico').fill(user.email);
+    const requested = page.waitForResponse(r => r.url().endsWith('/api/password/request-reset'));
+    await page.locator('.recovery-button').click(); expect((await requested).status()).toBe(200);
+    const token = await mailToken(user.email);
+    await open(page, token); await fill(page);
+    await check(token);
+    const reset = page.waitForResponse(r => r.url().endsWith('/api/password/reset'));
+    await page.locator('.recovery-button').click(); expect((await reset).status()).toBe(200);
+    await expect(page).toHaveURL(/\/login$/); await expect(peer).toHaveURL(/\/login$/);
+    expect((await context.cookies()).some(c => ['refresh_token', 'media_token'].includes(c.name))).toBe(false);
+    for (const [client, access] of [[context.request, oldAccess], [other.request, otherAccess]] as const) {
+      expect((await client.get('/api/account/profile', { headers: { Authorization: 'Bearer ' + access } })).status()).toBe(401);
+      expect((await client.post('/api/auth/refresh', { headers: XRW })).status()).toBe(401);
+    }
+    expect(Boolean(await apiToken(request, { ...user, password: 'Nueva-clave-2B' }))).toBe(true);
+    await check(token);
+    await open(page, token); await expect(page.getByText('Enlace inválido', { exact: true })).toBeVisible();
+    await check(token);
+  } finally { await other.close(); }
+});
+test('el enlace vencido de Mailpit muestra inválido y no un fallo temporal', async ({ page }) => {
+  const seed = JSON.parse(fs.readFileSync(path.join(__dirname, '../.session-fixtures.json'), 'utf8')) as { expiredReset?: { email: string } };
+  expect(Boolean(seed.expiredReset), 'fixture vencido disponible').toBe(true);
+  const token = await mailToken(seed.expiredReset!.email), check = watch(page);
+  await page.goto('/login'); await open(page, token);
+  await expect(page.getByText('Enlace inválido', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Solicitar nuevo enlace' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reintentar' })).toHaveCount(0);
+  await check(token);
+});
+for (const status of [429, 503]) {
+  test(`el navegador distingue ${status} al validar y confirmar y permite reintentar`, async ({ page, request }) => {
+    const user = await createUser(request), check = watch(page);
+    expect((await request.post('/api/password/request-reset', { data: { email: user.email }, headers: XRW })).status()).toBe(200);
+    const token = await mailToken(user.email);
+    const validation = '**/api/password/validate-token', confirmation = '**/api/password/reset';
+    await page.route(validation, route => route.fulfill({ status, headers: status === 429 ? { 'Retry-After': '1' } : {}, contentType: 'application/json', body: JSON.stringify({ error: 'Respuesta sintética temporal' }) }));
+    await page.goto('/login'); await open(page, token);
+    await expect(page.getByRole('alert')).toHaveText(status === 429
+      ? 'Demasiados intentos. Espera antes de reintentar.'
+      : 'No se pudo comprobar el enlace. Inténtalo de nuevo.');
+    await expect(page.getByText('Enlace inválido', { exact: true })).toHaveCount(0);
+    await page.unroute(validation); await page.getByRole('button', { name: 'Reintentar' }).click();
+    await fill(page);
+    await page.route(confirmation, route => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ error: { message: 'Respuesta sintética temporal' } }) }));
+    await page.locator('.recovery-button').click();
+    await expect(page.getByText(status === 429
+      ? 'Demasiados intentos. Espera antes de reintentar.'
+      : 'No se pudo restablecer la contraseña. Inténtalo de nuevo.', { exact: true })).toBeVisible();
+    await check(token);
+    await page.unroute(confirmation);
+    await page.locator('.recovery-button').click(); await expect(page).toHaveURL(/\/login$/);
+    await check(token);
+  });
+}
+```
+
+No se compara `expires` exactamente entre respuestas. El nuevo spec solo comprueba presencia y retirada de cookies; los atributos y tolerancia de caducidad siguen en `sesiones-persistidas.spec.ts`. Si se añade una comparación de caducidad durante la construcción, tolerar el ajuste de Chromium con `Math.abs(after.expires - before.expires) <= 2`, como B8, y comprobar aparte el límite absoluto en SQL.
+
+- [ ] **Step 2: Ejecutar y observar el rojo.**
+
+```bash
+scripts/e2e.sh
+```
+
+Esperado: código 1 por falta de `expiredReset` en el fixture existente. El caso nuevo debe fallar con la categoría fija `fixture vencido disponible`, sin imprimir enlaces ni cuerpos. La ausencia del scanner y del correo vencido impide aceptar el incremento aunque otros casos pasen. El script no admite pasarle nombres de specs como argumentos.
+
+- [ ] **Step 3: Implementación mínima de provisión y protección de evidencia.** En el heredoc Node de `scripts/e2e.sh`, añadir junto a los requires actuales:
+
+```js
+const { createPasswordResetService } = require('./dist/services/passwordReset');
+const { emailService } = require('./dist/services/emailService');
+```
+
+Añadir después de `seed` esta función, con reloj inyectado y sin esperar una hora:
+
+```js
+async function expiredResetMail() {
+  const suffix = randomUUID().replace(/-/g, '').slice(0, 16);
+  const username = 'b9_' + suffix, email = username + '@example.test';
+  await pool.query('INSERT INTO users(username,email,password) VALUES($1,$2,$3)',
+    [username, email, await bcrypt.hash('Solo-e2e-1A', 4)]);
+  const resets = createPasswordResetService(pool, () => new Date(Date.now() - 3601000));
+  const issued = await resets.issue(email);
+  if (!issued || !await emailService.sendPasswordResetEmail(issued.email, issued.token, issued.username))
+    throw new Error('correo_sintetico_no_enviado');
+  return { email };
+}
+```
+
+Sustituir la escritura del fixture por:
+
+```js
+const expiredReset = await expiredResetMail();
+process.stdout.write(JSON.stringify({ expired, replay, expiredReset }));
+```
+
+Se conserva la guarda `DB_NAME==='olympus_e2e'` y el catch con categoría fija. El token vencido queda solo en el buzón sintético y en memoria durante el envío, no en el JSON de provisión.
+
+Crear `e2e/scan-reset-artifacts.cjs` completo. Lee hashes de señuelos, escanea logs por stdin y todos los archivos de los dos directorios de resultados. Inspecciona ZIP de trazas y ZIP embebido en HTML; trata errores de lectura, compresión desconocida o exceso de tamaño como fallo. Ante fuga retira ambos directorios de artefactos y solo emite la categoría fija, nunca el contenido encontrado:
+
+```js
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const { createHash } = require('node:crypto');
+const { inflateRawSync, deflateRawSync, gunzipSync, gzipSync } = require('node:zlib');
+const sha = value => createHash('sha256').update(value).digest('hex');
+const MAX = 64 * 1024 * 1024;
+function checker(digests) {
+  let bytes = 0;
+  function scan(buffer, depth = 0) {
+    bytes += buffer.length;
+    if (depth > 8 || buffer.length > MAX || bytes > 4 * MAX) throw new Error('limite');
+    if (buffer[0] === 0x1f && buffer[1] === 0x8b)
+      return scan(gunzipSync(buffer, { maxOutputLength: MAX }), depth + 1);
+    if (buffer.length >= 4 && buffer.readUInt32LE(0) === 0x04034b50) {
+      let end = -1;
+      for (let i = buffer.length - 22; i >= Math.max(0, buffer.length - 65557); i--)
+        if (buffer.readUInt32LE(i) === 0x06054b50) { end = i; break; }
+      if (end < 0) throw new Error('zip_invalido');
+      const entries = buffer.readUInt16LE(end + 10);
+      let offset = buffer.readUInt32LE(end + 16);
+      for (let i = 0; i < entries; i++) {
+        if (buffer.readUInt32LE(offset) !== 0x02014b50) throw new Error('zip_invalido');
+        const flags = buffer.readUInt16LE(offset + 8), method = buffer.readUInt16LE(offset + 10);
+        const size = buffer.readUInt32LE(offset + 20), plainSize = buffer.readUInt32LE(offset + 24);
+        const name = buffer.readUInt16LE(offset + 28), extra = buffer.readUInt16LE(offset + 30), comment = buffer.readUInt16LE(offset + 32);
+        const local = buffer.readUInt32LE(offset + 42);
+        if ((flags & 1) || plainSize > MAX || size > MAX || buffer.readUInt32LE(local) !== 0x04034b50) throw new Error('zip_invalido');
+        const start = local + 30 + buffer.readUInt16LE(local + 26) + buffer.readUInt16LE(local + 28);
+        if (start + size > buffer.length) throw new Error('zip_invalido');
+        scan(buffer.subarray(offset + 46, offset + 46 + name), depth + 1);
+        const packed = buffer.subarray(start, start + size);
+        if (method === 0) scan(packed, depth + 1);
+        else if (method === 8) scan(inflateRawSync(packed, { maxOutputLength: MAX }), depth + 1);
+        else throw new Error('zip_no_admitido');
+        offset += 46 + name + extra + comment;
+      }
+      return;
+    }
+    let text = buffer.toString('utf8');
+    text = text.replace(/data:application\/zip;base64,([A-Za-z0-9+/=]+)/g, (_all, encoded) => {
+      scan(Buffer.from(encoded, 'base64'), depth + 1); return '';
+    });
+    for (const match of text.matchAll(/[A-Za-z0-9_-]{43,}/g)) {
+      const word = match[0];
+      for (let i = 0; i <= word.length - 43; i++)
+        if (digests.has(sha(word.slice(i, i + 43)))) throw new Error('secreto');
+    }
+  }
+  return scan;
+}
+function files(dir) {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+    const file = path.join(dir, entry.name);
+    if (entry.isSymbolicLink()) throw new Error('enlace_no_admitido');
+    return entry.isDirectory() ? files(file) : [file];
+  });
+}
+const roots = [path.join(__dirname, 'test-results'), path.join(__dirname, 'playwright-report')];
+try {
+  if (process.argv.includes('--self-test')) {
+    const secret = 'a'.repeat(43), digests = new Set([sha(secret)]);
+    checker(digests)(Buffer.from('resultado_sin_secretos'));
+    const packed = deflateRawSync(Buffer.from(secret));
+    const local = Buffer.alloc(30), central = Buffer.alloc(46), end = Buffer.alloc(22);
+    local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(8, 8);
+    local.writeUInt32LE(packed.length, 18); local.writeUInt32LE(43, 22);
+    central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(8, 10);
+    central.writeUInt32LE(packed.length, 20); central.writeUInt32LE(43, 24);
+    end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(1, 8); end.writeUInt16LE(1, 10);
+    end.writeUInt32LE(46, 12); end.writeUInt32LE(local.length + packed.length, 16);
+    const zip = Buffer.concat([local, packed, central, end]);
+    const embedded = Buffer.from('data:application/zip;base64,' + zip.toString('base64'));
+    for (const buffer of [Buffer.from('prefijo' + secret + 'sufijo'), gzipSync(secret), zip, embedded]) {
+      let rejected = false;
+      try { checker(digests)(buffer); } catch { rejected = true; }
+      if (!rejected) throw new Error('detector_inoperante');
+    }
+    process.stdout.write('reset_scanner_autoprueba_ok\n');
+  } else {
+    const runnerLog = process.argv.includes('--runner-log');
+    const hashes = fs.readFileSync(path.join(__dirname, '.reset-digests'), 'utf8').trim().split('\n');
+    if (hashes.length < (runnerLog ? 1 : 4) || hashes.some(h => !/^[0-9a-f]{64}$/.test(h))) throw new Error('registro_incompleto');
+    const scan = checker(new Set(hashes)), input = fs.readFileSync(0);
+    scan(input);
+    if (runnerLog) {
+      process.stdout.write(input);
+    } else {
+      const artifacts = roots.flatMap(files);
+      if (!artifacts.length) throw new Error('sin_artefactos');
+      for (const file of artifacts) { scan(Buffer.from(path.basename(file))); scan(fs.readFileSync(file)); }
+      process.stdout.write('reset_privacidad_verificada\n');
+    }
+  }
+} catch {
+  if (!process.argv.includes('--self-test'))
+    for (const root of roots) fs.rmSync(root, { recursive: true, force: true });
+  process.stderr.write('reset_privacidad_fallo\n');
+  process.exitCode = 1;
+}
+```
+
+En `.gitignore`, añadir una línea:
+
+```gitignore
+e2e/.reset-digests
+```
+
+En `scripts/e2e.sh`, sustituir `cleanup` completo por este bloque. Se ejecuta también cuando Playwright falla, antes de destruir la pila y después de escribir sus informes; los logs solo entran por stdin al scanner. No mostrar `docker compose logs` en terminal ni guardarlos antes de escanearlos:
+
+```bash
+cleanup() {
+  local result=$? scan_result
+  trap - EXIT
+  set +e
+  "${DC[@]}" logs --no-color 2>&1 | docker run --rm -i --user "$(id -u):$(id -g)" \
+    -v "$PWD/e2e":/e2e -w /e2e node:24-alpine node scan-reset-artifacts.cjs
+  scan_result=$?
+  if [ "$scan_result" -ne 0 ]; then result=1; fi
+  rm -f e2e/.session-fixtures.json e2e/.reset-digests
+  "${DC[@]}" down -v --remove-orphans
+  if [ "$?" -ne 0 ]; then result=1; fi
+  exit "$result"
+}
+```
+
+Después de `trap cleanup EXIT`, añadir `rm -f e2e/.reset-digests` para que cuatro registros correspondan a esta ejecución. Sustituir desde `pw npm ci` hasta el final del script por este bloque. Se conservan los dos proyectos y la recreación; el scanner retiene la salida de Playwright en memoria y solo la muestra después de comprobarla. `pipefail` conserva el fallo original de Playwright aunque la salida sea limpia:
+
+```bash
+scan_pw_output() {
+  docker run --rm -i --user "$(id -u):$(id -g)" \
+    -v "$PWD/e2e":/e2e -w /e2e node:24-alpine node scan-reset-artifacts.cjs --runner-log
+}
+pw npm ci
+pw node scan-reset-artifacts.cjs --self-test
+pw npx playwright test --project=chromium 2>&1 | scan_pw_output
+"${DC[@]}" up -d --force-recreate --wait backend frontend
+REPORT=tras-recrear pw npx playwright test --project=tras-recrear 2>&1 | scan_pw_output
+```
+
+ El trap no publica secretos si detecta un fallo; falla el gate, elimina los informes afectados y deja una categoría que permite reconstruir la ejecución tras corregirla. El registro contiene únicamente hashes SHA-256 y también se elimina. El scanner no declara que haya logs de acceso de Caddy si este no los emite: comprueba los logs reales disponibles y el observador del navegador comprueba todas las URL y referencias enviadas.
+
+- [ ] **Step 4: Ejecutar y observar el verde.**
+
+```bash
+scripts/e2e.sh
+```
+
+Esperado: código 0, `reset_scanner_autoprueba_ok`, 26 casos Chromium y un caso tras-recrear verdes, `reset_privacidad_verificada` y retirada de volúmenes y fixtures. Mailpit recibe el correo normal y el vencido. No aceptar una ejecución que haya omitido el scanner, ocultado un fallo o dejado artefactos con secretos. Este verde de la tarea cuenta como la ejecución e2e del candidato; no repetirla sin cambios.
+
+- [ ] **Step 5: Prettier, tipos y comprobación de scripts, secuencialmente.** Usar Prettier ya instalado en backend, porque e2e no declara esa dependencia:
+
+```bash
+backend/node_modules/.bin/prettier --write e2e/tests/restablecer.spec.ts e2e/scan-reset-artifacts.cjs
+cd e2e
+npx tsc --noEmit
+cd ..
+node --check e2e/scan-reset-artifacts.cjs
+bash -n scripts/e2e.sh
+npm --prefix backend run typecheck
+npm --prefix frontend run typecheck
+```
+
+Esperado: cada comando código 0, cero diagnósticos. El formateo no altera la semántica comprobada; si se necesita una corrección real, ejecutar solo las comprobaciones afectadas y registrar el nuevo resultado.
+
+- [ ] **Step 6: Commit y aceptación del incremento.**
+
+```bash
+git add e2e/tests/restablecer.spec.ts e2e/scan-reset-artifacts.cjs scripts/e2e.sh .gitignore
+git -c user.name=Codex -c user.email=codex@localhost commit -m "test(auth): verifica reset en HTTPS y protege sus artefactos"
+```
+
+Esperado: commit creado con los resultados de Chromium, tras-recrear y scanner registrados. Para el candidato final, Claude usa `git archive` del commit y ejecuta los comandos siguientes por separado, esperando a que termine cada uno. No lanzar backend, frontend y e2e en paralelo dentro de 3 GiB:
+
+```bash
+scripts/gate.sh backend
+scripts/gate.sh frontend
+```
+
+Esperado: ambos código 0; backend `test:ci` 55 suites/610 casos, PG 16/191, frontend 37 archivos/222 casos; lint, tipos, build, Prettier y manifiesto verdes. La ejecución e2e de Step 4 aporta 26 + 1 y su evidencia se vincula al mismo contenido del commit. Claude conserva los resultados completos del hotfix y las regresiones de B8, revisa el cambio y solicita el OK de Nix para integrarlo. Si hubo cambios posteriores, el resultado anterior no acredita ese árbol. En el commit final de merge se ejecutan una vez ambos comandos de gate y, después, una vez `scripts/e2e.sh`, con idénticos recuentos mínimos. No hacer push ni tocar producción.
+
+B9 queda bloqueado por cualquier consumo doble, resurrección de sesión, ausencia de rollback, lector o escritor antiguo fuera del ledger, pérdida anticipada de digests, fallo confundido con enlace inválido o secreto en URL, referencia, logs o artefactos. No queda una espera técnica de A ni una decisión nueva de esquema para Nix; permanecen su OK de integración y el único corte de producción al cerrar B.
 
 ## Incremento 10. Inventario, registro y relleno de adjuntos
 
@@ -9941,4 +11388,4 @@ Esperado: commit de cuatro archivos, sin fixture generado ni informe Playwright.
 
 **Pruebas que lo bloquean:** 26 cuentas tras una IP, diez fallos de login por cuenta y cien por IP/15 min sin contar éxitos; registro 30/h/IP; API 300/min/usuario, medios 120, búsqueda 30, subidas 20/10 min y una decodificación por usuario; techo IP 6000/min. Reset 3/h/cuenta y 100/h/IP, validación y confirmación 30/15 min/IP en cubos separados. 429 con Retry-After, origen exacto y X-Requested-With, forwarded headers falsos y salud fuera del limitador. Cabeceras del documento real, sin scripts inline/eval, sin Google Fonts/cdnjs; impresión funciona con CSP y sandbox, sin solicitudes externas ni acceso al padre por payloads. Escaneo y artefactos sin secretos. Migración vacía/antigua, checksums, relleno interrumpido y restauración real de PostgreSQL y archivos de la misma copia. Ensayo de pausa, drenaje, invalidación de sesiones/resets, verificación sintética autorizada y limpieza completa antes de reabrir. Recuperación en aislamiento, nunca reabrir estáticos públicos ni tokens antiguos; documentar pérdida de cambios posteriores a la copia, retención confirmada e IONOS pendiente.
 
-Los siete apartados anteriores, incrementos 9 a 15, son contratos de espera y aceptación, no órdenes de implementación incompletas. Cada uno tendrá su plan detallado con código, pruebas y comandos sobre las interfaces efectivamente entregadas por A. El incremento 5 consume el runner y `testDb` de A2 y ocupa 004 para B-M1; el incremento 6 ocupa 005 para B-M3. El incremento 7 no prevé migraciones y ya consume los helpers y comandos existentes de `e2e/`. Los números SQL de los incrementos restantes los confirma el coordinador antes de implementar.
+Los seis apartados anteriores, incrementos 10 a 15, son contratos de espera y aceptación, no órdenes de implementación incompletas. Cada uno tendrá su plan detallado con código, pruebas y comandos sobre las interfaces efectivamente entregadas por A. El incremento 5 consume el runner y `testDb` de A2 y ocupa 004 para B-M1; el incremento 6 ocupa 005 para B-M3. El incremento 7 no prevé migraciones y ya consume los helpers y comandos existentes de `e2e/`. Los números SQL de los incrementos restantes los confirma el coordinador antes de implementar.
