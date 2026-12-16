@@ -172,6 +172,52 @@ Esta copia no para el backend: no forma pareja consistente con un volcado de la 
 de la sección anterior. El script de copia de la VM lo cambian Nix o quien lleve la VM; este documento solo da la
 orden.
 
+### B8: liberar el proyecto tras un corte fallido
+
+La recuperación conserva el estado fallido como archivos verificados en el circuito privado de copias y elimina después sus volúmenes. Así se reutiliza `olympus-scribe` con volúmenes vacíos, sin cambiar nombres fijos de contenedores ni publicar otra pila. No basta `down` sin `-v`: dejaría los volúmenes y bloquearía la restauración limpia.
+
+Con mantenimiento público activo, detener y drenar API y workers. No arrancar ejecutables antiguos. Desde el árbol del corte fallido, con su configuración operativa ya cargada, ejecutar:
+
+```bash
+set -euo pipefail
+B8_FAILED="$PWD/recuperacion-fallida-$(date -u +%Y%m%dT%H%M%SZ)"
+install -d -m 700 "$B8_FAILED"
+docker compose -p olympus-scribe stop backend frontend
+docker compose -p olympus-scribe exec -T postgres sh -c 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' > "$B8_FAILED/db.dump"
+docker compose -p olympus-scribe exec -T postgres pg_restore -l < "$B8_FAILED/db.dump" > "$B8_FAILED/db.lista"
+docker run --rm -v olympus-scribe_uploads_data:/data:ro alpine tar -C /data -cf - . > "$B8_FAILED/uploads.tar"
+tar -tf "$B8_FAILED/uploads.tar" > "$B8_FAILED/uploads.lista"
+(cd "$B8_FAILED" && sha256sum db.dump uploads.tar > SHA256SUMS && sha256sum -c SHA256SUMS)
+chmod 600 "$B8_FAILED"/*
+```
+
+Esperado: código 0, catálogo y tar legibles, dos comprobaciones OK. Guardar esta carpeta fuera de los volúmenes, en el circuito privado de recuperación. Si PostgreSQL no permite el dump, no continuar: detener postgres y conservar también una copia física completa de su volumen para diagnóstico. No borrar el único estado fallido.
+
+Conservar los archivos de diagnóstico y sus checksums fuera de Docker. La copia previa al corte sigue siendo la pareja elegida para recuperar el servicio, cuyo procedimiento de restauración real ya debe haberse ensayado con A11; nunca confundirla con esta copia del fallo. Una vez verificados los catálogos, checksums y disponibilidad de la pareja previa:
+
+```bash
+docker compose -p olympus-scribe down -v --remove-orphans
+test -z "$(docker volume ls -q --filter label=com.docker.compose.project=olympus-scribe)"
+```
+
+Esperado: código 0 y ningún volumen del proyecto. Seguir ahora «Restauración en volúmenes limpios» con la pareja previa al corte, en el árbol de B corregido. El migrador debe contener 75164fe, que admite los CHECK varchar IN reparsados por pg_restore. No editar el dump para simular una adopción válida. Mantener el tráfico público cerrado durante la restauración, nueva invalidación de sesiones y reset, reconciliación de revocaciones, migraciones y comprobación sintética autorizada. No reabrir estáticos públicos ni tokens antiguos. Si la copia es posterior a 006, invalidar también auth_sessions y auth_reset_digests antes de arrancar la API; el ledger impide volver a ejecutar 006 como método de invalidación.
+
+```bash
+docker compose -p olympus-scribe exec -T postgres sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+BEGIN;
+LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE;
+UPDATE users SET auth_version=auth_version+1;
+UPDATE auth_sessions SET revoked_at=COALESCE(revoked_at,NOW());
+UPDATE auth_reset_digests SET invalidated_at=COALESCE(invalidated_at,NOW());
+DELETE FROM password_reset_tokens;
+DELETE FROM refresh_tokens;
+DELETE FROM revoked_tokens;
+COMMIT;
+SQL
+```
+
+Este SQL corresponde al esquema de B8 a B14; B15 lo ajustará al retirar tablas antiguas. Si la copia es anterior a 006, ejecutar primero las migraciones del B corregido con la API detenida y después el mismo SQL. Esperado: transacción confirmada sin exponer filas. Si ya se habían reabierto escrituras, se pierden los cambios posteriores a la copia y Nix reconcilia revocaciones, bajas y transferencias antes de reabrir. La aceptación de esta documentación no autoriza ejecutar el corte ni crear usuarios sintéticos en producción.
+
 ### Restauración en volúmenes limpios
 
 Restaura una copia (`db.dump` y `uploads.tar`) en un proyecto que no tiene volúmenes, sin arrancar el backend hasta
@@ -184,8 +230,7 @@ nombres de los árboles, `~/olympus-scribe.next` si aún no.
    docker volume ls -q --filter label=com.docker.compose.project=olympus-scribe
    ```
 
-   Si imprime algo (por ejemplo, los volúmenes de un corte fallido, que se guardan para diagnóstico), este
-   documento no dice cómo liberarlos: es la recuperación de la spec B 8.
+   Si quedan volúmenes del corte fallido, ejecutar primero B8: liberar el proyecto tras un corte fallido. No restaurar sobre ellos.
 
 2. Solo Postgres, sin puertos publicados, y la base:
 
@@ -217,7 +262,24 @@ nombres de los árboles, `~/olympus-scribe.next` si aún no.
 4. Lo restaurado coincide con la copia: las órdenes de `recuentos.txt` y `ficheros.txt` de la copia consistente,
    corridas ahora, dan lo mismo que los ficheros guardados.
 
-5. La pila entera y sus comprobaciones. Antes, la entrada de tráfico del servidor (el Caddy de producción) tiene que
+5. Con la API detenida, ejecutar primero las migraciones y después invalidar las credenciales restauradas:
+
+   ```bash
+   docker compose -p olympus-scribe run --rm migrate
+   docker compose -p olympus-scribe exec -T postgres sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+   BEGIN;
+   LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE;
+   UPDATE users SET auth_version=auth_version+1;
+   UPDATE auth_sessions SET revoked_at=COALESCE(revoked_at,NOW());
+   UPDATE auth_reset_digests SET invalidated_at=COALESCE(invalidated_at,NOW());
+   DELETE FROM password_reset_tokens;
+   DELETE FROM refresh_tokens;
+   DELETE FROM revoked_tokens;
+   COMMIT;
+   SQL
+   ```
+
+6. La pila entera y sus comprobaciones. Antes, la entrada de tráfico del servidor (el Caddy de producción) tiene que
    estar cerrada, como manda la spec B 8: si no lo está, no se sigue, porque `up` publica el backend y el frontend en
    sus puertos y el Caddy volvería a mandarles tráfico al momento.
 
