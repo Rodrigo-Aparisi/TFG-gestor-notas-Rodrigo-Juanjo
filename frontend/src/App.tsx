@@ -1,4 +1,4 @@
-import React, { useEffect, Suspense, lazy } from 'react';
+import React, { useEffect, Suspense } from 'react';
 import {
   BrowserRouter as Router,
   Routes,
@@ -18,18 +18,19 @@ import { authEvents, SESSION_EXPIRED_EVENT } from './utils/authEvents';
 import { clientLogger } from './utils/clientLogger';
 import Header from './components/Layout/Header';
 import PrivateRoute from './components/PrivateRoute';
+import { lazyPage } from './lazyPage';
 import './App.css';
 
 // Lazy load pages for better initial bundle size
-const Home = lazy(() => import('./pages/Home'));
-const Login = lazy(() => import('./pages/Login'));
-const Notes = lazy(() => import('./pages/Notes'));
-const Trash = lazy(() => import('./pages/Trash'));
-const Settings = lazy(() => import('./pages/settings'));
-const Reminders = lazy(() => import('./pages/Reminders'));
-const Groups = lazy(() => import('./pages/Groups'));
-const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
-const ResetPassword = lazy(() => import('./pages/ResetPassword'));
+const Home = lazyPage(() => import('./pages/Home'));
+const Login = lazyPage(() => import('./pages/Login'));
+const Notes = lazyPage(() => import('./pages/Notes'));
+const Trash = lazyPage(() => import('./pages/Trash'));
+const Settings = lazyPage(() => import('./pages/settings'));
+const Reminders = lazyPage(() => import('./pages/Reminders'));
+const Groups = lazyPage(() => import('./pages/Groups'));
+const ForgotPassword = lazyPage(() => import('./pages/ForgotPassword'));
+const ResetPassword = lazyPage(() => import('./pages/ResetPassword'));
 
 type ThemeType = keyof typeof themeConfig.themes;
 
