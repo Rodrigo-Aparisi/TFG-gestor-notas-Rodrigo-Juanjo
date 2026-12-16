@@ -7294,9 +7294,13 @@ it('una respuesta privada posterior al cierre termina con SessionClosedError', a
   mount(); await screen.findByText('boot');
   const reply = deferred<void>();
   transport = async config => { sent.push(config); await reply.promise; return ok(config, { privado: true }); };
-  const result = api.get('lento').catch(error => error);
+  const controller = new AbortController();
+  const result = api.get('lento', { signal: controller.signal }).catch(error => error);
   await waitFor(() => expect(count('lento')).toBe(1));
+  const request = sent.find(config => config.url === 'lento')!;
+  expect(request.signal).toBe(controller.signal);
   act(() => closeSession());
+  expect(request.cancelToken?.reason).toBeDefined();
   reply.resolve();
   expect(isSessionClosedError(await result)).toBe(true);
   expect(screen.getByTestId('state')).toHaveTextContent('closed');
@@ -7410,14 +7414,24 @@ api.interceptors.request.use((config: SessionRequest) => {
   config._version = sessionVersion();
   const controller = new AbortController();
   const external = config.signal;
-  const abort = () => controller.abort();
+  const externalCancellation = config.cancelToken;
+  const cancellation = axios.CancelToken.source();
+  const abort = () => {
+    controller.abort();
+    cancellation.cancel(undefined, config);
+  };
+  externalCancellation?.subscribe(abort);
   external?.addEventListener?.('abort', abort);
   if (external?.aborted) abort();
   authEvents.addEventListener(PRIVATE_SESSION_CLOSED_EVENT, abort);
-  config.signal = controller.signal;
+  // Conserva la señal del llamador; el cierre privado usa además la cancelación de Axios.
+  config.signal = external ?? controller.signal;
+  config.cancelToken = cancellation.token;
   config._release = () => {
     external?.removeEventListener?.('abort', abort);
     authEvents.removeEventListener(PRIVATE_SESSION_CLOSED_EVENT, abort);
+    externalCancellation?.unsubscribe(abort);
+    config.cancelToken = externalCancellation;
   };
   const token = authService.getToken();
   if (token) config.headers.Authorization = `Bearer ${token}`;

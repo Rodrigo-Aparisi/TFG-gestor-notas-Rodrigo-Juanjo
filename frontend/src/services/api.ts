@@ -1,8 +1,9 @@
-import axios from 'axios';
+import axios, { InternalAxiosRequestConfig } from 'axios';
 import { authService } from './auth';
 import { User, UpdateReminderData, CreateReminderData } from '../types';
-import { emitSessionExpired } from '../utils/authEvents';
-import { isSessionClosedError } from './tokenStore';
+import { authEvents, emitSessionExpired, PRIVATE_SESSION_CLOSED_EVENT } from '../utils/authEvents';
+import { isSessionClosedError, sessionClosedError, tokenStore } from './tokenStore';
+import { sessionVersion, synchronizeSession } from './sessionLifecycle';
 
 export interface NotePermission {
   recipientUserId: string;
@@ -49,70 +50,78 @@ const api = axios.create({
   },
 });
 
-// Interceptor para añadir el token
-api.interceptors.request.use(config => {
+interface SessionRequest extends InternalAxiosRequestConfig {
+  _epoch?: number;
+  _version?: string;
+  _retry?: boolean;
+  _release?: () => void;
+}
+const outdated = (config: SessionRequest) =>
+  config._epoch !== tokenStore.epoch() || config._version !== sessionVersion();
+api.interceptors.request.use((config: SessionRequest) => {
+  if (synchronizeSession()) throw sessionClosedError();
+  if (config._epoch !== undefined && outdated(config)) throw sessionClosedError();
+  config._epoch = tokenStore.epoch();
+  config._version = sessionVersion();
+  const controller = new AbortController();
+  const external = config.signal;
+  const externalCancellation = config.cancelToken;
+  const cancellation = axios.CancelToken.source();
+  const abort = () => {
+    controller.abort();
+    cancellation.cancel(undefined, config);
+  };
+  externalCancellation?.subscribe(abort);
+  external?.addEventListener?.('abort', abort);
+  if (external?.aborted) abort();
+  authEvents.addEventListener(PRIVATE_SESSION_CLOSED_EVENT, abort);
+  // Conserva la señal del llamador; el cierre privado usa además la cancelación de Axios.
+  config.signal = external ?? controller.signal;
+  config.cancelToken = cancellation.token;
+  config._release = () => {
+    external?.removeEventListener?.('abort', abort);
+    authEvents.removeEventListener(PRIVATE_SESSION_CLOSED_EVENT, abort);
+    externalCancellation?.unsubscribe(abort);
+    config.cancelToken = externalCancellation;
+  };
   const token = authService.getToken();
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  else delete config.headers.Authorization;
   return config;
 });
-
-// Cola de requests pendientes durante el refresco
-let isRefreshing = false;
-let refreshSubscribers: ((token: string) => void)[] = [];
-
-function subscribeTokenRefresh(cb: (token: string) => void) {
-  refreshSubscribers.push(cb);
-}
-
-function onTokenRefreshed(newToken: string) {
-  refreshSubscribers.forEach(cb => cb(newToken));
-  refreshSubscribers = [];
-}
-
-// Interceptor para manejar errores y refresco automático de token
 api.interceptors.response.use(
-  response => response,
-  async error => {
-    const originalRequest = error.config;
-
-    if (error.response?.status === 401 && !originalRequest._retry) {
-      // Si ya hay un refresco en curso, encolar esta request
-      if (isRefreshing) {
-        return new Promise(resolve => {
-          subscribeTokenRefresh((newToken: string) => {
-            originalRequest.headers.Authorization = `Bearer ${newToken}`;
-            resolve(api(originalRequest));
-          });
-        });
-      }
-
-      originalRequest._retry = true;
-      isRefreshing = true;
-
-      try {
-        const newToken = await authService.refreshAccessToken();
-        onTokenRefreshed(newToken);
-        isRefreshing = false;
-        originalRequest.headers.Authorization = `Bearer ${newToken}`;
-        return api(originalRequest);
-      } catch (refreshError) {
-        isRefreshing = false;
-        refreshSubscribers = [];
-        // Si un logout cerró la sesión durante el refresh, ya está limpia: no avisar de nada y
-        // rechazar con SessionClosedError, no con el 401 (quien trata un 401 como sesión
-        // caducada, como useNotes, borraría la sesión iniciada después).
-        if (isSessionClosedError(refreshError)) {
-          return Promise.reject(refreshError);
-        }
-        authService.logout();
-        emitSessionExpired();
-        return Promise.reject(error);
-      }
+  response => {
+    const config = response.config as SessionRequest;
+    config._release?.();
+    if (outdated(config)) throw sessionClosedError();
+    return response;
+  },
+  async (error: unknown) => {
+    if (isSessionClosedError(error)) throw error;
+    if (!axios.isAxiosError(error) || !error.config) throw error;
+    const original = error.config as SessionRequest;
+    original._release?.();
+    if (outdated(original)) throw sessionClosedError();
+    if (error.response?.status !== 401 || original._retry) throw error;
+    original._retry = true;
+    const authorization = original.headers.Authorization;
+    const rejected =
+      typeof authorization === 'string' && authorization.startsWith('Bearer ')
+        ? authorization.slice(7)
+        : null;
+    try {
+      const current = tokenStore.get();
+      const token =
+        current && current !== rejected ? current : await authService.refreshAccessToken(rejected);
+      if (outdated(original)) throw sessionClosedError();
+      original.headers.Authorization = `Bearer ${token}`;
+      return api(original);
+    } catch (refreshError) {
+      if (isSessionClosedError(refreshError) || outdated(original)) throw sessionClosedError();
+      authService.logout();
+      emitSessionExpired();
+      throw error;
     }
-
-    return Promise.reject(error);
   }
 );
 

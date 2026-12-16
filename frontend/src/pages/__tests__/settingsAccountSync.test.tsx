@@ -8,7 +8,7 @@
  */
 
 import React from 'react';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Settings from '../settings';
 import Header from '../../components/Layout/Header';
@@ -17,6 +17,7 @@ import { SettingsProvider } from '../../contexts/SettingsContext';
 import { accountService } from '../../services/accountService';
 import { authService } from '../../services/auth';
 import api from '../../services/api';
+import { tokenStore } from '../../services/tokenStore';
 import type { Mock } from 'vitest';
 
 // react-router-dom simulado, con navigate estable.
@@ -132,4 +133,35 @@ describe('Settings account save and the auth session', () => {
     await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledTimes(2));
     expect(mockUpdateUser.mock.calls[1][0]).toMatchObject({ username: 'ana_editada' });
   });
+  it.each(['', 'Nueva1234'])(
+    'un guardado tardío (%s) no revive ni cierra otra cuenta',
+    async newPassword => {
+      let deliver!: (value: unknown) => void;
+      mockUpdateUser.mockReturnValue(
+        new Promise(resolve => {
+          deliver = resolve;
+        })
+      );
+      const user = userEvent.setup();
+      renderApp();
+      await user.click(await screen.findByRole('button', { name: 'Editar datos' }));
+      await user.type(passwordField('currentPassword'), 'Actual123');
+      if (newPassword) {
+        await user.type(passwordField('newPassword'), newPassword);
+        await user.type(passwordField('confirmNewPassword'), newPassword);
+      }
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+      await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledTimes(1));
+      act(() => {
+        tokenStore.clear();
+        tokenStore.set('otra-cuenta');
+        localStorage.setItem('user', '{"id":"otra"}');
+      });
+      await act(async () => {
+        deliver({ user: { ...storedUser, username: 'tardío' } });
+      });
+      expect(tokenStore.get()).toBe('otra-cuenta');
+      expect(localStorage.getItem('user')).toBe('{"id":"otra"}');
+    }
+  );
 });

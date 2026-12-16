@@ -2,6 +2,7 @@ import axios, { AxiosError } from 'axios';
 import config from '../config/config';
 import { User } from '../types';
 import api from './api';
+import { isSessionClosedError } from './tokenStore';
 
 interface UserSettings {
   theme?: 'light' | 'dark';
@@ -103,6 +104,7 @@ export const accountService = {
       const response = await api.put<UpdateResponse>('/account/update', userData);
       return response.data;
     } catch (error: unknown) {
+      if (isSessionClosedError(error)) throw error;
       console.error('Error detallado:');
 
       if (axios.isAxiosError(error)) {

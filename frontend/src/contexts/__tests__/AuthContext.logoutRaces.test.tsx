@@ -1,3 +1,4 @@
+import { closeSession } from '../../services/sessionLifecycle';
 /**
  * Logout frente a refrescos en curso, con los servicios reales (auth.ts, api.ts, tokenStore)
  * y un transporte de axios simulado: sin red, cada petición se registra y se responde a mano.
@@ -129,7 +130,7 @@ const renderWithSession = (children?: React.ReactNode) => {
 describe('logout while a token refresh is in flight', () => {
   beforeEach(() => {
     localStorage.clear();
-    tokenStore.clear();
+    closeSession();
     sent = [];
     refreshReplies = [];
     logoutReplies = [];
@@ -352,7 +353,7 @@ describe('a login made while a logout is still in flight', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     localStorage.clear();
-    tokenStore.clear();
+    closeSession();
     sent = [];
     refreshReplies = [];
     logoutReplies = [];

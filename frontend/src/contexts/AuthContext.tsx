@@ -2,8 +2,8 @@ import React, { createContext, useContext, useState, useEffect, ReactNode } from
 import { User } from '../types';
 import { authService } from '../services/auth';
 import { tokenStore, isSessionClosedError, trackLogout } from '../services/tokenStore';
-import { emitPrivateSessionClosed } from '../utils/authEvents';
-
+import { beginLogout, closeSession, sessionVersion } from '../services/sessionLifecycle';
+import { authEvents, PRIVATE_SESSION_CLOSED_EVENT, TOKEN_UPDATED_EVENT } from '../utils/authEvents';
 interface AuthContextType {
   user: User | null;
   token: string | null;
@@ -14,148 +14,117 @@ interface AuthContextType {
   updateUserProfile: (updates: Partial<User>) => void;
   logout: () => Promise<void>;
 }
-
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
-// Plazo para el intento de revocar en el servidor; pasado el plazo, la sesión local se cierra
-// igualmente.
-const LOGOUT_DEADLINE_MS = 3000;
-
-interface AuthProviderProps {
-  children: ReactNode;
-}
-
-export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
-  // user es el marcador de sesión persistente; sobrevive a recargas.
+export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUserState] = useState<User | null>(() => {
-    const savedUser = localStorage.getItem('user');
-    return savedUser ? JSON.parse(savedUser) : null;
+    const saved = localStorage.getItem('user');
+    return saved ? JSON.parse(saved) : null;
   });
-
-  // El access token vive solo en memoria (tokenStore) + este estado React.
   const [token, setTokenState] = useState<string | null>(() => tokenStore.get());
-
-  // loading = true mientras corre el bootstrap silent refresh al arrancar.
-  const [loading, setLoading] = useState<boolean>(() => Boolean(localStorage.getItem('user')));
-
-  // isAuthenticated se deriva del marcador de sesión, no del token (que en
-  // una recarga aún no se ha repoblado en memoria).
-  const isAuthenticated = Boolean(user);
-
-  // setUser function
-  const setUser = (newUser: User) => {
-    setUserState(newUser);
-    localStorage.setItem('user', JSON.stringify(newUser));
+  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('user')));
+  const renderEpoch = tokenStore.epoch();
+  const renderVersion = sessionVersion();
+  useEffect(() => {
+    const closed = () => {
+      setUserState(null);
+      setTokenState(null);
+      setLoading(false);
+    };
+    const changed = () => setTokenState(tokenStore.get());
+    authEvents.addEventListener(PRIVATE_SESSION_CLOSED_EVENT, closed);
+    authEvents.addEventListener(TOKEN_UPDATED_EVENT, changed);
+    return () => {
+      authEvents.removeEventListener(PRIVATE_SESSION_CLOSED_EVENT, closed);
+      authEvents.removeEventListener(TOKEN_UPDATED_EVENT, changed);
+    };
+  }, []);
+  const setUser = (value: User) => {
+    setUserState(value);
+    localStorage.setItem('user', JSON.stringify(value));
   };
-
-  // setToken function: memoria + estado React (NO localStorage)
-  const setToken = (newToken: string) => {
-    setTokenState(newToken);
-    tokenStore.set(newToken);
+  const setToken = (value: string) => {
+    tokenStore.set(value);
+    setTokenState(value);
   };
-
-  // updateUserProfile function
   const updateUserProfile = (updates: Partial<User>) => {
-    if (user) {
-      const updatedUser = { ...user, ...updates };
-      setUserState(updatedUser);
-      localStorage.setItem('user', JSON.stringify(updatedUser));
-    }
+    if (!user || renderEpoch !== tokenStore.epoch() || renderVersion !== sessionVersion()) return;
+    if (updates.id && updates.id !== user.id) return;
+    setUser({ ...user, ...updates });
   };
-
-  // logout function: primero pide al backend que revoque la sesión (borra el refresh token
-  // de la BD y la cookie, y el access token si lo hay); los errores se ignoran. No espera al
-  // bootstrap: la cookie basta para revocar, también mientras el access token aún no está.
-  // La petición tiene un plazo: si no responde, se cancela y la sesión local se cierra
-  // igualmente. El login espera a que todo el logout termine (trackLogout) antes de enviar
-  // credenciales: ni su limpieza ni su respuesta, que borra la cookie del refresh token, afectan
-  // a esa sesión nueva. Un logout que empiece con las credenciales ya enviadas queda fuera.
   const logout = (): Promise<void> => {
-    emitPrivateSessionClosed();
+    const access = tokenStore.get();
+    const finish = beginLogout();
+    setUserState(null);
+    setTokenState(null);
+    setLoading(false);
     const ending = (async () => {
       const request = new AbortController();
-      let deadline: ReturnType<typeof setTimeout> | undefined;
+      let timer: ReturnType<typeof setTimeout> | undefined;
       try {
         await Promise.race([
-          authService.revokeSession(tokenStore.get(), request.signal),
+          authService.revokeSession(access, request.signal),
           new Promise<void>(resolve => {
-            deadline = setTimeout(() => {
+            timer = setTimeout(() => {
               request.abort();
               resolve();
-            }, LOGOUT_DEADLINE_MS);
+            }, 3000);
           }),
         ]);
       } catch {
-        // La sesión local se cierra igualmente
+        // La limpieza local ya se hizo, incluso si el servidor falla.
       } finally {
-        clearTimeout(deadline);
+        clearTimeout(timer);
+        finish();
       }
-      setUserState(null);
-      setTokenState(null);
-      tokenStore.clear();
-      localStorage.removeItem('user');
-      // Si el refresh de arranque sigue pendiente (o no responde nunca), no hay nada que
-      // esperar: sin esto, PrivateRoute mostraría el cargador también tras un nuevo login.
-      setLoading(false);
     })();
     trackLogout(ending);
     return ending;
   };
-
-  // Bootstrap silent refresh: al arrancar, si hay sesión previa (user en
-  // localStorage) repuebla el access token en memoria usando la cookie HttpOnly.
   useEffect(() => {
     let cancelled = false;
-
+    const epoch = tokenStore.epoch();
+    const version = sessionVersion();
+    const current = () =>
+      !cancelled && epoch === tokenStore.epoch() && version === sessionVersion();
     const bootstrap = async () => {
       if (!localStorage.getItem('user')) {
         setLoading(false);
         return;
       }
       try {
-        const newToken = await authService.refreshAccessToken();
-        if (!cancelled) setTokenState(newToken);
+        const value = await authService.refreshAccessToken();
+        if (current()) setTokenState(value);
       } catch (error) {
-        // Si un logout cerró la sesión durante el refresh, no tocar el usuario: ya está
-        // limpio y puede haber otra sesión iniciada.
-        if (!cancelled && !isSessionClosedError(error)) {
-          // Refresh inválido/expirado: limpiar sesión.
-          setUserState(null);
-          tokenStore.clear();
-          localStorage.removeItem('user');
-        }
+        if (current() && !isSessionClosedError(error)) closeSession();
       } finally {
-        if (!cancelled) setLoading(false);
+        if (current()) setLoading(false);
       }
     };
-
-    bootstrap();
+    void bootstrap();
     return () => {
       cancelled = true;
     };
   }, []);
-
-  const value: AuthContextType = {
-    user,
-    token,
-    loading,
-    isAuthenticated,
-    setUser,
-    setToken,
-    updateUserProfile,
-    logout,
-  };
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        loading,
+        isAuthenticated: Boolean(user),
+        setUser,
+        setToken,
+        updateUserProfile,
+        logout,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
 };
-
-// Custom hook to use the AuthContext
 export const useAuth = (): AuthContextType => {
   const context = useContext(AuthContext);
-  if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
+  if (!context) throw new Error('useAuth must be used within an AuthProvider');
   return context;
 };
-
 export default AuthContext;

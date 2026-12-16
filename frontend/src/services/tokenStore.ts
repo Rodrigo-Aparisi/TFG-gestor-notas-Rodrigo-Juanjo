@@ -2,6 +2,7 @@ import {
   authEvents,
   emitPrivateSessionClosed,
   PRIVATE_SESSION_CLOSED_EVENT,
+  TOKEN_UPDATED_EVENT,
 } from '../utils/authEvents';
 
 /**
@@ -22,6 +23,7 @@ export const tokenStore = {
   get: (): string | null => accessToken,
   set: (token: string | null): void => {
     accessToken = token;
+    authEvents.dispatchEvent(new Event(TOKEN_UPDATED_EVENT));
   },
   clear: (): void => {
     accessToken = null;

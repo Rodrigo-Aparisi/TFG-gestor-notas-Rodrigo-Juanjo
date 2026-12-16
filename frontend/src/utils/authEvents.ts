@@ -14,3 +14,5 @@ export const PRIVATE_SESSION_CLOSED_EVENT = 'private-session-closed';
 export function emitPrivateSessionClosed(): void {
   authEvents.dispatchEvent(new Event(PRIVATE_SESSION_CLOSED_EVENT));
 }
+
+export const TOKEN_UPDATED_EVENT = 'token-updated';

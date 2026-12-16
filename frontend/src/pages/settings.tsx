@@ -10,6 +10,8 @@ import themeConfig from '../config/themeConfig.json';
 import { AiOutlineEye, AiOutlineEyeInvisible, AiOutlineMail, AiOutlineUser } from 'react-icons/ai';
 import '../styles/settings.css';
 import { useProfileImage } from '../hooks/useProfileImage';
+import { tokenStore, isSessionClosedError } from '../services/tokenStore';
+import { sessionVersion } from '../services/sessionLifecycle';
 
 type ThemeType = keyof typeof themeConfig.themes;
 
@@ -255,6 +257,10 @@ const Settings = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const savingEpoch = tokenStore.epoch();
+    const savingVersion = sessionVersion();
+    const currentSave = () =>
+      savingEpoch === tokenStore.epoch() && savingVersion === sessionVersion();
     setLoading(true);
     try {
       if (!userData.currentPassword) {
@@ -274,6 +280,7 @@ const Settings = () => {
         ...(userData.newPassword ? { newPassword: userData.newPassword } : {}),
       });
 
+      if (!currentSave()) return;
       if (response.user) {
         const requiresRelogin = userData.email !== user?.email || userData.newPassword;
 
@@ -283,9 +290,7 @@ const Settings = () => {
             'success'
           );
           await authLogout(); // antes de navegar: si no, Login aún ve la sesión
-          setTimeout(() => {
-            navigate('/login', { replace: true });
-          }, 2000);
+          navigate('/login', { replace: true });
         } else {
           // Llevar el usuario guardado a la sesión (y su copia en localStorage): si no, al
           // recargar se ve el nombre antiguo y el siguiente guardado lo vuelve a escribir.
@@ -306,6 +311,7 @@ const Settings = () => {
         }
       }
     } catch (error: unknown) {
+      if (!currentSave() || isSessionClosedError(error)) return;
       const errorMessage = error instanceof Error ? error.message : 'Error al actualizar los datos';
       showMessage(errorMessage, 'error');
     } finally {
