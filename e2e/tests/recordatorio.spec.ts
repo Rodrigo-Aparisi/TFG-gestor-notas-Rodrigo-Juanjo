@@ -1,0 +1,75 @@
+import { APIRequestContext, expect, test } from '@playwright/test';
+import { apiToken, auth, createUser, loginUI } from '../helpers/users';
+
+const TZ = 'Europe/Madrid';
+// Fecha (AAAA-MM-DD) y hora (HH:MM) de un instante en la hora de Madrid
+const madridDate = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);
+const madridTime = (d: Date) =>
+  new Intl.DateTimeFormat('es-ES', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(d);
+
+async function storedReminder(request: APIRequestContext, token: string, id: string) {
+  const now = Date.now();
+  const response = await request.get('/api/reminders', {
+    params: {
+      startDate: new Date(now - 7 * 86400000).toISOString(),
+      endDate: new Date(now + 14 * 86400000).toISOString(),
+    },
+    headers: auth(token),
+  });
+  expect(response.status()).toBe(200);
+  const { reminders } = await response.json();
+  return reminders.find((r: { id: string }) => r.id === id);
+}
+
+test('recordatorio: crear, editar y completar; la hora mostrada es la guardada', async ({
+  page,
+  request,
+}) => {
+  const user = await createUser(request);
+  const token = await apiToken(request, user);
+  await loginUI(page, user);
+  await page.goto('/reminders');
+
+  const title = `Recordatorio e2e ${Date.now() % 100000}`;
+  const day = madridDate(new Date(Date.now() + 86400000)); // mañana
+  await page.locator('#reminder-title').fill(title);
+  await page.locator('#reminder-description').fill('Creado por Playwright');
+  await page.locator('#reminder-date').fill(day);
+  await page.getByLabel('Incluir hora').check();
+  await page.locator('#reminder-time').fill('10:30');
+  const created = page.waitForResponse(
+    r => r.url().endsWith('/api/reminders') && r.request().method() === 'POST'
+  );
+  await page.getByRole('button', { name: 'Crear Recordatorio' }).click();
+  const createdResponse = await created;
+  expect(createdResponse.status()).toBe(201);
+  const { id } = (await createdResponse.json()).reminder;
+
+  // Lo guardado es mañana a las 10:30 en Madrid y la semana lo muestra igual
+  let stored = await storedReminder(request, token, id);
+  expect(madridDate(new Date(stored.dateTime))).toBe(day);
+  expect(madridTime(new Date(stored.dateTime))).toBe('10:30');
+  const pill = page.locator(`.weekdays-header .reminder-pill[title="${title}"]`);
+  await expect(pill.locator('.reminder-time')).toHaveText('10:30');
+
+  // Editar: nueva hora y estado Completado
+  await pill.click();
+  await page.getByRole('button', { name: 'Editar recordatorio' }).click();
+  const edit = page.locator('.reminder-edit-content');
+  await edit.locator('input[type="time"]').fill('11:45');
+  await edit.locator('select.status-selector').selectOption({ label: 'Completado' });
+  const updated = page.waitForResponse(
+    r => r.url().endsWith(`/api/reminders/${id}`) && r.request().method() === 'PUT'
+  );
+  await edit.getByRole('button', { name: 'Guardar' }).click();
+  expect((await updated).status()).toBe(200);
+
+  stored = await storedReminder(request, token, id);
+  expect(madridTime(new Date(stored.dateTime))).toBe('11:45');
+  expect(Number(stored.statusId)).toBe(2);
+
+  await page.reload();
+  await page.locator('#reminder-date').fill(day);
+  await expect(pill.locator('.reminder-time')).toHaveText('11:45');
+  await expect(pill).toHaveClass(/status-2/);
+});

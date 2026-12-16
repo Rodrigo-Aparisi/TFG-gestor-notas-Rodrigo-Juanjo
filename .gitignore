@@ -43,3 +43,8 @@ docs/memory/
 # Docker
 .env.docker
 
+
+# E2E: estado entre ejecuciones e informes de Playwright
+e2e/estado/
+e2e/test-results/
+e2e/playwright-report/

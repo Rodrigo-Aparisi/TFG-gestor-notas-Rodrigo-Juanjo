@@ -28,3 +28,7 @@ Thumbs.db
 
 # Documentación: Prettier solo formatea código y configuración (plan A1, decisión 1)
 *.md
+
+# Informes de Playwright
+e2e/test-results/
+e2e/playwright-report/
