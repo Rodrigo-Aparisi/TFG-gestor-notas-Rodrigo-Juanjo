@@ -9879,7 +9879,7 @@ Esperado: commit de cuatro archivos, sin fixture generado ni informe Playwright.
 
 **Interfaces disponibles:** A2 entrega `createTestDb`, `openSharingFixture` y runner con lock y ledger; A8 entrega Vitest con `mockReset: true`; A9 entrega límites configurables, `scripts/gate.sh`, `scripts/e2e.sh`, `createUser`, `apiToken`, `loginUI`, `XRW` y `latestMailTo`; A10 entrega el scheduler drenable y A11 la recuperación. La espera de A del resumen ya está satisfecha. `scripts/e2e.sh` no acepta filtros y ejecuta Chromium y después `tras-recrear`, sobre el Caddy HTTPS existente. No cambiar Caddy, puertos, cookies Secure ni el contrato de shutdown.
 
-**Migración y producción:** no crear 007. La 006 ya tiene `digest`, `user_id`, `created_at`, `expires_at`, `used_at` e `invalidated_at` con `timestamptz`, PK, FK e índice por usuario. El volumen de limpieza queda acotado sin otro índice obligatorio; no justificar una migración por renombrar o volver a crear la tabla. Las migraciones 004 a 006 y su manifiesto permanecen inmutables. La tabla antigua, vaciada por 006, queda sin consumidores; su retirada física junto con el resto de estructuras heredadas corresponde al cierre de B. Solo las migraciones históricas, el manifiesto y sus pruebas de ledger conservan referencias operativas a ella. Conforme a `a5_single_deployment_2026_12_16`, las migraciones de producción solo se ejecutan dentro del único corte al terminar B, con escrituras paradas, API anterior detenida, trabajos drenados y copia consistente. Una necesidad de esquema descubierta al implementar exige explicar qué no cubre 006 y escribir una nueva 007 con lock, ledger y pruebas `test:pg`, sin editar 006.
+**Migración y producción:** no crear 007. La 006 ya tiene `digest`, `user_id`, `created_at`, `expires_at`, `used_at` e `invalidated_at` con `timestamptz`, PK, FK e índice por usuario. El volumen de limpieza queda acotado sin otro índice obligatorio; no justificar una migración por renombrar o volver a crear la tabla. Las migraciones 004 a 006 y su manifiesto permanecen inmutables. La tabla antigua, vaciada por 006, queda sin lectores ni escritores de autenticación o limpieza. El preflight conserva su lector de solo recuentos en `preflightMetrics.ts` para ejecutar el inventario de la spec 5.9 con el código final contra la base anterior a 006. Sus fixtures y las migraciones históricas, el manifiesto y las pruebas de ledger son excepciones justificadas a la auditoría. La retirada de ese lector y de la tabla pertenece a B15, conservando el inventario previo al corte único. Conforme a `a5_single_deployment_2026_12_16`, las migraciones de producción solo se ejecutan dentro del único corte al terminar B, con escrituras paradas, API anterior detenida, trabajos drenados y copia consistente. Una necesidad de esquema descubierta al implementar exige explicar qué no cubre 006 y escribir una nueva 007 con lock, ledger y pruebas `test:pg`, sin editar 006.
 
 **Bloqueos, tiempo y retención:** localizar el usuario mediante el digest no lo autoriza. Bloquear usuario, sesiones por id y digests por digest; después consultar el reloj y comprobar de nuevo con UPDATE condicional. Emisión bloquea usuario y sus digests. El cálculo bcrypt se hace dentro del bloqueo para que no haya comprobaciones obsoletas. El correo se envía después de COMMIT. Un envío fallido conserva la misma respuesta genérica; la cola duradera es de C. Un digest usado o invalidado se retiene hasta su `expires_at` original, nunca se elimina por `used_at` o `invalidated_at`. Hasta ese límite permite reconocer reutilización; después cualquier presentación sigue denegada por ausencia o caducidad. La limpieza de reset no toca el linaje de refresh, que B8 retiene hasta el límite absoluto de la sesión.
 
@@ -9989,13 +9989,15 @@ it('acceso, media y refresh no sirven como reset aunque compartan usuario', asyn
 });
 ```
 
-En el caso existente `cambiar contraseña revoca sesiones, resets reservados y resets heredados` de `pg/sessions.test.ts`, mantener el nombre para la continuidad del gate, retirar únicamente el INSERT y el SELECT de `password_reset_tokens` y añadir estas aserciones tras las que verifican versión y revocación. Su función histórica queda cubierta por la prueba de 006, que se conserva intacta:
+En el caso `it` de `pg/sessions.test.ts`, renombrar `cambiar contraseña revoca sesiones, resets reservados y resets heredados` a `cambiar contraseña revoca sesiones y digests de reset`. Retirar únicamente el INSERT y el SELECT de `password_reset_tokens` y añadir estas aserciones tras las que verifican versión y revocación. Son guardas de regresión: ya pasan sobre el código de `27aaf2e` y se esperan verdes antes de 9.1. El vaciado heredado queda cubierto por la prueba de 006, que se conserva intacta:
 
 ```ts
 expect((await db.pool.query('SELECT count(*)::int n FROM auth_reset_digests WHERE invalidated_at IS NULL')).rows[0].n).toBe(0);
 await expect(svc.rotate(a.refresh)).rejects.toMatchObject({ statusCode: 401 });
 await expect(svc.rotate(b.refresh)).rejects.toMatchObject({ statusCode: 401 });
 ```
+
+Excepción específica de B9 a la regla común de nombres: Claude añade `--allow-missing-tests 'backend: npm run test:pg'` al comparador únicamente para el renombre anterior, con nombre antiguo y nuevo registrados y el mismo archivo y número de casos. No admite pérdidas adicionales; se retira la opción tras aceptar B9. El rojo de esta tarea pertenece al servicio nuevo, no a estas guardas.
 
 - [ ] **Step 2: Ejecutar y observar el rojo.**
 
@@ -10396,16 +10398,21 @@ it('caída SQL distingue temporal de enlace inválido sin detalles', async () =>
   } finally { await f.db.pool.query('ALTER TABLE b9_unavailable RENAME TO auth_reset_digests'); }
 });
 it('el correo solo se intenta después del COMMIT visible en otra conexión', async () => {
+  const seen: number[] = [];
   mail.mockImplementation(async (...args: Parameters<typeof emailService.sendPasswordResetEmail>) => {
     const { digest } = await import('../../services/sessionCredentials');
-    expect((await f.db.pool.query('SELECT count(*)::int n FROM auth_reset_digests WHERE digest=$1', [digest(args[1])])).rows[0].n).toBe(1);
+    const result = await f.db.pool.query('SELECT count(*)::int n FROM auth_reset_digests WHERE digest=$1', [digest(args[1])]);
+    seen.push(result.rows[0].n);
     return false;
   });
   const known = await issue(), absent = await post('request-reset', { email: 'ausente@example.test' });
   expect(known.status).toBe(200); expect(absent.status).toBe(200); expect(known.body).toEqual(absent.body);
   expect(mail).toHaveBeenCalledTimes(1);
+  expect(seen).toEqual([1]);
 });
 ```
+
+La aserción de visibilidad se ejecuta después de las peticiones, fuera del mock y del try/catch del controlador. Si se intenta enviar antes de COMMIT, la conexión independiente registra cero y `expect(seen).toEqual([1])` falla aunque la respuesta siga siendo 200; si falla la lectura, el registro queda vacío y también falla. No añadir aserciones dentro del mock de correo.
 
 - [ ] **Step 2: Ejecutar y observar el rojo, un comando cada vez.**
 
@@ -10681,46 +10688,59 @@ git -c user.name=Codex -c user.email=codex@localhost commit -m "fix(auth): limpi
 
 Esperado: commit creado con los resultados dirigidos registrados.
 
-### Task 9.4: Retirar el último lector heredado del preflight
+### Task 9.4: Conservar el inventario heredado y separar las métricas de digests
 
 **Files:** modificar `backend/src/scripts/preflightMetrics.ts`, `backend/src/scripts/preflightB.ts`, `backend/src/__tests__/preflightB.test.ts` y `backend/src/__tests__/pg/preflightB.test.ts`.
 
-**Interfaces:** Consumes: preflight agregado B5 y esquema B-M2. Produces: métricas de los digests nuevos, categoría cerrada `no_aplicable_antes_006` cuando no existe la tabla nueva y cero lectores de reset antiguo en ejecución. Delta: unitarias +1 caso, PG +2 casos; no archivos de pruebas nuevos. Antes de 006 el preflight de esta rama declara que no mide reset; no convierte la ausencia del esquema nuevo en cero ni consulta secretos heredados. El preflight histórico ya aceptado queda conservado en su commit para el inventario previo al corte; esta rama no mantiene un segundo lector antiguo. El informe sigue siendo `incompleto` mientras B10 no complete disco y adjuntos.
+**Interfaces:** Consumes: preflight agregado B5, spec 5.9, esquema B-M2 y decisión `a5_single_deployment_2026_12_16`. Produces: `reset_*` conserva los cinco recuentos heredados y `reset_digests_*` añade seis recuentos independientes del esquema nuevo. El código final ejecuta ambos inventarios en la misma transacción `REPEATABLE READ READ ONLY`; antes de 006 cuenta los resets antiguos, sin seleccionar ni emitir tokens o digests. Una métrica solo puede ser `no_aplicable_tabla_ausente` si su propia tabla no existe, nunca por ser anterior a 006 ni por contener cero filas. Si falta una columna o falla una consulta, sigue siendo error de base, no «no aplicable». La ausencia de una tabla requerida también conserva el contador de objetos ausentes y el resultado incompleto. No se requiere ejecutar un preflight de otro commit. El lector heredado de `preflightMetrics.ts` es una excepción justificada hasta B15; su retirada debe preservar el inventario anterior al corte único. Delta: unitarias +1 caso, PG +2 casos; no archivos de pruebas nuevos. Acumulado 55/610 y 16/191, sin cambios respecto al recuento anterior de B9.
 
-- [ ] **Step 1: Escribir las pruebas que fallan.** Añadir a `__tests__/preflightB.test.ts`:
+- [ ] **Step 1: Escribir las pruebas que fallan y conservar la guarda histórica.** Añadir a `__tests__/preflightB.test.ts` este único caso:
 
 ```ts
-it('solo las métricas de reset admiten no aplicable antes de 006', () => {
+it('solo las métricas de reset declaradas admiten tabla ausente', () => {
   const report = emptyReport();
-  report.metricas.reset_vigentes = 'no_aplicable_antes_006' as never;
+  report.metricas.reset_vigentes = 'no_aplicable_tabla_ausente' as never;
+  report.metricas.reset_digests_vigentes = 'no_aplicable_tabla_ausente' as never;
   expect(() => encodeReport(report)).not.toThrow();
-  report.metricas.usuarios = 'no_aplicable_antes_006' as never;
+  report.metricas.reset_vigentes = 'no_aplicable_antes_006' as never;
+  expect(() => encodeReport(report)).toThrow('informe_invalido');
+  report.metricas.reset_vigentes = 'no_aplicable_tabla_ausente' as never;
+  report.metricas.usuarios = 'no_aplicable_tabla_ausente' as never;
   expect(() => encodeReport(report)).toThrow('informe_invalido');
 });
 ```
 
-En `pg/preflightB.test.ts`, añadir `runMigrations` al import de `../../migrator/runner`. En el caso `cuenta anomalías de relaciones sin seleccionar contenido ni tokens`, retirar únicamente el INSERT a `password_reset_tokens` y sustituir las dos expectativas de reset por:
+En `pg/preflightB.test.ts`, añadir `runMigrations` al import de `../../migrator/runner`. Mantener íntegro el caso `cuenta anomalías de relaciones sin seleccionar contenido ni tokens`, incluido el INSERT del token `SEÑUELO` con usuario y `used` nulos y las aserciones `reset_ambiguos: 1` y `reset_usuario_invalido: 1`. Esa guarda sigue verde en `27aaf2e`; no se sustituye por categorías ni se debilita.
+
+Añadir estos dos casos completos. En el primero se retira la FK solo en la base desechable del test para representar también un usuario inexistente, además del nulo; el preflight debe contabilizar esa anomalía y la restricción ausente sin modificar filas:
 
 ```ts
-reset_ambiguos: 'no_aplicable_antes_006',
-reset_usuario_invalido: 'no_aplicable_antes_006',
-```
-
-Añadir estos dos casos completos:
-
-```ts
-it('antes de 006 declara reset no aplicable y conserva el resto del inventario', async () => {
+it('antes de 006 cuenta todos los estados heredados y distingue la tabla de digests ausente', async () => {
+  await withClient(db.connection, async c => {
+    const id = (await c.query("INSERT INTO users(username,email,password) VALUES('Reset','reset@example.test','SEÑUELO') RETURNING id")).rows[0].id;
+    await c.query('ALTER TABLE password_reset_tokens DROP CONSTRAINT password_reset_tokens_user_id_fkey');
+    await c.query(`INSERT INTO password_reset_tokens(user_id,token,expires_at,used) VALUES
+      ($1,'SEÑUELO_vigente',now()+interval '1 hour',false),
+      ($1,'SEÑUELO_vencido',now()-interval '1 hour',false),
+      ($1,'SEÑUELO_usado',now()+interval '1 hour',true),
+      (null,'SEÑUELO_ambiguo',now(),null),
+      ('00000000-0000-4000-8000-000000000009','SEÑUELO_huerfano',now()+interval '1 hour',false)`, [id]);
+  });
   const r = await inspect();
-  for (const [key, value] of Object.entries(r.metricas)) {
-    if (key.startsWith('reset_')) { expect(value).toBe('no_aplicable_antes_006'); }
+  expect(r.metricas).toMatchObject({ reset_vigentes: 2, reset_vencidos: 1,
+    reset_usados: 1, reset_ambiguos: 1, reset_usuario_invalido: 2, errores_bd: 0 });
+  expect(r.metricas.objetos_ausentes).toBeGreaterThan(0);
+  for (const key of ['reset_digests_vigentes', 'reset_digests_vencidos', 'reset_digests_usados',
+    'reset_digests_invalidados', 'reset_digests_ambiguos', 'reset_digests_usuario_invalido']) {
+    expect(r.metricas[key]).toBe('no_aplicable_tabla_ausente');
   }
-  expect(r.metricas.errores_bd).toBe(0);
-  expect(r.metricas.usuarios).toBe(0);
+  expect(encodeReport(r)).not.toContain('SEÑUELO');
+  expect((await withClient(db.connection, c => c.query('SELECT count(*)::int n FROM password_reset_tokens'))).rows[0].n).toBe(5);
 });
-it('después de 006 cuenta estados sin leer ni emitir secretos', async () => {
+it('después de 006 separa digests y legado y solo marca no aplicable la tabla ausente', async () => {
   await runMigrations({ connection: db.connection, migrationsDir: MIGRATIONS_DIR, manifestPath: MANIFEST_PATH });
   await withClient(db.connection, async c => {
-    const id = (await c.query("INSERT INTO users(username,email,password) VALUES('Reset','reset@example.test','SENUELO') RETURNING id")).rows[0].id;
+    const id = (await c.query("INSERT INTO users(username,email,password) VALUES('Reset','reset@example.test','SEÑUELO') RETURNING id")).rows[0].id;
     await c.query(`INSERT INTO auth_reset_digests(digest,user_id,created_at,expires_at,used_at,invalidated_at) VALUES
       (repeat('1',64),$1,now(),now()+interval '1 hour',null,null),
       (repeat('2',64),$1,now()-interval '2 hours',now()-interval '1 hour',null,null),
@@ -10728,10 +10748,21 @@ it('después de 006 cuenta estados sin leer ni emitir secretos', async () => {
       (repeat('4',64),$1,now(),now()+interval '1 hour',null,now())`, [id]);
   });
   const r = await inspect();
-  expect(r.metricas).toMatchObject({ reset_vigentes: 1, reset_vencidos: 1,
-    reset_usados: 1, reset_invalidados: 2, reset_ambiguos: 0, reset_usuario_invalido: 0, errores_bd: 0 });
-  expect(encodeReport(r)).not.toContain('SENUELO');
+  expect(r.metricas).toMatchObject({ reset_vigentes: 0, reset_vencidos: 0, reset_usados: 0,
+    reset_ambiguos: 0, reset_usuario_invalido: 0, reset_digests_vigentes: 1,
+    reset_digests_vencidos: 1, reset_digests_usados: 1, reset_digests_invalidados: 2,
+    reset_digests_ambiguos: 0, reset_digests_usuario_invalido: 0, errores_bd: 0 });
+  expect(encodeReport(r)).not.toContain('SEÑUELO');
   expect(encodeReport(r)).not.toContain('1'.repeat(64));
+  await withClient(db.connection, c => c.query('DROP TABLE password_reset_tokens'));
+  const withoutLegacy = await inspect();
+  for (const key of ['reset_vigentes', 'reset_vencidos', 'reset_usados', 'reset_ambiguos', 'reset_usuario_invalido']) {
+    expect(withoutLegacy.metricas[key]).toBe('no_aplicable_tabla_ausente');
+  }
+  expect(withoutLegacy.metricas.reset_digests_vigentes).toBe(1);
+  expect(withoutLegacy.metricas.errores_bd).toBe(0);
+  expect(withoutLegacy.metricas.objetos_ausentes).toBeGreaterThan(0);
+  expect(withoutLegacy.resultado).toBe('incompleto');
 });
 ```
 
@@ -10742,24 +10773,43 @@ npm --prefix backend run test:ci -- --runInBand --runTestsByPath src/__tests__/p
 npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/preflightB.test.ts
 ```
 
-Esperado: código 1, el codificador rechaza la categoría y las métricas todavía leen la tabla histórica.
+Esperado: código 1 en ambos comandos. El codificador aún rechaza la categoría cerrada y las métricas `reset_digests_*` no existen; el lector heredado y sus aserciones existentes siguen verdes. No esperar que falle el inventario histórico para demostrar el rojo.
 
-- [ ] **Step 3: Implementación mínima.** En `preflightMetrics.ts`, sustituir las cuatro propiedades de reset del objeto `metricSql` por estas cinco y cambiar la pareja `['reset', 'password_reset_tokens']` del bucle por `['reset', 'auth_reset_digests']`:
+- [ ] **Step 3: Implementación mínima.** En `preflightMetrics.ts`, conservar las cuatro propiedades `reset_vigentes`, `reset_vencidos`, `reset_usados` y `reset_ambiguos` del objeto `metricSql`, con sus consultas a `password_reset_tokens`. Conservar también `['reset', 'password_reset_tokens']` en el bucle que ya genera `reset_usuario_invalido`. Añadir estas seis propiedades al objeto, antes de `notas_mas_diez_referencias`:
 
 ```ts
-reset_vigentes: count('auth_reset_digests', 'used_at IS NULL AND invalidated_at IS NULL AND expires_at>now()'),
-reset_vencidos: count('auth_reset_digests', 'used_at IS NULL AND invalidated_at IS NULL AND expires_at<=now()'),
-reset_usados: count('auth_reset_digests', 'used_at IS NOT NULL'),
-reset_invalidados: count('auth_reset_digests', 'invalidated_at IS NOT NULL'),
-reset_ambiguos: count('auth_reset_digests', "expires_at<=created_at OR expires_at>created_at+interval '1 hour'"),
+reset_digests_vigentes: count('auth_reset_digests', 'used_at IS NULL AND invalidated_at IS NULL AND expires_at>now()'),
+reset_digests_vencidos: count('auth_reset_digests', 'used_at IS NULL AND invalidated_at IS NULL AND expires_at<=now()'),
+reset_digests_usados: count('auth_reset_digests', 'used_at IS NOT NULL'),
+reset_digests_invalidados: count('auth_reset_digests', 'invalidated_at IS NOT NULL'),
+reset_digests_ambiguos: count('auth_reset_digests', "expires_at<=created_at OR expires_at>created_at+interval '1 hour'"),
+reset_digests_usuario_invalido: count('auth_reset_digests r', 'NOT EXISTS (SELECT 1 FROM users u WHERE u.id=r.user_id)'),
 ```
 
-`reset_invalidados` incluye los usados invalidados, por lo que estos contadores no forman una partición. `reset_ambiguos` ahora cuenta límites temporales imposibles en el contrato nuevo; no interpreta la antigua columna `used`.
-
-En `preflightB.ts`, sustituir el alias `Value` por:
+Después del bucle de métricas de tokens y antes de `referenceCategories`, insertar el mapa cerrado siguiente. Mantener todos los nombres de tabla de reset en este archivo para que la excepción de producción sea localizada y revisable:
 
 ```ts
-type Value = number | 'no_medido' | 'pendiente_incremento_10' | 'no_aplicable_antes_006';
+export const resetMetricTables: Record<string, string> = {
+  reset_vigentes: 'password_reset_tokens',
+  reset_vencidos: 'password_reset_tokens',
+  reset_usados: 'password_reset_tokens',
+  reset_ambiguos: 'password_reset_tokens',
+  reset_usuario_invalido: 'password_reset_tokens',
+  reset_digests_vigentes: 'auth_reset_digests',
+  reset_digests_vencidos: 'auth_reset_digests',
+  reset_digests_usados: 'auth_reset_digests',
+  reset_digests_invalidados: 'auth_reset_digests',
+  reset_digests_ambiguos: 'auth_reset_digests',
+  reset_digests_usuario_invalido: 'auth_reset_digests',
+};
+```
+
+`reset_digests_invalidados` incluye los usados invalidados, por lo que estos contadores no forman una partición. `reset_digests_ambiguos` mide límites temporales imposibles en el contrato nuevo. `reset_ambiguos` sigue midiendo el estado heredado, sin reinterpretar su columna `used`. Todas las consultas proyectan exclusivamente `count(*)`, nunca `token` ni `digest`.
+
+En `preflightB.ts`, añadir `resetMetricTables` al import existente de `./preflightMetrics` y sustituir el alias `Value` por:
+
+```ts
+type Value = number | 'no_medido' | 'pendiente_incremento_10' | 'no_aplicable_tabla_ausente';
 ```
 
 En `encodeReport`, sustituir el `else if` que valida las métricas numéricas por:
@@ -10767,19 +10817,20 @@ En `encodeReport`, sustituir el `else if` que valida las métricas numéricas po
 ```ts
 } else if (
   value !== 'no_medido' &&
-  !(key.startsWith('reset_') && value === 'no_aplicable_antes_006') &&
+  !(Object.prototype.hasOwnProperty.call(resetMetricTables, key) && value === 'no_aplicable_tabla_ausente') &&
   !(typeof value === 'number' && Number.isSafeInteger(value) && value >= 0)
 ) {
   throw new Error('informe_invalido');
 }
 ```
 
-En `inspectPreflight`, sustituir el bucle que ejecuta `metricSql` completo:
+En `inspectPreflight`, sustituir el bucle que ejecuta `metricSql` completo. `actual.tables` procede de la inspección de esquema dentro de la misma transacción de solo lectura; no se infiere presencia a partir del ledger ni del número de filas:
 
 ```ts
 for (const [key, sql] of Object.entries(metricSql)) {
-  if (key.startsWith('reset_') && !actual.tables.auth_reset_digests) {
-    report.metricas[key] = 'no_aplicable_antes_006';
+  const resetTable = resetMetricTables[key];
+  if (resetTable && !actual.tables[resetTable]) {
+    report.metricas[key] = 'no_aplicable_tabla_ausente';
     continue;
   }
   if (sql) {
@@ -10795,10 +10846,11 @@ for (const [key, sql] of Object.entries(metricSql)) {
 ```bash
 npm --prefix backend run test:ci -- --runInBand --runTestsByPath src/__tests__/preflightB.test.ts
 npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/preflightB.test.ts
-rg -n 'password_reset_tokens' backend/src --glob '!sessionMigration.test.ts'
+rg -n 'password_reset_tokens' backend/src --glob '!backend/src/scripts/preflightMetrics.ts' --glob '!backend/src/__tests__/pg/preflightB.test.ts' --glob '!backend/src/__tests__/pg/sessionMigration.test.ts'
+rg -n 'password_reset_tokens' backend/src/scripts/preflightMetrics.ts backend/src/__tests__/pg/preflightB.test.ts backend/src/__tests__/pg/sessionMigration.test.ts
 ```
 
-Esperado: las dos pruebas código 0; `rg` código 1, sin coincidencias. Una coincidencia es un bloqueo que debe resolverse, no una exclusión nueva. La única excepción en fuentes es `pg/sessionMigration.test.ts`, que verifica el vaciado y ledger de 006. El manifiesto y SQL históricos siguen intactos. Acumulado backend 55/610, PG 16/191.
+Esperado: ambas pruebas código 0; el primer `rg` código 1 sin coincidencias y el segundo código 0 con las referencias justificadas. Revisarlas: `scripts/preflightMetrics.ts` solo contiene consultas agregadas de lectura y el mapa de sus tablas para el inventario previo exigido por spec 5.9; `pg/preflightB.test.ts` prepara anomalías y comprueba sus recuentos y ausencia de cambios; `pg/sessionMigration.test.ts` verifica el vaciado y ledger de 006. El manifiesto y SQL históricos siguen intactos. Cualquier otro consumidor es un bloqueo, sin ampliar las exclusiones. La excepción de preflight no permite escrituras ni recuperar valores de tokens; su retirada corresponde a B15 y debe respetar el corte único. Acumulado backend 55/610, PG 16/191.
 
 - [ ] **Step 5: Prettier y tipos.**
 
@@ -10815,7 +10867,7 @@ Esperado: ambos código 0, cero diagnósticos.
 
 ```bash
 git add backend/src/scripts/preflightMetrics.ts backend/src/scripts/preflightB.ts backend/src/__tests__/preflightB.test.ts backend/src/__tests__/pg/preflightB.test.ts
-git -c user.name=Codex -c user.email=codex@localhost commit -m "fix(preflight): cuenta digests y retira el lector de reset heredado"
+git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(preflight): separa recuentos de resets heredados y digests"
 ```
 
 Esperado: commit creado con resultados y auditoría registrados.
@@ -10826,7 +10878,7 @@ Esperado: commit creado con resultados y auditoría registrados.
 
 **Interfaces:** Consumes: POST de 9.2, fragmento capturado antes de render y `closeSession` de B7. Produces: distinción entre enlace inválido, 429 y fallo temporal tanto al validar como al confirmar; reintento sin perder el token ante fallo temporal y cierre de la sesión local y pestañas tras éxito. Delta: Vitest +8 casos en archivos existentes, total 37/222. Son pruebas JSDOM; los cuatro recorridos de navegador se escriben en 9.6.
 
-- [ ] **Step 1: Escribir las pruebas que fallan.** Mantener los tres casos existentes de `ResetPassword.test.tsx`. Añadir `afterEach` a los imports de Vitest; `act` y `fireEvent` a Testing Library; `getResetToken` al import de resetToken. Sustituir la declaración `mockPost` por esta y añadir el mock de cierre. Todos los cuerpos de mocks se instalan en `beforeEach` o en el caso, conforme a PB-21:
+- [ ] **Step 1: Escribir las pruebas rojas y las guardas de regresión.** Mantener los tres casos existentes de `ResetPassword.test.tsx`. Añadir `afterEach` a los imports de Vitest; `act` y `fireEvent` a Testing Library; `getResetToken` al import de resetToken. Sustituir la declaración `mockPost` por esta y añadir el mock de cierre. Todos los cuerpos de mocks se instalan en `beforeEach` o en el caso, conforme a PB-21:
 
 ```ts
 const mockPost = vi.fn<(url: string, body: { token: string; newPassword?: string }) => Promise<{ data: { valid?: boolean; message?: string; reloginRequired?: boolean } }>>();
@@ -10842,7 +10894,7 @@ mockNavigate.mockImplementation(() => undefined);
 mockPost.mockResolvedValue({ data: { valid: true } });
 ```
 
-Añadir este bloque completo de seis casos y limpieza:
+Añadir este bloque completo de seis casos y limpieza. `reintentar validación temporal conserva el token y recupera el formulario` es una guarda de regresión que ya pasa en `27aaf2e`; se espera verde desde su primera ejecución. Los otros cinco casos comprueban cambios de B9:
 
 ```tsx
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
@@ -10886,7 +10938,7 @@ it('éxito cierra sesión, borra el token y exige login sin emitir otra sesión'
 });
 ```
 
-Añadir los dos casos de fragmento a `resetToken.test.ts`:
+Añadir los dos casos siguientes de fragmento a `resetToken.test.ts` como guardas de regresión. El código de `27aaf2e` ya rechaza duplicados y más de 256 caracteres, así que ambos deben pasar antes de implementar B9:
 
 ```ts
 it('rechaza tokens duplicados y elimina todo el fragmento', () => {
@@ -10908,7 +10960,7 @@ npx vitest run src/pages/__tests__/ResetPassword.test.tsx src/services/__tests__
 cd ..
 ```
 
-Esperado: Vitest código 1 por falta de cierre y limpieza, error objeto en confirmación y mensajes no diferenciados. Los casos existentes de fragmento y validación temporal permanecen verdes; el rojo nunca es un mock borrado por `mockReset`.
+Esperado: Vitest código 1 por falta de cierre y limpieza, error objeto en confirmación y mensajes no diferenciados. Los casos existentes y las tres guardas nuevas (duplicado, más de 256 caracteres y reintento de validación temporal) permanecen verdes desde `27aaf2e`; el rojo nunca es un mock borrado por `mockReset`. Las guardas son casos añadidos al archivo, por lo que siguen contando en el delta de ocho aunque no necesiten cambiar producción.
 
 - [ ] **Step 3: Implementación mínima.** En `ResetPassword.tsx`, añadir:
 
@@ -10988,7 +11040,13 @@ Esperado: commit creado con resultados de Vitest registrados.
 
 Los secretos no se ponen en títulos, mensajes de expect, adjuntos ni llamadas `page.goto(link)`. Desactivar trace, screenshot y video exclusivamente en este spec porque la traza de Playwright incluye cuerpos POST y respuestas de Mailpit. Mantener el resto de trazas de A. La navegación con fragmento se inicia dentro del navegador y las aserciones de privacidad solo emiten booleanos. El scanner revisa también los informes HTML comprimidos; desactivar trazas por sí solo no acredita privacidad.
 
-- [ ] **Step 1: Escribir las pruebas que fallan.** Sustituir `e2e/tests/restablecer.spec.ts` completo, conservando el título del caso original:
+- [ ] **Step 1: Escribir las pruebas que fallan.** Antes del primer rojo, añadir a `.gitignore` esta línea para que el registro creado por el spec quede excluido desde su primera ejecución:
+
+```gitignore
+e2e/.reset-digests
+```
+
+Sustituir `e2e/tests/restablecer.spec.ts` completo, conservando el título del caso original:
 
 ```ts
 import fs from 'node:fs';
@@ -11011,7 +11069,8 @@ async function mailToken(email: string): Promise<string> {
 function watch(page: Page) {
   const records: Promise<string>[] = [], consoleText: string[] = [];
   page.on('request', req => {
-    records.push(req.allHeaders().then(h => req.url() + '\n' + (h.referer || '')));
+    // El fragmento puede figurar en la observación de Playwright, pero no viaja por HTTP.
+    records.push(req.allHeaders().then(h => req.url().split('#', 1)[0] + '\n' + (h.referer || '')));
   });
   page.on('console', message => consoleText.push(message.text()));
   return async (token: string) => {
@@ -11247,13 +11306,7 @@ try {
 }
 ```
 
-En `.gitignore`, añadir una línea:
-
-```gitignore
-e2e/.reset-digests
-```
-
-En `scripts/e2e.sh`, sustituir `cleanup` completo por este bloque. Se ejecuta también cuando Playwright falla, antes de destruir la pila y después de escribir sus informes; los logs solo entran por stdin al scanner. No mostrar `docker compose logs` en terminal ni guardarlos antes de escanearlos:
+En `scripts/e2e.sh`, sustituir `cleanup` completo por este bloque. Tanto cleanup como `scan_pw_output` reutilizan Node de `mcr.microsoft.com/playwright:v1.66.0-noble`, la misma imagen ya usada por `pw`, sin añadir otra descarga de imagen. Se ejecuta también cuando Playwright falla, antes de destruir la pila y después de escribir sus informes; los logs solo entran por stdin al scanner. No mostrar `docker compose logs` en terminal ni guardarlos antes de escanearlos:
 
 ```bash
 cleanup() {
@@ -11261,7 +11314,7 @@ cleanup() {
   trap - EXIT
   set +e
   "${DC[@]}" logs --no-color 2>&1 | docker run --rm -i --user "$(id -u):$(id -g)" \
-    -v "$PWD/e2e":/e2e -w /e2e node:24-alpine node scan-reset-artifacts.cjs
+    -v "$PWD/e2e":/e2e -w /e2e mcr.microsoft.com/playwright:v1.66.0-noble node scan-reset-artifacts.cjs
   scan_result=$?
   if [ "$scan_result" -ne 0 ]; then result=1; fi
   rm -f e2e/.session-fixtures.json e2e/.reset-digests
@@ -11276,7 +11329,7 @@ Después de `trap cleanup EXIT`, añadir `rm -f e2e/.reset-digests` para que cua
 ```bash
 scan_pw_output() {
   docker run --rm -i --user "$(id -u):$(id -g)" \
-    -v "$PWD/e2e":/e2e -w /e2e node:24-alpine node scan-reset-artifacts.cjs --runner-log
+    -v "$PWD/e2e":/e2e -w /e2e mcr.microsoft.com/playwright:v1.66.0-noble node scan-reset-artifacts.cjs --runner-log
 }
 pw npm ci
 pw node scan-reset-artifacts.cjs --self-test
@@ -11326,7 +11379,7 @@ scripts/gate.sh frontend
 
 Esperado: ambos código 0; backend `test:ci` 55 suites/610 casos, PG 16/191, frontend 37 archivos/222 casos; lint, tipos, build, Prettier y manifiesto verdes. La ejecución e2e de Step 4 aporta 26 + 1 y su evidencia se vincula al mismo contenido del commit. Claude conserva los resultados completos del hotfix y las regresiones de B8, revisa el cambio y solicita el OK de Nix para integrarlo. Si hubo cambios posteriores, el resultado anterior no acredita ese árbol. En el commit final de merge se ejecutan una vez ambos comandos de gate y, después, una vez `scripts/e2e.sh`, con idénticos recuentos mínimos. No hacer push ni tocar producción.
 
-B9 queda bloqueado por cualquier consumo doble, resurrección de sesión, ausencia de rollback, lector o escritor antiguo fuera del ledger, pérdida anticipada de digests, fallo confundido con enlace inválido o secreto en URL, referencia, logs o artefactos. No queda una espera técnica de A ni una decisión nueva de esquema para Nix; permanecen su OK de integración y el único corte de producción al cerrar B.
+B9 queda bloqueado por cualquier consumo doble, resurrección de sesión, ausencia de rollback, lector o escritor antiguo fuera del preflight de solo recuentos, sus fixtures y el ledger, pérdida anticipada de digests, fallo confundido con enlace inválido o secreto en URL, referencia, logs o artefactos. No queda una espera técnica de A ni una decisión nueva de esquema para Nix; permanecen su OK de integración y el único corte de producción al cerrar B.
 
 ## Incremento 10. Inventario, registro y relleno de adjuntos
 
