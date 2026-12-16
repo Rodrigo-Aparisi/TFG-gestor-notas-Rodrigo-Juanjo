@@ -53,7 +53,8 @@ test('dos páginas comparten cookie rotada sin ampliar el límite absoluto', asy
   expect(result.body.token).toBeTruthy();
   const after = (await context.cookies()).find(c => c.name === 'refresh_token')!;
   expect(after.value).not.toBe(before.value);
-  expect(after.expires).toBe(before.expires);
+  // El navegador ajusta la caducidad según la cabecera Date del servidor.
+  expect(Math.abs(after.expires - before.expires)).toBeLessThanOrEqual(2);
   const check = await first.evaluate(
     async token =>
       (await fetch('/api/account/profile', { headers: { Authorization: 'Bearer ' + token } }))
