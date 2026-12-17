@@ -12379,7 +12379,7 @@ En el bucle de referencias de `preflightB.ts`, sustituir `classifyReference(row.
 
 **Decisiones de cuarentena:** el relleno admite `--decisiones <file>`; el preflight admite la misma opción de solo lectura. El JSON vive fuera del repositorio y contiene exclusivamente `{ "version": 1, "decisiones": [{ "tipo": "referencia", "id": "notas:00000000-0000-4000-8000-000000000001:0", "accion": "cuarentena" }] }` (ejemplo sintético). Esa forma descriptiva se concreta en el esquema cerrado de abajo: un id de referencia es `origen:uuid:posición`, y un id de objeto es la huella SHA-256 del inventario privado calculada por `objectDecisionId`. No son rutas ni se imprimen en informes. Los ids se consultan localmente por el operador, no se adjuntan a revisión. Una decisión de objeto abarca todas sus referencias; una decisión de referencia no aprueba las demás. Si solo se decide parte de un objeto compartido, todo el objeto permanece privado y el preflight sigue bloqueado por la parte sin decidir. El preflight distingue la proyección `cuarentena_decidida_*` de `adjuntos_decisiones_aplicadas`, que cuenta únicamente el ledger confirmado. Las decisiones aplicadas quedan en PostgreSQL con razón `decision_operador`, reloj inyectado y unicidad; repetirlas no duplica transiciones. Se conservan todos los bytes y contadores físicos, incluso los aprobados para cuarentena. Una decisión desconocida, duplicada, con campos adicionales o acción distinta falla cerrada antes de mutar el registro.
 
-(por defecto, pendiente de Nix)
+(decidido por Nix el 2026-12-17)
 
 - [ ] **Step 1: Pruebas.** Crear el helper de proceso, usado únicamente por las pruebas:
 
@@ -13345,7 +13345,7 @@ No se instala ni se mide producción en este turno. El plazo `B_PREFLIGHT_SCAN_T
 
 **Interfaz de A que espera:** A2, `UPLOADS_DIR`, runner, `testDb`, PostgreSQL e imagen de ejecución; A4, `e2e/`, Caddy y límites configurables. Consumo global aprobado por Nix antes de producción. Las reservas y `file_deletion_jobs` de B-M6 se crean en una migración complementaria de B12, con número confirmado al construirla.
 
-(por defecto, pendiente de Nix)
+(decidido por Nix el 2026-12-17)
 
 **Interfaz con B10 y B13:** antes de ejecutar el relleno del corte, la purga de papelera y los borrados de notas deben enumerar y retirar los enlaces protegidos por las FKs ON DELETE RESTRICT de `notes`, `group_notes` y `users` hacia las tablas de asociaciones y encolar los archivos en la misma transacción; B13 hace lo propio en baja de cuenta y grupo. No se retiran esas FKs para permitir cascadas. `registryMetrics` debe consultar el deadline antes de cada lectura y hash de un objeto activo, cancelando con informe incompleto al agotarlo, también con muchos activos.
 
