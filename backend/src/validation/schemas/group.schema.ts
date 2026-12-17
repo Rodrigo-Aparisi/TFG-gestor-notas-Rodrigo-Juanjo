@@ -94,9 +94,10 @@ export const inviteByEmailSchema = z.object({ recipientUserId: z.string().uuid()
  * TRANSFERIR PROPIEDAD
  */
 export const transferOwnershipSchema = z
-  .object({
-    newOwnerId: z.string().uuid('ID de usuario inválido'),
-  })
+  .object({ newOwnerId: z.string().uuid(), password: z.string().min(1) })
+  .strict();
+export const deleteGroupSchema = z
+  .object({ password: z.string().min(1), confirmAllContent: z.literal(true) })
   .strict();
 
 // Types inferidos

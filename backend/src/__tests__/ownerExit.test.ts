@@ -21,17 +21,21 @@ const group = '550e8400-e29b-41d4-a716-446655440003';
 const query = pool.query as jest.Mock;
 const app = express();
 app.use(express.json(), userGroups, errorHandler);
-beforeEach(() =>
-  query.mockReset().mockImplementation(async (sql: string, values: string[]) => {
+beforeEach(() => {
+  query.mockReset().mockImplementation(async (sql: string, values: unknown[] = []) => {
+    if (sql.startsWith('SELECT id,password FROM users')) {
+      return { rows: (values[0] as string[]).map(id => ({ id, password: 'hash' })), rowCount: 1 };
+    }
     if (sql.includes('FROM user_groups')) {
-      return { rows: [{ owner_id: owner }] };
+      return { rows: [{ id: group, owner_id: owner }], rowCount: 1 };
     }
     if (sql.includes('SELECT role')) {
-      return { rows: [{ role: values[1] === owner ? 'owner' : 'member' }] };
+      return { rows: [{ role: values[1] === owner ? 'owner' : 'member' }], rowCount: 1 };
     }
-    return { rows: [{ user_id: values[1] }], rowCount: 1 };
-  })
-);
+    return { rows: [], rowCount: 1 };
+  });
+  (pool.connect as jest.Mock).mockResolvedValue({ query, release: jest.fn() });
+});
 it.each(['delete', 'post'] as const)('propietario no sale por %s', async method => {
   const path = method === 'delete' ? `/${group}/members/${owner}` : `/${group}/leave`;
   expect((await request(app)[method](path).set('x-test-user', owner).send({})).status).toBe(403);

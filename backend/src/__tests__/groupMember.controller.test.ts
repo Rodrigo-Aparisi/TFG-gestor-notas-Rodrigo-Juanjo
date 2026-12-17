@@ -1,3 +1,12 @@
+import { changeMember, transferGroup, groupTransaction } from '../services/groupOperations';
+import { BadRequestError, ForbiddenError, NotFoundError } from '../errors/AppError';
+jest.mock('../services/groupOperations', () => ({
+  ...jest.requireActual('../services/groupOperations'),
+  changeMember: jest.fn(),
+  transferGroup: jest.fn(),
+  patchGroup: jest.fn(),
+  writeGroupNote: jest.fn(),
+}));
 /**
  * GroupMemberController Tests
  *
@@ -7,7 +16,7 @@
  *   solicitante es member → 403, admin intenta añadir admin → 403,
  *   usuario destino no existe → 404, ya es miembro → 400, error BD → ROLLBACK
  * removeGroupMember: auto-eliminación, admin intenta quitar owner → 403, miembro no encontrado → 404
- * leaveGroup: member abandona, owner intenta salir → 400, no es miembro → 403
+ * leaveGroup: member abandona, owner intenta salir → 403 (título histórico conservado), no es miembro → 403
  * transferOwnership: happy (con transacción), newOwnerId ausente → 400,
  *   grupo no encontrado → 404, no es owner → 403, nuevo owner no es miembro → 400, error BD → ROLLBACK
  * searchUsers: sin email (seguridad), query corta → 400, no miembro → 403
@@ -112,146 +121,165 @@ describe('GroupMemberController', () => {
 
   describe('addGroupMember', () => {
     it('añade un miembro exitosamente (owner añade member)', async () => {
-      const client = makeMockClient();
-      (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
-
       const req = makeReq({ body: { recipientUserId: MEMBER_ID, role: 'member' } }) as Request;
       const res = makeRes() as Response;
-
       const newMember = {
         id: 'nm1',
         user_id: 'new-user-id',
         username: 'newmember',
         role: 'member',
       };
-
-      client.query
-        .mockResolvedValueOnce({ rows: [] }) // BEGIN
-        .mockResolvedValueOnce({ rows: [{ role: 'owner' }], rowCount: 1 }) // rol del solicitante
-        .mockResolvedValueOnce({ rows: [{ id: 'new-user-id' }], rowCount: 1 }) // usuario encontrado
-        .mockResolvedValueOnce({ rows: [{ exists: false }], rowCount: 1 }) // no es miembro aún
-        .mockResolvedValueOnce({ rows: [{ id: 'nm1' }], rowCount: 1 }) // INSERT
-        .mockResolvedValueOnce({ rows: [newMember], rowCount: 1 }) // datos del miembro
-        .mockResolvedValueOnce({ rows: [] }); // COMMIT
-
+      jest.mocked(changeMember).mockResolvedValueOnce(newMember);
       await controller.addGroupMember(req, res, mockNext as unknown as NextFunction);
-
+      expect(changeMember).toHaveBeenCalledWith(
+        req.user?.id,
+        req.params.id,
+        req.body.recipientUserId,
+        'add',
+        req.body.role ?? 'member'
+      );
       expect(res.status).toHaveBeenCalledWith(201);
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ member: newMember }));
-      expect(client.release).toHaveBeenCalled();
     });
 
     it('llama a next(400) cuando falta el username', async () => {
-      const client = makeMockClient();
-      (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
-
       const req = makeReq({ body: { role: 'member' } }) as Request;
       const res = makeRes() as Response;
 
+      jest.mocked(changeMember).mockRejectedValueOnce(new BadRequestError('Petición inválida'));
       await controller.addGroupMember(req, res, mockNext as unknown as NextFunction);
-
+      expect(changeMember).toHaveBeenCalledWith(
+        req.user?.id,
+        req.params.id,
+        req.body.recipientUserId,
+        'add',
+        req.body.role ?? 'member'
+      );
       expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
     });
 
     it('llama a next(400) para rol inválido', async () => {
-      const client = makeMockClient();
-      (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
-
       const req = makeReq({ body: { recipientUserId: MEMBER_ID, role: 'superadmin' } }) as Request;
       const res = makeRes() as Response;
 
+      jest.mocked(changeMember).mockRejectedValueOnce(new BadRequestError('Petición inválida'));
       await controller.addGroupMember(req, res, mockNext as unknown as NextFunction);
-
+      expect(changeMember).toHaveBeenCalledWith(
+        req.user?.id,
+        req.params.id,
+        req.body.recipientUserId,
+        'add',
+        req.body.role ?? 'member'
+      );
       expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
     });
 
     it('llama a next(403) cuando el solicitante tiene rol member', async () => {
-      const client = makeMockClient();
-      (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
-
       const req = makeReq({
         body: { recipientUserId: MEMBER_ID, role: 'member' },
         user: { id: MEMBER_ID, email: 'member@example.com' },
       }) as Request;
       const res = makeRes() as Response;
 
-      client.query
-        .mockResolvedValueOnce({ rows: [] })
-        .mockResolvedValueOnce({ rows: [{ role: 'member' }], rowCount: 1 });
-
+      jest.mocked(changeMember).mockRejectedValueOnce(new ForbiddenError('Sin permiso'));
       await controller.addGroupMember(req, res, mockNext as unknown as NextFunction);
-
+      expect(changeMember).toHaveBeenCalledWith(
+        req.user?.id,
+        req.params.id,
+        req.body.recipientUserId,
+        'add',
+        req.body.role ?? 'member'
+      );
       expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 403 }));
     });
 
     it('llama a next(403) cuando admin intenta añadir otro admin', async () => {
-      const client = makeMockClient();
-      (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
-
       const req = makeReq({
         body: { recipientUserId: MEMBER_ID, role: 'admin' },
         user: { id: 'admin-id', email: 'admin@example.com' },
       }) as Request;
       const res = makeRes() as Response;
 
-      client.query
-        .mockResolvedValueOnce({ rows: [] })
-        .mockResolvedValueOnce({ rows: [{ role: 'admin' }], rowCount: 1 });
-
+      jest.mocked(changeMember).mockRejectedValueOnce(new ForbiddenError('Sin permiso'));
       await controller.addGroupMember(req, res, mockNext as unknown as NextFunction);
-
+      expect(changeMember).toHaveBeenCalledWith(
+        req.user?.id,
+        req.params.id,
+        req.body.recipientUserId,
+        'add',
+        req.body.role ?? 'member'
+      );
       expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 403 }));
     });
 
     it('llama a next(404) cuando el usuario destino no existe', async () => {
-      const client = makeMockClient();
-      (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
-
       const req = makeReq({ body: { recipientUserId: MEMBER_ID, role: 'member' } }) as Request;
       const res = makeRes() as Response;
 
-      client.query
-        .mockResolvedValueOnce({ rows: [] })
-        .mockResolvedValueOnce({ rows: [{ role: 'owner' }], rowCount: 1 })
-        .mockResolvedValueOnce({ rows: [], rowCount: 0 });
-
+      jest.mocked(changeMember).mockRejectedValueOnce(new NotFoundError('No encontrado'));
       await controller.addGroupMember(req, res, mockNext as unknown as NextFunction);
-
+      expect(changeMember).toHaveBeenCalledWith(
+        req.user?.id,
+        req.params.id,
+        req.body.recipientUserId,
+        'add',
+        req.body.role ?? 'member'
+      );
       expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 404 }));
     });
 
     it('llama a next(400) cuando el usuario ya es miembro', async () => {
-      const client = makeMockClient();
-      (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
-
       const req = makeReq({ body: { recipientUserId: MEMBER_ID, role: 'member' } }) as Request;
       const res = makeRes() as Response;
 
-      client.query
-        .mockResolvedValueOnce({ rows: [] })
-        .mockResolvedValueOnce({ rows: [{ role: 'owner' }], rowCount: 1 })
-        .mockResolvedValueOnce({ rows: [{ id: MEMBER_ID }], rowCount: 1 })
-        .mockResolvedValueOnce({ rows: [{ exists: true }], rowCount: 1 });
-
+      jest.mocked(changeMember).mockRejectedValueOnce(new BadRequestError('Petición inválida'));
       await controller.addGroupMember(req, res, mockNext as unknown as NextFunction);
-
+      expect(changeMember).toHaveBeenCalledWith(
+        req.user?.id,
+        req.params.id,
+        req.body.recipientUserId,
+        'add',
+        req.body.role ?? 'member'
+      );
       expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
     });
 
     it('hace ROLLBACK y llama a next(error) ante fallo de BD', async () => {
-      const client = makeMockClient();
-      (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
-
       const req = makeReq({ body: { recipientUserId: MEMBER_ID, role: 'member' } }) as Request;
       const res = makeRes() as Response;
 
-      client.query.mockResolvedValueOnce({ rows: [] }).mockRejectedValueOnce(new Error('DB crash'));
-
+      const client = makeMockClient();
+      (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
+      const failure = new Error('DB crash');
+      client.query.mockImplementation(async (sql: string, values: unknown[] = []) => {
+        if (sql.startsWith('SELECT id,password')) {
+          return { rows: (values[0] as string[]).map(id => ({ id, password: 'hash' })) };
+        }
+        if (sql.includes('FROM user_groups')) {
+          return { rows: [{ id: GROUP_ID, owner_id: OWNER_ID }] };
+        }
+        if (sql.includes('SELECT role')) {
+          return { rows: [{ role: 'owner' }] };
+        }
+        return { rows: [] };
+      });
+      jest.mocked(changeMember).mockImplementationOnce((actor, group, target) =>
+        groupTransaction(actor, group, [target], async () => {
+          throw failure;
+        })
+      );
       await controller.addGroupMember(req, res, mockNext as unknown as NextFunction);
-
+      expect(changeMember).toHaveBeenCalledWith(
+        req.user?.id,
+        req.params.id,
+        req.body.recipientUserId,
+        'add',
+        req.body.role ?? 'member'
+      );
       expect(client.query).toHaveBeenCalledWith('ROLLBACK');
       expect(mockNext).toHaveBeenCalledWith(expect.any(Error));
       expect(client.release).toHaveBeenCalled();
+      expect(client.release).toHaveBeenCalledTimes(1);
     });
 
     // L-07: cada salida anticipada tras BEGIN devolvía el cliente al pool con la transacción
@@ -302,36 +330,55 @@ describe('GroupMemberController', () => {
         ],
       ];
 
-      it.each(cases)('%s', async (_label, reqOverrides, queryResults, statusCode) => {
+      it.each(cases)('%s', async (_label, reqOverrides, _queryResults, statusCode) => {
         const client = makeMockClient();
         (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
-        // El ROLLBACK queda pendiente hasta finishRollback(): release debe esperar a que termine,
-        // no solo llamarse después de iniciarlo.
         let finishRollback: () => void = () => undefined;
-        const results = [{ rows: [] }, ...queryResults]; // BEGIN y las consultas del caso
-        client.query.mockImplementation((sql: string) =>
-          sql === 'ROLLBACK'
-            ? new Promise(resolve => {
-                finishRollback = () => resolve({ rows: [] });
-              })
-            : Promise.resolve(results.shift() ?? { rows: [] })
+        let signalRollback: () => void = () => undefined;
+        const rollbackStarted = new Promise<void>(resolve => {
+          signalRollback = resolve;
+        });
+        client.query.mockImplementation((sql: string, values: unknown[] = []) => {
+          if (sql === 'ROLLBACK') {
+            return new Promise(resolve => {
+              finishRollback = () => resolve({ rows: [] });
+              signalRollback();
+            });
+          }
+          if (sql.startsWith('SELECT id,password')) {
+            return Promise.resolve({
+              rows: (values[0] as string[]).map(id => ({ id, password: 'hash' })),
+            });
+          }
+          if (sql.includes('FROM user_groups')) {
+            return Promise.resolve({ rows: [{ id: GROUP_ID, owner_id: OWNER_ID }] });
+          }
+          if (sql.includes('SELECT role')) {
+            return Promise.resolve({ rows: [{ role: 'owner' }] });
+          }
+          return Promise.resolve({ rows: [] });
+        });
+        const failure =
+          statusCode === 400
+            ? new BadRequestError('Petición inválida')
+            : statusCode === 403
+              ? new ForbiddenError('Sin permiso')
+              : new NotFoundError('No encontrado');
+        jest.mocked(changeMember).mockImplementationOnce((actor, group) =>
+          groupTransaction(actor, group, [], async () => {
+            throw failure;
+          })
         );
-
         const done = controller.addGroupMember(
           makeReq(reqOverrides) as Request,
           makeRes() as Response,
-          mockNext as unknown as NextFunction
+          mockNext
         );
-        await new Promise(resolve => setImmediate(resolve));
-
-        const statements = client.query.mock.calls.map(([sql]) => sql);
-        expect(statements[0]).toBe('BEGIN');
-        expect(statements).toContain('ROLLBACK');
+        await rollbackStarted;
+        expect(client.query.mock.calls[0]).toEqual(['BEGIN']);
         expect(client.release).not.toHaveBeenCalled();
-
         finishRollback();
         await done;
-
         expect(client.release).toHaveBeenCalledTimes(1);
         expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode }));
         expect(client.query.mock.calls.map(([sql]) => sql)).not.toContain('COMMIT');
@@ -349,13 +396,14 @@ describe('GroupMemberController', () => {
       }) as Request;
       const res = makeRes() as Response;
 
-      (mockPool.query as jest.Mock).mockResolvedValueOnce({
-        rows: [{ group_id: GROUP_ID, user_id: MEMBER_ID }],
-        rowCount: 1,
-      });
-
+      jest.mocked(changeMember).mockResolvedValueOnce(null);
       await controller.removeGroupMember(req, res, mockNext as unknown as NextFunction);
-
+      expect(changeMember).toHaveBeenCalledWith(
+        req.user?.id,
+        req.params.id,
+        req.params.userId,
+        'remove'
+      );
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({ message: expect.stringContaining('eliminado') })
       );
@@ -368,12 +416,14 @@ describe('GroupMemberController', () => {
       }) as Request;
       const res = makeRes() as Response;
 
-      (mockPool.query as jest.Mock)
-        .mockResolvedValueOnce({ rows: [{ role: 'admin' }], rowCount: 1 })
-        .mockResolvedValueOnce({ rows: [{ role: 'owner' }], rowCount: 1 });
-
+      jest.mocked(changeMember).mockRejectedValueOnce(new ForbiddenError('Sin permiso'));
       await controller.removeGroupMember(req, res, mockNext as unknown as NextFunction);
-
+      expect(changeMember).toHaveBeenCalledWith(
+        req.user?.id,
+        req.params.id,
+        req.params.userId,
+        'remove'
+      );
       expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 403 }));
     });
 
@@ -383,12 +433,14 @@ describe('GroupMemberController', () => {
       }) as Request;
       const res = makeRes() as Response;
 
-      (mockPool.query as jest.Mock)
-        .mockResolvedValueOnce({ rows: [{ role: 'owner' }], rowCount: 1 })
-        .mockResolvedValueOnce({ rows: [], rowCount: 0 });
-
+      jest.mocked(changeMember).mockRejectedValueOnce(new NotFoundError('No encontrado'));
       await controller.removeGroupMember(req, res, mockNext as unknown as NextFunction);
-
+      expect(changeMember).toHaveBeenCalledWith(
+        req.user?.id,
+        req.params.id,
+        req.params.userId,
+        'remove'
+      );
       expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 404 }));
     });
   });
@@ -400,12 +452,14 @@ describe('GroupMemberController', () => {
       const req = makeReq({ user: { id: MEMBER_ID, email: 'member@example.com' } }) as Request;
       const res = makeRes() as Response;
 
-      (mockPool.query as jest.Mock)
-        .mockResolvedValueOnce({ rows: [{ role: 'member' }], rowCount: 1 })
-        .mockResolvedValueOnce({ rows: [], rowCount: 1 });
-
+      jest.mocked(changeMember).mockResolvedValueOnce(null);
       await controller.leaveGroup(req, res, mockNext as unknown as NextFunction);
-
+      expect(changeMember).toHaveBeenCalledWith(
+        req.user?.id,
+        req.params.id,
+        req.user?.id,
+        'remove'
+      );
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({ message: expect.stringContaining('abandonado') })
       );
@@ -415,24 +469,29 @@ describe('GroupMemberController', () => {
       const req = makeReq() as Request;
       const res = makeRes() as Response;
 
-      (mockPool.query as jest.Mock).mockResolvedValueOnce({
-        rows: [{ role: 'owner' }],
-        rowCount: 1,
-      });
-
+      jest.mocked(changeMember).mockRejectedValueOnce(new ForbiddenError('Sin permiso'));
       await controller.leaveGroup(req, res, mockNext as unknown as NextFunction);
-
-      expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
+      expect(changeMember).toHaveBeenCalledWith(
+        req.user?.id,
+        req.params.id,
+        req.user?.id,
+        'remove'
+      );
+      expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 403 }));
     });
 
     it('llama a next(403) cuando el usuario no es miembro', async () => {
       const req = makeReq({ user: { id: 'outsider-id', email: 'out@example.com' } }) as Request;
       const res = makeRes() as Response;
 
-      (mockPool.query as jest.Mock).mockResolvedValueOnce({ rows: [], rowCount: 0 });
-
+      jest.mocked(changeMember).mockRejectedValueOnce(new ForbiddenError('Sin permiso'));
       await controller.leaveGroup(req, res, mockNext as unknown as NextFunction);
-
+      expect(changeMember).toHaveBeenCalledWith(
+        req.user?.id,
+        req.params.id,
+        req.user?.id,
+        'remove'
+      );
       expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 403 }));
     });
   });
@@ -441,112 +500,183 @@ describe('GroupMemberController', () => {
 
   describe('transferOwnership', () => {
     it('transfiere la propiedad del grupo exitosamente', async () => {
-      const client = makeMockClient();
-      (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
-
-      const req = makeReq({ body: { newOwnerId: MEMBER_ID } }) as Request;
+      const req = makeReq({ body: { newOwnerId: MEMBER_ID, password: 'Clave-B13-1A' } }) as Request;
       const res = makeRes() as Response;
 
-      client.query
-        .mockResolvedValueOnce({ rows: [] }) // BEGIN
-        .mockResolvedValueOnce({ rows: [{ owner_id: OWNER_ID }], rowCount: 1 }) // SELECT FOR UPDATE
-        .mockResolvedValueOnce({ rows: [{ is_member: true }], rowCount: 1 }) // nuevo owner es miembro
-        .mockResolvedValueOnce({ rows: [], rowCount: 1 }) // UPDATE user_groups
-        .mockResolvedValueOnce({ rows: [], rowCount: 1 }) // UPDATE viejo owner → admin
-        .mockResolvedValueOnce({ rows: [], rowCount: 1 }) // UPDATE nuevo owner → owner
-        .mockResolvedValueOnce({ rows: [] }); // COMMIT
-
+      jest.mocked(transferGroup).mockResolvedValueOnce(undefined);
       await controller.transferOwnership(req, res, mockNext as unknown as NextFunction);
-
+      expect(transferGroup).toHaveBeenCalledWith(
+        req.user?.id,
+        req.params.id,
+        req.body.newOwnerId,
+        req.body.password
+      );
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({ message: expect.stringContaining('transferida') })
       );
-      expect(client.release).toHaveBeenCalled();
     });
 
     it('llama a next(400) cuando falta newOwnerId', async () => {
-      const client = makeMockClient();
-      (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
-
       const req = makeReq({ body: {} }) as Request;
       const res = makeRes() as Response;
 
+      jest.mocked(transferGroup).mockRejectedValueOnce(new BadRequestError('Petición inválida'));
       await controller.transferOwnership(req, res, mockNext as unknown as NextFunction);
-
+      expect(transferGroup).toHaveBeenCalledWith(
+        req.user?.id,
+        req.params.id,
+        req.body.newOwnerId,
+        req.body.password
+      );
       expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
     });
 
     it('llama a next(404) cuando el grupo no existe', async () => {
-      const client = makeMockClient();
-      (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
-
-      const req = makeReq({ body: { newOwnerId: MEMBER_ID } }) as Request;
+      const req = makeReq({ body: { newOwnerId: MEMBER_ID, password: 'Clave-B13-1A' } }) as Request;
       const res = makeRes() as Response;
 
-      client.query
-        .mockResolvedValueOnce({ rows: [] })
-        .mockResolvedValueOnce({ rows: [], rowCount: 0 });
-
+      const client = makeMockClient();
+      (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
+      const failure = new NotFoundError('No encontrado');
+      client.query.mockImplementation(async (sql: string, values: unknown[] = []) => {
+        if (sql.startsWith('SELECT id,password')) {
+          return { rows: (values[0] as string[]).map(id => ({ id, password: 'hash' })) };
+        }
+        if (sql.includes('FROM user_groups')) {
+          return { rows: [{ id: GROUP_ID, owner_id: OWNER_ID }] };
+        }
+        if (sql.includes('SELECT role')) {
+          return { rows: [{ role: 'owner' }] };
+        }
+        return { rows: [] };
+      });
+      jest.mocked(transferGroup).mockImplementationOnce((actor, group, target) =>
+        groupTransaction(actor, group, [target], async () => {
+          throw failure;
+        })
+      );
       await controller.transferOwnership(req, res, mockNext as unknown as NextFunction);
-
+      expect(transferGroup).toHaveBeenCalledWith(
+        req.user?.id,
+        req.params.id,
+        req.body.newOwnerId,
+        req.body.password
+      );
       expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 404 }));
       expect(client.query).toHaveBeenCalledWith('ROLLBACK');
+      expect(client.release).toHaveBeenCalledTimes(1);
     });
 
     it('llama a next(403) cuando el solicitante no es el owner', async () => {
-      const client = makeMockClient();
-      (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
-
       const req = makeReq({
         body: { newOwnerId: 'someone' },
         user: { id: 'impostor-id', email: 'imp@example.com' },
       }) as Request;
       const res = makeRes() as Response;
 
-      client.query
-        .mockResolvedValueOnce({ rows: [] })
-        .mockResolvedValueOnce({ rows: [{ owner_id: OWNER_ID }], rowCount: 1 }); // owner real != solicitante
-
+      const client = makeMockClient();
+      (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
+      const failure = new ForbiddenError('Sin permiso');
+      client.query.mockImplementation(async (sql: string, values: unknown[] = []) => {
+        if (sql.startsWith('SELECT id,password')) {
+          return { rows: (values[0] as string[]).map(id => ({ id, password: 'hash' })) };
+        }
+        if (sql.includes('FROM user_groups')) {
+          return { rows: [{ id: GROUP_ID, owner_id: OWNER_ID }] };
+        }
+        if (sql.includes('SELECT role')) {
+          return { rows: [{ role: 'owner' }] };
+        }
+        return { rows: [] };
+      });
+      jest.mocked(transferGroup).mockImplementationOnce((actor, group, target) =>
+        groupTransaction(actor, group, [target], async () => {
+          throw failure;
+        })
+      );
       await controller.transferOwnership(req, res, mockNext as unknown as NextFunction);
-
+      expect(transferGroup).toHaveBeenCalledWith(
+        req.user?.id,
+        req.params.id,
+        req.body.newOwnerId,
+        req.body.password
+      );
       expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 403 }));
       expect(client.query).toHaveBeenCalledWith('ROLLBACK');
+      expect(client.release).toHaveBeenCalledTimes(1);
     });
 
     it('llama a next(400) cuando el nuevo owner no es miembro del grupo', async () => {
-      const client = makeMockClient();
-      (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
-
       const req = makeReq({ body: { newOwnerId: 'outsider-id' } }) as Request;
       const res = makeRes() as Response;
 
-      client.query
-        .mockResolvedValueOnce({ rows: [] })
-        .mockResolvedValueOnce({ rows: [{ owner_id: OWNER_ID }], rowCount: 1 })
-        .mockResolvedValueOnce({ rows: [{ is_member: false }], rowCount: 1 });
-
+      const client = makeMockClient();
+      (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
+      const failure = new BadRequestError('Petición inválida');
+      client.query.mockImplementation(async (sql: string, values: unknown[] = []) => {
+        if (sql.startsWith('SELECT id,password')) {
+          return { rows: (values[0] as string[]).map(id => ({ id, password: 'hash' })) };
+        }
+        if (sql.includes('FROM user_groups')) {
+          return { rows: [{ id: GROUP_ID, owner_id: OWNER_ID }] };
+        }
+        if (sql.includes('SELECT role')) {
+          return { rows: [{ role: 'owner' }] };
+        }
+        return { rows: [] };
+      });
+      jest.mocked(transferGroup).mockImplementationOnce((actor, group, target) =>
+        groupTransaction(actor, group, [target], async () => {
+          throw failure;
+        })
+      );
       await controller.transferOwnership(req, res, mockNext as unknown as NextFunction);
-
+      expect(transferGroup).toHaveBeenCalledWith(
+        req.user?.id,
+        req.params.id,
+        req.body.newOwnerId,
+        req.body.password
+      );
       expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
       expect(client.query).toHaveBeenCalledWith('ROLLBACK');
+      expect(client.release).toHaveBeenCalledTimes(1);
     });
 
     it('hace ROLLBACK y llama a next(error) ante fallo inesperado de BD', async () => {
-      const client = makeMockClient();
-      (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
-
-      const req = makeReq({ body: { newOwnerId: MEMBER_ID } }) as Request;
+      const req = makeReq({ body: { newOwnerId: MEMBER_ID, password: 'Clave-B13-1A' } }) as Request;
       const res = makeRes() as Response;
 
-      client.query
-        .mockResolvedValueOnce({ rows: [] })
-        .mockRejectedValueOnce(new Error('Deadlock detected'));
-
+      const client = makeMockClient();
+      (mockPool.connect as jest.Mock).mockResolvedValueOnce(client);
+      const failure = new Error('Deadlock detected');
+      client.query.mockImplementation(async (sql: string, values: unknown[] = []) => {
+        if (sql.startsWith('SELECT id,password')) {
+          return { rows: (values[0] as string[]).map(id => ({ id, password: 'hash' })) };
+        }
+        if (sql.includes('FROM user_groups')) {
+          return { rows: [{ id: GROUP_ID, owner_id: OWNER_ID }] };
+        }
+        if (sql.includes('SELECT role')) {
+          return { rows: [{ role: 'owner' }] };
+        }
+        return { rows: [] };
+      });
+      jest.mocked(transferGroup).mockImplementationOnce((actor, group, target) =>
+        groupTransaction(actor, group, [target], async () => {
+          throw failure;
+        })
+      );
       await controller.transferOwnership(req, res, mockNext as unknown as NextFunction);
-
+      expect(transferGroup).toHaveBeenCalledWith(
+        req.user?.id,
+        req.params.id,
+        req.body.newOwnerId,
+        req.body.password
+      );
       expect(client.query).toHaveBeenCalledWith('ROLLBACK');
       expect(mockNext).toHaveBeenCalledWith(expect.any(Error));
       expect(client.release).toHaveBeenCalled();
+      expect(client.release).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -559,23 +689,21 @@ describe('GroupMemberController', () => {
         body: { role: 'member' },
       }) as Request;
       const res = makeRes() as Response;
-
       const updatedMember = {
         id: 'm1',
         user_id: 'admin-id',
         username: 'formeradmin',
         role: 'member',
       };
-
-      (mockPool.query as jest.Mock)
-        .mockResolvedValueOnce({ rows: [{ owner_id: OWNER_ID }], rowCount: 1 }) // grupo existe
-        .mockResolvedValueOnce({ rows: [{ role: 'owner' }], rowCount: 1 }) // rol del solicitante
-        .mockResolvedValueOnce({ rows: [{ role: 'admin' }], rowCount: 1 }) // rol actual del target
-        .mockResolvedValueOnce({ rows: [{ id: 'm1' }], rowCount: 1 }) // UPDATE
-        .mockResolvedValueOnce({ rows: [updatedMember], rowCount: 1 }); // datos actualizados
-
+      jest.mocked(changeMember).mockResolvedValueOnce(updatedMember);
       await controller.updateMemberRole(req, res, mockNext as unknown as NextFunction);
-
+      expect(changeMember).toHaveBeenCalledWith(
+        req.user?.id,
+        req.params.id,
+        req.params.userId,
+        'role',
+        req.body.role
+      );
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({ message: expect.stringContaining('actualizado') })
       );
@@ -588,8 +716,15 @@ describe('GroupMemberController', () => {
       }) as Request;
       const res = makeRes() as Response;
 
+      jest.mocked(changeMember).mockRejectedValueOnce(new BadRequestError('Petición inválida'));
       await controller.updateMemberRole(req, res, mockNext as unknown as NextFunction);
-
+      expect(changeMember).toHaveBeenCalledWith(
+        req.user?.id,
+        req.params.id,
+        req.params.userId,
+        'role',
+        req.body.role
+      );
       expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
     });
 
@@ -600,8 +735,15 @@ describe('GroupMemberController', () => {
       }) as Request;
       const res = makeRes() as Response;
 
+      jest.mocked(changeMember).mockRejectedValueOnce(new ForbiddenError('Sin permiso'));
       await controller.updateMemberRole(req, res, mockNext as unknown as NextFunction);
-
+      expect(changeMember).toHaveBeenCalledWith(
+        req.user?.id,
+        req.params.id,
+        req.params.userId,
+        'role',
+        req.body.role
+      );
       expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 403 }));
     });
 
@@ -613,13 +755,15 @@ describe('GroupMemberController', () => {
       }) as Request;
       const res = makeRes() as Response;
 
-      (mockPool.query as jest.Mock)
-        .mockResolvedValueOnce({ rows: [{ owner_id: OWNER_ID }], rowCount: 1 })
-        .mockResolvedValueOnce({ rows: [{ role: 'admin' }], rowCount: 1 }) // solicitante es admin
-        .mockResolvedValueOnce({ rows: [{ role: 'admin' }], rowCount: 1 }); // target también admin
-
+      jest.mocked(changeMember).mockRejectedValueOnce(new ForbiddenError('Sin permiso'));
       await controller.updateMemberRole(req, res, mockNext as unknown as NextFunction);
-
+      expect(changeMember).toHaveBeenCalledWith(
+        req.user?.id,
+        req.params.id,
+        req.params.userId,
+        'role',
+        req.body.role
+      );
       expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 403 }));
     });
   });

@@ -35,6 +35,11 @@ router.post(
   validate(createGroupSchema),
   asyncHandler(userGroupController.createUserGroup.bind(userGroupController))
 );
+router.use(
+  '/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})',
+  checkParams(op.idParams),
+  requireGroupMember
+);
 router.get(
   '/:id',
   checkParams(op.idParams),

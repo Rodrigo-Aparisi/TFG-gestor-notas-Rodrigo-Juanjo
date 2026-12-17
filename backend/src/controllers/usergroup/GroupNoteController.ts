@@ -1,10 +1,10 @@
+import { writeGroupNote } from '../../services/groupOperations';
 import { attachmentRepository } from '../../attachments/runtime';
 import { AttachmentError, unlinkTargets } from '../../attachments/repository';
 import { BodyRequest } from '../../middleware/validate';
 import * as schema_operations from '../../validation/schemas/operations.schema';
 import { Request, Response, NextFunction } from 'express';
 import { pool } from '../../database';
-import { buildPartialUpdate } from '../../utils/queryHelpers';
 import { NotFoundError, ForbiddenError } from '../../errors/AppError';
 
 /**
@@ -40,9 +40,9 @@ export class GroupNoteController {
         `
       SELECT
         gn.*,
-        u.username as created_by_username
+        coalesce(u.username, 'Cuenta eliminada') as created_by_username
       FROM group_notes gn
-      JOIN users u ON gn.user_id = u.id
+      LEFT JOIN users u ON gn.user_id = u.id
       WHERE gn.group_id = $1
       ORDER BY gn.is_pinned DESC, gn.updated_at DESC
     `,
@@ -136,9 +136,9 @@ export class GroupNoteController {
         `
         SELECT
           gn.*,
-          u.username as created_by_username
+          coalesce(u.username, 'Cuenta eliminada') as created_by_username
         FROM group_notes gn
-        JOIN users u ON gn.user_id = u.id
+        LEFT JOIN users u ON gn.user_id = u.id
         WHERE gn.id = $1 AND gn.group_id = $2
       `,
         [noteId, groupId]
@@ -155,82 +155,21 @@ export class GroupNoteController {
   }
 
   // Update a group note
-  async updateGroupNote(
-    req: BodyRequest<typeof schema_operations.groupNoteUpdateBody>,
-    res: Response,
-    next: NextFunction
-  ): Promise<void> {
+  async updateGroupNote(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const groupId = req.params.id;
-      const noteId = req.params.noteId;
-      const userId = req.user!.id;
-      const { title, content, color } = req.body;
-
-      // Verify note exists and belongs to group
-      const noteCheckResult = await pool.query(
-        `SELECT user_id FROM group_notes WHERE id = $1 AND group_id = $2`,
-        [noteId, groupId]
+      const note = await writeGroupNote(
+        req.user?.id ?? '',
+        req.params.id,
+        req.params.noteId,
+        req.body
       );
-
-      if (noteCheckResult.rows.length === 0) {
-        return next(new NotFoundError('Nota no encontrada'));
+      res.json({ message: 'Nota actualizada correctamente', note });
+    } catch (e) {
+      if (e instanceof AttachmentError) {
+        res.status(e.status).json({ code: e.code });
+        return;
       }
-
-      // Verify user is creator or has admin/owner permissions
-      if (noteCheckResult.rows[0].user_id !== userId) {
-        const roleCheckResult = await pool.query(
-          `SELECT role FROM group_members WHERE group_id = $1 AND user_id = $2`,
-          [groupId, userId]
-        );
-
-        if (roleCheckResult.rows.length === 0) {
-          return next(new ForbiddenError('No tienes acceso a este grupo'));
-        }
-
-        const role = roleCheckResult.rows[0].role;
-        if (role !== 'owner' && role !== 'admin') {
-          return next(new ForbiddenError('No tienes permisos para editar esta nota'));
-        }
-      }
-
-      // Build update query
-      const { setClause, values, nextIndex } = buildPartialUpdate({
-        title,
-        content,
-        color,
-      });
-      const setPart = setClause ? `, ${setClause}` : '';
-      const query =
-        `UPDATE group_notes SET updated_at = CURRENT_TIMESTAMP${setPart}` +
-        ` WHERE id = $${nextIndex} AND group_id = $${nextIndex + 1} RETURNING *`;
-      values.push(noteId, groupId);
-
-      // Execute query
-      const updateResult = await pool.query(query, values);
-
-      if (updateResult.rows.length === 0) {
-        return next(new NotFoundError('No se pudo actualizar la nota'));
-      }
-
-      // Get complete updated note with username
-      const getNoteResult = await pool.query(
-        `
-      SELECT
-        gn.*,
-        u.username as created_by_username
-      FROM group_notes gn
-      JOIN users u ON gn.user_id = u.id
-      WHERE gn.id = $1
-      `,
-        [noteId]
-      );
-
-      res.json({
-        message: 'Nota actualizada correctamente',
-        note: getNoteResult.rows[0],
-      });
-    } catch (error) {
-      next(error);
+      next(e);
     }
   }
 
@@ -257,75 +196,20 @@ export class GroupNoteController {
   // Toggle pin on group note
   async togglePinGroupNote(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const groupId = req.params.id;
-      const noteId = req.params.noteId;
-      const userId = req.user!.id;
-
-      // Verify note exists and belongs to group
-      const noteCheckResult = await pool.query(
-        `
-      SELECT user_id FROM group_notes
-      WHERE id = $1 AND group_id = $2
-    `,
-        [noteId, groupId]
+      const note = await writeGroupNote(
+        req.user?.id ?? '',
+        req.params.id,
+        req.params.noteId,
+        {},
+        true
       );
-
-      if (noteCheckResult.rows.length === 0) {
-        return next(new NotFoundError('Nota no encontrada'));
+      res.json({ message: 'Estado de fijado actualizado', note });
+    } catch (e) {
+      if (e instanceof AttachmentError) {
+        res.status(e.status).json({ code: e.code });
+        return;
       }
-
-      // Verify user is creator or has admin/owner permissions
-      if (noteCheckResult.rows[0].user_id !== userId) {
-        const roleCheckResult = await pool.query(
-          `
-        SELECT role FROM group_members
-        WHERE group_id = $1 AND user_id = $2
-      `,
-          [groupId, userId]
-        );
-
-        if (roleCheckResult.rows.length === 0) {
-          return next(new ForbiddenError('No tienes acceso a este grupo'));
-        }
-
-        const role = roleCheckResult.rows[0].role;
-        if (role !== 'owner' && role !== 'admin') {
-          return next(new ForbiddenError('No tienes permisos para modificar esta nota'));
-        }
-      }
-
-      // Toggle is_pinned state
-      const updateResult = await pool.query(
-        `
-      UPDATE group_notes
-      SET is_pinned = NOT is_pinned
-      WHERE id = $1
-      RETURNING *
-    `,
-        [noteId]
-      );
-
-      // Get complete updated note
-      const getNoteResult = await pool.query(
-        `
-      SELECT
-        gn.*,
-        u.username as created_by_username
-      FROM group_notes gn
-      JOIN users u ON gn.user_id = u.id
-      WHERE gn.id = $1
-    `,
-        [noteId]
-      );
-
-      res.json({
-        message: updateResult.rows[0].is_pinned
-          ? 'Nota marcada como importante'
-          : 'Nota desmarcada',
-        note: getNoteResult.rows[0],
-      });
-    } catch (error) {
-      next(error);
+      next(e);
     }
   }
 

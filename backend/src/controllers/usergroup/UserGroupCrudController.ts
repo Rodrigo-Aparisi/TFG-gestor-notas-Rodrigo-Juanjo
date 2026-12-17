@@ -1,3 +1,4 @@
+import { patchGroup } from '../../services/groupOperations';
 import { lockPrincipals } from '../../services/groupLocks';
 import { BodyRequest } from '../../middleware/validate';
 import * as schema_group from '../../validation/schemas/group.schema';
@@ -194,57 +195,12 @@ export class UserGroupCrudController {
   }
 
   // Update a group
-  async updateUserGroup(
-    req: BodyRequest<typeof schema_group.updateGroupSchema>,
-    res: Response,
-    next: NextFunction
-  ): Promise<void> {
+  async updateUserGroup(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const groupId = req.params.id;
-      const userId = req.user!.id;
-      const { name, description } = req.body;
-
-      // Verify user is owner or admin
-      const roleCheckResult = await pool.query(
-        `
-        SELECT role FROM group_members
-        WHERE group_id = $1 AND user_id = $2
-      `,
-        [groupId, userId]
-      );
-
-      if (roleCheckResult.rows.length === 0) {
-        return next(new ForbiddenError('No tienes acceso a este grupo'));
-      }
-
-      const role = roleCheckResult.rows[0].role;
-      if (role !== 'owner' && role !== 'admin') {
-        return next(new ForbiddenError('No tienes permisos para actualizar este grupo'));
-      }
-
-      // Update the group
-      const updateResult = await pool.query(
-        `
-        UPDATE user_groups
-        SET name = COALESCE($1, name),
-            description = COALESCE($2, description),
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = $3
-        RETURNING *
-      `,
-        [name, description, groupId]
-      );
-
-      if (updateResult.rows.length === 0) {
-        return next(new NotFoundError('Grupo no encontrado'));
-      }
-
-      res.json({
-        message: 'Grupo actualizado exitosamente',
-        group: updateResult.rows[0],
-      });
-    } catch (error) {
-      next(error);
+      const group = await patchGroup(req.user?.id ?? '', req.params.id, req.body);
+      res.json({ message: 'Grupo actualizado exitosamente', group });
+    } catch (e) {
+      next(e);
     }
   }
 
@@ -286,124 +242,28 @@ export class UserGroupCrudController {
   }
 
   // Rename a group
-  async renameUserGroup(
-    req: BodyRequest<typeof schema_group.renameGroupSchema>,
-    res: Response,
-    next: NextFunction
-  ): Promise<void> {
+  async renameUserGroup(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const groupId = req.params.id;
-      const userId = req.user!.id;
-      const { name } = req.body;
-
-      // Validate new name is not empty
-      if (!name || name.trim() === '') {
-        return next(new BadRequestError('El nombre del grupo no puede estar vacío'));
-      }
-
-      // Verify user is owner or admin
-      const roleCheckResult = await pool.query(
-        `
-      SELECT role FROM group_members
-      WHERE group_id = $1 AND user_id = $2
-    `,
-        [groupId, userId]
-      );
-
-      if (roleCheckResult.rows.length === 0) {
-        return next(new ForbiddenError('No tienes acceso a este grupo'));
-      }
-
-      const role = roleCheckResult.rows[0].role;
-      if (role !== 'owner' && role !== 'admin') {
-        return next(new ForbiddenError('No tienes permisos para cambiar el nombre de este grupo'));
-      }
-
-      // Update group name
-      const updateResult = await pool.query(
-        `
-      UPDATE user_groups
-      SET name = $1,
-          updated_at = CURRENT_TIMESTAMP
-      WHERE id = $2
-      RETURNING *
-    `,
-        [name, groupId]
-      );
-
-      if (updateResult.rows.length === 0) {
-        return next(new NotFoundError('Grupo no encontrado'));
-      }
-
-      res.json({
-        success: true,
-        message: 'Nombre del grupo actualizado correctamente',
-        group: updateResult.rows[0],
-      });
-    } catch (error) {
-      next(error);
+      const group = await patchGroup(req.user?.id ?? '', req.params.id, { name: req.body.name });
+      res.json({ success: true, message: 'Nombre del grupo actualizado correctamente', group });
+    } catch (e) {
+      next(e);
     }
   }
 
   // Update group description
-  async updateGroupDescription(
-    req: BodyRequest<typeof schema_group.updateGroupDescriptionSchema>,
-    res: Response,
-    next: NextFunction
-  ): Promise<void> {
+  async updateGroupDescription(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const groupId = req.params.id;
-      const userId = req.user!.id;
-      const { description } = req.body;
-
-      // Validate description is defined (can be empty but must be defined)
-      if (description === undefined) {
-        return next(new BadRequestError('La descripción es obligatoria'));
-      }
-
-      // Verify user is owner or admin
-      const roleCheckResult = await pool.query(
-        `
-      SELECT role FROM group_members
-      WHERE group_id = $1 AND user_id = $2
-    `,
-        [groupId, userId]
-      );
-
-      if (roleCheckResult.rows.length === 0) {
-        return next(new ForbiddenError('No tienes acceso a este grupo'));
-      }
-
-      const role = roleCheckResult.rows[0].role;
-      if (role !== 'owner' && role !== 'admin') {
-        return next(
-          new ForbiddenError('No tienes permisos para cambiar la descripción de este grupo')
-        );
-      }
-
-      // Update group description
-      const updateResult = await pool.query(
-        `
-      UPDATE user_groups
-      SET description = $1,
-          updated_at = CURRENT_TIMESTAMP
-      WHERE id = $2
-      RETURNING *
-    `,
-        [description, groupId]
-      );
-
-      if (updateResult.rows.length === 0) {
-        return next(new NotFoundError('Grupo no encontrado'));
-      }
-
+      const group = await patchGroup(req.user?.id ?? '', req.params.id, {
+        description: req.body.description,
+      });
       res.json({
         success: true,
         message: 'Descripción del grupo actualizada correctamente',
-        group: updateResult.rows[0],
+        group,
       });
-    } catch (error) {
-      next(error);
+    } catch (e) {
+      next(e);
     }
   }
 }

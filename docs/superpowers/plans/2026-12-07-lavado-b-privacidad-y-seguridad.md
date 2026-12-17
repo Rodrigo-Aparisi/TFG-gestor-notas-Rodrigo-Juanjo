@@ -17301,7 +17301,7 @@ Crear notas personales y de grupo ya llama a `repo.target` antes del INSERT y a 
 
 ### Task 13.3: Autoridad vigente, transferencia reautenticada y escrituras de grupo
 
-**Files:** crear `backend/src/services/groupOperations.ts`, `backend/src/__tests__/helpers/ownershipFixture.ts`, `backend/src/__tests__/pg/groupOwnershipHttp.test.ts`; modificar `backend/src/controllers/usergroup/{GroupMemberController,GroupNoteController,UserGroupCrudController}.ts`, `backend/src/routes/userGroupsRoutes.ts`, `backend/src/validation/schemas/group.schema.ts` y sus tests unitarios de controladores. Conservar los alias retirados por B11/B12.
+**Files:** crear `backend/src/services/groupOperations.ts`, `backend/src/__tests__/helpers/ownershipFixture.ts`, `backend/src/__tests__/pg/groupOwnershipHttp.test.ts`; modificar `backend/src/controllers/usergroup/{GroupMemberController,GroupNoteController,UserGroupCrudController}.ts`, `backend/src/routes/userGroupsRoutes.ts`, `backend/src/validation/schemas/group.schema.ts` y sus tests unitarios de controladores, además de `backend/src/__tests__/ownerExit.test.ts` (su adaptación se especifica en Step 3). Conservar los alias retirados por B11/B12.
 
 **Interfaces:**
 
