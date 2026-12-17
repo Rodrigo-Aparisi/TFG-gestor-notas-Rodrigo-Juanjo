@@ -15,7 +15,7 @@ const adapter: AxiosAdapter = async config => {
       config.url === '/user-groups'
         ? { groups: [] }
         : config.method === 'post' && config.url?.endsWith('/members')
-          ? { member: { id: 'm', user_id: 'u', username: 'Ana', role: 'member' } }
+          ? { invitation: { id: 'i', state: 'pendiente' } }
           : { users: [] },
     status: 200,
     statusText: 'OK',
@@ -55,7 +55,7 @@ it('la cancelación se propaga al consumidor sin ocultarla como lista vacía', a
   expect(sent).toHaveLength(0);
 });
 
-it('el hook de grupos envía id y rol hasta Axios', async () => {
+it('el hook invita por id sin simular membresía', async () => {
   const { result } = renderHook(() => useUserGroups());
   await waitFor(() => expect(result.current.loading).toBe(false));
   await act(async () => {
@@ -63,6 +63,6 @@ it('el hook de grupos envía id y rol hasta Axios', async () => {
   });
   expect(sent.find(r => r.url.endsWith('/members'))?.body).toEqual({
     recipientUserId: 'u',
-    role: 'member',
   });
+  expect(result.current.userGroups).toEqual([]);
 });

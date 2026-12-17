@@ -4,14 +4,14 @@ import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import ShareNote from '../Notes/ShareNote';
 import AddMemberModal from '../UserGroups/AddMemberModal';
 const user = { id: '550e8400-e29b-41d4-a716-446655440001', username: 'Ana' };
-const mockSearch = vi.fn(async (_query: string, _signal?: AbortSignal) => ({ users: [user] }));
-const mockGroup = vi.fn(async (_group: string, q: string, s?: AbortSignal) => mockSearch(q, s));
-const mockShare = vi.fn(async (_id: string, _recipient: string, _options: unknown) => ({
-  success: true,
-}));
-const mockPermissions = vi.fn(async (_id: string, _signal?: AbortSignal) => ({
-  permissions: [],
-}));
+const mockSearch =
+  vi.fn<(_query: string, _signal?: AbortSignal) => Promise<{ users: (typeof user)[] }>>();
+const mockGroup =
+  vi.fn<(_group: string, q: string, s?: AbortSignal) => Promise<{ users: (typeof user)[] }>>();
+const mockShare =
+  vi.fn<(_id: string, _recipient: string, _options: unknown) => Promise<{ success: boolean }>>();
+const mockPermissions =
+  vi.fn<(_id: string, _signal?: AbortSignal) => Promise<{ permissions: never[] }>>();
 vi.mock('../../services/api', () => ({
   noteService: {
     listNotePermissions: (n: string, s?: AbortSignal) => mockPermissions(n, s),
@@ -84,11 +84,11 @@ it('añadir confirma id, usa grupo y conserva selección si falla', async () => 
   expect(mockGroup.mock.calls[0][0]).toBe('g');
   fireEvent.click(screen.getByRole('button', { name: 'Seleccionar Ana' }));
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Añadir' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar invitación' }));
   });
   expect(add).toHaveBeenCalledWith(user.id);
   expect(screen.getByText('Destinatario: Ana')).toBeTruthy();
-  expect(screen.getByRole('alert').textContent).toBe('No se pudo añadir el miembro.');
+  expect(screen.getByRole('alert').textContent).toBe('No se pudo enviar la invitación.');
 });
 it('Escape cierra y el desmontaje devuelve el foco', () => {
   const opener = document.createElement('button');

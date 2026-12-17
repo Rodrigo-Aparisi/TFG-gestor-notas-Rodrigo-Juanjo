@@ -1,3 +1,5 @@
+import { groupInvitations, invitationMessage } from '../services/groupInvitations';
+import { isSessionClosedError } from '../services/tokenStore';
 import { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import api from '../services/api';
@@ -113,52 +115,24 @@ export const useUserGroups = () => {
   }, [newUserGroup]);
 
   // Añadir un miembro al grupo
-  const addGroupMember = useCallback(
-    async (data: AddGroupMemberData) => {
-      setLoading(true);
-      setError(null);
-      try {
-        const response = await api.post(`/user-groups/${data.groupId}/members`, {
-          recipientUserId: data.recipientUserId,
-          role: data.role || 'member',
-        });
-
-        // Actualizar el grupo en la lista
-        setUserGroups(prev =>
-          prev.map(group =>
-            group.id === data.groupId
-              ? {
-                  ...group,
-                  members: [...(group.members || []), response.data.member],
-                }
-              : group
-          )
-        );
-
-        // Si es el grupo seleccionado, actualizarlo también
-        if (selectedGroup?.id === data.groupId) {
-          setSelectedGroup(prev =>
-            prev
-              ? {
-                  ...prev,
-                  members: [...(prev.members || []), response.data.member],
-                }
-              : null
-          );
-        }
-
-        toast.success('Miembro añadido correctamente');
-        return true;
-      } catch (err: unknown) {
-        setError(getErrorMessage(err));
-        toast.error('Error al añadir miembro al grupo');
-        return false;
-      } finally {
-        setLoading(false);
+  const addGroupMember = useCallback(async (data: AddGroupMemberData) => {
+    setLoading(true);
+    setError(null);
+    try {
+      await groupInvitations.create(data.groupId, data.recipientUserId);
+      toast.success('Invitación enviada');
+      return true;
+    } catch (err) {
+      if (!isSessionClosedError(err)) {
+        const message = invitationMessage(err);
+        setError(message);
+        toast.error(message);
       }
-    },
-    [selectedGroup]
-  );
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   // Eliminar un miembro del grupo
   const removeGroupMember = useCallback(

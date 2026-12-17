@@ -1,10 +1,12 @@
+import { useGroupInvitations } from '../hooks/useGroupInvitations';
+import { IncomingInvitations } from '../components/UserGroups/IncomingInvitations';
 import { attachments, attachmentMessage } from '../services/attachments';
 import { isSessionClosedError } from '../services/tokenStore';
 import React, { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import '../styles/groups.css';
-import { useAuth } from '../hooks/useAuth';
+import { useAuth } from '../contexts/AuthContext';
 import { useUserGroups } from '../hooks/useUserGroups';
 import { GroupNote, ApiErrorResponse } from '../types';
 import UserGroupSidebar from '../components/UserGroups/UserGroupSidebar';
@@ -35,6 +37,7 @@ const Groups: React.FC = () => {
     editingNote,
     createGroup,
     addGroupMember,
+    fetchUserGroups,
     removeGroupMember,
     refreshGroupState,
     createGroupNote,
@@ -87,6 +90,12 @@ const Groups: React.FC = () => {
 
     return false;
   }, [selectedGroup?.members, user?.id]);
+  const invitations = useGroupInvitations(
+    user?.id,
+    selectedGroup?.id,
+    isOwnerOrAdmin,
+    fetchUserGroups
+  );
 
   // Sincronizar campos de edición cuando cambia el grupo seleccionado
   useEffect(() => {
@@ -114,7 +123,10 @@ const Groups: React.FC = () => {
   const handleAddMember = async (recipientUserId: string) => {
     if (!selectedGroup) return false;
     const success = await addGroupMember({ groupId: selectedGroup.id, recipientUserId });
-    if (success) setShowAddMemberModal(false);
+    if (success) {
+      setShowAddMemberModal(false);
+      invitations.reload();
+    }
     return success;
   };
 
@@ -453,6 +465,13 @@ const Groups: React.FC = () => {
       <div className="overlay"></div>
 
       <div className="groups-main">
+        <IncomingInvitations
+          items={invitations.incoming}
+          busy={invitations.busy}
+          error={invitations.error}
+          onAnswer={invitations.answer}
+        />
+
         {/* Zona de feedback accesible para lectores de pantalla */}
         <div aria-live="polite" aria-atomic="true" className="sr-only">
           {loading ? 'Cargando grupos...' : ''}
@@ -468,13 +487,11 @@ const Groups: React.FC = () => {
               </div>
 
               <div className="group-actions" style={{ display: 'flex' }}>
-                <button
-                  className="add-member-btn"
-                  onClick={() => setShowAddMemberModal(true)}
-                  style={{ display: 'block' }}
-                >
-                  + Añadir Miembro
-                </button>
+                {isOwnerOrAdmin && (
+                  <button className="add-member-btn" onClick={() => setShowAddMemberModal(true)}>
+                    Invitar miembro
+                  </button>
+                )}
               </div>
             </div>
 
@@ -527,6 +544,9 @@ const Groups: React.FC = () => {
               </>
             ) : (
               <GroupOfMembersList
+                invitations={invitations.managed}
+                onRevokeInvitation={invitations.revoke}
+                invitationBusy={invitations.busy}
                 members={selectedGroup.members || []}
                 currentUserId={user?.id || ''}
                 isOwnerOrAdmin={isOwnerOrAdmin}

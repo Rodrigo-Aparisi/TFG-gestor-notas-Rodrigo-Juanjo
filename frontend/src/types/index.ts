@@ -82,7 +82,6 @@ export interface CreateGroupData {
 export interface AddGroupMemberData {
   groupId: string;
   recipientUserId: string;
-  role?: 'admin' | 'member';
 }
 
 export interface CreateGroupNoteData {

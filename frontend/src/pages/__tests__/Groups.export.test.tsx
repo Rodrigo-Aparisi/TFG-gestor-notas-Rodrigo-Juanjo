@@ -1,3 +1,6 @@
+import { useAuth } from '../../contexts/AuthContext';
+import { useGroupInvitations } from '../../hooks/useGroupInvitations';
+vi.mock('../../hooks/useGroupInvitations', () => ({ useGroupInvitations: vi.fn() }));
 import { beforeEach, expect, it, vi } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
@@ -8,7 +11,7 @@ const mockExportAsPDF = vi.fn();
 vi.mock('../../utils/exportHelpers', () => ({
   exportAsPDF: (...args: unknown[]) => mockExportAsPDF(...args),
 }));
-vi.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'u' } }) }));
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../hooks/useUserGroups', () => ({
   useUserGroups: () => ({
     userGroups: [{ id: 'g', name: 'Grupo', members: [] }],
@@ -45,6 +48,17 @@ vi.mock('../../components/UserGroups/CreateGroupNoteForm', () => ({ default: () 
 vi.mock('../../components/UserGroups/GroupOfMembersList', () => ({ default: () => null }));
 vi.mock('../../components/UserGroups/GroupTabs', () => ({ default: () => null }));
 beforeEach(() => {
+  vi.mocked(useAuth).mockReturnValue({ user: { id: 'u' } } as ReturnType<typeof useAuth>);
+  vi.mocked(useGroupInvitations).mockReturnValue({
+    incoming: [],
+    managed: [],
+    busy: false,
+    error: '',
+    answer: vi.fn().mockResolvedValue(undefined),
+    revoke: vi.fn().mockResolvedValue(undefined),
+    reload: vi.fn(),
+  });
+
   vi.mocked(useLocation).mockReturnValue({
     pathname: '/groups',
     search: '',

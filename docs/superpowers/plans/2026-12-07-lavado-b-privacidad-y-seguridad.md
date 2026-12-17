@@ -19368,11 +19368,11 @@ it('la lista muestra revocar solo al gestor',()=>{
 });
 it('identidad local antigua no habilita controles de gestor',()=>{
   localStorage.setItem('user',JSON.stringify({id:'antiguo'}));
-  const current=vi.mocked(useUserGroups).getMockImplementation()!();
+  const current=vi.mocked(useUserGroups)();
   vi.mocked(useUserGroups).mockReturnValue({...current,selectedGroup:{id:'g',name:'Grupo',owner_id:'antiguo',members:[{id:'m1',user_id:'antiguo',username:'Antes',role:'owner'},{id:'m2',user_id:'actual',username:'Ahora',role:'member'}]}} as ReturnType<typeof useUserGroups>);
   render(<MemoryRouter><Groups/></MemoryRouter>);
   expect(screen.queryByRole('button',{name:'Invitar miembro'})).toBeNull();
-  expect(screen.queryByRole('button',{name:'Eliminar grupo',exact:true})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Eliminar grupo'})).toBeNull();
   expect(useGroupInvitations).toHaveBeenCalledWith('actual','g',false,current.fetchUserGroups);
 });
 it('los cuatro conflictos tienen mensajes españoles cerrados',()=>{
@@ -19450,7 +19450,7 @@ export function useGroupInvitations(actor:string|undefined,group:string|undefine
         if(current()){setIncoming(incoming);setManaged(managed);}
       } catch(e){if(current()&&!isSessionClosedError(e))setError(invitationMessage(e));}
     })();
-    return ()=>{++generation.current;c.abort();};
+    return ()=>{generation.current=epoch+1;c.abort();};
   },[actor,group,manager,revision]);
   const perform=useCallback(async(id:string,action:'accept'|'reject'|'revoke')=>{
     if(!actor||working.current||!controller.current)return;

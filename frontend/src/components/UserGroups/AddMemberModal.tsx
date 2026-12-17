@@ -55,10 +55,10 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({ onClose, onAddMember, g
     setError('');
     try {
       const success = await onAddMember(id);
-      if (success === false) setError('No se pudo añadir el miembro.');
+      if (success === false) setError('No se pudo enviar la invitación.');
       else recipient.reset();
     } catch {
-      setError('No se pudo añadir el miembro.');
+      setError('No se pudo enviar la invitación.');
     } finally {
       setIsSubmitting(false);
     }
@@ -73,7 +73,7 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({ onClose, onAddMember, g
         ref={modalRef}
       >
         <div className="modal-header">
-          <h2 id="add-member-modal-title">Añadir Miembro</h2>
+          <h2 id="add-member-modal-title">Invitar miembro</h2>
           <button className="close-modal-btn" aria-label="Cerrar" onClick={onClose}>
             &times;
           </button>
@@ -109,6 +109,11 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({ onClose, onAddMember, g
             </div>
           </div>
           {recipient.selected && <p role="status">Destinatario: {recipient.selected.username}</p>}
+          <p>
+            La invitación caduca a los siete días. El acceso comienza cuando el destinatario la
+            acepta.
+          </p>
+
           {(error || recipient.error) && <p role="alert">{error || recipient.error}</p>}
           <div className="modal-actions">
             <button type="button" className="cancel-btn" onClick={onClose} disabled={isSubmitting}>
@@ -119,7 +124,7 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({ onClose, onAddMember, g
               className="add-btn"
               disabled={isSubmitting || !recipient.selected}
             >
-              {isSubmitting ? 'Añadiendo...' : 'Añadir'}
+              {isSubmitting ? 'Enviando...' : 'Enviar invitación'}
             </button>
           </div>
         </form>

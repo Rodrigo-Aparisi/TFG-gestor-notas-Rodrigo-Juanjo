@@ -1,8 +1,13 @@
+import { GroupInvitation } from '../../services/groupInvitations';
 import { PrivateImage } from '../PrivateImage';
 import React, { useState, useEffect } from 'react';
 import { GroupMember } from '../../types';
 
 interface GroupOfMembersListProps {
+  invitations?: GroupInvitation[];
+  onRevokeInvitation?: (id: string) => Promise<void>;
+  invitationBusy?: boolean;
+
   members: GroupMember[];
   currentUserId: string;
   isOwnerOrAdmin: boolean;
@@ -18,6 +23,9 @@ const GroupOfMembersList: React.FC<GroupOfMembersListProps> = ({
   onRemoveMember,
   onEditPermissions,
   onTransferOwnership,
+  invitations = [],
+  onRevokeInvitation,
+  invitationBusy = false,
 }) => {
   // Estado para controlar qué miembro está siendo editado
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
@@ -82,6 +90,26 @@ const GroupOfMembersList: React.FC<GroupOfMembersListProps> = ({
   return (
     <div className="group-members">
       <h2>Miembros del Grupo</h2>
+      {isOwnerOrAdmin && (
+        <section aria-label="Invitaciones pendientes">
+          <h3>Invitaciones pendientes</h3>
+          <ul>
+            {invitations.map(i => (
+              <li key={i.id}>
+                {i.recipient_username}
+                <button
+                  disabled={invitationBusy}
+                  aria-label={'Revocar invitación a ' + i.recipient_username}
+                  onClick={() => void onRevokeInvitation?.(i.id)}
+                >
+                  Revocar
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <div className="members-list">
         {localMembers.map(member => {
           // Determinar qué botones mostrar para este miembro
