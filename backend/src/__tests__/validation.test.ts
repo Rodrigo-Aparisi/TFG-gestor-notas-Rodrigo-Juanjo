@@ -202,7 +202,8 @@ describe('Note Validation Schemas', () => {
       };
 
       const result = createNoteSchema.safeParse(validData);
-      expect(result.success).toBe(true);
+      // Nombre histórico conservado como guarda de retirada.
+      expect(result.success).toBe(false);
     });
 
     it('should reject invalid image URLs', () => {

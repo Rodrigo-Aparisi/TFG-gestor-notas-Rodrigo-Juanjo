@@ -35,6 +35,7 @@ it.each(['Owner', 'Reader', 'Editor', 'Stranger', 'Revoked'])(
           'content',
           'color',
           'images',
+          'attachments',
           'shared_by',
           'can_edit',
           'include_images',
@@ -42,6 +43,7 @@ it.each(['Owner', 'Reader', 'Editor', 'Stranger', 'Revoked'])(
         ].sort()
       );
       expect(row.images).toEqual([]);
+      expect(row.attachments).toEqual([]);
       expect(JSON.stringify(row)).not.toContain('privada.png');
     }
   }
@@ -108,7 +110,8 @@ it('el propietario lista, concede, modifica y revoca idempotentemente por id', a
     .put('/api/notes/shared-notes/' + s.note)
     .set(s.headers.Editor)
     .send({ content: 'Texto nuevo' });
-  expect(edited.body.note.images).toEqual(['/uploads/note-images/privada.png']);
+  expect(edited.body.note.images).toEqual([]);
+  expect(edited.body.note.attachments).toEqual([]);
   for (let i = 0; i < 2; i++) {
     expect(
       (

@@ -114,23 +114,21 @@ describe('app against real PostgreSQL', () => {
 
   it('replaces the profile image: the row points to the new file and the old one leaves UPLOADS_DIR', async () => {
     const { auth, id } = await signUp('luis_pg');
-    expect((await uploadProfileImage(auth)).status).toBe(200);
-    const first = await profileImage(id);
-    expect(first.stored).toMatch(/^\/uploads\/profile-images\/profile-\d+-\d+\.png$/);
-    expect(first.onDisk).toBe(true);
-
-    expect((await uploadProfileImage(auth)).status).toBe(200);
-    const second = await profileImage(id);
-    expect(second.stored).not.toBe(first.stored);
-    expect(second.onDisk).toBe(true);
-    expect(fs.existsSync(path.join(uploads, first.stored!.replace('/uploads/', '')))).toBe(false);
+    expect((await uploadProfileImage(auth)).status).toBe(409);
+    expect(await profileImage(id)).toEqual({ stored: null, onDisk: false });
+    expect((await uploadProfileImage(auth)).status).toBe(409);
+    expect(await profileImage(id)).toEqual({ stored: null, onDisk: false });
   });
 
   it('deletes the account only with its password: the row, its sessions and its image go', async () => {
     const { auth, id } = await signUp('eva_pg');
-    expect((await uploadProfileImage(auth)).status).toBe(200);
+    const legacy = '/uploads/profile-images/profile-synthetic.png';
+    fs.mkdirSync(path.join(uploads, 'profile-images'), { recursive: true });
+    fs.writeFileSync(path.join(uploads, 'profile-images', 'profile-synthetic.png'), PNG);
+    await db.pool.query('UPDATE users SET profile_image=$1 WHERE id=$2', [legacy, id]);
     const image = await profileImage(id);
     expect(image.onDisk).toBe(true);
+
     const sessions = async () =>
       (await db.pool.query('SELECT count(*)::int AS n FROM auth_sessions WHERE user_id = $1', [id]))
         .rows[0].n;

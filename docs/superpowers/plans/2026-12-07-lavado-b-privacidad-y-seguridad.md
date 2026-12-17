@@ -13372,12 +13372,12 @@ No se instala ni se mide producción en este turno. El plazo `B_PREFLIGHT_SCAN_T
 
 | Al terminar | backend test:ci | test:pg | frontend Vitest | Chromium + tras-recrear |
 | --- | --- | --- | --- | --- |
-| Base esperada de B10 | 59/639 | 19/220 | 37/226 | 27 + 1 |
-| 11.1 | 59/639 | 20/230 | 37/226 | 27 + 1 |
-| 11.2 | 60/649 | 21/255 | 37/226 | 27 + 1 |
-| 11.3 | 61/655 | 22/260 | 37/226 | 27 + 1 |
-| 11.4 | 61/655 | 22/260 | 39/242 | 27 + 1 |
-| 11.5 | 61/655 | 22/260 | 39/242 | 35 + 1 |
+| Base integrada de B10 | 59/639 | 19/220 | 38/228 | 27 + 1 |
+| 11.1 | 59/639 | 20/230 | 38/228 | 27 + 1 |
+| 11.2 | 60/649 | 21/255 | 38/228 | 27 + 1 |
+| 11.3 | 61/655 | 22/260 | 38/228 | 27 + 1 |
+| 11.4 | 61/655 | 22/260 | 40/244 | 27 + 1 |
+| 11.5 | 61/655 | 22/260 | 40/244 | 35 + 1 |
 
 Los cambios de expectativas de contratos retirados no reducen casos ni eliminan pruebas del hotfix. Los comandos dirigidos no acreditan el total, que corresponde al gate. Si B10 integrado difiere del recuento esperado, trasladar estos deltas a su resultado registrado y documentarlo antes de construir, sin borrar casos para ajustar cifras.
 
@@ -13862,6 +13862,8 @@ Añadir después del bucle de rutas y antes de exportar el router: `router.use((
 
 ### Task 11.3: Proyectar descriptores y cerrar todas las entradas históricas
 
+Nota de construcción: `mediaBoundary.test.ts` necesita el doble de `../database` para importar `createApp` sin configuración PostgreSQL. Los snippets de proyección también requieren llaves explícitas para cumplir `curly`. Sus comprobaciones de frontera no consultan SQL; los permisos se verifican en las suites PG. La base frontend integrada es 38/228 por la guarda `reloginRoutes` de B10; el total esperado de B11 es 40/244.
+
 **Files:** crear `backend/src/media/responses.ts`, `backend/src/__tests__/mediaBoundary.test.ts`, `backend/src/__tests__/pg/mediaDescriptors.test.ts`; modificar `backend/src/app.ts`, `backend/src/validation/schemas/note.schema.ts`, `operations.schema.ts`, `backend/src/__tests__/app.uploads.test.ts`, `operations.schema.test.ts`, `validation.test.ts`, `backend/src/__tests__/pg/app.test.ts`, `backend/src/__tests__/pg/sharingApi.test.ts`, `backend/src/__tests__/writeContracts.routes.test.ts`, `frontend/nginx.conf`. Los builders históricos de `urlHelpers.ts` quedan únicamente detrás de writers inaccesibles y del inventario local; B12 los retira al sustituir esos writers. Ninguna ruta HTTP admite sus resultados ni los devuelve al cliente.
 
 **Interfaces:** Consumes: `visibleAttachments`, usuario autenticado de cada controlador y respuestas JSON existentes. Produces: `attachments: MediaDescriptor[]`, `profile_attachment: MediaDescriptor|null`, `images` y `profile_image` derivados exclusivamente de esos descriptores. Los dos últimos son campos de presentación para los componentes existentes, nunca entradas de autorización ni asociaciones de escritura. Sin clave física, origen absoluto ni referencia antigua. Delta: test:ci +1/+6, test:pg +1/+5; conservan su número todos los casos modificados.
@@ -13875,6 +13877,7 @@ import request from 'supertest';
 import { createApp } from '../app';
 import { createNoteSchema } from '../validation/schemas/note.schema';
 import { groupNoteCreateBody } from '../validation/schemas/operations.schema';
+jest.mock('../database',()=>({pool:{query:jest.fn()}}));
 const aliases=['/uploads/a.png','/note-images/a.png','/profile-images/a.png','/group-note-images/a.png','/api/uploads/a.png','/api/note-images/a.png'];
 it.each(['get','head'] as const)('los alias no sirven ni HTML por %s',async method=>{
   const app=createApp();

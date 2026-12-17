@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { getBaseServerUrl, getAppUrl2 } from '../../utils/urlHelpers';
 const uuid = z.string().uuid();
 const positiveId = z
   .string()
@@ -17,35 +16,7 @@ const noteIds = z
   .array(uuid)
   .max(1000)
   .refine(ids => new Set(ids).size === ids.length, 'Ids duplicados');
-const image = z
-  .string()
-  .max(500)
-  .refine(value => {
-    try {
-      if (/[\\%"'<>\s]/.test(value) || value.includes('..') || value.startsWith('//')) {
-        throw new Error();
-      }
-      const base = new URL(getBaseServerUrl());
-      const url = new URL(value, base);
-      const origins = new Set([base.origin, new URL(getAppUrl2()).origin]);
-      if (
-        !origins.has(url.origin) ||
-        url.username ||
-        url.password ||
-        url.search ||
-        url.hash ||
-        !/^\/(?:note-images|uploads\/note-images|uploads\/group-note-images)\/[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(
-          url.pathname
-        )
-      ) {
-        throw new Error();
-      }
-      return true;
-    } catch {
-      return false;
-    }
-  }, 'Imagen no permitida');
-const images = z.array(image).max(10);
+const images = z.array(z.never()).max(0);
 const nonempty = (data: object) => Object.keys(data).length > 0;
 export const emptyBody = z.object({}).strict();
 export const idParams = z.object({ id: uuid }).strict();

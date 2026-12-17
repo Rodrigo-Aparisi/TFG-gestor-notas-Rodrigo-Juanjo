@@ -24,19 +24,8 @@ const colorSchema = z
   .regex(/^#[0-9A-Fa-f]{6}$/, 'Formato de color inválido (debe ser hex: #RRGGBB)')
   .optional();
 
-// Schema de imágenes (array de paths locales — whitelist de rutas permitidas)
-const imagesSchema = z
-  .array(
-    z
-      .string()
-      .refine(
-        url =>
-          /^\/(note-images|uploads\/note-images|uploads\/group-note-images)\/[\w.-]+$/.test(url),
-        { message: 'URL de imagen no permitida: debe ser una imagen subida al servidor' }
-      )
-  )
-  .max(10, 'No puedes adjuntar más de 10 imágenes')
-  .optional();
+// B12 sustituirá esta entrada por asociaciones explícitas.
+const imagesSchema = z.array(z.never()).max(0).optional();
 
 /**
  * CREAR NOTA

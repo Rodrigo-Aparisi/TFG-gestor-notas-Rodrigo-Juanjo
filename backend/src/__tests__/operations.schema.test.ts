@@ -71,8 +71,8 @@ it('rechaza grupo vacío después del trim y conserva contraseña antigua', () =
 });
 it('valida una imagen absoluta sin alterar lo que se guarda', () => {
   const image = getGroupNoteImageUrl('persistida.png');
-  expect(s.groupNoteCreateBody.parse({ title: 'Nota', images: [image] }).images).toEqual([image]);
-  expect(s.groupNoteUpdateBody.parse({ images: [image] }).images).toEqual([image]);
+  expect(s.groupNoteCreateBody.safeParse({ title: 'Nota', images: [image] }).success).toBe(false);
+  expect(s.groupNoteUpdateBody.safeParse({ images: [image] }).success).toBe(false);
   expect(
     s.groupNoteCreateBody.safeParse({
       title: 'Nota',

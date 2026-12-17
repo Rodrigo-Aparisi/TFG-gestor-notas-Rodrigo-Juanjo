@@ -1,11 +1,11 @@
 import { ForbiddenError } from './errors/AppError';
 import express from 'express';
-import path from 'path';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import authRoutes from './routes/auth';
 import mediaRoutes from './routes/media';
+import { mediaResponses } from './media/responses';
 import notesRoutes from './routes/noteRoutes';
 import groupRoutes from './routes/noteGroupRoutes';
 import userGroupRoutes from './routes/userGroupsRoutes';
@@ -14,10 +14,9 @@ import reminderRoutes from './routes/reminderRoutes';
 import contactRoutes from './routes/contact';
 import passwordRoutes from './routes/passwordRoutes';
 import healthRoutes from './routes/healthRoutes';
-import { generalApiLimiter, uploadsLimiter } from './middleware/rateLimiter';
+import { generalApiLimiter } from './middleware/rateLimiter';
 import { requireXRequestedWith } from './middleware/csrf';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
-import { getUploadsDir } from './config/uploads';
 import { logger } from './config/logger';
 
 /**
@@ -59,13 +58,12 @@ export function createApp(): express.Express {
     })
   );
 
-  // Ficheros subidos: una sola raíz, UPLOADS_DIR (spec A 3.1, K-10). `/uploads` cubre también
-  // `/uploads/group-note-images`; `/note-images` es la ruta de las imágenes de notas.
-  const uploadsDir = getUploadsDir();
-  app.use('/note-images', uploadsLimiter);
-  app.use('/uploads', uploadsLimiter);
-  app.use('/note-images', express.static(path.join(uploadsDir, 'note-images')));
-  app.use('/uploads', express.static(uploadsDir));
+  app.use(
+    /^\/(?:api\/)?(?:uploads|note-images|profile-images|group-note-images)(?:\/|$)/i,
+    (_req, res) => {
+      res.set('Cache-Control', 'private, no-store').status(404).end();
+    }
+  );
 
   // CORS: always active; allowed origins controlled via ALLOWED_ORIGINS env var
   const rawOrigins =
@@ -109,30 +107,20 @@ export function createApp(): express.Express {
   // Defensa CSRF: exige X-Requested-With en métodos mutantes de la API
   app.use('/api', requireXRequestedWith);
 
-  app.use(
-    '/uploads',
-    (
-      err: Error & { code?: string },
-      req: express.Request,
-      res: express.Response,
-      next: express.NextFunction
-    ) => {
-      if (err && err.code === 'EACCES') {
-        logger.error('Error de permisos en el sistema de archivos');
-        return res.status(500).json({
-          success: false,
-          error: { message: 'Error de permisos al acceder a los archivos' },
-        });
-      }
-      if (err && err.code === 'ENOENT') {
-        return res.status(404).json({
-          success: false,
-          error: { message: 'Imagen no encontrada' },
-        });
-      }
-      next(err);
+  app.post(
+    [
+      '/api/notes/upload-image',
+      '/api/account/upload-profile-image',
+      '/api/user-groups/:id/notes/upload-image',
+    ],
+    (_req, res) => {
+      res
+        .status(409)
+        .type('application/json')
+        .end(JSON.stringify({ code: 'MEDIA_PIPELINE_PENDING' }));
     }
   );
+  app.use('/api', mediaResponses);
 
   // Configurar rutas
   app.use('/api/auth', authRoutes); // Rutas de autenticación

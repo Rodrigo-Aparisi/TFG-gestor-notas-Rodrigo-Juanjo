@@ -77,7 +77,7 @@ it('false llega a la inserción de ajustes', async () => {
 it('la imagen guardada por el contrato sigue llegando a unlink al borrar la nota', async () => {
   const image = getGroupNoteImageUrl('persistida.png');
   const noteId = '550e8400-e29b-41d4-a716-446655440001';
-  let storedImages: string[] = [];
+  let storedImages: string[] = [image];
   const unlink = jest.spyOn(fs.promises, 'unlink').mockResolvedValue(undefined);
   (pool.query as jest.Mock).mockImplementation(async (sql: string, values: unknown[] = []) => {
     if (sql.includes('FROM group_members')) {
@@ -102,7 +102,7 @@ it('la imagen guardada por el contrato sigue llegando a unlink al borrar la nota
     const created = await request(app)
       .post(`/user-groups/${id}/notes`)
       .send({ title: 'Imagen', images: [image] });
-    expect(created.status).toBe(201);
+    expect(created.status).toBe(400);
     expect(storedImages).toEqual([image]);
     expect((await request(app).delete(`/user-groups/${id}/notes/${noteId}`)).status).toBe(200);
     expect(unlink).toHaveBeenCalledTimes(1);
