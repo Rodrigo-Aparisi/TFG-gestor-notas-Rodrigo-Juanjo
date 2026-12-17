@@ -1,6 +1,6 @@
-# Lavado B: privacidad y seguridad (plan ejecutable, incrementos 1 a 13)
+# Lavado B: privacidad y seguridad (plan ejecutable, incrementos 1 a 14)
 
-**Goal:** Entregar el plan ejecutable de los incrementos 1 a 13 de B: cerrar filtraciones y autorizaciones omitidas, retirar credenciales de logs y URLs, construir impresión y correo seguros, entregar validación con zod 4, añadir preflight, identidad normalizada y destinatarios por id, completar permisos y papelera privada, coordinar sesión, medios e impresión dentro y entre pestañas, activar sesiones persistidas, rotación y revocación en el servidor, completar el reset atómico con revocación conjunta y limpieza acotada, entregar el inventario, registro, asociaciones, contabilidad y relleno reanudable de adjuntos, completar medios autorizados, descriptores relativos, recuperación coordinada de su cookie y retirada de estáticos, entregar recodificación persistente, reservas de cuota, vencimiento de pendientes, borrado recuperable y controles de adjuntos por id, y completar propiedad de grupos, transferencia y bajas seguras con reautenticación y conservación de contribuciones. Los dos incrementos restantes conservan su objetivo, dependencias y aceptación; se detallarán sobre las interfaces efectivamente disponibles de A.
+**Goal:** Entregar el plan ejecutable de los incrementos 1 a 14 de B: cerrar filtraciones y autorizaciones omitidas, retirar credenciales de logs y URLs, construir impresión y correo seguros, entregar validación con zod 4, añadir preflight, identidad normalizada y destinatarios por id, completar permisos y papelera privada, coordinar sesión, medios e impresión dentro y entre pestañas, activar sesiones persistidas, rotación y revocación en el servidor, completar el reset atómico con revocación conjunta y limpieza acotada, entregar el inventario, registro, asociaciones, contabilidad y relleno reanudable de adjuntos, completar medios autorizados, descriptores relativos, recuperación coordinada de su cookie y retirada de estáticos, entregar recodificación persistente, reservas de cuota, vencimiento de pendientes, borrado recuperable y controles de adjuntos por id, completar propiedad de grupos, transferencia y bajas seguras con reautenticación y conservación de contribuciones, y entregar invitaciones pendientes por nombre exacto, su aceptación y gestión, roles unificados e identidad actual desde AuthContext. El incremento 15 conserva su objetivo, dependencias y aceptación; se detallará sobre las interfaces efectivamente disponibles de A.
 
 **Architecture:** Cambios acotados sobre Express 4, PostgreSQL y la SPA actual. Primero se cierran las fronteras existentes sin cambiar el esquema. Después se sustituye el transporte del reset, se elimina la interpolación HTML y se conecta la validación a los valores que usan los controladores. No se anticipan las tablas de sesiones, identidad ni adjuntos. Cada tarea contiene una prueba roja, su ejecución, el código mínimo, la comprobación verde y un commit. Ejecutar en orden; no integrar un incremento incompleto.
 
@@ -18559,13 +18559,1131 @@ Esperado rc 0: 48 passing y 1 skipped contando los proyectos vigentes, incluidos
 
 ## Incremento 14. Invitaciones pendientes y roles unificados
 
-**Goal:** B-M5, invitación por selección de nombre exacto y `recipientUserId`, aceptación/rechazo/revocación/vencimiento. Retirar la ruta de email y su esquema; usar `AuthContext` en grupos.
+**Base, rama y aceptación:** `lavado-b/14-invitaciones` nace de `lavado`, `a03a54d8b25d83d56a6f446e1ac364bf6bc0173d`. Preparación futura: `git switch -c lavado-b/14-invitaciones lavado` y `git merge-base --is-ancestor a03a54d8b25d83d56a6f446e1ac364bf6bc0173d HEAD`; ambos rc 0. Entra en lavado después del gate, e2e y revisión favorable de Claude, decisión `b14_plan_and_build_ok_2026_12_17`. Incorporar avances con merge, sin rebase. Producción espera el único corte al terminar B, decisión `a5_single_deployment_2026_12_16`; nunca desplegar un estado intermedio.
 
-**Files:** migración de invitaciones, controladores y rutas de miembros, esquemas, `AddMemberModal.tsx`, `GroupOfMembersList.tsx`, `Groups.tsx`, `useUserGroups.ts`, servicios de destinatarios y pruebas.
+**Goal y límites:** ejecutar B-M5 y las partes de 3.4 sobre invitaciones, roles e identidad actual. Propiedad única, atribución de cuentas eliminadas, reautenticación y bajas vienen de B13 y se conservan. B14 completa su limpieza de invitaciones. B15 recibe los límites finales de búsqueda/API, CSRF/origen, CSP, recursos locales, retirada del almacenamiento histórico, retención, ensayo y corte/restauración de las secciones 8 y 9. B14 no envía ningún correo; Mailpit no es necesario para este flujo. Sigue siendo vinculante `b_invite_by_name_only_2026_12_07`: nombre exacto sin distinguir mayúsculas, selección y confirmación de `recipientUserId`; ni email ni código público.
 
-**Interfaz de A que espera:** A2, runner y `testDb`; A4, `e2e/`, límites configurables y Mailpit solo si existe aviso que remite a la aplicación. La identidad del 5 y propiedad del 13 deben estar integradas.
+**Consumes:** A ya entrega runner, ledger, CHECK, `testDb`, PostgreSQL real, Node 24, Vitest con `mockReset: true`, gate y HTTPS de `scripts/e2e.sh`. No queda una dependencia de A pendiente para construir B14; no modificar scripts ni Caddy. B5 entrega `username_key`, `searchUsers`, `noteService.searchGroupUsers` y `useRecipientSelection`. B13 entrega 009, `lockPrincipals`, `lockAccountGroups`, `groupTransaction`, `membership`, `changeMember`, `transferGroup`, `reauthenticate`, `deleteAccountSafely`, `deleteGroupSafely` y `OwnedGroupsError`/409 `OWNED_GROUPS_PENDING`. B7 sigue siendo el único coordinador de renovación, a través de `api`; se conservan las regresiones logout/refresh del hotfix.
 
-**Pruebas que lo bloquean:** pendiente no concede acceso a grupo, notas, imágenes ni perfil; aceptación concurrente única; invitador sin autoridad actual no habilita aceptación; unicidad de pendiente por grupo y usuario; expiración y rechazo; propietario único, administrador sin escalada; cuenta eliminada retira invitaciones. El email no crea ni acepta invitaciones. Membresías anteriores siguen activas y ninguna decisión depende del usuario guardado antiguamente en localStorage.
+**Diferencias comprobadas con el plan previo:** `groupTransaction` vive en `services/groupOperations.ts` y exige membresía: un destinatario pendiente no puede llamarlo. Su aceptación usa la misma transacción de `attachmentRepository` y el mismo `lockPrincipals`, comprobando destinatario bajo bloqueo. `changeMember` ya concentra cambios de rol y aplica propietario exclusivo; B14 elimina su acción `add`, no crea otro servicio de roles. `Groups.tsx` importa `hooks/useAuth`, que sí obtiene una copia de localStorage mediante `authService.getCurrentUser`; todavía no consume `contexts/AuthContext.useAuth`. B14 cambia ese import. El modal ya busca nombre exacto y no tiene opción de email: esas guardas siguen verdes y cambia su semántica visible a invitación. El alias `/invite` sigue delegando en `addGroupMember`, como documentó B5, y se retira ahora.
+
+**Contrato:** `POST /:id/members` crea una invitación, responde 201 `{invitation}`, y solo admite `{recipientUserId}`. No escribe membresía. `GET /invitations` lista las propias entrantes; `POST /invitations/:invitationId/accept` y `/reject` admiten exclusivamente `{}`. `GET /:id/invitations` lista pendientes para gestores; `POST /:id/invitations/:invitationId/revoke` admite `{}`. Las rutas estáticas preceden a `GET /:id`; la guarda UUID para subpaths desconocidos permanece al final. Params, cuerpo/query y después membresía, en ese orden. El alias retirado termina en 404 para un miembro y sigue denegado por la guarda a un extraño.
+
+**Bloqueos y fechas:** usuarios por UUID, grupos por UUID, invitación, presupuesto, ámbitos, notas, adjuntos, reservas/trabajos. Enumerar la invitación sin bloquear para conocer el prefijo, tomar ese prefijo y releerla bajo bloqueo; nunca descubrir y tomar otro usuario después del grupo. Crear toma invitador y destinatario; responder toma ambos; revocar toma además al gestor. Bajas enumeran también grupos de invitaciones después de bloquear la cuenta. Las referencias de invitación son inmutables en servicios. Todas las transiciones se serializan por grupo. Vencimiento efectivo calculado al leer con el reloj de sesión; se materializa bajo bloqueo al crear otra invitación para la pareja o intentar una transición. Un error de vencimiento se devuelve después del COMMIT que materializa el estado. Una aceptación sin autoridad actual materializa revocación y devuelve `INVITATION_UNAUTHORIZED`. Ni una aceptación doble ni una revocación posterior a aceptar deshacen una membresía.
+
+**Ejecución:** este turno documental no instala ni ejecuta tests. Todos los resultados siguientes son esperados, no obtenidos. En implementación, cada comando se ejecuta por separado, con 3 GiB, Jest `--runInBand` y Vitest `--maxWorkers=1`. Cada tarea registra su verde con el commit; no repetir una prueba sobre un árbol sin cambios. El gate final integra las suites dirigidas en una sola ejecución completa del candidato; después se ejecuta una vez sobre el merge final. No se añaden llamadas a console, logger ni clientLogger, ni excepciones al mapa `safe`; `logSinks.test.ts` queda intacto. Los errores que ve la interfaz proceden de códigos cerrados, nunca de `error.message`.
+
+| Fin de tarea | backend test:ci suites/casos | test:pg suites/casos | Vitest archivos/casos | e2e pasan + omitidos |
+| --- | --- | --- | --- | --- |
+| Base a03a54d | 63/684 | 32/373 | 43/268 | 48 + 1 |
+| 14.1: +6 PG | 63/684 | 33/379 | 43/268 | 48 + 1 |
+| 14.2: +13 PG | 63/684 | 34/392 | 43/268 | 48 + 1 |
+| 14.3: +8 PG | 63/684 | 35/400 | 43/268 | 48 + 1 |
+| 14.4: +18 PG | 63/684 | 36/418 | 43/268 | 48 + 1 |
+| 14.5: +1 unitario y +2 PG | 63/685 | 37/420 | 43/268 | 48 + 1 |
+| 14.6: +8 Vitest | 63/685 | 37/420 | 45/276 | 48 + 1 |
+| 14.7: +4 e2e | 63/685 | 37/420 | 45/276 | 52 + 1 |
+
+Los ajustes de expectativas conservan los casos existentes. Registrar cualquier diferencia real por nombre de caso, sin borrar pruebas para cuadrar la tabla.
+
+### Task 14.1: Persistir el ciclo de invitaciones sin alterar membresías
+
+**Files:** crear `backend/migrations/010_invitaciones_grupos.sql`, `backend/src/__tests__/pg/invitationMigration.test.ts`; modificar `backend/src/__tests__/pg/sharingMigration.test.ts`, `backend/src/__tests__/pg/sessionMigration.test.ts`, `backend/src/__tests__/pg/attachmentPreflight.test.ts`.
+
+**Interfaces:** Consumes: runner, `createTestDb`, `createOwnedGroup`, 004 a 009. Produces: `group_invitations`, cinco estados y unicidad parcial. No cambiar 004 a 009 ni el manifiesto histórico 000 a 003.
+
+- [ ] **Step 1: Prueba roja.** Crear `invitationMigration.test.ts`:
+
+```ts
+import fs from 'fs';
+import path from 'path';
+import { createTestDb, createEmptyDb, migrationsWith, withClient, MIGRATIONS_DIR, MANIFEST_PATH } from '../helpers/testDb';
+import { createOwnedGroup, ownedGroupSql } from '../helpers/ownedGroup';
+import { runMigrations } from '../../migrator/runner';
+let db: Awaited<ReturnType<typeof createTestDb>>, owner: string, recipient: string, group: string;
+beforeEach(async () => {
+  db = await createTestDb();
+  const r = await db.pool.query("INSERT INTO users(username,email,password) VALUES('Invita','i@example.test','x'),('Recibe','r@example.test','x') RETURNING id");
+  [owner, recipient] = r.rows.map(v => v.id);
+  group = await createOwnedGroup(db.pool, owner);
+});
+afterEach(async () => { await db.drop(); });
+const insert = () => db.pool.query('INSERT INTO group_invitations(group_id,inviter_id,recipient_id) VALUES($1,$2,$3) RETURNING *', [group, owner, recipient]);
+it('010 migra membresías activas sin reclasificarlas y se registra una sola vez', async () => {
+  const old=await createEmptyDb(),dir=migrationsWith({});
+  try {
+    fs.unlinkSync(path.join(dir,'010_invitaciones_grupos.sql'));
+    await runMigrations({connection:old.connection,migrationsDir:dir,manifestPath:MANIFEST_PATH});
+    const before=await withClient(old.connection,async c=>{
+      const users=(await c.query("INSERT INTO users(username,email,password) VALUES('Antes','antes@example.test','x'),('Activo','activo@example.test','x') RETURNING id")).rows;
+      const g=(await c.query(ownedGroupSql,['Grupo previo',users[0].id])).rows[0].id;
+      await c.query("INSERT INTO group_members(group_id,user_id,role) VALUES($1,$2,'admin')",[g,users[1].id]);
+      return (await c.query('SELECT * FROM group_members ORDER BY id')).rows;
+    });
+    const options={connection:old.connection,migrationsDir:MIGRATIONS_DIR,manifestPath:MANIFEST_PATH};
+    await runMigrations(options);await runMigrations(options);
+    await withClient(old.connection,async c=>{
+      expect((await c.query("SELECT count(*)::int n FROM schema_migrations WHERE version='010'")).rows[0].n).toBe(1);
+      expect((await c.query('SELECT * FROM group_invitations')).rows).toEqual([]);
+      expect((await c.query('SELECT * FROM group_members ORDER BY id')).rows).toEqual(before);
+    });
+  } finally {await old.drop();fs.rmSync(dir,{recursive:true,force:true});}
+});
+it('caduca exactamente a las 168 horas', async () => {
+  const { rows: [i] } = await insert();
+  expect(i.expires_at.getTime() - i.created_at.getTime()).toBe(604800000);
+});
+it('solo hay una pendiente por pareja, con historial permitido', async () => {
+  await insert();
+  await expect(insert()).rejects.toMatchObject({ code: '23505' });
+  await db.pool.query("UPDATE group_invitations SET state='rechazada',answered_at=now()");
+  await insert();
+  expect((await db.pool.query('SELECT * FROM group_invitations')).rowCount).toBe(2);
+});
+it('rechaza estados y fechas inválidos', async () => {
+  await insert();
+  await expect(db.pool.query("UPDATE group_invitations SET state='owner'")).rejects.toMatchObject({ code: '23514' });
+  await expect(db.pool.query("UPDATE group_invitations SET expires_at=created_at+interval '8 days'")).rejects.toMatchObject({ code: '23514' });
+});
+it('las FKs impiden bajas sin limpieza explícita', async () => {
+  await insert();
+  await expect(db.pool.query('DELETE FROM users WHERE id=$1', [recipient])).rejects.toMatchObject({ code: '23503' });
+  await expect(db.pool.query('DELETE FROM user_groups WHERE id=$1', [group])).rejects.toMatchObject({ code: '23503' });
+});
+it('no conserva nombres ni emails ni roles elegibles', async () => {
+  const r = await db.pool.query("SELECT column_name FROM information_schema.columns WHERE table_name='group_invitations' ORDER BY ordinal_position");
+  expect(r.rows.map(v => v.column_name)).toEqual(['id','group_id','inviter_id','recipient_id','created_at','expires_at','answered_at','state']);
+});
+```
+
+En las listas explícitas de versiones de `sharingMigration.test.ts` y `sessionMigration.test.ts`, añadir `'010'` después de `'009'`. En el fixture anterior a 008 de `attachmentPreflight.test.ts`, inmediatamente después de retirar 009 añadir:
+
+```ts
+await fsp.unlink(path.join(migrationsDir, '010_invitaciones_grupos.sql'));
+```
+
+- [ ] **Step 2: Ejecutar rojo.** `npm --prefix backend run test:pg -- --runInBand --runTestsByPath src/__tests__/pg/invitationMigration.test.ts`. Esperado rc 1, relación `group_invitations` ausente y ledger sin 010; una conexión fallida no acredita el rojo.
+
+- [ ] **Step 3: Implementación mínima.** Crear `010_invitaciones_grupos.sql`:
+
+```sql
+CREATE TABLE group_invitations (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  group_id uuid NOT NULL REFERENCES user_groups(id) ON DELETE RESTRICT,
+  inviter_id uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  recipient_id uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  expires_at timestamptz NOT NULL DEFAULT (CURRENT_TIMESTAMP + interval '168 hours'),
+  answered_at timestamptz,
+  state text NOT NULL DEFAULT 'pendiente',
+  CHECK (inviter_id <> recipient_id),
+  CHECK (state IN ('pendiente','aceptada','rechazada','revocada','vencida')),
+  CHECK (expires_at = created_at + interval '168 hours'),
+  CHECK ((state = 'pendiente') = (answered_at IS NULL)),
+  CHECK (answered_at IS NULL OR answered_at >= created_at)
+);
+CREATE UNIQUE INDEX group_invitations_one_pending
+  ON group_invitations(group_id,recipient_id) WHERE state='pendiente';
+CREATE INDEX group_invitations_recipient ON group_invitations(recipient_id,created_at,id);
+CREATE INDEX group_invitations_inviter ON group_invitations(inviter_id,group_id);
+```
+
+No hay backfill: ninguna membresía cambia y ningún dato histórico se transforma en consentimiento.
+
+- [ ] **Step 4: Verde.** `npm --prefix backend run test:pg -- --runInBand --runTestsByPath src/__tests__/pg/invitationMigration.test.ts src/__tests__/pg/sharingMigration.test.ts src/__tests__/pg/sessionMigration.test.ts src/__tests__/pg/attachmentPreflight.test.ts`. Esperado rc 0, seis casos nuevos, sin pérdida de los anteriores. Acumulado relativo a base: +1 suite/+6 PG.
+- [ ] **Step 5: Formato y tipos.** `backend/node_modules/.bin/prettier --write backend/src/__tests__/pg/invitationMigration.test.ts backend/src/__tests__/pg/sharingMigration.test.ts backend/src/__tests__/pg/sessionMigration.test.ts backend/src/__tests__/pg/attachmentPreflight.test.ts` y después `npm --prefix backend run typecheck`; rc 0. SQL se revisa por el runner, no por un parser Prettier inexistente.
+- [ ] **Step 6: Commit.** `git add backend/migrations/010_invitaciones_grupos.sql backend/src/__tests__/pg/invitationMigration.test.ts backend/src/__tests__/pg/sharingMigration.test.ts backend/src/__tests__/pg/sessionMigration.test.ts backend/src/__tests__/pg/attachmentPreflight.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(grupos): persiste el ciclo de invitaciones pendientes"`; esperado commit con el verde registrado.
+
+### Task 14.2: Crear y responder bajo autoridad y bloqueos vigentes
+
+**Files:** crear `backend/src/services/groupInvitations.ts`, `backend/src/__tests__/pg/groupInvitations.test.ts`.
+
+**Interfaces:** Consumes: `groupTransaction`, `lockPrincipals`, `membership`, `attachmentRepository().tx`, `sessionClock`. Produces: `createInvitation`, `answerInvitation`, `listIncoming`, `listManaged`, estados efectivos y errores cerrados. No email, logs ni renovación nueva.
+
+- [ ] **Step 1: Pruebas rojas.** Crear `groupInvitations.test.ts`:
+
+```ts
+import { ownershipFixture } from '../helpers/ownershipFixture';
+let invitations: typeof import('../../services/groupInvitations');
+let f: Awaited<ReturnType<typeof ownershipFixture>>;
+beforeEach(async () => { f = await ownershipFixture(); invitations = await import('../../services/groupInvitations'); });
+afterEach(async () => { await f.close(); });
+const invite = (who = 'Owner') => invitations.createInvitation(f.ids[who], f.group, f.ids.Stranger);
+const members = async () => (await f.db.pool.query('SELECT role FROM group_members WHERE group_id=$1 AND user_id=$2', [f.group, f.ids.Stranger])).rows;
+it.each(['Owner','Editor'])('%s invita sin conceder membresía', async who => {
+  const i = await invite(who);
+  expect(i.state).toBe('pendiente'); expect(await members()).toEqual([]);
+  expect(await invitations.listIncoming(f.ids.Stranger)).toHaveLength(1);
+  expect(await invitations.listIncoming(f.ids.Reader)).toEqual([]);
+  expect(await invitations.listManaged(f.ids[who], f.group)).toHaveLength(1);
+});
+it('miembro ordinario no invita ni lista gestión', async () => {
+  await expect(invite('Reader')).rejects.toMatchObject({ statusCode: 403 });
+  await expect(invitations.listManaged(f.ids.Reader, f.group)).rejects.toMatchObject({ statusCode: 403 });
+});
+it('rechaza duplicada pendiente', async () => {
+  await invite(); await expect(invite()).rejects.toMatchObject({ code: 'INVITATION_PENDING' });
+});
+it('solo el destinatario contesta', async () => {
+  const i = await invite();
+  await expect(invitations.answerInvitation(f.ids.Reader, i.id, 'accept')).rejects.toMatchObject({ statusCode: 404 });
+  expect(await members()).toEqual([]);
+});
+it('acepta como member una sola vez', async () => {
+  const i = await invite();
+  await invitations.answerInvitation(f.ids.Stranger, i.id, 'accept');
+  await expect(invitations.answerInvitation(f.ids.Stranger, i.id, 'accept')).rejects.toMatchObject({ code: 'INVITATION_ANSWERED' });
+  expect(await members()).toEqual([{ role: 'member' }]);
+});
+it('rechaza y permite otra invitación', async () => {
+  const i = await invite();
+  await invitations.answerInvitation(f.ids.Stranger, i.id, 'reject');
+  expect(await members()).toEqual([]); expect((await invite()).id).not.toBe(i.id);
+});
+it('gestor revoca y destinatario recibe mensaje específico', async () => {
+  const i = await invite();
+  await invitations.answerInvitation(f.ids.Editor, i.id, 'revoke', f.group);
+  await expect(invitations.answerInvitation(f.ids.Stranger, i.id, 'accept')).rejects.toMatchObject({ code: 'INVITATION_REVOKED' });
+  expect(await members()).toEqual([]);
+});
+it('no acepta si el invitador perdió autoridad', async () => {
+  const i = await invite('Editor');
+  await f.db.pool.query("UPDATE group_members SET role='member' WHERE group_id=$1 AND user_id=$2", [f.group, f.ids.Editor]);
+  await expect(invitations.answerInvitation(f.ids.Stranger, i.id, 'accept')).rejects.toMatchObject({ code: 'INVITATION_UNAUTHORIZED' });
+  expect(await members()).toEqual([]);
+  expect((await f.db.pool.query('SELECT state FROM group_invitations WHERE id=$1', [i.id])).rows[0].state).toBe('revocada');
+});
+it('lectura calcula vencimiento y transición lo confirma sin rollback', async () => {
+  const i = await invite(); f.advance(604800000);
+  expect((await invitations.listIncoming(f.ids.Stranger))[0].state).toBe('vencida');
+  expect((await f.db.pool.query('SELECT state FROM group_invitations WHERE id=$1', [i.id])).rows[0].state).toBe('pendiente');
+  await expect(invitations.answerInvitation(f.ids.Stranger, i.id, 'accept')).rejects.toMatchObject({ code: 'INVITATION_EXPIRED' });
+  expect((await f.db.pool.query('SELECT state FROM group_invitations WHERE id=$1', [i.id])).rows[0].state).toBe('vencida');
+});
+it('crear sustituye la pendiente caducada bajo el mismo bloqueo', async () => {
+  const i = await invite(); f.advance(604800000); const next = await invite();
+  expect(next.id).not.toBe(i.id);
+  expect((await f.db.pool.query("SELECT count(*)::int n FROM group_invitations WHERE state='pendiente'")).rows[0].n).toBe(1);
+});
+it('no invita a quien ya pertenece ni a una cuenta ausente', async () => {
+  await expect(invitations.createInvitation(f.ids.Owner, f.group, f.ids.Reader)).rejects.toMatchObject({ statusCode: 400 });
+  await expect(invitations.createInvitation(f.ids.Owner, f.group, '00000000-0000-4000-8000-000000000001')).rejects.toMatchObject({ statusCode: 404 });
+});
+it('revocación exige grupo coincidente y autoridad', async () => {
+  const i = await invite();
+  await expect(invitations.answerInvitation(f.ids.Reader, i.id, 'revoke', f.group)).rejects.toMatchObject({ statusCode: 403 });
+  await expect(invitations.answerInvitation(f.ids.Owner, i.id, 'revoke', '00000000-0000-4000-8000-000000000001')).rejects.toMatchObject({ statusCode: 404 });
+});
+```
+
+- [ ] **Step 2: Rojo.** `npm --prefix backend run test:pg -- --runInBand --runTestsByPath src/__tests__/pg/groupInvitations.test.ts`; rc 1 por módulo ausente. Son 13 casos, incluida la expansión de `it.each`.
+- [ ] **Step 3: Implementación mínima.** Crear `groupInvitations.ts`:
+
+```ts
+import { PoolClient } from 'pg';
+import { pool } from '../database';
+import { attachmentRepository } from '../attachments/runtime';
+import { groupTransaction, membership } from './groupOperations';
+import { lockPrincipals } from './groupLocks';
+import { sessionClock } from './sessionCredentials';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../errors/AppError';
+export type InvitationState = 'pendiente' | 'aceptada' | 'rechazada' | 'revocada' | 'vencida';
+type Invitation = { id: string; group_id: string; inviter_id: string; recipient_id: string; created_at: Date; expires_at: Date; answered_at: Date | null; state: InvitationState };
+const manager = (role: string) => {
+  if (!['owner','admin'].includes(role)) throw new ForbiddenError('Solo los gestores pueden invitar o revocar');
+};
+const effective = (i: Invitation, now: Date): InvitationState => i.state === 'pendiente' && i.expires_at <= now ? 'vencida' : i.state;
+async function finish(c: PoolClient, id: string, state: InvitationState, now: Date) {
+  return (await c.query<Invitation>('UPDATE group_invitations SET state=$2,answered_at=$3 WHERE id=$1 RETURNING *', [id,state,now])).rows[0];
+}
+export async function createInvitation(actor: string, group: string, recipient: string) {
+  if (!recipient || actor === recipient) throw new BadRequestError('Selecciona otro usuario');
+  return groupTransaction(actor, group, [recipient], async (c, role) => {
+    manager(role);
+    if (!(await c.query('SELECT 1 FROM users WHERE id=$1', [recipient])).rowCount) throw new NotFoundError('Usuario no encontrado');
+    if ((await c.query('SELECT 1 FROM group_members WHERE group_id=$1 AND user_id=$2', [group,recipient])).rowCount) throw new BadRequestError('El usuario ya es miembro');
+    const now = sessionClock.now();
+    await c.query("UPDATE group_invitations SET state='vencida',answered_at=$3 WHERE group_id=$1 AND recipient_id=$2 AND state='pendiente' AND expires_at<=$3", [group,recipient,now]);
+    if ((await c.query("SELECT 1 FROM group_invitations WHERE group_id=$1 AND recipient_id=$2 AND state='pendiente'", [group,recipient])).rowCount) throw new ConflictError('Ya hay una invitación pendiente', 'INVITATION_PENDING');
+    return (await c.query<Invitation>("INSERT INTO group_invitations(group_id,inviter_id,recipient_id,created_at,expires_at) VALUES($1,$2,$3,$4,$4::timestamptz+interval '168 hours') RETURNING *", [group,actor,recipient,now])).rows[0];
+  });
+}
+export async function answerInvitation(actor: string, id: string, action: 'accept' | 'reject' | 'revoke', group?: string) {
+  const result = await attachmentRepository().tx(async c => {
+    const seed = (await c.query<Invitation>('SELECT * FROM group_invitations WHERE id=$1', [id])).rows[0];
+    if (!seed || (action === 'revoke' ? seed.group_id !== group : seed.recipient_id !== actor)) throw new NotFoundError('Invitación no disponible');
+    const p = await lockPrincipals(c, [actor,seed.inviter_id,seed.recipient_id], [seed.group_id]);
+    const i = (await c.query<Invitation>('SELECT * FROM group_invitations WHERE id=$1 FOR UPDATE', [id])).rows[0];
+    if (!i || !p.groups.length || !p.users.some(u => u.id === actor) || i.group_id !== seed.group_id || i.inviter_id !== seed.inviter_id || i.recipient_id !== seed.recipient_id) throw new NotFoundError('Invitación no disponible');
+    if (action === 'revoke') manager(await membership(c,i.group_id,actor));
+    else if (i.recipient_id !== actor) throw new NotFoundError('Invitación no disponible');
+    const now = sessionClock.now(), state = effective(i,now);
+    if (state === 'vencida') {
+      if (i.state === 'pendiente') await finish(c,id,'vencida',now);
+      return { error: new ConflictError('La invitación ha vencido', 'INVITATION_EXPIRED') };
+    }
+    if (state !== 'pendiente') return { error: new ConflictError(state === 'revocada' ? 'La invitación fue revocada' : 'La invitación ya fue respondida', state === 'revocada' ? 'INVITATION_REVOKED' : 'INVITATION_ANSWERED') };
+    if (action === 'accept') {
+      const authority = (await c.query('SELECT role FROM group_members WHERE group_id=$1 AND user_id=$2', [i.group_id,i.inviter_id])).rows[0]?.role;
+      if (!['owner','admin'].includes(authority)) {
+        await finish(c,id,'revocada',now);
+        return { error: new ConflictError('El invitador ya no tiene autorización', 'INVITATION_UNAUTHORIZED') };
+      }
+      if ((await c.query('SELECT 1 FROM group_members WHERE group_id=$1 AND user_id=$2', [i.group_id,actor])).rowCount) {
+        await finish(c,id,'revocada',now);
+        return { error: new ConflictError('La invitación ya fue respondida', 'INVITATION_ANSWERED') };
+      }
+      await c.query("INSERT INTO group_members(group_id,user_id,role) VALUES($1,$2,'member')", [i.group_id,actor]);
+    }
+    return { invitation: await finish(c,id,action === 'accept' ? 'aceptada' : action === 'reject' ? 'rechazada' : 'revocada',now) };
+  });
+  if (result.error) throw result.error;
+  return result.invitation;
+}
+export async function listIncoming(actor: string) {
+  return (await pool.query(`SELECT i.id,i.group_id,g.name AS group_name,i.created_at,i.expires_at,
+    CASE WHEN i.state='pendiente' AND i.expires_at<=$2 THEN 'vencida' ELSE i.state END AS state
+    FROM group_invitations i JOIN user_groups g ON g.id=i.group_id WHERE i.recipient_id=$1 ORDER BY i.created_at DESC,i.id`, [actor,sessionClock.now()])).rows;
+}
+export async function listManaged(actor: string, group: string) {
+  return groupTransaction(actor,group,[],async (c,role) => {
+    manager(role);
+    return (await c.query(`SELECT i.id,i.group_id,u.username AS recipient_username,i.created_at,i.expires_at,i.state
+      FROM group_invitations i JOIN users u ON u.id=i.recipient_id
+      WHERE i.group_id=$1 AND i.state='pendiente' AND i.expires_at>$2 ORDER BY i.created_at,i.id`, [group,sessionClock.now()])).rows;
+  });
+}
+```
+
+Los nombres de las listas proceden de joins vivos; no se copian al registro. Una invitación entrante revela solo su grupo, fechas y estado, sin contenido, perfil ni lista de miembros. Las listas no escriben ni toman bloqueos adicionales; la decisión de aceptar siempre se rehace en transacción.
+
+- [ ] **Step 4: Verde.** `npm --prefix backend run test:pg -- --runInBand --runTestsByPath src/__tests__/pg/groupInvitations.test.ts`; rc 0, 13 casos nuevos; acumulado desde base +2 suites/+19 PG.
+- [ ] **Step 5: Formato y tipos.** `backend/node_modules/.bin/prettier --write backend/src/services/groupInvitations.ts backend/src/__tests__/pg/groupInvitations.test.ts` y `npm --prefix backend run typecheck`; rc 0.
+- [ ] **Step 6: Commit.** `git add backend/src/services/groupInvitations.ts backend/src/__tests__/pg/groupInvitations.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(grupos): acepta invitaciones con autoridad vigente"`; rc 0.
+
+### Task 14.3: Limpiar invitaciones en las bajas atómicas y demostrar las carreras
+
+**Files:** modificar `backend/src/services/groupLocks.ts`, `backend/src/services/accountDeletion.ts`, `backend/src/services/groupDeletion.ts`; crear `backend/src/__tests__/pg/invitationRaces.test.ts`.
+
+**Interfaces:** Consumes: baja y borrado únicos de B13, `OwnedGroupsError`, orden de bloqueos, cola de B12. Produces: retirada de todas las invitaciones ligadas a una cuenta o grupo, sin identidad histórica ni bajas parciales. Se borran también las terminales; conservarlas con ids de una cuenta eliminada no aporta valor al producto.
+
+- [ ] **Step 1: Pruebas rojas.** Crear `invitationRaces.test.ts`:
+
+```ts
+import { ownershipFixture, ownershipPassword } from '../helpers/ownershipFixture';
+import { storageEnv } from '../helpers/storageFixture';
+let f: Awaited<ReturnType<typeof ownershipFixture>>;
+let invitations: typeof import('../../services/groupInvitations');
+let accounts: typeof import('../../services/accountDeletion');
+let groups: typeof import('../../services/groupDeletion');
+let operations: typeof import('../../services/groupOperations');
+let previous: NodeJS.ProcessEnv;
+beforeEach(async () => {
+  previous = { ...process.env }; Object.assign(process.env, storageEnv);
+  f = await ownershipFixture();
+  invitations = await import('../../services/groupInvitations');
+  accounts = await import('../../services/accountDeletion');
+  groups = await import('../../services/groupDeletion');
+  operations = await import('../../services/groupOperations');
+});
+afterEach(async () => { await f.close(); process.env = previous; });
+const invite = (who = 'Owner') => invitations.createInvitation(f.ids[who],f.group,f.ids.Stranger);
+const accept = (id: string) => invitations.answerInvitation(f.ids.Stranger,id,'accept');
+const count = async () => (await f.db.pool.query('SELECT count(*)::int n FROM group_members WHERE group_id=$1 AND user_id=$2', [f.group,f.ids.Stranger])).rows[0].n;
+async function race(a: () => Promise<unknown>, b: () => Promise<unknown>) {
+  const c = await f.db.pool.connect();
+  const pending: Promise<number>[] = [];
+  const run = (fn: () => Promise<unknown>) => fn().then(() => 200, e => Number(e.statusCode ?? 500));
+  try {
+    await c.query('BEGIN'); await c.query('SELECT id FROM users ORDER BY id FOR UPDATE');
+    const pid = (await c.query('SELECT pg_backend_pid() pid')).rows[0].pid;
+    pending.push(run(a),run(b));
+    const deadline = Date.now()+2500; let waiting = false;
+    while (Date.now()<deadline) {
+      const r = await f.db.pool.query("SELECT count(*)::int n FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND pid<>$1", [pid]);
+      if (r.rows[0].n>=2) { waiting=true; break; }
+      await new Promise<void>(resolve => setImmediate(resolve));
+    }
+    expect(waiting).toBe(true); await c.query('COMMIT');
+    const statuses = await Promise.all(pending); expect(statuses).not.toContain(500); return statuses;
+  } finally { await c.query('ROLLBACK'); c.release(); await Promise.allSettled(pending); }
+}
+it('dos aceptaciones concurrentes crean exactamente una membresía', async () => {
+  const i = await invite();
+  expect((await race(() => accept(i.id),()=>accept(i.id))).sort()).toEqual([200,409]);
+  expect(await count()).toBe(1);
+});
+it('aceptar y revocar tienen un único ganador', async () => {
+  const i = await invite();
+  const [a,r] = await race(()=>accept(i.id),()=>invitations.answerInvitation(f.ids.Owner,i.id,'revoke',f.group));
+  expect([a,r].sort()).toEqual([200,409]); expect(await count()).toBe(a===200 ? 1 : 0);
+});
+it('aceptar contra baja del destinatario no deja membresía ni invitación', async () => {
+  const i = await invite();
+  const [a,d] = await race(()=>accept(i.id),()=>accounts.deleteAccountSafely(f.ids.Stranger,ownershipPassword));
+  expect([200,404]).toContain(a); expect(d).toBe(200); expect(await count()).toBe(0);
+  expect((await f.db.pool.query('SELECT * FROM group_invitations')).rows).toEqual([]);
+});
+it('aceptar contra baja del invitador no revive su cuenta', async () => {
+  const i = await invite('Editor');
+  const [a,d] = await race(()=>accept(i.id),()=>accounts.deleteAccountSafely(f.ids.Editor,ownershipPassword));
+  expect([200,404]).toContain(a); expect(d).toBe(200); expect(await count()).toBe(a===200 ? 1 : 0);
+  expect((await f.db.pool.query('SELECT * FROM group_invitations')).rows).toEqual([]);
+  expect((await f.db.pool.query('SELECT id FROM users WHERE id=$1',[f.ids.Editor])).rows).toEqual([]);
+});
+it('aceptar contra borrado de grupo no deja referencias', async () => {
+  const i = await invite();
+  const [a,d] = await race(()=>accept(i.id),()=>groups.deleteGroupSafely(f.ids.Owner,f.group,ownershipPassword,true));
+  expect([200,404]).toContain(a); expect(d).toBe(200); expect(await count()).toBe(0);
+  expect((await f.db.pool.query('SELECT * FROM group_invitations')).rows).toEqual([]);
+});
+it('la baja bloqueada del propietario conserva sus invitaciones', async () => {
+  const i = await invite();
+  await expect(accounts.deleteAccountSafely(f.ids.Owner,ownershipPassword)).rejects.toMatchObject({code:'OWNED_GROUPS_PENDING'});
+  expect((await f.db.pool.query('SELECT state FROM group_invitations WHERE id=$1',[i.id])).rows[0].state).toBe('pendiente');
+});
+it('baja retira también historial terminal sin nombres ni ids recuperables', async () => {
+  const i = await invite('Editor'); await invitations.answerInvitation(f.ids.Stranger,i.id,'reject');
+  await invite('Editor'); await accounts.deleteAccountSafely(f.ids.Editor,ownershipPassword);
+  expect((await f.db.pool.query('SELECT * FROM group_invitations')).rows).toEqual([]);
+  expect(await invitations.listIncoming(f.ids.Stranger)).toEqual([]);
+});
+it('degradar al invitador y aceptar se serializan por grupo', async () => {
+  const i = await invite('Editor');
+  const [a,d] = await race(()=>accept(i.id),()=>operations.changeMember(f.ids.Owner,f.group,f.ids.Editor,'role','member'));
+  expect(d).toBe(200); expect([200,409]).toContain(a); expect(await count()).toBe(a===200 ? 1 : 0);
+});
+```
+
+- [ ] **Step 2: Rojo.** `npm --prefix backend run test:pg -- --runInBand --runTestsByPath src/__tests__/pg/invitationRaces.test.ts`; rc 1 por FKs en las bajas. Aceptación doble, aceptar/revocar y degradación ya deben pasar con 14.2; son guardas verdes, no falsos rojos. Las transacciones son reales, no se mockean; el sondeo observa esperas SQL, no presume solapamiento mediante sleep.
+- [ ] **Step 3: Implementación mínima.** En el SQL de enumeración de `lockAccountGroups`, sustituir el último brazo por estos brazos, conservando el bloqueo previo de la cuenta y el posterior de los grupos:
+
+```sql
+UNION SELECT group_id FROM group_notes WHERE user_id=$1
+UNION SELECT group_id FROM group_invitations WHERE inviter_id=$1 OR recipient_id=$1
+ORDER BY id
+```
+
+En `deleteAccountSafely`, después de comprobar `groups.length` y antes de consultar ámbitos/tomar almacenamiento, insertar:
+
+```ts
+await c.query('DELETE FROM group_invitations WHERE inviter_id=$1 OR recipient_id=$1', [userId]);
+```
+
+En `deleteGroupSafely`, después de validar `confirmed` y antes de consultar ámbitos, insertar:
+
+```ts
+await c.query('DELETE FROM group_invitations WHERE group_id=$1', [group]);
+```
+
+Son escrituras de las transacciones existentes. Si una purga posterior falla, también se revierte la limpieza. La creación no puede introducir otra invitación de una cuenta bloqueada; la aceptación no puede tomar el grupo mientras se limpia. No tomar usuarios vinculados después del bloqueo de grupo al borrar este.
+
+- [ ] **Step 4: Verde.** `npm --prefix backend run test:pg -- --runInBand --runTestsByPath src/__tests__/pg/invitationRaces.test.ts src/__tests__/pg/groupAccountDeletion.test.ts src/__tests__/pg/groupLockOrder.test.ts`; rc 0, ocho nuevos y guardas B13 conservadas. Acumulado desde base +3 suites/+27 PG.
+- [ ] **Step 5: Formato y tipos.** `backend/node_modules/.bin/prettier --write backend/src/services/groupLocks.ts backend/src/services/accountDeletion.ts backend/src/services/groupDeletion.ts backend/src/__tests__/pg/invitationRaces.test.ts` y `npm --prefix backend run typecheck`; rc 0.
+- [ ] **Step 6: Commit.** `git add backend/src/services/groupLocks.ts backend/src/services/accountDeletion.ts backend/src/services/groupDeletion.ts backend/src/__tests__/pg/invitationRaces.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "fix(grupos): limpia invitaciones dentro de las bajas atómicas"`; rc 0.
+
+### Task 14.4: Cerrar altas directas, retirar el alias y publicar rutas validadas
+
+**Files:** crear `backend/src/__tests__/pg/invitationHttp.test.ts`; modificar `backend/src/routes/userGroupsRoutes.ts`, `backend/src/validation/schemas/group.schema.ts`, `backend/src/controllers/usergroup/GroupMemberController.ts`, `backend/src/controllers/usergroup/index.ts`, `backend/src/services/groupOperations.ts`, `backend/src/__tests__/groupMember.controller.test.ts`, `backend/src/__tests__/validation.test.ts`, `backend/src/__tests__/recipientMutations.test.ts`, `backend/src/__tests__/pg/identityApi.test.ts`, `backend/src/__tests__/pg/groupOwnershipHttp.test.ts`.
+
+**Interfaces:** Consumes: autenticación, validadores B4, `requireGroupMember`, guarda UUID final y servicios de 14.2. Produces: contrato HTTP descrito al abrir B14 y un único servicio `changeMember` para remover/cambiar roles. `transferGroup` conserva su operación especial reautenticada; crear un grupo conserva su alta inicial de owner. Ninguna ruta de incorporación añade directamente otro miembro.
+
+- [ ] **Step 1: Pruebas rojas.** Crear `invitationHttp.test.ts`:
+
+```ts
+import request from 'supertest';
+import { ownershipFixture } from '../helpers/ownershipFixture';
+let f: Awaited<ReturnType<typeof ownershipFixture>>;
+beforeEach(async () => { f=await ownershipFixture(); });
+afterEach(async () => { await f.close(); });
+const create = () => request(f.app).post(f.base+'/members').set(f.headers.Owner).send({recipientUserId:f.ids.Stranger});
+const answer = (id:string,action:string,body:object={}) => request(f.app).post('/api/user-groups/invitations/'+id+'/'+action).set(f.headers.Stranger).send(body);
+it.each(['grupo','notas','miembros','imagen','perfil'])('pendiente no abre %s',async kind=>{
+  const r=await create(); expect(r.status).toBe(201); expect(r.body.invitation.state).toBe('pendiente');
+  const paths:Record<string,string>={grupo:f.base,notas:f.base+'/notes',miembros:f.base+'/members',imagen:f.urls.group,perfil:f.urls.profile};
+  const media=['imagen','perfil'].includes(kind);
+  const response=await request(f.app).get(paths[kind]).set(media?{Cookie:f.cookies.Stranger}:f.headers.Stranger);
+  expect(response.status).toBe(media?404:403);
+  if(media) expect((await request(f.app).head(paths[kind]).set({Cookie:f.cookies.Stranger})).status).toBe(404);
+  if(kind==='notas') expect((await request(f.app).get(f.base+'/notes/'+f.groupNote).set(f.headers.Stranger)).status).toBe(403);
+});
+it.each(['email','username','admin','member','vacío'])('rechaza selección %s',async mode=>{
+  const bodies:Record<string,object>={email:{email:'stranger@example.test'},username:{username:'Stranger'},admin:{recipientUserId:f.ids.Stranger,role:'admin'},member:{recipientUserId:f.ids.Stranger,role:'member'},vacío:{}};
+  expect((await request(f.app).post(f.base+'/members').set(f.headers.Owner).send(bodies[mode])).status).toBe(400);
+});
+it('valida antes de exigir membresía y antes de SQL de grupo',async()=>{
+  expect((await request(f.app).post(f.base+'/members').set(f.headers.Stranger).send({email:'x@example.test'})).status).toBe(400);
+  expect((await request(f.app).post('/api/user-groups/inválido/members').set(f.headers.Owner).send({recipientUserId:f.ids.Stranger})).status).toBe(400);
+});
+it('la lista entrante se limita a su sesión y rechaza query ajena',async()=>{
+  await create();
+  const r=await request(f.app).get('/api/user-groups/invitations').set(f.headers.Stranger);
+  expect(r.status).toBe(200); expect(r.body.invitations).toHaveLength(1);
+  expect((await request(f.app).get('/api/user-groups/invitations').set(f.headers.Reader)).body.invitations).toEqual([]);
+  expect((await request(f.app).get('/api/user-groups/invitations?recipientUserId='+f.ids.Stranger).set(f.headers.Reader)).status).toBe(400);
+});
+it('acepta sin ser miembro y no admite elevar rol',async()=>{
+  const r=await create(),id=r.body.invitation.id;
+  expect((await answer(id,'accept',{role:'admin'})).status).toBe(400);
+  expect((await answer(id,'accept')).status).toBe(200);
+  expect((await request(f.app).get(f.base).set(f.headers.Stranger)).status).toBe(200);
+  expect((await f.db.pool.query('SELECT role FROM group_members WHERE group_id=$1 AND user_id=$2',[f.group,f.ids.Stranger])).rows[0].role).toBe('member');
+});
+it('destinatario rechaza dentro de la aplicación',async()=>{
+  const r=await create(); expect((await answer(r.body.invitation.id,'reject')).status).toBe(200);
+  expect((await request(f.app).get(f.base).set(f.headers.Stranger)).status).toBe(403);
+});
+it('gestores listan y revocan, miembros ordinarios no',async()=>{
+  const r=await create();
+  expect((await request(f.app).get(f.base+'/invitations').set(f.headers.Editor)).body.invitations).toHaveLength(1);
+  expect((await request(f.app).get(f.base+'/invitations').set(f.headers.Reader)).status).toBe(403);
+  expect((await request(f.app).post(f.base+'/invitations/'+r.body.invitation.id+'/revoke').set(f.headers.Editor).send({})).status).toBe(200);
+  expect((await answer(r.body.invitation.id,'accept')).body.error.code).toBe('INVITATION_REVOKED');
+});
+it('el alias retirado no crea por email ni por id',async()=>{
+  for(const body of [{email:'stranger@example.test'},{recipientUserId:f.ids.Stranger}]) {
+    expect((await request(f.app).post(f.base+'/invite').set(f.headers.Owner).send(body)).status).toBe(404);
+  }
+  expect((await f.db.pool.query('SELECT * FROM group_invitations')).rows).toEqual([]);
+});
+it('solo owner promueve y degrada; admin no actúa sobre admin ni owner',async()=>{
+  const role=(who:string,target:string,value:string)=>request(f.app).put(f.base+'/members/'+f.ids[target]+'/role').set(f.headers[who]).send({role:value});
+  expect((await role('Owner','Reader','admin')).status).toBe(200);
+  expect((await role('Owner','Reader','member')).status).toBe(200);
+  expect((await role('Editor','Revoked','member')).status).toBe(403);
+  expect((await request(f.app).delete(f.base+'/members/'+f.ids.Owner).set(f.headers.Editor).send({})).status).toBe(403);
+});
+it('la guarda final no intercepta la bandeja y protege subpaths UUID',async()=>{
+  expect((await request(f.app).get('/api/user-groups/invitations').set(f.headers.Stranger)).status).toBe(200);
+  expect((await request(f.app).get(f.base+'/desconocido').set(f.headers.Stranger)).status).toBe(403);
+});
+```
+
+Ajustes exactos de pruebas existentes, en esta misma tarea y antes del rojo:
+
+* `validation.test.ts`: el caso `should validate adding member with valid role` pasa a enviar solo `{recipientUserId: '550e8400-e29b-41d4-a716-446655440001'}`; conservar `success === true`. Renombrar `should validate adding admin` a `should reject adding admin without acceptance` y esperar `false`. Los otros dos casos permanecen.
+* `groupOwnershipHttp.test.ts`: cambiar únicamente la fila `['Editor', 'add', 'Stranger', 'admin', 403]` por `['Editor', 'add', 'Stranger', 'admin', 400]`, pues el cuerpo se rechaza antes de autoridad.
+* `recipientMutations.test.ts`: mantener sus 16 casos. Para `/invite` simular membresía y exigir 404; para el resto conservar 400 y ninguna consulta. Sustituir su cuerpo final por:
+
+```ts
+const retired = url.endsWith('/invite');
+if (retired) (pool.query as jest.Mock).mockResolvedValue({ rows: [{is_member:true}], rowCount:1 });
+const result = await request(app)[method](url).send(body);
+expect(result.status).toBe(retired ? 404 : 400);
+if (!retired) expect(pool.query).not.toHaveBeenCalled();
+expect(pool.connect).not.toHaveBeenCalled();
+```
+
+* `identityApi.test.ts`: sustituir solo el caso `members e invite escriben ids con las mismas autorizaciones` por:
+
+```ts
+it('members invita por id y el alias retirado no incorpora usuarios',async()=>{
+  const a=await actor('Actor','actor@example.test'),b=await actor('Bea','b@example.test');
+  const group=await createOwnedGroup(db.pool,a.id,'Sintético'),root='/api/user-groups/'+group;
+  expect((await request(app).post(root+'/invite').set(H).set(b.auth).send({recipientUserId:a.id})).status).toBe(403);
+  const r=await request(app).post(root+'/members').set(H).set(a.auth).send({recipientUserId:b.id});
+  expect(r.status).toBe(201); expect(r.body.invitation.recipient_id).toBe(b.id);
+  expect((await request(app).post(root+'/invite').set(H).set(a.auth).send({recipientUserId:b.id})).status).toBe(404);
+  expect((await db.pool.query('SELECT user_id,role FROM group_members WHERE group_id=$1',[group])).rows).toEqual([{user_id:a.id,role:'owner'}]);
+});
+```
+
+* `groupMember.controller.test.ts`: añadir `import { createInvitation } from '../services/groupInvitations'` y `jest.mock('../services/groupInvitations', () => ({createInvitation: jest.fn()}));`. Dentro de `describe('addGroupMember',...)`, y solo dentro de ese bloque, sustituir cada `jest.mocked(changeMember)` y `expect(changeMember)` por `jest.mocked(createInvitation)` y `expect(createInvitation)`. Los mocks de rollback siguen llamando al `groupTransaction` real y lanzando el mismo error. Cada expectativa de llamada pasa a estos tres argumentos:
+
+```ts
+expect(createInvitation).toHaveBeenCalledWith(req.user?.id,req.params.id,req.body.recipientUserId);
+```
+
+El resultado sintético del primer caso pasa a `{id:'nm1',group_id:GROUP_ID,inviter_id:OWNER_ID,recipient_id:MEMBER_ID,created_at:new Date(),expires_at:new Date(),answered_at:null,state:'pendiente' as const}`; la expectativa JSON usa `{invitation:newMember}` en lugar de `{member:newMember}`. Conservar los 15 casos del bloque, incluidos los siete de liberación tras rollback; sus errores inyectados comprueban delegación, mientras la validación real y sus nuevos 400 se comprueban arriba. Renombrar el caso feliz a `crea una invitación sin añadir membresía`. No modificar las pruebas de remove, leave, transfer ni role.
+
+- [ ] **Step 2: Rojo.** Ejecutar por separado `npm --prefix backend run test:pg -- --runInBand --runTestsByPath src/__tests__/pg/invitationHttp.test.ts src/__tests__/pg/identityApi.test.ts src/__tests__/pg/groupOwnershipHttp.test.ts` y `npm --prefix backend run test:ci -- --runInBand --runTestsByPath src/__tests__/groupMember.controller.test.ts src/__tests__/validation.test.ts src/__tests__/recipientMutations.test.ts`. Esperado rc 1 por alta inmediata, alias vivo y bandeja interceptada por `/:id`; las restricciones de roles B13 ya son guardas verdes.
+- [ ] **Step 3: Implementación mínima.** En `group.schema.ts` sustituir `addGroupMemberSchema`, eliminar `inviteByEmailSchema` y su tipo `InviteByEmailInput`, y añadir:
+
+```ts
+export const addGroupMemberSchema = z.object({recipientUserId:z.string().uuid()}).strict();
+export const invitationParams = z.object({invitationId:z.string().uuid()}).strict();
+export const managedInvitationParams = z.object({id:z.string().uuid(),invitationId:z.string().uuid()}).strict();
+```
+
+Eliminar el método `inviteUserByEmail` de `GroupMemberController` y su reexport de `controllers/usergroup/index.ts`. Quitar sus imports `schema_group` y `BodyRequest`, conservando `queryInput`. Añadir import de `createInvitation` desde `../../services/groupInvitations`; sustituir el método `addGroupMember` completo por:
+
+```ts
+async addGroupMember(req: Request,res: Response,next: NextFunction):Promise<void> {
+  try {
+    const invitation=await createInvitation(req.user!.id,req.params.id,req.body.recipientUserId);
+    res.status(201).json({message:'Invitación enviada',invitation});
+  } catch(e) { next(e); }
+}
+```
+
+En `userGroupsRoutes.ts`, quitar el import de `inviteByEmailSchema` y el registro completo de `POST /:id/invite`. Importar `invitationParams, managedInvitationParams` del esquema de grupos y `answerInvitation, listIncoming, listManaged` de `../services/groupInvitations`. Inmediatamente después de `router.use(authenticateToken)` insertar los registros estáticos y luego los de gestión:
+
+```ts
+router.get('/invitations',checkQuery(op.emptyBody),asyncHandler(async(req,res)=>{
+  res.json({invitations:await listIncoming(req.user!.id)});
+}));
+router.post('/invitations/:invitationId/accept',checkParams(invitationParams),checkBody(op.emptyBody),asyncHandler(async(req,res)=>{
+  res.json({invitation:await answerInvitation(req.user!.id,req.params.invitationId,'accept')});
+}));
+router.post('/invitations/:invitationId/reject',checkParams(invitationParams),checkBody(op.emptyBody),asyncHandler(async(req,res)=>{
+  res.json({invitation:await answerInvitation(req.user!.id,req.params.invitationId,'reject')});
+}));
+router.get('/:id/invitations',checkParams(op.idParams),checkQuery(op.emptyBody),requireGroupMember,asyncHandler(async(req,res)=>{
+  res.json({invitations:await listManaged(req.user!.id,req.params.id)});
+}));
+router.post('/:id/invitations/:invitationId/revoke',checkParams(managedInvitationParams),checkBody(op.emptyBody),requireGroupMember,asyncHandler(async(req,res)=>{
+  res.json({invitation:await answerInvitation(req.user!.id,req.params.invitationId,'revoke',req.params.id)});
+}));
+```
+
+Mantener `POST /:id/members` en su posición y con validación antes de `requireGroupMember`. La última guarda UUID no se mueve. Sustituir solo `changeMember` en `groupOperations.ts` por esta implementación sin alta directa; el resto del archivo permanece:
+
+```ts
+export async function changeMember(actor:string,group:string,target:string,action:'remove'|'role',wanted:string='member') {
+  if (!target || !['admin','member'].includes(wanted) || !['remove','role'].includes(action)) throw new BadRequestError('Miembro o rol inválido');
+  return groupTransaction(actor,group,[target],async(c,role,owner)=>{
+    const existing=(await c.query('SELECT role FROM group_members WHERE group_id=$1 AND user_id=$2',[group,target])).rows[0];
+    if (!existing) throw new NotFoundError('Miembro no encontrado');
+    if (target===owner || existing.role==='owner') throw new ForbiddenError('Transfiere la propiedad o elimina el grupo antes de salir');
+    if (action==='role') {
+      if (role!=='owner' || actor!==owner) throw new ForbiddenError('Solo el propietario puede cambiar roles');
+      await c.query('UPDATE group_members SET role=$3 WHERE group_id=$1 AND user_id=$2',[group,target,wanted]);
+    } else {
+      if (target!==actor && role!=='owner' && !(role==='admin' && existing.role==='member')) throw new ForbiddenError('No puedes eliminar a este miembro');
+      await c.query('DELETE FROM group_members WHERE group_id=$1 AND user_id=$2',[group,target]);
+      return null;
+    }
+    return (await c.query(`SELECT gm.id,gm.user_id,gm.role,gm.joined_at,u.username,u.profile_image
+      FROM group_members gm JOIN users u ON u.id=gm.user_id WHERE gm.group_id=$1 AND gm.user_id=$2`,[group,target])).rows[0];
+  });
+}
+```
+
+- [ ] **Step 4: Verde.** Ejecutar por separado `npm --prefix backend run test:pg -- --runInBand --runTestsByPath src/__tests__/pg/invitationHttp.test.ts src/__tests__/pg/identityApi.test.ts src/__tests__/pg/groupOwnershipHttp.test.ts` y `npm --prefix backend run test:ci -- --runInBand --runTestsByPath src/__tests__/groupMember.controller.test.ts src/__tests__/validation.test.ts src/__tests__/recipientMutations.test.ts`; rc 0, 18 casos PG nuevos, mismos casos unitarios y guardas B13. Ejecutar `rg -n 'inviteByEmailSchema|inviteUserByEmail' backend/src`; esperado rc 1, sin coincidencias. Acumulado desde base +4 suites/+45 PG, backend unitario sin cambio de recuento.
+- [ ] **Step 5: Formato y tipos.** `backend/node_modules/.bin/prettier --write backend/src/routes/userGroupsRoutes.ts backend/src/validation/schemas/group.schema.ts backend/src/controllers/usergroup/GroupMemberController.ts backend/src/controllers/usergroup/index.ts backend/src/services/groupOperations.ts backend/src/__tests__/groupMember.controller.test.ts backend/src/__tests__/validation.test.ts backend/src/__tests__/recipientMutations.test.ts backend/src/__tests__/pg/identityApi.test.ts backend/src/__tests__/pg/groupOwnershipHttp.test.ts backend/src/__tests__/pg/invitationHttp.test.ts` y `npm --prefix backend run typecheck`; rc 0.
+- [ ] **Step 6: Commit.** `git add backend/src/routes/userGroupsRoutes.ts backend/src/validation/schemas/group.schema.ts backend/src/controllers/usergroup/GroupMemberController.ts backend/src/controllers/usergroup/index.ts backend/src/services/groupOperations.ts backend/src/__tests__/groupMember.controller.test.ts backend/src/__tests__/validation.test.ts backend/src/__tests__/recipientMutations.test.ts backend/src/__tests__/pg/identityApi.test.ts backend/src/__tests__/pg/groupOwnershipHttp.test.ts backend/src/__tests__/pg/invitationHttp.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(grupos): sustituye altas directas por invitaciones validadas"`; rc 0.
+
+### Task 14.5: Contar invitaciones por estado sin divulgar identidad
+
+**Files:** modificar `backend/src/scripts/preflightMetrics.ts`, `backend/src/scripts/preflightB.ts`, `backend/src/__tests__/preflightB.test.ts`; crear `backend/src/__tests__/pg/invitationPreflight.test.ts`.
+
+**Interfaces:** Consumes: informe agregado existente y su transacción de lectura repetible. Produces: cinco contadores efectivos también antes del corte, categoría fija si 010 todavía no existe. B15 convierte el informe posterior en aceptación obligatoria sin tablas requeridas ausentes; no se posponen estos contadores, pues `preflightB` ya cuenta tablas B. CHECK conserva la comprobación de ledger y esquema de A.
+
+- [ ] **Step 1: Pruebas rojas.** Añadir a `preflightB.test.ts`:
+
+```ts
+it('admite solo recuentos o ausencia declarada en los cinco estados de invitación',()=>{
+  const r=emptyReport();
+  for(const s of ['pendiente','aceptada','rechazada','revocada','vencida']) {
+    expect(r.metricas['invitaciones_'+s]).toBe('no_medido');
+    r.metricas['invitaciones_'+s]='no_aplicable_tabla_ausente';
+  }
+  expect(()=>encodeReport(r)).not.toThrow();
+  (r.metricas as Record<string,unknown>).invitaciones_pendiente='SEÑUELO_persona';
+  expect(()=>encodeReport(r)).toThrow('informe_invalido');
+});
+```
+
+Crear `invitationPreflight.test.ts`:
+
+```ts
+import fs from 'fs';
+import { Client } from 'pg';
+import { createTestDb,createEmptyDb,applyHistorically,MANIFEST_PATH,MIGRATIONS_DIR } from '../helpers/testDb';
+import { createOwnedGroup } from '../helpers/ownedGroup';
+import { loadMigrations } from '../../migrator/runner';
+import { inspectPreflight,encodeReport } from '../../scripts/preflightB';
+const manifest=JSON.parse(fs.readFileSync(MANIFEST_PATH,'utf8'));
+it('cuenta los cinco estados efectivos sin modificar filas ni emitir nombres',async()=>{
+  const db=await createTestDb();
+  try {
+    const users=(await db.pool.query("INSERT INTO users(username,email,password) VALUES('Senal_invita','s1@example.test','x'),('Senal_recibe','s2@example.test','x') RETURNING id")).rows;
+    const group=await createOwnedGroup(db.pool,users[0].id);
+    for(const state of ['aceptada','rechazada','revocada','vencida','pendiente']) {
+      await db.pool.query("INSERT INTO group_invitations(group_id,inviter_id,recipient_id,state,answered_at) VALUES($1,$2,$3,$4,CASE WHEN $4='pendiente' THEN NULL ELSE now() END)",[group,users[0].id,users[1].id,state]);
+    }
+    const before=(await db.pool.query('SELECT * FROM group_invitations ORDER BY id')).rows;
+    const r=await inspectPreflight(new Client(db.connection),manifest,loadMigrations(MIGRATIONS_DIR),[]);
+    for(const s of ['pendiente','aceptada','rechazada','revocada','vencida']) expect(r.metricas['invitaciones_'+s]).toBe(1);
+    const encoded=encodeReport(r); expect(encoded).not.toMatch(/Senal_|example\.test/);
+    for(const u of users) expect(encoded).not.toContain(u.id);
+    expect((await db.pool.query('SELECT * FROM group_invitations ORDER BY id')).rows).toEqual(before);
+    await db.pool.query("UPDATE group_invitations SET created_at=now()-interval '192 hours',expires_at=now()-interval '24 hours' WHERE state='pendiente'");
+    const expired=await inspectPreflight(new Client(db.connection),manifest,loadMigrations(MIGRATIONS_DIR),[]);
+    expect(expired.metricas.invitaciones_pendiente).toBe(0); expect(expired.metricas.invitaciones_vencida).toBe(2);
+    expect((await db.pool.query("SELECT count(*)::int n FROM group_invitations WHERE state='pendiente'")).rows[0].n).toBe(1);
+  } finally { await db.drop(); }
+});
+it('antes de 010 informa ausencia y nunca un cero falso',async()=>{
+  const db=await createEmptyDb();
+  try {
+    await applyHistorically(db.connection);
+    const r=await inspectPreflight(new Client(db.connection),manifest,loadMigrations(MIGRATIONS_DIR),[]);
+    for(const s of ['pendiente','aceptada','rechazada','revocada','vencida']) expect(r.metricas['invitaciones_'+s]).toBe('no_aplicable_tabla_ausente');
+    expect(()=>encodeReport(r)).not.toThrow();
+  } finally { await db.drop(); }
+});
+```
+
+- [ ] **Step 2: Rojo.** Ejecutar `npm --prefix backend run test:ci -- --runInBand --runTestsByPath src/__tests__/preflightB.test.ts` y después `npm --prefix backend run test:pg -- --runInBand --runTestsByPath src/__tests__/pg/invitationPreflight.test.ts`; rc 1, claves ausentes.
+- [ ] **Step 3: Implementación mínima.** En `preflightMetrics.ts`, antes de `metricSql` añadir:
+
+```ts
+export const invitationMetricTables: Record<string,string> = {
+  invitaciones_pendiente:'group_invitations', invitaciones_aceptada:'group_invitations',
+  invitaciones_rechazada:'group_invitations', invitaciones_revocada:'group_invitations',
+  invitaciones_vencida:'group_invitations',
+};
+```
+
+Añadir estas cinco entradas a `metricSql`, después de `membresias`:
+
+```ts
+invitaciones_pendiente: count('group_invitations', "state='pendiente' AND expires_at>CURRENT_TIMESTAMP"),
+invitaciones_aceptada: count('group_invitations', "state='aceptada'"),
+invitaciones_rechazada: count('group_invitations', "state='rechazada'"),
+invitaciones_revocada: count('group_invitations', "state='revocada'"),
+invitaciones_vencida: count('group_invitations', "state='vencida' OR (state='pendiente' AND expires_at<=CURRENT_TIMESTAMP)"),
+```
+
+Importar `invitationMetricTables` en `preflightB.ts`. En `encodeReport`, ampliar el predicado `absent` con `Object.prototype.hasOwnProperty.call(invitationMetricTables,key)`. En el bucle de `metricSql`, sustituir únicamente la declaración `resetTable` por:
+
+```ts
+const resetTable = resetMetricTables[key] ?? invitationMetricTables[key];
+```
+
+Conservar el resto del bucle y el formato cerrado del informe. Las consultas seleccionan exclusivamente `count(*)`, nunca ids o nombres; no introducen logs ni amplían `safe`.
+
+- [ ] **Step 4: Verde.** Ejecutar por separado `npm --prefix backend run test:ci -- --runInBand --runTestsByPath src/__tests__/preflightB.test.ts src/__tests__/logSinks.test.ts` y `npm --prefix backend run test:pg -- --runInBand --runTestsByPath src/__tests__/pg/invitationPreflight.test.ts src/__tests__/pg/preflightB.test.ts`; rc 0. Acumulado desde base +1 caso unitario, +5 suites/+47 PG.
+- [ ] **Step 5: Formato y tipos.** `backend/node_modules/.bin/prettier --write backend/src/scripts/preflightMetrics.ts backend/src/scripts/preflightB.ts backend/src/__tests__/preflightB.test.ts backend/src/__tests__/pg/invitationPreflight.test.ts` y `npm --prefix backend run typecheck`; rc 0.
+- [ ] **Step 6: Commit.** `git add backend/src/scripts/preflightMetrics.ts backend/src/scripts/preflightB.ts backend/src/__tests__/preflightB.test.ts backend/src/__tests__/pg/invitationPreflight.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(preflight): cuenta invitaciones sin divulgar identidades"`; rc 0.
+
+### Task 14.6: Mostrar invitaciones y usar la identidad de AuthContext
+
+**Files:** crear `frontend/src/services/groupInvitations.ts`, `frontend/src/hooks/useGroupInvitations.ts`, `frontend/src/components/UserGroups/IncomingInvitations.tsx`, `frontend/src/hooks/__tests__/useGroupInvitations.test.ts`, `frontend/src/pages/__tests__/Groups.invitations.test.tsx`; modificar `frontend/src/hooks/useUserGroups.ts`, `frontend/src/types/index.ts`, `frontend/src/pages/Groups.tsx`, `frontend/src/components/UserGroups/AddMemberModal.tsx`, `frontend/src/components/UserGroups/GroupOfMembersList.tsx`, `frontend/src/services/__tests__/recipientTransport.test.ts`, `frontend/src/components/__tests__/recipientUi.test.tsx`, `frontend/src/pages/__tests__/Groups.recipient.test.tsx`, `frontend/src/pages/__tests__/Groups.export.test.tsx`.
+
+**Interfaces:** Consumes: selección exacta B5, `api` con B7, `contexts/AuthContext.useAuth` y rutas 14.4. Produces: confirmación «Enviar invitación», bandeja entrante, pendientes de gestores y revocación. `hooks/useAuth` es el hook antiguo que lee localStorage; sustituir su import en Groups por el del contexto. Las decisiones del servidor solo usan la sesión autenticada. No cambiar AuthContext ni el coordinador.
+
+- [ ] **Step 1: Pruebas rojas.** Crear `hooks/__tests__/useGroupInvitations.test.ts`:
+
+```ts
+import { act,renderHook,waitFor } from '@testing-library/react';
+import { beforeEach,it,expect,vi } from 'vitest';
+import { useGroupInvitations } from '../useGroupInvitations';
+import { groupInvitations, invitationMessage } from '../../services/groupInvitations';
+vi.mock('../../services/groupInvitations',()=>({groupInvitations:{incoming:vi.fn(),managed:vi.fn(),answer:vi.fn(),revoke:vi.fn()},invitationMessage:vi.fn()}));
+const accepted=vi.fn();
+const item={id:'i',group_id:'g',group_name:'Grupo',state:'pendiente' as const,created_at:'2030-01-01',expires_at:'2030-01-08'};
+beforeEach(()=>{
+  vi.mocked(groupInvitations.incoming).mockResolvedValue([item]);
+  vi.mocked(groupInvitations.managed).mockResolvedValue([item]);
+  vi.mocked(groupInvitations.answer).mockResolvedValue(undefined);
+  vi.mocked(groupInvitations.revoke).mockResolvedValue(undefined);
+  accepted.mockResolvedValue(undefined);
+  vi.mocked(invitationMessage).mockReturnValue('No se pudo completar la invitación');
+});
+it('carga entrantes y pendientes solo para gestores',async()=>{
+  const {result}=renderHook(()=>useGroupInvitations('u','g',false,accepted));
+  await waitFor(()=>expect(result.current.incoming).toHaveLength(1));
+  expect(groupInvitations.managed).not.toHaveBeenCalled();
+});
+it('aceptar recarga grupos después de la respuesta',async()=>{
+  const {result}=renderHook(()=>useGroupInvitations('u','g',true,accepted));
+  await waitFor(()=>expect(result.current.managed).toHaveLength(1));
+  await act(async()=>{ await result.current.answer('i','accept'); });
+  expect(groupInvitations.answer).toHaveBeenCalledWith('i','accept',expect.any(AbortSignal));
+  expect(accepted).toHaveBeenCalledOnce();
+});
+it('rechazar y revocar no simulan una membresía',async()=>{
+  const {result}=renderHook(()=>useGroupInvitations('u','g',true,accepted));
+  await waitFor(()=>expect(result.current.managed).toHaveLength(1));
+  await act(async()=>{ await result.current.answer('i','reject'); });
+  await waitFor(()=>expect(result.current.busy).toBe(false));
+  await act(async()=>{ await result.current.revoke('i'); });
+  expect(groupInvitations.revoke).toHaveBeenCalledWith('g','i',expect.any(AbortSignal));
+  expect(accepted).not.toHaveBeenCalled();
+});
+it('una respuesta de la identidad anterior no repuebla la bandeja',async()=>{
+  let finish:(value:typeof item[])=>void=()=>{};
+  vi.mocked(groupInvitations.incoming).mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
+  const {result,rerender}=renderHook(({actor})=>useGroupInvitations(actor,undefined,false,accepted),{initialProps:{actor:'u'}});
+  vi.mocked(groupInvitations.incoming).mockResolvedValue([]);
+  rerender({actor:'v'});
+  await act(async()=>{ finish([item]); });
+  await waitFor(()=>expect(result.current.incoming).toEqual([]));
+});
+```
+
+Crear `pages/__tests__/Groups.invitations.test.tsx`:
+
+```tsx
+import React from 'react';
+import { MemoryRouter } from 'react-router-dom';
+import { render,screen,fireEvent,cleanup } from '@testing-library/react';
+import { beforeEach,afterEach,it,expect,vi } from 'vitest';
+import Groups from '../Groups';
+import { useAuth } from '../../contexts/AuthContext';
+import { useUserGroups } from '../../hooks/useUserGroups';
+import { useGroupInvitations } from '../../hooks/useGroupInvitations';
+import GroupOfMembersList from '../../components/UserGroups/GroupOfMembersList';
+import { invitationMessage } from '../../services/groupInvitations';
+vi.mock('../../contexts/AuthContext',()=>({useAuth:vi.fn()}));
+vi.mock('../../hooks/useUserGroups',()=>({useUserGroups:vi.fn()}));
+vi.mock('../../hooks/useGroupInvitations',()=>({useGroupInvitations:vi.fn()}));
+const answer=vi.fn(),revoke=vi.fn();
+const item={id:'i',group_id:'g',group_name:'Grupo',recipient_username:'Bea',state:'pendiente' as const,created_at:'2030-01-01',expires_at:'2030-01-08'};
+beforeEach(()=>{
+  answer.mockResolvedValue(undefined); revoke.mockResolvedValue(undefined);
+  vi.mocked(useAuth).mockReturnValue({user:{id:'actual'},loading:false} as ReturnType<typeof useAuth>);
+  vi.mocked(useUserGroups).mockReturnValue({userGroups:[],selectedGroup:null,groupNotes:[],loading:false,newUserGroup:{name:'',description:''},newNote:{title:'',content:''},editingNote:{},fetchUserGroups:vi.fn(),setEditingNote:vi.fn()} as unknown as ReturnType<typeof useUserGroups>);
+  vi.mocked(useGroupInvitations).mockReturnValue({incoming:[item],managed:[item],busy:false,error:'',answer,revoke,reload:vi.fn()});
+});
+afterEach(()=>{cleanup();localStorage.clear();});
+it('Groups muestra aceptar y rechazar aunque no haya grupos',()=>{
+  render(<MemoryRouter><Groups/></MemoryRouter>);
+  fireEvent.click(screen.getByRole('button',{name:'Aceptar invitación a Grupo'}));
+  fireEvent.click(screen.getByRole('button',{name:'Rechazar invitación a Grupo'}));
+  expect(answer).toHaveBeenCalledWith('i','accept'); expect(answer).toHaveBeenCalledWith('i','reject');
+});
+it('la lista muestra revocar solo al gestor',()=>{
+  const props={members:[],currentUserId:'actual',isOwnerOrAdmin:true,onRemoveMember:vi.fn(),onEditPermissions:vi.fn(),invitations:[item],onRevokeInvitation:revoke};
+  const view=render(<GroupOfMembersList {...props}/>);
+  fireEvent.click(screen.getByRole('button',{name:'Revocar invitación a Bea'}));
+  expect(revoke).toHaveBeenCalledWith('i');
+  view.rerender(<GroupOfMembersList {...props} isOwnerOrAdmin={false}/>);
+  expect(screen.queryByRole('button',{name:'Revocar invitación a Bea'})).toBeNull();
+});
+it('identidad local antigua no habilita controles de gestor',()=>{
+  localStorage.setItem('user',JSON.stringify({id:'antiguo'}));
+  const current=vi.mocked(useUserGroups).getMockImplementation()!();
+  vi.mocked(useUserGroups).mockReturnValue({...current,selectedGroup:{id:'g',name:'Grupo',owner_id:'antiguo',members:[{id:'m1',user_id:'antiguo',username:'Antes',role:'owner'},{id:'m2',user_id:'actual',username:'Ahora',role:'member'}]}} as ReturnType<typeof useUserGroups>);
+  render(<MemoryRouter><Groups/></MemoryRouter>);
+  expect(screen.queryByRole('button',{name:'Invitar miembro'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Eliminar grupo',exact:true})).toBeNull();
+  expect(useGroupInvitations).toHaveBeenCalledWith('actual','g',false,current.fetchUserGroups);
+});
+it('los cuatro conflictos tienen mensajes españoles cerrados',()=>{
+  for(const [code,message] of Object.entries({INVITATION_EXPIRED:'La invitación ha vencido',INVITATION_REVOKED:'La invitación fue revocada',INVITATION_ANSWERED:'La invitación ya fue respondida',INVITATION_UNAUTHORIZED:'El invitador ya no tiene autorización'})) {
+    expect(invitationMessage({isAxiosError:true,response:{data:{code}}})).toBe(message);
+  }
+  expect(invitationMessage(new Error('SEÑUELO'))).not.toContain('SEÑUELO');
+});
+```
+
+Ajustar también los cuatro archivos de pruebas existentes que cambian de contrato:
+
+* `recipientTransport.test.ts`: el adaptador de POST members devuelve `{invitation:{id:'i',state:'pendiente'}}`; el caso del hook se renombra `el hook invita por id sin simular membresía`, espera cuerpo `{recipientUserId:'u'}` sin `role` y añade `expect(result.current.userGroups).toEqual([])`. La búsqueda y sus señales permanecen verdes.
+* `recipientUi.test.tsx`: cambiar la etiqueta buscada `Añadir` por `Enviar invitación` y el mensaje esperado por `No se pudo enviar la invitación.`. Sustituir las cuatro declaraciones `vi.fn(impl)` de nivel módulo por estos dobles tipados sin implementación; el `beforeEach` existente ya configura todos:
+
+```ts
+const mockSearch=vi.fn<(_query:string,_signal?:AbortSignal)=>Promise<{users:typeof user[]}>>();
+const mockGroup=vi.fn<(_group:string,q:string,s?:AbortSignal)=>Promise<{users:typeof user[]}>>();
+const mockShare=vi.fn<(_id:string,_recipient:string,_options:unknown)=>Promise<{success:boolean}>>();
+const mockPermissions=vi.fn<(_id:string,_signal?:AbortSignal)=>Promise<{permissions:never[]}>>();
+```
+
+* En `Groups.recipient.test.tsx` y `Groups.export.test.tsx`, sustituir el mock de `../../hooks/useAuth` por `vi.mock('../../contexts/AuthContext',()=>({useAuth:vi.fn()}));`, importar `useAuth` del contexto y configurar en `beforeEach` respectivamente `{user:{id:'actor'}}` y `{user:{id:'u'}}` con cast `as ReturnType<typeof useAuth>`. Añadir en ambos archivos import y mock de `useGroupInvitations`, y en sus `beforeEach`:
+
+```ts
+vi.mocked(useGroupInvitations).mockReturnValue({incoming:[],managed:[],busy:false,error:'',answer:vi.fn().mockResolvedValue(undefined),revoke:vi.fn().mockResolvedValue(undefined),reload:vi.fn()});
+```
+
+El mock se declara con `vi.mock('../../hooks/useGroupInvitations',()=>({useGroupInvitations:vi.fn()}));`. No cambiar el caso existente ni su número. Ningún doble nuevo depende de una implementación borrada por `mockReset: true`.
+
+- [ ] **Step 2: Rojo.** `npm --prefix frontend run test -- --run --maxWorkers=1 src/hooks/__tests__/useGroupInvitations.test.ts src/pages/__tests__/Groups.invitations.test.tsx src/services/__tests__/recipientTransport.test.ts src/components/__tests__/recipientUi.test.tsx src/pages/__tests__/Groups.recipient.test.tsx src/pages/__tests__/Groups.export.test.tsx`; rc 1, módulos ausentes y contrato antiguo. Las guardas de búsqueda exacta, cancelación y ausencia de campo email ya están verdes en la base; el cambio real de identidad sí está rojo porque Groups importa el hook antiguo.
+- [ ] **Step 3: Implementación mínima.** Crear `services/groupInvitations.ts`:
+
+```ts
+import axios from 'axios';
+import api from './api';
+export type GroupInvitation={id:string;group_id:string;group_name?:string;recipient_username?:string;created_at:string;expires_at:string;state:'pendiente'|'aceptada'|'rechazada'|'revocada'|'vencida'};
+export const groupInvitations={
+  async create(group:string,recipientUserId:string):Promise<void>{await api.post('/user-groups/'+group+'/members',{recipientUserId});},
+  async incoming(signal?:AbortSignal):Promise<GroupInvitation[]>{return (await api.get('/user-groups/invitations',{signal})).data.invitations;},
+  async managed(group:string,signal?:AbortSignal):Promise<GroupInvitation[]>{return (await api.get('/user-groups/'+group+'/invitations',{signal})).data.invitations;},
+  async answer(id:string,action:'accept'|'reject',signal?:AbortSignal):Promise<void>{await api.post('/user-groups/invitations/'+id+'/'+action,{}, {signal});},
+  async revoke(group:string,id:string,signal?:AbortSignal):Promise<void>{await api.post('/user-groups/'+group+'/invitations/'+id+'/revoke',{}, {signal});},
+};
+export function invitationMessage(error:unknown):string {
+  const messages:Record<string,string>={INVITATION_EXPIRED:'La invitación ha vencido',INVITATION_REVOKED:'La invitación fue revocada',INVITATION_ANSWERED:'La invitación ya fue respondida',INVITATION_UNAUTHORIZED:'El invitador ya no tiene autorización',INVITATION_PENDING:'Ya hay una invitación pendiente'};
+  if(axios.isAxiosError(error)) {
+    const code=error.response?.data?.code ?? error.response?.data?.error?.code;
+    if(typeof code==='string' && Object.prototype.hasOwnProperty.call(messages,code)) return messages[code];
+    if([403,404].includes(error.response?.status ?? 0)) return 'La invitación ya no está disponible';
+  }
+  return 'No se pudo completar la invitación. Vuelve a intentarlo';
+}
+```
+
+Crear `hooks/useGroupInvitations.ts`:
+
+```ts
+import { useCallback,useEffect,useRef,useState } from 'react';
+import { groupInvitations,GroupInvitation,invitationMessage } from '../services/groupInvitations';
+import { isSessionClosedError } from '../services/tokenStore';
+export function useGroupInvitations(actor:string|undefined,group:string|undefined,manager:boolean,afterAccepted:()=>Promise<void>) {
+  const [incoming,setIncoming]=useState<GroupInvitation[]>([]),[managed,setManaged]=useState<GroupInvitation[]>([]);
+  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[revision,setRevision]=useState(0);
+  const generation=useRef(0),working=useRef(false),controller=useRef<AbortController|null>(null);
+  const reload=useCallback(()=>setRevision(v=>v+1),[]);
+  useEffect(()=>{
+    const epoch=++generation.current,c=new AbortController(); controller.current=c;
+    working.current=false;setBusy(false);setIncoming([]);setManaged([]);setError('');
+    const current=()=>epoch===generation.current&&!c.signal.aborted;
+    if(actor) void (async()=>{
+      try {
+        const incoming=await groupInvitations.incoming(c.signal);
+        const managed=manager&&group?await groupInvitations.managed(group,c.signal):[];
+        if(current()){setIncoming(incoming);setManaged(managed);}
+      } catch(e){if(current()&&!isSessionClosedError(e))setError(invitationMessage(e));}
+    })();
+    return ()=>{++generation.current;c.abort();};
+  },[actor,group,manager,revision]);
+  const perform=useCallback(async(id:string,action:'accept'|'reject'|'revoke')=>{
+    if(!actor||working.current||!controller.current)return;
+    const epoch=generation.current,signal=controller.current.signal;
+    working.current=true;setBusy(true);setError('');
+    try {
+      if(action==='revoke'){if(!manager||!group)return;await groupInvitations.revoke(group,id,signal);}
+      else await groupInvitations.answer(id,action,signal);
+      if(epoch!==generation.current||signal.aborted)return;
+      if(action==='accept')await afterAccepted();
+      if(epoch===generation.current&&!signal.aborted)reload();
+    } catch(e){if(epoch===generation.current&&!signal.aborted&&!isSessionClosedError(e))setError(invitationMessage(e));}
+    finally{if(epoch===generation.current){working.current=false;setBusy(false);}}
+  },[actor,group,manager,afterAccepted,reload]);
+  return {incoming,managed,busy,error,reload,answer:(id:string,action:'accept'|'reject')=>perform(id,action),revoke:(id:string)=>perform(id,'revoke')};
+}
+```
+
+Crear `components/UserGroups/IncomingInvitations.tsx`:
+
+```tsx
+import React from 'react';
+import { GroupInvitation } from '../../services/groupInvitations';
+type Props={items:GroupInvitation[];busy:boolean;error:string;onAnswer:(id:string,action:'accept'|'reject')=>Promise<void>};
+export function IncomingInvitations({items,busy,error,onAnswer}:Props){
+  return <section aria-label="Invitaciones recibidas"><h2>Invitaciones recibidas</h2>
+    {error&&<p role="alert">{error}</p>}
+    {!items.length&&<p>No tienes invitaciones</p>}
+    <ul>{items.map(i=><li key={i.id}>
+      <span>{i.group_name}: {i.state}</span>
+      {i.state==='pendiente'&&<>
+        <button disabled={busy} onClick={()=>void onAnswer(i.id,'accept')} aria-label={'Aceptar invitación a '+i.group_name}>Aceptar</button>
+        <button disabled={busy} onClick={()=>void onAnswer(i.id,'reject')} aria-label={'Rechazar invitación a '+i.group_name}>Rechazar</button>
+      </>}
+    </li>)}</ul>
+  </section>;
+}
+```
+
+En `types/index.ts`, sustituir `AddGroupMemberData` por:
+
+```ts
+export interface AddGroupMemberData { groupId:string;recipientUserId:string; }
+```
+
+En `useUserGroups.ts` importar `groupInvitations, invitationMessage` y `isSessionClosedError` de sus servicios; sustituir únicamente el callback `addGroupMember`, retirando toda inserción optimista de `response.data.member`:
+
+```ts
+const addGroupMember=useCallback(async(data:AddGroupMemberData)=>{
+  setLoading(true);setError(null);
+  try {await groupInvitations.create(data.groupId,data.recipientUserId);toast.success('Invitación enviada');return true;}
+  catch(err){if(!isSessionClosedError(err)){const message=invitationMessage(err);setError(message);toast.error(message);}return false;}
+  finally{setLoading(false);}
+},[]);
+```
+
+El servicio usa el mismo `api` que las búsquedas de `noteService`; `useRecipientSelection` y su cancelación no cambian. En `AddMemberModal.tsx` sustituir los literales `Añadir Miembro`, `Añadiendo...`, `Añadir` y ambas apariciones de `No se pudo añadir el miembro.` por `Invitar miembro`, `Enviando...`, `Enviar invitación` y `No se pudo enviar la invitación.`. Después del párrafo de destinatario seleccionado insertar:
+
+```tsx
+<p>La invitación caduca a los siete días. El acceso comienza cuando el destinatario la acepta.</p>
+```
+
+No añadir campo email, rol o código. La selección visible y el botón de envío son la confirmación.
+
+En `Groups.tsx`, cambiar el import de `useAuth` a `../contexts/AuthContext`. Importar `useGroupInvitations` y `IncomingInvitations`; añadir `fetchUserGroups` a la desestructuración del hook de grupos. Después del cálculo de `isOwnerOrAdmin`, insertar:
+
+```ts
+const invitations=useGroupInvitations(user?.id,selectedGroup?.id,isOwnerOrAdmin,fetchUserGroups);
+```
+
+En `handleAddMember`, sustituir la línea de cierre por:
+
+```ts
+if(success){setShowAddMemberModal(false);invitations.reload();}
+```
+
+Dentro de `groups-main`, antes del feedback de carga, insertar:
+
+```tsx
+<IncomingInvitations items={invitations.incoming} busy={invitations.busy} error={invitations.error} onAnswer={invitations.answer}/>
+```
+
+Sustituir el botón `add-member-btn` completo por:
+
+```tsx
+{isOwnerOrAdmin&&<button className="add-member-btn" onClick={()=>setShowAddMemberModal(true)}>Invitar miembro</button>}
+```
+
+Añadir estas props al `GroupOfMembersList` existente:
+
+```tsx
+invitations={invitations.managed}
+onRevokeInvitation={invitations.revoke}
+invitationBusy={invitations.busy}
+```
+
+En `GroupOfMembersList.tsx` importar `GroupInvitation`; añadir a su interfaz las props siguientes y desestructurarlas con los defaults mostrados:
+
+```ts
+invitations?:GroupInvitation[];
+onRevokeInvitation?:(id:string)=>Promise<void>;
+invitationBusy?:boolean;
+```
+
+```ts
+invitations=[],onRevokeInvitation,invitationBusy=false,
+```
+
+Después del `h2` «Miembros del Grupo» insertar:
+
+```tsx
+{isOwnerOrAdmin&&<section aria-label="Invitaciones pendientes"><h3>Invitaciones pendientes</h3>
+  <ul>{invitations.map(i=><li key={i.id}>{i.recipient_username}
+    <button disabled={invitationBusy} aria-label={'Revocar invitación a '+i.recipient_username} onClick={()=>void onRevokeInvitation?.(i.id)}>Revocar</button>
+  </li>)}</ul>
+</section>}
+```
+
+Conservar las restricciones actuales del selector de roles. No derivar identidad de localStorage dentro de componentes, hooks nuevos o servicios nuevos. Las respuestas HTTP nunca se autorizan por `currentUserId` ni por los controles visibles.
+
+- [ ] **Step 4: Verde.** Ejecutar `npm --prefix frontend run test -- --run --maxWorkers=1 src/hooks/__tests__/useGroupInvitations.test.ts src/pages/__tests__/Groups.invitations.test.tsx src/services/__tests__/recipientTransport.test.ts src/components/__tests__/recipientUi.test.tsx src/pages/__tests__/Groups.recipient.test.tsx src/pages/__tests__/Groups.export.test.tsx`; rc 0, ocho casos nuevos en dos archivos. Ejecutar `rg -n 'localStorage|hooks/useAuth' frontend/src/pages/Groups.tsx frontend/src/components/UserGroups frontend/src/hooks/useGroupInvitations.ts`; esperado rc 1, sin coincidencias. Acumulado desde base +2 archivos/+8 Vitest.
+- [ ] **Step 5: Formato y tipos.** `frontend/node_modules/.bin/prettier --write frontend/src/services/groupInvitations.ts frontend/src/hooks/useGroupInvitations.ts frontend/src/components/UserGroups/IncomingInvitations.tsx frontend/src/hooks/__tests__/useGroupInvitations.test.ts frontend/src/pages/__tests__/Groups.invitations.test.tsx frontend/src/hooks/useUserGroups.ts frontend/src/types/index.ts frontend/src/pages/Groups.tsx frontend/src/components/UserGroups/AddMemberModal.tsx frontend/src/components/UserGroups/GroupOfMembersList.tsx frontend/src/services/__tests__/recipientTransport.test.ts frontend/src/components/__tests__/recipientUi.test.tsx frontend/src/pages/__tests__/Groups.recipient.test.tsx frontend/src/pages/__tests__/Groups.export.test.tsx`; después `npm --prefix frontend run typecheck`, después `npm --prefix backend run typecheck`; todos rc 0. No usar el typecheck provisional de los primeros incrementos: A ya entrega el real.
+- [ ] **Step 6: Commit.** `git add frontend/src/services/groupInvitations.ts frontend/src/hooks/useGroupInvitations.ts frontend/src/components/UserGroups/IncomingInvitations.tsx frontend/src/hooks/__tests__/useGroupInvitations.test.ts frontend/src/pages/__tests__/Groups.invitations.test.tsx frontend/src/hooks/useUserGroups.ts frontend/src/types/index.ts frontend/src/pages/Groups.tsx frontend/src/components/UserGroups/AddMemberModal.tsx frontend/src/components/UserGroups/GroupOfMembersList.tsx frontend/src/services/__tests__/recipientTransport.test.ts frontend/src/components/__tests__/recipientUi.test.tsx frontend/src/pages/__tests__/Groups.recipient.test.tsx frontend/src/pages/__tests__/Groups.export.test.tsx` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(grupos): muestra invitaciones y usa la identidad del contexto"`; rc 0.
+
+### Task 14.7: Verificar el recorrido visible en HTTPS y aceptar el candidato
+
+**Files:** crear `e2e/tests/invitaciones.spec.ts`, `e2e/helpers/invitations.ts`. No modificar `scripts/e2e.sh`, `scripts/gate.sh`, `e2e/Caddyfile` ni añadir contenedores. Si una corrección futura necesitase añadir un `docker run` a un script que corre durante Playwright, debe usar `--network none`; no introducir el bridge predeterminado.
+
+**Interfaces:** Consumes: HTTPS, helpers de usuarios y aislamiento de contextos Playwright de A; rutas, identidad y pantallas de B14. Produces: cuatro recorridos bloqueantes, evidencia del candidato y posterior del merge final. Mailpit queda fuera porque B14 no envía avisos.
+
+- [ ] **Step 1: Pruebas rojas.** Crear `e2e/tests/invitaciones.spec.ts`:
+
+```ts
+import { test,expect } from '@playwright/test';
+import { apiToken,auth } from '../helpers/users';
+import { setup,invite,inbox } from '../helpers/invitations';
+test('B14 invita por nombre exacto sin email y acepta dentro de la aplicación',async({page,browser,request})=>{
+  const f=await setup(request),id=await invite(page,f);
+  const other=await browser.newContext({ignoreHTTPSErrors:true,baseURL:test.info().project.use.baseURL});
+  try {
+    const recipient=await other.newPage(),box=await inbox(recipient,f.recipient);
+    const token=await apiToken(other.request,f.recipient);
+    expect((await other.request.get('/api/user-groups/'+f.group,{headers:auth(token)})).status()).toBe(403);
+    const done=recipient.waitForResponse(r=>r.url().endsWith('/invitations/'+id+'/accept'));
+    await box.getByRole('button',{name:'Aceptar invitación a Invitación sintética'}).click();
+    expect((await done).status()).toBe(200);
+    await recipient.goto('/groups?group='+f.group);
+    await expect(recipient.locator('.group-header h1')).toHaveText('Invitación sintética');
+    await expect(recipient.getByRole('button',{name:'Invitar miembro',exact:true})).toHaveCount(0);
+  } finally {await other.close();}
+});
+test('B14 rechazar mantiene al destinatario fuera del grupo',async({page,browser,request})=>{
+  const f=await setup(request),id=await invite(page,f);
+  const other=await browser.newContext({ignoreHTTPSErrors:true,baseURL:test.info().project.use.baseURL});
+  try {
+    const recipient=await other.newPage(),box=await inbox(recipient,f.recipient);
+    const done=recipient.waitForResponse(r=>r.url().endsWith('/invitations/'+id+'/reject'));
+    await box.getByRole('button',{name:'Rechazar invitación a Invitación sintética'}).click();
+    expect((await done).status()).toBe(200);await expect(box).toContainText('rechazada');
+    const token=await apiToken(other.request,f.recipient);
+    expect((await other.request.get('/api/user-groups/'+f.group,{headers:auth(token)})).status()).toBe(403);
+  } finally {await other.close();}
+});
+test('B14 revoca desde miembros y explica el conflicto de una bandeja abierta',async({page,browser,request})=>{
+  const f=await setup(request),id=await invite(page,f);
+  const other=await browser.newContext({ignoreHTTPSErrors:true,baseURL:test.info().project.use.baseURL});
+  try {
+    const recipient=await other.newPage(),box=await inbox(recipient,f.recipient);
+    await expect(box.getByRole('button',{name:'Aceptar invitación a Invitación sintética'})).toBeVisible();
+    await page.locator('.group-tabs .tab').filter({hasText:'Miembros'}).click();
+    const done=page.waitForResponse(r=>r.url().endsWith('/invitations/'+id+'/revoke'));
+    await page.getByRole('button',{name:'Revocar invitación a '+f.recipient.username}).click();
+    expect((await done).status()).toBe(200);
+    await expect(page.getByRole('button',{name:'Revocar invitación a '+f.recipient.username})).toHaveCount(0);
+    await box.getByRole('button',{name:'Aceptar invitación a Invitación sintética'}).click();
+    await expect(box.getByRole('alert')).toHaveText('La invitación fue revocada');
+  } finally {await other.close();}
+});
+test('B14 no crea por email ni permite rol al aceptar y conserva una sola membresía',async({page,request,browser})=>{
+  const f=await setup(request),id=await invite(page,f);
+  expect((await request.post('/api/user-groups/'+f.group+'/invite',{headers:f.headers,data:{email:f.recipient.email}})).status()).toBe(404);
+  const other=await browser.newContext({ignoreHTTPSErrors:true,baseURL:test.info().project.use.baseURL});
+  try {
+    const recipient=await other.newPage();await inbox(recipient,f.recipient);
+    const headers=auth(await apiToken(other.request,f.recipient));
+    const url='/api/user-groups/invitations/'+id+'/accept';
+    expect((await other.request.post(url,{headers,data:{role:'owner'}})).status()).toBe(400);
+    await recipient.getByRole('button',{name:'Aceptar invitación a Invitación sintética'}).click();
+    await expect(recipient.getByRole('region',{name:'Invitaciones recibidas'})).toContainText('aceptada');
+    expect((await other.request.post(url,{headers,data:{}})).status()).toBe(409);
+    const r=await request.get('/api/user-groups/'+f.group+'/members',{headers:f.headers});
+    const members=(await r.json()).members.filter((m:{user_id:string})=>m.user_id===f.recipient.id);
+    expect(members).toHaveLength(1);expect(members[0].role).toBe('member');
+  } finally {await other.close();}
+});
+```
+
+- [ ] **Step 2: Ejecutar rojo o registrar guarda.** `scripts/e2e.sh`; el script ejecuta toda su cadena y debe fallar en la base B13 por ausencia del helper, del botón y de aceptación. No ejecutar de nuevo B13 para acreditar un rojo ya registrado. Tras añadir el helper de Step 3 al árbol construido de 14.6, estos casos deben pasar; los controles de nombre exacto y ausencia de email son guardas verdes desde B5: no alterar código correcto para fabricar un fallo. Registrar 52 passing y 1 skipped si toda la cadena pasa; no repetirla sobre el mismo árbol en Step 4. La comprobación de transacciones concurrentes corresponde a `test:pg`, no a carreras simuladas por Playwright.
+- [ ] **Step 3: Implementación mínima.** Crear `e2e/helpers/invitations.ts`, que prepara cuentas sintéticas por HTTP y recorre la selección real de nombre. El comportamiento de producto procede de 14.1 a 14.6; no se añade una API de pruebas:
+
+```ts
+import { expect,Page,APIRequestContext } from '@playwright/test';
+import { createUser,apiToken,auth,loginUI,TestUser } from './users';
+export async function setup(request:APIRequestContext) {
+  const owner=await createUser(request),recipient=await createUser(request);
+  const headers=auth(await apiToken(request,owner));
+  const r=await request.post('/api/user-groups',{headers,data:{name:'Invitación sintética'}});
+  expect(r.status()).toBe(201);
+  return {owner,recipient,headers,group:(await r.json()).group.id as string};
+}
+export async function invite(page:Page,f:Awaited<ReturnType<typeof setup>>) {
+  await loginUI(page,f.owner);await page.goto('/groups?group='+f.group);
+  await page.getByRole('button',{name:'Invitar miembro',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Invitar miembro'});
+  await expect(dialog.locator('input[type=email]')).toHaveCount(0);
+  await expect(dialog.getByText(/correo|email/i)).toHaveCount(0);
+  const send=dialog.getByRole('button',{name:'Enviar invitación'});
+  await expect(send).toBeDisabled();
+  await dialog.getByLabel('Nombre de usuario').fill(f.recipient.username.toUpperCase());
+  await dialog.getByRole('button',{name:'Seleccionar '+f.recipient.username}).click();
+  await expect(dialog.getByRole('status')).toHaveText('Destinatario: '+f.recipient.username);
+  const done=page.waitForResponse(r=>r.url().endsWith('/members')&&r.request().method()==='POST');
+  await send.click();const r=await done;expect(r.status()).toBe(201);
+  expect(r.request().postDataJSON()).toEqual({recipientUserId:f.recipient.id});
+  await expect(dialog).toHaveCount(0);return (await r.json()).invitation.id as string;
+}
+export async function inbox(page:Page,user:TestUser) {
+  await loginUI(page,user);await page.goto('/groups');
+  return page.getByRole('region',{name:'Invitaciones recibidas'});
+}
+```
+
+- [ ] **Step 4: Verde y aceptación completa.** Ejecutar estos comandos uno a uno, nunca en paralelo:
+
+```bash
+scripts/gate.sh
+scripts/e2e.sh
+```
+
+Esperado rc 0 en ambos; backend 63 suites/685 casos, PostgreSQL 37/420, Vitest 45/276, e2e 52 passing y 1 skipped. Si Step 2 ya ejecutó e2e sobre este mismo árbol, usar ese resultado y omitir aquí su segunda ejecución. `test:pg` está dentro del gate, no repetirlo aparte. El gate conserva Jest en banda y Vitest con un worker, y ejecuta `logSinks`, el hotfix logout/refresh, las pruebas del runner CHECK, manifest, formato, tipos, lint y builds. Claude usa `git archive` del candidato y registra resultados con su hash. Para ello, formatear y hacer el commit de Steps 5 y 6 antes de la aceptación de Step 4; el commit no justifica volver a ejecutar tests ya registrados del mismo árbol. Sobre el merge final sí ejecutar gate y e2e completos una vez. No afirmar éxito basándose en los números esperados.
+
+Además ejecutar `git diff a03a54d8b25d83d56a6f446e1ac364bf6bc0173d -- backend/migrations/004_identidad_normalizada.sql backend/migrations/005_comparticion_privada.sql backend/migrations/006_sesiones_persistidas.sql backend/migrations/007_registro_adjuntos.sql backend/migrations/008_reservas_y_borrado_adjuntos.sql backend/migrations/009_propiedad_grupos.sql`; esperado rc 0 y salida vacía. La única migración nueva es 010. Revisar que Files de cada tarea cubre todos sus cambios, incluidas expectativas y mocks de pruebas existentes.
+- [ ] **Step 5: Formato y tipos.** `frontend/node_modules/.bin/prettier --write e2e/tests/invitaciones.spec.ts e2e/helpers/invitations.ts`, después `frontend/node_modules/.bin/tsc --noEmit -p e2e/tsconfig.json`, después `npm --prefix backend run typecheck`, después `npm --prefix frontend run typecheck`; rc 0, uno a uno.
+- [ ] **Step 6: Commit.** `git add e2e/tests/invitaciones.spec.ts e2e/helpers/invitations.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "test(grupos): verifica invitaciones por nombre en HTTPS"`; esperado commit con los resultados registrados, revisión de Claude y aceptación de integración según la decisión inicial.
+
+**Entrega a B15:** consumir `010_invitaciones_grupos.sql`, sus contadores por estado y estos recorridos en el ensayo sintético, junto a 004 a 009 y los flujos únicos de baja. Crear y aceptar una invitación en la comprobación autorizada del corte, borrar después grupo y cuentas por las rutas previstas y esperar la cola de archivos, sin recuperar usuarios desde invitaciones. B15 cierra modo posterior obligatorio, límites, CSP, limpieza y documentación del corte/restauración. No hay decisión de producto pendiente ni pregunta nueva para Nix para construir B14; sus aprobaciones operativas de preflight, presupuesto/retención y ensayo de producción siguen pendientes para B15.
 
 ## Incremento 15. Límites, CSP, recursos locales y corte final
 
@@ -18579,4 +19697,4 @@ Esperado rc 0: 48 passing y 1 skipped contando los proyectos vigentes, incluidos
 
 **Pruebas que lo bloquean:** 26 cuentas tras una IP, diez fallos de login por cuenta y cien por IP/15 min sin contar éxitos; registro 30/h/IP; API 300/min/usuario, medios 120, búsqueda 30, subidas 20/10 min y una decodificación por usuario; techo IP 6000/min. Reset 3/h/cuenta y 100/h/IP, validación y confirmación 30/15 min/IP en cubos separados. 429 con Retry-After, origen exacto y X-Requested-With, forwarded headers falsos y salud fuera del limitador. Cabeceras del documento real, sin scripts inline/eval, sin Google Fonts/cdnjs; impresión funciona con CSP y sandbox, sin solicitudes externas ni acceso al padre por payloads. Escaneo y artefactos sin secretos. Migración vacía/antigua, checksums, relleno interrumpido y restauración real de PostgreSQL y archivos de la misma copia. Ensayo de pausa, drenaje, invalidación de sesiones/resets, verificación sintética autorizada y limpieza completa antes de reabrir. Recuperación en aislamiento, nunca reabrir estáticos públicos ni tokens antiguos; documentar pérdida de cambios posteriores a la copia, retención confirmada e IONOS pendiente.
 
-Los dos apartados anteriores, incrementos 14 y 15, son contratos de espera y aceptación, no órdenes de implementación incompletas. Cada uno tendrá su plan detallado con código, pruebas y comandos sobre las interfaces efectivamente entregadas por A y los incrementos previos de B. El incremento 5 consume el runner y `testDb` de A2 y ocupa `004_identidad_normalizada.sql` para B-M1; el incremento 6 ocupa `005_comparticion_privada.sql` para B-M3. `006_sesiones_persistidas.sql` corresponde a B8 y `007_registro_adjuntos.sql` a B10. B11 no toma ningún archivo SQL: consume 006 y 007 y no necesita migración. B12 toma `008_reservas_y_borrado_adjuntos.sql`, que completa B-M6 con reservas, expiración materializada de pendientes y `file_deletion_jobs`. B13 toma `009_propiedad_grupos.sql` para B-M4, propietario restrictivo, autoría nullable, vistas e integridad diferida de la membresía owner. El incremento 7 consume los helpers y comandos existentes de `e2e/`. Los números SQL de los incrementos restantes los confirma el coordinador antes de implementar.
+El apartado anterior, incremento 15, es el único contrato de espera y aceptación pendiente de detallar. Tendrá su plan ejecutable con código, pruebas y comandos sobre las interfaces efectivamente entregadas por A y los incrementos previos de B. El incremento 5 consume el runner y `testDb` de A2 y ocupa `004_identidad_normalizada.sql` para B-M1; el incremento 6 ocupa `005_comparticion_privada.sql` para B-M3. `006_sesiones_persistidas.sql` corresponde a B8 y `007_registro_adjuntos.sql` a B10. B11 no toma ningún archivo SQL: consume 006 y 007 y no necesita migración. B12 toma `008_reservas_y_borrado_adjuntos.sql`, que completa B-M6 con reservas, expiración materializada de pendientes y `file_deletion_jobs`. B13 toma `009_propiedad_grupos.sql` para B-M4, propietario restrictivo, autoría nullable, vistas e integridad diferida de la membresía owner. B14 toma `010_invitaciones_grupos.sql` para B-M5, ciclo de cinco estados, caducidad de siete días y unicidad de pendiente por grupo y destinatario, sin reclasificar membresías existentes. El incremento 7 consume los helpers y comandos existentes de `e2e/`. Los posibles números SQL de B15 los confirma el coordinador antes de implementar.
