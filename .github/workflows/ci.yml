@@ -103,3 +103,24 @@ jobs:
         if: always()
         run: npm audit --omit=dev --audit-level=high
         working-directory: frontend
+
+  adjuntos-arm64:
+    name: Adjuntos Node 24 Alpine aarch64
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+      - name: Arquitectura nativa
+        run: test "$(uname -m)" = aarch64
+      - name: Misma base que producción
+        shell: bash
+        run: |
+          mapfile -t production < <(awk 'toupper($1)=="FROM" {print $2}' backend/Dockerfile)
+          mapfile -t check < <(awk 'toupper($1)=="FROM" {print $2}' backend/Dockerfile.image-check)
+          test "${#production[@]}" -eq 3
+          test "${#check[@]}" -eq 1
+          for base in "${production[@]}"; do test "$base" = "${check[0]}" || exit 1; done
+          test "${check[0]}" = node:24.24.0-alpine3.25
+      - name: Instalar sharp del lock en Alpine
+        run: docker build --platform linux/arm64 -f backend/Dockerfile.image-check -t olympus-adjuntos-arm64 backend
+      - name: Recodificar fixtures sintéticos sin red
+        run: docker run --rm --network none --memory 1536m --cpus 2 --pids-limit 96 olympus-adjuntos-arm64

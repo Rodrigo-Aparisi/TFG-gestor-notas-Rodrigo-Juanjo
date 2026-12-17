@@ -1,0 +1,10 @@
+FROM node:24.24.0-alpine3.25
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY tsconfig*.json jest*.js ./
+COPY src ./src
+USER node
+ENV NODE_ENV=test
+ENV JWT_SECRET=test-jwt-secret-key-for-ci-pipeline-only-32chars
+CMD ["npx","jest","--runInBand","--runTestsByPath","src/__tests__/attachmentImage.test.ts"]
