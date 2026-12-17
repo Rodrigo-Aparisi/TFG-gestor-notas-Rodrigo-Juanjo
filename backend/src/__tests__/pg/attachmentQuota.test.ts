@@ -39,7 +39,10 @@ it('dos conexiones no exceden la cuota de grupo', async () => {
   expect(r.filter(x => x.status === 'fulfilled')).toHaveLength(1);
 });
 it('cuota personal incluye perfil y papelera', async () => {
-  await f.db.pool.query('UPDATE notes SET is_deleted=true WHERE id=$1', [f.note]);
+  await f.db.pool.query('UPDATE notes SET is_deleted=true,deleted_at=$2 WHERE id=$1', [
+    f.note,
+    f.now(),
+  ]);
   await f.db.pool.query(
     `INSERT INTO attachments(scope_id,bytes,state,created_at,updated_at) VALUES($1,262144000,'quarantine',$2,$2)`,
     [f.personal, f.now()]
