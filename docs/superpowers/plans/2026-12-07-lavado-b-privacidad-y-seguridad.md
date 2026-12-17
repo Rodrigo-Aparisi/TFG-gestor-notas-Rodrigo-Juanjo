@@ -17880,7 +17880,7 @@ deleteAccount:async(req:BodyRequest<typeof schema_operations.deleteAccountBody>,
     res.json({message:'Cuenta eliminada correctamente'});
   } catch(e) {
     if(e instanceof OwnedGroupsError) {
-      res.status(409).json({code:'OWNED_GROUPS_PENDING',message:e.message,pendingGroups:e.groups});
+      res.status(409).json({code:'OWNED_GROUPS_PENDING',message:'Transfiere o elimina tus grupos antes de dar de baja la cuenta',pendingGroups:e.groups});
       return;
     }
     next(e);
@@ -17888,7 +17888,7 @@ deleteAccount:async(req:BodyRequest<typeof schema_operations.deleteAccountBody>,
 },
 ```
 
-`e.message` procede aquí de la clase cerrada y solo va a la respuesta de esa cuenta; jamás a logs. No introducir ningún sumidero nuevo. En `accountRoutes`, importar `previewAccountDeletion` e insertar después de `router.use(authenticateToken)`:
+La respuesta usa el mismo literal cerrado que la clase; no lee `e.message` ni introduce ningún sumidero nuevo. En `accountRoutes`, importar `previewAccountDeletion` e insertar después de `router.use(authenticateToken)`:
 
 ```ts
 router.post('/deletion-preview',checkBody(op.deleteAccountBody),asyncHandler(async(req,res)=>{
@@ -17899,7 +17899,7 @@ router.post('/deletion-preview',checkBody(op.deleteAccountBody),asyncHandler(asy
 
 El test «autor eliminado conserva nota e imagen» es la prueba de orden que permite retirar el bloqueo temporal: pasa solamente con 009, proyección tolerante y cola activas. «baja personal retira enlaces...» y «B12-C1 borra grupo...» prueban que RESTRICT sigue activo y no produce 500. Los casos existentes de `accountDeletion` mantienen identidad: el bloqueo ahora se prepara con grupo propio y espera `OWNED_GROUPS_PENDING`; el feliz espera `null` como B12; contraseña incorrecta espera 403 `REAUTH_FAILED`; rollback y release siguen comprobando la transacción real del repositorio con un fallo sintético. Actualizar los dobles de `purgeTargets` al sustituir `unlinkTargets`, sin borrar sus aserciones de no acceso a disco. La salida de owner continúa 403 por ambos caminos.
 
-Reemplazo completo de los cuatro casos y su preparación en `accountDeletion.test.ts`, conservando los títulos históricos para comparar el gate:
+Reemplazo completo de los cuatro casos y su preparación en `accountDeletion.test.ts`, conservando los títulos históricos para comparar el gate. El fixture reconoce también la consulta anterior de contraseña y `AS blocked`: así el rojo muestra el cambio de contrato, en vez de un 404 causado por el doble:
 
 ```ts
 import {pool} from '../database';
@@ -17915,7 +17915,9 @@ beforeEach(()=>{
 });
 function arrange(blocked:boolean) {
   client.query.mockImplementation(async(sql:string)=>{
-    if(sql.startsWith('SELECT id,password FROM users')) return {rows:[{id:'u',password:'hash'}],rowCount:1};
+    if(sql.startsWith('SELECT id,password FROM users') || sql.startsWith('SELECT password, profile_image FROM users'))
+      return {rows:[{id:'u',password:'hash'}],rowCount:1};
+    if(sql.includes('AS blocked')) return {rows:[{blocked}],rowCount:1};
     if(sql.startsWith('SELECT id,name FROM user_groups')) return {rows:blocked?[{id:'g',name:'Sintético'}]:[],rowCount:blocked?1:0};
     return {rows:[],rowCount:0};
   });

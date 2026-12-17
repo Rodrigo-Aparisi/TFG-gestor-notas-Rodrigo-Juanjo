@@ -1,5 +1,6 @@
+import { purgeTargets } from '../attachments/purge';
 import { lockPrincipals } from '../services/groupLocks';
-import { lockStorage, unlinkTargets } from '../attachments/repository';
+import { lockStorage } from '../attachments/repository';
 import { sessionClock } from '../services/sessionCredentials';
 import { withTransaction } from './db';
 import { NotFoundError } from '../errors/AppError';
@@ -44,7 +45,7 @@ export async function mutateOwnedNotes(
     const permanent = selected.rows.filter(n => n.is_deleted === true).map(n => n.id);
     const active = selected.rows.filter(n => n.is_deleted === false).map(n => n.id);
     if (permanent.length) {
-      await unlinkTargets(client, 'personal', permanent, sessionClock.now());
+      await purgeTargets(client, sessionClock.now(), { personal: permanent });
 
       await client.query('DELETE FROM notes WHERE id=ANY($1::uuid[])', [permanent]);
     }
@@ -69,7 +70,7 @@ export async function expireTrash(): Promise<void> {
       return;
     }
     await client.query('DELETE FROM shared_notes WHERE note_id=ANY($1::uuid[])', [ids]);
-    await unlinkTargets(client, 'personal', ids, sessionClock.now());
+    await purgeTargets(client, sessionClock.now(), { personal: ids });
     await client.query('DELETE FROM notes WHERE id=ANY($1::uuid[]) AND is_deleted IS TRUE', [ids]);
   });
 }

@@ -1,3 +1,4 @@
+import { previewAccountDeletion } from '../services/accountDeletion';
 import * as op from '../validation/schemas/operations.schema';
 import { validate as checkBody } from '../middleware/validate';
 import { Router } from 'express';
@@ -12,6 +13,14 @@ const router = Router();
 
 // Todas las rutas requieren autenticación
 router.use(authenticateToken);
+router.post(
+  '/deletion-preview',
+  checkBody(op.deleteAccountBody),
+  asyncHandler(async (req, res) => {
+    const pendingGroups = await previewAccountDeletion(req.user?.id ?? '', req.body.password);
+    res.json({ pendingGroups });
+  })
+);
 
 // Rutas de perfil y cuenta
 router.put(

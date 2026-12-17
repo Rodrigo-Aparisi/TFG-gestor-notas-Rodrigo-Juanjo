@@ -1,3 +1,8 @@
+import { deleteAccountSafely } from '../services/accountDeletion';
+jest.mock('../services/accountDeletion', () => ({
+  ...jest.requireActual('../services/accountDeletion'),
+  deleteAccountSafely: jest.fn(),
+}));
 import { lockPrincipals, lockAccountGroups } from '../services/groupLocks';
 jest.mock('../services/groupLocks', () => ({
   lockPrincipals: jest.fn(),
@@ -23,7 +28,7 @@ beforeEach(() => {
 import { Request, Response, NextFunction } from 'express';
 import { safeDeleteFile } from '../utils/pathHelpers';
 import { accountController } from '../controllers/accountController';
-import { NotFoundError, UnauthorizedError, BadRequestError } from '../errors/AppError';
+import { NotFoundError, ForbiddenError, BadRequestError } from '../errors/AppError';
 
 // Mock bcrypt
 jest.mock('bcrypt', () => ({
@@ -69,6 +74,7 @@ function mockRes(): Partial<Response> {
   return {
     status: jest.fn().mockReturnThis(),
     json: jest.fn().mockReturnThis(),
+    clearCookie: jest.fn().mockReturnThis(),
   };
 }
 
@@ -205,41 +211,11 @@ describe('accountController.updateUserSettings', () => {
 
 describe('accountController.deleteAccount', () => {
   beforeEach(() => {
-    (mockPool.connect as jest.Mock).mockResolvedValue({
-      query: jest.fn((sql: string, values?: unknown[]) => {
-        if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(sql)) {
-          return Promise.resolve({ rows: [] });
-        }
-        if (sql.includes('AS blocked')) {
-          return Promise.resolve({ rows: [{ blocked: false }] });
-        }
-        if (
-          sql.includes('attachment_budget') ||
-          sql.includes('attachment_scopes') ||
-          sql.includes('note_attachments') ||
-          sql.includes('profile_attachments') ||
-          sql.startsWith('SELECT id FROM notes')
-        ) {
-          return Promise.resolve({ rows: [], rowCount: 0 });
-        }
-
-        return (mockPool.query as jest.Mock)(sql, values);
-      }),
-      release: jest.fn(),
-    });
+    jest.mocked(deleteAccountSafely).mockReset();
   });
 
   it('borra el perfil en la misma raíz que Multer y el estático', async () => {
-    const bcrypt = jest.requireMock('bcrypt');
-    (bcrypt.compare as jest.Mock).mockReset().mockResolvedValue(true);
-    (mockPool.query as jest.Mock)
-      .mockReset()
-      .mockResolvedValueOnce({
-        rows: [
-          { id: 'u-1', password: 'hash', profile_image: '/uploads/profile-images/perfil.png' },
-        ],
-      })
-      .mockResolvedValueOnce({ rows: [], rowCount: 1 });
+    jest.mocked(deleteAccountSafely).mockResolvedValueOnce(null);
     const next = mockNext();
     await accountController.deleteAccount(
       authReq({ password: 'CorrectPass1' }) as Request,
@@ -254,7 +230,11 @@ describe('accountController.deleteAccount', () => {
     const req = authReq({});
     const res = mockRes();
     const next = mockNext();
+    jest
+      .mocked(deleteAccountSafely)
+      .mockRejectedValueOnce(new BadRequestError('La contraseña actual es obligatoria'));
     await accountController.deleteAccount(req as Request, res as Response, next);
+    expect(deleteAccountSafely).toHaveBeenCalledWith('u-1', req.body.password);
     expect(next).toHaveBeenCalled();
     const calledError = (next as jest.Mock).mock.calls[0][0];
     expect(calledError).toBeInstanceOf(Error);
@@ -266,28 +246,13 @@ describe('accountController.deleteAccount', () => {
     const req = authReq({ password: 'WrongPassword1' });
     const res = mockRes();
     const next = mockNext();
-
-    // Mock bcrypt.compare to return false (password mismatch)
-    const bcrypt = jest.requireMock('bcrypt');
-    (bcrypt.compare as jest.Mock).mockResolvedValueOnce(false);
-
-    (mockPool.query as jest.Mock).mockResolvedValueOnce({
-      rows: [
-        {
-          id: 'u-1',
-          username: 'testuser',
-          email: 'u@test.com',
-          password: '$2b$10$mockhash',
-          profile_image: null,
-        },
-      ],
-      rowCount: 1,
-    });
-
+    jest
+      .mocked(deleteAccountSafely)
+      .mockRejectedValueOnce(new ForbiddenError('Contraseña incorrecta', 'REAUTH_FAILED'));
     await accountController.deleteAccount(req as Request, res as Response, next);
-
-    expect(next).toHaveBeenCalledWith(expect.any(UnauthorizedError));
-    expect((next.mock.calls[0][0] as UnauthorizedError).statusCode).toBe(401);
+    expect(deleteAccountSafely).toHaveBeenCalledWith('u-1', req.body.password);
+    expect(next).toHaveBeenCalledWith(expect.any(ForbiddenError));
+    expect((next.mock.calls[0][0] as ForbiddenError).statusCode).toBe(403);
     expect(res.json).not.toHaveBeenCalled();
   });
 
@@ -295,33 +260,14 @@ describe('accountController.deleteAccount', () => {
     const req = authReq({ password: 'CorrectPass1' });
     const res = mockRes();
     const next = mockNext();
-
-    // Mock bcrypt.compare to return true (password match)
-    const bcrypt = jest.requireMock('bcrypt');
-    (bcrypt.compare as jest.Mock).mockResolvedValueOnce(true);
-
-    // First query: SELECT user
-    (mockPool.query as jest.Mock)
-      .mockResolvedValueOnce({
-        rows: [
-          {
-            id: 'u-1',
-            username: 'testuser',
-            email: 'u@test.com',
-            password: '$2b$10$mockhash',
-            profile_image: null,
-          },
-        ],
-        rowCount: 1,
-      })
-      // Second query: DELETE
-      .mockResolvedValueOnce({ rows: [], rowCount: 1 });
-
+    jest.mocked(deleteAccountSafely).mockResolvedValueOnce(null);
     await accountController.deleteAccount(req as Request, res as Response, next);
-
+    expect(deleteAccountSafely).toHaveBeenCalledWith('u-1', req.body.password);
     expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({ message: 'Cuenta eliminada exitosamente' })
+      expect.objectContaining({ message: 'Cuenta eliminada correctamente' })
     );
     expect(next).not.toHaveBeenCalled();
+    expect(res.clearCookie).toHaveBeenCalled();
+    expect(safeDeleteFile).not.toHaveBeenCalled();
   });
 });

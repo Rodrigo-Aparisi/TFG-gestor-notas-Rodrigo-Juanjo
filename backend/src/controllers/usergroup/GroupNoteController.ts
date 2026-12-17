@@ -1,6 +1,7 @@
+import { purgeTargets } from '../../attachments/purge';
 import { writeGroupNote } from '../../services/groupOperations';
 import { attachmentRepository } from '../../attachments/runtime';
-import { AttachmentError, unlinkTargets } from '../../attachments/repository';
+import { AttachmentError } from '../../attachments/repository';
 import { BodyRequest } from '../../middleware/validate';
 import * as schema_operations from '../../validation/schemas/operations.schema';
 import { Request, Response, NextFunction } from 'express';
@@ -180,7 +181,7 @@ export class GroupNoteController {
         t = { kind: 'group' as const, groupId: req.params.id, id: req.params.noteId };
       await repo.tx(async c => {
         await repo.target(c, req.user!.id, t);
-        await unlinkTargets(c, 'group', [t.id], repo.now());
+        await purgeTargets(c, repo.now(), { group: [t.id] });
         await c.query('DELETE FROM group_notes WHERE id=$1', [t.id]);
       });
       res.json({ message: 'Nota eliminada correctamente' });

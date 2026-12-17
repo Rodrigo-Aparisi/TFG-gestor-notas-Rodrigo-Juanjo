@@ -1,3 +1,4 @@
+import { deleteGroupSafely } from '../../services/groupDeletion';
 import { patchGroup } from '../../services/groupOperations';
 import { lockPrincipals } from '../../services/groupLocks';
 import { BodyRequest } from '../../middleware/validate';
@@ -207,37 +208,15 @@ export class UserGroupCrudController {
   // Delete a group
   async deleteUserGroup(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const groupId = req.params.id;
-      const userId = req.user!.id;
-
-      // Verify user is the owner
-      const ownerCheckResult = await pool.query(
-        `
-        SELECT owner_id FROM user_groups WHERE id = $1
-      `,
-        [groupId]
+      await deleteGroupSafely(
+        req.user?.id ?? '',
+        req.params.id,
+        req.body.password,
+        req.body.confirmAllContent
       );
-
-      if (ownerCheckResult.rows.length === 0) {
-        return next(new NotFoundError('Grupo no encontrado'));
-      }
-
-      if (ownerCheckResult.rows[0].owner_id !== userId) {
-        return next(new ForbiddenError('Solo el propietario puede eliminar el grupo'));
-      }
-
-      // Delete the group (cascade deletes handle members and notes)
-      await pool.query(
-        `
-        DELETE FROM user_groups
-        WHERE id = $1
-      `,
-        [groupId]
-      );
-
       res.json({ message: 'Grupo eliminado correctamente' });
-    } catch (error) {
-      next(error);
+    } catch (e) {
+      next(e);
     }
   }
 

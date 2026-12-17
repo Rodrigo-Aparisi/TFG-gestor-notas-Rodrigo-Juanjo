@@ -20,6 +20,7 @@ import {
   updateMemberRoleSchema,
   inviteByEmailSchema,
   transferOwnershipSchema,
+  deleteGroupSchema,
 } from '../validation/schemas/group.schema';
 
 const router = express.Router();
@@ -54,7 +55,7 @@ router.put(
 router.delete(
   '/:id',
   checkParams(op.idParams),
-  checkBody(op.emptyBody),
+  checkBody(deleteGroupSchema),
   asyncHandler(userGroupController.deleteUserGroup.bind(userGroupController))
 );
 router.put(

@@ -13,11 +13,12 @@ beforeEach(() => {
     groups: [],
   });
 });
-import { lockStorage, unlinkTargets } from '../attachments/repository';
+import { lockStorage } from '../attachments/repository';
+import { purgeTargets } from '../attachments/purge';
+jest.mock('../attachments/purge', () => ({ purgeTargets: jest.fn() }));
 jest.mock('../attachments/repository', () => ({
   ...jest.requireActual('../attachments/repository'),
   lockStorage: jest.fn(),
-  unlinkTargets: jest.fn(),
 }));
 jest.mock('../attachments/runtime', () => ({
   attachmentRepository: () => ({
@@ -118,7 +119,7 @@ describe('Notes Controller', () => {
     jest.clearAllMocks();
     (mockPool.query as jest.Mock).mockReset();
     (lockStorage as jest.Mock).mockReset().mockResolvedValue(undefined);
-    (unlinkTargets as jest.Mock).mockReset().mockResolvedValue(undefined);
+    (purgeTargets as jest.Mock).mockReset().mockResolvedValue(undefined);
 
     (mockPool.connect as jest.Mock).mockResolvedValue({
       query: async (sql: string, args?: unknown[]) => {
@@ -436,7 +437,7 @@ describe('Notes Controller', () => {
         })
       );
       expect(lockStorage).toHaveBeenCalledTimes(1);
-      expect(unlinkTargets).not.toHaveBeenCalled();
+      expect(purgeTargets).not.toHaveBeenCalled();
     });
 
     it('should permanently delete a note that is already in trash', async () => {
@@ -468,12 +469,9 @@ describe('Notes Controller', () => {
           message: 'Nota eliminada permanentemente',
         })
       );
-      expect(unlinkTargets).toHaveBeenCalledWith(
-        expect.anything(),
-        'personal',
-        [noteId],
-        expect.any(Date)
-      );
+      expect(purgeTargets).toHaveBeenCalledWith(expect.anything(), expect.any(Date), {
+        personal: [noteId],
+      });
     });
 
     it('should call next with NotFoundError when note not found', async () => {
@@ -488,7 +486,7 @@ describe('Notes Controller', () => {
       await controller.deleteNote(mockReq as Request, mockRes as Response, mockNext);
 
       expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 404 }));
-      expect(unlinkTargets).not.toHaveBeenCalled();
+      expect(purgeTargets).not.toHaveBeenCalled();
     });
   });
 
@@ -521,7 +519,7 @@ describe('Notes Controller', () => {
         })
       );
       expect(lockStorage).toHaveBeenCalledTimes(1);
-      expect(unlinkTargets).not.toHaveBeenCalled();
+      expect(purgeTargets).not.toHaveBeenCalled();
     });
   });
 
@@ -648,12 +646,9 @@ describe('Notes Controller', () => {
       await controller.emptyTrash(mockReq as Request, mockRes as Response, mockNext);
       expect(mockNext).not.toHaveBeenCalled();
       expect(lockStorage).toHaveBeenCalledTimes(1);
-      expect(unlinkTargets).toHaveBeenCalledWith(
-        expect.anything(),
-        'personal',
-        [noteId],
-        expect.any(Date)
-      );
+      expect(purgeTargets).toHaveBeenCalledWith(expect.anything(), expect.any(Date), {
+        personal: [noteId],
+      });
       expect(mockRes.json).toHaveBeenCalledWith({ message: 'Papelera vaciada exitosamente' });
     });
   });

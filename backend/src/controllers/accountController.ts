@@ -9,7 +9,7 @@ import { clearSessionCookies } from '../services/sessionCredentials';
 import { QueryResult } from 'pg';
 import dotenv from 'dotenv';
 import { ConflictError, NotFoundError, UnauthorizedError } from '../errors/AppError';
-import { deleteAccountSafely } from '../services/accountDeletion';
+import { deleteAccountSafely, OwnedGroupsError } from '../services/accountDeletion';
 
 dotenv.config();
 
@@ -74,10 +74,19 @@ export const accountController = {
     next: NextFunction
   ): Promise<void> => {
     try {
-      await deleteAccountSafely(req.user!.id, req.body.password);
-      res.json({ message: 'Cuenta eliminada exitosamente' });
-    } catch (error) {
-      next(error);
+      await deleteAccountSafely(req.user?.id ?? '', req.body.password);
+      clearSessionCookies(res);
+      res.json({ message: 'Cuenta eliminada correctamente' });
+    } catch (e) {
+      if (e instanceof OwnedGroupsError) {
+        res.status(409).json({
+          code: 'OWNED_GROUPS_PENDING',
+          message: 'Transfiere o elimina tus grupos antes de dar de baja la cuenta',
+          pendingGroups: e.groups,
+        });
+        return;
+      }
+      next(e);
     }
   },
 
