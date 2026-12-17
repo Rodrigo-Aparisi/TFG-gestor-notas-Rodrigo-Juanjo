@@ -1,34 +1,19 @@
 import { expect, test } from '@playwright/test';
-import { apiToken, auth, createUser, loginUI } from '../helpers/users';
-import { png } from '../helpers/images';
+import { loginUI } from '../helpers/users';
+import { mediaFixture } from '../helpers/media';
 test('logout remoto cancela imágenes e impresión y el cambio de cuenta no las recupera', async ({
   page,
   context,
-  request,
 }) => {
-  const owner = await createUser(request);
-  const next = await createUser(request);
-  const token = await apiToken(request, owner);
-  const created = await request.post('/api/notes', {
-    headers: auth(token),
-    data: { title: 'Privada B7', content: '<script>parent.__b7Ran=true</script>' },
-  });
-  expect(created.status()).toBe(201);
-  const note = (await created.json()).note;
+  const f = mediaFixture('logout'),
+    owner = f.owner,
+    next = f.stranger,
+    note = { id: f.note };
   await loginUI(page, owner);
-  const uploaded = page.waitForResponse(response =>
-    response.url().endsWith('/api/notes/upload-image')
-  );
-  const saved = page.waitForResponse(
-    response =>
-      response.url().endsWith(`/api/notes/${note.id}`) && response.request().method() === 'PUT'
-  );
-  await page.locator(`#image-input-${note.id}`).setInputFiles(png('rojo'));
-  expect((await uploaded).ok()).toBe(true);
-  expect((await saved).ok()).toBe(true);
   await expect(page.locator(`.note-card[data-note-id="${note.id}"] img.note-image`)).toHaveClass(
     /loaded/
   );
+
   let releaseImages!: () => void;
   const images = new Promise<void>(resolve => {
     releaseImages = resolve;
@@ -38,7 +23,7 @@ test('logout remoto cancela imágenes e impresión y el cambio de cuenta no las 
     releaseLogout = resolve;
   });
   let pendingImages = 0;
-  await context.route(/\/(?:uploads\/)?note-images\//, async route => {
+  await context.route('**/api/media/*/*/attachments/*', async route => {
     pendingImages += 1;
     await images;
     await route.abort().catch(() => undefined);
