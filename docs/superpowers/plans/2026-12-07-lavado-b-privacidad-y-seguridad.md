@@ -13528,6 +13528,8 @@ export default router;
 
 ### Task 11.2: Autorizar contexto y asociación antes de abrir el canónico
 
+Nota de construcción: los snippets de archivos y rutas requieren llaves explícitas para cumplir la regla `curly` del lint vigente. Se incorporan sin cambiar su comportamiento.
+
 **Files:** crear `backend/src/media/registry.ts`, `backend/src/media/files.ts`, `backend/src/__tests__/helpers/mediaFixture.ts`, `backend/src/__tests__/mediaFiles.test.ts`, `backend/src/__tests__/pg/mediaAuthorization.test.ts`; modificar `backend/src/routes/media.ts`.
 
 **Interfaces:** Consumes: registro 007, permisos B6, sesiones B8, raíz A2. Produces: `visibleAttachments(db,userId,kind,contextId,now)`, descriptores sin clave física, cuatro rutas de contenido, apertura anclada a descriptores de directorio y respuestas sin caché. Delta: test:ci +1/+10, test:pg +1/+25. Una respuesta ya iniciada no se puede retirar; una revocación confirmada impide la siguiente recuperación. No mantener permisos cacheados ni una transacción SQL durante la transmisión.
