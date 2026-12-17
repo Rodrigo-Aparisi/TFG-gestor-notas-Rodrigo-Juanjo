@@ -1,5 +1,5 @@
 import axios, { AxiosError } from 'axios';
-import config from '../config/config';
+import { mediaPath } from '../utils/mediaDescriptor';
 import { User } from '../types';
 import api from './api';
 import { isSessionClosedError } from './tokenStore';
@@ -133,9 +133,9 @@ export const accountService = {
         throw new Error('No se recibió la URL de la imagen');
       }
 
-      // Extraer solo la parte relativa de la URL
+      // La respuesta debe contener una ruta autorizada.
       const imageUrl = response.data.profile_image;
-      return imageUrl.replace(`${config.BASE_URL}/api`, '');
+      return mediaPath(imageUrl);
     } catch (error) {
       console.error('Error en updateUserProfileImage:');
       throw error;

@@ -8,6 +8,7 @@ export interface RefreshPorts {
   };
   request(signal: AbortSignal): Promise<string>;
   version?: () => string;
+  cookieVersion?: () => string;
   exclusive?: (signal: AbortSignal, work: () => Promise<string>) => Promise<string>;
   peer?: (excluded: string | null, signal: AbortSignal) => Promise<string | null>;
   conflict?: (error: unknown) => boolean;
@@ -23,10 +24,21 @@ export function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> 
 }
 export function createSessionCoordinator(ports: RefreshPorts) {
   let flight: { epoch: number; promise: Promise<string> } | undefined;
-  return {
-    refresh(excluded: string | null = ports.store.get()): Promise<string> {
+  const coordinator: {
+    refresh(excluded?: string | null, cookieVersion?: string): Promise<string>;
+  } = {
+    refresh(excluded: string | null = ports.store.get(), cookieVersion?: string): Promise<string> {
       const epoch = ports.store.epoch();
-      if (flight?.epoch === epoch) return flight.promise;
+      const needsCookie = () =>
+        cookieVersion !== undefined && ports.cookieVersion?.() === cookieVersion;
+      const finish = (work: Promise<string>): Promise<string> =>
+        cookieVersion === undefined
+          ? work
+          : work.then(token => {
+              if (ports.store.epoch() !== epoch) throw sessionClosedError();
+              return needsCookie() ? coordinator.refresh(token, cookieVersion) : token;
+            });
+      if (flight?.epoch === epoch) return finish(flight.promise);
       const version = ports.version?.();
       const controller = new AbortController();
       const signal = controller.signal;
@@ -50,7 +62,7 @@ export function createSessionCoordinator(ports: RefreshPorts) {
       const work = async () => {
         for (let attempt = 0; attempt < 2; attempt += 1) {
           check();
-          const shared = await ports.peer?.(excluded, signal);
+          const shared = needsCookie() ? null : await ports.peer?.(excluded, signal);
           check();
           if (shared) return accept(shared);
           try {
@@ -80,7 +92,8 @@ export function createSessionCoordinator(ports: RefreshPorts) {
           if (flight?.promise === promise) flight = undefined;
         });
       flight = { epoch, promise };
-      return promise;
+      return finish(promise);
     },
   };
+  return coordinator;
 }

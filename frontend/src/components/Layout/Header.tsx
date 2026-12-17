@@ -1,3 +1,4 @@
+import { PrivateImage } from '../PrivateImage';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
@@ -12,8 +13,7 @@ import { useProfileImage } from '../../hooks/useProfileImage';
 const Header: React.FC = () => {
   const navigate = useNavigate();
   const { user, isAuthenticated, logout: authLogout } = useAuth();
-  const { profileImageUrl, imageLoaded, imageError, setImageError, setImageLoaded } =
-    useProfileImage();
+  const { profileImageUrl, imageLoaded, imageError } = useProfileImage();
   const [showDropdown, setShowDropdown] = useState(false);
   const [showWeekView, setShowWeekView] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -156,16 +156,10 @@ const Header: React.FC = () => {
                 >
                   <div className="user-menu-icon">
                     {profileImageUrl && !imageError ? (
-                      <img
+                      <PrivateImage
                         src={profileImageUrl}
                         alt={user?.username || 'Foto de perfil'}
                         className={`header-profile-image ${imageLoaded ? 'loaded' : ''}`}
-                        onLoad={() => setImageLoaded(true)}
-                        onError={e => {
-                          console.error('Error cargando imagen:');
-                          setImageError(true);
-                          e.currentTarget.src = '';
-                        }}
                       />
                     ) : (
                       <AiOutlineUser size={24} />

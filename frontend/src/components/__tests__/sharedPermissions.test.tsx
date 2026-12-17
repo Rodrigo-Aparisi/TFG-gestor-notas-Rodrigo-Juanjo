@@ -1,3 +1,4 @@
+import { PrivateImage } from '../PrivateImage';
 import React from 'react';
 import { act, render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
@@ -16,9 +17,9 @@ const note: SharedNote = {
   shared_by: 'Owner',
   created_at: '2026-12-01',
 };
-const mockGet = vi.fn(async (): Promise<{ sharedNotes: SharedNote[] }> => ({ sharedNotes: [] }));
-const mockLeave = vi.fn(async (_id: string) => {});
-const mockUpdate = vi.fn(async (_id: string, _body: unknown) => ({ success: true }));
+const mockGet = vi.fn<() => Promise<{ sharedNotes: SharedNote[] }>>();
+const mockLeave = vi.fn<(id: string) => Promise<void>>();
+const mockUpdate = vi.fn<(id: string, body: unknown) => Promise<{ success: boolean }>>();
 vi.mock('../../services/api', () => ({
   noteService: {
     getSharedNotes: () => mockGet(),
@@ -26,8 +27,7 @@ vi.mock('../../services/api', () => ({
     updateSharedNote: (id: string, body: unknown) => mockUpdate(id, body),
   },
 }));
-const mockImage = vi.fn(() => ({ loaded: true, error: false }));
-vi.mock('../../hooks/useImageLoader', () => ({ useImageLoader: () => mockImage() }));
+vi.mock('../PrivateImage', () => ({ PrivateImage: vi.fn() }));
 const props = {
   focusedNoteId: null,
   handleFocus: () => {},
@@ -36,7 +36,7 @@ const props = {
 };
 beforeEach(() => {
   mockGet.mockReset().mockResolvedValue({ sharedNotes: [note] });
-  mockImage.mockReset().mockReturnValue({ loaded: true, error: false });
+  vi.mocked(PrivateImage).mockImplementation(({ src, alt }) => <img src={src} alt={alt} />);
   mockLeave.mockReset().mockResolvedValue(undefined);
   mockUpdate.mockReset().mockResolvedValue({ success: true });
   vi.spyOn(window, 'confirm').mockReturnValue(true);

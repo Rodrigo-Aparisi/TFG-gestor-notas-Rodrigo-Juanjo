@@ -1,3 +1,4 @@
+import { acceptMedia } from '../utils/mediaDescriptor';
 import { isRefreshConflict, waitRefreshConflict } from './refreshConflict';
 import axios from 'axios';
 import { User } from '../types';
@@ -7,6 +8,8 @@ import { createSessionCoordinator } from './sessionCoordinator';
 import { createSessionBridge, ChannelPort } from './sessionBridge';
 import {
   beginSession,
+  mediaCookieRevision,
+  markMediaCookies,
   closeSession,
   sessionVersion,
   localSessionVersion,
@@ -21,6 +24,10 @@ const api = axios.create({
   headers: {
     'X-Requested-With': 'XMLHttpRequest', // Defensa CSRF: el backend la exige en métodos mutantes
   },
+});
+api.interceptors.response.use(response => {
+  response.data = acceptMedia(response.data);
+  return response;
 });
 
 let channel: ChannelPort | undefined;
@@ -44,10 +51,17 @@ const bridge = createSessionBridge({
 });
 const refresh = createSessionCoordinator({
   store: tokenStore,
+  cookieVersion: mediaCookieRevision,
   version: sessionVersion,
   ...bridge,
-  request: async signal =>
-    (await api.post<{ token: string }>('/auth/refresh', {}, { signal })).data.token,
+  request: async signal => {
+    const epoch = tokenStore.epoch(),
+      version = sessionVersion();
+    const response = await api.post<{ token: string }>('/auth/refresh', {}, { signal });
+    if (epoch !== tokenStore.epoch() || version !== sessionVersion()) throw sessionClosedError();
+    markMediaCookies();
+    return response.data.token;
+  },
   conflict: isRefreshConflict,
   conflictWait: waitRefreshConflict,
 });
@@ -83,6 +97,11 @@ interface UpdateResponse {
 }
 
 export const authService = {
+  refreshMediaCookies: (revision: string): Promise<string> => {
+    if (synchronizeSession()) return Promise.reject(sessionClosedError());
+    return refresh.refresh(tokenStore.get(), revision);
+  },
+
   login: async (credentials: LoginCredentials): Promise<AuthResponse> => {
     await waitForSessionLogouts();
     synchronizeSession();
@@ -93,6 +112,7 @@ export const authService = {
       if (tokenStore.epoch() !== epoch || sessionVersion() !== version) throw sessionClosedError();
       if (response.data?.token) {
         beginSession();
+        markMediaCookies();
         tokenStore.set(response.data.token);
         localStorage.setItem('user', JSON.stringify(response.data.user));
       }

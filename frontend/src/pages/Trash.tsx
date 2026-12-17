@@ -1,3 +1,4 @@
+import { PrivateImage } from '../components/PrivateImage';
 import React, { useEffect } from 'react';
 import '../styles/notes.css';
 import { useNotes } from '../hooks/useNotes';
@@ -50,12 +51,7 @@ const Trash: React.FC = () => {
                 {note.images && note.images.length > 0 && (
                   <div className="note-images">
                     {note.images.map((imageUrl, index) => (
-                      <img
-                        key={index}
-                        src={`${import.meta.env.VITE_API_URL?.replace('/api', '')}${imageUrl}`}
-                        alt="Nota"
-                        className="note-image"
-                      />
+                      <PrivateImage key={index} src={imageUrl} alt="Nota" className="note-image" />
                     ))}
                   </div>
                 )}

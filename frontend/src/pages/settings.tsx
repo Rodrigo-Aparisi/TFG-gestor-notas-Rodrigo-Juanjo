@@ -1,3 +1,4 @@
+import { PrivateImage } from '../components/PrivateImage';
 import React, { useState, useEffect, useCallback, startTransition } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -20,14 +21,7 @@ const Settings = () => {
   const { user, logout: authLogout, updateUserProfile } = useAuth();
   const { updateSettings } = useSettings();
 
-  const {
-    profileImageUrl,
-    imageLoaded,
-    imageError,
-    setImageError,
-    setImageLoaded,
-    refreshProfileImage,
-  } = useProfileImage();
+  const { profileImageUrl, imageLoaded, imageError, refreshProfileImage } = useProfileImage();
 
   // Mueve estos estados dentro del componente
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
@@ -42,7 +36,6 @@ const Settings = () => {
       formData.append('image', event.target.files[0]);
       try {
         setIsUploadingImage(true);
-        setImageLoaded(false);
         const response = await accountService.updateUserProfileImage(formData);
 
         if (user) {
@@ -56,7 +49,6 @@ const Settings = () => {
       } catch {
         console.error('Error subiendo la imagen:');
         showMessage('Error al subir la imagen', 'error');
-        setImageError(true);
       } finally {
         setIsUploadingImage(false);
       }
@@ -374,16 +366,10 @@ const Settings = () => {
               <label>Imagen de perfil</label>
               <div className="profile-image-container">
                 {profileImageUrl && !imageError ? (
-                  <img
+                  <PrivateImage
                     src={profileImageUrl}
                     alt="Perfil"
                     className={`profile-image ${imageLoaded ? 'loaded' : ''}`}
-                    onLoad={() => setImageLoaded(true)}
-                    onError={e => {
-                      console.error('Error cargando imagen:');
-                      setImageError(true);
-                      e.currentTarget.src = '';
-                    }}
                   />
                 ) : (
                   <AiOutlineUser size={50} />

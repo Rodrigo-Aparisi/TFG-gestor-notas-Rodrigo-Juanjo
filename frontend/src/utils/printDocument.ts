@@ -1,27 +1,11 @@
+import { mediaPath } from './mediaDescriptor';
+import { loadMediaImage } from './loadMediaImage';
 export interface PrintOptions {
   author?: string;
   images?: string[];
   imageBaseUrl?: string;
 }
-const imagePath =
-  /^\/(?:note-images|uploads\/note-images|uploads\/group-note-images)\/[A-Za-z0-9_-][A-Za-z0-9_.-]*$/;
-export function localImagePath(value: string): string {
-  if (/[\\%"'<>\s]/.test(value) || value.includes('..') || value.startsWith('//')) {
-    throw new Error('Imagen no permitida');
-  }
-  const url = new URL(value, window.location.origin);
-  if (
-    url.origin !== window.location.origin ||
-    url.username ||
-    url.password ||
-    url.search ||
-    url.hash ||
-    !imagePath.test(url.pathname)
-  ) {
-    throw new Error('Imagen no permitida');
-  }
-  return url.pathname;
-}
+export const localImagePath = mediaPath;
 function appendText(doc: Document, parent: HTMLElement, value: string): void {
   const pattern = /(\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|\n)/g;
   let previous = 0;
@@ -86,31 +70,4 @@ export function buildPrintDocument(
   }
   return { images, rejected };
 }
-export function waitForImage(
-  image: HTMLImageElement,
-  url: string,
-  signal: AbortSignal
-): Promise<boolean> {
-  return new Promise(resolve => {
-    const finish = (ok: boolean) => {
-      clearTimeout(timer);
-      image.removeEventListener('load', loaded);
-      image.removeEventListener('error', failed);
-      signal.removeEventListener('abort', failed);
-      if (!ok) image.removeAttribute('src');
-      resolve(ok);
-    };
-    const loaded = () => finish(true);
-    const failed = () => finish(false);
-    const timer = setTimeout(failed, 10000);
-    image.addEventListener('load', loaded, { once: true });
-    image.addEventListener('error', failed, { once: true });
-    signal.addEventListener('abort', failed, { once: true });
-    if (signal.aborted) {
-      failed();
-      return;
-    }
-    image.src = url;
-    if (image.complete) finish(image.naturalWidth > 0);
-  });
-}
+export const waitForImage = loadMediaImage;

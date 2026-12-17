@@ -1,3 +1,4 @@
+import { PrivateImage } from '../PrivateImage';
 import React, { useEffect, useState, useRef } from 'react';
 import { GroupNote } from '../../types';
 
@@ -340,7 +341,7 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
               className="note-image-wrapper"
               style={{ position: 'relative', display: 'inline-block' }}
             >
-              <img
+              <PrivateImage
                 src={imageUrl}
                 alt={`Imagen ${index + 1}`}
                 style={{ maxWidth: '100%', maxHeight: '120px' }}

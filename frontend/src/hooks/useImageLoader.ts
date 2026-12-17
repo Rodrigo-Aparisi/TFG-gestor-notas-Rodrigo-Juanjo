@@ -1,43 +1,33 @@
+import { useEffect, useState } from 'react';
+import { useAuth } from '../contexts/AuthContext';
 import { tokenStore } from '../services/tokenStore';
-import { trackPrivateImage } from '../utils/privateMedia';
-import { useState, useEffect } from 'react';
-
-export const useImageLoader = (imageUrl: string) => {
-  const [error, setError] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-
+import { loadMediaImage } from '../utils/loadMediaImage';
+export const useImageLoader = (url: string) => {
+  const { user, loading } = useAuth();
+  const userId = user?.id;
+  const [loaded, setLoaded] = useState(false),
+    [error, setError] = useState(false);
   useEffect(() => {
-    setError(false);
     setLoaded(false);
-    if (!imageUrl) {
-      setError(true);
-      return;
-    }
-    const epoch = tokenStore.epoch();
-    const img = new Image();
-    const dispose = trackPrivateImage(img);
-    let active = true;
-    const valid = () => active && epoch === tokenStore.epoch();
-    img.onload = () => {
-      if (valid()) {
-        setLoaded(true);
-        setError(false);
+    setError(false);
+    if (loading || !userId || !tokenStore.get()) return;
+    const abort = new AbortController(),
+      epoch = tokenStore.epoch();
+    const unsubscribe = tokenStore.subscribeClose(() => {
+      abort.abort();
+      setLoaded(false);
+      setError(false);
+    });
+    void loadMediaImage(new Image(), url, abort.signal).then(ok => {
+      if (!abort.signal.aborted && epoch === tokenStore.epoch()) {
+        setLoaded(ok);
+        setError(!ok);
       }
-    };
-    img.onerror = () => {
-      if (valid()) {
-        setError(true);
-        setLoaded(false);
-      }
-    };
-    img.src = imageUrl.startsWith('http')
-      ? imageUrl
-      : `${import.meta.env.VITE_API_URL?.replace('/api', '')}${imageUrl}`;
+    });
     return () => {
-      active = false;
-      dispose();
+      unsubscribe();
+      abort.abort();
     };
-  }, [imageUrl]);
-
-  return { error, loaded };
+  }, [url, loading, userId]);
+  return { loaded, error };
 };

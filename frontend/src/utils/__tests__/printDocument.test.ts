@@ -1,3 +1,9 @@
+import { recoverMedia } from '../../services/mediaRecovery';
+vi.mock('../../services/mediaRecovery', () => ({ recoverMedia: vi.fn() }));
+const media = (n: string) =>
+  '/api/media/notes/11111111-1111-4111-8111-111111111111/attachments/' +
+  n.padStart(8, '0') +
+  '-1111-4111-8111-111111111111';
 import { expect, it, vi } from 'vitest';
 import { buildPrintDocument, localImagePath, waitForImage } from '../printDocument';
 it('título, autor y contenido hostiles son texto; solo genera formato cerrado', () => {
@@ -23,24 +29,22 @@ it.each([
   expect(() => localImagePath(value)).toThrow('Imagen no permitida');
 });
 it('admite únicamente rutas locales cerradas', () => {
-  expect(localImagePath('/uploads/note-images/a.png')).toBe('/uploads/note-images/a.png');
+  expect(localImagePath(media('1'))).toBe(media('1'));
 });
 it('espera load, error o plazo, y permite cancelar', async () => {
+  vi.mocked(recoverMedia).mockResolvedValue(false);
   vi.useFakeTimers();
   try {
     const image = document.createElement('img');
     const abort = new AbortController();
-    const loaded = waitForImage(image, '/note-images/a.png', abort.signal);
+    const loaded = waitForImage(image, media('1'), abort.signal);
     image.dispatchEvent(new Event('load'));
     await expect(loaded).resolves.toBe(true);
-    const failed = waitForImage(document.createElement('img'), '/note-images/b.png', abort.signal);
+    const failed = waitForImage(document.createElement('img'), media('2'), abort.signal);
     vi.advanceTimersByTime(10000);
+    await vi.runAllTimersAsync();
     await expect(failed).resolves.toBe(false);
-    const cancelled = waitForImage(
-      document.createElement('img'),
-      '/note-images/c.png',
-      abort.signal
-    );
+    const cancelled = waitForImage(document.createElement('img'), media('3'), abort.signal);
     abort.abort();
     await expect(cancelled).resolves.toBe(false);
     expect(vi.getTimerCount()).toBe(0);

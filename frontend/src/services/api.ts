@@ -1,3 +1,4 @@
+import { acceptMedia } from '../utils/mediaDescriptor';
 import axios, { InternalAxiosRequestConfig } from 'axios';
 import { authService } from './auth';
 import { User, UpdateReminderData, CreateReminderData } from '../types';
@@ -49,6 +50,10 @@ const api = axios.create({
     'X-Requested-With': 'XMLHttpRequest', // Defensa CSRF: el backend la exige en métodos mutantes
   },
 });
+api.interceptors.response.use(response => {
+  response.data = acceptMedia(response.data);
+  return response;
+});
 
 interface SessionRequest extends InternalAxiosRequestConfig {
   _epoch?: number;
@@ -63,6 +68,18 @@ api.interceptors.request.use((config: SessionRequest) => {
   if (config._epoch !== undefined && outdated(config)) throw sessionClosedError();
   config._epoch = tokenStore.epoch();
   config._version = sessionVersion();
+  if (
+    config.data &&
+    typeof config.data === 'object' &&
+    !(config.data instanceof FormData) &&
+    /(?:^|\/)(?:notes|user-groups)(?:\/|$)/.test(config.url || '')
+  ) {
+    const data = { ...config.data };
+    delete data.images;
+    delete data.attachments;
+    config.data = data;
+  }
+
   const controller = new AbortController();
   const external = config.signal;
   const externalCancellation = config.cancelToken;

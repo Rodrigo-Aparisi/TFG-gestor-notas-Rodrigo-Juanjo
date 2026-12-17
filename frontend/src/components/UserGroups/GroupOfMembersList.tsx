@@ -1,6 +1,6 @@
+import { PrivateImage } from '../PrivateImage';
 import React, { useState, useEffect } from 'react';
 import { GroupMember } from '../../types';
-import { getFullImageUrl } from '../../utils/imageHelpers';
 
 interface GroupOfMembersListProps {
   members: GroupMember[];
@@ -108,8 +108,8 @@ const GroupOfMembersList: React.FC<GroupOfMembersListProps> = ({
             <div key={member.id} className="member-item">
               <div className="member-info">
                 {member.profile_image ? (
-                  <img
-                    src={getFullImageUrl(member.profile_image)}
+                  <PrivateImage
+                    src={member.profile_image}
                     alt={member.username}
                     className="member-avatar"
                   />

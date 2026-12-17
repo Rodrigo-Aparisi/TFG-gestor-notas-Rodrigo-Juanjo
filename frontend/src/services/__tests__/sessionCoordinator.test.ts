@@ -188,3 +188,37 @@ it('la espera de conflicto consume el mismo presupuesto de cinco segundos', asyn
   expect((await p).name).toBe('RefreshTimeoutError');
   expect(f.request).toHaveBeenCalledTimes(1);
 });
+
+it('medios no acepta un vuelo ordinario terminado solo con token peer', async () => {
+  const f = fixture();
+  let revision = 'one';
+  const peer = vi.fn<NonNullable<RefreshPorts['peer']>>();
+  peer.mockResolvedValue('peer-access');
+  f.request.mockImplementation(async () => {
+    revision = 'two';
+    return 'fresh-access';
+  });
+  const c = createSessionCoordinator({ ...f, peer, cookieVersion: () => revision });
+  const ordinary = c.refresh(),
+    media = c.refresh(null, 'one');
+  await expect(ordinary).resolves.toBe('peer-access');
+  await expect(media).resolves.toBe('fresh-access');
+  expect(f.request).toHaveBeenCalledTimes(1);
+});
+it('medios bajo el lock aprovecha cookies renovadas por la otra pestaña', async () => {
+  const f = fixture();
+  let revision = 'one';
+  const peer = vi.fn<NonNullable<RefreshPorts['peer']>>();
+  peer.mockResolvedValue('fresh-peer');
+  const c = createSessionCoordinator({
+    ...f,
+    peer,
+    cookieVersion: () => revision,
+    exclusive: async (_signal, work) => {
+      revision = 'two';
+      return work();
+    },
+  });
+  await expect(c.refresh(null, 'one')).resolves.toBe('fresh-peer');
+  expect(f.request).not.toHaveBeenCalled();
+});

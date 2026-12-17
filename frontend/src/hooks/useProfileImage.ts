@@ -1,3 +1,4 @@
+import { loadMediaImage } from '../utils/loadMediaImage';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { getFullImageUrl } from '../utils/imageHelpers';
@@ -24,6 +25,7 @@ export function useProfileImage() {
   const loadImage = useCallback(
     (path: string) => {
       clear();
+      if (!getFullImageUrl(path)) return;
       if (loading || !userId) return;
       const epoch = tokenStore.epoch();
       const image = new Image();
@@ -31,21 +33,24 @@ export function useProfileImage() {
       owner.current = userId;
       dispose.current = trackPrivateImage(image);
       const valid = () => epoch === tokenStore.epoch() && active.current === image;
-      image.onload = () => {
-        if (valid()) {
-          setImageLoaded(true);
-          setImageError(false);
-        }
-      };
-      image.onerror = () => {
-        if (valid()) {
-          setImageLoaded(false);
-          setImageError(true);
-        }
-      };
       const url = getFullImageUrl(path);
+      if (!url) {
+        clear();
+        return;
+      }
+      const abort = new AbortController();
+      const tracked = dispose.current;
+      dispose.current = () => {
+        abort.abort();
+        tracked?.();
+      };
       setProfileImageUrl(url);
-      image.src = url;
+      void loadMediaImage(image, url, abort.signal).then(ok => {
+        if (valid() && !abort.signal.aborted) {
+          setImageLoaded(ok);
+          setImageError(!ok);
+        }
+      });
     },
     [clear, loading, userId]
   );

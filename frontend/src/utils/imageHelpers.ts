@@ -1,23 +1,15 @@
+import { mediaPath } from './mediaDescriptor';
 /**
  * Image utilities for handling profile images and uploads
  */
 
-/**
- * Constructs the full URL for a profile image
- * Handles both full URLs and relative paths
- * @param url - The image URL or path
- * @returns Full image URL
- */
+/** Acepta únicamente rutas relativas de medios autorizados. */
 export const getFullImageUrl = (url: string | undefined): string => {
-  if (!url) return '';
-
-  // If URL is already a complete path, return as is
-  if (url.startsWith('http') || url.startsWith('/uploads/')) {
-    return url;
+  try {
+    return mediaPath(url);
+  } catch {
+    return '';
   }
-
-  // If it's just a filename, construct the full path
-  return `/uploads/profile-images/${url.split('/').pop()}`;
 };
 
 /**

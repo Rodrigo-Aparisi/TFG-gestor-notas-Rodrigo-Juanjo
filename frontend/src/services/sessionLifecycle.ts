@@ -44,3 +44,8 @@ export async function waitForSessionLogouts(): Promise<void> {
     await new Promise<void>(resolve => setTimeout(resolve, Math.min(50, until - now)));
   }
 }
+
+const MEDIA_REVISION = 'olympus.session.media-revision';
+export const mediaCookieRevision = (): string => localStorage.getItem(MEDIA_REVISION) || 'initial';
+export const markMediaCookies = (): void =>
+  localStorage.setItem(MEDIA_REVISION, crypto.randomUUID());
