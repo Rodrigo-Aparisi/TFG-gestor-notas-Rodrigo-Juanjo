@@ -31,6 +31,12 @@ interface ApiErrorData {
   error?: string;
 }
 
+export type PendingOwnedGroup = {
+  id: string;
+  name: string;
+  actions: ('transferir' | 'eliminar')[];
+};
+
 export const accountService = {
   getUserSettings: async (userId: string): Promise<UserSettings> => {
     try {
@@ -129,21 +135,14 @@ export const accountService = {
     return items[0];
   },
 
-  deleteUserAccount: async (userId: string | undefined, password: string) => {
-    if (!userId) throw new Error('ID de usuario no proporcionado');
-
-    try {
-      const response = await api.delete(`/account/delete`, {
-        data: { password }, // Envía la contraseña en el cuerpo de la petición DELETE
-      });
-      return response.data;
-    } catch (error) {
-      console.error('Error al eliminar cuenta:');
-      if (axios.isAxiosError(error)) {
-        throw new Error(error.response?.data?.message || 'Error al eliminar la cuenta');
-      }
-      throw error;
-    }
+  previewDeletion: async (password: string): Promise<{ pendingGroups: PendingOwnedGroup[] }> =>
+    (await api.post('/account/deletion-preview', { password })).data,
+  deleteUserAccount: async (
+    userId: string | undefined,
+    password: string
+  ): Promise<{ message: string }> => {
+    if (!userId) throw new Error('Sesión no disponible');
+    return (await api.delete('/account/delete', { data: { password } })).data;
   },
 };
 

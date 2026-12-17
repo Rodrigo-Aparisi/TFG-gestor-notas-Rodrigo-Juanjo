@@ -1,7 +1,9 @@
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import Groups from '../Groups';
+import { useLocation } from 'react-router-dom';
+vi.mock('react-router-dom', () => ({ useLocation: vi.fn() }));
 const mockExportAsPDF = vi.fn();
 vi.mock('../../utils/exportHelpers', () => ({
   exportAsPDF: (...args: unknown[]) => mockExportAsPDF(...args),
@@ -42,6 +44,15 @@ vi.mock('../../components/UserGroups/UserGroupSidebar', () => ({ default: () => 
 vi.mock('../../components/UserGroups/CreateGroupNoteForm', () => ({ default: () => null }));
 vi.mock('../../components/UserGroups/GroupOfMembersList', () => ({ default: () => null }));
 vi.mock('../../components/UserGroups/GroupTabs', () => ({ default: () => null }));
+beforeEach(() => {
+  vi.mocked(useLocation).mockReturnValue({
+    pathname: '/groups',
+    search: '',
+    hash: '',
+    state: null,
+    key: 'test',
+  });
+});
 it('el callback entregado por Groups al menú usa impresión segura', () => {
   render(<Groups />);
   fireEvent.click(screen.getByText('PDF de grupo'));

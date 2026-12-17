@@ -1,6 +1,7 @@
 import { attachments, attachmentMessage } from '../services/attachments';
 import { isSessionClosedError } from '../services/tokenStore';
 import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import '../styles/groups.css';
 import { useAuth } from '../hooks/useAuth';
@@ -19,6 +20,7 @@ import api from '../services/api';
 import { exportAsPDF } from '../utils/exportHelpers';
 
 const Groups: React.FC = () => {
+  const location = useLocation();
   const { user } = useAuth();
   const { autoResizeTextarea } = useTextareaResize();
   const {
@@ -48,6 +50,11 @@ const Groups: React.FC = () => {
     setNewNote,
     setEditingNote,
   } = useUserGroups();
+
+  useEffect(() => {
+    const id = new URLSearchParams(location.search).get('group');
+    if (id && selectedGroup?.id !== id && userGroups.some(g => g.id === id)) void selectGroup(id);
+  }, [location.search, selectedGroup?.id, userGroups, selectGroup]);
 
   const [transferTarget, setTransferTarget] = useState<string | null>(null);
   useEffect(() => setTransferTarget(null), [selectedGroup?.id]);

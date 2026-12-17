@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
 import { useSettings } from '../contexts/SettingsContext';
+import { AccountDeletion } from '../components/AccountDeletion';
 import { accountService } from '../services/accountService';
 import themeService from '../services/themeService';
 import { SettingsState } from '../contexts/SettingsContext';
@@ -24,11 +25,6 @@ const Settings = () => {
 
   const { profileImageUrl, imageLoaded, imageError, setImageError, refreshProfileImage } =
     useProfileImage();
-
-  // Mueve estos estados dentro del componente
-  const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
-  const [deleteConfirmText, setDeleteConfirmText] = useState('');
-  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
 
   const [isUploadingImage, setIsUploadingImage] = useState(false);
 
@@ -63,39 +59,6 @@ const Settings = () => {
     } catch (e) {
       if (isSessionClosedError(e)) return;
       showMessage(attachmentMessage(e), 'error');
-    }
-  };
-
-  const handleDeleteAccount = async () => {
-    if (deleteConfirmText !== 'ELIMINAR') {
-      showMessage('Por favor, escribe ELIMINAR para confirmar', 'error');
-      return;
-    }
-
-    // Solicitar la contraseña actual
-    if (!userData.currentPassword) {
-      showMessage('Debes introducir tu contraseña actual para eliminar la cuenta', 'error');
-      return;
-    }
-
-    setIsDeletingAccount(true);
-    try {
-      // Pasar la contraseña actual
-      await accountService.deleteUserAccount(user?.id, userData.currentPassword);
-
-      showMessage('Cuenta eliminada correctamente', 'success');
-
-      // Cerrar sesión (esperando a que termine) y redirigir al login
-      await authLogout();
-      setTimeout(() => {
-        navigate('/login', { replace: true });
-      }, 2000);
-    } catch (error) {
-      console.error('Error al eliminar la cuenta:');
-      showMessage(error instanceof Error ? error.message : 'Error al eliminar la cuenta', 'error');
-    } finally {
-      setIsDeletingAccount(false);
-      setShowDeleteConfirmation(false);
     }
   };
 
@@ -626,100 +589,16 @@ const Settings = () => {
 
               {/* Sección para eliminar la cuenta */}
               <div id="cuenta-eliminar" className="account-section delete-account-section">
-                <h3>Eliminar cuenta</h3>
-                <div className="delete-account-container">
-                  <p className="delete-warning">
-                    Al eliminar tu cuenta, se borrarán permanentemente todos tus datos, incluyendo
-                    notas, recordatorios y configuraciones personales. Esta acción no se puede
-                    deshacer.
-                  </p>
-
-                  {!showDeleteConfirmation ? (
-                    <button
-                      type="button"
-                      className="delete-account-button"
-                      onClick={() => setShowDeleteConfirmation(true)}
-                    >
-                      Eliminar mi cuenta
-                    </button>
-                  ) : (
-                    <div className="delete-confirmation">
-                      <p>
-                        Para confirmar la eliminación de tu cuenta, escribe "ELIMINAR" en el campo a
-                        continuación:
-                      </p>
-                      <input
-                        type="text"
-                        value={deleteConfirmText}
-                        onChange={e => setDeleteConfirmText(e.target.value)}
-                        placeholder="Escribe ELIMINAR"
-                        className="delete-confirm-input"
-                      />
-
-                      <div className="password-input-container">
-                        <label>Ingresa tu contraseña actual para confirmar:</label>
-                        <input
-                          type={showPasswords.currentPassword ? 'text' : 'password'}
-                          name="currentPassword"
-                          value={userData.currentPassword}
-                          onChange={handleChange}
-                          required
-                          className="delete-confirm-password"
-                        />
-                        <button
-                          type="button"
-                          className="password-toggle"
-                          onClick={() =>
-                            setShowPasswords(prev => ({
-                              ...prev,
-                              currentPassword: !prev.currentPassword,
-                            }))
-                          }
-                          aria-label={
-                            showPasswords.currentPassword
-                              ? 'Ocultar contraseña'
-                              : 'Mostrar contraseña'
-                          }
-                          aria-pressed={showPasswords.currentPassword}
-                          style={{
-                            background: 'none',
-                            border: 'none',
-                            cursor: 'pointer',
-                            padding: 0,
-                          }}
-                        >
-                          {showPasswords.currentPassword ? (
-                            <AiOutlineEyeInvisible />
-                          ) : (
-                            <AiOutlineEye />
-                          )}
-                        </button>
-                      </div>
-
-                      <div className="delete-buttons">
-                        <button
-                          type="button"
-                          className="confirm-delete-button"
-                          onClick={handleDeleteAccount}
-                          disabled={isDeletingAccount}
-                        >
-                          {isDeletingAccount ? 'Eliminando...' : 'Confirmar eliminación'}
-                        </button>
-                        <button
-                          type="button"
-                          className="cancel-delete-button"
-                          onClick={() => {
-                            setShowDeleteConfirmation(false);
-                            setDeleteConfirmText('');
-                          }}
-                          disabled={isDeletingAccount}
-                        >
-                          Cancelar
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
+                {user && (
+                  <AccountDeletion
+                    key={user.id}
+                    userId={user.id}
+                    onDeleted={async () => {
+                      await authLogout();
+                      navigate('/login', { replace: true });
+                    }}
+                  />
+                )}
               </div>
             </form>
           </section>

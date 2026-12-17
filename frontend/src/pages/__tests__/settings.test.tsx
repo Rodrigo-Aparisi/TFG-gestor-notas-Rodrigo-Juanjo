@@ -52,6 +52,7 @@ vi.mock('../../services/accountService', () => ({
     getUserSettings: vi.fn(),
     updateUser: vi.fn(),
     deleteUserAccount: vi.fn(),
+    previewDeletion: vi.fn(),
   },
 }));
 
@@ -86,6 +87,7 @@ describe('Settings page', () => {
   beforeEach(() => {
     localStorage.clear();
     mockUser = baseUser;
+    vi.mocked(accountService.previewDeletion).mockResolvedValue({ pendingGroups: [] });
     mockGetUserSettings.mockReset();
     mockGetUserSettings.mockResolvedValue({
       theme: 'dark',
@@ -222,10 +224,10 @@ describe('Settings page', () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       renderSettings();
 
-      await user.click(screen.getByRole('button', { name: 'Eliminar mi cuenta' }));
-      await user.type(screen.getByPlaceholderText('Escribe ELIMINAR'), 'ELIMINAR');
-      await user.type(passwordField('currentPassword'), 'Actual123');
-      await user.click(screen.getByRole('button', { name: 'Confirmar eliminación' }));
+      await user.type(screen.getByLabelText('Contraseña actual para la baja'), 'Actual123');
+      await user.click(screen.getByRole('button', { name: 'Revisar baja de cuenta' }));
+      await user.type(await screen.findByLabelText('Escribe ELIMINAR'), 'ELIMINAR');
+      await user.click(screen.getByRole('button', { name: 'Confirmar baja de cuenta' }));
 
       await expectRedirectOnlyAfterLogout();
     });

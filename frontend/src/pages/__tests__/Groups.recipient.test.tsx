@@ -2,6 +2,8 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import Groups from '../Groups';
+import { useLocation } from 'react-router-dom';
+vi.mock('react-router-dom', () => ({ useLocation: vi.fn() }));
 const mockAdd = vi.fn<(_data: unknown) => Promise<boolean>>();
 const mockClose = vi.fn();
 vi.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'actor' } }) }));
@@ -37,6 +39,13 @@ vi.mock('../../components/UserGroups/CreateGroupNoteForm', () => ({ default: () 
 vi.mock('../../components/UserGroups/GroupOfMembersList', () => ({ default: () => null }));
 vi.mock('../../components/UserGroups/GroupTabs', () => ({ default: () => null }));
 beforeEach(() => {
+  vi.mocked(useLocation).mockReturnValue({
+    pathname: '/groups',
+    search: '',
+    hash: '',
+    state: null,
+    key: 'test',
+  });
   mockAdd.mockReset().mockResolvedValue(true);
   mockClose.mockClear();
 });

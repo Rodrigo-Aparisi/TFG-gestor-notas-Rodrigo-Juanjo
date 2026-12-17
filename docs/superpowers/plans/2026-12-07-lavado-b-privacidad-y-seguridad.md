@@ -18162,7 +18162,7 @@ Las decisiones de servidor nunca usan el usuario de localStorage. Esta tarea con
 
 ### Task 13.6: Revisar grupos propios antes de confirmar la baja en Ajustes
 
-**Files:** crear `frontend/src/components/AccountDeletion.tsx`, `frontend/src/components/__tests__/AccountDeletion.test.tsx`; modificar `frontend/src/services/accountService.ts`, `frontend/src/pages/settings.tsx`, `frontend/src/pages/Groups.tsx` y las expectativas de baja de `frontend/src/pages/__tests__/settings.test.tsx`.
+**Files:** crear `frontend/src/components/AccountDeletion.tsx`, `frontend/src/components/__tests__/AccountDeletion.test.tsx`; modificar `frontend/src/services/accountService.ts`, `frontend/src/pages/settings.tsx`, `frontend/src/pages/Groups.tsx` y las expectativas de baja de `frontend/src/pages/__tests__/settings.test.tsx`, además de los mocks de ubicación en `frontend/src/pages/__tests__/Groups.recipient.test.tsx` y `frontend/src/pages/__tests__/Groups.export.test.tsx`.
 
 **Interfaces:**
 
