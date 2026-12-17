@@ -184,15 +184,7 @@ const GroupOfMembersList: React.FC<GroupOfMembersListProps> = ({
                 {showLeaveButton && (
                   <button
                     className="leave-group-btn"
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          '¿Abandonar este grupo? Perderás el acceso a todas sus notas.'
-                        )
-                      ) {
-                        handleRemoveMember(member.user_id);
-                      }
-                    }}
+                    onClick={() => handleRemoveMember(member.user_id)}
                     style={{
                       backgroundColor: '#ff9800',
                       color: 'white',

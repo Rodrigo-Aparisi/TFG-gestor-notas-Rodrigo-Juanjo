@@ -9,6 +9,12 @@ const png = Buffer.from(
   'base64'
 );
 const labels = [
+  'b13-transfer',
+  'b13-delete',
+  'b13-leave',
+  'b13-account',
+  'b13-password',
+  'b13-owner-exit',
   'b12-note',
   'b12-group',
   'b12-profile',
