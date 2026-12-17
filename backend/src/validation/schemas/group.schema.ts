@@ -17,11 +17,6 @@ const groupDescriptionSchema = z
   .max(500, 'La descripción no puede exceder 500 caracteres')
   .optional();
 
-// Schema de rol de miembro
-const memberRoleSchema = z.enum(['owner', 'admin', 'member'], {
-  error: 'Rol inválido. Debe ser: owner, admin o member',
-});
-
 /**
  * CREAR GRUPO
  */
@@ -63,15 +58,10 @@ export const updateGroupDescriptionSchema = z
 /**
  * AÑADIR MIEMBRO
  */
-export const addGroupMemberSchema = z
-  .object({
-    recipientUserId: z.string().uuid(),
-    role: z
-      .enum(['admin', 'member'], {
-        error: 'Rol debe ser admin o member (owner solo puede haber uno)',
-      })
-      .default('member'),
-  })
+export const addGroupMemberSchema = z.object({ recipientUserId: z.string().uuid() }).strict();
+export const invitationParams = z.object({ invitationId: z.string().uuid() }).strict();
+export const managedInvitationParams = z
+  .object({ id: z.string().uuid(), invitationId: z.string().uuid() })
   .strict();
 
 /**
@@ -84,11 +74,6 @@ export const updateMemberRoleSchema = z
     }),
   })
   .strict();
-
-/**
- * INVITAR POR EMAIL
- */
-export const inviteByEmailSchema = z.object({ recipientUserId: z.string().uuid() }).strict();
 
 /**
  * TRANSFERIR PROPIEDAD
@@ -107,5 +92,4 @@ export type RenameGroupInput = z.infer<typeof renameGroupSchema>;
 export type UpdateGroupDescriptionInput = z.infer<typeof updateGroupDescriptionSchema>;
 export type AddGroupMemberInput = z.infer<typeof addGroupMemberSchema>;
 export type UpdateMemberRoleInput = z.infer<typeof updateMemberRoleSchema>;
-export type InviteByEmailInput = z.infer<typeof inviteByEmailSchema>;
 export type TransferOwnershipInput = z.infer<typeof transferOwnershipSchema>;

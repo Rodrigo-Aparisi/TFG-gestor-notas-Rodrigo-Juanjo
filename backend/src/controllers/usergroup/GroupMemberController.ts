@@ -1,7 +1,7 @@
+import { createInvitation } from '../../services/groupInvitations';
 import { changeMember, transferGroup } from '../../services/groupOperations';
 import { searchGroupUsersQuery } from '../../validation/schemas/operations.schema';
-import { BodyRequest, queryInput } from '../../middleware/validate';
-import * as schema_group from '../../validation/schemas/group.schema';
+import { queryInput } from '../../middleware/validate';
 import { Request, Response, NextFunction } from 'express';
 import { pool } from '../../database';
 import { ForbiddenError, BadRequestError } from '../../errors/AppError';
@@ -64,17 +64,14 @@ export class GroupMemberController {
     }
   }
 
-  // Add a member to the group
   async addGroupMember(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const member = await changeMember(
+      const invitation = await createInvitation(
         req.user?.id ?? '',
         req.params.id,
-        req.body.recipientUserId,
-        'add',
-        req.body.role ?? 'member'
+        req.body.recipientUserId
       );
-      res.status(201).json({ message: 'Miembro añadido correctamente', member });
+      res.status(201).json({ message: 'Invitación enviada', invitation });
     } catch (e) {
       next(e);
     }
@@ -104,17 +101,6 @@ export class GroupMemberController {
     } catch (e) {
       next(e);
     }
-  }
-
-  // Invite user by email
-  async inviteUserByEmail(
-    req: BodyRequest<typeof schema_group.inviteByEmailSchema>,
-    res: Response,
-    next: NextFunction
-  ): Promise<void> {
-    const memberReq = req as BodyRequest<typeof schema_group.addGroupMemberSchema>;
-    memberReq.body = { ...req.body, role: 'member' };
-    await this.addGroupMember(memberReq, res, next);
   }
 
   // Search users to add to group

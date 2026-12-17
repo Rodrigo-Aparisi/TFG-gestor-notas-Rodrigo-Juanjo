@@ -138,7 +138,7 @@ it.each([
   ['Editor', 'remove', 'Revoked', 'member', 403],
   ['Editor', 'remove', 'Owner', 'member', 403],
   ['Reader', 'role', 'Editor', 'member', 403],
-  ['Editor', 'add', 'Stranger', 'admin', 403],
+  ['Editor', 'add', 'Stranger', 'admin', 400],
   ['Owner', 'role', 'Reader', 'admin', 200],
 ] as const)('%s %s %s requiere autoridad', async (who, op, target, role, status) => {
   const url = f.base + '/members';

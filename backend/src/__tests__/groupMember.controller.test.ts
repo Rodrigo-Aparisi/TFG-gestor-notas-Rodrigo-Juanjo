@@ -1,3 +1,5 @@
+import { createInvitation } from '../services/groupInvitations';
+jest.mock('../services/groupInvitations', () => ({ createInvitation: jest.fn() }));
 import { changeMember, transferGroup, groupTransaction } from '../services/groupOperations';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../errors/AppError';
 jest.mock('../services/groupOperations', () => ({
@@ -120,40 +122,40 @@ describe('GroupMemberController', () => {
   // ─── addGroupMember ────────────────────────────────────────────────────────
 
   describe('addGroupMember', () => {
-    it('añade un miembro exitosamente (owner añade member)', async () => {
+    it('crea una invitación sin añadir membresía', async () => {
       const req = makeReq({ body: { recipientUserId: MEMBER_ID, role: 'member' } }) as Request;
       const res = makeRes() as Response;
       const newMember = {
         id: 'nm1',
-        user_id: 'new-user-id',
-        username: 'newmember',
-        role: 'member',
+        group_id: GROUP_ID,
+        inviter_id: OWNER_ID,
+        recipient_id: MEMBER_ID,
+        created_at: new Date(),
+        expires_at: new Date(),
+        answered_at: null,
+        state: 'pendiente' as const,
       };
-      jest.mocked(changeMember).mockResolvedValueOnce(newMember);
+      jest.mocked(createInvitation).mockResolvedValueOnce(newMember);
       await controller.addGroupMember(req, res, mockNext as unknown as NextFunction);
-      expect(changeMember).toHaveBeenCalledWith(
+      expect(createInvitation).toHaveBeenCalledWith(
         req.user?.id,
         req.params.id,
-        req.body.recipientUserId,
-        'add',
-        req.body.role ?? 'member'
+        req.body.recipientUserId
       );
       expect(res.status).toHaveBeenCalledWith(201);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ member: newMember }));
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ invitation: newMember }));
     });
 
     it('llama a next(400) cuando falta el username', async () => {
       const req = makeReq({ body: { role: 'member' } }) as Request;
       const res = makeRes() as Response;
 
-      jest.mocked(changeMember).mockRejectedValueOnce(new BadRequestError('Petición inválida'));
+      jest.mocked(createInvitation).mockRejectedValueOnce(new BadRequestError('Petición inválida'));
       await controller.addGroupMember(req, res, mockNext as unknown as NextFunction);
-      expect(changeMember).toHaveBeenCalledWith(
+      expect(createInvitation).toHaveBeenCalledWith(
         req.user?.id,
         req.params.id,
-        req.body.recipientUserId,
-        'add',
-        req.body.role ?? 'member'
+        req.body.recipientUserId
       );
       expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
     });
@@ -162,14 +164,12 @@ describe('GroupMemberController', () => {
       const req = makeReq({ body: { recipientUserId: MEMBER_ID, role: 'superadmin' } }) as Request;
       const res = makeRes() as Response;
 
-      jest.mocked(changeMember).mockRejectedValueOnce(new BadRequestError('Petición inválida'));
+      jest.mocked(createInvitation).mockRejectedValueOnce(new BadRequestError('Petición inválida'));
       await controller.addGroupMember(req, res, mockNext as unknown as NextFunction);
-      expect(changeMember).toHaveBeenCalledWith(
+      expect(createInvitation).toHaveBeenCalledWith(
         req.user?.id,
         req.params.id,
-        req.body.recipientUserId,
-        'add',
-        req.body.role ?? 'member'
+        req.body.recipientUserId
       );
       expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
     });
@@ -181,14 +181,12 @@ describe('GroupMemberController', () => {
       }) as Request;
       const res = makeRes() as Response;
 
-      jest.mocked(changeMember).mockRejectedValueOnce(new ForbiddenError('Sin permiso'));
+      jest.mocked(createInvitation).mockRejectedValueOnce(new ForbiddenError('Sin permiso'));
       await controller.addGroupMember(req, res, mockNext as unknown as NextFunction);
-      expect(changeMember).toHaveBeenCalledWith(
+      expect(createInvitation).toHaveBeenCalledWith(
         req.user?.id,
         req.params.id,
-        req.body.recipientUserId,
-        'add',
-        req.body.role ?? 'member'
+        req.body.recipientUserId
       );
       expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 403 }));
     });
@@ -200,14 +198,12 @@ describe('GroupMemberController', () => {
       }) as Request;
       const res = makeRes() as Response;
 
-      jest.mocked(changeMember).mockRejectedValueOnce(new ForbiddenError('Sin permiso'));
+      jest.mocked(createInvitation).mockRejectedValueOnce(new ForbiddenError('Sin permiso'));
       await controller.addGroupMember(req, res, mockNext as unknown as NextFunction);
-      expect(changeMember).toHaveBeenCalledWith(
+      expect(createInvitation).toHaveBeenCalledWith(
         req.user?.id,
         req.params.id,
-        req.body.recipientUserId,
-        'add',
-        req.body.role ?? 'member'
+        req.body.recipientUserId
       );
       expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 403 }));
     });
@@ -216,14 +212,12 @@ describe('GroupMemberController', () => {
       const req = makeReq({ body: { recipientUserId: MEMBER_ID, role: 'member' } }) as Request;
       const res = makeRes() as Response;
 
-      jest.mocked(changeMember).mockRejectedValueOnce(new NotFoundError('No encontrado'));
+      jest.mocked(createInvitation).mockRejectedValueOnce(new NotFoundError('No encontrado'));
       await controller.addGroupMember(req, res, mockNext as unknown as NextFunction);
-      expect(changeMember).toHaveBeenCalledWith(
+      expect(createInvitation).toHaveBeenCalledWith(
         req.user?.id,
         req.params.id,
-        req.body.recipientUserId,
-        'add',
-        req.body.role ?? 'member'
+        req.body.recipientUserId
       );
       expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 404 }));
     });
@@ -232,14 +226,12 @@ describe('GroupMemberController', () => {
       const req = makeReq({ body: { recipientUserId: MEMBER_ID, role: 'member' } }) as Request;
       const res = makeRes() as Response;
 
-      jest.mocked(changeMember).mockRejectedValueOnce(new BadRequestError('Petición inválida'));
+      jest.mocked(createInvitation).mockRejectedValueOnce(new BadRequestError('Petición inválida'));
       await controller.addGroupMember(req, res, mockNext as unknown as NextFunction);
-      expect(changeMember).toHaveBeenCalledWith(
+      expect(createInvitation).toHaveBeenCalledWith(
         req.user?.id,
         req.params.id,
-        req.body.recipientUserId,
-        'add',
-        req.body.role ?? 'member'
+        req.body.recipientUserId
       );
       expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
     });
@@ -263,18 +255,16 @@ describe('GroupMemberController', () => {
         }
         return { rows: [] };
       });
-      jest.mocked(changeMember).mockImplementationOnce((actor, group, target) =>
+      jest.mocked(createInvitation).mockImplementationOnce((actor, group, target) =>
         groupTransaction(actor, group, [target], async () => {
           throw failure;
         })
       );
       await controller.addGroupMember(req, res, mockNext as unknown as NextFunction);
-      expect(changeMember).toHaveBeenCalledWith(
+      expect(createInvitation).toHaveBeenCalledWith(
         req.user?.id,
         req.params.id,
-        req.body.recipientUserId,
-        'add',
-        req.body.role ?? 'member'
+        req.body.recipientUserId
       );
       expect(client.query).toHaveBeenCalledWith('ROLLBACK');
       expect(mockNext).toHaveBeenCalledWith(expect.any(Error));
@@ -364,7 +354,7 @@ describe('GroupMemberController', () => {
             : statusCode === 403
               ? new ForbiddenError('Sin permiso')
               : new NotFoundError('No encontrado');
-        jest.mocked(changeMember).mockImplementationOnce((actor, group) =>
+        jest.mocked(createInvitation).mockImplementationOnce((actor, group) =>
           groupTransaction(actor, group, [], async () => {
             throw failure;
           })

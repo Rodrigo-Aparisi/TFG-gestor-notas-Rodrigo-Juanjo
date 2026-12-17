@@ -40,7 +40,6 @@ export class UserGroupController {
   addGroupMember = groupMemberController.addGroupMember.bind(groupMemberController);
   removeGroupMember = groupMemberController.removeGroupMember.bind(groupMemberController);
   updateMemberRole = groupMemberController.updateMemberRole.bind(groupMemberController);
-  inviteUserByEmail = groupMemberController.inviteUserByEmail.bind(groupMemberController);
   searchUsers = groupMemberController.searchUsers.bind(groupMemberController);
   leaveGroup = groupMemberController.leaveGroup.bind(groupMemberController);
   transferOwnership = groupMemberController.transferOwnership.bind(groupMemberController);

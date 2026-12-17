@@ -1,3 +1,4 @@
+import { answerInvitation, listIncoming, listManaged } from '../services/groupInvitations';
 import * as op from '../validation/schemas/operations.schema';
 import {
   validate as checkBody,
@@ -18,7 +19,8 @@ import {
   updateGroupDescriptionSchema,
   addGroupMemberSchema,
   updateMemberRoleSchema,
-  inviteByEmailSchema,
+  invitationParams,
+  managedInvitationParams,
   transferOwnershipSchema,
   deleteGroupSchema,
 } from '../validation/schemas/group.schema';
@@ -28,6 +30,59 @@ const userGroupController = new UserGroupController();
 
 // Middleware para todas las rutas
 router.use(authenticateToken);
+
+router.get(
+  '/invitations',
+  checkQuery(op.emptyBody),
+  asyncHandler(async (req, res) => {
+    res.json({ invitations: await listIncoming(req.user?.id ?? '') });
+  })
+);
+router.post(
+  '/invitations/:invitationId/accept',
+  checkParams(invitationParams),
+  checkBody(op.emptyBody),
+  asyncHandler(async (req, res) => {
+    res.json({
+      invitation: await answerInvitation(req.user?.id ?? '', req.params.invitationId, 'accept'),
+    });
+  })
+);
+router.post(
+  '/invitations/:invitationId/reject',
+  checkParams(invitationParams),
+  checkBody(op.emptyBody),
+  asyncHandler(async (req, res) => {
+    res.json({
+      invitation: await answerInvitation(req.user?.id ?? '', req.params.invitationId, 'reject'),
+    });
+  })
+);
+router.get(
+  '/:id/invitations',
+  checkParams(op.idParams),
+  checkQuery(op.emptyBody),
+  requireGroupMember,
+  asyncHandler(async (req, res) => {
+    res.json({ invitations: await listManaged(req.user?.id ?? '', req.params.id) });
+  })
+);
+router.post(
+  '/:id/invitations/:invitationId/revoke',
+  checkParams(managedInvitationParams),
+  checkBody(op.emptyBody),
+  requireGroupMember,
+  asyncHandler(async (req, res) => {
+    res.json({
+      invitation: await answerInvitation(
+        req.user?.id ?? '',
+        req.params.invitationId,
+        'revoke',
+        req.params.id
+      ),
+    });
+  })
+);
 
 // Rutas para grupos de usuarios
 router.get('/', asyncHandler(userGroupController.getUserGroups.bind(userGroupController)));
@@ -146,13 +201,6 @@ router.patch(
 // Ruta para subir imágenes - usando el mismo middleware que en notesRoutes
 
 // Rutas adicionales
-router.post(
-  '/:id/invite',
-  checkParams(op.idParams),
-  validate(inviteByEmailSchema),
-  requireGroupMember,
-  asyncHandler(userGroupController.inviteUserByEmail.bind(userGroupController))
-);
 router.get(
   '/:id/search-users',
   checkParams(op.idParams),

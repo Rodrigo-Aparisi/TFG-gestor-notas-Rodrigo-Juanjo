@@ -276,21 +276,20 @@ describe('Group Validation Schemas', () => {
     it('should validate adding member with valid role', () => {
       const validData = {
         recipientUserId: '550e8400-e29b-41d4-a716-446655440001',
-        role: 'member',
       };
 
       const result = addGroupMemberSchema.safeParse(validData);
       expect(result.success).toBe(true);
     });
 
-    it('should validate adding admin', () => {
+    it('should reject adding admin without acceptance', () => {
       const validData = {
         recipientUserId: '550e8400-e29b-41d4-a716-446655440001',
         role: 'admin',
       };
 
       const result = addGroupMemberSchema.safeParse(validData);
-      expect(result.success).toBe(true);
+      expect(result.success).toBe(false);
     });
 
     it('should reject invalid role', () => {

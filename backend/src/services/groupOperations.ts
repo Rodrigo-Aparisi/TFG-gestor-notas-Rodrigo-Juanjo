@@ -75,10 +75,10 @@ export async function changeMember(
   actor: string,
   group: string,
   target: string,
-  action: 'add' | 'remove' | 'role',
+  action: 'remove' | 'role',
   wanted: string = 'member'
 ) {
-  if (!target || !['admin', 'member'].includes(wanted)) {
+  if (!target || !['admin', 'member'].includes(wanted) || !['remove', 'role'].includes(action)) {
     throw new BadRequestError('Miembro o rol inválido');
   }
   return groupTransaction(actor, group, [target], async (c, role, owner) => {
@@ -88,51 +88,31 @@ export async function changeMember(
         target,
       ])
     ).rows[0];
-    if (action === 'add') {
-      if (!['owner', 'admin'].includes(role) || (wanted === 'admin' && role !== 'owner')) {
-        throw new ForbiddenError('Solo el propietario puede nombrar administradores');
+    if (!existing) {
+      throw new NotFoundError('Miembro no encontrado');
+    }
+    if (target === owner || existing.role === 'owner') {
+      throw new ForbiddenError('Transfiere la propiedad o elimina el grupo antes de salir');
+    }
+    if (action === 'role') {
+      if (role !== 'owner' || actor !== owner) {
+        throw new ForbiddenError('Solo el propietario puede cambiar roles');
       }
-      if (!(await c.query('SELECT id FROM users WHERE id=$1', [target])).rowCount) {
-        throw new NotFoundError('Usuario no encontrado');
-      }
-      if (existing) {
-        throw new BadRequestError('El usuario ya es miembro del grupo');
-      }
-      await c.query('INSERT INTO group_members(group_id,user_id,role) VALUES($1,$2,$3)', [
+      await c.query('UPDATE group_members SET role=$3 WHERE group_id=$1 AND user_id=$2', [
         group,
         target,
         wanted,
       ]);
     } else {
-      if (!existing) {
-        throw new NotFoundError('Miembro no encontrado');
+      if (
+        target !== actor &&
+        role !== 'owner' &&
+        !(role === 'admin' && existing.role === 'member')
+      ) {
+        throw new ForbiddenError('No puedes eliminar a este miembro');
       }
-      if (target === owner || existing.role === 'owner') {
-        throw new ForbiddenError('Transfiere la propiedad o elimina el grupo antes de salir');
-      }
-      if (action === 'role') {
-        if (role !== 'owner' || actor !== owner) {
-          throw new ForbiddenError('Solo el propietario puede cambiar roles');
-        }
-        await c.query('UPDATE group_members SET role=$3 WHERE group_id=$1 AND user_id=$2', [
-          group,
-          target,
-          wanted,
-        ]);
-      } else {
-        if (
-          target !== actor &&
-          role !== 'owner' &&
-          !(role === 'admin' && existing.role === 'member')
-        ) {
-          throw new ForbiddenError('No puedes eliminar a este miembro');
-        }
-        await c.query('DELETE FROM group_members WHERE group_id=$1 AND user_id=$2', [
-          group,
-          target,
-        ]);
-        return null;
-      }
+      await c.query('DELETE FROM group_members WHERE group_id=$1 AND user_id=$2', [group, target]);
+      return null;
     }
     return (
       await c.query(

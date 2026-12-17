@@ -38,8 +38,14 @@ it.each(
       ] as const
   )
 )('rechaza contrato antiguo o ambiguo %#', async (method, url, body) => {
+  const retired = url.endsWith('/invite');
+  if (retired) {
+    (pool.query as jest.Mock).mockResolvedValue({ rows: [{ is_member: true }], rowCount: 1 });
+  }
   const result = await request(app)[method](url).send(body);
-  expect(result.status).toBe(400);
-  expect(pool.query).not.toHaveBeenCalled();
+  expect(result.status).toBe(retired ? 404 : 400);
+  if (!retired) {
+    expect(pool.query).not.toHaveBeenCalled();
+  }
   expect(pool.connect).not.toHaveBeenCalled();
 });

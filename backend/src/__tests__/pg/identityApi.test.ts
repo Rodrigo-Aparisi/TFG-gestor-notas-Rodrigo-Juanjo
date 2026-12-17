@@ -174,45 +174,37 @@ it('compartir y cambiar permisos conservan destino tras renombrar', async () => 
     ).rows
   ).toEqual([{ shared_with_id: b.id, can_edit: true, include_images: false }]);
 });
-it('members e invite escriben ids con las mismas autorizaciones', async () => {
+it('members invita por id y el alias retirado no incorpora usuarios', async () => {
   const a = await actor('Actor', 'actor@example.test'),
-    b = await actor('Bea', 'b@example.test'),
-    c = await actor('Celia', 'c@example.test');
-  const group = await createOwnedGroup(db.pool, a.id, 'Sintético');
-  const root = '/api/user-groups/' + group;
+    b = await actor('Bea', 'b@example.test');
+  const group = await createOwnedGroup(db.pool, a.id, 'Sintético'),
+    root = '/api/user-groups/' + group;
   expect(
     (
       await request(app)
         .post(root + '/invite')
         .set(H)
         .set(b.auth)
-        .send({ recipientUserId: c.id })
+        .send({ recipientUserId: a.id })
     ).status
   ).toBe(403);
-  expect(
-    (
-      await request(app)
-        .post(root + '/members')
-        .set(H)
-        .set(a.auth)
-        .send({ recipientUserId: b.id })
-    ).status
-  ).toBe(201);
+  const r = await request(app)
+    .post(root + '/members')
+    .set(H)
+    .set(a.auth)
+    .send({ recipientUserId: b.id });
+  expect(r.status).toBe(201);
+  expect(r.body.invitation.recipient_id).toBe(b.id);
   expect(
     (
       await request(app)
         .post(root + '/invite')
         .set(H)
         .set(a.auth)
-        .send({ recipientUserId: c.id })
+        .send({ recipientUserId: b.id })
     ).status
-  ).toBe(201);
+  ).toBe(404);
   expect(
-    (
-      await db.pool.query(
-        'SELECT user_id,role FROM group_members WHERE group_id=$1 AND user_id<>$2 ORDER BY user_id',
-        [group, a.id]
-      )
-    ).rows
-  ).toEqual([b.id, c.id].sort().map(user_id => ({ user_id, role: 'member' })));
+    (await db.pool.query('SELECT user_id,role FROM group_members WHERE group_id=$1', [group])).rows
+  ).toEqual([{ user_id: a.id, role: 'owner' }]);
 });
