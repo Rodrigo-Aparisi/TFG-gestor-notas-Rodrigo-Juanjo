@@ -1,6 +1,6 @@
-# Lavado B: privacidad y seguridad (plan ejecutable, incrementos 1 a 10)
+# Lavado B: privacidad y seguridad (plan ejecutable, incrementos 1 a 11)
 
-**Goal:** Entregar el plan ejecutable de los incrementos 1 a 10 de B: cerrar filtraciones y autorizaciones omitidas, retirar credenciales de logs y URLs, construir impresión y correo seguros, entregar validación con zod 4, añadir preflight, identidad normalizada y destinatarios por id, completar permisos y papelera privada, coordinar sesión, medios e impresión dentro y entre pestañas, activar sesiones persistidas, rotación y revocación en el servidor, completar el reset atómico con revocación conjunta y limpieza acotada, y entregar el inventario, registro, asociaciones, contabilidad y relleno reanudable de adjuntos. Los cinco incrementos restantes conservan su objetivo, dependencias y aceptación; se detallarán sobre las interfaces efectivamente disponibles de A.
+**Goal:** Entregar el plan ejecutable de los incrementos 1 a 11 de B: cerrar filtraciones y autorizaciones omitidas, retirar credenciales de logs y URLs, construir impresión y correo seguros, entregar validación con zod 4, añadir preflight, identidad normalizada y destinatarios por id, completar permisos y papelera privada, coordinar sesión, medios e impresión dentro y entre pestañas, activar sesiones persistidas, rotación y revocación en el servidor, completar el reset atómico con revocación conjunta y limpieza acotada, entregar el inventario, registro, asociaciones, contabilidad y relleno reanudable de adjuntos, y completar medios autorizados, descriptores relativos, recuperación coordinada de su cookie y retirada de estáticos. Los cuatro incrementos restantes conservan su objetivo, dependencias y aceptación; se detallarán sobre las interfaces efectivamente disponibles de A.
 
 **Architecture:** Cambios acotados sobre Express 4, PostgreSQL y la SPA actual. Primero se cierran las fronteras existentes sin cambiar el esquema. Después se sustituye el transporte del reset, se elimina la interpolación HTML y se conecta la validación a los valores que usan los controladores. No se anticipan las tablas de sesiones, identidad ni adjuntos. Cada tarea contiene una prueba roja, su ejecución, el código mínimo, la comprobación verde y un commit. Ejecutar en orden; no integrar un incremento incompleto.
 
@@ -13329,13 +13329,1448 @@ No se instala ni se mide producción en este turno. El plazo `B_PREFLIGHT_SCAN_T
 
 ## Incremento 11. Medios autorizados y retirada de estáticos
 
-**Goal:** Rutas con contexto y adjunto, cookie de medios de cinco minutos vinculada a sesión, frontend con descriptores relativos y renovación coordinada. Retirar todos los accesos estáticos; desplegar solo junto con la recodificación del 12.
+**Base, rama y aceptación:** construir `lavado-b/11-medios` desde `lavado` cuando contenga el código de B10. El HEAD documental es `b84d0a69da70a1086b3bf436bcc6e4874f27681d`, que contiene su plan, no su implementación. Antes de construir, el coordinador compara los contratos enumerados debajo con B10 integrado y resuelve las diferencias. Ejecutar `git switch -c lavado-b/11-medios lavado`; esperado código 0 y B10 en la ascendencia. La entrada en lavado exige gate completo, `scripts/e2e.sh`, revisión de Claude y OK de Nix. Si lavado avanza, incorporarlo mediante merge y comprobar el merge final. Producción espera a B12 y al corte único después de B, decisión `a5_single_deployment_2026_12_16`; nunca desplegar este estado intermedio.
 
-**Files:** nuevas rutas/controladores de medios, cookie y comprobación `/api/media/session`, `backend/src/index.ts`, `frontend/nginx.conf`, helpers y componentes de imágenes, impresión y perfiles, API de descriptores y pruebas HTTP/navegador.
+**Goal:** implementar las rutas y descriptores de 3.5, validar la cookie que B8 ya emite, consultar sesión y autorización actual antes de abrir cualquier archivo, renovar mediante B7 y retirar estáticos y compatibilidad histórica. La emisión en login/refresh y el borrado en logout ya existen: son guardas verdes, no trabajo nuevo atribuido a B11.
 
-**Interfaz de A que espera:** A2, `UPLOADS_DIR`, runner y `testDb`; A4, Caddy HTTPS de prueba, `e2e/` y nginx. B no modifica Caddy. Usa el coordinador del 7 y sesiones del 8.
+**Consumes de B10:** `007_registro_adjuntos.sql`; `attachments(id,object_key,scope_id,uploader_id,bytes,format,width,height,state,canonical_ready,created_at,updated_at)`; `attachment_scopes(id,kind,user_id,group_id)`; `note_attachments(note_id,attachment_id,position)`, `group_note_attachments(note_id,attachment_id,position)` y `profile_attachments(user_id,attachment_id,position)`; estados `reserved`, `pending`, `active`, `quarantine`, `deletion_pending`, `deleted`; clave UUID inmutable y destino `UPLOADS_DIR/objects/<object_key>`, sin extensión; asociaciones y ámbitos protegidos por FKs y triggers; relleno reanudable que deja `pending` con `canonical_ready=false`. Ni `attachment_inventory.paths`, ni `attachment_legacy_refs.raw_ref`, ni los tres campos históricos autorizan lecturas. El preflight de B10 y su job `adjuntos-arm64` siguen vigentes. No reinterpretar referencias históricas en HTTP.
 
-**Pruebas que lo bloquean:** anónimo/revocado/ajeno, permiso sin imágenes, papelera, expulsión, cambio de id, perfil entre colaboradores actuales y pendientes solo propios. GET, HEAD y condicionales autorizan antes de abrir; rangos rechazados después de autorización; `private, no-store`, sin ETag, `nosniff` y CORP. `/uploads`, `/note-images` y alias no sirven archivos ni mediante fallback SPA. Una imagen fallida consulta sesión una vez; permiso denegado no genera bucles; logout y cambio de cuenta desmontan imágenes y cancelan impresión. Quitar la compatibilidad de rutas históricas de 3 y 4.
+**Consumes de A, B7 y B8:** `getUploadsDir`, runner y `schema_migrations`, `testDb`, Node 24, Vitest/JSDOM con `mockReset: true`, gate y HTTPS de `e2e/Caddyfile`. La aplicación está en `backend/src/app.ts`; `index.ts` únicamente la arranca y no necesita edición. Consumir `mint`, `sessionClock`, `auth_sessions`, `auth_version`, `setSessionCookies`, `clearSessionCookies`, `tokenStore`, `sessionLifecycle`, `createSessionCoordinator` y sus exclusión, plazo, conflicto y cancelación. No modificar Caddy ni crear otro POST de renovación.
+
+**Migración:** B11 no tiene migración. 007 ya almacena asociación, clave, formato, dimensiones, atribución y estados; 006 ya almacena sesión, versión y revocación. Ningún permiso nuevo requiere persistencia. No reservar 008 ni modificar 004 a 007. B12 confirmará con el coordinador el siguiente número para reservas y cola.
+
+**Límite entre incrementos:** B11 sirve únicamente `active AND canonical_ready`, y previsualiza `pending AND canonical_ready` propio durante las primeras 24 horas, con pertenencia vigente si su ámbito es de grupo. El relleno de B10 no satisface esa condición. B12 produce los canónicos, reservas, expiración materializada, recodificación histórica, altas/bajas de asociaciones y worker; B13 cambia propiedad y baja; B14 añade invitaciones pendientes; B15 completa límites, CSP del documento, recursos locales y corte/recuperación. Hoy una fila en `group_members` significa miembro activo; una invitación histórica o una búsqueda nunca cuenta. No introducir una tabla ficticia de invitaciones. B11 conserva el sandbox y CSP de impresión, probados en Chromium, sin anticipar la CSP definitiva de B15.
+
+**Estado intermedio deliberado:** hasta B12, cerrar antes de multipart las tres subidas antiguas con 409 `MEDIA_PIPELINE_PENDING`; no producir una URL que no pueda autorizarse ni activar originales para conservar una prueba antigua. Los tests de subida anteriores conservan sus casos y pasan a comprobar este cierre y la lectura de fixtures canónicos registrados. B12 restablece el recorrido completo de subida mediante su pipeline y sustituye ese 409. No añadir una ruta de fixtures a la API. Los canónicos de prueba se generan exclusivamente en bases/volúmenes sintéticos.
+
+**Ejecución y evidencia:** no ejecutar estos comandos al redactar. En construcción, un comando de comprobación cada vez dentro de 3 GiB; `--runInBand` en Jest, un worker en Vitest. Rojos y verdes corresponden a árboles diferentes y se registran con el commit; no repetir una batería en un commit sin cambios. Claude usa el resultado registrado y ejecuta el gate completo del merge final una sola vez. No instalar nada en este turno. No añadir logs ni ampliar `safe` en `logSinks.test.ts`: todo error público es una categoría cerrada, nunca `error.message`, path, nombre, id o cookie. Cada prueba de disco crea y elimina su directorio temporal; PostgreSQL real para estados, permisos, revocación y carreras. El reloj se inyecta. Los resultados siguientes son expectativas, no ejecuciones acreditadas. La receta del gate completo se ejecuta una sola vez al final; las comprobaciones dirigidas de cada tarea se registran con su commit.
+
+| Al terminar | backend test:ci | test:pg | frontend Vitest | Chromium + tras-recrear |
+| --- | --- | --- | --- | --- |
+| Base esperada de B10 | 59/639 | 19/220 | 37/226 | 27 + 1 |
+| 11.1 | 59/639 | 20/230 | 37/226 | 27 + 1 |
+| 11.2 | 60/649 | 21/254 | 37/226 | 27 + 1 |
+| 11.3 | 61/655 | 22/259 | 37/226 | 27 + 1 |
+| 11.4 | 61/655 | 22/259 | 39/242 | 27 + 1 |
+| 11.5 | 61/655 | 22/259 | 39/242 | 35 + 1 |
+
+Los cambios de expectativas de contratos retirados no reducen casos ni eliminan pruebas del hotfix. Los comandos dirigidos no acreditan el total, que corresponde al gate. Si B10 integrado difiere del recuento esperado, trasladar estos deltas a su resultado registrado y documentarlo antes de construir, sin borrar casos para ajustar cifras.
+
+### Task 11.1: Validar el propósito de medios y comprobar la sesión vigente
+
+**Files:** modificar `backend/src/services/sessionCredentials.ts`, `backend/src/app.ts`; crear `backend/src/media/session.ts`, `backend/src/routes/media.ts`, `backend/src/__tests__/pg/mediaSession.test.ts`.
+
+**Interfaces:** Consumes: firma HS256, issuer y audiencia de B8, cookie `media_token`, sesión y versión persistidas, reloj inyectable. Produces: `MediaClaims`, `checkMediaSession`, `GET/HEAD /api/media/session`, 204 válido, 401 `MEDIA_RENEW` exclusivamente por cookie ausente o vencida con sesión vigente, 401 `MEDIA_CLOSED` por firma/propósito/revocación y 503 `MEDIA_UNAVAILABLE` por fallo SQL. La cookie sigue siendo host-only, HttpOnly, Secure, SameSite=Strict, Path=/api/media, sin Domain, cinco minutos y nunca más allá de expires_at de la sesión. Nunca emite cookies desde GET/HEAD. Delta: test:pg +1 suite/+10 casos; demás contadores sin cambio.
+
+- [ ] **Step 1: Pruebas.** Crear `mediaSession.test.ts` completo:
+
+```ts
+import request from 'supertest';
+import { openSharingFixture, seedSharing, SharingFixture } from '../helpers/sharingFixture';
+let f: SharingFixture, s: Awaited<ReturnType<typeof seedSharing>>;
+let now: Date, cookie: string;
+let credentials: typeof import('../../services/sessionCredentials');
+beforeAll(async () => { f = await openSharingFixture(); credentials = await import('../../services/sessionCredentials'); });
+beforeEach(async () => {
+  s = await seedSharing(f);
+  now = new Date('2030-01-01T00:00:00Z');
+  jest.spyOn(credentials.sessionClock, 'now').mockImplementation(() => now);
+  await f.db.pool.query('UPDATE auth_sessions SET expires_at=$1', [new Date(now.getTime()+604800000)]);
+  const row = (await f.db.pool.query('SELECT * FROM auth_sessions WHERE user_id=$1', [s.ids.Owner])).rows[0];
+  cookie = 'media_token=' + credentials.mint(row, now, 'media');
+});
+afterEach(() => jest.restoreAllMocks());
+afterAll(() => f.close());
+it.each(['get', 'head'] as const)('sesión válida por %s no renueva ni cachea', async method => {
+  const r = await request(f.app)[method]('/api/media/session').set('Cookie', cookie);
+  expect(r.status).toBe(204);
+  expect(r.headers['set-cookie']).toBeUndefined();
+  expect(r.headers.etag).toBeUndefined();
+  expect(r.headers['cache-control']).toBe('private, no-store');
+});
+it('cookie ausente pide renovación común', async () => {
+  const r = await request(f.app).get('/api/media/session');
+  expect(r.status).toBe(401); expect(r.body.code).toBe('MEDIA_RENEW');
+});
+it.each(['access', 'opaque', 'altered'] as const)('rechaza credencial %s', async kind => {
+  const value = kind === 'access' ? s.headers.Owner.Authorization.slice(7)
+    : kind === 'opaque' ? credentials.opaque() : cookie.slice(12) + 'x';
+  const r = await request(f.app).get('/api/media/session').set('Cookie', 'media_token='+value);
+  expect(r.status).toBe(401); expect(r.body.code).toBe('MEDIA_CLOSED');
+});
+it('vence exactamente a los cinco minutos', async () => {
+  now = new Date(now.getTime()+300000);
+  const r = await request(f.app).get('/api/media/session').set('Cookie', cookie);
+  expect(r.status).toBe(401); expect(r.body.code).toBe('MEDIA_RENEW');
+});
+it('revocación confirmada prevalece incluso sobre cookie vencida', async () => {
+  await f.db.pool.query('UPDATE auth_sessions SET revoked_at=$1', [now]);
+  now = new Date(now.getTime()+300000);
+  const r = await request(f.app).get('/api/media/session').set('Cookie', cookie);
+  expect(r.status).toBe(401); expect(r.body.code).toBe('MEDIA_CLOSED');
+});
+it('sesión vencida y cambio de auth_version cierran medios', async () => {
+  await f.db.pool.query('UPDATE users SET auth_version=auth_version+1 WHERE id=$1', [s.ids.Owner]);
+  expect((await request(f.app).get('/api/media/session').set('Cookie', cookie)).status).toBe(401);
+  await f.db.pool.query('UPDATE users SET auth_version=auth_version-1 WHERE id=$1', [s.ids.Owner]);
+  await f.db.pool.query('UPDATE auth_sessions SET expires_at=$1', [now]);
+  expect((await request(f.app).get('/api/media/session').set('Cookie', cookie)).status).toBe(401);
+});
+it('la caída SQL cierra con categoría y sin cookies', async () => {
+  await f.db.pool.query('ALTER TABLE auth_sessions RENAME TO media_sessions_offline');
+  try {
+    const r = await request(f.app).get('/api/media/session').set('Cookie', cookie);
+    expect(r.status).toBe(503); expect(r.body).toEqual({code:'MEDIA_UNAVAILABLE'});
+    expect(r.headers['set-cookie']).toBeUndefined();
+  } finally { await f.db.pool.query('ALTER TABLE media_sessions_offline RENAME TO auth_sessions'); }
+});
+```
+
+- [ ] **Step 2: Rojo.** `(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/mediaSession.test.ts)`; esperado diez fallos por 404, antes de añadir la ruta. Los tests existentes de `sessionCredentials.test.ts` y `pg/sessionHttp.test.ts` sobre emisión, cinco minutos, límite de sesión, rotación y logout son guardas ya verdes en B8; conservarlas sin cambiar atributos.
+
+- [ ] **Step 3: Implementación.** Añadir a `sessionCredentials.ts` sin cambiar `mint`, `readAccess` ni las cookies:
+
+```ts
+export interface MediaClaims { id: string; sid: string; ver: number; exp: number; purpose: 'media' }
+export function readMedia(token: string): MediaClaims {
+  const p = jwt.verify(token, process.env.JWT_SECRET!, {
+    algorithms:['HS256'], issuer:'olympus-scribe', audience:'olympus-media', ignoreExpiration:true,
+  });
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (typeof p === 'string' || p.purpose !== 'media' || !uuid.test(p.id) || !uuid.test(p.sid)
+      || !Number.isSafeInteger(p.ver) || p.ver < 1 || !Number.isSafeInteger(p.exp)
+      || !Number.isSafeInteger(p.iat) || p.exp! <= p.iat! || p.exp! - p.iat! > 300) {
+    throw new Error('MEDIA_CLOSED');
+  }
+  return {id:p.id, sid:p.sid, ver:p.ver, exp:p.exp!, purpose:'media'};
+}
+```
+
+Crear `media/session.ts`. Verificar primero firma y sesión, después vencimiento de la cookie; `ignoreExpiration` no habilita servir un token vencido.
+
+```ts
+import { RequestHandler, Response } from 'express';
+import { Pool } from 'pg';
+import { pool } from '../database';
+import { readMedia, sessionClock } from '../services/sessionCredentials';
+export function mediaHeaders(res: Response): void {
+  res.set({ 'Cache-Control':'private, no-store', 'X-Content-Type-Options':'nosniff',
+    'Cross-Origin-Resource-Policy':'same-origin', 'Accept-Ranges':'none' });
+  res.removeHeader('ETag'); res.removeHeader('Last-Modified');
+}
+export function mediaFailure(res: Response, status: number, code: string): void {
+  res.status(status).type('application/json').end(JSON.stringify({code}));
+}
+export function checkMediaSession(db: Pool = pool, clock: () => Date = () => sessionClock.now()): RequestHandler {
+  return async (req, res, next) => {
+    mediaHeaders(res);
+    if (!req.cookies?.media_token) { mediaFailure(res,401,'MEDIA_RENEW'); return; }
+    let claims;
+    try { claims=readMedia(req.cookies.media_token); }
+    catch { mediaFailure(res,401,'MEDIA_CLOSED'); return; }
+    try {
+      const now=clock();
+      const r=await db.query(`SELECT u.id FROM auth_sessions s JOIN users u ON u.id=s.user_id
+        WHERE s.id=$1 AND s.user_id=$2 AND s.auth_version=$3 AND u.auth_version=$3
+        AND s.revoked_at IS NULL AND s.expires_at>$4`,[claims.sid,claims.id,claims.ver,now]);
+      if (!r.rowCount) { mediaFailure(res,401,'MEDIA_CLOSED'); return; }
+      if (claims.exp*1000<=now.getTime()) { mediaFailure(res,401,'MEDIA_RENEW'); return; }
+      res.locals.media=claims;
+      next();
+    } catch { mediaFailure(res,503,'MEDIA_UNAVAILABLE'); }
+  };
+}
+```
+
+Crear `routes/media.ts` y montar después de `cookieParser()` y antes de las rutas ordinarias con `import mediaRoutes from './routes/media';` y `app.use('/api/media', mediaRoutes);`. No usar `authenticateToken` para medios.
+
+```ts
+import { Router } from 'express';
+import { checkMediaSession } from '../media/session';
+const router=Router();
+router.use(checkMediaSession());
+router.get('/session', (_req,res) => { res.status(204).end(); });
+export default router;
+```
+
+- [ ] **Step 4: Verde.** Repetir el comando de Step 2 en el árbol cambiado; esperado 1 suite/10 casos PASS, cero cookies de renovación en GET/HEAD. En el gate se conservan también `sessionCredentials`, `sessionHttp`, `auth.routes`, `auth.controller`, las carreras de refresh y logout y el reset de B9.
+- [ ] **Step 5: Formato y tipos.** Ejecutar sucesivamente `(cd backend && npx prettier --write src/services/sessionCredentials.ts src/media/session.ts src/routes/media.ts src/app.ts src/__tests__/pg/mediaSession.test.ts)` y `(cd backend && npm run typecheck)`; ambos rc 0, sin diagnósticos. No ejecutar en paralelo.
+- [ ] **Step 6: Commit.** `git add backend/src/services/sessionCredentials.ts backend/src/media/session.ts backend/src/routes/media.ts backend/src/app.ts backend/src/__tests__/pg/mediaSession.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(medios): valida cookie y sesión vigente"`; esperado un commit con esos archivos y el resultado dirigido registrado.
+
+### Task 11.2: Autorizar contexto y asociación antes de abrir el canónico
+
+**Files:** crear `backend/src/media/registry.ts`, `backend/src/media/files.ts`, `backend/src/__tests__/helpers/mediaFixture.ts`, `backend/src/__tests__/mediaFiles.test.ts`, `backend/src/__tests__/pg/mediaAuthorization.test.ts`; modificar `backend/src/routes/media.ts`.
+
+**Interfaces:** Consumes: registro 007, permisos B6, sesiones B8, raíz A2. Produces: `visibleAttachments(db,userId,kind,contextId,now)`, descriptores sin clave física, cuatro rutas de contenido, apertura anclada a descriptores de directorio y respuestas sin caché. Delta: test:ci +1/+10, test:pg +1/+24. Una respuesta ya iniciada no se puede retirar; una revocación confirmada impide la siguiente recuperación. No mantener permisos cacheados ni una transacción SQL durante la transmisión.
+
+- [ ] **Step 1: Pruebas.** Crear el helper `mediaFixture.ts`, compartido exclusivamente por tests PG:
+
+```ts
+import fs from 'fs/promises';
+import os from 'os';
+import path from 'path';
+import { randomUUID } from 'crypto';
+import { openSharingFixture, seedSharing } from './sharingFixture';
+export const syntheticPng=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR42mM4ISeHFTEMLQkAkL9BAc9woTwAAAAASUVORK5CYII=','base64');
+export async function mediaFixture() {
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),'b11-media-'));
+  const previous=process.env.UPLOADS_DIR; process.env.UPLOADS_DIR=root;
+  const f=await openSharingFixture();
+  const s=await seedSharing(f);
+  const credentials=await import('../../services/sessionCredentials');
+  let now=new Date('2030-01-01T00:00:00Z');
+  const spy=jest.spyOn(credentials.sessionClock,'now').mockImplementation(()=>now);
+  await f.db.pool.query('UPDATE auth_sessions SET expires_at=$1',[new Date(now.getTime()+604800000)]);
+  const cookies:Record<string,string>={};
+  for(const [name,id] of Object.entries(s.ids)) {
+    const row=(await f.db.pool.query('SELECT * FROM auth_sessions WHERE user_id=$1',[id])).rows[0];
+    cookies[name]='media_token='+credentials.mint(row,now,'media');
+    s.headers[name].Authorization='Bearer '+credentials.mint(row,now,'access');
+  }
+  const group=(await f.db.pool.query("INSERT INTO user_groups(name,owner_id) VALUES('Grupo sintético',$1) RETURNING id",[s.ids.Owner])).rows[0].id;
+  for(const name of ['Owner','Reader']) await f.db.pool.query('INSERT INTO group_members(group_id,user_id,role) VALUES($1,$2,$3)',[group,s.ids[name],name==='Owner'?'owner':'member']);
+  const groupNote=(await f.db.pool.query("INSERT INTO group_notes(title,content,user_id,group_id) VALUES('Sintética','Texto',$1,$2) RETURNING id",[s.ids.Owner,group])).rows[0].id;
+  const personal=(await f.db.pool.query("INSERT INTO attachment_scopes(kind,user_id) VALUES('personal',$1) RETURNING id",[s.ids.Owner])).rows[0].id;
+  const grouped=(await f.db.pool.query("INSERT INTO attachment_scopes(kind,group_id) VALUES('group',$1) RETURNING id",[group])).rows[0].id;
+  await fs.mkdir(path.join(root,'objects'));
+  async function object(scope:string,state='active',ready=true) {
+    const id=randomUUID(),key=randomUUID();
+    await f.db.pool.query(`INSERT INTO attachments(id,object_key,scope_id,uploader_id,bytes,format,width,height,state,canonical_ready,created_at,updated_at)
+      VALUES($1,$2,$3,$4,$5,'png',8,8,$6,$7,$8,$8)`,[id,key,scope,s.ids.Owner,syntheticPng.length,state,ready,now]);
+    await fs.writeFile(path.join(root,'objects',key),syntheticPng);
+    return {id,key};
+  }
+  const note=await object(personal), groupedImage=await object(grouped), pending=await object(personal,'pending'), groupPending=await object(grouped,'pending');
+  await f.db.pool.query('INSERT INTO note_attachments VALUES($1,$2,0)',[s.note,note.id]);
+  await f.db.pool.query('INSERT INTO profile_attachments VALUES($1,$2,0)',[s.ids.Owner,note.id]);
+  await f.db.pool.query('INSERT INTO group_note_attachments VALUES($1,$2,0)',[groupNote,groupedImage.id]);
+  await f.db.pool.query('UPDATE shared_notes SET include_images=true WHERE note_id=$1',[s.note]);
+  const urls={ note:`/api/media/notes/${s.note}/attachments/${note.id}`,
+    group:`/api/media/group-notes/${groupNote}/attachments/${groupedImage.id}`,
+    profile:`/api/media/profiles/${s.ids.Owner}/attachments/${note.id}`,
+    pending:`/api/media/pending/${pending.id}/attachments/${pending.id}`,
+    groupPending:`/api/media/pending/${groupPending.id}/attachments/${groupPending.id}` };
+  return {...f,...s,root,cookies,group,groupNote,noteImage:note,pending,groupPending,urls,object,personal,
+    now:()=>now, advance:(ms:number)=>{now=new Date(now.getTime()+ms);},
+    close:async()=>{spy.mockRestore();await f.close();await fs.rm(root,{recursive:true,force:true});
+      if(previous===undefined)delete process.env.UPLOADS_DIR;else process.env.UPLOADS_DIR=previous;}};
+}
+export type MediaFixture=Awaited<ReturnType<typeof mediaFixture>>;
+```
+
+Crear `mediaFiles.test.ts` (diez casos); no simular `fs.open`:
+
+```ts
+import fs from 'fs/promises';
+import path from 'path';
+import os from 'os';
+import { openCanonical } from '../media/files';
+let root:string,sandbox:string;
+const key='11111111-1111-4111-8111-111111111111';
+beforeEach(async()=>{sandbox=await fs.mkdtemp(path.join(os.tmpdir(),'b11-file-'));root=path.join(sandbox,'uploads');await fs.mkdir(path.join(root,'objects'),{recursive:true});});
+afterEach(()=>fs.rm(sandbox,{recursive:true,force:true}));
+it.each(['../outside','/etc/passwd','objects/'+key,key+'/a','%2e%2e'])('rechaza clave %s',async value=>{
+  await expect(openCanonical(root,value)).rejects.toThrow();
+});
+it('abre solo un archivo regular por clave',async()=>{
+  await fs.writeFile(path.join(root,'objects',key),'synthetic');
+  const handle=await openCanonical(root,key);try{expect((await handle.readFile()).toString()).toBe('synthetic');}finally{await handle.close();}
+});
+it('no sigue symlink de objeto hacia fuera',async()=>{
+  await fs.writeFile(path.join(sandbox,'outside'),'private');
+  await fs.symlink(path.join(sandbox,'outside'),path.join(root,'objects',key));
+  await expect(openCanonical(root,key)).rejects.toThrow();
+});
+it('no sigue symlink del directorio objects',async()=>{
+  await fs.mkdir(path.join(sandbox,'external'));await fs.writeFile(path.join(root,'external',key),'private');
+  await fs.rmdir(path.join(root,'objects'));await fs.symlink(path.join(sandbox,'external'),path.join(root,'objects'));
+  await expect(openCanonical(root,key)).rejects.toThrow();
+});
+it('rechaza directorios y hardlinks',async()=>{
+  await fs.mkdir(path.join(root,'objects',key));await expect(openCanonical(root,key)).rejects.toThrow();
+  await fs.rmdir(path.join(root,'objects',key));await fs.writeFile(path.join(sandbox,'outside'),'private');
+  await fs.link(path.join(sandbox,'outside'),path.join(root,'objects',key));await expect(openCanonical(root,key)).rejects.toThrow();
+});
+it('rechaza raíz enlazada y archivo ausente',async()=>{
+  await expect(openCanonical(root,key)).rejects.toThrow();
+  const alias=path.join(root,'alias');await fs.symlink(path.join(root,'objects'),alias);
+  await expect(openCanonical(alias,key)).rejects.toThrow();
+});
+```
+
+Crear `pg/mediaAuthorization.test.ts` completo. Las mutaciones son SQL real; las tres pruebas de método también demuestran que un archivo inexistente no transforma una denegación en error de disco.
+
+```ts
+import request from 'supertest';
+import fs from 'fs/promises';
+import path from 'path';
+import { mediaFixture, MediaFixture, syntheticPng } from '../helpers/mediaFixture';
+let f:MediaFixture;
+beforeEach(async()=>{f=await mediaFixture();});
+afterEach(()=>f.close());
+const get=(url:string,who='Owner')=>request(f.app).get(url).set('Cookie',f.cookies[who]);
+it.each(['get','head','conditional'] as const)('%s autoriza antes del disco y del rango',async method=>{
+  await fs.unlink(path.join(f.root,'objects',f.noteImage.key));
+  const files=await import('../../media/files');const opened=jest.spyOn(files,'openCanonical');
+  const send=(who:string)=>{
+    const r=method==='head'?request(f.app).head(f.urls.note):request(f.app).get(f.urls.note);
+    return r.set('Cookie',f.cookies[who]).set('If-None-Match','*').set('Range','bytes=0-1');
+  };
+  expect((await send('Stranger')).status).toBe(404);
+  expect((await send('Owner')).status).toBe(416);
+  expect((await request(f.app).get(f.urls.note).set('Range','bytes=0-1')).status).toBe(401);
+  expect(opened).not.toHaveBeenCalled();opened.mockRestore();
+});
+it.each(['note','group','profile','pending','groupPending'] as const)('propietario lee %s',async kind=>{
+  const r=await get(f.urls[kind]);expect(r.status).toBe(200);expect(r.body).toEqual(syntheticPng);
+  expect(r.headers).toMatchObject({'cache-control':'private, no-store','content-type':'image/png','x-content-type-options':'nosniff','cross-origin-resource-policy':'same-origin'});
+  expect(r.headers.etag).toBeUndefined();expect(r.headers['last-modified']).toBeUndefined();
+});
+it('HEAD y condicionales válidos nunca producen 304 ni Set-Cookie',async()=>{
+  for(const method of ['get','head'] as const){
+    const r=await request(f.app)[method](f.urls.note).set('Cookie',f.cookies.Owner)
+      .set('If-None-Match','*').set('If-Modified-Since','Fri, 01 Jan 2100 00:00:00 GMT');
+    expect(r.status).toBe(200);expect(r.headers['set-cookie']).toBeUndefined();
+    if(method==='head')expect(r.text).toBeUndefined();
+  }
+});
+it.each(['Stranger','Revoked'])('deniega ajeno o revocado %s',async who=>{expect((await get(f.urls.note,who)).status).toBe(404);});
+it('concesión sin imágenes no habilita el adjunto',async()=>{
+  await f.db.pool.query('UPDATE shared_notes SET include_images=false WHERE shared_with_id=$1',[f.ids.Reader]);
+  expect((await get(f.urls.note,'Reader')).status).toBe(404);
+});
+it('papelera queda visible solo al propietario',async()=>{
+  await f.db.pool.query('UPDATE notes SET is_deleted=true,deleted_at=$2 WHERE id=$1',[f.note,f.now()]);
+  expect((await get(f.urls.note)).status).toBe(200);expect((await get(f.urls.note,'Reader')).status).toBe(404);
+});
+it('expulsión retira grupo aunque el lector sea autor',async()=>{
+  await f.db.pool.query('UPDATE group_notes SET user_id=$1 WHERE id=$2',[f.ids.Reader,f.groupNote]);
+  await f.db.pool.query('DELETE FROM group_members WHERE group_id=$1 AND user_id=$2',[f.group,f.ids.Reader]);
+  expect((await get(f.urls.group,'Reader')).status).toBe(404);
+});
+it('cambiar contexto o id no reutiliza la asociación',async()=>{
+  expect((await get(f.urls.note.replace(f.note,f.groupNote))).status).toBe(404);
+  expect((await get(f.urls.note.replace(f.noteImage.id,f.pending.id))).status).toBe(404);
+});
+it('perfil requiere colaboración actual en cualquiera de los dos sentidos',async()=>{
+  expect((await get(f.urls.profile,'Editor')).status).toBe(200);
+  await f.db.pool.query('DELETE FROM shared_notes WHERE shared_with_id=$1',[f.ids.Editor]);
+  expect((await get(f.urls.profile,'Editor')).status).toBe(404);
+  const n=(await f.db.pool.query("INSERT INTO notes(title,user_id) VALUES('Inversa',$1) RETURNING id",[f.ids.Editor])).rows[0].id;
+  await f.db.pool.query('INSERT INTO shared_notes(note_id,owner_id,shared_with_id,can_edit,include_images) VALUES($1,$2,$3,false,false)',[n,f.ids.Editor,f.ids.Owner]);
+  expect((await get(f.urls.profile,'Editor')).status).toBe(200);
+});
+it('perfil por grupo común pierde acceso al salir; búsqueda no concede',async()=>{
+  await f.db.pool.query('DELETE FROM shared_notes WHERE shared_with_id=$1',[f.ids.Reader]);
+  expect((await get(f.urls.profile,'Reader')).status).toBe(200);
+  await f.db.pool.query('DELETE FROM group_members WHERE user_id=$1',[f.ids.Reader]);
+  expect((await get(f.urls.profile,'Reader')).status).toBe(404);
+  expect((await get(f.urls.profile,'Stranger')).status).toBe(404);
+});
+it('pendientes solo propios y con membresía actual',async()=>{
+  expect((await get(f.urls.pending,'Reader')).status).toBe(404);
+  await f.db.pool.query('DELETE FROM group_members WHERE group_id=$1 AND user_id=$2',[f.group,f.ids.Owner]);
+  expect((await get(f.urls.groupPending)).status).toBe(404);
+});
+it.each(['reserved','quarantine','deletion_pending','deleted'] as const)('estado %s nunca se sirve',async state=>{
+  if(state==='reserved') {
+    const a=await f.object(f.personal,state,false);
+    expect((await get(`/api/media/pending/${a.id}/attachments/${a.id}`)).status).toBe(404);
+  } else {
+    await f.db.pool.query("UPDATE attachments SET state='deletion_pending' WHERE id=$1",[f.noteImage.id]);
+    if(state==='deleted')await f.db.pool.query("UPDATE attachments SET state='deleted' WHERE id=$1",[f.noteImage.id]);
+    if(state==='quarantine'){
+      const a=await f.object(f.personal,state,false);
+      expect((await get(`/api/media/pending/${a.id}/attachments/${a.id}`)).status).toBe(404);
+    }
+    expect((await get(f.urls.note)).status).toBe(404);
+  }
+});
+it('pendiente sin canónico o vencido no se sirve',async()=>{
+  await f.db.pool.query('UPDATE attachments SET canonical_ready=false WHERE id=$1',[f.pending.id]);
+  expect((await get(f.urls.pending)).status).toBe(404);
+  await f.db.pool.query('UPDATE attachments SET canonical_ready=true,created_at=$2 WHERE id=$1',[f.pending.id,new Date(f.now().getTime()-86400000)]);
+  expect((await get(f.urls.pending)).status).toBe(404);
+});
+it('una revocación SQL concurrente confirmada impide la siguiente recuperación',async()=>{
+  const c=await f.db.pool.connect();
+  try {
+    await c.query('BEGIN');await c.query('UPDATE auth_sessions SET revoked_at=$1 WHERE user_id=$2',[f.now(),f.ids.Owner]);
+    expect((await get(f.urls.note)).status).toBe(200);
+    await c.query('COMMIT');expect((await get(f.urls.note)).status).toBe(401);
+  } finally {await c.query('ROLLBACK');c.release();}
+});
+```
+
+- [ ] **Step 2: Rojo.** Ejecutar, en comandos separados, `(cd backend && npm test -- --runInBand --runTestsByPath src/__tests__/mediaFiles.test.ts)` y `(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/mediaAuthorization.test.ts)`; esperado módulo ausente y rutas 404, respectivamente. Son 10 y 24 casos; no convertir la transacción del último test en un mock.
+
+- [ ] **Step 3: Implementación.** Crear `media/registry.ts`. El SQL comprueba también coherencia de ámbito, aunque 007 ya la protege. Perfil permite cualquier concesión activa, no exige `include_images` para el avatar del colaborador. En notas sí lo exige. `pending` usa como contexto su propio id opaco.
+
+```ts
+import { Pool } from 'pg';
+export type MediaKind='notes'|'group-notes'|'profiles'|'pending';
+export const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export interface MediaRow { id:string; object_key:string; bytes:string; format:'jpeg'|'png'|'webp'; width:number; height:number; position:number }
+export interface MediaDescriptor { id:string; width:number; height:number; type:string; url:string }
+const permission:Record<MediaKind,string>={
+  notes:`JOIN note_attachments l ON l.attachment_id=a.id JOIN notes n ON n.id=l.note_id
+    WHERE n.id=$2 AND a.state='active' AND s.kind='personal' AND s.user_id=n.user_id
+    AND (n.user_id=$1 OR (NOT n.is_deleted AND EXISTS(SELECT 1 FROM shared_notes sn
+      WHERE sn.note_id=n.id AND sn.shared_with_id=$1 AND sn.include_images IS TRUE)))`,
+  'group-notes':`JOIN group_note_attachments l ON l.attachment_id=a.id JOIN group_notes n ON n.id=l.note_id
+    WHERE n.id=$2 AND a.state='active' AND s.kind='group' AND s.group_id=n.group_id
+    AND EXISTS(SELECT 1 FROM group_members m WHERE m.group_id=n.group_id AND m.user_id=$1)`,
+  profiles:`JOIN profile_attachments l ON l.attachment_id=a.id
+    WHERE l.user_id=$2 AND a.state='active' AND s.kind='personal' AND s.user_id=l.user_id
+    AND (l.user_id=$1 OR EXISTS(SELECT 1 FROM shared_notes sn JOIN notes n ON n.id=sn.note_id
+      WHERE NOT n.is_deleted AND ((n.user_id=$1 AND sn.shared_with_id=l.user_id)
+        OR (n.user_id=l.user_id AND sn.shared_with_id=$1)))
+      OR EXISTS(SELECT 1 FROM group_members x JOIN group_members y ON y.group_id=x.group_id
+        WHERE x.user_id=$1 AND y.user_id=l.user_id))`,
+  pending:`CROSS JOIN (SELECT 0 AS position) l WHERE a.id=$2 AND a.state='pending'
+    AND a.uploader_id=$1 AND a.created_at>$3::timestamptz-interval '24 hours'
+    AND ((s.kind='personal' AND s.user_id=$1) OR (s.kind='group' AND EXISTS(
+      SELECT 1 FROM group_members m WHERE m.group_id=s.group_id AND m.user_id=$1)))`,
+};
+export async function visibleAttachments(db:Pool,user:string,kind:MediaKind,context:string,now:Date):Promise<MediaRow[]> {
+  if(!uuid.test(user)||!uuid.test(context))return [];
+  return (await db.query<MediaRow>(`SELECT a.id,a.object_key,a.bytes,a.format,a.width,a.height,l.position
+    FROM attachments a JOIN attachment_scopes s ON s.id=a.scope_id ${permission[kind]}
+    AND a.canonical_ready AND a.format IN ('jpeg','png','webp') AND a.width>0 AND a.height>0
+    AND a.bytes BETWEEN 1 AND 10485760 AND $3::timestamptz IS NOT NULL
+    ORDER BY l.position,a.id`,[user,context,now])).rows;
+}
+export function descriptor(kind:MediaKind,context:string,a:MediaRow):MediaDescriptor {
+  return {id:a.id,width:a.width,height:a.height,type:'image/'+a.format,
+    url:`/api/media/${kind}/${context}/attachments/${a.id}`};
+}
+```
+
+Crear `media/files.ts`. Linux/Alpine y `/proc/self/fd` forman parte de la imagen de A; fallar cerrado si no están disponibles. Los dos directorios quedan anclados al descriptor abierto: renombrarlos o sustituirlos no redirige el `open` final. No usar `sendFile`, `express.static` ni concatenar un parámetro de la petición con la raíz.
+
+```ts
+import { constants } from 'fs';
+import fs, { FileHandle } from 'fs/promises';
+import { uuid } from './registry';
+export async function openCanonical(root:string,key:string):Promise<FileHandle> {
+  if(!uuid.test(key))throw new Error('MEDIA_NOT_FOUND');
+  const directory=constants.O_RDONLY|constants.O_DIRECTORY|constants.O_NOFOLLOW;
+  const base=await fs.open(root,directory);
+  let objects:FileHandle|undefined, file:FileHandle|undefined;
+  try {
+    objects=await fs.open(`/proc/self/fd/${base.fd}/objects`,directory);
+    file=await fs.open(`/proc/self/fd/${objects.fd}/${key}`,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+    const stat=await file.stat();
+    if(!stat.isFile()||stat.nlink!==1||stat.size<1||stat.size>10485760)throw new Error('MEDIA_NOT_FOUND');
+    return file;
+  } catch {await file?.close();throw new Error('MEDIA_NOT_FOUND');}
+  finally {await objects?.close();await base.close();}
+}
+```
+
+En `routes/media.ts` añadir imports y, antes de `export default router`, las rutas. No pasar errores de disco al logger general.
+
+```ts
+import { pipeline } from 'stream/promises';
+import { pool } from '../database';
+import { sessionClock } from '../services/sessionCredentials';
+import { getUploadsDir } from '../config/uploads';
+import { mediaFailure } from '../media/session';
+import { MediaKind, uuid, visibleAttachments } from '../media/registry';
+import { openCanonical } from '../media/files';
+for(const kind of ['notes','group-notes','profiles','pending'] as MediaKind[]) {
+  router.get(`/${kind}/:contextId/attachments/:attachmentId`,async(req,res)=>{
+    let file:Awaited<ReturnType<typeof openCanonical>>|undefined;
+    try {
+      if(!uuid.test(req.params.contextId)||!uuid.test(req.params.attachmentId)) {
+        mediaFailure(res,404,'MEDIA_NOT_FOUND');return;
+      }
+      const rows=await visibleAttachments(pool,res.locals.media.id,kind,req.params.contextId,sessionClock.now());
+      const a=rows.find(row=>row.id===req.params.attachmentId);
+      if(!a){mediaFailure(res,404,'MEDIA_NOT_FOUND');return;}
+      if(req.headers.range!==undefined){mediaFailure(res,416,'MEDIA_RANGE');return;}
+      try{file=await openCanonical(getUploadsDir(),a.object_key);}
+      catch{mediaFailure(res,404,'MEDIA_NOT_FOUND');return;}
+      if((await file.stat()).size!==Number(a.bytes)){mediaFailure(res,404,'MEDIA_NOT_FOUND');return;}
+      res.status(200).set({'Content-Type':'image/'+a.format,'Content-Length':a.bytes});
+      if(req.method==='HEAD'){res.end();return;}
+      // writeHead evita la conversión automática a 304 de res.send.
+      res.writeHead(200);
+      await pipeline(file.createReadStream({autoClose:false}),res);
+    } catch {
+      if(res.headersSent)res.destroy();else mediaFailure(res,503,'MEDIA_UNAVAILABLE');
+    } finally {await file?.close().catch(()=>undefined);}
+  });
+}
+```
+
+Añadir después del bucle de rutas y antes de exportar el router: `router.use((_req,res)=>{mediaFailure(res,404,'MEDIA_NOT_FOUND');});`. Los errores de ruta bajo `/api/media` tampoco pasan por `res.json` ni generan ETag.
+
+- [ ] **Step 4: Verde.** Ejecutar una vez cada comando de Step 2 sobre el cambio; esperado 10 PASS y 24 PASS. Para la carrera se permite completar la respuesta iniciada antes del COMMIT; la posterior debe ser 401. El resto de pruebas verifica revocación de concesión/membresía sin esperar una caché.
+- [ ] **Step 5: Formato y tipos.** `(cd backend && npx prettier --write src/media src/routes/media.ts src/__tests__/helpers/mediaFixture.ts src/__tests__/mediaFiles.test.ts src/__tests__/pg/mediaAuthorization.test.ts)`; después `(cd backend && npm run typecheck)`; esperado rc 0 en ambos.
+- [ ] **Step 6: Commit.** `git add backend/src/media backend/src/routes/media.ts backend/src/__tests__/helpers/mediaFixture.ts backend/src/__tests__/mediaFiles.test.ts backend/src/__tests__/pg/mediaAuthorization.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(medios): autoriza asociaciones y abre canónicos privados"`; esperado commit con los deltas indicados.
+
+### Task 11.3: Proyectar descriptores y cerrar todas las entradas históricas
+
+**Files:** crear `backend/src/media/responses.ts`, `backend/src/__tests__/mediaBoundary.test.ts`, `backend/src/__tests__/pg/mediaDescriptors.test.ts`; modificar `backend/src/app.ts`, `backend/src/validation/schemas/note.schema.ts`, `operations.schema.ts`, `backend/src/__tests__/app.uploads.test.ts`, `operations.schema.test.ts`, `validation.test.ts`, `backend/src/__tests__/pg/app.test.ts`, `backend/src/__tests__/pg/sharingApi.test.ts`, `backend/src/__tests__/writeContracts.routes.test.ts`, `frontend/nginx.conf`. Los builders históricos de `urlHelpers.ts` quedan únicamente detrás de writers inaccesibles y del inventario local; B12 los retira al sustituir esos writers. Ninguna ruta HTTP admite sus resultados ni los devuelve al cliente.
+
+**Interfaces:** Consumes: `visibleAttachments`, usuario autenticado de cada controlador y respuestas JSON existentes. Produces: `attachments: MediaDescriptor[]`, `profile_attachment: MediaDescriptor|null`, `images` y `profile_image` derivados exclusivamente de esos descriptores. Los dos últimos son campos de presentación para los componentes existentes, nunca entradas de autorización ni asociaciones de escritura. Sin clave física, origen absoluto ni referencia antigua. Delta: test:ci +1/+6, test:pg +1/+5; conservan su número todos los casos modificados.
+
+- [ ] **Step 1: Pruebas.** Crear `mediaBoundary.test.ts`:
+
+```ts
+import fs from 'fs';
+import path from 'path';
+import request from 'supertest';
+import { createApp } from '../app';
+import { createNoteSchema } from '../validation/schemas/note.schema';
+import { groupNoteCreateBody } from '../validation/schemas/operations.schema';
+const aliases=['/uploads/a.png','/note-images/a.png','/profile-images/a.png','/group-note-images/a.png','/api/uploads/a.png','/api/note-images/a.png'];
+it.each(['get','head'] as const)('los alias no sirven ni HTML por %s',async method=>{
+  const app=createApp();
+  for(const url of aliases){const r=await request(app)[method](url);expect(r.status).toBe(404);expect(r.headers['content-type']||'').not.toContain('text/html');}
+});
+it('los esquemas no conservan compatibilidad de rutas',()=>{
+  for(const value of [...aliases,'https://localhost/uploads/a.png']){
+    expect(createNoteSchema.safeParse({title:'T',images:[value]}).success).toBe(false);
+    expect(groupNoteCreateBody.safeParse({title:'T',images:[value]}).success).toBe(false);
+  }
+});
+it('Express no monta archivos estáticos',()=>{
+  const source=fs.readFileSync(path.join(__dirname,'../app.ts'),'utf8');
+  expect(source).not.toMatch(/express\.static\s*\(/);
+});
+it('nginx excluye los alias antes del fallback',()=>{
+  const source=fs.readFileSync(path.join(__dirname,'../../../frontend/nginx.conf'),'utf8');
+  expect(source).toContain('uploads|note-images|profile-images|group-note-images');
+  expect(source).toContain('location /api/media');
+  expect(source).not.toMatch(/alias\s+.*uploads/);
+});
+it('monta medios y no habilita subidas anteriores al pipeline',async()=>{
+  const app=createApp();
+  for(const url of ['/api/notes/upload-image','/api/account/upload-profile-image','/api/user-groups/11111111-1111-4111-8111-111111111111/notes/upload-image']){
+    const r=await request(app).post(url).set('X-Requested-With','XMLHttpRequest');
+    expect(r.status).toBe(409);expect(r.body).toEqual({code:'MEDIA_PIPELINE_PENDING'});
+  }
+});
+```
+
+Crear `pg/mediaDescriptors.test.ts`:
+
+```ts
+import request from 'supertest';
+import { mediaFixture, MediaFixture } from '../helpers/mediaFixture';
+let f:MediaFixture;
+beforeEach(async()=>{f=await mediaFixture();});
+afterEach(()=>f.close());
+it('nota devuelve descriptor completo, relativo y sin clave',async()=>{
+  const r=await request(f.app).get('/api/notes').set(f.headers.Owner);
+  expect(r.status).toBe(200);
+  const n=r.body.notes.find((row:{id:string})=>row.id===f.note);
+  expect(n.attachments).toEqual([{id:f.noteImage.id,width:8,height:8,type:'image/png',url:f.urls.note}]);
+  expect(n.images).toEqual([f.urls.note]);
+  expect(JSON.stringify(r.body)).not.toContain(f.noteImage.key);
+  expect(JSON.stringify(r.body)).not.toContain('/uploads/');
+});
+it('compartidas sin permiso de imágenes no proyectan adjuntos',async()=>{
+  await f.db.pool.query('UPDATE shared_notes SET include_images=false WHERE shared_with_id=$1',[f.ids.Reader]);
+  const r=await request(f.app).get('/api/notes/shared-notes').set(f.headers.Reader);
+  expect(r.status).toBe(200);expect(r.body.sharedNotes[0].attachments).toEqual([]);
+});
+it('grupo y perfil usan el contexto de la asociación',async()=>{
+  const r=await request(f.app).get(`/api/user-groups/${f.group}/notes`).set(f.headers.Reader);
+  expect(r.body.notes[0].attachments[0].url).toBe(f.urls.group);
+  const members=await request(f.app).get(`/api/user-groups/${f.group}/members`).set(f.headers.Reader);
+  expect(members.body.members.find((m:{user_id:string})=>m.user_id===f.ids.Owner).profile_attachment.url).toBe(f.urls.profile);
+});
+it('un path histórico no crea asociación ni descriptor',async()=>{
+  await f.db.pool.query('DELETE FROM note_attachments WHERE note_id=$1',[f.note]);
+  const r=await request(f.app).get('/api/notes').set(f.headers.Owner);
+  const n=r.body.notes.find((row:{id:string})=>row.id===f.note);
+  expect(n.attachments).toEqual([]);expect(n.images).toEqual([]);
+});
+it('retirar la asociación confirmado invalida una URL ya entregada',async()=>{
+  const c=await f.db.pool.connect();
+  try {
+    await c.query('BEGIN');await c.query('DELETE FROM note_attachments WHERE note_id=$1',[f.note]);
+    expect((await request(f.app).get(f.urls.note).set('Cookie',f.cookies.Owner)).status).toBe(200);
+    await c.query('COMMIT');
+    expect((await request(f.app).get(f.urls.note).set('Cookie',f.cookies.Owner)).status).toBe(404);
+  } finally {await c.query('ROLLBACK');c.release();}
+});
+```
+
+Actualizar los tres casos de `app.uploads.test.ts` conservando sus nombres. Sustituir su `beforeAll/afterAll` de disco por `beforeEach/afterEach` con los mismos cuerpos, de modo que cada caso tenga raíz propia. Reemplazar sus cuerpos, en orden, por estos tres bloques; el mock de autenticación existente permanece. Se conserva la prueba de las tres fronteras, ahora cerradas antes de escribir:
+
+```ts
+// Caso de nota.
+const res=await request(app).post('/api/notes/upload-image').set(H).attach('image',PNG,{filename:'a.png',contentType:'image/png'});
+expect(res.status).toBe(409);expect(fs.readdirSync(root)).toEqual([]);
+expect((await request(app).get('/uploads/note-images/a.png')).status).toBe(404);
+expect((await request(app).get('/note-images/a.png')).status).toBe(404);
+```
+
+```ts
+// Caso de perfil.
+fs.mkdirSync(path.join(root,'profile-images'));
+fs.writeFileSync(path.join(root,'profile-images','profile-old.png'),PNG);
+const res=await request(app).post('/api/account/upload-profile-image').set(H).attach('image',PNG,{filename:'b.png',contentType:'image/png'});
+expect(res.status).toBe(409);expect(fs.readdirSync(path.join(root,'profile-images'))).toEqual(['profile-old.png']);
+expect((await request(app).get('/uploads/profile-images/profile-old.png')).status).toBe(404);
+```
+
+```ts
+// Caso de grupo.
+const res=await request(app).post('/api/user-groups/11111111-1111-4111-8111-111111111111/notes/upload-image').set(H).attach('image',PNG,{filename:'c.png',contentType:'image/png'});
+expect(res.status).toBe(409);expect(fs.readdirSync(root)).toEqual([]);
+expect((await request(app).get('/uploads/group-note-images/c.png')).status).toBe(404);
+```
+
+En `validation.test.ts`, el caso `should accept note with images array (URLs)` conserva nombre y payload, y cambia la expectativa `success` a `false`: su nombre histórico queda documentado como guarda de retirada. En `operations.schema.test.ts`, el caso que construye `getGroupNoteImageUrl('persistida.png')` conserva nombre y añade estas expectativas en sustitución de sus dos `.parse(...)`; conservar el rechazo de origen ajeno:
+
+```ts
+expect(s.groupNoteCreateBody.safeParse({title:'Nota',images:[image]}).success).toBe(false);
+expect(s.groupNoteUpdateBody.safeParse({images:[image]}).success).toBe(false);
+```
+
+En `pg/app.test.ts`, conservar los cuatro casos. En el caso de sustitución de perfil, reemplazar el cuerpo por:
+
+```ts
+const {auth,id}=await signUp('luis_pg');
+expect((await uploadProfileImage(auth)).status).toBe(409);
+expect(await profileImage(id)).toEqual({stored:null,onDisk:false});
+expect((await uploadProfileImage(auth)).status).toBe(409);
+expect(await profileImage(id)).toEqual({stored:null,onDisk:false});
+```
+
+En el caso de baja, sustituir únicamente la preparación `uploadProfileImage` y la expectativa `image.onDisk` por el fixture privado siguiente; el resto de aserciones de contraseña, revocación y baja permanece. Es un original sintético, sin registro, que representa el estado previo al corte; no se prueba aquí el borrado del registro futuro de B13:
+
+```ts
+const legacy='/uploads/profile-images/profile-synthetic.png';
+fs.mkdirSync(path.join(uploads,'profile-images'),{recursive:true});
+fs.writeFileSync(path.join(uploads,'profile-images','profile-synthetic.png'),PNG);
+await db.pool.query('UPDATE users SET profile_image=$1 WHERE id=$2',[legacy,id]);
+const image=await profileImage(id);expect(image.onDisk).toBe(true);
+```
+
+En `writeContracts.routes.test.ts`, conservar el caso `la imagen guardada por el contrato sigue llegando a unlink al borrar la nota`. El original ya guardado se prepara en el doble como `let storedImages: string[] = [image];`. La nueva petición POST con esa URL debe ser rechazada: sustituir `expect(created.status).toBe(201);` por `expect(created.status).toBe(400);`. Mantener la expectativa del array anterior y las aserciones posteriores de DELETE/unlink: retirar la compatibilidad de escritura no borra el original histórico ni falsea la prueba de su limpieza existente.
+
+En `pg/sharingApi.test.ts`, añadir `'attachments'` a la lista cerrada de claves de la proyección; conservar el resto y comprobar `expect(row.attachments).toEqual([]);`. Sustituir `expect(edited.body.note.images).toEqual(['/uploads/note-images/privada.png']);` por:
+
+```ts
+expect(edited.body.note.images).toEqual([]);
+expect(edited.body.note.attachments).toEqual([]);
+```
+
+Ese fixture tiene un path histórico sin asociación 007; el permiso `include_images` no lo convierte en canónico. Los cinco casos nuevos PG prueban el caso positivo con registro. No reducir ni renombrar casos.
+
+- [ ] **Step 2: Rojo.** Ejecutar sucesivamente `(cd backend && npm test -- --runInBand --runTestsByPath src/__tests__/mediaBoundary.test.ts src/__tests__/app.uploads.test.ts src/__tests__/validation.test.ts src/__tests__/operations.schema.test.ts src/__tests__/writeContracts.routes.test.ts)` y `(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/mediaDescriptors.test.ts src/__tests__/pg/app.test.ts src/__tests__/pg/sharingApi.test.ts)`; esperado fallo en aliases 200, aceptación de referencias antiguas y ausencia de `attachments`. Las aserciones de contraseña, login y baja siguen verdes antes del cambio.
+
+- [ ] **Step 3: Implementación.** Crear `media/responses.ts`. La proyección se instala una vez en la frontera HTTP; los controladores conservan sus proyecciones de datos personales. No confiar en campos recibidos por el cliente: `body` es la respuesta ya construida y el actor viene de autenticación. La excepción de login usa exclusivamente el usuario autenticado de su respuesta exitosa. Ni register ni búsqueda conceden acceso de perfil.
+
+```ts
+import { RequestHandler } from 'express';
+import { pool } from '../database';
+import { sessionClock } from '../services/sessionCredentials';
+import { descriptor, MediaKind, visibleAttachments, uuid } from './registry';
+import { mediaFailure } from './session';
+async function project(value:unknown,actor:string|undefined):Promise<unknown> {
+  if(Array.isArray(value))return Promise.all(value.map(v=>project(v,actor)));
+  if(!value||typeof value!=='object'||value instanceof Date)return value;
+  const row=value as Record<string,unknown>;
+  const out:Record<string,unknown>={};
+  for(const [key,item] of Object.entries(row)) {
+    if(!['images','profile_image','attachments','profile_attachment'].includes(key))out[key]=await project(item,actor);
+  }
+  if('images' in row) {
+    const kind:MediaKind=typeof row.group_id==='string'?'group-notes':'notes';
+    const id=typeof row.id==='string'?row.id:'';
+    const rows=actor&&uuid.test(id)?await visibleAttachments(pool,actor,kind,id,sessionClock.now()):[];
+    const attachments=rows.map(a=>descriptor(kind,id,a));
+    out.attachments=attachments;out.images=attachments.map(a=>a.url);
+  }
+  if('profile_image' in row) {
+    const id=String(('role' in row && 'user_id' in row)?row.user_id:row.id||'');
+    const rows=actor&&uuid.test(id)?await visibleAttachments(pool,actor,'profiles',id,sessionClock.now()):[];
+    const attachment=rows[0]?descriptor('profiles',id,rows[0]):null;
+    out.profile_attachment=attachment;out.profile_image=attachment?.url??null;
+  }
+  return out;
+}
+export const mediaResponses:RequestHandler=(req,res,next)=>{
+  const send=res.json.bind(res);
+  res.json=(body:unknown)=>{
+    res.json=send;
+    if(res.statusCode>=400)return send(body);
+    let actor=req.user?.id;
+    if(req.originalUrl==='/api/auth/login'&&res.statusCode===200&&body&&typeof body==='object') {
+      const login=body as {token?:unknown;user?:{id?:string}};
+      if(typeof login.token==='string')actor=login.user?.id;
+    }
+    void project(body,actor).then(result=>{if(!res.destroyed)send(result);})
+      .catch(()=>{if(!res.headersSent)mediaFailure(res,503,'MEDIA_UNAVAILABLE');else res.destroy();});
+    return res;
+  };
+  next();
+};
+```
+
+En `app.ts`, eliminar el import de `path`, `getUploadsDir`, `uploadsLimiter`, el bloque con las dos llamadas `express.static` y el middleware de errores montado en `/uploads`. Mantener `generalApiLimiter`. Añadir el import `mediaResponses` y estos bloques: el de alias antes de cualquier router; el de cierre después de CSRF y antes de `mediaResponses` y los routers ordinarios. No mover salud ni alterar límites de A.
+
+```ts
+app.use(/^\/(?:api\/)?(?:uploads|note-images|profile-images|group-note-images)(?:\/|$)/i,(_req,res)=>{
+  res.set('Cache-Control','private, no-store').status(404).end();
+});
+```
+
+```ts
+app.post([
+  '/api/notes/upload-image',
+  '/api/account/upload-profile-image',
+  '/api/user-groups/:id/notes/upload-image',
+],(_req,res)=>{res.status(409).type('application/json').end(JSON.stringify({code:'MEDIA_PIPELINE_PENDING'}));});
+app.use('/api',mediaResponses);
+```
+
+En `note.schema.ts`, sustituir el símbolo completo `imagesSchema`; en `operations.schema.ts`, eliminar el import de helpers URL y sustituir los símbolos completos `image` e `images` por la segunda línea. `[]` sigue permitido para crear notas de texto; ningún string se convierte en asociación. B12 sustituye esta entrada por ids, no por URLs.
+
+```ts
+const imagesSchema=z.array(z.never()).max(0).optional();
+```
+
+```ts
+const images=z.array(z.never()).max(0);
+```
+
+En `frontend/nginx.conf`, insertar antes de `location /`. No montar el volumen de uploads en nginx ni habilitar caché para medios. Caddy conserva su configuración y reenvía `/api/media` al backend; el acceso directo a nginx también queda cerrado:
+
+```nginx
+    location ~* ^/(?:api/)?(?:uploads|note-images|profile-images|group-note-images)(?:/|$) {
+        add_header Cache-Control "private, no-store" always;
+        include /etc/nginx/security-headers.conf;
+        return 404;
+    }
+    location /api/media {
+        add_header Cache-Control "private, no-store" always;
+        include /etc/nginx/security-headers.conf;
+        return 404;
+    }
+```
+
+Inventariar por contenido durante la implementación con `rg -n 'express\.static|sendFile|sendfile|alias |/uploads|/note-images|/profile-images|/group-note-images|replace\(.*/api' backend/src frontend/nginx.conf frontend/src`. Esperado: ningún mount ni fallback servible; referencias antiguas solo en denegaciones, tests, inventario y writers cerrados. No buscar solamente nombres de archivos. Las normalizaciones frontend restantes se retiran en 11.4. No considerar `e2e/Caddyfile` un alias servible: solo reenvía a la denegación del backend.
+
+- [ ] **Step 4: Verde.** Ejecutar una vez cada comando de Step 2 con el cambio; esperado rc 0, seis casos nuevos unitarios y cinco PG verdes, sin pérdida de casos anteriores. El nuevo contrato de subida se comprobará también desde navegador en 11.5.
+- [ ] **Step 5: Formato y tipos.** `(cd backend && npx prettier --write src/media/responses.ts src/app.ts src/validation/schemas/note.schema.ts src/validation/schemas/operations.schema.ts src/__tests__/mediaBoundary.test.ts src/__tests__/app.uploads.test.ts src/__tests__/operations.schema.test.ts src/__tests__/validation.test.ts src/__tests__/pg/mediaDescriptors.test.ts src/__tests__/pg/app.test.ts src/__tests__/pg/sharingApi.test.ts src/__tests__/writeContracts.routes.test.ts)`; después `(cd backend && npm run typecheck)`; esperado rc 0. nginx no tiene parser de Prettier; su sintaxis se valida al construir/arrancar la imagen en el e2e, sin agregar un comando con fallo tolerado.
+- [ ] **Step 6: Commit.** `git add backend/src/media/responses.ts backend/src/app.ts backend/src/validation/schemas backend/src/__tests__/mediaBoundary.test.ts backend/src/__tests__/app.uploads.test.ts backend/src/__tests__/operations.schema.test.ts backend/src/__tests__/validation.test.ts backend/src/__tests__/pg/mediaDescriptors.test.ts backend/src/__tests__/pg/app.test.ts backend/src/__tests__/pg/sharingApi.test.ts backend/src/__tests__/writeContracts.routes.test.ts frontend/nginx.conf` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(medios): publica descriptores y retira accesos estáticos"`; esperado un commit con esos cambios.
+
+### Task 11.4: Consumir rutas relativas y compartir la recuperación con B7
+
+**Files:** crear `frontend/src/services/mediaRecovery.ts`, `frontend/src/utils/mediaDescriptor.ts`, `frontend/src/utils/loadMediaImage.ts`, `frontend/src/components/PrivateImage.tsx`, `frontend/src/services/__tests__/mediaRecovery.test.ts`, `frontend/src/components/__tests__/mediaRendering.test.tsx`; modificar `services/auth.ts`, `services/api.ts`, `services/sessionCoordinator.ts`, `services/sessionLifecycle.ts`, `services/accountService.ts`, `hooks/useImageLoader.ts`, `hooks/useProfileImage.ts`, `utils/imageHelpers.ts`, `utils/printDocument.ts`, `components/Notes/NoteImage.tsx`, `components/UserGroups/GroupNotes.tsx`, `GroupOfMembersList.tsx`, `components/Layout/Header.tsx`, `pages/Trash.tsx`, `pages/settings.tsx`, `hooks/__tests__/privateMedia.test.tsx`, `utils/__tests__/printDocument.test.ts`, `utils/__tests__/exportHelpers.test.ts`, `components/__tests__/sharedPermissions.test.tsx`, `services/__tests__/sessionCoordinator.test.ts`.
+
+**Interfaces:** Consumes: `attachments` y `profile_attachment` de 11.3, época y cierre de B7, su único coordinador de refresh, CSP/sandbox de B3. Produces: parser cerrado de URL relativa, montaje tras bootstrap, una comprobación compartida de sesión por tanda de errores, cero renovación por 404 con sesión válida, una sola repetición de cada imagen tras renovación y cancelación de impresión/cargas. Delta: Vitest +2 archivos/+16 casos; el resto no cambia. Toda implementación de `vi.fn` se fija en `beforeEach` o en el caso, incluso con `mockReset: true`.
+
+- [ ] **Step 1: Pruebas.** Crear `services/__tests__/mediaRecovery.test.ts` (ocho casos):
+
+```ts
+import { beforeEach, expect, it, vi } from 'vitest';
+import { createMediaRecovery } from '../mediaRecovery';
+let code:string,revision:string,epoch:number;
+const check=vi.fn(),refresh=vi.fn();
+let recover:ReturnType<typeof createMediaRecovery>;
+beforeEach(()=>{
+  code='VALID';revision='v1';epoch=1;
+  check.mockImplementation(async()=>code);
+  refresh.mockImplementation(async()=>{revision='v2';});
+  recover=createMediaRecovery({check,refresh,revision:()=>revision,epoch:()=>epoch});
+});
+it('sesión válida no renueva por permiso denegado',async()=>{expect(await recover()).toBe(false);expect(check).toHaveBeenCalledTimes(1);expect(refresh).not.toHaveBeenCalled();});
+it.each(['MISSING','EXPIRED'])('%s renueva por el coordinador',async value=>{
+  code=value;expect(await recover()).toBe(true);expect(refresh).toHaveBeenCalledWith('v1');
+});
+it('revocada no renueva',async()=>{code='CLOSED';expect(await recover()).toBe(false);expect(refresh).not.toHaveBeenCalled();});
+it('503 no inicia refresh',async()=>{code='UNAVAILABLE';expect(await recover()).toBe(false);expect(refresh).not.toHaveBeenCalled();});
+it('errores simultáneos comparten comprobación y renovación',async()=>{
+  code='EXPIRED';expect(await Promise.all([recover(),recover(),recover()])).toEqual([true,true,true]);
+  expect(check).toHaveBeenCalledTimes(1);expect(refresh).toHaveBeenCalledTimes(1);
+});
+it('cambio de cuenta invalida respuesta tardía',async()=>{
+  check.mockImplementation(async()=>{epoch=2;return 'EXPIRED';});
+  expect(await recover()).toBe(false);expect(refresh).not.toHaveBeenCalled();
+});
+it('fallo de renovación no produce otro ciclo',async()=>{
+  code='EXPIRED';refresh.mockRejectedValue(new Error('sintetico'));
+  expect(await recover()).toBe(false);expect(refresh).toHaveBeenCalledTimes(1);
+});
+```
+
+Crear `components/__tests__/mediaRendering.test.tsx` (seis casos):
+
+```tsx
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { PrivateImage } from '../PrivateImage';
+import { useAuth } from '../../contexts/AuthContext';
+import { recoverMedia } from '../../services/mediaRecovery';
+import { tokenStore } from '../../services/tokenStore';
+import { exportAsPDF } from '../../utils/exportHelpers';
+vi.mock('../../contexts/AuthContext',()=>({useAuth:vi.fn()}));
+vi.mock('../../services/mediaRecovery',()=>({recoverMedia:vi.fn()}));
+const url='/api/media/notes/11111111-1111-4111-8111-111111111111/attachments/22222222-2222-4222-8222-222222222222';
+let loading:boolean;
+beforeEach(()=>{
+  tokenStore.clear();tokenStore.set('synthetic-access');loading=false;
+  vi.mocked(useAuth).mockImplementation(()=>({loading,user:{id:'u'},isAuthenticated:true}) as ReturnType<typeof useAuth>);
+  vi.mocked(recoverMedia).mockResolvedValue(false);
+});
+it('no monta imagen antes del arranque',()=>{
+  loading=true;const r=render(<PrivateImage src={url} alt="Privada"/>);
+  expect(screen.queryByAltText('Privada')).toBeNull();loading=false;r.rerender(<PrivateImage src={url} alt="Privada"/>);
+  expect(screen.getByAltText('Privada')).toHaveAttribute('src',url);
+});
+it('rechaza origen absoluto, query y path histórico',()=>{
+  for(const src of ['https://otro.test/a.png',url+'?x=1','/uploads/a.png']){
+    const r=render(<PrivateImage src={src} alt="Privada"/>);expect(screen.queryByAltText('Privada')).toBeNull();r.unmount();
+  }
+});
+it('marca loaded solo al completar el archivo',async()=>{
+  render(<PrivateImage src={url} alt="Privada" className="note-image"/>);
+  fireEvent.load(screen.getByAltText('Privada'));await waitFor(()=>expect(screen.getByAltText('Privada')).toHaveClass('loaded'));
+});
+it('permiso denegado consulta una vez y muestra error',async()=>{
+  render(<PrivateImage src={url} alt="Privada"/>);fireEvent.error(screen.getByAltText('Privada'));
+  await screen.findByText('Imagen no disponible');expect(recoverMedia).toHaveBeenCalledTimes(1);
+});
+it('tras renovar reintenta una sola vez',async()=>{
+  vi.mocked(recoverMedia).mockResolvedValue(true);render(<PrivateImage src={url} alt="Privada"/>);
+  const image=screen.getByAltText('Privada');fireEvent.error(image);
+  await waitFor(()=>expect(recoverMedia).toHaveBeenCalledTimes(1));
+  await act(async()=>{await Promise.resolve();});fireEvent.error(image);
+  await screen.findByText('Imagen no disponible');expect(recoverMedia).toHaveBeenCalledTimes(1);
+});
+it('logout desmonta imagen y cancela impresión pendiente',async()=>{
+  render(<PrivateImage src={url} alt="Privada"/>);
+  const pending=exportAsPDF('Sintético','Texto',{images:[url]});
+  const frame=document.querySelector('iframe')!;
+  const print=vi.spyOn(frame.contentWindow!,'print').mockImplementation(()=>{});
+  act(()=>tokenStore.clear());await pending;
+  expect(screen.queryByAltText('Privada')).toBeNull();expect(document.querySelector('iframe')).toBeNull();expect(print).not.toHaveBeenCalled();
+});
+```
+
+Añadir estos dos casos a `services/__tests__/sessionCoordinator.test.ts`, usando su fixture, imports y temporizadores existentes. Demuestran el riesgo que no cubre un doble de `authService`: un acceso todavía válido de otra pestaña no prueba que exista cookie de medios.
+
+```ts
+it('medios no acepta un vuelo ordinario terminado solo con token peer',async()=>{
+  const f=fixture();let revision='one';const peer=vi.fn<NonNullable<RefreshPorts['peer']>>();
+  peer.mockResolvedValue('peer-access');
+  f.request.mockImplementation(async()=>{revision='two';return 'fresh-access';});
+  const c=createSessionCoordinator({...f,peer,cookieVersion:()=>revision});
+  const ordinary=c.refresh(),media=c.refresh(null,'one');
+  await expect(ordinary).resolves.toBe('peer-access');
+  await expect(media).resolves.toBe('fresh-access');expect(f.request).toHaveBeenCalledTimes(1);
+});
+it('medios bajo el lock aprovecha cookies renovadas por la otra pestaña',async()=>{
+  const f=fixture();let revision='one';const peer=vi.fn<NonNullable<RefreshPorts['peer']>>();
+  peer.mockResolvedValue('fresh-peer');
+  const c=createSessionCoordinator({...f,peer,cookieVersion:()=>revision,
+    exclusive:async(_signal,work)=>{revision='two';return work();}});
+  await expect(c.refresh(null,'one')).resolves.toBe('fresh-peer');expect(f.request).not.toHaveBeenCalled();
+});
+```
+
+- [ ] **Step 2: Rojo.** `(cd frontend && npx vitest run src/services/__tests__/mediaRecovery.test.ts src/components/__tests__/mediaRendering.test.tsx src/services/__tests__/sessionCoordinator.test.ts --maxWorkers=1)`; esperado imports ausentes; las aserciones fijan además montaje previo, recuperación y cierre, sin añadir esqueletos ni mocks de producción. Las guardas de B7 sobre impresión/logout ya están verdes y conservan sus nombres.
+
+- [ ] **Step 3: Implementación.** Crear `utils/mediaDescriptor.ts`. Una URL no contiene clave física, query, fragmento, porcentaje, origen absoluto ni sustituciones de `/api`:
+
+```ts
+const id='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const route=new RegExp(`^/api/media/(?:notes|group-notes|profiles|pending)/${id}/attachments/${id}$`,'i');
+export function mediaPath(value:unknown):string {
+  if(typeof value!=='string'||!route.test(value))throw new Error('Imagen no permitida');
+  return value;
+}
+export function descriptorUrl(value:unknown):string {
+  if(!value||typeof value!=='object')throw new Error('Imagen no permitida');
+  const a=value as Record<string,unknown>,url=mediaPath(a.url);
+  if(!['image/png','image/jpeg','image/webp'].includes(String(a.type))
+    ||!Number.isInteger(a.width)||Number(a.width)<=0||!Number.isInteger(a.height)||Number(a.height)<=0
+    ||typeof a.id!=='string'||!url.endsWith('/'+a.id))throw new Error('Imagen no permitida');
+  return url;
+}
+export function acceptMedia(value:unknown):unknown {
+  if(Array.isArray(value))return value.map(acceptMedia);
+  if(!value||typeof value!=='object')return value;
+  const row=value as Record<string,unknown>;
+  const out=Object.fromEntries(Object.entries(row).map(([k,v])=>[k,acceptMedia(v)]));
+  if('images' in row||'attachments' in row)out.images=Array.isArray(row.attachments)?row.attachments.flatMap(a=>{try{return [descriptorUrl(a)];}catch{return [];}}):[];
+  if('profile_image' in row||'profile_attachment' in row){try{out.profile_image=descriptorUrl(row.profile_attachment);}catch{out.profile_image=null;}}
+  return out;
+}
+```
+
+En `api.ts` y en la instancia privada de `auth.ts`, importar `acceptMedia` y registrar inmediatamente después de `axios.create`:
+
+```ts
+api.interceptors.response.use(response=>{response.data=acceptMedia(response.data);return response;});
+```
+
+En el interceptor request de `api.ts`, antes de crear `controller`, retirar los campos de adjuntos de las escrituras antiguas de texto. Esta retirada no crea, borra ni asocia un objeto: B12 añadirá operaciones explícitas por id. La API sigue rechazando clientes antiguos que intenten enviar una ruta.
+
+```ts
+if(config.data && typeof config.data==='object' && !(config.data instanceof FormData)
+    && /(?:^|\/)(?:notes|user-groups)(?:\/|$)/.test(config.url||'')) {
+  const data={...config.data};delete data.images;delete data.attachments;config.data=data;
+}
+```
+
+En `sessionLifecycle.ts` añadir metadato no autenticador y acceso público para B7; no almacenar credenciales:
+
+```ts
+const MEDIA_REVISION='olympus.session.media-revision';
+export const mediaCookieRevision=():string=>localStorage.getItem(MEDIA_REVISION)||'initial';
+export const markMediaCookies=():void=>localStorage.setItem(MEDIA_REVISION,crypto.randomUUID());
+```
+
+Extender `RefreshPorts` de `sessionCoordinator.ts` con `cookieVersion?: () => string`. Cambiar `return {` del coordinador por `const coordinator: { refresh(excluded?: string|null, cookieVersion?: string): Promise<string> } = {`, y al final devolver `coordinator`. Sustituir su firma y el comienzo hasta `const version` por:
+
+```ts
+refresh(excluded:string|null=ports.store.get(),cookieVersion?:string):Promise<string> {
+  const epoch=ports.store.epoch();
+  const needsCookie=()=>cookieVersion!==undefined&&ports.cookieVersion?.()===cookieVersion;
+  const finish=(work:Promise<string>):Promise<string>=>cookieVersion===undefined?work:work.then(token=>{
+    if(ports.store.epoch()!==epoch)throw sessionClosedError();
+    return needsCookie()?coordinator.refresh(token,cookieVersion):token;
+  });
+  if(flight?.epoch===epoch)return finish(flight.promise);
+  const version=ports.version?.();
+```
+
+Sustituir únicamente `const shared = await ports.peer?.(excluded, signal);` por `const shared = needsCookie() ? null : await ports.peer?.(excluded, signal);` y el último `return promise` por `return finish(promise)`. El resto, incluidos 409, plazo, exclusión y época, permanece. Si había un vuelo ordinario que terminó con un token de otra pestaña sin renovar cookies, se vuelve al mismo coordinador; no se crea otro transporte. Bajo el lock se vuelve a leer la revisión: dos pestañas que vieron la cookie vencida aprovechan la renovación ya confirmada por la primera. El cambio de revisión se publica solo después de recibir una respuesta de refresh válida; no se presume a partir de recibir un token de un peer.
+
+En `auth.ts`, importar `mediaCookieRevision`, `markMediaCookies`, añadir `cookieVersion: mediaCookieRevision` a los puertos del coordinador y sustituir su `request` por:
+
+```ts
+request:async signal=>{
+  const epoch=tokenStore.epoch(),version=sessionVersion();
+  const response=await api.post<{token:string}>('/auth/refresh',{}, {signal});
+  if(epoch!==tokenStore.epoch()||version!==sessionVersion())throw sessionClosedError();
+  markMediaCookies();return response.data.token;
+},
+```
+
+Añadir `markMediaCookies();` inmediatamente después de `beginSession();` en login. Añadir a `authService`:
+
+```ts
+refreshMediaCookies:(revision:string):Promise<string>=>{
+  if(synchronizeSession())return Promise.reject(sessionClosedError());
+  return refresh.refresh(tokenStore.get(),revision);
+},
+```
+
+Crear `services/mediaRecovery.ts`; `fetch` se usa solo para comprobar la cookie, sin el interceptor 401 de Axios. El POST sigue siendo el de B7. Un fallo de imagen no cierra una cuenta por un 404:
+
+```ts
+import { authService } from './auth';
+import { tokenStore } from './tokenStore';
+import { mediaCookieRevision } from './sessionLifecycle';
+interface Ports { check():Promise<string>;refresh(revision:string):Promise<unknown>;revision():string;epoch():number }
+export function createMediaRecovery(ports:Ports) {
+  let flight:{epoch:number;promise:Promise<boolean>}|undefined;
+  return function recover():Promise<boolean> {
+    const epoch=ports.epoch();if(flight?.epoch===epoch)return flight.promise;
+    const revision=ports.revision();
+    const promise=(async()=>{
+      try {
+        const code=await ports.check();if(epoch!==ports.epoch())return false;
+        if(code!=='MISSING'&&code!=='EXPIRED')return false;
+        await ports.refresh(revision);return epoch===ports.epoch();
+      } catch{return false;}
+    })().finally(()=>{if(flight?.promise===promise)flight=undefined;});
+    flight={epoch,promise};return promise;
+  };
+}
+export const recoverMedia=createMediaRecovery({
+  revision:mediaCookieRevision,epoch:tokenStore.epoch,
+  refresh:revision=>authService.refreshMediaCookies(revision),
+  check:async()=>{
+    const abort=new AbortController();const unsubscribe=tokenStore.subscribeClose(()=>abort.abort());
+    const timer=setTimeout(()=>abort.abort(),5000);
+    try {
+      const r=await fetch('/api/media/session',{credentials:'same-origin',cache:'no-store',signal:abort.signal});
+      if(r.status===204)return 'VALID';
+      if(r.status!==401)return 'UNAVAILABLE';
+      const body=await r.json();return body.code==='MEDIA_RENEW'?'EXPIRED':'CLOSED';
+    } finally {clearTimeout(timer);unsubscribe();}
+  },
+});
+```
+
+Crear `utils/loadMediaImage.ts`. Tanto un timeout como un error final quedan resueltos; ningún callback tardío conserva una imagen tras logout. El presupuesto de repetición es local a la carga, no se reinicia al recibir su segundo error:
+
+```ts
+import { recoverMedia } from '../services/mediaRecovery';
+import { tokenStore } from '../services/tokenStore';
+import { mediaPath } from './mediaDescriptor';
+import { trackPrivateImage } from './privateMedia';
+export async function loadMediaImage(image:HTMLImageElement,value:string,signal:AbortSignal):Promise<boolean> {
+  let url:string;try{url=mediaPath(value);}catch{return false;}
+  const epoch=tokenStore.epoch(),abort=new AbortController();
+  const stop=()=>abort.abort();signal.addEventListener('abort',stop,{once:true});
+  const unsubscribe=tokenStore.subscribeClose(stop),dispose=trackPrivateImage(image);
+  if(signal.aborted)abort.abort();
+  const attempt=()=>new Promise<boolean>(resolve=>{
+    let done=false;
+    const finish=(ok:boolean)=>{if(done)return;done=true;clearTimeout(timer);image.onload=null;image.onerror=null;abort.signal.removeEventListener('abort',failed);if(!ok)image.removeAttribute('src');resolve(ok);};
+    const failed=()=>finish(false);
+    const timer=setTimeout(failed,10000);
+    image.onload=()=>finish(true);image.onerror=failed;abort.signal.addEventListener('abort',failed,{once:true});
+    if(abort.signal.aborted){failed();return;}image.src=url;
+  });
+  let ok=false;
+  try {
+    ok=await attempt();
+    if(!ok&&!abort.signal.aborted&&epoch===tokenStore.epoch()&&await recoverMedia()
+       &&!abort.signal.aborted&&epoch===tokenStore.epoch())ok=await attempt();
+    return ok&&!abort.signal.aborted&&epoch===tokenStore.epoch();
+  } finally {
+    unsubscribe();signal.removeEventListener('abort',stop);
+    if(!ok||abort.signal.aborted)dispose();
+    else {signal.addEventListener('abort',dispose,{once:true});}
+  }
+}
+```
+
+Crear `components/PrivateImage.tsx`:
+
+```tsx
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useAuth } from '../contexts/AuthContext';
+import { tokenStore } from '../services/tokenStore';
+import { mediaPath } from '../utils/mediaDescriptor';
+import { loadMediaImage } from '../utils/loadMediaImage';
+export function PrivateImage({src,alt,className,...props}:React.ImgHTMLAttributes<HTMLImageElement>) {
+  const {user,loading}=useAuth();
+  const epoch=useSyncExternalStore(tokenStore.subscribeClose,tokenStore.epoch);
+  const ref=useRef<HTMLImageElement>(null);
+  const [state,setState]=useState<'loading'|'loaded'|'error'>('loading');
+  let url='';try{url=mediaPath(src);}catch{url='';}
+  const ready=Boolean(user&&!loading&&tokenStore.get()&&url);
+  useEffect(()=>{
+    setState('loading');if(!ready||!ref.current)return;
+    const abort=new AbortController();
+    void loadMediaImage(ref.current,url,abort.signal).then(ok=>{if(!abort.signal.aborted)setState(ok?'loaded':'error');});
+    return ()=>abort.abort();
+  },[url,ready,epoch,user?.id]);
+  if(!ready)return null;
+  if(state==='error')return <span role="img" aria-label={alt}>Imagen no disponible</span>;
+  return <img {...props} ref={ref} alt={alt} className={`${className||''} ${state==='loaded'?'loaded':''}`} />;
+}
+```
+
+Sustituir `NoteImage.tsx` completo:
+
+```tsx
+import React from 'react';
+import { PrivateImage } from '../PrivateImage';
+interface NoteImageProps { imageUrl:string;index:number;onDelete?:()=>void }
+const NoteImage:React.FC<NoteImageProps>=({imageUrl,index,onDelete})=>(
+  <div className="note-image-container">
+    <PrivateImage src={imageUrl} alt={`Imagen ${index+1}`} className="note-image" />
+    {onDelete&&<button title="Eliminar imagen" className="delete-image-button" onClick={e=>{e.stopPropagation();onDelete();}}><i className="fas fa-times"/></button>}
+  </div>
+);
+export default NoteImage;
+```
+
+En `GroupNotes.tsx`, `GroupOfMembersList.tsx`, `Trash.tsx`, `Header.tsx` y `settings.tsx`, sustituir únicamente las etiquetas `<img ... />` de contenido privado por `<PrivateImage ... />`, conservando props salvo `src`: notas/grupos/papelera usan `src={imageUrl}`, miembros `src={member.profile_image}`, cabecera/ajustes `src={profileImageUrl}`. Añadir el import relativo de `PrivateImage`. En cabecera y ajustes retirar los props `onLoad` y `onError` de esas imágenes: el componente gestiona la recuperación antes de mostrar error, sin que el callback anterior la desmonte prematuramente. Retirar imports y setters que queden sin uso. Conservar el `<img src="/sandalias_aladas.svg">` público.
+
+En `components/__tests__/sharedPermissions.test.tsx`, sustituir el doble de `useImageLoader` por el de `PrivateImage`, conservando todos los casos y el botón de borrado explícito. Añadir `import { PrivateImage } from '../PrivateImage';`, eliminar `mockImage` y su configuración, y usar:
+
+```tsx
+vi.mock('../PrivateImage',()=>({PrivateImage:vi.fn()}));
+// Dentro del beforeEach existente:
+vi.mocked(PrivateImage).mockImplementation(({src,alt})=><img src={src} alt={alt}/>);
+```
+
+No introducir implementaciones de mocks a nivel de módulo. Los dobles existentes `mockGet`, `mockLeave` y `mockUpdate` se declaran con `vi.fn()` sin implementación y mantienen sus configuraciones de `beforeEach`; `mockImage` desaparece.
+
+Sustituir `useImageLoader.ts` completo, conservando el contrato del hook para callers y tests anteriores:
+
+```ts
+import { useEffect,useState } from 'react';
+import { useAuth } from '../contexts/AuthContext';
+import { tokenStore } from '../services/tokenStore';
+import { loadMediaImage } from '../utils/loadMediaImage';
+export const useImageLoader=(url:string)=>{
+  const {user,loading}=useAuth();const [loaded,setLoaded]=useState(false),[error,setError]=useState(false);
+  useEffect(()=>{
+    setLoaded(false);setError(false);if(loading||!user||!tokenStore.get())return;
+    const abort=new AbortController(),epoch=tokenStore.epoch();
+    const unsubscribe=tokenStore.subscribeClose(()=>{abort.abort();setLoaded(false);setError(false);});
+    void loadMediaImage(new Image(),url,abort.signal).then(ok=>{if(!abort.signal.aborted&&epoch===tokenStore.epoch()){setLoaded(ok);setError(!ok);}});
+    return ()=>{unsubscribe();abort.abort();};
+  },[url,loading,user?.id]);
+  return {loaded,error};
+};
+```
+
+En `useProfileImage.ts` conservar el cierre de B7 y sus setters. Después de `clear();` dentro de `loadImage`, insertar `if (!getFullImageUrl(path)) return;`, antes de crear `new Image`; el helper cerrado se define debajo. En el cuerpo de `loadImage`, sustituir desde `image.onload =` hasta `image.src = url;` por:
+
+```ts
+const url=getFullImageUrl(path);
+if(!url){clear();return;}
+const abort=new AbortController();
+const tracked=dispose.current;
+dispose.current=()=>{abort.abort();tracked?.();};
+setProfileImageUrl(url);
+void loadMediaImage(image,url,abort.signal).then(ok=>{
+  if(valid()&&!abort.signal.aborted){setImageLoaded(ok);setImageError(!ok);}
+});
+```
+
+Importar `loadMediaImage`. En `imageHelpers.ts`, sustituir solo `getFullImageUrl`, importando `mediaPath`:
+
+```ts
+export const getFullImageUrl=(url:string|undefined):string=>{try{return mediaPath(url);}catch{return '';}};
+```
+
+En `accountService.uploadProfileImage`, sustituir `return imageUrl.replace(\`${config.BASE_URL}/api\`, '');` por `return mediaPath(imageUrl);`, con import del parser. La operación recibe 409 hasta B12; no interpreta un nombre de archivo como URL.
+
+En `printDocument.ts`, sustituir `imagePath` y `localImagePath` por `export const localImagePath=mediaPath;`, importando el parser; sustituir `waitForImage` completo por:
+
+```ts
+export const waitForImage=loadMediaImage;
+```
+
+Importar `loadMediaImage`. Mantener `buildPrintDocument`, sandbox, CSP y `exportHelpers` sin ampliar scripts, imágenes externas ni permisos del iframe. El documento se construye con DOM; las credenciales se envían automáticamente al mismo origen incluso desde el iframe sin scripts. `exportAsPDF` conserva la pregunta antes de imprimir con imágenes denegadas y la cancelación por evento de B7.
+
+Actualizar los fixtures de `privateMedia.test.tsx`, `printDocument.test.ts` y `exportHelpers.test.ts` sin quitar casos: definir `const media=(n:string)=>'/api/media/notes/11111111-1111-4111-8111-111111111111/attachments/'+n.padStart(8,'0')+'-1111-4111-8111-111111111111';`; sustituir los paths positivos de `a`, `uno`, `pendiente`, `dos`, `b`, `c` por `media('1')`, `media('1')`, `media('2')`, `media('3')`, `media('2')`, `media('3')`, respectivamente. Conservar intactos los paths negativos de impresión. En `privateMedia`, el perfil de `uno/dos` usa `media(id==='uno'?'1':'3')`, la última expectativa usa `toBe(media('3'))`, y su `beforeEach` instala `tokenStore.set('synthetic-access')` después de `clear()`. Los callbacks antiguos siguen anulados al cerrar. En el test de `waitForImage` con temporizadores, configurar `vi.mock('../../services/mediaRecovery',()=>({recoverMedia:vi.fn()}))` y `vi.mocked(recoverMedia).mockResolvedValue(false)` dentro del caso; importar `recoverMedia`. Tras `vi.advanceTimersByTime(10000)` usar `await vi.runAllTimersAsync()` para resolver las microtareas de comprobación. Estos cambios mantienen 37 archivos/226 casos previos.
+
+La compatibilidad de rutas de B3 y B4 queda retirada, no ampliada con un alternativo. `rg -n 'replace\(.*/api|/uploads/|/note-images/' frontend/src --glob '!**/__tests__/**'` debe quedar sin constructores de URL privada; el regex defensivo de `privateMedia.ts` que retira src históricos al cerrar puede permanecer, pues nunca sirve ni monta esos paths.
+
+- [ ] **Step 4: Verde.** `(cd frontend && npx vitest run src/services/__tests__/mediaRecovery.test.ts src/components/__tests__/mediaRendering.test.tsx src/hooks/__tests__/privateMedia.test.tsx src/utils/__tests__/printDocument.test.ts src/utils/__tests__/exportHelpers.test.ts src/services/__tests__/sessionCoordinator.test.ts src/services/__tests__/sessionBridge.test.ts src/contexts/__tests__/AuthContext.logoutRaces.test.tsx --maxWorkers=1)`; esperado rc 0, dieciséis casos nuevos y todas las guardas previas. En el gate, frontend 39 archivos/242 casos. No confundir JSDOM con prueba de cookies o sandbox real.
+- [ ] **Step 5: Formato y tipos.** Ejecutar sucesivamente `(cd frontend && npx prettier --write src/services src/utils src/hooks/useImageLoader.ts src/hooks/useProfileImage.ts src/hooks/__tests__/privateMedia.test.tsx src/components src/pages/Trash.tsx src/pages/settings.tsx)`, `(cd frontend && npm run typecheck)` y `(cd backend && npm test -- --runInBand --runTestsByPath src/__tests__/logSinks.test.ts)`; esperado rc 0, dos casos del scanner verdes sin ampliar `safe`. El scanner dirigido se registra y no se vuelve a ejecutar aisladamente sobre este commit.
+- [ ] **Step 6: Commit.** `git add frontend/src` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(medios): coordina imágenes privadas e impresión con la sesión"`; esperado commit de interfaz y tests, sin dependencias nuevas.
+
+### Task 11.5: Demostrar cookies, renovación, revocación y retirada en HTTPS
+
+**Files:** crear `e2e/seed-media.cjs`, `e2e/helpers/media.ts`, `e2e/tests/medios-autorizados.spec.ts`; modificar `scripts/e2e.sh`, `e2e/tests/imagen-nota.spec.ts`, `perfil-y-grupo.spec.ts`, `sesion-medios.spec.ts`, `tras-recrear.spec.ts`, `.gitignore`. No modificar `e2e/Caddyfile` ni añadir endpoints de prueba a la aplicación.
+
+**Interfaces:** Consumes: Caddy HTTPS real, helpers de usuarios y PNG sintéticos, volúmenes del proyecto `olympus-e2e`, rutas y SPA de 11.1 a 11.4. Produces: ocho casos nuevos Chromium y adaptación de los existentes al registro; tras-recrear vuelve a autenticarse y recupera el mismo canónico. Delta: Chromium +8, total 35 + 1; demás contadores sin cambio. Los tests PG conservan la prueba exacta de vencimiento mediante reloj; navegador verifica atributos Secure sin relajarlos y renovación por pérdida de la cookie. No esperar cinco minutos ni manipular el reloj global del servidor.
+
+- [ ] **Step 1: Pruebas.** Crear `helpers/media.ts`; el archivo de fixtures contiene exclusivamente cuentas sintéticas, ids y descriptores, nunca cookies ni tokens. No adjuntarlo al informe:
+
+```ts
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { Page, expect } from '@playwright/test';
+import { TestUser } from './users';
+export interface MediaFixture {
+  owner:TestUser;reader:TestUser;stranger:TestUser;
+  note:string;group:string;groupNote:string;url:string;profile:string;groupUrl:string;size:number;
+}
+export function mediaFixture(key:string):MediaFixture {
+  const all=JSON.parse(readFileSync(path.join(__dirname,'../.media-fixtures.json'),'utf8')) as Record<string,MediaFixture>;
+  if(!all[key])throw new Error('fixture_sintetico_ausente');
+  return all[key];
+}
+export async function openPrint(page:Page,note:string):Promise<void> {
+  const card=page.locator(`.note-card[data-note-id="${note}"]`);
+  await card.locator('.focus-indicator').click();await expect(card).toHaveClass(/focused/);
+  const button=card.getByTitle('Exportar',{exact:true});await page.mouse.move(0,0);
+  await button.focus();await button.press('Enter');
+  const pdf=page.getByRole('menuitem',{name:/PDF$/});await expect(pdf).toBeVisible();await pdf.focus();await pdf.press('Enter');
+}
+```
+
+Crear `tests/medios-autorizados.spec.ts` completo. Ninguna aserción imprime el valor de una cookie:
+
+```ts
+import { expect,test } from '@playwright/test';
+import { apiToken,auth,loginUI,XRW } from '../helpers/users';
+import { mediaFixture,openPrint } from '../helpers/media';
+
+test('medios: cookie HTTPS host-only y logout revoca la copia anterior',async({page,context,request})=>{
+  const f=mediaFixture('cookies');await loginUI(page,f.owner);
+  const media=(await context.cookies()).find(c=>c.name==='media_token')!;
+  expect(Boolean(media)).toBe(true);expect(media.httpOnly).toBe(true);expect(media.secure).toBe(true);
+  expect(media.sameSite).toBe('Strict');expect(media.path).toBe('/api/media');expect(media.domain).toBe('localhost');
+  expect(media.expires-Date.now()/1000).toBeGreaterThan(270);expect(media.expires-Date.now()/1000).toBeLessThanOrEqual(300);
+  expect(await page.evaluate(()=>document.cookie.includes('media_token'))).toBe(false);
+  expect((await context.request.get(f.url)).status()).toBe(200);
+  const renewed=await context.request.post('/api/auth/refresh',{headers:XRW,data:{}});expect(renewed.status()).toBe(200);
+  expect((await context.request.get(f.url)).status()).toBe(200);
+  expect((await context.request.post('/api/auth/logout',{headers:XRW,data:{}})).status()).toBe(200);
+  expect((await request.get(f.url,{headers:{Cookie:'media_token='+media.value}})).status()).toBe(401);
+  expect((await context.cookies()).some(c=>c.name==='media_token')).toBe(false);
+});
+
+test('medios: anónimo, ajeno, concesión y revocación usan el registro',async({page,context,request})=>{
+  const f=mediaFixture('permissions');expect((await request.get(f.url)).status()).toBe(401);
+  await loginUI(page,f.stranger);expect((await context.request.get(f.url)).status()).toBe(404);
+  await page.getByRole('button',{name:'Menú de usuario'}).click();await page.getByRole('menuitem',{name:'Cerrar Sesión'}).click();
+  await expect(page).toHaveURL(/\/login$/);await loginUI(page,f.reader);expect((await context.request.get(f.url)).status()).toBe(200);
+  const token=await apiToken(request,f.owner);
+  expect((await request.patch(`/api/notes/${f.note}/permissions/${f.reader.id}`,{headers:auth(token),data:{includeImages:false}})).status()).toBe(200);
+  expect((await context.request.get(f.url)).status()).toBe(404);
+  expect((await context.request.get(f.url.replace(f.note,f.groupNote))).status()).toBe(404);
+});
+
+test('medios: HEAD, condicional y rango conservan autorización y cabeceras',async({page,context,request})=>{
+  const f=mediaFixture('headers');await loginUI(page,f.owner);
+  for(const method of ['GET','HEAD']) {
+    const r=await context.request.fetch(f.url,{method,headers:{'If-None-Match':'*','If-Modified-Since':'Fri, 01 Jan 2100 00:00:00 GMT'}});
+    expect(r.status()).toBe(200);expect(r.headers()['cache-control']).toBe('private, no-store');
+    expect(r.headers()['etag']).toBeUndefined();expect(r.headers()['x-content-type-options']).toBe('nosniff');
+    expect(r.headers()['cross-origin-resource-policy']).toBe('same-origin');
+  }
+  expect((await context.request.get(f.url,{headers:{Range:'bytes=0-1'}})).status()).toBe(416);
+  expect((await request.get(f.url,{headers:{Range:'bytes=0-1'}})).status()).toBe(401);
+});
+
+test('medios: todos los alias históricos devuelven 404 sin fallback SPA',async({request})=>{
+  for(const prefix of ['/uploads/note-images','/uploads/group-note-images','/uploads/profile-images','/uploads','/note-images','/profile-images','/group-note-images','/api/uploads','/api/note-images','/api/profile-images','/api/group-note-images']) {
+    for(const suffix of ['','/denied.png','/missing.png']){
+      const r=await request.get(prefix+suffix);expect(r.status()).toBe(404);
+      expect((await r.text()).includes('<div id="root">')).toBe(false);
+    }
+  }
+});
+
+test('medios: imagen fallida comprueba sesión y renueva una sola vez',async({page,context})=>{
+  const f=mediaFixture('renew');let checks=0,refreshes=0,images=0;
+  page.on('request',r=>{if(r.url().endsWith('/api/media/session'))checks++;if(r.url().endsWith('/api/auth/refresh'))refreshes++;});
+  await context.route('**'+f.url,async route=>{
+    images++;
+    if(images===1){await context.clearCookies({name:'media_token'});await route.continue({headers:{...route.request().headers(),cookie:''}});}
+    else await route.continue();
+  });
+  await loginUI(page,f.owner);
+  await expect(page.locator(`.note-card[data-note-id="${f.note}"] img.note-image`)).toHaveClass(/loaded/);
+  expect(checks).toBe(1);expect(refreshes).toBe(1);expect(images).toBe(2);
+});
+
+test('medios: permiso denegado con sesión válida no entra en bucle',async({page,context,request})=>{
+  const f=mediaFixture('denied');const token=await apiToken(request,f.owner);let checks=0,refreshes=0,images=0;
+  page.on('request',r=>{if(r.url().endsWith('/api/media/session'))checks++;if(r.url().endsWith('/api/auth/refresh'))refreshes++;});
+  await context.route('**'+f.url,async route=>{
+    images++;
+    expect((await request.delete(`/api/notes/${f.note}/permissions/${f.reader.id}`,{headers:auth(token)})).status()).toBe(204);
+    await route.continue();
+  });
+  await loginUI(page,f.reader);
+  await page.getByRole('tab',{name:'Notas Compartidas'}).click();
+  await expect(page.getByText('Imagen no disponible').first()).toBeVisible();
+  expect(checks).toBe(1);expect(refreshes).toBe(0);expect(images).toBe(1);
+  // La denegación no inicia un segundo recorrido.
+  const before=refreshes;await page.getByText('Imagen no disponible').first().click();expect(refreshes).toBe(before);
+});
+
+test('medios: impresión espera al canónico con CSP y sandbox sin ejecutar contenido',async({page,context})=>{
+  const f=mediaFixture('print');let external=0;page.on('request',r=>{if(r.url().includes('blocked.invalid'))external++;});await loginUI(page,f.owner);
+  await expect(page.locator(`.note-card[data-note-id="${f.note}"] img`)).toHaveClass(/loaded/);
+  let release!:()=>void;const hold=new Promise<void>(resolve=>{release=resolve;});
+  await context.route('**'+f.url,async route=>{await hold;await route.continue();});
+  try {
+    await openPrint(page,f.note);const frame=page.locator('#pdf-print-frame');await expect(frame).toHaveCount(1);
+    expect(await frame.getAttribute('sandbox')).toBe('allow-same-origin allow-modals');
+    const state=await page.evaluate(()=>{
+      const host=window as Window&{__printed?:boolean;__ran?:boolean};host.__printed=false;
+      const f=document.querySelector<HTMLIFrameElement>('#pdf-print-frame')!,d=f.contentDocument!;
+      f.contentWindow!.print=()=>{host.__printed=true;};
+      return {scripts:d.querySelectorAll('script').length,text:d.body.textContent,csp:d.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content')};
+    });
+    expect(state.scripts).toBe(0);expect(state.text).toContain('<script>');expect(external).toBe(0);expect(state.csp).toContain("script-src 'none'");expect(state.csp).toContain("img-src 'self'");
+    expect(await page.evaluate(()=>(window as Window&{__printed?:boolean}).__printed)).toBe(false);
+    release();await expect.poll(()=>page.evaluate(()=>(window as Window&{__printed?:boolean}).__printed)).toBe(true);
+    expect(await page.evaluate(()=>(window as Window&{__ran?:boolean}).__ran)).toBeUndefined();
+  } finally {release();await context.unrouteAll({behavior:'wait'});}
+});
+
+test('medios: dos pestañas recuperan impresión por la renovación de B7',async({page,context})=>{
+  const f=mediaFixture('tabs');await loginUI(page,f.owner);const other=await context.newPage();await other.goto('/notes');
+  for(const tab of [page,other])await expect(tab.locator(`.note-card[data-note-id="${f.note}"] img`)).toHaveClass(/loaded/);
+  let refreshes=0;context.on('request',r=>{if(r.url().endsWith('/api/auth/refresh'))refreshes++;});
+  await context.clearCookies({name:'media_token'});
+  let release!:()=>void;const hold=new Promise<void>(resolve=>{release=resolve;});
+  await context.route('**'+f.url,async route=>{await hold;await route.continue();});
+  try {
+    await Promise.all([openPrint(page,f.note),openPrint(other,f.note)]);
+    for(const tab of [page,other]) {
+      await expect(tab.locator('#pdf-print-frame')).toHaveCount(1);
+      await tab.evaluate(()=>{const w=window as Window&{__printed?:boolean};w.__printed=false;
+        document.querySelector<HTMLIFrameElement>('#pdf-print-frame')!.contentWindow!.print=()=>{w.__printed=true;};});
+    }
+    release();
+    for(const tab of [page,other])await expect.poll(()=>tab.evaluate(()=>(window as Window&{__printed?:boolean}).__printed)).toBe(true);
+    expect(refreshes).toBe(1);
+  } finally {release();await context.unrouteAll({behavior:'wait'});}
+});
+```
+
+La pantalla real usa la pestaña `Notas Compartidas` dentro de `/notes`, como `e2e/tests/compartir.spec.ts`; no existe una navegación a `/shared-notes`.
+
+Sustituir `imagen-nota.spec.ts` completo conservando sus dos nombres. Se comprueba expresamente que el input antiguo está cerrado; la sustitución y retirada de asociaciones desde UI vuelven en B12. No declarar probada la recodificación por cargar el fixture:
+
+```ts
+import { mkdirSync,writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { expect,test } from '@playwright/test';
+import { mediaFixture } from '../helpers/media';
+import { loginUI } from '../helpers/users';
+import { png } from '../helpers/images';
+test('imagen de nota: subir, ver, sustituir y borrar',async({page,context,request})=>{
+  const f=mediaFixture('legacy-note');await loginUI(page,f.owner);
+  const card=page.locator(`.note-card[data-note-id="${f.note}"]`);
+  await expect(card.locator('img.note-image')).toHaveClass(/loaded/);
+  for(const color of ['rojo','azul'] as const){
+    const response=page.waitForResponse(r=>r.url().endsWith('/api/notes/upload-image'));
+    await page.locator(`#image-input-${f.note}`).setInputFiles(png(color));expect((await response).status()).toBe(409);
+    await expect(card.locator('img.note-image')).toHaveAttribute('src',f.url);
+  }
+  expect((await context.request.get(f.url)).status()).toBe(200);expect((await request.get(f.url)).status()).toBe(401);
+  await page.reload();await expect(card.locator('img.note-image')).toHaveAttribute('src',f.url);
+});
+test('imagen de nota que sobrevive a recrear los contenedores',async({page,context})=>{
+  const f=mediaFixture('persist');await loginUI(page,f.owner);
+  await expect(page.locator(`.note-card[data-note-id="${f.note}"] img.note-image`)).toHaveClass(/loaded/);
+  const served=await context.request.get(f.url);expect(served.status()).toBe(200);expect((await served.body()).length).toBe(f.size);
+  const dir=path.join(__dirname,'../estado');mkdirSync(dir,{recursive:true});
+  writeFileSync(path.join(dir,'antes.json'),JSON.stringify({fixture:'persist',url:f.url,size:f.size}));
+});
+```
+
+En `perfil-y-grupo.spec.ts`, sustituir ambos cuerpos y sus imports por este archivo, conservando los dos nombres:
+
+```ts
+import { expect,test } from '@playwright/test';
+import { mediaFixture } from '../helpers/media';
+import { loginUI,apiToken,auth } from '../helpers/users';
+import { png } from '../helpers/images';
+test('imagen de perfil desde Ajustes con URL bajo API_URL',async({page,context})=>{
+  const f=mediaFixture('legacy-profile');await loginUI(page,f.owner);await page.goto('/settings');
+  const response=page.waitForResponse(r=>r.url().endsWith('/api/account/upload-profile-image'));
+  await page.locator('#profile-image-input').setInputFiles(png('rojo'));expect((await response).status()).toBe(409);
+  await expect(page.locator('img.profile-image')).toHaveAttribute('src',f.profile);
+  expect((await context.request.get(f.profile)).status()).toBe(200);
+});
+test('imagen de nota de grupo con URL bajo API_URL',async({request})=>{
+  const f=mediaFixture('legacy-group'),token=await apiToken(request,f.owner);
+  const upload=await request.post(`/api/user-groups/${f.group}/notes/upload-image`,{multipart:{image:png('azul')},headers:auth(token)});
+  expect(upload.status()).toBe(409);
+  const notes=await request.get(`/api/user-groups/${f.group}/notes`,{headers:auth(token)});
+  expect((await notes.json()).notes[0].attachments[0].url).toBe(f.groupUrl);
+  const served=await request.get(f.groupUrl);expect(served.status()).toBe(200);expect((await served.body()).length).toBe(f.size);
+});
+```
+
+En `sesion-medios.spec.ts`, conservar el caso completo de logout remoto, bloqueo de logout, callbacks tardíos y cambio de cuenta. Sustituir su preparación desde `const owner` hasta la primera expectativa de `.loaded` por:
+
+```ts
+const f=mediaFixture('logout'),owner=f.owner,next=f.stranger,note={id:f.note};
+await loginUI(page,owner);
+await expect(page.locator(`.note-card[data-note-id="${note.id}"] img.note-image`)).toHaveClass(/loaded/);
+```
+
+Importar `mediaFixture`, conservar `loginUI` y retirar imports de usuarios/PNG no utilizados. Sustituir el matcher histórico de `context.route` por el patrón completo `**/api/media/*/*/attachments/*`. El resto del test no cambia: el contenido sintético del seeder mantiene `<script>parent.__b7Ran=true</script>` como texto. Esta es la guarda de logout y cambio de cuenta ya verde, ahora sobre rutas autorizadas.
+
+Sustituir `tras-recrear.spec.ts` completo, conservando nombre y proyecto:
+
+```ts
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { expect,test } from '@playwright/test';
+import { apiToken } from '../helpers/users';
+import { mediaFixture } from '../helpers/media';
+test('la imagen subida antes de recrear sigue sirviéndose igual',async({request})=>{
+  const before=JSON.parse(readFileSync(path.join(__dirname,'../estado/antes.json'),'utf8')) as {fixture:string;url:string;size:number};
+  expect((await request.get(before.url)).status()).toBe(401);
+  await apiToken(request,mediaFixture(before.fixture).owner);
+  const served=await request.get(before.url);expect(served.status()).toBe(200);expect((await served.body()).length).toBe(before.size);
+});
+```
+
+- [ ] **Step 2: Rojo.** `bash scripts/e2e.sh`; esperado fallo de preparación por `.media-fixtures.json` ausente. Después de crear el seeder, la prueba funcional roja correspondiente a la base previa a B11 es 404 en rutas autorizadas, 200 en estáticos o imágenes históricas; no aceptar un fixture ausente como demostración de la frontera. Ejecutar el rojo funcional sobre el árbol con harness de fixtures y antes de integrar la implementación de rutas/SPA. La guarda B7 de logout/cambio de cuenta ya era verde sobre estáticos; exige ahora el mismo resultado sobre `/api/media`. No ejecutar dos veces sobre el mismo árbol.
+
+- [ ] **Step 3: Implementación del arnés.** Crear `e2e/seed-media.cjs`. Se ejecuta dentro del backend de prueba antes de arrancar Playwright, nunca como endpoint ni en producción. Los objetos son PNG sólidos de ocho píxeles, sin imágenes de usuarios. B10 no publica por sí mismo: solo este fixture de prueba inserta directamente el estado canónico.
+
+```js
+const {randomUUID}=require('node:crypto');
+const fs=require('node:fs/promises');
+const path=require('node:path');
+const bcrypt=require('bcrypt');
+const {pool}=require('./dist/database');
+const {getUploadsDir}=require('./dist/config/uploads');
+const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR42mM4ISeHFTEMLQkAkL9BAc9woTwAAAAASUVORK5CYII=','base64');
+const labels=['cookies','permissions','headers','renew','denied','print','tabs','legacy-note','persist','legacy-profile','legacy-group','logout'];
+async function seed(label){
+  const users={};
+  for(const role of ['owner','reader','stranger']){
+    const username='m11_'+randomUUID().replace(/-/g,'').slice(0,16),email=username+'@example.test',password='Media-e2e-1A';
+    const id=(await pool.query('INSERT INTO users(username,email,password) VALUES($1,$2,$3) RETURNING id',[username,email,await bcrypt.hash(password,4)])).rows[0].id;
+    users[role]={id,username,email,password};
+  }
+  const {owner,reader}=users;
+  const note=(await pool.query("INSERT INTO notes(title,content,user_id) VALUES('Medios sintéticos',$1,$2) RETURNING id",['<script>parent.__b7Ran=true</script><script>parent.__ran=true</script><img src="https://blocked.invalid/a" onerror="parent.__ran=true">',owner.id])).rows[0].id;
+  await pool.query('INSERT INTO shared_notes(note_id,owner_id,shared_with_id,can_edit,include_images) VALUES($1,$2,$3,false,true)',[note,owner.id,reader.id]);
+  const group=(await pool.query("INSERT INTO user_groups(name,owner_id) VALUES('Medios sintéticos',$1) RETURNING id",[owner.id])).rows[0].id;
+  for(const u of [owner,reader])await pool.query('INSERT INTO group_members(group_id,user_id,role) VALUES($1,$2,$3)',[group,u.id,u.id===owner.id?'owner':'member']);
+  const groupNote=(await pool.query("INSERT INTO group_notes(title,content,user_id,group_id) VALUES('Medios sintéticos','Texto',$1,$2) RETURNING id",[owner.id,group])).rows[0].id;
+  const personal=(await pool.query("INSERT INTO attachment_scopes(kind,user_id) VALUES('personal',$1) RETURNING id",[owner.id])).rows[0].id;
+  const grouped=(await pool.query("INSERT INTO attachment_scopes(kind,group_id) VALUES('group',$1) RETURNING id",[group])).rows[0].id;
+  async function object(scope){
+    const id=randomUUID(),key=randomUUID();
+    await fs.writeFile(path.join(getUploadsDir(),'objects',key),png,{flag:'wx'});
+    await pool.query(`INSERT INTO attachments(id,object_key,scope_id,uploader_id,bytes,format,width,height,state,canonical_ready,created_at,updated_at)
+      VALUES($1,$2,$3,$4,$5,'png',8,8,'active',true,NOW(),NOW())`,[id,key,scope,owner.id,png.length]);
+    return id;
+  }
+  const a=await object(personal),g=await object(grouped);
+  await pool.query('INSERT INTO note_attachments VALUES($1,$2,0)',[note,a]);
+  await pool.query('INSERT INTO profile_attachments VALUES($1,$2,0)',[owner.id,a]);
+  await pool.query('INSERT INTO group_note_attachments VALUES($1,$2,0)',[groupNote,g]);
+  return {...users,note,group,groupNote,size:png.length,url:`/api/media/notes/${note}/attachments/${a}`,
+    profile:`/api/media/profiles/${owner.id}/attachments/${a}`,groupUrl:`/api/media/group-notes/${groupNote}/attachments/${g}`};
+}
+(async()=>{
+  try{
+    if(process.env.DB_NAME!=='olympus_e2e')throw new Error('base_no_sintetica');
+    await fs.mkdir(path.join(getUploadsDir(),'objects'),{recursive:true});
+    for(const dir of ['note-images','group-note-images','profile-images']){
+      await fs.mkdir(path.join(getUploadsDir(),dir),{recursive:true});await fs.writeFile(path.join(getUploadsDir(),dir,'denied.png'),png);
+    }
+    const result={};for(const label of labels)result[label]=await seed(label);
+    process.stdout.write(JSON.stringify(result));
+  }catch{process.stderr.write('No se pudieron preparar los medios sintéticos\n');process.exitCode=1;}
+  finally{await pool.end();}
+})();
+```
+
+En `scripts/e2e.sh`, inmediatamente antes de `pw npm ci` insertar:
+
+```bash
+"${DC[@]}" exec -T backend node < e2e/seed-media.cjs > e2e/.media-fixtures.json
+"${DC[@]}" exec -T frontend nginx -t
+"${DC[@]}" exec -T frontend sh -c 'for p in uploads note-images profile-images group-note-images api/uploads api/note-images api/profile-images api/group-note-images api/media; do status=$(wget -S -O /dev/null "http://127.0.0.1:8080/$p/denied.png" 2>&1 || true); case "$status" in *"404 Not Found"*) ;; *) exit 1 ;; esac; done'
+```
+
+El último comando exige 404 en el nginx real, incluyendo rutas que Caddy enviaría a Express. El `|| true` captura la salida del cliente wget porque HTTP 404 es su error esperado; el `case` hace fallar cualquier otro estado, incluido fallo de conexión. No tolera errores del gate. No se lanza ningún contenedor nuevo durante Playwright. El scanner B9 mantiene `--network none`; cualquier futuro `docker run` auxiliar durante la ejecución de Playwright debe llevarlo. El contenedor Playwright ya existente usa la red host del runner de A y no se cambia.
+
+Añadir `e2e/.media-fixtures.json` a `.gitignore` y al `rm -f` de `cleanup`, junto a `.session-fixtures.json` y `.reset-digests`. Mantener el scanner de artefactos y el segundo proyecto tras recrear. No publicar fixtures, cookies, headers ni paths físicos como adjuntos de revisión.
+
+- [ ] **Step 4: Verde.** `bash scripts/e2e.sh`; esperado rc 0, nginx válido, 35 Chromium PASS y 1 tras-recrear PASS, scanner B9 rc 0. No usar filtros inexistentes del script, no abrir otra red durante Chromium. El caso real de impresión y la guarda B7 prueban el sandbox, la CSP, la carga lenta, el cierre y el cambio de cuenta con cookies Secure. La matriz PG cubre papelera, perfil, expulsión, pendientes, estados y carreras que no dependen de renderizado.
+- [ ] **Step 5: Formato y tipos y aceptación final.** Ejecutar cada línea por separado y esperar a su resultado; nunca en paralelo:
+
+```bash
+(cd frontend && npx prettier --write ../e2e/helpers/media.ts ../e2e/tests/medios-autorizados.spec.ts ../e2e/tests/imagen-nota.spec.ts ../e2e/tests/perfil-y-grupo.spec.ts ../e2e/tests/sesion-medios.spec.ts ../e2e/tests/tras-recrear.spec.ts ../e2e/seed-media.cjs)
+(cd e2e && npx tsc --noEmit)
+bash -n scripts/e2e.sh
+bash scripts/gate.sh
+```
+
+Esperado rc 0 en cada comando. El gate vigente incluye `test:pg`: acredita backend 61 suites/655 casos, PostgreSQL 22/259 y frontend 39 archivos/242 casos. No ejecutar otra vez `test:pg` fuera de ese gate. Conservar su configuración de PostgreSQL real. El e2e de Step 4 se registra como aceptación del árbol y no se repite por el mero acto de hacer commit. Se conserva `logSinks`, logout/refresh del hotfix, reset B9, runner CHECK de A11 y preflight/ARM de B10. Para el merge final, Claude ejecuta una sola vez el gate completo y e2e sobre ese merge y registra los resultados con su hash; no afirmar aceptación basándose únicamente en recuentos esperados.
+
+- [ ] **Step 6: Commit.** `git add e2e/seed-media.cjs e2e/helpers/media.ts e2e/tests/medios-autorizados.spec.ts e2e/tests/imagen-nota.spec.ts e2e/tests/perfil-y-grupo.spec.ts e2e/tests/sesion-medios.spec.ts e2e/tests/tras-recrear.spec.ts scripts/e2e.sh .gitignore` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "test(medios): verifica autorización y renovación en HTTPS"`; esperado un commit sin fixtures generados. Entregar a Claude el candidato y sus resultados; Nix da el OK de integración. El despliegue no se autoriza en esta tarea: después de B12 a B15 se sigue la pausa, copia conjunta, reconciliación, comprobación y recuperación aislada de spec 8, sin reabrir estáticos ni código antiguo públicamente.
 
 ## Incremento 12. Recodificación, cuotas y borrado persistente
 
@@ -13383,4 +14818,4 @@ No se instala ni se mide producción en este turno. El plazo `B_PREFLIGHT_SCAN_T
 
 **Pruebas que lo bloquean:** 26 cuentas tras una IP, diez fallos de login por cuenta y cien por IP/15 min sin contar éxitos; registro 30/h/IP; API 300/min/usuario, medios 120, búsqueda 30, subidas 20/10 min y una decodificación por usuario; techo IP 6000/min. Reset 3/h/cuenta y 100/h/IP, validación y confirmación 30/15 min/IP en cubos separados. 429 con Retry-After, origen exacto y X-Requested-With, forwarded headers falsos y salud fuera del limitador. Cabeceras del documento real, sin scripts inline/eval, sin Google Fonts/cdnjs; impresión funciona con CSP y sandbox, sin solicitudes externas ni acceso al padre por payloads. Escaneo y artefactos sin secretos. Migración vacía/antigua, checksums, relleno interrumpido y restauración real de PostgreSQL y archivos de la misma copia. Ensayo de pausa, drenaje, invalidación de sesiones/resets, verificación sintética autorizada y limpieza completa antes de reabrir. Recuperación en aislamiento, nunca reabrir estáticos públicos ni tokens antiguos; documentar pérdida de cambios posteriores a la copia, retención confirmada e IONOS pendiente.
 
-Los cinco apartados anteriores, incrementos 11 a 15, son contratos de espera y aceptación, no órdenes de implementación incompletas. Cada uno tendrá su plan detallado con código, pruebas y comandos sobre las interfaces efectivamente entregadas por A. El incremento 5 consume el runner y `testDb` de A2 y ocupa 004 para B-M1; el incremento 6 ocupa 005 para B-M3. La 006 corresponde a B8, sesiones persistidas, y la 007 a B10, registro de adjuntos. El incremento 7 consume los helpers y comandos existentes de `e2e/`. Los números SQL de los incrementos restantes los confirma el coordinador antes de implementar.
+Los cuatro apartados anteriores, incrementos 12 a 15, son contratos de espera y aceptación, no órdenes de implementación incompletas. Cada uno tendrá su plan detallado con código, pruebas y comandos sobre las interfaces efectivamente entregadas por A y los incrementos previos de B. El incremento 5 consume el runner y `testDb` de A2 y ocupa `004_identidad_normalizada.sql` para B-M1; el incremento 6 ocupa `005_comparticion_privada.sql` para B-M3. `006_sesiones_persistidas.sql` corresponde a B8 y `007_registro_adjuntos.sql` a B10. B11 no toma ningún archivo SQL: consume 006 y 007 y no necesita migración. El incremento 7 consume los helpers y comandos existentes de `e2e/`. Los números SQL de los incrementos restantes los confirma el coordinador antes de implementar.
