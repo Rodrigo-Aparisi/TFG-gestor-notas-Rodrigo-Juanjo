@@ -33,7 +33,7 @@ const permission: Record<MediaKind, string> = {
       OR EXISTS(SELECT 1 FROM group_members x JOIN group_members y ON y.group_id=x.group_id
         WHERE x.user_id=$1 AND y.user_id=l.user_id))`,
   pending: `CROSS JOIN (SELECT 0 AS position) l WHERE a.id=$2 AND a.state='pending'
-    AND a.uploader_id=$1 AND a.created_at>$3::timestamptz-interval '24 hours'
+    AND a.uploader_id=$1 AND a.pending_expires_at>$3::timestamptz
     AND ((s.kind='personal' AND s.user_id=$1) OR (s.kind='group' AND EXISTS(
       SELECT 1 FROM group_members m WHERE m.group_id=s.group_id AND m.user_id=$1)))`,
 };

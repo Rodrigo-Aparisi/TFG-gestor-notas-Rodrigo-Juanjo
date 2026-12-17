@@ -178,10 +178,10 @@ it('cuarentena retira acceso a un adjunto que sigue asociado', async () => {
 it('pendiente sin canónico o vencido no se sirve', async () => {
   await f.db.pool.query('UPDATE attachments SET canonical_ready=false WHERE id=$1', [f.pending.id]);
   expect((await get(f.urls.pending)).status).toBe(404);
-  await f.db.pool.query('UPDATE attachments SET canonical_ready=true,created_at=$2 WHERE id=$1', [
-    f.pending.id,
-    new Date(f.now().getTime() - 86400000),
-  ]);
+  await f.db.pool.query(
+    "UPDATE attachments SET canonical_ready=true,created_at=$2,pending_expires_at=$2::timestamptz+interval '24 hours' WHERE id=$1",
+    [f.pending.id, new Date(f.now().getTime() - 86400000)]
+  );
   expect((await get(f.urls.pending)).status).toBe(404);
 });
 it('una revocación SQL concurrente confirmada impide la siguiente recuperación', async () => {
