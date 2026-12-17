@@ -1,3 +1,4 @@
+import { resolveLegacy } from '../attachments/inventory';
 import { z } from 'zod';
 const count = (from: string, where = 'true') =>
   'SELECT count(*)::text AS n FROM ' + from + ' WHERE ' + where;
@@ -281,33 +282,8 @@ export const deferredMetrics = [
 ];
 export function classifyReference(
   value: string,
-  origins: string[]
+  origins: string[],
+  source: 'notas' | 'grupos' | 'perfiles' = 'notas'
 ): (typeof referenceCategories)[number] {
-  if (/[\\\\%\s]/.test(value) || value.includes('..') || value.startsWith('//')) {
-    return 'path_inseguro';
-  }
-  let url: URL;
-  const relative = value.startsWith('/');
-  try {
-    url = new URL(value, relative ? 'https://relative.invalid' : undefined);
-  } catch {
-    return 'formato_no_reconocido';
-  }
-  if (!['http:', 'https:'].includes(url.protocol)) {
-    return 'esquema_no_http';
-  }
-  if (url.username || url.password || url.search || url.hash) {
-    return 'path_inseguro';
-  }
-  if (!relative && !origins.includes(url.origin)) {
-    return 'absoluta_no_admitida';
-  }
-  if (
-    !/^\/(?:note-images|uploads\/(?:note-images|group-note-images|profile-images))\/[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(
-      url.pathname
-    )
-  ) {
-    return 'formato_no_reconocido';
-  }
-  return relative ? 'relativa_admitida' : 'absoluta_admitida';
+  return resolveLegacy(value, origins, source).category;
 }

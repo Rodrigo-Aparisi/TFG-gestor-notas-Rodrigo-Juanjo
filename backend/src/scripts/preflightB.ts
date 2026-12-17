@@ -184,7 +184,10 @@ export async function inspectPreflight(
           if (typeof row.ref !== 'string' || row.ref.length > 500) {
             throw new Error('limite');
           }
-          const key = source + '_' + classifyReference(row.ref, origins);
+          const key =
+            source +
+            '_' +
+            classifyReference(row.ref, origins, source as 'notas' | 'grupos' | 'perfiles');
           report.metricas[key] = (report.metricas[key] as number) + 1;
         }
       }
