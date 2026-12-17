@@ -18586,6 +18586,17 @@ Esperado rc 0: 48 passing y 1 skipped contando los proyectos vigentes, incluidos
 
 Los ajustes de expectativas conservan los casos existentes. Registrar cualquier diferencia real por nombre de caso, sin borrar pruebas para cuadrar la tabla.
 
+**Identidades de pruebas para compare-gate.py (PB-49):** excepción específica de B14 a la regla común de nombres. El coordinador puede usar `--allow-missing-tests "backend: npm run test:ci"`, `--allow-missing-tests "backend: npm run test:pg"` y `--allow-missing-tests "frontend: npm run test:ci"` después de contrastar las cuatro sustituciones siguientes con el informe. Son los nombres exactos de los pasos de `scripts/gate.sh`; la excepción no se aplica a otros pasos. Las opciones no autorizan ninguna pérdida adicional ni un menor total de casos. No usar `--dropped` ni renombrar pasos. Retirar las opciones tras aceptar B14.
+
+| Paso del gate | Archivo | Nombre anterior | Nombre nuevo | Cambio de recuento |
+| --- | --- | --- | --- | --- |
+| `backend: npm run test:ci` | `backend/src/__tests__/validation.test.ts` | `should validate adding admin` | `should reject adding admin without acceptance` | cero, renombre en 14.4 |
+| `backend: npm run test:ci` | `backend/src/__tests__/groupMember.controller.test.ts` | `añade un miembro exitosamente (owner añade member)` | `crea una invitación sin añadir membresía` | cero, renombre en 14.4 |
+| `backend: npm run test:pg` | `backend/src/__tests__/pg/identityApi.test.ts` | `members e invite escriben ids con las mismas autorizaciones` | `members invita por id y el alias retirado no incorpora usuarios` | cero, renombre en 14.4 |
+| `frontend: npm run test:ci` | `frontend/src/services/__tests__/recipientTransport.test.ts` | `el hook de grupos envía id y rol hasta Axios` | `el hook invita por id sin simular membresía` | cero, renombre en 14.6 |
+
+No se elimina ningún caso ni suite; conservar los bloques `describe` y las demás identidades existentes. El cambio de estado esperado de `groupOwnershipHttp.test.ts` no cambia el título parametrizado `%s %s %s requiere autoridad`. Los cambios de etiquetas y mensajes de `recipientUi.test.tsx` tampoco renombran pruebas. Los cuatro renombres mantienen los recuentos de la tabla anterior.
+
 ### Task 14.1: Persistir el ciclo de invitaciones sin alterar membresías
 
 **Files:** crear `backend/migrations/010_invitaciones_grupos.sql`, `backend/src/__tests__/pg/invitationMigration.test.ts`; modificar `backend/src/__tests__/pg/sharingMigration.test.ts`, `backend/src/__tests__/pg/sessionMigration.test.ts`, `backend/src/__tests__/pg/attachmentPreflight.test.ts`.
@@ -18831,7 +18842,7 @@ export async function answerInvitation(actor: string, id: string, action: 'accep
       }
       if ((await c.query('SELECT 1 FROM group_members WHERE group_id=$1 AND user_id=$2', [i.group_id,actor])).rowCount) {
         await finish(c,id,'revocada',now);
-        return { error: new ConflictError('La invitación ya fue respondida', 'INVITATION_ANSWERED') };
+        return { error: new ConflictError('La invitación fue revocada', 'INVITATION_REVOKED') };
       }
       await c.query("INSERT INTO group_members(group_id,user_id,role) VALUES($1,$2,'member')", [i.group_id,actor]);
     }
@@ -18855,7 +18866,9 @@ export async function listManaged(actor: string, group: string) {
 }
 ```
 
-Los nombres de las listas proceden de joins vivos; no se copian al registro. Una invitación entrante revela solo su grupo, fechas y estado, sin contenido, perfil ni lista de miembros. Las listas no escriben ni toman bloqueos adicionales; la decisión de aceptar siempre se rehace en transacción.
+Si el destinatario ya es miembro, la invitación se guarda como `revocada` y responde 409 `INVITATION_REVOKED`, sin modificar la membresía vigente.
+
+Los nombres de las listas proceden de joins vivos; no se copian al registro. Una invitación entrante revela solo su grupo, fechas y estado, sin contenido, perfil ni lista de miembros. Las listas no escriben; solo `listManaged` toma el bloqueo del grupo para comprobar el rol, después del actor mediante `groupTransaction`. `listIncoming` no solicita bloqueos de filas. La decisión de aceptar siempre se rehace en transacción.
 
 - [ ] **Step 4: Verde.** `npm --prefix backend run test:pg -- --runInBand --runTestsByPath src/__tests__/pg/groupInvitations.test.ts`; rc 0, 13 casos nuevos; acumulado desde base +2 suites/+19 PG.
 - [ ] **Step 5: Formato y tipos.** `backend/node_modules/.bin/prettier --write backend/src/services/groupInvitations.ts backend/src/__tests__/pg/groupInvitations.test.ts` y `npm --prefix backend run typecheck`; rc 0.
