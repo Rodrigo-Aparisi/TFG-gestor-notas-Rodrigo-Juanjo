@@ -14826,36 +14826,47 @@ Esperado rc 0 en cada comando. El gate vigente incluye `test:pg`: acredita backe
 
 ## Incremento 12. Recodificación, cuotas y borrado persistente
 
-**Base, rama y aceptación:** `lavado-b/12-recodificacion` desde `lavado` una vez integrado el código de B11. Este plan se redacta sobre `50a61b2573e29ac91f80ba335fcde56a63f1dfbc`; el contrato construido de B11 procede de `d3a48c9`, cuyo diff se ha leído como datos. Antes de construir, el coordinador reconcilia ese diff con lavado. Ejecutar `git switch -c lavado-b/12-recodificacion lavado`; esperado rc 0. Entra en lavado después del gate, e2e y revisión de Claude, conforme a `b12_plan_and_build_into_lavado_ok_2026_12_17`. Incorporar avances mediante merge. Producción espera al corte único después de B, decisión `a5_single_deployment_2026_12_16`; nunca desplegar este estado intermedio.
+**Base, rama y aceptación:** `lavado-b/12-recodificacion` desde `lavado`, con B11 integrado en `ad9f16d8901b8c959950f64dc12281df11c345b7`. Este plan se redacta sobre `50a61b2573e29ac91f80ba335fcde56a63f1dfbc`; el contrato construido de B11 procede del diff `d3a48c9`, leído como datos. Su integración `ad9f16d` añade únicamente la corrección de `e2e/tests/medios-autorizados.spec.ts`, según el coordinador; conservarla al construir. Ejecutar `git switch -c lavado-b/12-recodificacion lavado`; esperado rc 0. Entra en lavado después del gate, e2e y revisión de Claude, conforme a `b12_plan_and_build_into_lavado_ok_2026_12_17`. Incorporar avances mediante merge. Producción espera al corte único después de B, decisión `a5_single_deployment_2026_12_16`; nunca desplegar este estado intermedio.
 
 **Goal:** completar 3.6 con recodificación persistente, reservas antes de multipart, pendientes de 24 horas, asociaciones por id, borrado transaccional y worker recuperable; convertir los objetos históricos que B10 dejó pendientes sin publicar originales.
 
 **Consumes:** B10 entrega 007, `attachment_budget`, `attachment_scopes`, `attachment_scope_usage`, `attachment_inventory`, `attachments`, las tres tablas de asociaciones y sus FKs RESTRICT, estados irreversibles, claves UUID inmutables, `readBudget`, `readRegular`, `runBackfill`, `registryMetrics`, `inspectImage`, fixtures sintéticos y `sharp` 0.35.6. B11 construido entrega `MediaDescriptor {id,width,height,type,url}`, `descriptor`, `visibleAttachments`, `openCanonical`, `mediaResponses`, `/api/media/{notes,group-notes,profiles,pending}/:context/attachments/:id`, `sessionClock`, cookie separada, `mediaRecovery`, `acceptMedia`, `PrivateImage`, cierre de estáticos y los tres 409 previos a multipart. B7 conserva exclusivamente la renovación y cancelación de sesión. A entrega runner y CHECK, `schema_migrations`, `testDb`, `UPLOADS_DIR`, Node 24 Alpine, `adjuntos-arm64`, gate, HTTPS y e2e. No modificar Caddy.
 
-**Diferencias respecto al plan de B11:** el diff conserva la proyección por fila de `media/responses.ts`, el writer de grupo por índice y el POST cliente a `/uploads/group-note-image`. `backend/src/config.ts` y `UPLOAD_PATH` no aparecen en este clon ni en el diff suministrado; el coordinador comprueba ese punto al integrar, y se retira la constante si existe entonces. B12 cierra B11-C2 y C3; no necesita editar `media/responses.ts`, por lo que C1 opcional queda fuera. La caducidad construida se deduce de `created_at`; 008 la materializa y B12 cambia esa condición de lectura. El frontend construido termina en 40 archivos/244 casos, no 39/242 como preveía el plan. El resto de los contratos consumidos coincide. No atribuir a lavado pruebas de B11 que todavía no haya aceptado el gate.
+**Diferencias respecto al plan de B11:** el diff conserva la proyección por fila de `media/responses.ts`, el writer de grupo por índice y el POST cliente a `/uploads/group-note-image`. `UPLOAD_PATH` existe sin consumidores en `frontend/src/config/config.ts`; B11-C3 citaba por error `backend/src/config.ts`. La tarea 12.8 retira la clave en su ubicación real. B12 cierra B11-C2 y C3; no necesita editar `media/responses.ts`, por lo que C1 opcional queda fuera. La caducidad construida se deduce de `created_at`; 008 la materializa y B12 cambia esa condición de lectura. El frontend construido termina en 40 archivos/244 casos, no 39/242 como preveía el plan. El resto de los contratos consumidos coincide. B11 ya está integrado; conservar sus recuentos aceptados y su corrección e2e.
 
 **Alcance y decisiones:** 008 se llama `008_reservas_y_borrado_adjuntos.sql`, decisión de Nix de 2026-12-17. No editar 004 a 007 ni retirar sus FKs. El ámbito técnico es la fila de `attachment_scopes` cuyo usuario/grupo pasa a NULL, sin nombre copiado. B13 consume la retirada explícita de enlaces para bajas de cuenta/grupo, implementa propiedad y autoría; B14 implementa invitaciones; B15 completa límites de abuso, CSP, retirada de columnas antiguas, retención confirmada, ensayo y corte. B12 sí impone los límites de recursos del decodificador y de almacenamiento de 3.6. El barrido no borra huérfanos históricos por edad: los inventaría y conserva privados para decisión local. Los originales recodificados siguen contando en inventario hasta que el corte y su ventana de recuperación autoricen su limpieza.
 
-**Contabilidad y orden:** presupuesto global, ámbitos por UUID, usuarios/grupos, notas por UUID, adjuntos por UUID, reservas/trabajos. Todo escritor de asociaciones empieza tomando presupuesto y ámbitos antes de bloquear notas. La serialización global evita ciclos entre las tres clases de destino; B13 debe conservar este prefijo antes de su orden usuarios, grupos y notas. Una reserva carga 10 MiB lógicos y 20 MiB físicos; el canónico sustituye la carga lógica solamente al confirmar después de eliminar temporales. Pendientes, papelera y borrado pendiente cuentan. Los originales y cuarentena cuentan físicamente por inventario. Falta de configuración nunca significa cero: `readBudget` permanece obligatorio, incluidos sus valores de copia. Estar sobre cuota solo impide nuevas subidas. No se modifica texto, lectura ni borrado para exigir presupuesto disponible.
+**Contabilidad y orden:** presupuesto global, ámbitos por UUID, usuarios/grupos, notas por UUID, adjuntos por UUID, reservas/trabajos. Todo escritor de asociaciones empieza tomando presupuesto y ámbitos antes de bloquear notas. La serialización global evita ciclos entre las tres clases de destino; B13 debe conservar este prefijo antes de su orden usuarios, grupos y notas. Una reserva carga 10 MiB lógicos y 20 MiB físicos; el canónico sustituye la carga lógica solamente al confirmar después de eliminar temporales. Pendientes, papelera y borrado pendiente cuentan. Los originales y cuarentena cuentan físicamente por inventario. Falta de configuración nunca significa cero: `readBudget` permanece obligatorio, incluidos sus valores de copia. Estar sobre cuota solo impide nuevas subidas. No se modifica texto, lectura ni borrado para exigir presupuesto disponible. Pipeline, descarte, conversión y bajas con dueño conocido bloquean solo sus ámbitos inmutables; crear nota conserva attachment_budget para ordenar reclamación de pendientes, y worker/purga conservan el prefijo global para seleccionar lotes coherentes entre ámbitos. Su coste de serialización de escrituras queda «measured in the build».
 
-**Ejecución:** este turno es documental: no instalar ni ejecutar pruebas. Los siguientes resultados son esperados. En construcción, Node 24, 3 GiB, comandos secuenciales, Jest `--runInBand` y Vitest un worker. Cada rojo y verde se registra una vez con el commit; las guardas ya verdes se identifican. No repetir pruebas sobre el mismo commit. El gate completo y e2e se ejecutan una vez al finalizar y una vez sobre el merge final. SQL concurrente, estados y reinicios usan PostgreSQL real, nunca mocks de transacciones. Cada caso de disco crea su raíz temporal. Reloj inyectable; ninguna espera aproximada para ordenar carreras. No añadir logs: las categorías cerradas se observan en tablas, respuestas y métricas; `logSinks.test.ts` y su mapa `safe` permanecen intactos. No incorporar dependencias ni cambiar package.json/lockfiles: se reutilizan sharp, multer, pg, zod y módulos de Node existentes. Node 24 Alpine y ARM verifican instalación y recodificación en el job existente.
+**Ejecución:** este turno es documental: no instalar ni ejecutar pruebas. Los siguientes resultados son esperados. En construcción, Node 24, 3 GiB, comandos secuenciales, Jest `--runInBand` y Vitest un worker. Cada rojo y verde se registra una vez con el commit; las guardas ya verdes se identifican. No repetir pruebas sobre el mismo commit. El gate completo y e2e se ejecutan una vez al finalizar y una vez sobre el merge final. SQL concurrente, estados y reinicios usan PostgreSQL real, nunca mocks de transacciones. Cada caso de disco crea su raíz temporal. Reloj inyectable; ninguna espera aproximada para ordenar carreras. No añadir logs: las categorías cerradas se observan en tablas, respuestas y métricas; `logSinks.test.ts` y su mapa `safe` permanecen intactos. No incorporar dependencias ni cambiar lockfiles; 12.10 solo añade flags a los scripts npm de package.json: se reutilizan sharp, multer, pg, zod y módulos de Node existentes. Node 24 Alpine y ARM verifican instalación y recodificación en el job existente.
 
 | Al terminar | backend test:ci | test:pg | Vitest | Chromium + tras-recrear |
 | --- | --- | --- | --- | --- |
 | Lavado B10, antes de integrar B11 | 59/639 | 19/220 | 37/226 | 27 + 1 |
-| Base B11 construida, gate pendiente | 61/655 | 22/260 | 40/244 | 35 + 1 |
+| Base B11 integrada, ad9f16d | 61/655 | 22/260 | 40/244 | 35 + 1 |
 | 12.1 (+6 PG) | 61/655 | 23/266 | 40/244 | 35 + 1 |
-| 12.2 (+17 unitarias) | 62/672 | 23/266 | 40/244 | 35 + 1 |
-| 12.3 (+9 unitarias) | 63/681 | 23/266 | 40/244 | 35 + 1 |
-| 12.4 (+12 PG) | 63/681 | 24/278 | 40/244 | 35 + 1 |
-| 12.5 (+12 PG) | 63/681 | 25/290 | 40/244 | 35 + 1 |
-| 12.6 (+10 PG) | 63/681 | 26/300 | 40/244 | 35 + 1 |
-| 12.7 (+6 PG) | 63/681 | 27/306 | 40/244 | 35 + 1 |
-| 12.8 (+10 Vitest) | 63/681 | 27/306 | 41/254 | 35 + 1 |
-| 12.9 (+9 PG) | 63/681 | 28/315 | 41/254 | 35 + 1 |
-| 12.10 (+7 Chromium) | 63/681 | 28/315 | 41/254 | 42 + 1 |
+| 12.2 (+19 unitarias) | 62/674 | 23/266 | 40/244 | 35 + 1 |
+| 12.3 (+10 unitarias) | 63/684 | 23/266 | 40/244 | 35 + 1 |
+| 12.4 (+12 PG) | 63/684 | 24/278 | 40/244 | 35 + 1 |
+| 12.5 (+14 PG, -2 unitarias trasladadas) | 63/682 | 25/292 | 40/244 | 35 + 1 |
+| 12.6 (+10 PG, +1 unitaria) | 63/683 | 26/302 | 40/244 | 35 + 1 |
+| 12.7 (+6 PG) | 63/683 | 27/308 | 40/244 | 35 + 1 |
+| 12.8 (+10 Vitest) | 63/683 | 27/308 | 41/254 | 35 + 1 |
+| 12.9 (+9 PG) | 63/683 | 28/317 | 41/254 | 35 + 1 |
+| 12.10 (+7 Chromium) | 63/683 | 28/317 | 41/254 | 42 + 1 |
 
-Conservar los casos existentes que cambian de contrato y actualizar sus aserciones; no eliminarlos para cuadrar cifras. Las cifras son previsiones basadas en los casos escritos aquí y se contrastan con la integración real de B11.
+Conservar cobertura y casos existentes: los dos traslados y dos renombres de PB-44 se enumeran debajo; no eliminar otros casos para cuadrar cifras. Las cifras son previsiones basadas en los casos escritos aquí y se contrastan con la integración real de B11.
+
+**Identidades de pruebas para compare-gate.py (PB-44):** excepción específica de B12 a la regla común de nombres. En `backend: npm run test:ci` desaparecen exactamente estas cuatro identidades. El coordinador puede usar `--allow-missing-tests "backend: npm run test:ci"` después de contrastar esta lista con el informe; esa opción no autoriza ninguna pérdida adicional ni un menor total de casos. No usar `--dropped`, no renombrar pasos y no aplicar la excepción a test:pg ni a frontend.
+
+| Archivo y nombre anteriores | Destino o nombre nuevo | Cambio de recuento |
+| --- | --- | --- |
+| `backend/src/__tests__/groupAccess.test.ts`: `autor expulsado no alcanza multipart` | `backend/src/__tests__/pg/attachmentUploads.test.ts`, mismo nombre y servidor real | -1 test:ci, +1 test:pg en 12.5 |
+| `backend/src/__tests__/groupAccess.test.ts`: `miembro actual sube por la ruta con grupo` | `backend/src/__tests__/pg/attachmentUploads.test.ts`, mismo nombre y servidor real | -1 test:ci, +1 test:pg en 12.5 |
+| `backend/src/__tests__/groupAccess.test.ts`: `alias de borrado deniega al expulsado y llega al controlador para miembro` | mismo archivo: `alias de borrado por índice no existe para ningún actor` | cero, renombre en 12.5 |
+| `backend/src/__tests__/writeContracts.routes.test.ts`: `la imagen guardada por el contrato sigue llegando a unlink al borrar la nota` | mismo archivo: `rechaza rutas históricas y encola el último adjunto al borrar la nota` | cero, renombre en 12.6 |
+
+No se elimina ninguna suite. `pg/app.test.ts` conserva sus cuatro nombres, incluidos reemplazo y baja de perfil; `notes.controller.test.ts` conserva sus nombres y añade `Notes Controller / emptyTrash / vacía papelera después de retirar sus enlaces`. Frente a B11: test:ci suma 19+10-2+1=28 casos y dos suites; test:pg suma 6+12+14+10+6+9=57 casos y seis suites. Los cuatro casos e2e reescritos conservan sus nombres. El resto de los casos existentes del incremento conserva su identidad.
 
 ### Task 12.1: Persistir reservas, vencimientos y trabajos sin cascadas
 
@@ -15011,7 +15022,8 @@ En `media/registry.ts`, sustituir únicamente `a.created_at>$3::timestamptz-inte
 
 ```ts
 import sharp from 'sharp';
-import { recodeImage, inspectImage } from '../attachments/imageInspection';
+import { recodeImage, inspectImage, watchDecoderMemory } from '../attachments/imageInspection';
+import {spawn} from 'child_process';import {once} from 'events';
 import { synthetic, gif } from './helpers/syntheticImages';
 it.each(['jpeg','png','webp','gif'] as const)('recodifica %s sin metadatos',async format=>{
  const input=await synthetic(format), {inspection:r,data}=await recodeImage(input);
@@ -15061,20 +15073,54 @@ it('la cola llena devuelve un error controlado',async()=>{
  const r=await Promise.allSettled(Array.from({length:12},()=>recodeImage(b)));
  expect(r.some(x=>x.status==='rejected'&&x.reason.code==='ATTACHMENT_TEMPORARY')).toBe(true);
 });
+it('la vigilancia RSS termina cuando el hijo sale inmediatamente',async()=>{
+ const child=spawn(process.execPath,['-e','process.exit(0)'],{stdio:'ignore'});
+ const exceeded=jest.fn(),read=jest.fn(()=> 'VmRSS: 0 kB');
+ const clear=jest.spyOn(global,'clearInterval');
+ const monitor=watchDecoderMemory(child,exceeded,read);
+ try{
+  const [code]=await once(child,'exit');expect(code).toBe(0);
+  expect(clear).toHaveBeenCalledTimes(1);
+  const calls=read.mock.calls.length;
+  read.mockImplementation(()=>{throw Object.assign(new Error('ausente'),{code:'ENOENT'});});
+  monitor.poll();expect(read).toHaveBeenCalledTimes(calls);expect(exceeded).not.toHaveBeenCalled();
+ }finally{monitor.stop();clear.mockRestore();if(child.exitCode===null)child.kill('SIGKILL');}
+});
+it('admite exactamente 8192 píxeles por dimensión',async()=>{
+ const input=await sharp({create:{width:8192,height:1,channels:3,background:'red'}}).png().toBuffer();
+ const {inspection:r}=await recodeImage(input);expect(r.width).toBe(8192);expect(r.overDimension).toBe(false);
+});
 it('la inspección B10 conserva su contrato sin devolver bytes',async()=>{
  const r=await inspectImage(await synthetic('png'));
  expect(r.category).toBe('png');expect(r.outputMetadata).toBe(false);expect(r).not.toHaveProperty('data');
 });
 ```
 
-Son 17 casos. La última guarda ya está verde en B10. Los fixtures grandes se generan uno por uno, fuera de las carreras de cola.
+Son 19 casos. La última guarda ya está verde en B10. Los fixtures grandes se generan uno por uno, fuera de las carreras de cola.
 
-- [ ] **Step 2: Rojo.** `(cd backend && npm test -- --runInBand --runTestsByPath src/__tests__/attachmentRecoding.test.ts)`; esperado export `recodeImage` ausente. No atribuir el fallo a sharp ni cambiar su versión.
+- [ ] **Step 2: Rojo.** `(cd backend && npm test -- --runInBand --runTestsByPath src/__tests__/attachmentRecoding.test.ts)`; esperado export `recodeImage` ausente en B11; contra el bloque previo a PB-41 falta el helper y la salida inmediata no garantiza limpiar el intervalo. El caso nuevo debe quedar verde con la limpieza en exit. No atribuir el fallo a sharp ni cambiar su versión.
 - [ ] **Step 3: Implementación mínima.** Reutilizar íntegro el código de firma, detección APNG/WebP/GIF, orientación y recodificación de `childCode`. En el literal del hijo, antes de `try`, declarar `let canonical=Buffer.alloc(0);`. Justo después de calcular `r.outputBytes`, añadir `if(!r.overOutput) canonical=data;`. Sustituir cada `process.stdout.write(JSON.stringify(r));` por `process.stdout.write(JSON.stringify({inspection:r,data:canonical.toString('base64')}));`. No usar `withMetadata`, `keepMetadata` ni el MIME declarado por el cliente. Sustituir desde `let active = false` hasta el final del archivo por:
 
 ```ts
 export class AttachmentImageError extends Error {
  constructor(public code:'ATTACHMENT_FORMAT'|'ATTACHMENT_LIMIT'|'ATTACHMENT_TEMPORARY') { super(code); }
+}
+export function watchDecoderMemory(child:import('child_process').ChildProcess,exceeded:()=>void,
+ read=(pid:number)=>fs.readFileSync(`/proc/${pid}/status`,'utf8')){
+ let exited=child.exitCode!==null||child.signalCode!==null;
+ const poll=()=>{
+  if(exited||!child.pid)return;
+  try{const rss=Number(read(child.pid).match(/^VmRSS:\s+(\d+)/m)?.[1]||0);if(rss>262144)exceeded();}
+  catch(e){
+   if((e as NodeJS.ErrnoException).code==='ENOENT'&&(exited||child.exitCode!==null||child.signalCode!==null))return;
+   exceeded();
+  }
+ };
+ let timer:ReturnType<typeof setInterval>|undefined;
+ const stop=()=>{if(timer!==undefined){clearInterval(timer);timer=undefined;}};
+ if(!exited)timer=setInterval(poll,20);
+ child.once('exit',()=>{exited=true;stop();});
+ return {poll,stop};
 }
 interface Decoded { inspection:Inspection; data:Buffer }
 let active=false;
@@ -15101,18 +15147,11 @@ async function decode(input:Buffer,timeoutMs:number):Promise<Decoded>{
    const chunks:Buffer[]=[];let length=0,failed=false;
    const kill=()=>{failed=true;child.kill('SIGKILL');};
    const timer=setTimeout(kill,Math.max(1,deadline-Date.now()));
-   const memory=setInterval(()=>{
-    if(!child.pid)return;
-    try{
-     const status=require('fs').readFileSync(`/proc/${child.pid}/status`,'utf8') as string;
-     const rss=Number(status.match(/^VmRSS:\s+(\d+)/m)?.[1]||0);
-     if(rss>262144)kill();
-    }catch{kill();}
-   },20);
+   const memory=watchDecoderMemory(child,kill);
    child.stdout.on('data',(b:Buffer)=>{length+=b.length;if(length>14000000)kill();else chunks.push(b);});
    child.stderr.resume();child.stdin.on('error',kill);child.on('error',kill);
    child.on('close',code=>{
-    clearTimeout(timer);clearInterval(memory);
+    clearTimeout(timer);memory.stop();
     if(failed||code!==0){reject(new AttachmentImageError('ATTACHMENT_TEMPORARY'));return;}
     try{
      const r=JSON.parse(Buffer.concat(chunks).toString()) as {inspection:Inspection;data:string};
@@ -15125,7 +15164,7 @@ async function decode(input:Buffer,timeoutMs:number):Promise<Decoded>{
 }
 export async function inspectImage(input:Buffer,timeoutMs=5000):Promise<Inspection>{
  try{return (await decode(input,timeoutMs)).inspection;}
- catch{return empty(input.length,'limite_recursos');}
+ catch(e){return empty(input.length,e instanceof AttachmentImageError&&e.code==='ATTACHMENT_FORMAT'?'corrupto':'limite_recursos');}
 }
 export async function recodeImage(input:Buffer,timeoutMs=5000,outputLimit=10485760):Promise<Decoded>{
  if(input.length>10485760)throw new AttachmentImageError('ATTACHMENT_LIMIT');
@@ -15137,11 +15176,11 @@ export async function recodeImage(input:Buffer,timeoutMs=5000,outputLimit=104857
 }
 ```
 
-Añadir `import fs from 'fs';` y usar `fs.readFileSync` en lugar de `require('fs').readFileSync` en el bloque anterior. El límite RSS complementa el heap de 128 MiB; el proceso se termina al observar 256 MiB y el contenedor de construcción mantiene su techo de 3 GiB. La salida máxima es 10 MiB más JSON/base64 acotado. El tercer argumento de recodeImage permite reducir ese límite en una prueba; nunca aumentarlo y ningún endpoint lo toma del cliente. La vigilancia de RSS es Linux, como Node 24 Alpine y ARM de A; un fallo al leerla cierra el trabajo. No se envían credenciales en el entorno del hijo.
+Añadir `import fs from 'fs';`. PB-41: la vigilancia limpia el intervalo en `exit`, antes de `close`, y no clasifica como fallo ENOENT de un hijo que ya salió. El caso nuevo usa un proceso real que termina inmediatamente; no espera un tiempo aproximado. JSON de salida ilegible mantiene la categoría `corrupto` de B10. El límite RSS complementa el heap de 128 MiB; el proceso se termina al observar 256 MiB y el contenedor de construcción mantiene su techo de 3 GiB. La salida máxima es 10 MiB más JSON/base64 acotado. El tercer argumento de recodeImage permite reducir ese límite en una prueba; nunca aumentarlo y ningún endpoint lo toma del cliente. La vigilancia de RSS es Linux, como Node 24 Alpine y ARM de A; un fallo al leerla cierra el trabajo. No se envían credenciales en el entorno del hijo.
 
-- [ ] **Step 4: Verde.** Comando de Step 2; esperado 1 suite/17 casos PASS. Las pruebas existentes de inspección se ejecutan en el gate final con su contrato conservado.
+- [ ] **Step 4: Verde.** Comando de Step 2; esperado 1 suite/19 casos PASS. Las pruebas existentes de inspección se ejecutan en el gate final con su contrato conservado.
 - [ ] **Step 5: Formato y tipos.** `(cd backend && npx prettier --write src/attachments/imageInspection.ts src/__tests__/attachmentRecoding.test.ts)` y después `(cd backend && npm run typecheck)`; esperado rc 0.
-- [ ] **Step 6: Commit.** `git add backend/src/attachments/imageInspection.ts backend/src/__tests__/attachmentRecoding.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(adjuntos): recodifica imágenes con recursos acotados"`; esperado delta +1 suite/+17 unitarias.
+- [ ] **Step 6: Commit.** `git add backend/src/attachments/imageInspection.ts backend/src/__tests__/attachmentRecoding.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(adjuntos): recodifica imágenes con recursos acotados"`; esperado delta +1 suite/+19 unitarias.
 
 ### Task 12.3: Encerrar temporales, publicación y unlink en UPLOADS_DIR
 
@@ -15193,9 +15232,16 @@ it('rechaza raíz simbólica y enlaces físicos',async()=>{
  await fs.link(path.join(outside,'keep'),path.join(root,'objects',key));
  await expect(storage(root,key,s=>s.remove('final'))).rejects.toThrow('ATTACHMENT_STORAGE');
 });
+it('conserva intactos los errores del callback',async()=>{
+ const semantic=new Error('formato inválido');
+ const sql=Object.assign(new Error('fallo SQL'),{code:'23514'});
+ const forged=Object.assign(new Error('callback'),{code:'EACCES',errno:-13,syscall:'open'});
+ for(const error of [semantic,sql,forged])await expect(storage(root,randomUUID(),async()=>{throw error;})).rejects.toBe(error);
+});
+
 ```
 
-- [ ] **Step 2: Rojo.** `(cd backend && npm test -- --runInBand --runTestsByPath src/__tests__/attachmentStorage.test.ts)`; esperado módulo ausente.
+- [ ] **Step 2: Rojo.** `(cd backend && npm test -- --runInBand --runTestsByPath src/__tests__/attachmentStorage.test.ts)`; esperado módulo ausente en B11; si se contrasta contra el bloque previo a PB-42, el caso nuevo falla porque recibe StorageError en lugar del mismo error del callback.
 - [ ] **Step 3: Implementación mínima.** Crear `storage.ts`:
 
 ```ts
@@ -15205,40 +15251,51 @@ type Slot='input'|'output'|'final';
 export class StorageError extends Error{
  constructor(public category:'permisos'|'disco'|'inseguro'){super('ATTACHMENT_STORAGE');}
 }
+async function disk<T>(call:()=>Promise<T>):Promise<T>{
+ try{return await call();}catch(e){
+  const errno=e as NodeJS.ErrnoException;
+  if(typeof errno?.errno!=='number'||typeof errno.code!=='string'||typeof errno.syscall!=='string')throw e;
+  throw new StorageError(errno.code==='EACCES'||errno.code==='EPERM'?'permisos':
+   ['ELOOP','ENOTDIR','EEXIST'].includes(errno.code)?'inseguro':'disco');
+ }
+}
 export async function storage<T>(root:string,key:string,work:(s:{
  write(slot:'input'|'output',b:Buffer):Promise<void>;read(slot:Slot):Promise<Buffer>;
  remove(slot:Slot):Promise<void>;publish():Promise<void>;
 })=>Promise<T>):Promise<T>{
  const handles:FileHandle[]=[];
  const directory=constants.O_RDONLY|constants.O_DIRECTORY|constants.O_NOFOLLOW;
+ let callbackFailed=false;
  try{
   if(!uuid.test(key)||!path.isAbsolute(root))throw new StorageError('inseguro');
-  let parent=await fs.open('/',directory);handles.push(parent);
-  for(const part of root.split('/').filter(Boolean)){
-   if(part==='.'||part==='..')throw new StorageError('inseguro');
-   parent=await fs.open(`/proc/self/fd/${parent.fd}/${part}`,directory);handles.push(parent);
-  }
-  const dirs:Record<string,FileHandle>={};
-  for(const name of ['tmp','objects']){
-   const p=`/proc/self/fd/${parent.fd}/${name}`;
-   try{await fs.mkdir(p,{mode:0o700});}catch(e){if((e as NodeJS.ErrnoException).code!=='EEXIST')throw e;}
-   dirs[name]=await fs.open(p,directory);handles.push(dirs[name]);
-  }
+  const dirs=await disk(async()=>{
+   let parent=await fs.open('/',directory);handles.push(parent);
+   for(const part of root.split('/').filter(Boolean)){
+    if(part==='.'||part==='..')throw new StorageError('inseguro');
+    parent=await fs.open(`/proc/self/fd/${parent.fd}/${part}`,directory);handles.push(parent);
+   }
+   const result:Record<string,FileHandle>={};
+   for(const name of ['tmp','objects']){
+    const p=`/proc/self/fd/${parent.fd}/${name}`;
+    try{await fs.mkdir(p,{mode:0o700});}catch(e){if((e as NodeJS.ErrnoException).code!=='EEXIST')throw e;}
+    result[name]=await fs.open(p,directory);handles.push(result[name]);
+   }
+   return result;
+  });
   const location=(slot:Slot)=>`/proc/self/fd/${dirs[slot==='final'?'objects':'tmp'].fd}/${key}${slot==='final'?'':'.'+slot}`;
   const regular=async(slot:Slot)=>{
    const h=await fs.open(location(slot),constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
-   const st=await h.stat();
-   if(!st.isFile()||st.nlink!==1){await h.close();throw new StorageError('inseguro');}
-   return h;
+   try{const st=await h.stat();if(!st.isFile()||st.nlink!==1)throw new StorageError('inseguro');return h;}
+   catch(e){await h.close();throw e;}
   };
   return await work({
-   async write(slot,b){
+   write:(slot,b)=>disk(async()=>{
     if(b.length>10485760)throw new StorageError('inseguro');
     const h=await fs.open(location(slot),constants.O_WRONLY|constants.O_CREAT|constants.O_EXCL|constants.O_NOFOLLOW,0o600);
     try{await h.writeFile(b);await h.sync();}finally{await h.close();}
-   },
-   async read(slot){const h=await regular(slot);try{if((await h.stat()).size>10485760)throw new StorageError('inseguro');return await h.readFile();}finally{await h.close();}},
-   async remove(slot){
+   }),
+   read:slot=>disk(async()=>{const h=await regular(slot);try{if((await h.stat()).size>10485760)throw new StorageError('inseguro');return await h.readFile();}finally{await h.close();}}),
+   remove:slot=>disk(async()=>{
     let h:FileHandle;
     try{h=await regular(slot);}catch(e){if((e as NodeJS.ErrnoException).code==='ENOENT')return;throw e;}
     try{
@@ -15246,28 +15303,29 @@ export async function storage<T>(root:string,key:string,work:(s:{
      if(!current.isFile()||current.ino!==before.ino||current.dev!==before.dev)throw new StorageError('inseguro');
      await fs.unlink(location(slot));await dirs[slot==='final'?'objects':'tmp'].sync();
     }finally{await h.close();}
-   },
-   async publish(){
+   }),
+   publish:()=>disk(async()=>{
     const h=await regular('output');await h.close();
     try{await fs.lstat(location('final'));throw new StorageError('inseguro');}
     catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;}
     await fs.rename(location('output'),location('final'));await dirs.objects.sync();await dirs.tmp.sync();
-   },
+   }),
   });
- }catch(e){
-  if(e instanceof StorageError)throw e;
-  const code=(e as NodeJS.ErrnoException).code;
-  throw new StorageError(code==='EACCES'||code==='EPERM'?'permisos':
-   ['ELOOP','ENOTDIR','EEXIST'].includes(code||'')?'inseguro':'disco');
- }finally{for(const h of handles.reverse())await h.close();}
+ }catch(e){callbackFailed=true;throw e;}
+ finally{
+  let closeError:unknown;
+  for(const h of handles.reverse())try{await disk(()=>h.close());}catch(e){closeError??=e;}
+  if(!callbackFailed&&closeError)throw closeError;
+ }
 }
+
 ```
 
-Los directorios privados solo los muta el servicio. Los descriptores de directorio permanecen abiertos durante la operación; renombrar un padre o sustituirlo por un symlink no redirige el destino fuera de esa raíz. La clave final no se reutiliza; `publish` se ejecuta bajo la exclusión de la reserva. No usar `path.resolve` sobre una entrada HTTP ni `rm({recursive:true})` en producción.
+PB-42: `disk` envuelve exclusivamente operaciones fs propias; el callback de storage queda fuera. Sus errores semánticos, SQL o incluso con forma errno se relanzan por identidad, y un fallo de cierre no sustituye al error original. FORMAT conserva su 400 en 12.5 y su mensaje en 12.10. Los directorios privados solo los muta el servicio. Los descriptores de directorio permanecen abiertos durante la operación; renombrar un padre o sustituirlo por un symlink no redirige el destino fuera de esa raíz. La clave final no se reutiliza; `publish` se ejecuta bajo la exclusión de la reserva. No usar `path.resolve` sobre una entrada HTTP ni `rm({recursive:true})` en producción.
 
-- [ ] **Step 4: Verde.** Comando de Step 2; esperado 1 suite/9 casos PASS.
+- [ ] **Step 4: Verde.** Comando de Step 2; esperado 1 suite/10 casos PASS.
 - [ ] **Step 5: Formato y tipos.** `(cd backend && npx prettier --write src/attachments/storage.ts src/__tests__/attachmentStorage.test.ts)` y `(cd backend && npm run typecheck)` secuenciales; esperado rc 0.
-- [ ] **Step 6: Commit.** `git add backend/src/attachments/storage.ts backend/src/__tests__/attachmentStorage.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(adjuntos): confina temporales y borrado al volumen"`; esperado delta +1 suite/+9 unitarias.
+- [ ] **Step 6: Commit.** `git add backend/src/attachments/storage.ts backend/src/__tests__/attachmentStorage.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(adjuntos): confina temporales y borrado al volumen"`; esperado delta +1 suite/+10 unitarias.
 
 ### Task 12.4: Reservar cuotas y mutar asociaciones en PostgreSQL
 
@@ -15477,7 +15535,8 @@ export class AttachmentRepository{
  }
  async discard(actor:string,id:string){
   return this.tx(async c=>{
-   await lockStorage(c);
+   const scopes=(await c.query('SELECT scope_id FROM attachments WHERE id=$1',[id])).rows.map(r=>r.scope_id);
+   await lockStorage(c,scopes);
    const a=(await c.query('SELECT * FROM attachments WHERE id=$1 FOR UPDATE',[id])).rows[0];
    if(!a||a.uploader_id!==actor||a.state!=='pending')throw new AttachmentError('ATTACHMENT_DENIED',404);
    if((await c.query(`SELECT 1 FROM (${references}) r WHERE attachment_id=$1`,[id])).rowCount)throw new AttachmentError('ATTACHMENT_DENIED',404);
@@ -15495,7 +15554,7 @@ El constructor recibe reloj y espacio libre obligatoriamente; producción usa `s
 
 ### Task 12.5: Sustituir las tres subidas cerradas y los writers antiguos
 
-**Files:** crear `backend/src/attachments/pipeline.ts`, `backend/src/attachments/runtime.ts`, `backend/src/routes/attachments.ts`, `backend/src/__tests__/pg/attachmentUploads.test.ts`; modificar `app.ts`, rutas `noteRoutes.ts`, `userGroupsRoutes.ts`, `accountRoutes.ts`, `noteGroupRoutes.ts`, controladores `note/NoteCrudController.ts`, `usergroup/GroupNoteController.ts`, `usergroup/index.ts`, `accountController.ts`, esquemas `note.schema.ts`, `operations.schema.ts` y `__tests__/notes.controller.test.ts`, `__tests__/groupNote.controller.test.ts` y pruebas existentes de contratos/subidas. Los prefijos de estos archivos son `backend/src/`. Retirar `UPLOAD_PATH` si aparece al reconciliar B11; no existe en el clon ni en el diff suministrado.
+**Files:** crear `backend/src/attachments/pipeline.ts`, `backend/src/attachments/runtime.ts`, `backend/src/routes/attachments.ts`, `backend/src/__tests__/pg/attachmentUploads.test.ts`; modificar `backend/src/app.ts`, `backend/src/routes/noteRoutes.ts`, `backend/src/routes/userGroupsRoutes.ts`, `backend/src/routes/accountRoutes.ts`, `backend/src/routes/noteGroupRoutes.ts`, `backend/src/controllers/note/NoteCrudController.ts`, `backend/src/controllers/note/index.ts`, `backend/src/controllers/usergroup/GroupNoteController.ts`, `backend/src/controllers/usergroup/index.ts`, `backend/src/controllers/accountController.ts`, `backend/src/validation/schemas/note.schema.ts`, `backend/src/validation/schemas/operations.schema.ts`, `backend/src/__tests__/notes.controller.test.ts`, `backend/src/__tests__/groupNote.controller.test.ts`, `backend/src/__tests__/mediaBoundary.test.ts`, `backend/src/__tests__/app.uploads.test.ts`, `backend/src/__tests__/groupAccess.test.ts` y `backend/src/__tests__/pg/app.test.ts`. `writeContracts.routes.test.ts` se conserva como guarda en esta tarea y se reescribe con el borrado transaccional en 12.6. `UPLOAD_PATH` se retira en 12.8.
 
 **Interfaces:** Consumes: tareas 12.1 a 12.4, autenticación/CSRF, descriptores B11. Produces: multipart después de autorización y reserva, pendientes canónicos, POST/DELETE por id y creación que reclama pendientes en su propia transacción. B11-C2 y la parte servidor de C3 quedan cerrados. No se toca `media/responses.ts`.
 
@@ -15549,7 +15608,7 @@ it('el cliente no envía paths, URL ni índice para asociar',async()=>{
  for(const body of [{attachmentId:'/tmp/a'},{attachmentId:'https://x/a'},{imageIndex:0},{attachmentId:f.pending.id,path:'/tmp/a'}]){
   expect((await post(`/api/notes/${f.note}/attachments`).send(body)).status).toBe(400);
  }
- expect((await request(f.app).delete(`/api/note-groups/notes/${f.groupNote}/images/0`).set(f.headers.Owner)).status).toBe(404);
+ expect((await request(f.app).delete(`/api/groups/notes/${f.groupNote}/images/0`).set(f.headers.Owner)).status).toBe(404);
 });
 it('borrar por id deniega el medio antes del worker',async()=>{
  await f.repo.add(f.ids.Owner,f.personalTarget,f.pending.id);
@@ -15562,9 +15621,23 @@ it('grupo expulsado no puede reclamar y alias sin contexto no existe',async()=>{
  expect((await post(`/api/user-groups/${f.group}/notes/${f.groupNote}/attachments`).send({attachmentId:f.groupPending.id})).status).toBe(404);
  expect((await post('/api/uploads/group-note-image').attach('image',await synthetic('png'),'x.png')).status).toBe(404);
 });
+it('autor expulsado no alcanza multipart',async()=>{
+ await f.db.pool.query('DELETE FROM group_members WHERE group_id=$1 AND user_id=$2',[f.group,f.ids.Owner]);
+ const r=await post(`/api/user-groups/${f.group}/notes/upload-image`).attach('image',Buffer.alloc(10485761),'synthetic.png');
+ expect(r.status).toBe(404);
+ expect((await f.db.pool.query('SELECT count(*) n FROM attachment_reservations')).rows[0].n).toBe('0');
+ expect(await fs.readdir(f.root)).toEqual(['objects']);
+});
+it('miembro actual sube por la ruta con grupo',async()=>{
+ const r=await post(`/api/user-groups/${f.group}/notes/upload-image`,'Reader').attach('image',await synthetic('png'),'synthetic.png');
+ expect(r.status).toBe(201);
+ const a=(await f.db.pool.query(`SELECT a.state,a.uploader_id,s.kind,s.group_id FROM attachments a JOIN attachment_scopes s ON s.id=a.scope_id WHERE a.id=$1`,[r.body.attachment.id])).rows[0];
+ expect(a).toEqual({state:'pending',uploader_id:f.ids.Reader,kind:'group',group_id:f.group});
+});
+
 ```
 
-- [ ] **Step 2: Rojo.** `(cd backend && npm run test:pg -- --runInBand --runTestsByPath src/__tests__/pg/attachmentUploads.test.ts)`; esperado los tres 409 de B11 y rutas por id ausentes. La denegación del alias ya es una guarda verde.
+- [ ] **Step 2: Rojo.** `(cd backend && npm run test:pg -- --runInBand --runTestsByPath src/__tests__/pg/attachmentUploads.test.ts)`; esperado los tres 409 de B11 y rutas por id ausentes. La guarda C2 en `/api/groups/notes/${f.groupNote}/images/0` debe fallar antes de retirar la ruta: con el fixture y su columna histórica vacía devuelve 400 por índice inválido, no el 404 esperado. La subida sin contexto ya es una guarda verde distinta.
 - [ ] **Step 3: Implementación mínima.** Crear `runtime.ts`:
 
 ```ts
@@ -15584,9 +15657,9 @@ export type Checkpoint=(stage:'reserved'|'input'|'output'|'moved'|'confirmed')=>
 export const advisory="SELECT pg_advisory_lock(hashtextextended($1,12))";
 export async function uploadPipeline(repo:AttachmentRepository,root:string,a:{id:string;object_key:string},
  receive:()=>Promise<Buffer>,checkpoint:Checkpoint=async()=>{}){
- const c=await repo.db.connect();let locked=false;
+ const c=await repo.db.connect();let locked=false,confirmed=false;
  const transaction=async(work:(c:PoolClient)=>Promise<void>)=>{
-  await c.query('BEGIN');try{await lockStorage(c);await work(c);await c.query('COMMIT');}
+  await c.query('BEGIN');try{const scopes=(await c.query('SELECT scope_id FROM attachments WHERE id=$1',[a.id])).rows.map(r=>r.scope_id);await lockStorage(c,scopes);await work(c);await c.query('COMMIT');}
   catch(e){await c.query('ROLLBACK');throw e;}
  };
  try{
@@ -15612,10 +15685,11 @@ export async function uploadPipeline(repo:AttachmentRepository,root:string,a:{id
       [a.id,data.length,inspection.outputFormat,inspection.width,inspection.height,repo.now()]);
     await db.query("UPDATE attachment_reservations SET state='complete',logical_bytes=0,physical_bytes=0,updated_at=$2 WHERE attachment_id=$1",[a.id,repo.now()]);
    });
-   await checkpoint('confirmed');
+   confirmed=true;await checkpoint('confirmed');
    return (await c.query('SELECT *,0 AS position FROM attachments WHERE id=$1',[a.id])).rows[0];
   });
  }catch(e){
+  if(confirmed)throw e;
   await transaction(async db=>{
    await db.query("UPDATE attachment_reservations SET state='reclaiming',updated_at=$2 WHERE attachment_id=$1 AND state='held'",[a.id,repo.now()]);
    await enqueueUnreferenced(db,[a.id],repo.now());
@@ -15743,7 +15817,7 @@ En `mediaBoundary.test.ts`, conservar el caso de las tres subidas: sustituir `ex
 jest.mock('../middleware/auth',()=>({authenticateToken:(_req:express.Request,res:express.Response)=>{res.status(401).json({code:'AUTH_REQUIRED'});}}));
 ```
 
-Conservar los tres casos de B11, su raíz temporal por caso y los GET 404; cambiar sus aserciones `expect(res.status).toBe(409)` a `expect(res.status).toBe(401)`. La cobertura positiva queda en los doce casos PG de arriba. En `notes.controller.test.ts`, añadir este doble exclusivamente para la proyección unitaria, conservando todos los casos y sus mocks de query:
+Conservar los tres casos de B11, su raíz temporal por caso y los GET 404; cambiar sus aserciones `expect(res.status).toBe(409)` a `expect(res.status).toBe(401)`. La cobertura positiva queda en los catorce casos PG de arriba. En `notes.controller.test.ts`, añadir este doble exclusivamente para la proyección unitaria, conservando todos los casos y sus mocks de query:
 
 ```ts
 jest.mock('../attachments/runtime',()=>({attachmentRepository:()=>({
@@ -15770,13 +15844,70 @@ jest.mock('../attachments/runtime',()=>({attachmentRepository:()=>({
 
 La lectura membership consume la primera respuesta del mock existente; el INSERT y la consulta de nombre conservan su orden. No usar ese doble en `test:pg`.
 
-- [ ] **Step 4: Verde.** Comando de Step 2; esperado 1 suite/12 casos PASS. `(cd backend && npm test -- --runInBand --runTestsByPath src/__tests__/mediaBoundary.test.ts src/__tests__/app.uploads.test.ts src/__tests__/writeContracts.routes.test.ts src/__tests__/logSinks.test.ts)`; esperado casos existentes PASS, ninguna ampliación de `safe`.
-- [ ] **Step 5: Formato y tipos.** `(cd backend && npx prettier --write src/attachments/pipeline.ts src/attachments/runtime.ts src/routes/attachments.ts src/app.ts src/routes/noteRoutes.ts src/routes/userGroupsRoutes.ts src/routes/accountRoutes.ts src/routes/noteGroupRoutes.ts src/controllers/note src/controllers/usergroup src/controllers/accountController.ts src/validation/schemas/note.schema.ts src/validation/schemas/operations.schema.ts src/__tests__/pg/attachmentUploads.test.ts src/__tests__/mediaBoundary.test.ts src/__tests__/app.uploads.test.ts src/__tests__/notes.controller.test.ts)`; después `(cd backend && npm run typecheck)`; esperado rc 0.
-- [ ] **Step 6: Commit.** `git add backend/src` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(adjuntos): conecta subidas y elimina writers históricos"`; revisar el staged diff antes del commit, esperado solo los archivos de esta tarea y delta +1 suite/+12 PG.
+PB-44, subidas de grupo: trasladar los dos casos `autor expulsado no alcanza multipart` y `miembro actual sube por la ruta con grupo` desde `groupAccess.test.ts` a `pg/attachmentUploads.test.ts`, con los cuerpos reales anteriores. El primero prueba que se rechaza al expulsado antes del parser incluso con una entrada que excedería su límite; el segundo usa un miembro distinto del propietario. No dejar copias de esos casos en la suite unitaria. En `groupAccess.test.ts`, sustituir el caso del alias por:
+
+```ts
+it('alias de borrado por índice no existe para ningún actor',async()=>{
+ const route=`/api/groups/notes/${noteId}/images/0`;
+ expect((await request(app).delete(route)).status).toBe(404);
+ member=true;
+ expect((await request(app).delete(route)).status).toBe(404);
+ expect(deleteImage).not.toHaveBeenCalled();
+});
+```
+
+Conservar los seis casos parametrizados de editar/borrar/pin y los dos de subida sin contexto. `groupAccess.test.ts` pasa de once a nueve casos; los dos restantes pasan a PostgreSQL, sin perder cobertura. Su doble para DELETE mediante connect se completa en 12.6, cuando cambia ese controlador.
+
+PB-44, perfil: en `pg/app.test.ts`, importar `synthetic` desde `../helpers/syntheticImages`. Añadir a `saved` las tres propiedades ATTACHMENTS_BUDGET_BYTES, ATTACHMENTS_FREE_RESERVE_BYTES y ATTACHMENTS_BACKUP_SAME_DEVICE con su valor previo de process.env, para que el afterAll existente las restaure. Antes de importar createApp en beforeAll añadir:
+
+```ts
+Object.assign(process.env,{
+ ATTACHMENTS_BUDGET_BYTES:'10737418240',ATTACHMENTS_FREE_RESERVE_BYTES:'1048576',ATTACHMENTS_BACKUP_SAME_DEVICE:'false',
+});
+```
+
+Sustituir el helper uploadProfileImage y añadir estos helpers, manteniendo profileImage histórico hasta 12.6 porque el caso de baja aún lo usa:
+
+```ts
+const uploadProfileImage=async(auth:{Authorization:string})=>request(app)
+ .post('/api/account/upload-profile-image').set(H).set(auth)
+ .attach('image',await synthetic('png'),{filename:'synthetic.png',contentType:'image/png'});
+async function attachProfile(auth:{Authorization:string}){
+ const upload=await uploadProfileImage(auth);expect(upload.status).toBe(201);
+ const associated=await request(app).post('/api/account/attachments').set(H).set(auth).send({attachmentId:upload.body.attachment.id});
+ expect(associated.status).toBe(200);
+ return associated.body.items[0] as {id:string;url:string};
+}
+async function registeredProfile(id:string){
+ return (await db.pool.query(`SELECT a.id,a.object_key,a.state FROM profile_attachments p
+  JOIN attachments a ON a.id=p.attachment_id WHERE p.user_id=$1`,[id])).rows[0]||null;
+}
+```
+
+Conservar el nombre `replaces the profile image: the row points to the new file and the old one leaves UPLOADS_DIR`, sustituyendo su cuerpo por:
+
+```ts
+const {auth,id}=await signUp('luis_pg');
+const first=await attachProfile(auth),firstRow=await registeredProfile(id);
+expect(firstRow.id).toBe(first.id);expect(firstRow.state).toBe('active');
+const second=await attachProfile(auth),secondRow=await registeredProfile(id);
+expect(second.id).not.toBe(first.id);expect(secondRow.id).toBe(second.id);
+expect(fs.existsSync(path.join(uploads,'objects',secondRow.object_key))).toBe(true);
+expect((await db.pool.query('SELECT profile_image FROM users WHERE id=$1',[id])).rows[0].profile_image).toBeNull();
+expect((await db.pool.query('SELECT state FROM attachments WHERE id=$1',[first.id])).rows[0].state).toBe('deletion_pending');
+expect((await db.pool.query('SELECT state FROM file_deletion_jobs WHERE attachment_id=$1',[first.id])).rows[0].state).toBe('pending');
+expect(fs.existsSync(path.join(uploads,'objects',firstRow.object_key))).toBe(true);
+```
+
+Esto sustituye expresamente los dos 409 de B11 por dos subidas 201 y dos asociaciones 200 con PostgreSQL real. El archivo antiguo sigue contando hasta que 12.6 ejecute el worker; esa tarea añade la última aserción de eliminación al mismo caso. Delta de pg/app: cero.
+
+- [ ] **Step 4: Verde.** Comando de Step 2; esperado 1 suite/14 casos PASS. Ejecutar después `(cd backend && npm run test:pg -- --runInBand --runTestsByPath src/__tests__/pg/app.test.ts)`; esperado 1 suite/4 casos PASS, incluido reemplazo de perfil sin 409. `(cd backend && npm test -- --runInBand --runTestsByPath src/__tests__/mediaBoundary.test.ts src/__tests__/app.uploads.test.ts src/__tests__/writeContracts.routes.test.ts src/__tests__/groupAccess.test.ts src/__tests__/logSinks.test.ts)`; esperado casos existentes PASS, ninguna ampliación de `safe`.
+- [ ] **Step 5: Formato y tipos.** `(cd backend && npx prettier --write src/attachments/pipeline.ts src/attachments/runtime.ts src/routes/attachments.ts src/app.ts src/routes/noteRoutes.ts src/routes/userGroupsRoutes.ts src/routes/accountRoutes.ts src/routes/noteGroupRoutes.ts src/controllers/note src/controllers/usergroup src/controllers/accountController.ts src/validation/schemas/note.schema.ts src/validation/schemas/operations.schema.ts src/__tests__/pg/attachmentUploads.test.ts src/__tests__/mediaBoundary.test.ts src/__tests__/app.uploads.test.ts src/__tests__/notes.controller.test.ts src/__tests__/groupNote.controller.test.ts src/__tests__/groupAccess.test.ts src/__tests__/pg/app.test.ts)`; después `(cd backend && npm run typecheck)`; esperado rc 0.
+- [ ] **Step 6: Commit.** `git add backend/src` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(adjuntos): conecta subidas y elimina writers históricos"`; revisar el staged diff antes del commit, esperado solo los archivos de esta tarea y delta +1 suite/+14 PG y -2 casos unitarios trasladados a PG.
 
 ### Task 12.6: Encolar bajas, recuperar leases y borrar de forma idempotente
 
-**Files:** crear `backend/src/attachments/worker.ts`, `backend/src/__tests__/pg/attachmentDeletion.test.ts`; modificar `backend/src/utils/noteLifecycle.ts`, `backend/src/controllers/usergroup/GroupNoteController.ts`, `backend/src/controllers/accountController.ts`, `backend/src/services/accountDeletion.ts`, `backend/src/index.ts`.
+**Files:** crear `backend/src/attachments/worker.ts`, `backend/src/__tests__/pg/attachmentDeletion.test.ts`; modificar `backend/src/utils/noteLifecycle.ts`, `backend/src/controllers/usergroup/GroupNoteController.ts`, `backend/src/controllers/accountController.ts`, `backend/src/services/accountDeletion.ts`, `backend/src/index.ts`, `backend/src/__tests__/pg/app.test.ts`, `backend/src/__tests__/writeContracts.routes.test.ts`, `backend/src/__tests__/groupAccess.test.ts`, `backend/src/__tests__/notes.controller.test.ts`, `backend/src/__tests__/accountDeletion.test.ts` y `backend/src/__tests__/account.controller.test.ts`.
 
 **Interfaces:** Consumes: `lockStorage`, `unlinkTargets`, `enqueueUnreferenced`, reservas y jobs de 008, apagado A10. Produces: batches `SKIP LOCKED`, lease de treinta segundos, exclusión de procesos vivos, backoff creciente, categorías persistidas y limpieza de papelera compatible con RESTRICT. B13 debe usar los mismos helpers antes de eliminar cuentas/grupos.
 
@@ -15826,16 +15957,17 @@ it('pendiente vence a las veinticuatro horas y no vence un asociado',async()=>{
 });
 it('retirar nota y perfil conserva trabajos al borrar la cuenta',async()=>{
  await f.repo.tx(async c=>{
-  await lockStorage(c);await unlinkTargets(c,'personal',[f.note],f.now());await unlinkTargets(c,'profile',[f.ids.Owner],f.now());
+  await lockStorage(c,(await c.query('SELECT id FROM attachment_scopes WHERE user_id=$1 OR group_id=$2',[f.ids.Owner,f.group])).rows.map(s=>s.id));await unlinkTargets(c,'personal',[f.note],f.now());await unlinkTargets(c,'profile',[f.ids.Owner],f.now());
+  await unlinkTargets(c,'group',[f.groupNote],f.now());await c.query('DELETE FROM group_notes WHERE id=$1',[f.groupNote]);
   await c.query('DELETE FROM notes WHERE id=$1',[f.note]);
   await c.query('UPDATE user_groups SET owner_id=$1 WHERE id=$2',[f.ids.Reader,f.group]);
   await c.query('DELETE FROM users WHERE id=$1',[f.ids.Owner]);
  });
- expect((await f.db.pool.query('SELECT count(*) n FROM file_deletion_jobs')).rows[0].n).toBe('1');
+ expect((await f.db.pool.query('SELECT count(*) n FROM file_deletion_jobs')).rows[0].n).toBe('2');
  expect((await f.db.pool.query('SELECT user_id FROM attachment_scopes WHERE id=$1',[f.personal])).rows[0].user_id).toBeNull();
 });
 it('retirar grupo conserva trabajo y ámbito técnico',async()=>{
- await f.repo.tx(async c=>{await lockStorage(c);await unlinkTargets(c,'group',[f.groupNote],f.now());await c.query('DELETE FROM user_groups WHERE id=$1',[f.group]);});
+ await f.repo.tx(async c=>{await lockStorage(c,(await c.query('SELECT id FROM attachment_scopes WHERE group_id=$1',[f.group])).rows.map(s=>s.id));await unlinkTargets(c,'group',[f.groupNote],f.now());await c.query('DELETE FROM user_groups WHERE id=$1',[f.group]);});
  expect((await f.db.pool.query('SELECT count(*) n FROM file_deletion_jobs')).rows[0].n).toBe('1');
  expect((await f.db.pool.query("SELECT group_id FROM attachment_scopes WHERE kind='group'")).rows[0].group_id).toBeNull();
 });
@@ -15846,7 +15978,7 @@ it('una referencia vigente impide unlink incluso ante trabajo inconsistente',asy
 });
 ```
 
-La prueba de cuenta prepara expresamente el grupo para no probar todavía B13. Antes del DELETE de cuenta, retirar también cualquier nota de grupo del autor mediante `unlinkTargets(c,'group',[f.groupNote],f.now())` y `DELETE FROM group_notes WHERE id=$1`; su objeto añade un segundo trabajo, por lo que la expectativa de ese caso es `'2'`. La producción B13 conservará contribuciones y no hará esa preparación sintética.
+La prueba de cuenta prepara expresamente el grupo y retira la nota de grupo sintética antes de la baja: quedan dos trabajos, personal y de grupo. La producción B13 conservará contribuciones y no hará esa preparación sintética.
 
 - [ ] **Step 2: Rojo.** `(cd backend && npm run test:pg -- --runInBand --runTestsByPath src/__tests__/pg/attachmentDeletion.test.ts)`; esperado worker ausente.
 - [ ] **Step 3: Implementación mínima.** Crear `worker.ts`:
@@ -15932,7 +16064,7 @@ export function startAttachmentWorker(repo:AttachmentRepository,root:string):Sch
 
 La clase local `ReferencedObject` identifica una categoría cerrada. El único log nuevo es el literal fijo del scheduler y pasa el scanner sin ampliar `safe`.
 
-En `noteLifecycle.ts`, importar `lockStorage,unlinkTargets` y `sessionClock`. Añadir `await lockStorage(client);` al comienzo de ambas transacciones, antes de seleccionar notas. Antes de `DELETE FROM notes ... [permanent]`, insertar:
+En `noteLifecycle.ts`, importar `lockStorage,unlinkTargets` y `sessionClock`. En `mutateOwnedNotes`, antes de seleccionar notas, añadir `await lockStorage(client,(await client.query('SELECT id FROM attachment_scopes WHERE user_id=$1',[userId])).rows.map(s=>s.id));`. En `expireTrash`, cuyo lote cruza cuentas, añadir `await lockStorage(client);` antes de seleccionar notas. Antes de `DELETE FROM notes ... [permanent]`, insertar:
 
 ```ts
 await unlinkTargets(client,'personal',permanent,sessionClock.now());
@@ -15952,7 +16084,7 @@ async deleteGroupNote(req:Request,res:Response,next:NextFunction):Promise<void>{
 }
 ```
 
-Importar `unlinkTargets`. En `accountController.deleteAccount`, sustituir el bloque desde `const profileImage = await deleteAccountSafely` hasta el final de su `if (profileImage)` por `await deleteAccountSafely(req.user!.id,req.body.password);`. Retirar los imports de borrado físico sin uso. La transacción real está en `services/accountDeletion.ts`, no en el controlador. Importar allí `lockStorage`, `unlinkTargets` y `sessionClock`; añadir `await lockStorage(client);` al comienzo de la transacción, antes del SELECT FOR UPDATE de usuario. Después de comprobar contraseña y bloqueo colaborativo, y antes de DELETE FROM users, insertar:
+Importar `unlinkTargets`. En `accountController.deleteAccount`, sustituir el bloque desde `const profileImage = await deleteAccountSafely` hasta el final de su `if (profileImage)` por `await deleteAccountSafely(req.user!.id,req.body.password);`. Retirar los imports de borrado físico sin uso. La transacción real está en `services/accountDeletion.ts`, no en el controlador. Importar allí `lockStorage`, `unlinkTargets` y `sessionClock`; añadir `await lockStorage(client,(await client.query('SELECT id FROM attachment_scopes WHERE user_id=$1',[userId])).rows.map(s=>s.id));` al comienzo de la transacción, antes del SELECT FOR UPDATE de usuario. Después de comprobar contraseña y bloqueo colaborativo, y antes de DELETE FROM users, insertar:
 
 ```ts
 const personalNotes=(await client.query('SELECT id FROM notes WHERE user_id=$1 ORDER BY id FOR UPDATE',[userId])).rows;
@@ -15962,7 +16094,7 @@ await unlinkTargets(client,'profile',[userId],sessionClock.now());
 
 Sustituir `return result.rows[0].profile_image;` por `return null;`. Conservar el bloqueo B1 de bajas colaborativas y su reautenticación; B13 sustituirá ese flujo. Las reservas sin asociaciones conservan `uploader_id=NULL` y su ámbito técnico, y vencen por el worker. No borrar registros, jobs ni reservas por cascada. En `index.ts`, importar `startAttachmentWorker` y `attachmentRepository`; en el callback de `listen`, añadir `tasks.push(startAttachmentWorker(attachmentRepository(),uploadsDir));`. `stop` evita nuevos lotes y A10 espera `inFlight` antes de cerrar el pool. Para el corte B15 detiene API, drena y fija `ATTACHMENTS_WORKER_PAUSED=true`; reanuda solo tras verificar asociaciones.
 
-Añadir a Files `backend/src/__tests__/accountDeletion.test.ts` y `backend/src/__tests__/account.controller.test.ts`. En `accountDeletion.test.ts`, limitar el matcher de contraseña a `sql.startsWith('SELECT password, profile_image FROM users')`, pues ahora hay otros FOR UPDATE; añadir antes del retorno genérico `if(sql.startsWith('SELECT id FROM notes'))return {rows:[]};`. Cambiar la expectativa del resultado de baja a `.resolves.toBeNull()`. Conservar todos los casos y el fallo SQL. En `account.controller.test.ts`, en el cliente sintético de baja, antes de delegar a mockPool.query insertar:
+En `accountDeletion.test.ts`, limitar el matcher de contraseña a `sql.startsWith('SELECT password, profile_image FROM users')`, pues ahora hay otros FOR UPDATE; añadir antes del retorno genérico `if(sql.startsWith('SELECT id FROM notes'))return {rows:[]};`. Cambiar la expectativa del resultado de baja a `.resolves.toBeNull()`. Conservar todos los casos y el fallo SQL. En `account.controller.test.ts`, en el cliente sintético de baja, antes de delegar a mockPool.query insertar:
 
 ```ts
 if(sql.includes('attachment_budget')||sql.includes('attachment_scopes')||sql.includes('note_attachments')||sql.includes('profile_attachments')||sql.startsWith('SELECT id FROM notes'))return Promise.resolve({rows:[],rowCount:0});
@@ -15970,9 +16102,140 @@ if(sql.includes('attachment_budget')||sql.includes('attachment_scopes')||sql.inc
 
 Conservar el caso de perfil pero sustituir la llamada esperada a safeDeleteFile por `expect(safeDeleteFile).not.toHaveBeenCalled();`. Retirar el import getUploadsDir si queda sin uso. Los tests PG acreditan que su trabajo se encola; este test acredita que el controlador no borra físicamente. Añadir ambos a Prettier y al commit, sin delta de casos.
 
-- [ ] **Step 4: Verde.** Comando de Step 2; esperado 1 suite/10 casos PASS. Las pruebas de B6 de papelera y borrado se conservan y ejecutan en el gate final con las nuevas asociaciones.
-- [ ] **Step 5: Formato y tipos.** `(cd backend && npx prettier --write src/attachments/worker.ts src/__tests__/pg/attachmentDeletion.test.ts src/utils/noteLifecycle.ts src/controllers/usergroup/GroupNoteController.ts src/controllers/accountController.ts src/services/accountDeletion.ts src/index.ts)` y `(cd backend && npm run typecheck)`; esperado rc 0.
-- [ ] **Step 6: Commit.** `git add backend/src` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(adjuntos): recupera trabajos y borra archivos sin cascadas"`; esperado los archivos enumerados y +1 suite/+10 PG.
+PB-44, baja de perfil en PostgreSQL: en `pg/app.test.ts`, importar `AttachmentRepository` de `../../attachments/repository` y `runDeletionBatch` de `../../attachments/worker`; añadir:
+
+```ts
+const drainUploads=()=>runDeletionBatch(new AttachmentRepository(db.pool,process.env,()=>new Date(),async()=>10737418240n),uploads);
+```
+
+Al final del cuerpo de reemplazo de 12.5, añadir:
+
+```ts
+await drainUploads();
+expect(fs.existsSync(path.join(uploads,'objects',firstRow.object_key))).toBe(false);
+expect((await db.pool.query('SELECT state FROM file_deletion_jobs WHERE attachment_id=$1',[first.id])).rows[0].state).toBe('done');
+```
+
+Sustituir el cuerpo de `deletes the account only with its password: the row, its sessions and its image go`, conservando ese nombre, por:
+
+```ts
+const {auth,id}=await signUp('eva_pg');
+const image=await attachProfile(auth),row=await registeredProfile(id);
+const sessions=async()=>(await db.pool.query('SELECT count(*)::int AS n FROM auth_sessions WHERE user_id=$1',[id])).rows[0].n;
+expect(await sessions()).toBe(1);
+const wrong=await request(app).delete('/api/account/delete').set(H).set(auth).send({password:'otra'});
+expect(wrong.status).toBe(401);expect(await registeredProfile(id)).toEqual(row);
+const deleted=await request(app).delete('/api/account/delete').set(H).set(auth).send({password:'Prueba123'});
+expect(deleted.status).toBe(200);
+expect((await db.pool.query('SELECT count(*)::int n FROM users WHERE id=$1',[id])).rows[0].n).toBe(0);
+expect(await sessions()).toBe(0);expect(await registeredProfile(id)).toBeNull();
+expect((await db.pool.query('SELECT state FROM file_deletion_jobs WHERE attachment_id=$1',[image.id])).rows[0].state).toBe('pending');
+expect(fs.existsSync(path.join(uploads,'objects',row.object_key))).toBe(true);
+await drainUploads();
+expect(fs.existsSync(path.join(uploads,'objects',row.object_key))).toBe(false);
+expect((await db.pool.query('SELECT state FROM file_deletion_jobs WHERE attachment_id=$1',[image.id])).rows[0].state).toBe('done');
+```
+
+Retirar el helper profileImage antiguo, la constante PNG si queda sin referencias y la creación/UPDATE de la columna histórica de ese caso. Los cuatro nombres de pg/app se conservan; delta cero.
+
+PB-44, DELETE de grupo en `writeContracts.routes.test.ts`: sustituir únicamente el caso de unlink por este, y retirar los imports path/getUploadsDir/getGroupNoteImageUrl sin uso:
+
+```ts
+it('rechaza rutas históricas y encola el último adjunto al borrar la nota',async()=>{
+ const noteId='550e8400-e29b-41d4-a716-446655440001';
+ const attachmentId='550e8400-e29b-41d4-a716-446655440002',scopeId='550e8400-e29b-41d4-a716-446655440003';
+ let linked=true,job=false;
+ const unlink=jest.spyOn(fs.promises,'unlink').mockResolvedValue(undefined);
+ const query=jest.fn(async(sql:string)=>{
+  if(sql.includes('FROM group_members'))return {rows:[{role:'member',is_member:true}],rowCount:1};
+  if(sql.includes('FROM user_groups'))return {rows:[{id}],rowCount:1};
+  if(sql.includes('FROM attachment_scopes'))return {rows:[{id:scopeId,kind:'group',group_id:id}],rowCount:1};
+  if(sql.startsWith('SELECT * FROM group_notes'))return {rows:[{id:noteId,user_id:id,group_id:id}],rowCount:1};
+  if(sql.startsWith('DELETE FROM group_note_attachments')){linked=false;return {rows:[{attachment_id:attachmentId}],rowCount:1};}
+  if(sql.startsWith('SELECT * FROM attachments'))return {rows:[{id:attachmentId,scope_id:scopeId,state:'active'}],rowCount:1};
+  if(sql.includes('SELECT 1 FROM ('))return {rows:linked?[{attachment_id:attachmentId}]:[],rowCount:linked?1:0};
+  if(sql.includes('INSERT INTO file_deletion_jobs'))job=true;
+  return {rows:[],rowCount:1};
+ });
+ (pool.query as jest.Mock).mockImplementation(query);
+ const release=jest.fn();(pool.connect as jest.Mock).mockResolvedValue({query,release});
+ try{
+  expect((await request(app).post(`/user-groups/${id}/notes`).send({title:'Imagen',images:['/uploads/group-note-images/persistida.png']})).status).toBe(400);
+  expect((await request(app).delete(`/user-groups/${id}/notes/${noteId}`)).status).toBe(200);
+  expect(pool.connect).toHaveBeenCalledTimes(1);expect(linked).toBe(false);expect(job).toBe(true);
+  expect(query).toHaveBeenCalledWith('COMMIT');expect(release).toHaveBeenCalledTimes(1);
+  const calls=query.mock.calls.map(([sql])=>sql);
+  expect(calls.findIndex(sql=>sql.includes('INSERT INTO file_deletion_jobs'))).toBeLessThan(calls.findIndex(sql=>sql.startsWith('DELETE FROM group_notes')));
+  expect(unlink).not.toHaveBeenCalled();
+ }finally{unlink.mockRestore();}
+});
+```
+
+Es un doble de frontera, no evidencia de atomicidad: esa evidencia permanece en test:pg. El nombre cambia porque unlink se ejecuta en el worker, nunca en el controlador.
+
+PB-44, `groupAccess.test.ts`: en su beforeEach, antes del matcher JOIN group_members, insertar estos casos en la implementación de query:
+
+```ts
+if(['BEGIN','COMMIT','ROLLBACK'].includes(sql)||sql.startsWith('SET LOCAL'))return {rows:[],rowCount:0};
+if(sql.includes('FROM attachment_scopes'))return {rows:[{id:'550e8400-e29b-41d4-a716-446655440004',kind:'group',group_id:group}],rowCount:1};
+if(sql.includes('INSERT INTO attachment_scopes'))return {rows:[],rowCount:1};
+if(sql.includes('FROM attachment_budget'))return {rows:[{singleton:true}],rowCount:1};
+if(sql.includes('FROM user_groups'))return {rows:[{id:group}],rowCount:1};
+if(sql.startsWith('DELETE FROM group_note_attachments'))return {rows:[],rowCount:0};
+```
+
+Después de configurar query, añadir el cliente para el recorrido real del controlador a repo.tx:
+
+```ts
+(pool.connect as jest.Mock).mockReset().mockResolvedValue({
+ query:jest.fn((sql:string,args?:unknown[])=>query(sql,args)),release:jest.fn(),
+});
+```
+
+Conservar los dos it.each con put/delete/patch. En el caso `miembro actual llega al controlador %s`, añadir dentro de `if(method==='delete')` las aserciones `expect(pool.connect).toHaveBeenCalledTimes(1); expect(deleteImage).not.toHaveBeenCalled();`. El middleware de pertenencia existente sigue devolviendo 403 al expulsado antes del controlador; no se cambia ese nombre ni se simula la respuesta de autorización. Los nueve casos restantes de este archivo deben pasar.
+
+PB-44, `notes.controller.test.ts`: el mock de runtime de 12.5 solo cubre crear nota. Añadir import de `lockStorage,unlinkTargets` y este mock independiente del repositorio para las guardas unitarias de noteLifecycle:
+
+```ts
+jest.mock('../attachments/repository',()=>({
+ ...jest.requireActual('../attachments/repository'),lockStorage:jest.fn(),unlinkTargets:jest.fn(),
+}));
+```
+
+En su beforeEach añadir:
+
+```ts
+(lockStorage as jest.Mock).mockResolvedValue(undefined);
+(unlinkTargets as jest.Mock).mockResolvedValue(undefined);
+```
+
+En query del cliente de connect, antes de delegar a mockPool.query, añadir `if(sql.includes('FROM attachment_scopes'))return {rows:[],rowCount:0};`. Conservar los bypass BEGIN/COMMIT/ROLLBACK y DELETE FROM shared_notes. Así las nuevas consultas de ámbitos/bloqueos no consumen las respuestas mockResolvedValueOnce de selección de nota y mutación. Mantener los cuatro casos existentes y añadir sus aserciones:
+
+- `deleteNote (soft delete) / should soft delete a note successfully`: `expect(lockStorage).toHaveBeenCalledTimes(1); expect(unlinkTargets).not.toHaveBeenCalled();`.
+- `deleteNote (soft delete) / should permanently delete a note that is already in trash`: `expect(unlinkTargets).toHaveBeenCalledWith(expect.anything(),'personal',[noteId],expect.any(Date));`.
+- `deleteNote (soft delete) / should call next with NotFoundError when note not found`: `expect(unlinkTargets).not.toHaveBeenCalled();`, conservando su 404.
+- `restoreNote / should restore a deleted note successfully`: `expect(lockStorage).toHaveBeenCalledTimes(1); expect(unlinkTargets).not.toHaveBeenCalled();`.
+
+Hay cuatro casos existentes en esos dos describe, no un caso emptyTrash en la base leída. Dentro del describe exterior `Notes Controller`, añadir exactamente uno:
+
+```ts
+describe('emptyTrash',()=>{
+ it('vacía papelera después de retirar sus enlaces',async()=>{
+  const noteId='nota-en-papelera';
+  (mockPool.query as jest.Mock).mockResolvedValueOnce({rows:[{id:noteId,is_deleted:true}],rowCount:1}).mockResolvedValueOnce({rows:[],rowCount:1});
+  await controller.emptyTrash(mockReq as Request,mockRes as Response,mockNext);
+  expect(mockNext).not.toHaveBeenCalled();expect(lockStorage).toHaveBeenCalledTimes(1);
+  expect(unlinkTargets).toHaveBeenCalledWith(expect.anything(),'personal',[noteId],expect.any(Date));
+  expect(mockRes.json).toHaveBeenCalledWith({message:'Papelera vaciada exitosamente'});
+ });
+});
+```
+
+Este caso nuevo suma una unitaria. Ningún test PG usa esos dobles de lockStorage/unlinkTargets.
+
+- [ ] **Step 4: Verde.** Comando de Step 2; esperado 1 suite/10 casos PASS. Ejecutar después `(cd backend && npm run test:pg -- --runInBand --runTestsByPath src/__tests__/pg/app.test.ts)`; esperado 1 suite/4 casos PASS con reemplazo y baja completos mediante worker. Ejecutar después `(cd backend && npm test -- --runInBand --runTestsByPath src/__tests__/writeContracts.routes.test.ts src/__tests__/groupAccess.test.ts src/__tests__/notes.controller.test.ts src/__tests__/accountDeletion.test.ts src/__tests__/account.controller.test.ts)`; esperado PASS, groupAccess 9 casos y notes.controller un caso más que B11. Las demás guardas B6 se conservan para el gate final.
+- [ ] **Step 5: Formato y tipos.** `(cd backend && npx prettier --write src/attachments/worker.ts src/__tests__/pg/attachmentDeletion.test.ts src/utils/noteLifecycle.ts src/controllers/usergroup/GroupNoteController.ts src/controllers/accountController.ts src/services/accountDeletion.ts src/index.ts src/__tests__/pg/app.test.ts src/__tests__/writeContracts.routes.test.ts src/__tests__/groupAccess.test.ts src/__tests__/notes.controller.test.ts src/__tests__/accountDeletion.test.ts src/__tests__/account.controller.test.ts)` y `(cd backend && npm run typecheck)`; esperado rc 0.
+- [ ] **Step 6: Commit.** `git add backend/src` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(adjuntos): recupera trabajos y borra archivos sin cascadas"`; esperado los archivos enumerados y +1 suite/+10 PG, más una unitaria en notes.controller.
 
 ### Task 12.7: Convertir el histórico y cerrar las métricas de almacenamiento
 
@@ -16048,7 +16311,7 @@ export async function convertHistorical(repo:AttachmentRepository,root:string,ch
     const original=await readRegular(root,a.paths[0]);
     if(original.changed||original.fingerprint!==a.fingerprint)throw new Error('historico_cambiado');
     await c.query('BEGIN');try{
-     await lockStorage(c);
+     await lockStorage(c,[a.scope_id]);
      const live=(await c.query('SELECT state,canonical_ready FROM attachments WHERE id=$1 FOR UPDATE',[a.id])).rows[0];
      if(live.state!=='pending'||live.canonical_ready){await c.query('ROLLBACK');continue;}
      const use=(await c.query('SELECT * FROM attachment_storage_usage')).rows[0],stat=await fs.statfs(root,{bigint:true});
@@ -16069,7 +16332,7 @@ export async function convertHistorical(repo:AttachmentRepository,root:string,ch
      const out=await recodeImage(original.buffer);await s.write('output',out.data);await checkpoint('output');
      await s.publish();await checkpoint('moved');await s.remove('input');
      await c.query('BEGIN');try{
-      await lockStorage(c);
+      await lockStorage(c,[a.scope_id]);
       const refs=(await c.query(`SELECT 1 FROM (${references}) r WHERE attachment_id=$1 LIMIT 1`,[a.id])).rowCount;
       if(!refs)throw new Error('historico_sin_referencia');
       const updated=await c.query(`UPDATE attachments SET state='active',canonical_ready=true,bytes=$2,format=$3,width=$4,height=$5,updated_at=$6
@@ -16168,7 +16431,7 @@ El catch existente marca `resultado='incompleto'`, nunca convierte un deadline e
 
 ### Task 12.8: Añadir y quitar por id en notas, grupos y perfil
 
-**Files:** crear `frontend/src/services/attachments.ts`, `frontend/src/services/__tests__/attachments.test.ts`; modificar `frontend/src/types/index.ts`, `hooks/useNotes.ts`, `hooks/useUserGroups.ts`, `pages/Groups.tsx`, `pages/settings.tsx`, `services/api.ts`, `services/accountService.ts`, `contexts/NotesContext.tsx`, `components/Notes/NoteCard.tsx`, `components/Notes/CreateNoteForm.tsx`, `components/Notes/NotesContent.tsx`, `components/UserGroups/GroupNotes.tsx`, `components/UserGroups/GroupNotesGrid.tsx`, `components/UserGroups/CreateGroupNoteForm.tsx` y `hooks/__tests__/useUserGroups.uploads.test.ts` (todos bajo `frontend/src/`).
+**Files:** crear `frontend/src/services/attachments.ts`, `frontend/src/services/__tests__/attachments.test.ts`; modificar `frontend/src/config/config.ts`, `frontend/src/types/index.ts`, `hooks/useNotes.ts`, `hooks/useUserGroups.ts`, `pages/Groups.tsx`, `pages/settings.tsx`, `services/api.ts`, `services/accountService.ts`, `contexts/NotesContext.tsx`, `components/Notes/NoteCard.tsx`, `components/Notes/CreateNoteForm.tsx`, `components/Notes/NotesContent.tsx`, `components/UserGroups/GroupNotes.tsx`, `components/UserGroups/GroupNotesGrid.tsx`, `components/UserGroups/CreateGroupNoteForm.tsx` y `hooks/__tests__/useUserGroups.uploads.test.ts` (todos bajo `frontend/src/`).
 
 **Interfaces:** Consumes: `api` y su coordinador B7, descriptores relativos B11, endpoints B12. Produces: ids en todas las mutaciones, pendientes de borrador y mensajes españoles cerrados. No añade un POST de refresh ni una cola de renovación.
 
@@ -16214,7 +16477,7 @@ it('caducidad y error desconocido no divulgan mensajes del servidor',()=>{
 Son diez casos. `vi.fn()` no tiene implementación al declarar el módulo; todas se asignan en `beforeEach` por `mockReset:true`.
 
 - [ ] **Step 2: Rojo.** `(cd frontend && npx vitest run src/services/__tests__/attachments.test.ts --maxWorkers=1)`; esperado servicio ausente.
-- [ ] **Step 3: Implementación mínima.** Crear `services/attachments.ts`:
+- [ ] **Step 3: Implementación mínima.** En `frontend/src/config/config.ts`, eliminar el comentario `// Rutas para imágenes` y la propiedad `UPLOAD_PATH: '/uploads/profile-images/',`; no tienen consumidores. Crear `services/attachments.ts`:
 
 ```ts
 import api from './api';import {descriptorUrl} from '../utils/mediaDescriptor';
@@ -16363,7 +16626,9 @@ const removeProfileImage=async()=>{
 En `useUserGroups.uploads.test.ts`, cambiar `const mockGet = vi.fn(async () => ({ data: { groups: [] } }))` por `const mockGet=vi.fn();`, conservando su implementación en beforeEach y el caso existente. Para pruebas de los handlers retirados, conservar el caso y afirmar que no se exportan; las mutaciones reales las prueba e2e. No añadir logs de errores dinámicos. Los errores `SessionClosedError` se siguen filtrando por B7: en cada catch nuevo, antes del mensaje, insertar `if(isSessionClosedError(e))return;` usando el export existente de `services/tokenStore`; para catch llamado `error`, pasar `error`.
 
 - [ ] **Step 4: Verde.** Comando de Step 2; esperado 1 archivo/10 casos PASS. `(cd frontend && npx vitest run src/hooks/__tests__/useUserGroups.uploads.test.ts src/services/__tests__/sessionCoordinator.test.ts --maxWorkers=1)`; esperado guardas verdes, sin segunda renovación.
-- [ ] **Step 5: Formato y tipos.** `(cd frontend && npx prettier --write src/services/attachments.ts src/services/__tests__/attachments.test.ts src/types/index.ts src/hooks/useNotes.ts src/hooks/useUserGroups.ts src/pages/Groups.tsx src/pages/settings.tsx src/services/api.ts src/services/accountService.ts src/contexts/NotesContext.tsx src/components/Notes/NoteCard.tsx src/components/Notes/CreateNoteForm.tsx src/components/Notes/NotesContent.tsx src/components/UserGroups/GroupNotes.tsx src/components/UserGroups/GroupNotesGrid.tsx src/components/UserGroups/CreateGroupNoteForm.tsx src/hooks/__tests__/useUserGroups.uploads.test.ts)`; después `(cd frontend && npm run typecheck)`; esperado rc 0.
+- [ ] **Step 5: Formato y tipos.** `(cd frontend && npx prettier --write src/config/config.ts src/services/attachments.ts src/services/__tests__/attachments.test.ts src/types/index.ts src/hooks/useNotes.ts src/hooks/useUserGroups.ts src/pages/Groups.tsx src/pages/settings.tsx src/services/api.ts src/services/accountService.ts src/contexts/NotesContext.tsx src/components/Notes/NoteCard.tsx src/components/Notes/CreateNoteForm.tsx src/components/Notes/NotesContent.tsx src/components/UserGroups/GroupNotes.tsx src/components/UserGroups/GroupNotesGrid.tsx src/components/UserGroups/CreateGroupNoteForm.tsx src/hooks/__tests__/useUserGroups.uploads.test.ts)`; después `(cd frontend && npm run typecheck)`; esperado rc 0.
+Guarda PB-45: `rg -n 'UPLOAD_PATH' frontend/src`; esperado ninguna salida y rc 1, que significa cero coincidencias; rc 2 es un error y bloquea la tarea.
+
 - [ ] **Step 6: Commit.** `git add frontend/src` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(adjuntos): añade controles por id y mensajes de cuota"`; esperado los archivos enumerados y +1 archivo/+10 Vitest.
 
 ### Task 12.9: Matar procesos en las transiciones y demostrar recuperación real
@@ -16443,7 +16708,7 @@ No se registra conexión, ruta ni id; IPC solo sincroniza un nombre de transici�
 
 ### Task 12.10: Probar el recorrido HTTPS y aceptar el incremento completo
 
-**Files:** crear `e2e/tests/adjuntos-pipeline.spec.ts`; modificar `e2e/seed-media.cjs`, `e2e/helpers/media.ts`, `e2e/tests/imagen-nota.spec.ts`, `e2e/tests/perfil-y-grupo.spec.ts`, `docker-compose.e2e.yml`, `scripts/gate.sh`, `backend/Dockerfile.image-check`. Conservar `scripts/e2e.sh`, su scanner, Caddy y el proyecto tras-recrear.
+**Files:** crear `e2e/tests/adjuntos-pipeline.spec.ts`; modificar `e2e/seed-media.cjs`, `e2e/helpers/media.ts`, `e2e/tests/imagen-nota.spec.ts`, `e2e/tests/perfil-y-grupo.spec.ts`, `docker-compose.e2e.yml`, `backend/package.json`, `frontend/package.json`, `backend/Dockerfile.image-check`. Conservar `scripts/e2e.sh`, su scanner, Caddy y el proyecto tras-recrear.
 
 **Interfaces:** Consumes: fixtures sintéticos B11, helpers A, worker B12 y coordinador B7. Produces: siete pruebas de navegador nuevas y reactivación de los casos existentes de subida. Gate, e2e y ARM son condiciones de integración; producción sigue esperando a B15.
 
@@ -16615,24 +16880,36 @@ test('imagen de nota de grupo con URL bajo API_URL',async({request})=>{
 
 No se compara longitud canónica con la entrada ni se elimina el proyecto tras-recrear; los cuatro casos anteriores mantienen delta cero.
 
-En `scripts/gate.sh`, cambiar solo las cadenas de test de cada lista: backend `npm run test:ci -- --runInBand`; frontend `npm run test:ci -- --maxWorkers=1`. `test:pg` ya incorpora `--runInBand`. Conservar lint, typecheck, build, format y manifest. En `backend/Dockerfile.image-check`, sustituir CMD por `CMD ["npx","jest","--runInBand","--runTestsByPath","src/__tests__/attachmentImage.test.ts","src/__tests__/attachmentRecoding.test.ts"]`. Esto prueba los bytes nuevos en Node 24 Alpine aarch64 con el lock sin cambiar dependencias. El job existente ya usa `--network none`. No se añade ningún `docker run`; si la reconciliación exige añadir uno durante Playwright, llevará obligatoriamente `--network none`.
+PB-46: conservar íntegros `scripts/gate.sh` y sus nombres de pasos, incluidos `npm run test:ci` y `npm run test:pg`, para que compare-gate.py compare contra la misma línea base. En `backend/package.json`, sustituir únicamente la propiedad de scripts:
+
+```json
+"test:ci": "jest --coverage --passWithNoTests --runInBand"
+```
+
+En `frontend/package.json`, sustituir únicamente:
+
+```json
+"test:ci": "vitest run --coverage --reporter=verbose --maxWorkers=1"
+```
+
+`test:pg` ya incorpora `--runInBand`. Los cambios de scripts no alteran dependencias ni requieren modificar los lockfiles; `npm ci` de Node 24 Alpine y ARM sigue siendo obligatorio en el gate y el job existentes. En `backend/Dockerfile.image-check`, sustituir CMD por `CMD ["npx","jest","--runInBand","--runTestsByPath","src/__tests__/attachmentImage.test.ts","src/__tests__/attachmentRecoding.test.ts"]`. Esto prueba los bytes nuevos en Node 24 Alpine aarch64 con el lock sin cambiar dependencias. El job existente ya usa `--network none`. No se añade ningún `docker run`; si la reconciliación exige añadir uno durante Playwright, llevará obligatoriamente `--network none`.
 
 - [ ] **Step 4: Verde.** `bash scripts/e2e.sh`; esperado rc 0, 42 Chromium y 1 tras-recrear PASS, scanner de artefactos rc 0. Registrar el resultado sobre el árbol y no repetir al hacer commit. Se mantienen los casos de logout/refresh, B7, reset, medios e impresión.
 - [ ] **Step 5: Formato, tipos y gate final.** Ejecutar cada línea por separado, esperando su resultado; nunca en paralelo:
 
 ```bash
-(cd frontend && npx prettier --write ../e2e/tests/adjuntos-pipeline.spec.ts ../e2e/seed-media.cjs ../e2e/helpers/media.ts ../e2e/tests/imagen-nota.spec.ts ../e2e/tests/perfil-y-grupo.spec.ts ../docker-compose.e2e.yml)
+(cd frontend && npx prettier --write ../e2e/tests/adjuntos-pipeline.spec.ts ../e2e/seed-media.cjs ../e2e/helpers/media.ts ../e2e/tests/imagen-nota.spec.ts ../e2e/tests/perfil-y-grupo.spec.ts ../docker-compose.e2e.yml ../backend/package.json package.json)
 (cd e2e && npx tsc --noEmit)
 bash -n scripts/gate.sh
 bash -n scripts/e2e.sh
 bash scripts/gate.sh
 ```
 
-Esperado rc 0 en todos, backend 63 suites/681 casos, test:pg 28/315, frontend 41 archivos/254 casos. `test:pg` ya está dentro del gate, no repetirlo aparte. El job `adjuntos-arm64` debe pasar instalación por `npm ci` y recodificación; Claude registra su enlace sobre el candidato. Revisar también el diff de migraciones: solo 008 nuevo, checksums 004 a 007 intactos. Conservar `logSinks`, hotfix, runner CHECK y ausencia de nuevas exclusiones. Una divergencia real de recuentos se explica caso por caso, no se arregla borrando tests.
+Esperado rc 0 en todos, backend 63 suites/683 casos, test:pg 28/317, frontend 41 archivos/254 casos. `test:pg` ya está dentro del gate, no repetirlo aparte. El job `adjuntos-arm64` debe pasar instalación por `npm ci` y recodificación; Claude registra su enlace sobre el candidato. Revisar también el diff de migraciones: solo 008 nuevo, checksums 004 a 007 intactos. Conservar `logSinks`, hotfix, runner CHECK y ausencia de nuevas exclusiones. Una divergencia real de recuentos se explica caso por caso, no se arregla borrando tests.
 
-- [ ] **Step 6: Commit.** `git add e2e/tests/adjuntos-pipeline.spec.ts e2e/seed-media.cjs e2e/helpers/media.ts e2e/tests/imagen-nota.spec.ts e2e/tests/perfil-y-grupo.spec.ts docker-compose.e2e.yml scripts/gate.sh backend/Dockerfile.image-check` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "test(adjuntos): verifica subidas y borrado en HTTPS"`; esperado los archivos enumerados y +7 Chromium. Claude revisa usando la evidencia registrada y ejecuta una sola vez gate y e2e sobre el merge final. La aprobación de integración ya está dada por `b12_plan_and_build_into_lavado_ok_2026_12_17`; el despliegue no forma parte de este incremento.
+- [ ] **Step 6: Commit.** `git add e2e/tests/adjuntos-pipeline.spec.ts e2e/seed-media.cjs e2e/helpers/media.ts e2e/tests/imagen-nota.spec.ts e2e/tests/perfil-y-grupo.spec.ts docker-compose.e2e.yml backend/package.json frontend/package.json backend/Dockerfile.image-check` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "test(adjuntos): verifica subidas y borrado en HTTPS"`; esperado los archivos enumerados y +7 Chromium. Claude revisa usando la evidencia registrada y ejecuta una sola vez gate y e2e sobre el merge final. La aprobación de integración ya está dada por `b12_plan_and_build_into_lavado_ok_2026_12_17`; el despliegue no forma parte de este incremento.
 
-**Entrega a B13 a B15:** B13 recibe `lockStorage`, `unlinkTargets`, `enqueueUnreferenced` y el worker para bajas completas de cuentas y grupos sin retirar RESTRICT; también debe conservar reservas y trabajos técnicos al hacer SET NULL de propietarios. B14 no recibe una membresía implícita de un pendiente: deberá exigir aceptación. B15 reúne límites finales, CSP, retirada de columnas/contratos históricos, ensayo de pausa y restauración conjunta y retención real confirmada por Nix. El corte exige presupuesto aprobado, reconciliación completa, reservas vencidas resueltas, jobs observables, limpieza sintética terminada y worker reanudado después de verificar asociaciones. No reabrir estáticos ni ejecutar una limpieza histórica por antigüedad.
+**Entrega a B13 a B15:** B13 recibe `lockStorage`, `unlinkTargets`, `enqueueUnreferenced` y el worker para bajas completas de cuentas y grupos sin retirar RESTRICT; también debe conservar reservas y trabajos técnicos al hacer SET NULL de propietarios. B14 no recibe una membresía implícita de un pendiente: deberá exigir aceptación. B15 reúne límites finales, CSP, retirada de columnas/contratos históricos, ensayo de pausa y restauración conjunta y retención real confirmada por Nix. Nota de despliegue para B15: `UPLOADS_DIR` debe ser absoluto y no contener componentes enlazados simbólicamente, porque storage aplica `O_NOFOLLOW` a cada componente. El corte exige presupuesto aprobado, reconciliación completa, reservas vencidas resueltas, jobs observables, limpieza sintética terminada y worker reanudado después de verificar asociaciones. No reabrir estáticos ni ejecutar una limpieza histórica por antigüedad.
 
 
 ## Incremento 13. Propiedad de grupos y baja segura
