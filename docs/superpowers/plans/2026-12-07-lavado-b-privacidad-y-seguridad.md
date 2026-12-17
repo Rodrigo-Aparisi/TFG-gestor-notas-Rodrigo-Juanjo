@@ -13349,10 +13349,10 @@ No se instala ni se mide producción en este turno. El plazo `B_PREFLIGHT_SCAN_T
 | --- | --- | --- | --- | --- |
 | Base esperada de B10 | 59/639 | 19/220 | 37/226 | 27 + 1 |
 | 11.1 | 59/639 | 20/230 | 37/226 | 27 + 1 |
-| 11.2 | 60/649 | 21/254 | 37/226 | 27 + 1 |
-| 11.3 | 61/655 | 22/259 | 37/226 | 27 + 1 |
-| 11.4 | 61/655 | 22/259 | 39/242 | 27 + 1 |
-| 11.5 | 61/655 | 22/259 | 39/242 | 35 + 1 |
+| 11.2 | 60/649 | 21/255 | 37/226 | 27 + 1 |
+| 11.3 | 61/655 | 22/260 | 37/226 | 27 + 1 |
+| 11.4 | 61/655 | 22/260 | 39/242 | 27 + 1 |
+| 11.5 | 61/655 | 22/260 | 39/242 | 35 + 1 |
 
 Los cambios de expectativas de contratos retirados no reducen casos ni eliminan pruebas del hotfix. Los comandos dirigidos no acreditan el total, que corresponde al gate. Si B10 integrado difiere del recuento esperado, trasladar estos deltas a su resultado registrado y documentarlo antes de construir, sin borrar casos para ajustar cifras.
 
@@ -13375,7 +13375,9 @@ beforeEach(async () => {
   s = await seedSharing(f);
   now = new Date('2030-01-01T00:00:00Z');
   jest.spyOn(credentials.sessionClock, 'now').mockImplementation(() => now);
-  await f.db.pool.query('UPDATE auth_sessions SET expires_at=$1', [new Date(now.getTime()+604800000)]);
+  await f.db.pool.query('UPDATE auth_sessions SET created_at=$1,expires_at=$2', [
+    new Date(now.getTime()-3600000),new Date(now.getTime()+518400000),
+  ]);
   const row = (await f.db.pool.query('SELECT * FROM auth_sessions WHERE user_id=$1', [s.ids.Owner])).rows[0];
   cookie = 'media_token=' + credentials.mint(row, now, 'media');
 });
@@ -13413,8 +13415,10 @@ it('sesión vencida y cambio de auth_version cierran medios', async () => {
   await f.db.pool.query('UPDATE users SET auth_version=auth_version+1 WHERE id=$1', [s.ids.Owner]);
   expect((await request(f.app).get('/api/media/session').set('Cookie', cookie)).status).toBe(401);
   await f.db.pool.query('UPDATE users SET auth_version=auth_version-1 WHERE id=$1', [s.ids.Owner]);
-  await f.db.pool.query('UPDATE auth_sessions SET expires_at=$1', [now]);
-  expect((await request(f.app).get('/api/media/session').set('Cookie', cookie)).status).toBe(401);
+  const row=(await f.db.pool.query('SELECT expires_at FROM auth_sessions WHERE user_id=$1',[s.ids.Owner])).rows[0];
+  now=new Date(row.expires_at.getTime()+1);
+  const r=await request(f.app).get('/api/media/session').set('Cookie',cookie);
+  expect(r.status).toBe(401);expect(r.body.code).toBe('MEDIA_CLOSED');
 });
 it('la caída SQL cierra con categoría y sin cookies', async () => {
   await f.db.pool.query('ALTER TABLE auth_sessions RENAME TO media_sessions_offline');
@@ -13501,7 +13505,7 @@ export default router;
 
 **Files:** crear `backend/src/media/registry.ts`, `backend/src/media/files.ts`, `backend/src/__tests__/helpers/mediaFixture.ts`, `backend/src/__tests__/mediaFiles.test.ts`, `backend/src/__tests__/pg/mediaAuthorization.test.ts`; modificar `backend/src/routes/media.ts`.
 
-**Interfaces:** Consumes: registro 007, permisos B6, sesiones B8, raíz A2. Produces: `visibleAttachments(db,userId,kind,contextId,now)`, descriptores sin clave física, cuatro rutas de contenido, apertura anclada a descriptores de directorio y respuestas sin caché. Delta: test:ci +1/+10, test:pg +1/+24. Una respuesta ya iniciada no se puede retirar; una revocación confirmada impide la siguiente recuperación. No mantener permisos cacheados ni una transacción SQL durante la transmisión.
+**Interfaces:** Consumes: registro 007, permisos B6, sesiones B8, raíz A2. Produces: `visibleAttachments(db,userId,kind,contextId,now)`, descriptores sin clave física, cuatro rutas de contenido, apertura anclada a descriptores de directorio y respuestas sin caché. Delta: test:ci +1/+10, test:pg +1/+25. Una respuesta ya iniciada no se puede retirar; una revocación confirmada impide la siguiente recuperación. No mantener permisos cacheados ni una transacción SQL durante la transmisión.
 
 - [ ] **Step 1: Pruebas.** Crear el helper `mediaFixture.ts`, compartido exclusivamente por tests PG:
 
@@ -13520,7 +13524,9 @@ export async function mediaFixture() {
   const credentials=await import('../../services/sessionCredentials');
   let now=new Date('2030-01-01T00:00:00Z');
   const spy=jest.spyOn(credentials.sessionClock,'now').mockImplementation(()=>now);
-  await f.db.pool.query('UPDATE auth_sessions SET expires_at=$1',[new Date(now.getTime()+604800000)]);
+  await f.db.pool.query('UPDATE auth_sessions SET created_at=$1,expires_at=$2',[
+    new Date(now.getTime()-3600000),new Date(now.getTime()+518400000),
+  ]);
   const cookies:Record<string,string>={};
   for(const [name,id] of Object.entries(s.ids)) {
     const row=(await f.db.pool.query('SELECT * FROM auth_sessions WHERE user_id=$1',[id])).rows[0];
@@ -13533,10 +13539,10 @@ export async function mediaFixture() {
   const personal=(await f.db.pool.query("INSERT INTO attachment_scopes(kind,user_id) VALUES('personal',$1) RETURNING id",[s.ids.Owner])).rows[0].id;
   const grouped=(await f.db.pool.query("INSERT INTO attachment_scopes(kind,group_id) VALUES('group',$1) RETURNING id",[group])).rows[0].id;
   await fs.mkdir(path.join(root,'objects'));
-  async function object(scope:string,state='active',ready=true) {
+  async function object(scope:string,state='active',ready=true,uploader=s.ids.Owner) {
     const id=randomUUID(),key=randomUUID();
     await f.db.pool.query(`INSERT INTO attachments(id,object_key,scope_id,uploader_id,bytes,format,width,height,state,canonical_ready,created_at,updated_at)
-      VALUES($1,$2,$3,$4,$5,'png',8,8,$6,$7,$8,$8)`,[id,key,scope,s.ids.Owner,syntheticPng.length,state,ready,now]);
+      VALUES($1,$2,$3,$4,$5,'png',8,8,$6,$7,$8,$8)`,[id,key,scope,uploader,syntheticPng.length,state,ready,now]);
     await fs.writeFile(path.join(root,'objects',key),syntheticPng);
     return {id,key};
   }
@@ -13582,7 +13588,7 @@ it('no sigue symlink de objeto hacia fuera',async()=>{
   await expect(openCanonical(root,key)).rejects.toThrow();
 });
 it('no sigue symlink del directorio objects',async()=>{
-  await fs.mkdir(path.join(sandbox,'external'));await fs.writeFile(path.join(root,'external',key),'private');
+  await fs.mkdir(path.join(sandbox,'external'));await fs.writeFile(path.join(sandbox,'external',key),'private');
   await fs.rmdir(path.join(root,'objects'));await fs.symlink(path.join(sandbox,'external'),path.join(root,'objects'));
   await expect(openCanonical(root,key)).rejects.toThrow();
 });
@@ -13593,7 +13599,9 @@ it('rechaza directorios y hardlinks',async()=>{
 });
 it('rechaza raíz enlazada y archivo ausente',async()=>{
   await expect(openCanonical(root,key)).rejects.toThrow();
-  const alias=path.join(root,'alias');await fs.symlink(path.join(root,'objects'),alias);
+  await fs.writeFile(path.join(root,'objects',key),'synthetic');
+  const handle=await openCanonical(root,key);try{expect((await handle.readFile()).toString()).toBe('synthetic');}finally{await handle.close();}
+  const alias=path.join(sandbox,'alias');await fs.symlink(root,alias);
   await expect(openCanonical(alias,key)).rejects.toThrow();
 });
 ```
@@ -13631,26 +13639,35 @@ it('HEAD y condicionales válidos nunca producen 304 ni Set-Cookie',async()=>{
     const r=await request(f.app)[method](f.urls.note).set('Cookie',f.cookies.Owner)
       .set('If-None-Match','*').set('If-Modified-Since','Fri, 01 Jan 2100 00:00:00 GMT');
     expect(r.status).toBe(200);expect(r.headers['set-cookie']).toBeUndefined();
-    if(method==='head')expect(r.text).toBeUndefined();
+    if(method==='head')expect(r.headers['content-length']).toBe(String(syntheticPng.length));
   }
 });
 it.each(['Stranger','Revoked'])('deniega ajeno o revocado %s',async who=>{expect((await get(f.urls.note,who)).status).toBe(404);});
 it('concesión sin imágenes no habilita el adjunto',async()=>{
+  expect((await get(f.urls.note,'Reader')).status).toBe(200);
   await f.db.pool.query('UPDATE shared_notes SET include_images=false WHERE shared_with_id=$1',[f.ids.Reader]);
   expect((await get(f.urls.note,'Reader')).status).toBe(404);
 });
 it('papelera queda visible solo al propietario',async()=>{
+  expect((await get(f.urls.note,'Reader')).status).toBe(200);
   await f.db.pool.query('UPDATE notes SET is_deleted=true,deleted_at=$2 WHERE id=$1',[f.note,f.now()]);
   expect((await get(f.urls.note)).status).toBe(200);expect((await get(f.urls.note,'Reader')).status).toBe(404);
 });
 it('expulsión retira grupo aunque el lector sea autor',async()=>{
   await f.db.pool.query('UPDATE group_notes SET user_id=$1 WHERE id=$2',[f.ids.Reader,f.groupNote]);
+  expect((await get(f.urls.group,'Reader')).status).toBe(200);
   await f.db.pool.query('DELETE FROM group_members WHERE group_id=$1 AND user_id=$2',[f.group,f.ids.Reader]);
   expect((await get(f.urls.group,'Reader')).status).toBe(404);
 });
 it('cambiar contexto o id no reutiliza la asociación',async()=>{
   expect((await get(f.urls.note.replace(f.note,f.groupNote))).status).toBe(404);
   expect((await get(f.urls.note.replace(f.noteImage.id,f.pending.id))).status).toBe(404);
+  const scope=(await f.db.pool.query("INSERT INTO attachment_scopes(kind,user_id) VALUES('personal',$1) RETURNING id",[f.ids.Stranger])).rows[0].id;
+  const foreign=await f.object(scope,'active',true,f.ids.Stranger);
+  await f.db.pool.query('INSERT INTO profile_attachments VALUES($1,$2,0)',[f.ids.Stranger,foreign.id]);
+  const foreignUrl=`/api/media/profiles/${f.ids.Stranger}/attachments/${foreign.id}`;
+  expect((await get(foreignUrl,'Stranger')).status).toBe(200);expect((await get(foreignUrl)).status).toBe(404);
+  expect((await get(f.urls.note.replace(f.noteImage.id,foreign.id))).status).toBe(404);
 });
 it('perfil requiere colaboración actual en cualquiera de los dos sentidos',async()=>{
   expect((await get(f.urls.profile,'Editor')).status).toBe(200);
@@ -13686,6 +13703,12 @@ it.each(['reserved','quarantine','deletion_pending','deleted'] as const)('estado
     expect((await get(f.urls.note)).status).toBe(404);
   }
 });
+it('cuarentena retira acceso a un adjunto que sigue asociado',async()=>{
+  expect((await get(f.urls.note)).status).toBe(200);
+  await f.db.pool.query("UPDATE attachments SET state='quarantine',updated_at=$2 WHERE id=$1",[f.noteImage.id,f.now()]);
+  expect((await f.db.pool.query('SELECT attachment_id FROM note_attachments WHERE note_id=$1 AND attachment_id=$2',[f.note,f.noteImage.id])).rowCount).toBe(1);
+  expect((await get(f.urls.note)).status).toBe(404);
+});
 it('pendiente sin canónico o vencido no se sirve',async()=>{
   await f.db.pool.query('UPDATE attachments SET canonical_ready=false WHERE id=$1',[f.pending.id]);
   expect((await get(f.urls.pending)).status).toBe(404);
@@ -13702,7 +13725,7 @@ it('una revocación SQL concurrente confirmada impide la siguiente recuperación
 });
 ```
 
-- [ ] **Step 2: Rojo.** Ejecutar, en comandos separados, `(cd backend && npm test -- --runInBand --runTestsByPath src/__tests__/mediaFiles.test.ts)` y `(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/mediaAuthorization.test.ts)`; esperado módulo ausente y rutas 404, respectivamente. Son 10 y 24 casos; no convertir la transacción del último test en un mock.
+- [ ] **Step 2: Rojo.** Ejecutar, en comandos separados, `(cd backend && npm test -- --runInBand --runTestsByPath src/__tests__/mediaFiles.test.ts)` y `(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/mediaAuthorization.test.ts)`; esperado módulo ausente y rutas 404, respectivamente. Son 10 y 25 casos; no convertir la transacción del último test en un mock.
 
 - [ ] **Step 3: Implementación.** Crear `media/registry.ts`. El SQL comprueba también coherencia de ámbito, aunque 007 ya la protege. Perfil permite cualquier concesión activa, no exige `include_images` para el avatar del colaborador. En notas sí lo exige. `pending` usa como contexto su propio id opaco.
 
@@ -13806,7 +13829,7 @@ for(const kind of ['notes','group-notes','profiles','pending'] as MediaKind[]) {
 
 Añadir después del bucle de rutas y antes de exportar el router: `router.use((_req,res)=>{mediaFailure(res,404,'MEDIA_NOT_FOUND');});`. Los errores de ruta bajo `/api/media` tampoco pasan por `res.json` ni generan ETag.
 
-- [ ] **Step 4: Verde.** Ejecutar una vez cada comando de Step 2 sobre el cambio; esperado 10 PASS y 24 PASS. Para la carrera se permite completar la respuesta iniciada antes del COMMIT; la posterior debe ser 401. El resto de pruebas verifica revocación de concesión/membresía sin esperar una caché.
+- [ ] **Step 4: Verde.** Ejecutar una vez cada comando de Step 2 sobre el cambio; esperado 10 PASS y 25 PASS. Para la carrera se permite completar la respuesta iniciada antes del COMMIT; la posterior debe ser 401. El resto de pruebas verifica revocación de concesión/membresía sin esperar una caché.
 - [ ] **Step 5: Formato y tipos.** `(cd backend && npx prettier --write src/media src/routes/media.ts src/__tests__/helpers/mediaFixture.ts src/__tests__/mediaFiles.test.ts src/__tests__/pg/mediaAuthorization.test.ts)`; después `(cd backend && npm run typecheck)`; esperado rc 0 en ambos.
 - [ ] **Step 6: Commit.** `git add backend/src/media backend/src/routes/media.ts backend/src/__tests__/helpers/mediaFixture.ts backend/src/__tests__/mediaFiles.test.ts backend/src/__tests__/pg/mediaAuthorization.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(medios): autoriza asociaciones y abre canónicos privados"`; esperado commit con los deltas indicados.
 
@@ -13967,6 +13990,8 @@ Ese fixture tiene un path histórico sin asociación 007; el permiso `include_im
 - [ ] **Step 2: Rojo.** Ejecutar sucesivamente `(cd backend && npm test -- --runInBand --runTestsByPath src/__tests__/mediaBoundary.test.ts src/__tests__/app.uploads.test.ts src/__tests__/validation.test.ts src/__tests__/operations.schema.test.ts src/__tests__/writeContracts.routes.test.ts)` y `(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/mediaDescriptors.test.ts src/__tests__/pg/app.test.ts src/__tests__/pg/sharingApi.test.ts)`; esperado fallo en aliases 200, aceptación de referencias antiguas y ausencia de `attachments`. Las aserciones de contraseña, login y baja siguen verdes antes del cambio.
 
 - [ ] **Step 3: Implementación.** Crear `media/responses.ts`. La proyección se instala una vez en la frontera HTTP; los controladores conservan sus proyecciones de datos personales. No confiar en campos recibidos por el cliente: `body` es la respuesta ya construida y el actor viene de autenticación. La excepción de login usa exclusivamente el usuario autenticado de su respuesta exitosa. Ni register ni búsqueda conceden acceso de perfil.
+
+El coste de consultas por fila de `mediaResponses` **se mide en el build**, con recuento de consultas y latencia de listas sintéticas grandes. Si el recuento es elevado, agrupar por contexto al construir, manteniendo la autorización actual y sin cachear permisos. Esta revisión no cambia el diseño.
 
 ```ts
 import { RequestHandler } from 'express';
@@ -14144,7 +14169,7 @@ it('tras renovar reintenta una sola vez',async()=>{
   vi.mocked(recoverMedia).mockResolvedValue(true);render(<PrivateImage src={url} alt="Privada"/>);
   const image=screen.getByAltText('Privada');fireEvent.error(image);
   await waitFor(()=>expect(recoverMedia).toHaveBeenCalledTimes(1));
-  await act(async()=>{await Promise.resolve();});fireEvent.error(image);
+  await waitFor(()=>expect(image).toHaveAttribute('src',url));fireEvent.error(image);
   await screen.findByText('Imagen no disponible');expect(recoverMedia).toHaveBeenCalledTimes(1);
 });
 it('logout desmonta imagen y cancela impresión pendiente',async()=>{
@@ -14323,6 +14348,7 @@ export async function loadMediaImage(image:HTMLImageElement,value:string,signal:
     const finish=(ok:boolean)=>{if(done)return;done=true;clearTimeout(timer);image.onload=null;image.onerror=null;abort.signal.removeEventListener('abort',failed);if(!ok)image.removeAttribute('src');resolve(ok);};
     const failed=()=>finish(false);
     const timer=setTimeout(failed,10000);
+    // waitForImage recibe img nuevas del iframe e instala handlers antes de src; no necesita image.complete.
     image.onload=()=>finish(true);image.onerror=failed;abort.signal.addEventListener('abort',failed,{once:true});
     if(abort.signal.aborted){failed();return;}image.src=url;
   });
@@ -14542,6 +14568,7 @@ test('medios: imagen fallida comprueba sesión y renueva una sola vez',async({pa
   page.on('request',r=>{if(r.url().endsWith('/api/media/session'))checks++;if(r.url().endsWith('/api/auth/refresh'))refreshes++;});
   await context.route('**'+f.url,async route=>{
     images++;
+    // clearCookies debe preceder a route.continue: Playwright ignora la sobrescritura de la cabecera Cookie.
     if(images===1){await context.clearCookies({name:'media_token'});await route.continue({headers:{...route.request().headers(),cookie:''}});}
     else await route.continue();
   });
@@ -14768,7 +14795,7 @@ bash -n scripts/e2e.sh
 bash scripts/gate.sh
 ```
 
-Esperado rc 0 en cada comando. El gate vigente incluye `test:pg`: acredita backend 61 suites/655 casos, PostgreSQL 22/259 y frontend 39 archivos/242 casos. No ejecutar otra vez `test:pg` fuera de ese gate. Conservar su configuración de PostgreSQL real. El e2e de Step 4 se registra como aceptación del árbol y no se repite por el mero acto de hacer commit. Se conserva `logSinks`, logout/refresh del hotfix, reset B9, runner CHECK de A11 y preflight/ARM de B10. Para el merge final, Claude ejecuta una sola vez el gate completo y e2e sobre ese merge y registra los resultados con su hash; no afirmar aceptación basándose únicamente en recuentos esperados.
+Esperado rc 0 en cada comando. El gate vigente incluye `test:pg`: acredita backend 61 suites/655 casos, PostgreSQL 22/260 y frontend 39 archivos/242 casos. No ejecutar otra vez `test:pg` fuera de ese gate. Conservar su configuración de PostgreSQL real. El e2e de Step 4 se registra como aceptación del árbol y no se repite por el mero acto de hacer commit. Se conserva `logSinks`, logout/refresh del hotfix, reset B9, runner CHECK de A11 y preflight/ARM de B10. Para el merge final, Claude ejecuta una sola vez el gate completo y e2e sobre ese merge y registra los resultados con su hash; no afirmar aceptación basándose únicamente en recuentos esperados.
 
 - [ ] **Step 6: Commit.** `git add e2e/seed-media.cjs e2e/helpers/media.ts e2e/tests/medios-autorizados.spec.ts e2e/tests/imagen-nota.spec.ts e2e/tests/perfil-y-grupo.spec.ts e2e/tests/sesion-medios.spec.ts e2e/tests/tras-recrear.spec.ts scripts/e2e.sh .gitignore` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "test(medios): verifica autorización y renovación en HTTPS"`; esperado un commit sin fixtures generados. Entregar a Claude el candidato y sus resultados; Nix da el OK de integración. El despliegue no se autoriza en esta tarea: después de B12 a B15 se sigue la pausa, copia conjunta, reconciliación, comprobación y recuperación aislada de spec 8, sin reabrir estáticos ni código antiguo públicamente.
 
