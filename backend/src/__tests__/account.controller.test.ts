@@ -204,8 +204,9 @@ describe('accountController.deleteAccount', () => {
           sql.includes('note_attachments') ||
           sql.includes('profile_attachments') ||
           sql.startsWith('SELECT id FROM notes')
-        )
+        ) {
           return Promise.resolve({ rows: [], rowCount: 0 });
+        }
 
         return (mockPool.query as jest.Mock)(sql, values);
       }),

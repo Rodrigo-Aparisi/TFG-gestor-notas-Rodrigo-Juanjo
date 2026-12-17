@@ -123,8 +123,9 @@ it('cuenta estados y asociaciones sin marcar publicable un original', async () =
       'adjuntos_trabajos_reintentables',
       'adjuntos_trabajos_terminados',
       'adjuntos_trabajos_sin_avance',
-    ])
+    ]) {
       expect(before008.metricas[key]).toBe('no_aplicable_tabla_ausente');
+    }
   } finally {
     await previous.drop();
     await fsp.rm(migrationsDir, { recursive: true, force: true });

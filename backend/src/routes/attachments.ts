@@ -70,7 +70,9 @@ router.post(
     const query = z.object({ noteId: id.optional() }).strict().parse(req.query);
     const t = target(req);
     if (query.noteId) {
-      if (t.kind === 'profile') throw new AttachmentError('ATTACHMENT_INVALID');
+      if (t.kind === 'profile') {
+        throw new AttachmentError('ATTACHMENT_INVALID');
+      }
       t.id = query.noteId;
     }
     const repo = attachmentRepository(),
@@ -93,9 +95,13 @@ router.post(
           parser(req, res, error => {
             clearTimeout(timer);
             req.off('aborted', aborted);
-            if (error) reject(error);
-            else if (!req.file) reject(new AttachmentError('ATTACHMENT_FORMAT'));
-            else resolve(req.file.buffer);
+            if (error) {
+              reject(error);
+            } else if (!req.file) {
+              reject(new AttachmentError('ATTACHMENT_FORMAT'));
+            } else {
+              resolve(req.file.buffer);
+            }
           });
         })
     );

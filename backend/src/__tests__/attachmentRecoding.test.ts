@@ -20,7 +20,9 @@ it.each(['jpeg', 'png', 'webp', 'gif'] as const)('recodifica %s sin metadatos', 
     expect(m.width).toBe(2);
     expect(m.height).toBe(3);
   }
-  if (format === 'png' || format === 'webp') expect(r.transparent).toBe(true);
+  if (format === 'png' || format === 'webp') {
+    expect(r.transparent).toBe(true);
+  }
 });
 it.each([
   ['svg', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>')],
@@ -41,7 +43,14 @@ it.each(['png', 'webp'] as const)('rechaza animación %s', async format => {
     chunk.writeUInt32BE(8);
     chunk.write('acTL', 4);
     b = Buffer.concat([png.subarray(0, 33), chunk, png.subarray(33)]);
-  } else b = await sharp(gif(2), { animated: true }).webp().toBuffer();
+  } else {
+    b = await sharp(Buffer.from([255, 0, 0, 0, 0, 255]), {
+      raw: { width: 1, height: 2, channels: 3, pageHeight: 1 },
+    })
+      .webp({ lossless: true, delay: [100, 100] })
+      .toBuffer();
+    expect((await sharp(b, { animated: true }).metadata()).pages).toBe(2);
+  }
   await expect(recodeImage(b)).rejects.toMatchObject({ code: 'ATTACHMENT_FORMAT' });
 });
 it('rechaza truncados después de una firma válida', async () => {
@@ -98,7 +107,9 @@ it('la vigilancia RSS termina cuando el hijo sale inmediatamente', async () => {
   } finally {
     monitor.stop();
     clear.mockRestore();
-    if (child.exitCode === null) child.kill('SIGKILL');
+    if (child.exitCode === null) {
+      child.kill('SIGKILL');
+    }
   }
 });
 it('admite exactamente 8192 píxeles por dimensión', async () => {

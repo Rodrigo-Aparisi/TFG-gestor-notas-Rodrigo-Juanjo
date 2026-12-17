@@ -230,7 +230,9 @@ export async function scanInventory(
       }
       const relative = prefix + name,
         anchored = '/proc/self/fd/' + fd + '/' + name;
-      if (managed.has(relative)) continue;
+      if (managed.has(relative)) {
+        continue;
+      }
       let stat;
       try {
         stat = await fs.lstat(anchored, { bigint: true });
@@ -376,9 +378,13 @@ export async function readLegacyRefs(client: ClientBase): Promise<LegacyRef[]> {
 
 export async function managedStoragePaths(c: ClientBase): Promise<Set<string>> {
   const paths = new Set<string>();
-  if (!(await c.query("SELECT to_regclass('attachments') t")).rows[0].t) return paths;
-  for (const a of (await c.query("SELECT object_key FROM attachments WHERE state<>'deleted'")).rows)
+  if (!(await c.query("SELECT to_regclass('attachments') t")).rows[0].t) {
+    return paths;
+  }
+  for (const a of (await c.query("SELECT object_key FROM attachments WHERE state<>'deleted'"))
+    .rows) {
     paths.add('objects/' + a.object_key);
+  }
   if ((await c.query("SELECT to_regclass('attachment_reservations') t")).rows[0].t) {
     for (const a of (
       await c.query(

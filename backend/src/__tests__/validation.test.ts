@@ -186,12 +186,12 @@ describe('Note Validation Schemas', () => {
 
     it('conserva HTML literal en el título sin interpretarlo', () => {
       const input = { title: '<script>alert("xss")</script>', content: 'Content' };
-      expect(createNoteSchema.parse(input)).toEqual(input);
+      expect(createNoteSchema.parse(input)).toEqual({ ...input, attachmentIds: [] });
     });
 
     it('conserva ejemplos de enlaces como texto', () => {
       const input = { title: 'Title', content: 'Click <a href="javascript:alert(1)">here</a>' };
-      expect(createNoteSchema.parse(input)).toEqual(input);
+      expect(createNoteSchema.parse(input)).toEqual({ ...input, attachmentIds: [] });
     });
 
     it('should accept note with images array (URLs)', () => {

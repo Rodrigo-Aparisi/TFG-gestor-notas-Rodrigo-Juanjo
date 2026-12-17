@@ -3,8 +3,9 @@ jest.mock('../attachments/runtime', () => ({
     now: () => new Date('2030-01-01'),
     target: async () => {
       const r = await jest.requireMock('../database').pool.query('membership');
-      if (!r.rows[0]?.is_member)
+      if (!r.rows[0]?.is_member) {
         throw new (jest.requireActual('../errors/AppError').ForbiddenError)('Sin permiso');
+      }
     },
     addLocked: jest.fn().mockResolvedValue(undefined),
     tx: async (fn: (c: import('pg').PoolClient) => Promise<unknown>) =>

@@ -98,10 +98,14 @@ it('métricas consultan reservas y trabajos reales', async () => {
   }
 });
 it('deadline interrumpe lecturas y hashes aun con muchos activos', async () => {
-  for (let i = 0; i < 130; i++) await f.object(f.personal);
+  for (let i = 0; i < 130; i++) {
+    await f.object(f.personal);
+  }
   let ticks = 0;
   const guard = () => {
-    if (++ticks > 20) throw new Error('limite');
+    if (++ticks > 20) {
+      throw new Error('limite');
+    }
   };
   const c = await f.db.pool.connect();
   try {

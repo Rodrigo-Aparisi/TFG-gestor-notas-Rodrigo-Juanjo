@@ -113,7 +113,9 @@ describe('Notes Controller', () => {
         ) {
           return { rows: [], rowCount: 0 };
         }
-        if (sql.includes('FROM attachment_scopes')) return { rows: [], rowCount: 0 };
+        if (sql.includes('FROM attachment_scopes')) {
+          return { rows: [], rowCount: 0 };
+        }
         return mockPool.query(sql, args);
       },
       release: jest.fn(),

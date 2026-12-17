@@ -41,8 +41,9 @@ export async function uploadPipeline(
     const reservation = (
       await c.query('SELECT * FROM attachment_reservations WHERE attachment_id=$1', [a.id])
     ).rows[0];
-    if (!reservation || reservation.state !== 'held' || +reservation.lease_until <= +repo.now())
+    if (!reservation || reservation.state !== 'held' || +reservation.lease_until <= +repo.now()) {
       throw new AttachmentError('ATTACHMENT_TEMPORARY', 503);
+    }
     await checkpoint('reserved');
     const input = await receive();
     return await storage(root, a.object_key, async s => {
@@ -73,8 +74,9 @@ export async function uploadPipeline(
             [a.id]
           )
         ).rows[0];
-        if (r.state !== 'held' || r.token !== reservation.token)
+        if (r.state !== 'held' || r.token !== reservation.token) {
           throw new AttachmentError('ATTACHMENT_TEMPORARY', 503);
+        }
         await db.query(
           `UPDATE attachments SET state='pending',canonical_ready=true,bytes=$2,format=$3,width=$4,height=$5,
       pending_expires_at=$6::timestamptz+interval '24 hours',updated_at=$6 WHERE id=$1 AND state='reserved'`,
@@ -97,7 +99,9 @@ export async function uploadPipeline(
       return (await c.query('SELECT *,0 AS position FROM attachments WHERE id=$1', [a.id])).rows[0];
     });
   } catch (e) {
-    if (confirmed) throw e;
+    if (confirmed) {
+      throw e;
+    }
     await transaction(async db => {
       await db.query(
         "UPDATE attachment_reservations SET state='reclaiming',updated_at=$2 WHERE attachment_id=$1 AND state='held'",
@@ -107,7 +111,9 @@ export async function uploadPipeline(
     });
     throw e;
   } finally {
-    if (locked) await c.query('SELECT pg_advisory_unlock(hashtextextended($1,12))', [a.id]);
+    if (locked) {
+      await c.query('SELECT pg_advisory_unlock(hashtextextended($1,12))', [a.id]);
+    }
     c.release();
   }
 }

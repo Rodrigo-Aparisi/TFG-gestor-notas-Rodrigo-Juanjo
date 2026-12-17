@@ -27,9 +27,11 @@ process.once('message', async (input: Input) => {
     }
   };
   try {
-    if (input.mode === 'upload')
+    if (input.mode === 'upload') {
       await uploadPipeline(repo, input.root, input.a, () => synthetic('png'), checkpoint);
-    else await runDeletionBatch(repo, input.root, checkpoint);
+    } else {
+      await runDeletionBatch(repo, input.root, checkpoint);
+    }
     await pool.end();
     process.exit(0);
   } catch {

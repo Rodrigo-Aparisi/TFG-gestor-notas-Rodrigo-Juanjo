@@ -48,7 +48,9 @@ export async function runDeletionBatch(
         const locked = (
           await c.query('SELECT pg_try_advisory_lock(hashtextextended($1,12)) ok', [a.id])
         ).rows[0].ok;
-        if (!locked) continue;
+        if (!locked) {
+          continue;
+        }
         try {
           await c.query(
             "UPDATE attachment_reservations SET state='reclaiming',updated_at=$2 WHERE attachment_id=$1 AND state='held'",
@@ -75,8 +77,9 @@ export async function runDeletionBatch(
               row.attachment_id,
             ])
           ).rows[0].ok
-        )
+        ) {
           continue;
+        }
         held.push(row.attachment_id);
         const token = randomUUID();
         await c.query(
@@ -102,7 +105,9 @@ export async function runDeletionBatch(
           );
           return a?.state === 'deletion_pending' && !refs.rowCount;
         });
-        if (!allowed) throw new ReferencedObject();
+        if (!allowed) {
+          throw new ReferencedObject();
+        }
         await checkpoint('before_unlink');
         await remove(root, job.object_key);
         await checkpoint('after_unlink');
@@ -111,7 +116,9 @@ export async function runDeletionBatch(
             "SELECT 1 FROM file_deletion_jobs WHERE attachment_id=$1 AND state='leased' AND lease_token=$2 FOR UPDATE",
             [job.attachment_id, job.token]
           );
-          if (!own.rowCount) throw new Error('temporal');
+          if (!own.rowCount) {
+            throw new Error('temporal');
+          }
           await c.query(
             "UPDATE attachments SET state='deleted',updated_at=$2 WHERE id=$1 AND state='deletion_pending'",
             [job.attachment_id, repo.now()]
@@ -149,8 +156,9 @@ export async function runDeletionBatch(
     }
     return completed;
   } finally {
-    for (const id of held)
+    for (const id of held) {
       await c.query('SELECT pg_advisory_unlock(hashtextextended($1,12))', [id]);
+    }
     c.release();
   }
 }
@@ -158,7 +166,9 @@ export function startAttachmentWorker(repo: AttachmentRepository, root: string):
   const runs = trackRuns();
   let busy = false;
   const tick = async () => {
-    if (busy || process.env.ATTACHMENTS_WORKER_PAUSED === 'true') return;
+    if (busy || process.env.ATTACHMENTS_WORKER_PAUSED === 'true') {
+      return;
+    }
     busy = true;
     try {
       await runDeletionBatch(repo, root);

@@ -22,13 +22,16 @@ export async function convertHistorical(
           [cursor]
         )
       ).rows[0];
-      if (!a) break;
+      if (!a) {
+        break;
+      }
       cursor = a.id;
       await c.query('SELECT pg_advisory_lock(hashtextextended($1,12))', [a.id]);
       try {
         const original = await readRegular(root, a.paths[0]);
-        if (original.changed || original.fingerprint !== a.fingerprint)
+        if (original.changed || original.fingerprint !== a.fingerprint) {
           throw new Error('historico_cambiado');
+        }
         await c.query('BEGIN');
         try {
           await lockStorage(c, [a.scope_id]);
@@ -61,8 +64,9 @@ export async function convertHistorical(
           if (
             bytes + backup > BigInt(b.maxBytes) ||
             stat.bavail * stat.bsize < BigInt(b.reserveBytes) + 20971520n + backup
-          )
+          ) {
             throw new Error('presupuesto_insuficiente');
+          }
           await c.query(
             `INSERT INTO attachment_reservations(attachment_id,scope_id,logical_bytes,lease_until,updated_at)
       VALUES($1,$2,0,$3,$4) ON CONFLICT(attachment_id) DO UPDATE SET state='held',token=gen_random_uuid(),
@@ -95,7 +99,9 @@ export async function convertHistorical(
                 a.id,
               ])
             ).rowCount;
-            if (!refs) throw new Error('historico_sin_referencia');
+            if (!refs) {
+              throw new Error('historico_sin_referencia');
+            }
             const updated = await c.query(
               `UPDATE attachments SET state='active',canonical_ready=true,bytes=$2,format=$3,width=$4,height=$5,updated_at=$6
        WHERE id=$1 AND state='pending' AND NOT canonical_ready`,
@@ -108,7 +114,9 @@ export async function convertHistorical(
                 repo.now(),
               ]
             );
-            if (updated.rowCount !== 1) throw new Error('historico_cambiado');
+            if (updated.rowCount !== 1) {
+              throw new Error('historico_cambiado');
+            }
             await c.query(
               "UPDATE attachment_reservations SET state='complete',stage='moved',logical_bytes=0,physical_bytes=0,updated_at=$2 WHERE attachment_id=$1",
               [a.id, repo.now()]

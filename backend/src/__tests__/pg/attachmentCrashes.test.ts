@@ -38,8 +38,11 @@ async function killAt(
     });
     child.once('exit', (_code, signal) => {
       clearTimeout(timer);
-      if (reached && signal === 'SIGKILL') resolve();
-      else reject(new Error('hijo_terminado_antes'));
+      if (reached && signal === 'SIGKILL') {
+        resolve();
+      } else {
+        reject(new Error('hijo_terminado_antes'));
+      }
     });
     child.send({
       mode,

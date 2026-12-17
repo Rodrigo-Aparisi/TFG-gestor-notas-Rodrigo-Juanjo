@@ -354,7 +354,9 @@ export async function registryMetrics(
         [cursor]
       )
     ).rows;
-    if (!active.length) break;
+    if (!active.length) {
+      break;
+    }
     for (const a of active) {
       guard();
       try {
@@ -390,8 +392,9 @@ export async function registryMetrics(
       ['reintentables', 'retry'],
       ['terminados', 'done'],
       ['sin_avance', 'stalled'],
-    ])
+    ]) {
       m['adjuntos_trabajos_' + key] = Number(j[column]);
+    }
     m.adjuntos_diferencias_cuota = Number(
       (
         await c.query(`SELECT count(*) n FROM attachment_scope_usage u WHERE u.bytes IS DISTINCT FROM

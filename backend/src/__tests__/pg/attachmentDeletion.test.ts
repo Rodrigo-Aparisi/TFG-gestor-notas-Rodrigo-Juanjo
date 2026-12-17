@@ -19,10 +19,11 @@ it('unlink y confirmación liberan bytes solo al final', async () => {
   const a = await queued();
   let seen = false;
   await runDeletionBatch(f.repo, f.root, async stage => {
-    if (stage === 'claimed')
+    if (stage === 'claimed') {
       await expect(f.repo.add(f.ids.Owner, f.personalTarget, a.id)).rejects.toMatchObject({
         code: 'ATTACHMENT_EXPIRED',
       });
+    }
     if (stage === 'after_unlink') {
       seen = true;
       expect(

@@ -109,7 +109,7 @@ it('instala 006 también en una base vacía', async () => {
         (await p.query('SELECT version FROM schema_migrations ORDER BY version')).rows.map(
           r => r.version
         )
-      ).toEqual(['000', '001', '002', '003', '004', '005', '006', '007']);
+      ).toEqual(['000', '001', '002', '003', '004', '005', '006', '007', '008']);
     } finally {
       await p.end();
     }

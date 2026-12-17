@@ -75,8 +75,9 @@ export class GroupNoteController {
             [title, content, userId, groupId]
           )
         ).rows[0];
-        for (const id of attachmentIds)
+        for (const id of attachmentIds) {
           await repo.addLocked(c, userId, { kind: 'group', groupId, id: n.id }, id);
+        }
         return n;
       });
 

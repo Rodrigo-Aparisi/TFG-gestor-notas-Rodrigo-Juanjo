@@ -22,12 +22,15 @@ export async function lockStorage(c: PoolClient, scopes?: string[]) {
 export async function enqueueUnreferenced(c: PoolClient, ids: string[], now: Date) {
   for (const id of [...new Set(ids)].sort()) {
     const a = (await c.query('SELECT * FROM attachments WHERE id=$1 FOR UPDATE', [id])).rows[0];
-    if (!a || a.state === 'deleted') continue;
+    if (!a || a.state === 'deleted') {
+      continue;
+    }
     if (
       (await c.query(`SELECT 1 FROM (${references}) r WHERE attachment_id=$1 LIMIT 1`, [id]))
         .rowCount
-    )
+    ) {
       continue;
+    }
     await c.query("UPDATE attachments SET state='deletion_pending',updated_at=$2 WHERE id=$1", [
       id,
       now,
@@ -74,7 +77,9 @@ export class AttachmentRepository {
         return out;
       } catch (e) {
         await c.query('ROLLBACK');
-        if (attempt < 2 && ['40001', '40P01'].includes((e as { code: string }).code)) continue;
+        if (attempt < 2 && ['40001', '40P01'].includes((e as { code: string }).code)) {
+          continue;
+        }
         throw e;
       } finally {
         c.release();
@@ -85,13 +90,17 @@ export class AttachmentRepository {
     await c.query('SELECT singleton FROM attachment_budget WHERE singleton FOR UPDATE');
     const kind = t.kind === 'group' ? 'group' : 'personal',
       owner = kind === 'group' ? t.groupId : actor;
-    if (!owner) throw new AttachmentError('ATTACHMENT_DENIED', 404);
+    if (!owner) {
+      throw new AttachmentError('ATTACHMENT_DENIED', 404);
+    }
     const column = kind === 'group' ? 'group_id' : 'user_id';
     const exists = await c.query(
       `SELECT id FROM ${kind === 'group' ? 'user_groups' : 'users'} WHERE id=$1`,
       [owner]
     );
-    if (!exists.rowCount) throw new AttachmentError('ATTACHMENT_DENIED', 404);
+    if (!exists.rowCount) {
+      throw new AttachmentError('ATTACHMENT_DENIED', 404);
+    }
     await c.query(
       `INSERT INTO attachment_scopes(kind,${column}) VALUES($1,$2) ON CONFLICT(${column}) DO NOTHING`,
       [kind, owner]
@@ -108,9 +117,13 @@ export class AttachmentRepository {
           actor,
         ])
       ).rows[0];
-      if (!m) throw new AttachmentError('ATTACHMENT_DENIED', 404);
+      if (!m) {
+        throw new AttachmentError('ATTACHMENT_DENIED', 404);
+      }
       role = m.role;
-    } else await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [actor]);
+    } else {
+      await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [actor]);
+    }
     if (t.id && t.kind !== 'profile') {
       const table = t.kind === 'group' ? 'group_notes' : 'notes';
       const n = (await c.query(`SELECT * FROM ${table} WHERE id=$1 FOR UPDATE`, [t.id])).rows[0];
@@ -119,8 +132,9 @@ export class AttachmentRepository {
         (kind === 'personal' && (n.user_id !== actor || n.is_deleted)) ||
         (kind === 'group' &&
           (n.group_id !== owner || (n.user_id !== actor && !['admin', 'owner'].includes(role))))
-      )
+      ) {
         throw new AttachmentError('ATTACHMENT_DENIED', 404);
+      }
     }
     return scope;
   }
@@ -147,15 +161,17 @@ export class AttachmentRepository {
         BigInt(use.bytes) + 10485760n > BigInt(use.quota) ||
         required + backup > BigInt(b.maxBytes) ||
         (await this.free()) < BigInt(b.reserveBytes) + 20971520n + backup
-      )
+      ) {
         throw new AttachmentError('ATTACHMENT_QUOTA', 409);
+      }
       const held = (
         await c.query(
           `SELECT a.uploader_id FROM attachment_reservations r JOIN attachments a ON a.id=r.attachment_id WHERE r.state='held'`
         )
       ).rows;
-      if (held.length >= 8 || held.some(r => r.uploader_id === actor))
+      if (held.length >= 8 || held.some(r => r.uploader_id === actor)) {
         throw new AttachmentError('ATTACHMENT_TEMPORARY', 503);
+      }
       await c.query('UPDATE attachment_budget SET max_bytes=$1,reserve_bytes=$2 WHERE singleton', [
         b.maxBytes,
         b.reserveBytes,
@@ -178,29 +194,42 @@ export class AttachmentRepository {
     const s = await this.target(c, actor, t),
       now = this.now();
     const a = (await c.query('SELECT * FROM attachments WHERE id=$1 FOR UPDATE', [id])).rows[0];
-    if (!a || a.scope_id !== s.id || (a.state === 'pending' && a.uploader_id !== actor))
+    if (!a || a.scope_id !== s.id || (a.state === 'pending' && a.uploader_id !== actor)) {
       throw new AttachmentError('ATTACHMENT_DENIED', 404);
+    }
     if (
       !a.canonical_ready ||
       !['pending', 'active'].includes(a.state) ||
       (a.state === 'pending' && (!a.pending_expires_at || +a.pending_expires_at <= +now))
-    )
+    ) {
       throw new AttachmentError('ATTACHMENT_EXPIRED', 409);
+    }
     const [table, key] = links[t.kind],
       context = t.kind === 'profile' ? actor : t.id;
-    if (!context) throw new AttachmentError('ATTACHMENT_DENIED', 404);
+    if (!context) {
+      throw new AttachmentError('ATTACHMENT_DENIED', 404);
+    }
     const existing = (
       await c.query(
         `SELECT attachment_id,position FROM ${table} WHERE ${key}=$1 ORDER BY position`,
         [context]
       )
     ).rows;
-    if (existing.some(r => r.attachment_id === id)) return;
-    if (t.kind === 'profile') await unlinkTargets(c, 'profile', [actor], now);
-    else if (existing.length >= 10) throw new AttachmentError('ATTACHMENT_LIMIT', 409);
+    if (existing.some(r => r.attachment_id === id)) {
+      return;
+    }
+    if (t.kind === 'profile') {
+      await unlinkTargets(c, 'profile', [actor], now);
+    } else if (existing.length >= 10) {
+      throw new AttachmentError('ATTACHMENT_LIMIT', 409);
+    }
     const used = new Set(existing.map(r => r.position));
     let position = 0;
-    if (t.kind !== 'profile') while (used.has(position)) position++;
+    if (t.kind !== 'profile') {
+      while (used.has(position)) {
+        position++;
+      }
+    }
     await c.query(`INSERT INTO ${table}(${key},attachment_id,position) VALUES($1,$2,$3)`, [
       context,
       id,
@@ -220,7 +249,9 @@ export class AttachmentRepository {
         `DELETE FROM ${table} WHERE ${key}=$1 AND attachment_id=$2 RETURNING attachment_id`,
         [context, id]
       );
-      if (!r.rowCount) throw new AttachmentError('ATTACHMENT_DENIED', 404);
+      if (!r.rowCount) {
+        throw new AttachmentError('ATTACHMENT_DENIED', 404);
+      }
       await enqueueUnreferenced(c, [id], this.now());
     });
   }
@@ -231,10 +262,14 @@ export class AttachmentRepository {
       );
       await lockStorage(c, scopes);
       const a = (await c.query('SELECT * FROM attachments WHERE id=$1 FOR UPDATE', [id])).rows[0];
-      if (!a || a.uploader_id !== actor || a.state !== 'pending')
+      if (!a || a.uploader_id !== actor || a.state !== 'pending') {
         throw new AttachmentError('ATTACHMENT_DENIED', 404);
-      if ((await c.query(`SELECT 1 FROM (${references}) r WHERE attachment_id=$1`, [id])).rowCount)
+      }
+      if (
+        (await c.query(`SELECT 1 FROM (${references}) r WHERE attachment_id=$1`, [id])).rowCount
+      ) {
         throw new AttachmentError('ATTACHMENT_DENIED', 404);
+      }
       await enqueueUnreferenced(c, [id], this.now());
     });
   }

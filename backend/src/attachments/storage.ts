@@ -17,8 +17,9 @@ async function disk<T>(call: () => Promise<T>): Promise<T> {
       typeof errno?.errno !== 'number' ||
       typeof errno.code !== 'string' ||
       typeof errno.syscall !== 'string'
-    )
+    ) {
       throw e;
+    }
     throw new StorageError(
       errno.code === 'EACCES' || errno.code === 'EPERM'
         ? 'permisos'
@@ -40,14 +41,19 @@ export async function storage<T>(
 ): Promise<T> {
   const handles: FileHandle[] = [];
   const directory = constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW;
-  let callbackFailed = false;
+  let result: T;
+  let closeError: unknown;
   try {
-    if (!uuid.test(key) || !path.isAbsolute(root)) throw new StorageError('inseguro');
+    if (!uuid.test(key) || !path.isAbsolute(root)) {
+      throw new StorageError('inseguro');
+    }
     const dirs = await disk(async () => {
       let parent = await fs.open('/', directory);
       handles.push(parent);
       for (const part of root.split('/').filter(Boolean)) {
-        if (part === '.' || part === '..') throw new StorageError('inseguro');
+        if (part === '.' || part === '..') {
+          throw new StorageError('inseguro');
+        }
         parent = await fs.open(`/proc/self/fd/${parent.fd}/${part}`, directory);
         handles.push(parent);
       }
@@ -57,7 +63,9 @@ export async function storage<T>(
         try {
           await fs.mkdir(p, { mode: 0o700 });
         } catch (e) {
-          if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+          if ((e as NodeJS.ErrnoException).code !== 'EEXIST') {
+            throw e;
+          }
         }
         result[name] = await fs.open(p, directory);
         handles.push(result[name]);
@@ -73,17 +81,21 @@ export async function storage<T>(
       );
       try {
         const st = await h.stat();
-        if (!st.isFile() || st.nlink !== 1) throw new StorageError('inseguro');
+        if (!st.isFile() || st.nlink !== 1) {
+          throw new StorageError('inseguro');
+        }
         return h;
       } catch (e) {
         await h.close();
         throw e;
       }
     };
-    return await work({
+    result = await work({
       write: (slot, b) =>
         disk(async () => {
-          if (b.length > 10485760) throw new StorageError('inseguro');
+          if (b.length > 10485760) {
+            throw new StorageError('inseguro');
+          }
           const h = await fs.open(
             location(slot),
             constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW,
@@ -100,7 +112,9 @@ export async function storage<T>(
         disk(async () => {
           const h = await regular(slot);
           try {
-            if ((await h.stat()).size > 10485760) throw new StorageError('inseguro');
+            if ((await h.stat()).size > 10485760) {
+              throw new StorageError('inseguro');
+            }
             return await h.readFile();
           } finally {
             await h.close();
@@ -112,14 +126,17 @@ export async function storage<T>(
           try {
             h = await regular(slot);
           } catch (e) {
-            if ((e as NodeJS.ErrnoException).code === 'ENOENT') return;
+            if ((e as NodeJS.ErrnoException).code === 'ENOENT') {
+              return;
+            }
             throw e;
           }
           try {
             const before = await h.stat(),
               current = await fs.lstat(location(slot));
-            if (!current.isFile() || current.ino !== before.ino || current.dev !== before.dev)
+            if (!current.isFile() || current.ino !== before.ino || current.dev !== before.dev) {
               throw new StorageError('inseguro');
+            }
             await fs.unlink(location(slot));
             await dirs[slot === 'final' ? 'objects' : 'tmp'].sync();
           } finally {
@@ -134,24 +151,26 @@ export async function storage<T>(
             await fs.lstat(location('final'));
             throw new StorageError('inseguro');
           } catch (e) {
-            if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+            if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+              throw e;
+            }
           }
           await fs.rename(location('output'), location('final'));
           await dirs.objects.sync();
           await dirs.tmp.sync();
         }),
     });
-  } catch (e) {
-    callbackFailed = true;
-    throw e;
   } finally {
-    let closeError: unknown;
-    for (const h of handles.reverse())
+    for (const h of handles.reverse()) {
       try {
         await disk(() => h.close());
       } catch (e) {
         closeError ??= e;
       }
-    if (!callbackFailed && closeError) throw closeError;
+    }
   }
+  if (closeError) {
+    throw closeError;
+  }
+  return result;
 }

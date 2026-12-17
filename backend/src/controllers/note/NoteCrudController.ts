@@ -59,8 +59,9 @@ export class NoteCrudController {
             actor,
           ])
         ).rows[0];
-        for (const id of attachmentIds)
+        for (const id of attachmentIds) {
           await repo.addLocked(c, actor, { kind: 'personal', id: n.id }, id);
+        }
         return n;
       });
       res.status(201).json({ message: 'Nota creada exitosamente', note });

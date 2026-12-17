@@ -261,7 +261,9 @@ export async function inspectPreflight(
             attachments.root,
             selection.approved,
             () => {
-              if (failed || now() >= deadline) throw new Error('limite');
+              if (failed || now() >= deadline) {
+                throw new Error('limite');
+              }
             },
             new Date(now())
           )

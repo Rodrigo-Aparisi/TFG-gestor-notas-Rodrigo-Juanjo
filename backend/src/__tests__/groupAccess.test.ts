@@ -48,17 +48,27 @@ beforeEach(() => {
   parser.mockClear();
   (deleteImage as jest.Mock).mockClear();
   query.mockReset().mockImplementation(async (sql: string) => {
-    if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(sql) || sql.startsWith('SET LOCAL'))
+    if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(sql) || sql.startsWith('SET LOCAL')) {
       return { rows: [], rowCount: 0 };
-    if (sql.includes('FROM attachment_scopes'))
+    }
+    if (sql.includes('FROM attachment_scopes')) {
       return {
         rows: [{ id: '550e8400-e29b-41d4-a716-446655440004', kind: 'group', group_id: group }],
         rowCount: 1,
       };
-    if (sql.includes('INSERT INTO attachment_scopes')) return { rows: [], rowCount: 1 };
-    if (sql.includes('FROM attachment_budget')) return { rows: [{ singleton: true }], rowCount: 1 };
-    if (sql.includes('FROM user_groups')) return { rows: [{ id: group }], rowCount: 1 };
-    if (sql.startsWith('DELETE FROM group_note_attachments')) return { rows: [], rowCount: 0 };
+    }
+    if (sql.includes('INSERT INTO attachment_scopes')) {
+      return { rows: [], rowCount: 1 };
+    }
+    if (sql.includes('FROM attachment_budget')) {
+      return { rows: [{ singleton: true }], rowCount: 1 };
+    }
+    if (sql.includes('FROM user_groups')) {
+      return { rows: [{ id: group }], rowCount: 1 };
+    }
+    if (sql.startsWith('DELETE FROM group_note_attachments')) {
+      return { rows: [], rowCount: 0 };
+    }
 
     if (sql.includes('JOIN group_members')) {
       return { rows: member ? [note] : [], rowCount: member ? 1 : 0 };

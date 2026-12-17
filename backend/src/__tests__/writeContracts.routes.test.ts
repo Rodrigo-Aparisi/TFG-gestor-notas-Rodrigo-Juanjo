@@ -79,22 +79,31 @@ it('rechaza rutas históricas y encola el último adjunto al borrar la nota', as
     job = false;
   const unlink = jest.spyOn(fs.promises, 'unlink').mockResolvedValue(undefined);
   const query = jest.fn(async (sql: string) => {
-    if (sql.includes('FROM group_members'))
+    if (sql.includes('FROM group_members')) {
       return { rows: [{ role: 'member', is_member: true }], rowCount: 1 };
-    if (sql.includes('FROM user_groups')) return { rows: [{ id }], rowCount: 1 };
-    if (sql.includes('FROM attachment_scopes'))
+    }
+    if (sql.includes('FROM user_groups')) {
+      return { rows: [{ id }], rowCount: 1 };
+    }
+    if (sql.includes('FROM attachment_scopes')) {
       return { rows: [{ id: scopeId, kind: 'group', group_id: id }], rowCount: 1 };
-    if (sql.startsWith('SELECT * FROM group_notes'))
+    }
+    if (sql.startsWith('SELECT * FROM group_notes')) {
       return { rows: [{ id: noteId, user_id: id, group_id: id }], rowCount: 1 };
+    }
     if (sql.startsWith('DELETE FROM group_note_attachments')) {
       linked = false;
       return { rows: [{ attachment_id: attachmentId }], rowCount: 1 };
     }
-    if (sql.startsWith('SELECT * FROM attachments'))
+    if (sql.startsWith('SELECT * FROM attachments')) {
       return { rows: [{ id: attachmentId, scope_id: scopeId, state: 'active' }], rowCount: 1 };
-    if (sql.includes('SELECT 1 FROM ('))
+    }
+    if (sql.includes('SELECT 1 FROM (')) {
       return { rows: linked ? [{ attachment_id: attachmentId }] : [], rowCount: linked ? 1 : 0 };
-    if (sql.includes('INSERT INTO file_deletion_jobs')) job = true;
+    }
+    if (sql.includes('INSERT INTO file_deletion_jobs')) {
+      job = true;
+    }
     return { rows: [], rowCount: 1 };
   });
   (pool.query as jest.Mock).mockImplementation(query);

@@ -18,7 +18,9 @@ function arrange(blocked: boolean) {
     if (sql.includes('AS blocked')) {
       return { rows: [{ blocked }] };
     }
-    if (sql.startsWith('SELECT id FROM notes')) return { rows: [] };
+    if (sql.startsWith('SELECT id FROM notes')) {
+      return { rows: [] };
+    }
     return { rows: [], rowCount: 1 };
   });
 }

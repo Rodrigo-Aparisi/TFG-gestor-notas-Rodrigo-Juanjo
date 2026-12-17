@@ -2073,11 +2073,11 @@ Conservar color, imágenes y strict. En `validation.test.ts`, cambiar únicament
 ```ts
 it('conserva HTML literal en el título sin interpretarlo', () => {
   const input = { title: '<script>alert("xss")</script>', content: 'Content' };
-  expect(createNoteSchema.parse(input)).toEqual(input);
+  expect(createNoteSchema.parse(input)).toEqual({ ...input, attachmentIds: [] });
 });
 it('conserva ejemplos de enlaces como texto', () => {
   const input = { title: 'Title', content: 'Click <a href="javascript:alert(1)">here</a>' };
-  expect(createNoteSchema.parse(input)).toEqual(input);
+  expect(createNoteSchema.parse(input)).toEqual({ ...input, attachmentIds: [] });
 });
 ```
 
@@ -4981,7 +4981,7 @@ it('base vacía y antigua convergen e incluyen 005', async () => {
   try {
     await runMigrations(options(db)); await runMigrations(options(fresh));
     expect(diffManifests(await withClient(db.connection, readManifest), await withClient(fresh.connection, readManifest))).toEqual([]);
-    expect((await pool.query('SELECT version FROM schema_migrations ORDER BY version')).rows.map(r => r.version)).toEqual(['000','001','002','003','004','005']);
+    expect((await pool.query('SELECT version FROM schema_migrations ORDER BY version')).rows.map(r => r.version)).toEqual(['000','001','002','003','004','005','006','007','008']);
   } finally { await fresh.drop(); }
 });
 it('runner y SQL son repetibles y la vista oculta imágenes', async () => {
@@ -8324,7 +8324,7 @@ it('instala 006 también en una base vacía', async () => {
   try {
     await runMigrations({ ...options(), connection: empty.connection });
     const p = new Pool(empty.connection);
-    try { expect((await p.query("SELECT version FROM schema_migrations ORDER BY version")).rows.map(r => r.version)).toEqual(['000','001','002','003','004','005','006']); }
+    try { expect((await p.query("SELECT version FROM schema_migrations ORDER BY version")).rows.map(r => r.version)).toEqual(['000','001','002','003','004','005','006','007','008']); }
     finally { await p.end(); }
   } finally { await empty.drop(); }
 });
@@ -8389,7 +8389,7 @@ DELETE FROM password_reset_tokens;
 En `sharingMigration.test.ts`, en «base vacía y antigua convergen e incluyen 005», sustituir únicamente la expectativa del ledger por:
 
 ~~~ts
-.toEqual(['000','001','002','003','004','005','006']);
+.toEqual(['000','001','002','003','004','005','006','007','008']);
 ~~~
 
 El caso conserva su nombre y comprobación de convergencia; no se elimina ni se duplica.
@@ -11922,7 +11922,7 @@ CREATE VIEW attachment_physical_usage AS
 
 La vista cuenta una fila de adjunto, nunca el producto de enlaces; la vista física cuenta una identidad `(dev,ino)` una vez. Copias de igual contenido con distinto inode permanecen como dos objetos físicos y dos consumos. Los propietarios técnicos pueden quedar nulos al borrar cuentas/grupos sin eliminar bytes ni trabajos futuros. `uploader_id` queda nulo para originales sin atribución fiable; no se infiere que el autor de una nota sea quien subió un archivo de grupo. B12 ampliará el consumo con reservas y liberación física; B13 sustituirá los borrados históricos. El orden común de las operaciones de B10 es presupuesto global, destinos ordenados por tipo e id, adjuntos por id y ámbitos por id. El trigger reproduce el orden de una asociación individual; el repositorio bloquea el conjunto antes de insertar. Se serializa globalmente en el corte, sin esperar throughput de uploads.
 
-En los dos tests existentes de ledger sustituir únicamente la lista esperada `['000', '001', '002', '003', '004', '005', '006']` por `['000', '001', '002', '003', '004', '005', '006', '007']`. Conservar todos los casos. El manifiesto de adopción sigue siendo 000 a 003; `readManifest` demuestra igualdad del esquema final.
+En los dos tests existentes de ledger sustituir únicamente la lista esperada `['000', '001', '002', '003', '004', '005', '006']` por `['000', '001', '002', '003', '004', '005', '006', '007', '008']` (actualizada en la ronda 3 de B12 para incluir 008). Conservar todos los casos. El manifiesto de adopción sigue siendo 000 a 003; `readManifest` demuestra igualdad del esquema final.
 
 - [ ] **Step 4: Verde.** `(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/attachmentMigration.test.ts src/__tests__/pg/sessionMigration.test.ts src/__tests__/pg/sharingMigration.test.ts)`; esperado todas verdes, cinco casos nuevos. `(cd backend && npm run migrate:manifest:check)`; esperado código 0 sin diff del manifiesto.
 
@@ -12011,13 +12011,15 @@ it('limita entrada, píxeles, dimensiones y tiempo sin propagar errores', async 
 
 - [ ] **Step 3: Implementación.** Crear `imageInspection.ts`. El hijo no recibe paths: solo stdin binario. Su entorno contiene únicamente PATH, VIPS_CONCURRENCY y MALLOC_ARENA_MAX; sharp se resuelve desde las dependencias locales del cwd, sin NODE_PATH ni credenciales heredadas. Una imagen sana que supera píxeles o dimensión conserva su categoría de formato y los flags; `limite_recursos` queda para plazo, cola llena, más de 25 MiB de entrada o caída del hijo. Tiene un trabajo, un hilo vips, caché desactivada, tiempo límite y salida acotada; el padre mata y espera el cierre. La cola máxima es ocho, con concurrencia uno. No se usa un simple Promise.race que deje vips trabajando.
 
-En la corrección B10f, PATH es constante y no se lee del entorno del padre ni se añade a `.env.example`. Añadir a `backend/.env.example` estas dos variables operativas, con el corte vacío:
+En la corrección B10f, PATH es constante y no se lee del entorno del padre ni se añade a `.env.example`. Añadir a `backend/.env.example` estas variables operativas, con el corte vacío y la pausa del worker incorporada en la ronda 3 de B12:
 
 ```dotenv
 # Corte de adjuntos: indicar writes-stopped solo tras detener todos los escritores.
 B_ATTACHMENTS_CUTOVER=
 # Plazo máximo del censo de adjuntos en milisegundos.
 B_PREFLIGHT_SCAN_TIMEOUT_MS=30000
+# Pausar el worker de adjuntos durante el corte: true; activo por defecto.
+ATTACHMENTS_WORKER_PAUSED=false
 ```
 
 ```ts
@@ -15055,7 +15057,10 @@ it.each([
 it.each(['png','webp'] as const)('rechaza animación %s',async format=>{
  let b:Buffer;
  if(format==='png'){const png=await synthetic('png'),chunk=Buffer.alloc(20);chunk.writeUInt32BE(8);chunk.write('acTL',4);b=Buffer.concat([png.subarray(0,33),chunk,png.subarray(33)]);}
- else b=await sharp(gif(2),{animated:true}).webp().toBuffer();
+ else {
+  b=await sharp(Buffer.from([255,0,0,0,0,255]),{raw:{width:1,height:2,channels:3,pageHeight:1}}).webp({lossless:true,delay:[100,100]}).toBuffer();
+  expect((await sharp(b,{animated:true}).metadata()).pages).toBe(2);
+ }
  await expect(recodeImage(b)).rejects.toMatchObject({code:'ATTACHMENT_FORMAT'});
 });
 it('rechaza truncados después de una firma válida',async()=>{
@@ -15272,7 +15277,8 @@ export async function storage<T>(root:string,key:string,work:(s:{
 })=>Promise<T>):Promise<T>{
  const handles:FileHandle[]=[];
  const directory=constants.O_RDONLY|constants.O_DIRECTORY|constants.O_NOFOLLOW;
- let callbackFailed=false;
+ let result:T;
+ let closeError:unknown;
  try{
   if(!uuid.test(key)||!path.isAbsolute(root))throw new StorageError('inseguro');
   const dirs=await disk(async()=>{
@@ -15295,7 +15301,7 @@ export async function storage<T>(root:string,key:string,work:(s:{
    try{const st=await h.stat();if(!st.isFile()||st.nlink!==1)throw new StorageError('inseguro');return h;}
    catch(e){await h.close();throw e;}
   };
-  return await work({
+  result=await work({
    write:(slot,b)=>disk(async()=>{
     if(b.length>10485760)throw new StorageError('inseguro');
     const h=await fs.open(location(slot),constants.O_WRONLY|constants.O_CREAT|constants.O_EXCL|constants.O_NOFOLLOW,0o600);
@@ -15318,12 +15324,11 @@ export async function storage<T>(root:string,key:string,work:(s:{
     await fs.rename(location('output'),location('final'));await dirs.objects.sync();await dirs.tmp.sync();
    }),
   });
- }catch(e){callbackFailed=true;throw e;}
- finally{
-  let closeError:unknown;
+ }finally{
   for(const h of handles.reverse())try{await disk(()=>h.close());}catch(e){closeError??=e;}
-  if(!callbackFailed&&closeError)throw closeError;
  }
+ if(closeError)throw closeError;
+ return result;
 }
 
 ```
@@ -16715,6 +16720,8 @@ No se registra conexión, ruta ni id; IPC solo sincroniza un nombre de transici�
 - [ ] **Step 6: Commit.** `git add backend/src/__tests__/helpers/storageCrashChild.ts backend/src/__tests__/pg/attachmentCrashes.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "test(adjuntos): mata procesos y comprueba recuperación persistente"`; esperado +1 suite/+9 PG.
 
 ### Task 12.10: Probar el recorrido HTTPS y aceptar el incremento completo
+
+Ronda 3 de B12: corregir llaves de lint y el throw fuera de finally conservando limpieza y prioridad del error original; usar WebP con dos fotogramas distintos y comprobar su animación; ajustar attachmentIds: [], ledgers hasta 008 y ATTACHMENTS_WORKER_PAUSED en el ejemplo de entorno.
 
 **Files:** crear `e2e/tests/adjuntos-pipeline.spec.ts`; modificar `e2e/seed-media.cjs`, `e2e/helpers/media.ts`, `e2e/tests/imagen-nota.spec.ts`, `e2e/tests/perfil-y-grupo.spec.ts`, `docker-compose.e2e.yml`, `backend/package.json`, `frontend/package.json`, `backend/Dockerfile.image-check`. Conservar `scripts/e2e.sh`, su scanner, Caddy y el proyecto tras-recrear.
 

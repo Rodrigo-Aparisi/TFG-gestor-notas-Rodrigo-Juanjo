@@ -107,16 +107,21 @@ export function watchDecoderMemory(
 ) {
   let exited = child.exitCode !== null || child.signalCode !== null;
   const poll = () => {
-    if (exited || !child.pid) return;
+    if (exited || !child.pid) {
+      return;
+    }
     try {
       const rss = Number(read(child.pid).match(/^VmRSS:\s+(\d+)/m)?.[1] || 0);
-      if (rss > 262144) exceeded();
+      if (rss > 262144) {
+        exceeded();
+      }
     } catch (e) {
       if (
         (e as NodeJS.ErrnoException).code === 'ENOENT' &&
         (exited || child.exitCode !== null || child.signalCode !== null)
-      )
+      ) {
         return;
+      }
       exceeded();
     }
   };
@@ -127,7 +132,9 @@ export function watchDecoderMemory(
       timer = undefined;
     }
   };
-  if (!exited) timer = setInterval(poll, 20);
+  if (!exited) {
+    timer = setInterval(poll, 20);
+  }
   child.once('exit', () => {
     exited = true;
     stop();
@@ -141,8 +148,9 @@ interface Decoded {
 let active = false;
 const waiting: Array<() => void> = [];
 async function decode(input: Buffer, timeoutMs: number): Promise<Decoded> {
-  if (input.length > 26214400 || waiting.length >= 8)
+  if (input.length > 26214400 || waiting.length >= 8) {
     throw new AttachmentImageError('ATTACHMENT_TEMPORARY');
+  }
   const deadline = Date.now() + timeoutMs;
   if (active) {
     await new Promise<void>((resolve, reject) => {
@@ -153,7 +161,9 @@ async function decode(input: Buffer, timeoutMs: number): Promise<Decoded> {
       const timer = setTimeout(
         () => {
           const index = waiting.indexOf(start);
-          if (index >= 0) waiting.splice(index, 1);
+          if (index >= 0) {
+            waiting.splice(index, 1);
+          }
           reject(new AttachmentImageError('ATTACHMENT_TEMPORARY'));
         },
         Math.max(1, deadline - Date.now())
@@ -179,8 +189,11 @@ async function decode(input: Buffer, timeoutMs: number): Promise<Decoded> {
       const memory = watchDecoderMemory(child, kill);
       child.stdout.on('data', (b: Buffer) => {
         length += b.length;
-        if (length > 14000000) kill();
-        else chunks.push(b);
+        if (length > 14000000) {
+          kill();
+        } else {
+          chunks.push(b);
+        }
       });
       child.stderr.resume();
       child.stdin.on('error', kill);
@@ -206,8 +219,11 @@ async function decode(input: Buffer, timeoutMs: number): Promise<Decoded> {
     });
   } finally {
     const next = waiting.shift();
-    if (next) next();
-    else active = false;
+    if (next) {
+      next();
+    } else {
+      active = false;
+    }
   }
 }
 export async function inspectImage(input: Buffer, timeoutMs = 5000): Promise<Inspection> {
@@ -227,7 +243,9 @@ export async function recodeImage(
   timeoutMs = 5000,
   outputLimit = 10485760
 ): Promise<Decoded> {
-  if (input.length > 10485760) throw new AttachmentImageError('ATTACHMENT_LIMIT');
+  if (input.length > 10485760) {
+    throw new AttachmentImageError('ATTACHMENT_LIMIT');
+  }
   const result = await decode(input, timeoutMs),
     r = result.inspection;
   if (
@@ -236,13 +254,15 @@ export async function recodeImage(
     r.overPixels ||
     r.overDimension ||
     result.data.length > Math.min(outputLimit, 10485760)
-  )
+  ) {
     throw new AttachmentImageError('ATTACHMENT_LIMIT');
+  }
   if (
     !['jpeg', 'png', 'webp', 'gif'].includes(r.category) ||
     !result.data.length ||
     r.outputMetadata
-  )
+  ) {
     throw new AttachmentImageError('ATTACHMENT_FORMAT');
+  }
   return result;
 }

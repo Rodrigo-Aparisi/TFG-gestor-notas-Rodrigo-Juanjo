@@ -82,10 +82,11 @@ it('conserva intactos los errores del callback', async () => {
     errno: -13,
     syscall: 'open',
   });
-  for (const error of [semantic, sql, forged])
+  for (const error of [semantic, sql, forged]) {
     await expect(
       storage(root, randomUUID(), async () => {
         throw error;
       })
     ).rejects.toBe(error);
+  }
 });
