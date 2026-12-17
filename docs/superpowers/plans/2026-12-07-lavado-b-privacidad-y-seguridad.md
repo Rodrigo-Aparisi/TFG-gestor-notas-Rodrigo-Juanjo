@@ -1,6 +1,6 @@
-# Lavado B: privacidad y seguridad (plan ejecutable, incrementos 1 a 12)
+# Lavado B: privacidad y seguridad (plan ejecutable, incrementos 1 a 13)
 
-**Goal:** Entregar el plan ejecutable de los incrementos 1 a 12 de B: cerrar filtraciones y autorizaciones omitidas, retirar credenciales de logs y URLs, construir impresión y correo seguros, entregar validación con zod 4, añadir preflight, identidad normalizada y destinatarios por id, completar permisos y papelera privada, coordinar sesión, medios e impresión dentro y entre pestañas, activar sesiones persistidas, rotación y revocación en el servidor, completar el reset atómico con revocación conjunta y limpieza acotada, entregar el inventario, registro, asociaciones, contabilidad y relleno reanudable de adjuntos, y completar medios autorizados, descriptores relativos, recuperación coordinada de su cookie y retirada de estáticos, y entregar recodificación persistente, reservas de cuota, vencimiento de pendientes, borrado recuperable y controles de adjuntos por id. Los tres incrementos restantes conservan su objetivo, dependencias y aceptación; se detallarán sobre las interfaces efectivamente disponibles de A.
+**Goal:** Entregar el plan ejecutable de los incrementos 1 a 13 de B: cerrar filtraciones y autorizaciones omitidas, retirar credenciales de logs y URLs, construir impresión y correo seguros, entregar validación con zod 4, añadir preflight, identidad normalizada y destinatarios por id, completar permisos y papelera privada, coordinar sesión, medios e impresión dentro y entre pestañas, activar sesiones persistidas, rotación y revocación en el servidor, completar el reset atómico con revocación conjunta y limpieza acotada, entregar el inventario, registro, asociaciones, contabilidad y relleno reanudable de adjuntos, completar medios autorizados, descriptores relativos, recuperación coordinada de su cookie y retirada de estáticos, entregar recodificación persistente, reservas de cuota, vencimiento de pendientes, borrado recuperable y controles de adjuntos por id, y completar propiedad de grupos, transferencia y bajas seguras con reautenticación y conservación de contribuciones. Los dos incrementos restantes conservan su objetivo, dependencias y aceptación; se detallarán sobre las interfaces efectivamente disponibles de A.
 
 **Architecture:** Cambios acotados sobre Express 4, PostgreSQL y la SPA actual. Primero se cierran las fronteras existentes sin cambiar el esquema. Después se sustituye el transporte del reset, se elimina la interpolación HTML y se conecta la validación a los valores que usan los controladores. No se anticipan las tablas de sesiones, identidad ni adjuntos. Cada tarea contiene una prueba roja, su ejecución, el código mínimo, la comprobación verde y un commit. Ejecutar en orden; no integrar un incremento incompleto.
 
@@ -16929,13 +16929,1566 @@ Esperado rc 0 en todos, backend 63 suites/683 casos, test:pg 28/317, frontend 41
 
 ## Incremento 13. Propiedad de grupos y baja segura
 
-**Goal:** B-M4, propietario con FK restrictiva, autor nullable con SET NULL, transferencia y borrado con reautenticación; baja que conserva contribuciones y encola archivos personales. Retirar el bloqueo temporal del incremento 1 solo con FKs, asociaciones y cola activas.
+**Base, rama y aceptación:** redactado sobre `9e8d573015db0733c26dddce27b38abb6e7c9f22`. Construir `lavado-b/13-propiedad-grupos` desde `lavado`, con B12 integrado en `9b0c7c98b8ad4b42e132f51739eaaf9297f9fec4`, según confirma el coordinador en esta revisión. Contrato construido: `lavado-b/12-recodificacion`, `97fc85e`, diff de evidencia `06-impl-b/b12/97fc85e/b12-code.diff`, leído como datos; conservar las correcciones finales de lint, fixture y listas de migraciones de la integración. Ejecutar `git switch -c lavado-b/13-propiedad-grupos lavado`; esperado rc 0. Integrar tras gate, e2e y revisión favorable de Claude, decisión `b13_ok_2026_12_17`. Incorporar avances mediante merge. Producción espera al corte único después de B, decisión `a5_single_deployment_2026_12_16`; nunca desplegar este estado intermedio.
 
-**Files:** migración de grupos y vistas, controladores CRUD/miembros/notas y cuenta, servicios de bloqueos, `Groups.tsx`, `GroupOfMembersList.tsx`, pantalla de ajustes y pruebas de propiedad/bajas.
+**Goal:** ejecutar B-M4 y la parte de 3.4 relativa a pertenencia, propietario único, transferencia, salida, borrado de grupos y baja de cuenta. Conservar atribución al salir y sustituirla por «Cuenta eliminada» al borrar la cuenta, sin conservar nombre ni email históricos. Cerrar B12-C1 mediante la misma retirada de enlaces y cola que usa la purga de papelera.
 
-**Interfaz de A que espera:** A2, runner y `testDb`; A4, `e2e/` para transferencia, confirmaciones, salida y baja. Consume registros y worker de 10 a 12. Antes de ejecutar el relleno del corte, la baja de cuenta y grupo debe retirar explícitamente los enlaces protegidos por las FKs ON DELETE RESTRICT de `notes`, `group_notes` y `users`, conservando y encolando los objetos antes de borrar sus filas; coordinar este requisito con la purga de papelera de B12.
+**Consumes:** B10: `007_registro_adjuntos.sql`, `attachment_budget`, `attachment_scopes`, `attachments`, asociaciones `note_attachments`, `group_note_attachments`, `profile_attachments`, inventario y contabilidad, FKs RESTRICT y ámbito técnico con dueño NULL. B11: `mediaResponses`, `visibleAttachments`, descriptores relativos, `PrivateImage`, autorización vigente de GET/HEAD y cookie de medios. B12 construido: `008_reservas_y_borrado_adjuntos.sql`, `Target`, `AttachmentError`, `AttachmentRepository.tx/target/reserve/addLocked/add/remove/discard`, `attachmentRepository()`, `lockStorage(c, scopes?)`, `unlinkTargets(c, kind, ids, now)`, `enqueueUnreferenced(c, ids, now)`, `references`, `runDeletionBatch`, `storage`, reservas, `file_deletion_jobs`, `mutateOwnedNotes`, `expireTrash`, `storageFixture`. `unlinkTargets` ya llama a `enqueueUnreferenced` dentro de la transacción; no añadir otro worker ni borrar físicamente en HTTP. Reservas y trabajos conservan `scope_id` técnico tras SET NULL y sobreviven a la baja. A: runner transaccional y CHECK, ledger, `testDb`, `test:pg`, `UPLOADS_DIR`, Node 24, gate completo, HTTPS y `scripts/e2e.sh`. B7 es el único coordinador de renovación, cancelación y cierre de sesión. No modificar Caddy.
 
-**Pruebas que lo bloquean:** miembro vigente antes de autoría y rol; autor expulsado no opera por ninguna ruta; propietario no sale por ninguno de los dos caminos; administrador no promueve, degrada o expulsa otro administrador. Exactamente una membresía owner coherente con `owner_id`, comprobación diferida, transferencias y bajas concurrentes con orden usuarios, grupos y notas. Borrar autor conserva notas e imágenes y muestra «Cuenta eliminada», sin identidad histórica; borrado de grupo exige contraseña y confirmación; baja devuelve acciones pendientes solo a esa cuenta, sin efectos parciales.
+**Diferencias comprobadas:** B12 ya retira enlaces personales y de perfil en `deleteAccountSafely`, pero conserva el bloqueo por contribuciones; el borrado de grupo sigue siendo un DELETE directo que falla con adjuntos. Su `target` toma presupuesto y ámbito antes de usuarios/grupos, como decía su plan: no satisface por sí solo el orden de 3.4. La tarea 13.2 cambia ese orden en los escritores vivos, sin modificar 007 ni 008. En la base y el diff no existe un 409 de salida por autoría: B1 tiene `preventOwnerExit` con 403 permanente y un 409 temporal de baja por propiedad o autoría. 13.4 retira solo el segundo y demuestra salida de un autor por ambos caminos. No hay tabla de invitaciones en 000 a 008: `/invite` es un alias de alta inmediata por id; B13 conserva ese contrato, con las mismas restricciones de autoridad, hasta B14. No se inventa una tabla para borrarla. B14 deberá retirar sus futuras invitaciones al borrar cualquiera de sus cuentas vinculadas.
+
+**Cambio de contrato:** la reautenticación fallida pasa intencionadamente de 401 a 403 `REAUTH_FAILED`; el 401 de sesión conserva la renovación coordinada de B7 y una contraseña incorrecta no la provoca.
+
+**Orden compuesto:** usuarios por UUID, grupos por UUID, presupuesto global, ámbitos por UUID, notas de ambas clases por UUID, adjuntos por UUID, reservas y trabajos por UUID. Es la composición de usuarios antes de grupos antes de notas con el orden interno de B12, presupuesto antes de ámbitos antes de notas antes de adjuntos. No significa tomar notas dos veces ni tomar presupuesto después de notas. Cada operación enumera sin bloquear, adquiere el prefijo y vuelve a comprobar bajo bloqueo. No se adquiere después un usuario o grupo nuevo. Worker, pipeline y conversión, que no bloquean usuarios/grupos, conservan el sufijo de B12 y nunca vuelven hacia el prefijo. El relleno histórico se ejecuta con escritores detenidos, como exige B12; no compite con bajas. Las pruebas concurrentes usan conexiones PostgreSQL reales y observan bloqueos, sin mocks de transacciones ni pausas aproximadas.
+
+**Alcance pendiente:** B14 implementa invitaciones pendientes, aceptación/rechazo/revocación/vencimiento, retira `/invite` e `inviteByEmailSchema` y unifica gestión de roles e identidad de grupos con `AuthContext`. B13 sí impone ahora en servidor que solo el propietario promueva o degrade y añade los controles de propiedad. B15 reúne límites finales, CSP, retirada de contratos históricos, retención, ensayo y corte/restauración. 009 no repara datos: cualquier grupo sin propietario válido o membresía coherente bloquea con categoría cerrada; `preflightB` informa solo recuentos para resolución local de Nix.
+
+**Ejecución y recuentos:** este turno solo cambia el plan; no instalar dependencias ni ejecutar pruebas. Comandos futuros desde la raíz, Node 24 y 3 GiB; uno cada vez, Jest `--runInBand`, Vitest `--maxWorkers=1`. Los rojos y verdes son resultados esperados. Registrar cada ejecución con el commit; no repetir tests sobre un commit sin cambios. El gate completo se ejecuta una vez sobre el candidato final y una vez sobre el merge final. No añadir logs: se conserva `logSinks.test.ts` y su mapa `safe`; ningún error, path, nombre de archivo, id, hash o cookie entra en un sumidero. Cada prueba de disco usa su propio directorio temporal; los casos inseguros no escriben, mueven ni borran fuera de `UPLOADS_DIR`.
+
+| Al terminar | backend test:ci | test:pg | Vitest | e2e passing + skipped |
+| --- | --- | --- | --- | --- |
+| B12, 9b0c7c9, confirmado por el coordinador | 63/683 | 28/317 | 41/254 | 42 + 1 |
+| 13.1, +8 PG | 63/683 | 29/325 | 41/254 | 42 + 1 |
+| 13.2, +4 PG | 63/683 | 30/329 | 41/254 | 42 + 1 |
+| 13.3, +30 PG | 63/683 | 31/359 | 41/254 | 42 + 1 |
+| 13.4, +14 PG | 63/683 | 32/373 | 41/254 | 42 + 1 |
+| 13.5, +7 Vitest | 63/683 | 32/373 | 42/261 | 42 + 1 |
+| 13.6, +7 Vitest | 63/683 | 32/373 | 43/268 | 42 + 1 |
+| 13.7, +6 e2e | 63/683 | 32/373 | 43/268 | 48 + 1 |
+
+Los ajustes de fixtures y expectativas conservan los nombres y el número de casos existentes; una nueva restricción no justifica borrar pruebas. Los cambios de expectativas de los bloqueos temporales se describen en 13.4. No atribuir al plan resultados de ejecución.
+
+### Task 13.1: B-M4, propietario único y autoría que sobrevive a la cuenta
+
+**Files:** crear `backend/migrations/009_propiedad_grupos.sql`, `backend/src/__tests__/pg/groupOwnershipMigration.test.ts`, `backend/src/__tests__/helpers/ownedGroup.ts`; modificar `backend/src/scripts/preflightMetrics.ts`, `backend/src/__tests__/helpers/mediaFixture.ts`, `backend/src/__tests__/pg/{identityApi,attachmentBackfill,attachmentDeletion,attachmentPreflight,attachmentUploads,mediaAuthorization,sharingMigration,sessionMigration}.test.ts`, `e2e/seed-media.cjs` y las listas explícitas de versiones que B12 haya actualizado. No cambiar el manifiesto histórico de 000 a 003 ni 004 a 008.
+
+**Interfaces:**
+
+- Consumes: runner A2, `createEmptyDb`, `applyHistorically`, `createTestDb`, `migrationsWith`, `inspectPreflight`, métricas de propiedad ya presentes.
+- Produces: 009, owner restrictivo y no nulo, autor nullable, vista tolerante, índice parcial y comprobación diferida; fixtures que crean grupo y owner en una misma transacción.
+
+- [ ] **Step 1: Crear ocho pruebas PostgreSQL.** Crear `groupOwnershipMigration.test.ts`:
+
+```ts
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { Client } from 'pg';
+import { createTestDb, createEmptyDb, applyHistorically, withClient,
+  MIGRATIONS_DIR, MANIFEST_PATH } from '../helpers/testDb';
+import { runMigrations, loadMigrations } from '../../migrator/runner';
+import { inspectPreflight, encodeReport } from '../../scripts/preflightB';
+import { createOwnedGroup } from '../helpers/ownedGroup';
+let db: Awaited<ReturnType<typeof createTestDb>>;
+beforeEach(async () => { db = await createTestDb(); });
+afterEach(async () => { await db.drop(); });
+async function seed() {
+  const rows = (await db.pool.query(`INSERT INTO users(username,email,password)
+    VALUES('Uno','uno@example.test','x'),('Dos','dos@example.test','x') RETURNING id`)).rows;
+  const [a,b] = rows.map(r => r.id as string);
+  return { a, b, g: await createOwnedGroup(db.pool,a) };
+}
+it('009 se registra una sola vez y conserva las FKs restrictivas de adjuntos', async () => {
+  await runMigrations({connection:db.connection,migrationsDir:MIGRATIONS_DIR,manifestPath:MANIFEST_PATH});
+  expect((await db.pool.query("SELECT count(*)::int n FROM schema_migrations WHERE version='009'")).rows[0].n).toBe(1);
+  expect((await db.pool.query(`SELECT count(*)::int n FROM pg_constraint WHERE contype='f'
+    AND conrelid IN ('note_attachments'::regclass,'group_note_attachments'::regclass,
+    'profile_attachments'::regclass,'attachment_reservations'::regclass,'file_deletion_jobs'::regclass)
+    AND confdeltype<>'r'`)).rows[0].n).toBe(0);
+});
+it('owner no se borra en cascada', async () => {
+  const {a,g}=await seed();
+  await expect(db.pool.query('DELETE FROM users WHERE id=$1',[a])).rejects.toMatchObject({code:'23503'});
+  expect((await db.pool.query('SELECT id FROM user_groups WHERE id=$1',[g])).rowCount).toBe(1);
+});
+it('segundo owner falla en el índice parcial', async () => {
+  const {b,g}=await seed();
+  await expect(db.pool.query("INSERT INTO group_members(group_id,user_id,role) VALUES($1,$2,'owner')",[g,b]))
+    .rejects.toMatchObject({code:'23505'});
+});
+it('cero owner falla al confirmar, no al degradar dentro de una transferencia', async () => {
+  const {b,g}=await seed(), c=await db.pool.connect();
+  try {
+    await c.query('BEGIN');
+    await c.query("UPDATE group_members SET role='admin' WHERE group_id=$1",[g]);
+    await expect(c.query('COMMIT')).rejects.toMatchObject({code:'23514',message:'propiedad_grupo_incoherente'});
+    await c.query('ROLLBACK');
+    await c.query('BEGIN');
+    await c.query('UPDATE user_groups SET owner_id=$1 WHERE id=$2',[b,g]);
+    await expect(c.query('COMMIT')).rejects.toMatchObject({code:'23514',message:'propiedad_grupo_incoherente'});
+  } finally { await c.query('ROLLBACK'); c.release(); }
+});
+it('transferencia diferida admite antiguo owner admin y nuevo owner coincidente', async () => {
+  const {a,b,g}=await seed(), c=await db.pool.connect();
+  try {
+    await c.query('BEGIN');
+    await c.query("UPDATE group_members SET role='admin' WHERE group_id=$1",[g]);
+    await c.query("INSERT INTO group_members(group_id,user_id,role) VALUES($1,$2,'owner')",[g,b]);
+    await c.query('UPDATE user_groups SET owner_id=$1 WHERE id=$2',[b,g]);
+    await c.query('COMMIT');
+    expect((await c.query('SELECT role FROM group_members WHERE group_id=$1 AND user_id=$2',[g,a])).rows[0].role).toBe('admin');
+  } finally { c.release(); }
+});
+it('borrar autor conserva nota y vista sin identidad anterior', async () => {
+  const {b,g}=await seed();
+  await db.pool.query("INSERT INTO group_notes(group_id,user_id,title) VALUES($1,$2,'Texto')",[g,b]);
+  await db.pool.query('DELETE FROM users WHERE id=$1',[b]);
+  const rows=(await db.pool.query('SELECT * FROM v_group_notes')).rows;
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({user_id:null,created_by_username:'Cuenta eliminada'});
+  expect(JSON.stringify(rows)).not.toContain('dos@example.test');
+});
+it.each(['sin_dueño','owner_incoherente'])('009 rechaza %s y preflight solo cuenta', async mode => {
+  const old=await createEmptyDb(), root=fs.mkdtempSync(path.join(os.tmpdir(),'b13-preflight-'));
+  try {
+    await applyHistorically(old.connection);
+    await withClient(old.connection,async c=>{
+      const u=(await c.query("INSERT INTO users(username,email,password) VALUES('Senuelo','senuelo@example.test','x') RETURNING id")).rows[0].id;
+      const g=(await c.query("INSERT INTO user_groups(name,owner_id) VALUES('SEÑUELO',$1) RETURNING id",[mode==='sin_dueño'?null:u])).rows[0].id;
+      if(mode==='owner_incoherente') await c.query("INSERT INTO group_members(group_id,user_id,role) VALUES($1,$2,'member')",[g,u]);
+    });
+    const report=await inspectPreflight(new Client(old.connection),JSON.parse(fs.readFileSync(MANIFEST_PATH,'utf8')),
+      loadMigrations(MIGRATIONS_DIR),[],{root,budget:{maxBytes:1000000000,reserveBytes:0,backupSameDevice:false,backupDbBytes:0}});
+    expect(report.metricas[mode==='sin_dueño'?'grupos_propietario_invalido':'grupos_rol_propietario_incorrecto']).toBe(1);
+    expect(report.resultado).toBe('bloqueado_datos');
+    expect(encodeReport(report)).not.toMatch(/SEÑUELO|senuelo@example|[0-9a-f]{8}-[0-9a-f-]{27}/);
+    await expect(runMigrations({connection:old.connection,migrationsDir:MIGRATIONS_DIR,manifestPath:MANIFEST_PATH}))
+      .rejects.toMatchObject({code:'23514',message:'propiedad_grupo_incoherente'});
+    await withClient(old.connection,async c=>{
+      expect((await c.query("SELECT count(*)::int n FROM schema_migrations WHERE version='009'")).rows[0].n).toBe(0);
+      expect((await c.query("SELECT name FROM user_groups")).rows[0].name).toBe('SEÑUELO');
+    });
+  } finally { fs.rmSync(root,{recursive:true,force:true}); await old.drop(); }
+});
+```
+
+Crear el helper de fixture antes de ejecutar el rojo, para que el fallo no sea un import ausente:
+
+```ts
+// backend/src/__tests__/helpers/ownedGroup.ts
+import { Pool } from 'pg';
+export const ownedGroupSql = `WITH g AS (
+ INSERT INTO user_groups(name,owner_id) VALUES($1,$2) RETURNING id,owner_id
+), m AS (
+ INSERT INTO group_members(group_id,user_id,role) SELECT id,owner_id,'owner' FROM g
+) SELECT id FROM g`;
+export async function createOwnedGroup(db: Pool, owner: string, name='Grupo sintético'): Promise<string> {
+  return (await db.query(ownedGroupSql,[name,owner])).rows[0].id;
+}
+```
+
+- [ ] **Step 2: Ejecutar el rojo.** `npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/groupOwnershipMigration.test.ts`. Esperado rc 1: faltan 009, RESTRICT, índice, comprobación y conservación del autor; las métricas de propiedad son guardas ya verdes de B5/B10.
+
+- [ ] **Step 3: Crear 009 y adaptar los fixtures, sin reparar datos.** Contenido completo de `009_propiedad_grupos.sql`:
+
+```sql
+LOCK TABLE users, user_groups, group_members, group_notes IN SHARE ROW EXCLUSIVE MODE;
+DO $$ BEGIN
+ IF EXISTS (
+  SELECT 1 FROM user_groups g WHERE
+   NOT EXISTS(SELECT 1 FROM users u WHERE u.id=g.owner_id)
+   OR (SELECT count(*) FROM group_members m WHERE m.group_id=g.id AND m.role='owner')<>1
+   OR NOT EXISTS(SELECT 1 FROM group_members m WHERE m.group_id=g.id AND m.user_id=g.owner_id AND m.role='owner')
+ ) OR EXISTS(SELECT 1 FROM group_notes n WHERE NOT EXISTS(SELECT 1 FROM user_groups g WHERE g.id=n.group_id))
+ THEN RAISE EXCEPTION 'propiedad_grupo_incoherente' USING ERRCODE='23514'; END IF;
+END $$;
+ALTER TABLE user_groups DROP CONSTRAINT user_groups_owner_id_fkey;
+ALTER TABLE user_groups ALTER COLUMN owner_id SET NOT NULL;
+ALTER TABLE user_groups ADD CONSTRAINT user_groups_owner_id_fkey
+ FOREIGN KEY(owner_id) REFERENCES users(id) ON DELETE RESTRICT;
+ALTER TABLE group_notes DROP CONSTRAINT group_notes_user_id_fkey;
+ALTER TABLE group_notes ALTER COLUMN user_id DROP NOT NULL;
+ALTER TABLE group_notes ADD CONSTRAINT group_notes_user_id_fkey
+ FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL;
+CREATE UNIQUE INDEX group_members_one_owner ON group_members(group_id) WHERE role='owner';
+CREATE FUNCTION check_group_owner() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE ids uuid[]; gid uuid; owner uuid;
+BEGIN
+ IF TG_TABLE_NAME='user_groups' THEN
+  ids:=ARRAY[CASE WHEN TG_OP<>'DELETE' THEN NEW.id END, CASE WHEN TG_OP<>'INSERT' THEN OLD.id END];
+ ELSE
+  ids:=ARRAY[CASE WHEN TG_OP<>'DELETE' THEN NEW.group_id END, CASE WHEN TG_OP<>'INSERT' THEN OLD.group_id END];
+ END IF;
+ FOR gid IN SELECT DISTINCT x FROM unnest(ids) x WHERE x IS NOT NULL ORDER BY x LOOP
+  SELECT owner_id INTO owner FROM user_groups WHERE id=gid FOR UPDATE;
+  IF FOUND AND ((SELECT count(*) FROM group_members WHERE group_id=gid AND role='owner')<>1
+   OR NOT EXISTS(SELECT 1 FROM group_members WHERE group_id=gid AND user_id=owner AND role='owner'))
+  THEN RAISE EXCEPTION 'propiedad_grupo_incoherente' USING ERRCODE='23514'; END IF;
+ END LOOP;
+ RETURN NULL;
+END $$;
+CREATE CONSTRAINT TRIGGER group_owner_matches AFTER INSERT OR UPDATE OR DELETE ON user_groups
+ DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_group_owner();
+CREATE CONSTRAINT TRIGGER member_owner_matches AFTER INSERT OR UPDATE OR DELETE ON group_members
+ DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_group_owner();
+CREATE OR REPLACE VIEW v_group_notes AS
+ SELECT gn.id,gn.title,gn.content,gn.user_id,
+ coalesce(u.username,'Cuenta eliminada')::varchar(255) AS created_by_username,
+ gn.group_id,gn.is_pinned,gn.color,gn.images,gn.created_at,gn.updated_at,ug.name AS group_name
+ FROM group_notes gn LEFT JOIN users u ON gn.user_id=u.id
+ JOIN user_groups ug ON gn.group_id=ug.id;
+```
+
+`v_group_notes` es la única vista con autor de grupo en 000 a 008. El cast conserva `varchar(255)` del esquema base, aunque la política de nombres limite nuevas entradas a 50 caracteres; `CREATE OR REPLACE VIEW` no cambia el tipo de la columna existente. `v_shared_notes` y `v_reminders` representan material personal que se elimina, no contribuciones conservadas. En `preflightMetrics.ts`, sustituir la entrada `autoria_usuario_invalido` e insertar la nueva categoría agregada:
+
+```ts
+autoria_usuario_invalido: count('group_notes n',
+  'n.user_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id=n.user_id)'),
+autoria_cuenta_eliminada: count('group_notes', 'user_id IS NULL'),
+```
+
+Las seis métricas existentes de propiedad siguen bloqueando; `autoria_cuenta_eliminada` es un recuento válido y no se añade a `dataBlock`. No registra identificadores. En `mediaFixture`, sustituir la creación de grupo por `const group = await createOwnedGroup(f.db.pool, s.ids.Owner);`, importar el helper y cambiar el bucle de miembros a `['Reader']`, rol `'member'`. En los dos casos de `identityApi`, sustituir el INSERT de grupo y el INSERT de owner por `const group = await createOwnedGroup(db.pool, a.id, 'Sintético');`. En `attachmentBackfill`, usar `const group = await createOwnedGroup(db.pool, user, 'grupo');`. Son sustituciones de fixture, no cambios de aserciones.
+
+En `mediaAuthorization`, caso «pendientes solo propios y con membresía actual», antes de borrar la membresía Owner transferir coherentemente en una única sentencia. PB-47: insertar también este bloque al inicio de cada uno de los dos casos de `attachmentUploads.test.ts`, «grupo expulsado no puede reclamar y alias sin contexto no existe» y «autor expulsado no alcanza multipart», antes de su DELETE de membresía existente. Reader pasa a ser propietario y Owner conserva la autoría, pero deja de ser propietario antes de ser expulsado. Mantener los títulos, los DELETE y todas las aserciones de los tres casos:
+
+```ts
+await f.db.pool.query(`WITH old AS (
+ UPDATE group_members SET role='admin' WHERE group_id=$1 AND user_id=$2 RETURNING group_id
+), next AS (
+ UPDATE group_members SET role='owner' WHERE group_id IN(SELECT group_id FROM old) AND user_id=$3
+) UPDATE user_groups SET owner_id=$3 WHERE id=$1`,[f.group,f.ids.Owner,f.ids.Reader]);
+```
+
+En `e2e/seed-media.cjs`, sustituir la creación de grupo por el mismo CTE `ownedGroupSql` con parámetros `['Medios sintéticos', owner.id]`, y ejecutar el bucle posterior solo para `[reader]`. No importar código de tests backend dentro del contenedor: copiar ese SQL literal al seeder. Las dos listas completas del ledger de `sharingMigration` y `sessionMigration` pasan a `['000','001','002','003','004','005','006','007','008','009']`; cualquier lista de checksum que B12 entregue se extiende con `'009'`, conservando las pruebas de checksum de archivos anteriores. Los tests históricos que necesitan el esquema anterior excluyen 009 de su copia temporal igual que excluyen 008; nunca cambian un archivo aplicado.
+
+En `attachmentPreflight`, inmediatamente después de retirar 008 de `migrationsDir`, añadir `await fsp.unlink(path.join(migrationsDir, '009_propiedad_grupos.sql'));`: su prueba de ausencia de tablas debe detenerse antes de ambas. En el caso de `attachmentDeletion` «retirar nota y perfil conserva trabajos al borrar la cuenta», antes del UPDATE de `owner_id`, insertar estas dos consultas en el mismo cliente; el fixture de B12 cambia solo `owner_id` y dejaría de ser válido con 009:
+
+```ts
+await c.query("UPDATE group_members SET role='admin' WHERE group_id=$1 AND user_id=$2",[f.group,f.ids.Owner]);
+await c.query("UPDATE group_members SET role='owner' WHERE group_id=$1 AND user_id=$2",[f.group,f.ids.Reader]);
+```
+
+- [ ] **Step 4: Ejecutar el verde.** Repetir el comando de Step 2 después del cambio: rc 0, 1 suite/8 tests. Ejecutar una vez las guardas afectadas: `npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/identityApi.test.ts src/__tests__/pg/attachmentBackfill.test.ts src/__tests__/pg/attachmentUploads.test.ts src/__tests__/pg/mediaAuthorization.test.ts src/__tests__/pg/sharingMigration.test.ts src/__tests__/pg/sessionMigration.test.ts`; esperado rc 0, mismos casos que B12, incluidos los dos fixtures corregidos por PB-47. Acumulado previsto: PG 29/325, las otras tres columnas sin cambio.
+
+- [ ] **Step 5: Formato y tipos.** `cd backend && npx prettier --write src/scripts/preflightMetrics.ts src/__tests__/helpers/ownedGroup.ts src/__tests__/helpers/mediaFixture.ts src/__tests__/pg/groupOwnershipMigration.test.ts src/__tests__/pg/identityApi.test.ts src/__tests__/pg/attachmentBackfill.test.ts src/__tests__/pg/attachmentUploads.test.ts src/__tests__/pg/mediaAuthorization.test.ts src/__tests__/pg/sharingMigration.test.ts src/__tests__/pg/sessionMigration.test.ts && npm run typecheck`; esperado rc 0. Luego, desde raíz, `backend/node_modules/.bin/prettier --write e2e/seed-media.cjs`; esperado rc 0. SQL se valida con el runner, no con un parser Prettier inexistente.
+
+- [ ] **Step 6: Commit.** `git add backend/migrations/009_propiedad_grupos.sql backend/src/scripts/preflightMetrics.ts backend/src/__tests__ e2e/seed-media.cjs` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(grupos): protege propietario y conserva autoría sin cuenta"`. Esperado commit creado; adjuntar los resultados registrados, sin repetirlos.
+
+### Task 13.2: Componer los bloqueos de identidad y almacenamiento
+
+**Files:** crear `backend/src/services/groupLocks.ts`, `backend/src/__tests__/pg/groupLockOrder.test.ts`; modificar `backend/src/attachments/repository.ts`, `backend/src/services/accountDeletion.ts`, `backend/src/utils/noteLifecycle.ts`, `backend/src/controllers/usergroup/UserGroupCrudController.ts`. Ajustar solo los dobles de esas dependencias en los tests unitarios existentes.
+
+**Interfaces:**
+
+- Consumes: `PoolClient`, `AttachmentRepository.tx`, el presupuesto y ámbitos de B12; creación de grupo transaccional existente.
+- Produces: `lockPrincipals`, `lockAccountGroups`; todo `target` adquiere usuarios y grupos antes de presupuesto, y mantiene su comprobación de membresía anterior a autoría.
+
+- [ ] **Step 1: Crear cuatro pruebas reales.** `groupLockOrder.test.ts`:
+
+```ts
+import { storageFixture } from '../helpers/storageFixture';
+import { Target } from '../../attachments/repository';
+let f: Awaited<ReturnType<typeof storageFixture>>;
+beforeEach(async()=>{f=await storageFixture();});
+afterEach(async()=>{await f.close();});
+async function waitBlocked(pid:number) {
+  const end=Date.now()+2500;
+  while(Date.now()<end) {
+    const r=await f.db.pool.query(`SELECT 1 FROM pg_stat_activity
+      WHERE datname=current_database() AND $1=ANY(pg_blocking_pids(pid))`,[pid]);
+    if(r.rowCount) return;
+    await new Promise<void>(resolve=>setImmediate(resolve));
+  }
+  throw new Error('bloqueo_no_observado');
+}
+it.each(['personal','profile','group'] as const)('%s espera usuario sin ocupar presupuesto',async kind=>{
+  const c=await f.db.pool.connect();
+  let pending:Promise<unknown>|undefined;
+  try {
+    await c.query('BEGIN');
+    const pid=(await c.query('SELECT pg_backend_pid() pid')).rows[0].pid;
+    await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[f.ids.Owner]);
+    const target:Target=kind==='group'?f.groupTarget:kind==='personal'?f.personalTarget:{kind:'profile'};
+    pending=f.repo.reserve(f.ids.Owner,target);
+    // Manejar el rechazo inmediatamente; no dejar promesas rechazadas sin consumidor.
+    const settled=pending.then(()=>null,e=>e);
+    await waitBlocked(pid);
+    await c.query('SELECT singleton FROM attachment_budget WHERE singleton FOR UPDATE NOWAIT');
+    await c.query('COMMIT');
+    expect(await settled).toBeNull();
+  } finally {await c.query('ROLLBACK');c.release();if(pending) await pending.catch(()=>{});}
+});
+it('grupo espera su fila sin ocupar presupuesto',async()=>{
+  const c=await f.db.pool.connect();
+  let pending:Promise<unknown>|undefined;
+  try {
+    await c.query('BEGIN');
+    const pid=(await c.query('SELECT pg_backend_pid() pid')).rows[0].pid;
+    await c.query('SELECT id FROM user_groups WHERE id=$1 FOR UPDATE',[f.group]);
+    pending=f.repo.reserve(f.ids.Reader,f.groupTarget);
+    const settled=pending.then(()=>null,e=>e);
+    await waitBlocked(pid);
+    await c.query('SELECT singleton FROM attachment_budget WHERE singleton FOR UPDATE NOWAIT');
+    await c.query('COMMIT');
+    // Reader es miembro, pero no autor ni gestor de esta nota.
+    expect(await settled).toMatchObject({code:'ATTACHMENT_DENIED'});
+  } finally {await c.query('ROLLBACK');c.release();if(pending) await pending.catch(()=>{});}
+});
+```
+
+- [ ] **Step 2: Ejecutar el rojo.** `npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/groupLockOrder.test.ts`. Esperado rc 1, cuatro fallos `55P03`: B12 ocupa presupuesto mientras espera usuarios/grupo. No se acepta un timeout del test como evidencia de orden.
+
+- [ ] **Step 3: Crear el prefijo y sustituir `AttachmentRepository.target`.** `groupLocks.ts` completo:
+
+```ts
+import { PoolClient } from 'pg';
+export async function lockPrincipals(c:PoolClient, users:string[], groups:string[]=[]) {
+  const u=await c.query<{id:string;password:string}>(
+    'SELECT id,password FROM users WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE',
+    [[...new Set(users)].sort()]);
+  const g=await c.query<{id:string;owner_id:string}>(
+    'SELECT id,owner_id FROM user_groups WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE',
+    [[...new Set(groups)].sort()]);
+  return {users:u.rows,groups:g.rows};
+}
+export async function lockAccountGroups(c:PoolClient,user:string) {
+  const principals=await lockPrincipals(c,[user]);
+  const ids=(await c.query<{id:string}>(`SELECT id FROM user_groups WHERE owner_id=$1
+    UNION SELECT group_id FROM group_members WHERE user_id=$1
+    UNION SELECT group_id FROM group_notes WHERE user_id=$1 ORDER BY id`,[user])).rows.map(r=>r.id);
+  const groups=(await lockPrincipals(c,[],ids)).groups;
+  return {users:principals.users,groups};
+}
+```
+
+Añadir `import { lockPrincipals } from '../services/groupLocks';` en `repository.ts` y sustituir `target` completo:
+
+```ts
+async target(c:PoolClient,actor:string,t:Target) {
+  const kind=t.kind==='group'?'group':'personal';
+  const owner=kind==='group'?t.groupId:actor;
+  if(!owner) throw new AttachmentError('ATTACHMENT_DENIED',404);
+  const p=await lockPrincipals(c,[actor],kind==='group'?[owner]:[]);
+  if(p.users.length!==1 || (kind==='group' && p.groups.length!==1))
+    throw new AttachmentError('ATTACHMENT_DENIED',404);
+  let role='owner';
+  if(kind==='group') {
+    const m=(await c.query('SELECT role FROM group_members WHERE group_id=$1 AND user_id=$2',[owner,actor])).rows[0];
+    if(!m) throw new AttachmentError('ATTACHMENT_DENIED',404);
+    role=m.role;
+  }
+  await c.query('SELECT singleton FROM attachment_budget WHERE singleton FOR UPDATE');
+  const column=kind==='group'?'group_id':'user_id';
+  await c.query(`INSERT INTO attachment_scopes(kind,${column}) VALUES($1,$2) ON CONFLICT(${column}) DO NOTHING`,[kind,owner]);
+  const scope=(await c.query(`SELECT * FROM attachment_scopes WHERE ${column}=$1 FOR UPDATE`,[owner])).rows[0];
+  if(t.id && t.kind!=='profile') {
+    const table=t.kind==='group'?'group_notes':'notes';
+    const n=(await c.query(`SELECT * FROM ${table} WHERE id=$1 FOR UPDATE`,[t.id])).rows[0];
+    if(!n || (kind==='personal' && (n.user_id!==actor || n.is_deleted)) ||
+      (kind==='group' && (n.group_id!==owner || (n.user_id!==actor && !['owner','admin'].includes(role)))))
+      throw new AttachmentError('ATTACHMENT_DENIED',404);
+  }
+  return scope;
+}
+```
+
+En `accountDeletion.ts`, importar `lockAccountGroups` y añadir `await lockAccountGroups(client, userId);` como primera línea del callback de `withTransaction`, antes de `lockStorage`. Mantener todavía el 409 y todos los pasos de B12. En `noteLifecycle.ts`, importar `lockPrincipals` y añadir `await lockPrincipals(client, [userId]);` al inicio de `mutateOwnedNotes`, antes de `lockStorage`. `expireTrash` no adquiere usuarios o grupos y conserva presupuesto, ámbitos, notas.
+
+En `UserGroupCrudController.createUserGroup`, importar `lockPrincipals` y añadir inmediatamente después de definir `ownerId`, antes del INSERT:
+
+```ts
+if ((await lockPrincipals(client,[ownerId])).users.length!==1)
+  throw new ForbiddenError('No tienes acceso a este grupo');
+```
+
+Crear notas personales y de grupo ya llama a `repo.target` antes del INSERT y a `addLocked` con los mismos principales y nota, según el diff construido; no añadir otro bloqueo posterior. `pipeline`, `discard`, conversión y worker solo toman el sufijo y no bloquean usuarios/grupos. La FK del perfil en `guard_attachment_link` de 008 vuelve a tomar un usuario ya bloqueado por `target`; los escritores online no llegan allí sin ese prefijo. `runBackfill` y `linkAttachment` son de relleno con escrituras detenidas, no rutas de usuario. Para los dobles unitarios que consumen estos métodos, añadir en su fábrica existente `lockPrincipals: jest.fn(), lockAccountGroups: jest.fn()` y fijar en cada `beforeEach` `lockPrincipals.mockResolvedValue({users:[{id:'u',password:'hash'}],groups:[]})` y `lockAccountGroups.mockResolvedValue({users:[{id:'u',password:'hash'}],groups:[]})`; los tests SQL nuevos no usan esos dobles.
+
+- [ ] **Step 4: Ejecutar el verde.** Comando de Step 2: rc 0, 1 suite/4 tests. `npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/attachmentQuota.test.ts src/__tests__/pg/attachmentDeletion.test.ts src/__tests__/pg/sharingRaces.test.ts`: rc 0, mismas guardas de B12. Acumulado PG 30/329; backend, Vitest y e2e sin cambios de recuento.
+
+- [ ] **Step 5: Formato y tipos.** `cd backend && npx prettier --write src/services/groupLocks.ts src/attachments/repository.ts src/services/accountDeletion.ts src/utils/noteLifecycle.ts src/controllers/usergroup/UserGroupCrudController.ts src/__tests__/pg/groupLockOrder.test.ts && npm run typecheck`; esperado rc 0. Formatear los archivos de dobles modificados con el mismo Prettier; no cambiar su número de casos.
+
+- [ ] **Step 6: Commit.** `git add backend/src` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "fix(grupos): ordena usuarios y grupos antes del almacenamiento"`. Esperado commit creado con los cuatro casos nuevos verdes registrados.
+
+### Task 13.3: Autoridad vigente, transferencia reautenticada y escrituras de grupo
+
+**Files:** crear `backend/src/services/groupOperations.ts`, `backend/src/__tests__/helpers/ownershipFixture.ts`, `backend/src/__tests__/pg/groupOwnershipHttp.test.ts`; modificar `backend/src/controllers/usergroup/{GroupMemberController,GroupNoteController,UserGroupCrudController}.ts`, `backend/src/routes/userGroupsRoutes.ts`, `backend/src/validation/schemas/group.schema.ts` y sus tests unitarios de controladores. Conservar los alias retirados por B11/B12.
+
+**Interfaces:**
+
+- Consumes: `lockPrincipals`, `AttachmentRepository.tx/target`, esquemas cerrados de B4, `requireGroupMember`, proyección de medios B11.
+- Produces: transferencia con contraseña, `owner_id` y roles atómicos; solo owner cambia roles; expulsión y salida serializadas; edición y pin revalidan pertenencia dentro de la transacción.
+
+- [ ] **Step 1: Crear fixture y treinta casos HTTP.** `ownershipFixture.ts`:
+
+```ts
+import bcrypt from 'bcrypt';
+import { storageFixture } from './storageFixture';
+export const ownershipPassword='Clave-B13-1A';
+export async function ownershipFixture() {
+  const f=await storageFixture();
+  await f.db.pool.query('UPDATE users SET password=$1',[await bcrypt.hash(ownershipPassword,4)]);
+  await f.db.pool.query(`INSERT INTO group_members(group_id,user_id,role)
+    VALUES($1,$2,'admin'),($1,$3,'admin')`,[f.group,f.ids.Editor,f.ids.Revoked]);
+  return {...f,base:'/api/user-groups/'+f.group};
+}
+```
+
+`groupOwnershipHttp.test.ts` completo:
+
+```ts
+import request from 'supertest';
+import { ownershipFixture,ownershipPassword as password } from '../helpers/ownershipFixture';
+let f:Awaited<ReturnType<typeof ownershipFixture>>;
+beforeEach(async()=>{f=await ownershipFixture();});
+afterEach(async()=>{await f.close();});
+const transfer=(who='Owner',body:object={newOwnerId:f.ids.Reader,password})=>
+  request(f.app).post(f.base+'/transfer-ownership').set(f.headers[who]).send(body);
+describe.each(['salida','expulsion'])('autor tras %s',mode=>{
+  beforeEach(async()=>{
+    await f.db.pool.query('UPDATE group_notes SET user_id=$1 WHERE id=$2',[f.ids.Reader,f.groupNote]);
+    await f.db.pool.query('UPDATE attachments SET uploader_id=$1 WHERE id=$2',[f.ids.Reader,f.groupPending.id]);
+    const r=mode==='salida'
+      ?await request(f.app).post(f.base+'/leave').set(f.headers.Reader).send({})
+      :await request(f.app).delete(f.base+'/members/'+f.ids.Reader).set(f.headers.Owner).send({});
+    expect(r.status).toBe(200);
+  });
+  it.each(['lista','lectura','edicion','pin','borrado','subida','enlace','imagen'])('deniega %s y sus alias',async op=>{
+    const note=f.base+'/notes/'+f.groupNote;
+    const attempts:Record<string,()=>PromiseLike<{status:number}>>={
+      lista:()=>request(f.app).get(f.base+'/notes').set(f.headers.Reader),
+      lectura:()=>request(f.app).get(note).set(f.headers.Reader),
+      edicion:()=>request(f.app).put(note).set(f.headers.Reader).send({title:'No cambia'}),
+      pin:()=>request(f.app).patch(note+'/pin').set(f.headers.Reader).send({}),
+      borrado:()=>request(f.app).delete(note).set(f.headers.Reader).send({}),
+      subida:()=>request(f.app).post(f.base+'/notes/upload-image').set(f.headers.Reader),
+      enlace:()=>request(f.app).post(note+'/attachments').set(f.headers.Reader).send({attachmentId:f.groupPending.id}),
+      imagen:()=>request(f.app).get(f.urls.group).set('Cookie',f.cookies.Reader),
+    };
+    expect([403,404]).toContain((await attempts[op]()).status);
+    if(op==='imagen') {
+      expect((await request(f.app).head(f.urls.group).set('Cookie',f.cookies.Reader)).status).toBe(404);
+      expect((await request(f.app).get(f.urls.groupPending).set('Cookie',f.cookies.Reader)).status).toBe(404);
+    }
+    if(op==='borrado') for(const alias of [
+      '/api/groups/notes/'+f.groupNote+'/images/0',
+      '/api/user-groups/notes/'+f.groupNote+'/images/0'])
+      expect([403,404]).toContain((await request(f.app).delete(alias).set(f.headers.Reader).send({})).status);
+    if(op==='subida') expect((await request(f.app).post('/api/uploads/group-note-image').set(f.headers.Reader)).status).toBe(404);
+    expect((await f.db.pool.query('SELECT title FROM group_notes WHERE id=$1',[f.groupNote])).rowCount).toBe(1);
+  });
+});
+it.each([
+  ['valida',200],['incorrecta',403],['ausente',400],['inactivo',400],['mismo',400],
+] as const)('transferencia %s',async(mode,status)=>{
+  const body:Record<string,unknown>={newOwnerId:f.ids.Reader,password};
+  if(mode==='incorrecta') body.password='incorrecta';
+  if(mode==='ausente') delete body.password;
+  if(mode==='inactivo') body.newOwnerId=f.ids.Stranger;
+  if(mode==='mismo') body.newOwnerId=f.ids.Owner;
+  const r=await transfer('Owner',body);
+  expect(r.status).toBe(status);
+  const owner=(await f.db.pool.query('SELECT owner_id FROM user_groups WHERE id=$1',[f.group])).rows[0].owner_id;
+  expect(owner).toBe(status===200?f.ids.Reader:f.ids.Owner);
+  if(status===200) expect((await f.db.pool.query('SELECT role FROM group_members WHERE group_id=$1 AND user_id=$2',[f.group,f.ids.Owner])).rows[0].role).toBe('admin');
+});
+it.each([
+  ['Editor','role','Reader','admin',403],['Editor','role','Revoked','member',403],
+  ['Editor','remove','Revoked','member',403],['Editor','remove','Owner','member',403],
+  ['Reader','role','Editor','member',403],['Editor','add','Stranger','admin',403],
+  ['Owner','role','Reader','admin',200],
+] as const)('%s %s %s requiere autoridad',async(who,op,target,role,status)=>{
+  const url=f.base+'/members';
+  const r=op==='role'?await request(f.app).put(url+'/'+f.ids[target]+'/role').set(f.headers[who]).send({role})
+    :op==='remove'?await request(f.app).delete(url+'/'+f.ids[target]).set(f.headers[who]).send({})
+    :await request(f.app).post(url).set(f.headers[who]).send({recipientUserId:f.ids[target],role});
+  expect(r.status).toBe(status);
+});
+it.each(['post','delete'] as const)('owner no sale por %s',async method=>{
+  const url=method==='post'?f.base+'/leave':f.base+'/members/'+f.ids.Owner;
+  expect((await request(f.app)[method](url).set(f.headers.Owner).send({})).status).toBe(403);
+  expect((await f.db.pool.query("SELECT count(*)::int n FROM group_members WHERE group_id=$1 AND role='owner'",[f.group])).rows[0].n).toBe(1);
+});
+```
+
+- [ ] **Step 2: Ejecutar el rojo.** `npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/groupOwnershipHttp.test.ts`. Esperado rc 1: falta contraseña en el contrato de transferencia y el admin aún puede promover miembros ordinarios. Los 16 casos de denegación tras salir/expulsar y los dos de salida owner son guardas verdes de B1/B11/B12; no atribuirlos a una vulnerabilidad nueva. Cada caso usa HTTP y BD reales.
+
+- [ ] **Step 3: Crear operaciones y conectar controladores.** `groupOperations.ts`:
+
+```ts
+import bcrypt from 'bcrypt';
+import { PoolClient } from 'pg';
+import { attachmentRepository } from '../attachments/runtime';
+import { lockPrincipals } from './groupLocks';
+import { BadRequestError,ForbiddenError,NotFoundError } from '../errors/AppError';
+export async function reauthenticate(hash:string,password:unknown) {
+  if(typeof password!=='string' || password.length===0) throw new BadRequestError('La contraseña actual es obligatoria');
+  if(!await bcrypt.compare(password,hash)) throw new ForbiddenError('Contraseña incorrecta','REAUTH_FAILED');
+}
+export async function membership(c:PoolClient,group:string,actor:string) {
+  const m=(await c.query('SELECT role FROM group_members WHERE group_id=$1 AND user_id=$2',[group,actor])).rows[0];
+  if(!m) throw new ForbiddenError('No tienes acceso a este grupo');
+  return m.role as 'owner'|'admin'|'member';
+}
+export async function groupTransaction<T>(actor:string,group:string,others:string[],
+  work:(c:PoolClient,role:string,owner:string,hash:string)=>Promise<T>) {
+  return attachmentRepository().tx(async c=>{
+    const p=await lockPrincipals(c,[actor,...others],[group]);
+    const user=p.users.find(u=>u.id===actor);
+    if(!user || !p.groups.length) throw new ForbiddenError('No tienes acceso a este grupo');
+    const role=await membership(c,group,actor);
+    return work(c,role,p.groups[0].owner_id,user.password);
+  });
+}
+export async function transferGroup(actor:string,group:string,target:string,password:unknown) {
+  if(!target || target===actor) throw new BadRequestError('Selecciona otro miembro activo');
+  return groupTransaction(actor,group,[target],async(c,role,owner,hash)=>{
+    if(role!=='owner' || owner!==actor) throw new ForbiddenError('Solo el propietario puede transferir la propiedad');
+    await reauthenticate(hash,password);
+    if(!(await c.query('SELECT 1 FROM group_members WHERE group_id=$1 AND user_id=$2',[group,target])).rowCount)
+      throw new BadRequestError('El nuevo propietario debe ser miembro activo');
+    await c.query("UPDATE group_members SET role='admin' WHERE group_id=$1 AND user_id=$2",[group,actor]);
+    await c.query("UPDATE group_members SET role='owner' WHERE group_id=$1 AND user_id=$2",[group,target]);
+    await c.query('UPDATE user_groups SET owner_id=$1 WHERE id=$2',[target,group]);
+  });
+}
+export async function changeMember(actor:string,group:string,target:string,
+  action:'add'|'remove'|'role',wanted:string='member') {
+  if(!target || !['admin','member'].includes(wanted)) throw new BadRequestError('Miembro o rol inválido');
+  return groupTransaction(actor,group,[target],async(c,role,owner)=>{
+    const existing=(await c.query('SELECT role FROM group_members WHERE group_id=$1 AND user_id=$2',[group,target])).rows[0];
+    if(action==='add') {
+      if(!['owner','admin'].includes(role) || (wanted==='admin' && role!=='owner'))
+        throw new ForbiddenError('Solo el propietario puede nombrar administradores');
+      if(!(await c.query('SELECT id FROM users WHERE id=$1',[target])).rowCount) throw new NotFoundError('Usuario no encontrado');
+      if(existing) throw new BadRequestError('El usuario ya es miembro del grupo');
+      await c.query('INSERT INTO group_members(group_id,user_id,role) VALUES($1,$2,$3)',[group,target,wanted]);
+    } else {
+      if(!existing) throw new NotFoundError('Miembro no encontrado');
+      if(target===owner || existing.role==='owner') throw new ForbiddenError('Transfiere la propiedad o elimina el grupo antes de salir');
+      if(action==='role') {
+        if(role!=='owner' || actor!==owner) throw new ForbiddenError('Solo el propietario puede cambiar roles');
+        await c.query('UPDATE group_members SET role=$3 WHERE group_id=$1 AND user_id=$2',[group,target,wanted]);
+      } else {
+        if(target!==actor && role!=='owner' && !(role==='admin' && existing.role==='member'))
+          throw new ForbiddenError('No puedes eliminar a este miembro');
+        await c.query('DELETE FROM group_members WHERE group_id=$1 AND user_id=$2',[group,target]);
+        return null;
+      }
+    }
+    return (await c.query(`SELECT gm.id,gm.user_id,gm.role,gm.joined_at,u.username,u.profile_image
+      FROM group_members gm JOIN users u ON u.id=gm.user_id WHERE gm.group_id=$1 AND gm.user_id=$2`,[group,target])).rows[0];
+  });
+}
+export async function patchGroup(actor:string,group:string,fields:{name?:string;description?:string}) {
+  return groupTransaction(actor,group,[],async(c,role)=>{
+    if(!['owner','admin'].includes(role)) throw new ForbiddenError('No puedes modificar este grupo');
+    return (await c.query(`UPDATE user_groups SET name=coalesce($2,name),description=coalesce($3,description)
+      WHERE id=$1 RETURNING *`,[group,fields.name,fields.description])).rows[0];
+  });
+}
+export async function writeGroupNote(actor:string,group:string,id:string,
+  fields:{title?:string;content?:string;color?:string|null},pin=false) {
+  const repo=attachmentRepository();
+  return repo.tx(async c=>{
+    await repo.target(c,actor,{kind:'group',groupId:group,id});
+    await c.query(`UPDATE group_notes SET title=coalesce($2,title),content=coalesce($3,content),
+      color=CASE WHEN $4 THEN $5 ELSE color END,is_pinned=CASE WHEN $6 THEN NOT is_pinned ELSE is_pinned END,
+      updated_at=CURRENT_TIMESTAMP WHERE id=$1`,[id,fields.title,fields.content,'color' in fields,fields.color,pin]);
+    return (await c.query(`SELECT gn.*,coalesce(u.username,'Cuenta eliminada') AS created_by_username
+      FROM group_notes gn LEFT JOIN users u ON u.id=gn.user_id WHERE gn.id=$1`,[id])).rows[0];
+  });
+}
+```
+
+En `group.schema.ts`, sustituir el esquema de transferencia y añadir el de borrado (se conecta en 13.4):
+
+```ts
+export const transferOwnershipSchema=z.object({newOwnerId:z.string().uuid(),password:z.string().min(1)}).strict();
+export const deleteGroupSchema=z.object({password:z.string().min(1),confirmAllContent:z.literal(true)}).strict();
+```
+
+No recortar ni transformar contraseñas. Un fallo de reautenticación es 403 `REAUTH_FAILED`, distinto del 401 de sesión; el cliente no gasta una renovación B7 en una contraseña errónea.
+
+En `GroupMemberController`, importar `changeMember, transferGroup` y sustituir estos cinco métodos completos; `inviteUserByEmail` conserva su delegación a `addGroupMember` y por tanto las mismas reglas:
+
+```ts
+async addGroupMember(req:Request,res:Response,next:NextFunction):Promise<void> {
+  try {const member=await changeMember(req.user!.id,req.params.id,req.body.recipientUserId,'add',req.body.role??'member');
+    res.status(201).json({message:'Miembro añadido correctamente',member});} catch(e){next(e);}
+}
+async removeGroupMember(req:Request,res:Response,next:NextFunction):Promise<void> {
+  try {await changeMember(req.user!.id,req.params.id,req.params.userId,'remove');
+    res.json({message:'Miembro eliminado correctamente'});} catch(e){next(e);}
+}
+async updateMemberRole(req:Request,res:Response,next:NextFunction):Promise<void> {
+  try {const member=await changeMember(req.user!.id,req.params.id,req.params.userId,'role',req.body.role);
+    res.json({message:'Rol actualizado correctamente',member});} catch(e){next(e);}
+}
+async leaveGroup(req:Request,res:Response,next:NextFunction):Promise<void> {
+  try {await changeMember(req.user!.id,req.params.id,req.user!.id,'remove');
+    res.json({message:'Has abandonado el grupo correctamente'});} catch(e){next(e);}
+}
+async transferOwnership(req:Request,res:Response,next:NextFunction):Promise<void> {
+  try {await transferGroup(req.user!.id,req.params.id,req.body.newOwnerId,req.body.password);
+    res.json({message:'Propiedad del grupo transferida correctamente'});} catch(e){next(e);}
+}
+```
+
+En `GroupNoteController`, importar `writeGroupNote` y sustituir `updateGroupNote` y `togglePinGroupNote`:
+
+```ts
+async updateGroupNote(req:Request,res:Response,next:NextFunction):Promise<void> {
+  try {const note=await writeGroupNote(req.user!.id,req.params.id,req.params.noteId,req.body);
+    res.json({message:'Nota actualizada correctamente',note});}
+  catch(e){if(e instanceof AttachmentError){res.status(e.status).json({code:e.code});return;}next(e);}
+}
+async togglePinGroupNote(req:Request,res:Response,next:NextFunction):Promise<void> {
+  try {const note=await writeGroupNote(req.user!.id,req.params.id,req.params.noteId,{},true);
+    res.json({message:'Estado de fijado actualizado',note});}
+  catch(e){if(e instanceof AttachmentError){res.status(e.status).json({code:e.code});return;}next(e);}
+}
+```
+
+Los lectores de grupo sustituyen literalmente `JOIN users u ON gn.user_id = u.id` por `LEFT JOIN users u ON gn.user_id = u.id` y `u.username as created_by_username` por `coalesce(u.username, 'Cuenta eliminada') as created_by_username`. No se guarda ningún nombre alternativo. Aplicar también la variante `AS` si aparece en la base reconciliada. `mediaResponses` sigue proyectando las asociaciones, no `images` histórico. En `UserGroupCrudController`, importar `patchGroup` y sustituir `updateUserGroup`, `renameUserGroup`, `updateGroupDescription` por estos métodos:
+
+```ts
+async updateUserGroup(req:Request,res:Response,next:NextFunction):Promise<void> {
+  try {const group=await patchGroup(req.user!.id,req.params.id,req.body);
+    res.json({message:'Grupo actualizado exitosamente',group});}catch(e){next(e);}
+}
+async renameUserGroup(req:Request,res:Response,next:NextFunction):Promise<void> {
+  try {const group=await patchGroup(req.user!.id,req.params.id,{name:req.body.name});
+    res.json({success:true,message:'Nombre del grupo actualizado correctamente',group});}catch(e){next(e);}
+}
+async updateGroupDescription(req:Request,res:Response,next:NextFunction):Promise<void> {
+  try {const group=await patchGroup(req.user!.id,req.params.id,{description:req.body.description});
+    res.json({success:true,message:'Descripción del grupo actualizada correctamente',group});}catch(e){next(e);}
+}
+```
+
+En `userGroupsRoutes.ts`, después de POST `/` y antes de GET `/:id`, insertar este middleware limitado a ids con formato UUID (PB-48):
+
+```ts
+router.use(
+  '/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})',
+  checkParams(op.idParams),
+  requireGroupMember
+);
+```
+
+El segmento `notes` no coincide: POST `/api/user-groups/notes/upload-image` y DELETE `/api/user-groups/notes/:noteId/images/0` siguen hasta el 404 existente, sin convertirse en 400. Mantener sin cambios los casos 404 de `groupAccess.test.ts`, incluida la aserción de que el parser no se llama, y el caso del alias de borrado de `groupOwnershipHttp.test.ts`. Mantener `preventOwnerExit` como rechazo temprano, y la comprobación autoritativa dentro de `changeMember`. Retirar imports que queden sin consumidores (`buildPartialUpdate` en GroupNote, por ejemplo); no reabrir alias muertos. Las rutas de adjuntos montadas antes usan `repo.target` y las de medios usan `visibleAttachments`, ambas con membresía vigente antes de atribución.
+
+Los tests unitarios de adaptación HTTP conservan sus casos y pasan a doblar `changeMember`, `transferGroup`, `patchGroup` y `writeGroupNote` en el límite del servicio: las pruebas de transacción pasan a los treinta casos PG, sin afirmar que un mock demuestra serialización. Usar este mock parcial para conservar `groupTransaction` real en los casos de rollback/release; importarlo del mismo módulo, sin sustituirlo por `jest.fn()`:
+
+```ts
+jest.mock('../services/groupOperations',()=>({
+  ...jest.requireActual('../services/groupOperations'),
+  changeMember:jest.fn(),transferGroup:jest.fn(),patchGroup:jest.fn(),writeGroupNote:jest.fn(),
+}));
+```
+
+Fijar `mockResolvedValue`/`mockRejectedValue` en el caso. Ejemplo completo del reemplazo del caso de transferencia feliz, conservando su título existente:
+
+```ts
+const transfer=jest.mocked(transferGroup);
+transfer.mockResolvedValue(undefined);
+const req=makeReq({body:{newOwnerId:MEMBER_ID,password:'Clave-B13-1A'}}) as Request;
+const res=makeRes() as Response;
+await controller.transferOwnership(req,res,mockNext as unknown as NextFunction);
+expect(transfer).toHaveBeenCalledWith(req.user!.id,req.params.id,MEMBER_ID,'Clave-B13-1A');
+expect(res.json).toHaveBeenCalledWith({message:'Propiedad del grupo transferida correctamente'});
+expect(mockNext).not.toHaveBeenCalled();
+```
+
+Para cada rechazo de los casos existentes, el doble rechaza con su `BadRequestError`, `NotFoundError` o `ForbiddenError` ya esperado; para fallo SQL rechaza con el error sintético del caso y se comprueba delegación a `next`. No eliminar los casos de rollback/release: comprobarlos contra `groupTransaction` con el cliente de prueba existente, usando la misma operación y fallo que tenían. El caso histórico que menciona 400 de salida owner conserva identidad para compare-gate, pero su aserción pasa a 403, igual que el router B1; documentar esa diferencia en el commit. Todos los bloqueos nuevos se prueban realmente en PG.
+
+En `ownerExit.test.ts`, sustituir su `beforeEach` por este bloque. Conserva los cuatro casos y sus aserciones de DELETE, y permite que el nuevo servicio use un cliente transaccional sin convertir estas guardas unitarias en la prueba de concurrencia:
+
+```ts
+beforeEach(()=>{
+  query.mockReset().mockImplementation(async(sql:string,values:unknown[] = [])=>{
+    if(sql.startsWith('SELECT id,password FROM users'))
+      return {rows:(values[0] as string[]).map(id=>({id,password:'hash'})),rowCount:1};
+    if(sql.includes('FROM user_groups')) return {rows:[{id:group,owner_id:owner}],rowCount:1};
+    if(sql.includes('SELECT role')) return {rows:[{role:values[1]===owner?'owner':'member'}],rowCount:1};
+    return {rows:[],rowCount:1};
+  });
+  (pool.connect as jest.Mock).mockResolvedValue({query,release:jest.fn()});
+});
+```
+
+- [ ] **Step 4: Ejecutar el verde.** Comando de Step 2: rc 0, 1 suite/30 tests. Ejecutar una vez las guardas adaptadas y de alias: `npm --prefix backend run test:ci -- --runInBand --runTestsByPath src/__tests__/groupMember.controller.test.ts src/__tests__/groupNote.controller.test.ts src/__tests__/userGroupCrud.controller.test.ts src/__tests__/ownerExit.test.ts src/__tests__/groupAccess.test.ts`; esperado rc 0, mismo número de casos y los 404 de `groupAccess` intactos. Acumulado PG 31/359; backend 63/683, Vitest 41/254 y e2e 42 + 1.
+
+- [ ] **Step 5: Formato y tipos.** `cd backend && npx prettier --write src/services/groupOperations.ts src/controllers/usergroup src/routes/userGroupsRoutes.ts src/validation/schemas/group.schema.ts src/__tests__/helpers/ownershipFixture.ts src/__tests__/pg/groupOwnershipHttp.test.ts src/__tests__/groupMember.controller.test.ts src/__tests__/groupNote.controller.test.ts src/__tests__/userGroupCrud.controller.test.ts && npm run typecheck`; esperado rc 0.
+
+- [ ] **Step 6: Commit.** `git add backend/src` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(grupos): exige autoridad vigente y contraseña para transferir"`. Esperado commit creado; conservar resultados dirigidos y recuentos.
+
+### Task 13.4: Baja atómica, cola compartida y cierre de B12-C1
+
+**Files:** crear `backend/src/attachments/purge.ts`, `backend/src/services/groupDeletion.ts`, `backend/src/__tests__/pg/groupAccountDeletion.test.ts`; sustituir `backend/src/services/accountDeletion.ts`; modificar `backend/src/controllers/accountController.ts`, `backend/src/controllers/usergroup/{UserGroupCrudController,GroupNoteController}.ts`, `backend/src/routes/{accountRoutes,userGroupsRoutes}.ts`, `backend/src/utils/noteLifecycle.ts`, `backend/src/__tests__/{accountDeletion,account.controller,notes.controller,groupNote.controller}.test.ts`.
+
+**Interfaces:**
+
+- Consumes: 009, `groupTransaction`, `lockAccountGroups`, `reauthenticate`, `lockStorage`, `unlinkTargets`, `enqueueUnreferenced`, worker y `clearSessionCookies`.
+- Produces: `purgeTargets`, DELETE grupo reautenticado y confirmado, POST `/account/deletion-preview`, DELETE `/account/delete` con acciones propias y sin efectos parciales; reservas/trabajos técnicos intactos. Aquí se retira el 409 por contribuciones de B1, nunca antes.
+
+- [ ] **Step 1: Crear catorce pruebas PG.** `groupAccountDeletion.test.ts`:
+
+```ts
+import request from 'supertest';
+import { ownershipFixture,ownershipPassword as password } from '../helpers/ownershipFixture';
+let f:Awaited<ReturnType<typeof ownershipFixture>>;
+beforeEach(async()=>{f=await ownershipFixture();});
+afterEach(async()=>{await f.close();});
+const dropGroup=(who='Owner',body:object={password,confirmAllContent:true})=>
+  request(f.app).delete(f.base).set(f.headers[who]).send(body).then(r=>r);
+const dropAccount=(who='Reader')=>request(f.app).delete('/api/account/delete').set(f.headers[who]).send({password}).then(r=>r);
+const transfer=(target=f.ids.Reader)=>request(f.app).post(f.base+'/transfer-ownership').set(f.headers.Owner)
+  .send({newOwnerId:target,password}).then(r=>r);
+async function jobs() {return (await f.db.pool.query('SELECT attachment_id FROM file_deletion_jobs')).rows.map(r=>r.attachment_id);}
+async function simultaneous(a:()=>Promise<{status:number}>,b:()=>Promise<{status:number}>) {
+  // Tras COMMIT cualquiera puede adquirir primero; las aserciones aceptan ambos resultados válidos.
+  // Los 2500 ms para observar la espera dejan 500 ms antes del lock_timeout de 3 s.
+  const c=await f.db.pool.connect();
+  const pending:Promise<{status:number}>[]=[];
+  try {
+    await c.query('BEGIN');
+    await c.query('SELECT id FROM users ORDER BY id FOR UPDATE');
+    const pid=(await c.query('SELECT pg_backend_pid() pid')).rows[0].pid;
+    pending.push(a(),b());
+    const settled=Promise.all(pending);
+    const end=Date.now()+2500;
+    let waiting=false;
+    while(Date.now()<end) {
+      const r=await f.db.pool.query(`SELECT count(*)::int n FROM pg_stat_activity
+        WHERE datname=current_database() AND wait_event_type='Lock' AND pid<>$1`,[pid]);
+      if(r.rows[0].n>=2){waiting=true;break;}
+      await new Promise<void>(resolve=>setImmediate(resolve));
+    }
+    expect(waiting).toBe(true);
+    await c.query('COMMIT');
+    return (await settled).map(r=>r.status);
+  } finally {await c.query('ROLLBACK');c.release();await Promise.allSettled(pending);}
+}
+it('B12-C1 borra grupo con adjuntos, encola y deniega inmediatamente sin 500',async()=>{
+  const image=(await f.db.pool.query('SELECT attachment_id FROM group_note_attachments WHERE note_id=$1',[f.groupNote])).rows[0].attachment_id;
+  expect((await dropGroup()).status).toBe(200);
+  expect(await jobs()).toEqual(expect.arrayContaining([image,f.groupPending.id]));
+  expect((await request(f.app).get(f.urls.group).set('Cookie',f.cookies.Reader)).status).toBe(404);
+  expect((await f.db.pool.query('SELECT id FROM user_groups WHERE id=$1',[f.group])).rowCount).toBe(0);
+  expect((await f.db.pool.query('SELECT s.group_id FROM file_deletion_jobs j JOIN attachment_scopes s ON s.id=j.scope_id WHERE j.attachment_id=$1',[image])).rows[0].group_id).toBeNull();
+});
+it.each([['password',403],['confirmation',400],['admin',403]] as const)('borrado rechaza %s sin efecto',async(kind,status)=>{
+  const body:Record<string,unknown>={password,confirmAllContent:true};
+  if(kind==='password') body.password='incorrecta';
+  if(kind==='confirmation') delete body.confirmAllContent;
+  expect((await dropGroup(kind==='admin'?'Editor':'Owner',body)).status).toBe(status);
+  expect(await jobs()).toEqual([]);
+  expect((await f.db.pool.query('SELECT id FROM group_notes WHERE id=$1',[f.groupNote])).rowCount).toBe(1);
+});
+it('owner recibe acciones propias sin cambios parciales',async()=>{
+  const r=await dropAccount('Owner');
+  expect(r.status).toBe(409);
+  expect(r.body.code).toBe('OWNED_GROUPS_PENDING');
+  expect(r.body.pendingGroups).toEqual([{id:f.group,name:'Grupo sintético',actions:['transferir','eliminar']}]);
+  expect(await jobs()).toEqual([]);
+  expect((await f.db.pool.query('SELECT id FROM notes WHERE id=$1',[f.note])).rowCount).toBe(1);
+});
+it('autor eliminado conserva nota e imagen sin nombre ni email anterior',async()=>{
+  await f.db.pool.query('UPDATE group_notes SET user_id=$1 WHERE id=$2',[f.ids.Reader,f.groupNote]);
+  await f.db.pool.query('UPDATE attachments SET uploader_id=$1 WHERE scope_id=(SELECT id FROM attachment_scopes WHERE group_id=$2)',[f.ids.Reader,f.group]);
+  expect((await dropAccount()).status).toBe(200);
+  const r=await request(f.app).get(f.base+'/notes/'+f.groupNote).set(f.headers.Owner);
+  expect(r.status).toBe(200);
+  expect(r.body.note).toMatchObject({user_id:null,created_by_username:'Cuenta eliminada'});
+  expect(JSON.stringify(r.body)).not.toMatch(/Reader|reader@example/);
+  expect((await request(f.app).get(f.urls.group).set('Cookie',f.cookies.Owner)).status).toBe(200);
+  expect((await request(f.app).get(f.urls.group).set('Cookie',f.cookies.Reader)).status).toBe(401);
+});
+it('baja personal retira enlaces, permisos y sesiones y conserva reserva y jobs técnicos',async()=>{
+  expect((await transfer()).status).toBe(200);
+  const reserved=await f.repo.reserve(f.ids.Owner,{kind:'personal'});
+  expect((await dropAccount('Owner')).status).toBe(200);
+  expect(await jobs()).toEqual(expect.arrayContaining([f.noteImage.id,f.pending.id,reserved.id]));
+  for(const table of ['notes','auth_sessions','auth_reset_digests'])
+    expect((await f.db.pool.query(`SELECT count(*)::int n FROM ${table} WHERE user_id=$1`,[f.ids.Owner])).rows[0].n).toBe(0);
+  expect((await f.db.pool.query('SELECT count(*)::int n FROM shared_notes WHERE owner_id=$1 OR shared_with_id=$1',[f.ids.Owner])).rows[0].n).toBe(0);
+  expect((await f.db.pool.query('SELECT count(*)::int n FROM attachment_reservations WHERE attachment_id=$1',[reserved.id])).rows[0].n).toBe(1);
+  expect((await f.db.pool.query('SELECT user_id FROM attachment_scopes WHERE id=$1',[f.personal])).rows[0].user_id).toBeNull();
+  expect((await request(f.app).get(f.urls.group).set('Cookie',f.cookies.Reader)).status).toBe(200);
+});
+it('fallo después de retirar enlaces revierte enlaces, estado y cola',async()=>{
+  await f.db.pool.query(`CREATE FUNCTION b13_fail() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN RAISE EXCEPTION 'fallo_sintetico'; END $$;
+    CREATE TRIGGER b13_fail BEFORE DELETE ON user_groups FOR EACH ROW EXECUTE FUNCTION b13_fail()`);
+  expect((await dropGroup()).status).toBe(500);
+  expect(await jobs()).toEqual([]);
+  expect((await request(f.app).get(f.urls.group).set('Cookie',f.cookies.Reader)).status).toBe(200);
+});
+it('preview reautentica y no permite pedir la lista de otra cuenta',async()=>{
+  const preview=(who:string,body:object)=>request(f.app).post('/api/account/deletion-preview').set(f.headers[who]).send(body);
+  expect((await preview('Reader',{password})).body.pendingGroups).toEqual([]);
+  expect((await preview('Reader',{password,userId:f.ids.Owner})).status).toBe(400);
+  expect((await preview('Owner',{password:'incorrecta'})).status).toBe(403);
+  expect((await preview('Owner',{password})).body.pendingGroups).toHaveLength(1);
+});
+it('dos transferencias concurrentes tienen un éxito y un propietario coherente',async()=>{
+  expect((await simultaneous(()=>transfer(),()=>transfer(f.ids.Editor))).sort()).toEqual([200,403]);
+  expect((await f.db.pool.query(`SELECT count(*)::int n FROM user_groups g JOIN group_members m
+    ON m.group_id=g.id AND m.user_id=g.owner_id AND m.role='owner' WHERE g.id=$1`,[f.group])).rows[0].n).toBe(1);
+});
+it('transferencia frente a baja del candidato nunca deja grupo sin propietario',async()=>{
+  const statuses=await simultaneous(()=>transfer(),()=>dropAccount());
+  expect([[200,409],[400,200]]).toContainEqual(statuses);
+  expect((await f.db.pool.query(`SELECT count(*)::int n FROM user_groups g JOIN group_members m
+    ON m.group_id=g.id AND m.user_id=g.owner_id AND m.role='owner' WHERE g.id=$1`,[f.group])).rows[0].n).toBe(1);
+});
+it('baja del autor frente a borrado del grupo termina sin interbloqueo ni 500',async()=>{
+  await f.db.pool.query('UPDATE group_notes SET user_id=$1 WHERE id=$2',[f.ids.Reader,f.groupNote]);
+  expect(await simultaneous(()=>dropGroup(),()=>dropAccount())).toEqual([200,200]);
+  expect((await f.db.pool.query('SELECT id FROM group_notes WHERE id=$1',[f.groupNote])).rowCount).toBe(0);
+  expect((await jobs()).length).toBeGreaterThan(0);
+});
+it.each(['post','delete'] as const)('autor no propietario sale por %s y conserva atribución',async method=>{
+  await f.db.pool.query('UPDATE group_notes SET user_id=$1 WHERE id=$2',[f.ids.Reader,f.groupNote]);
+  const url=method==='post'?f.base+'/leave':f.base+'/members/'+f.ids.Reader;
+  expect((await request(f.app)[method](url).set(f.headers.Reader).send({})).status).toBe(200);
+  expect((await f.db.pool.query('SELECT user_id FROM group_notes WHERE id=$1',[f.groupNote])).rows[0].user_id).toBe(f.ids.Reader);
+});
+```
+
+- [ ] **Step 2: Ejecutar el rojo.** `npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/groupAccountDeletion.test.ts`. Esperado rc 1: borrado de grupo rechaza el cuerpo nuevo y, con el contrato anterior, el DELETE llega a RESTRICT; baja de autor devuelve 409; no existe preview. Los dos casos de salida de autor y la carrera de transferencias son guardas verdes de 13.3. El caso de rollback espera deliberadamente 500 por fallo sintético, no tolera 500 en una baja válida.
+
+- [ ] **Step 3: Extraer la purga compartida y activarla antes de retirar el bloqueo.** Crear `attachments/purge.ts`:
+
+```ts
+import { PoolClient } from 'pg';
+import { enqueueUnreferenced,unlinkTargets } from './repository';
+export async function purgeTargets(c:PoolClient,now:Date,
+  targets:{personal?:string[];group?:string[];profile?:string[]},scopes:string[]=[],uploader:string|null=null) {
+  const personal=targets.personal??[], group=targets.group??[], profile=targets.profile??[];
+  const notes=(await c.query<{id:string;kind:'personal'|'group'}>(`
+    SELECT id,'personal' AS kind FROM notes WHERE id=ANY($1::uuid[])
+    UNION ALL SELECT id,'group' AS kind FROM group_notes WHERE id=ANY($2::uuid[]) OR user_id=$3
+    ORDER BY id,kind`,[personal,group,uploader])).rows;
+  for(const n of notes) await c.query(`SELECT id FROM ${n.kind==='personal'?'notes':'group_notes'} WHERE id=$1 FOR UPDATE`,[n.id]);
+  const ids=(await c.query<{id:string}>(`SELECT id FROM attachments WHERE scope_id=ANY($1::uuid[]) OR uploader_id=$5
+    OR id IN(SELECT attachment_id FROM note_attachments WHERE note_id=ANY($2::uuid[])
+      UNION SELECT attachment_id FROM group_note_attachments WHERE note_id=ANY($3::uuid[])
+      UNION SELECT attachment_id FROM profile_attachments WHERE user_id=ANY($4::uuid[])) ORDER BY id FOR UPDATE`,
+    [scopes,personal,group,profile,uploader])).rows.map(r=>r.id);
+  await c.query('SELECT attachment_id FROM attachment_reservations WHERE attachment_id=ANY($1::uuid[]) ORDER BY attachment_id FOR UPDATE',[ids]);
+  await c.query('SELECT attachment_id FROM file_deletion_jobs WHERE attachment_id=ANY($1::uuid[]) ORDER BY attachment_id FOR UPDATE',[ids]);
+  await unlinkTargets(c,'personal',personal,now);
+  await unlinkTargets(c,'group',group,now);
+  await unlinkTargets(c,'profile',profile,now);
+  // Incluye pendientes y reservas del ámbito que desaparece, además de enlaces retirados.
+  const scoped=(await c.query('SELECT id FROM attachments WHERE scope_id=ANY($1::uuid[]) ORDER BY id',[scopes])).rows.map(r=>r.id);
+  await enqueueUnreferenced(c,scoped,now);
+}
+```
+
+El llamador ya posee usuarios/grupos, presupuesto y todos los ámbitos afectados. `uploader` amplía bloqueos para el SET NULL, nunca decide la propiedad de un archivo de grupo. No se encola un objeto de grupo por haberlo subido la cuenta que se da de baja. Se conservan reservas y trabajos, sus bytes y sus claves técnicas hasta que el worker confirme la limpieza física. No hay `unlink`, `rename` ni acceso a paths en este módulo.
+
+En `noteLifecycle`, importar `purgeTargets` y sustituir las llamadas existentes a `unlinkTargets(client,'personal',permanent,sessionClock.now())` y `unlinkTargets(client,'personal',ids,sessionClock.now())` por, respectivamente:
+
+```ts
+await purgeTargets(client,sessionClock.now(),{personal:permanent});
+await purgeTargets(client,sessionClock.now(),{personal:ids});
+```
+
+En `GroupNoteController.deleteGroupNote`, sustituir su llamada a `unlinkTargets` por `await purgeTargets(c,repo.now(),{group:[t.id]});`. Conservar `repo.target` antes y el DELETE de nota después. Estos son los mismos enlaces y la misma cola de B12, extraídos para los tres tipos de baja.
+
+`groupDeletion.ts` completo:
+
+```ts
+import { groupTransaction,reauthenticate } from './groupOperations';
+import { ForbiddenError,BadRequestError } from '../errors/AppError';
+import { lockStorage } from '../attachments/repository';
+import { purgeTargets } from '../attachments/purge';
+import { sessionClock } from './sessionCredentials';
+export async function deleteGroupSafely(actor:string,group:string,password:unknown,confirmed:unknown) {
+  return groupTransaction(actor,group,[],async(c,role,owner,hash)=>{
+    if(role!=='owner'||owner!==actor) throw new ForbiddenError('Solo el propietario puede eliminar el grupo');
+    await reauthenticate(hash,password);
+    if(confirmed!==true) throw new BadRequestError('Confirma que se elimina el contenido de todos los miembros');
+    const scopes=(await c.query('SELECT id FROM attachment_scopes WHERE group_id=$1',[group])).rows.map(r=>r.id);
+    await lockStorage(c,scopes);
+    const ids=(await c.query('SELECT id FROM group_notes WHERE group_id=$1 ORDER BY id',[group])).rows.map(r=>r.id);
+    await purgeTargets(c,sessionClock.now(),{group:ids},scopes);
+    await c.query('DELETE FROM group_notes WHERE group_id=$1',[group]);
+    await c.query('DELETE FROM user_groups WHERE id=$1',[group]);
+  });
+}
+```
+
+Sustituir `accountDeletion.ts` completo. La lista se deriva exclusivamente del usuario autenticado y solo sale después de reautenticar; no aceptar un `userId` en el cuerpo ni la URL:
+
+```ts
+import { PoolClient } from 'pg';
+import { attachmentRepository } from '../attachments/runtime';
+import { lockStorage } from '../attachments/repository';
+import { purgeTargets } from '../attachments/purge';
+import { ConflictError,NotFoundError } from '../errors/AppError';
+import { lockAccountGroups } from './groupLocks';
+import { reauthenticate } from './groupOperations';
+import { sessionClock } from './sessionCredentials';
+export type OwnedGroup={id:string;name:string;actions:['transferir','eliminar']};
+export class OwnedGroupsError extends ConflictError {
+  constructor(public groups:OwnedGroup[]) {
+    super('Transfiere o elimina tus grupos antes de dar de baja la cuenta','OWNED_GROUPS_PENDING');
+  }
+}
+async function inspectLocked(c:PoolClient,userId:string,password:unknown):Promise<OwnedGroup[]> {
+  const p=await lockAccountGroups(c,userId);
+  const u=p.users[0];
+  if(!u) throw new NotFoundError('Usuario no encontrado');
+  await reauthenticate(u.password,password);
+  return (await c.query<{id:string;name:string}>('SELECT id,name FROM user_groups WHERE owner_id=$1 ORDER BY id',[userId]))
+    .rows.map<OwnedGroup>(g=>({...g,actions:['transferir','eliminar']}));
+}
+export async function previewAccountDeletion(userId:string,password:unknown) {
+  return attachmentRepository().tx(c=>inspectLocked(c,userId,password));
+}
+export async function deleteAccountSafely(userId:string,password:unknown):Promise<null> {
+  return attachmentRepository().tx(async c=>{
+    const groups=await inspectLocked(c,userId,password);
+    if(groups.length) throw new OwnedGroupsError(groups);
+    const scopes=(await c.query('SELECT id FROM attachment_scopes WHERE user_id=$1',[userId])).rows.map(r=>r.id);
+    const affected=(await c.query(`SELECT id FROM attachment_scopes WHERE user_id=$1
+      OR id IN(SELECT scope_id FROM attachments WHERE uploader_id=$1) ORDER BY id`,[userId])).rows.map(r=>r.id);
+    await lockStorage(c,affected);
+    const personal=(await c.query('SELECT id FROM notes WHERE user_id=$1 ORDER BY id',[userId])).rows.map(r=>r.id);
+    await purgeTargets(c,sessionClock.now(),{personal,profile:[userId]},scopes,userId);
+    await c.query('DELETE FROM shared_notes WHERE owner_id=$1 OR shared_with_id=$1',[userId]);
+    await c.query('DELETE FROM group_members WHERE user_id=$1',[userId]);
+    await c.query('DELETE FROM notes WHERE user_id=$1',[userId]);
+    await c.query('DELETE FROM users WHERE id=$1',[userId]);
+    return null;
+  });
+}
+```
+
+Las FKs existentes eliminan grupos personales, recordatorios, ajustes, sesiones, digests y tokens de la cuenta; 009 conserva las contribuciones con autor NULL, 007 conserva ámbitos y uploader nullable y 008 conserva reservas/jobs. No hay tabla de invitaciones en este esquema. El alta inmediata heredada se representa en `group_members`, retirada aquí; B14 conecta sus nuevas filas de invitaciones en esta misma transacción. Nunca borrar grupos propios implícitamente desde la baja.
+
+En `UserGroupCrudController`, importar `deleteGroupSafely` y sustituir `deleteUserGroup`:
+
+```ts
+async deleteUserGroup(req:Request,res:Response,next:NextFunction):Promise<void> {
+  try {await deleteGroupSafely(req.user!.id,req.params.id,req.body.password,req.body.confirmAllContent);
+    res.json({message:'Grupo eliminado correctamente'});}catch(e){next(e);}
+}
+```
+
+En `userGroupsRoutes`, importar `deleteGroupSchema` y sustituir solo `checkBody(op.emptyBody)` de DELETE `/:id` por `checkBody(deleteGroupSchema)`. En `accountController`, importar `OwnedGroupsError` y `clearSessionCookies`, y sustituir la propiedad `deleteAccount`:
+
+```ts
+deleteAccount:async(req:BodyRequest<typeof schema_operations.deleteAccountBody>,res:Response,next:NextFunction):Promise<void>=>{
+  try {
+    await deleteAccountSafely(req.user!.id,req.body.password);
+    clearSessionCookies(res);
+    res.json({message:'Cuenta eliminada correctamente'});
+  } catch(e) {
+    if(e instanceof OwnedGroupsError) {
+      res.status(409).json({code:'OWNED_GROUPS_PENDING',message:e.message,pendingGroups:e.groups});
+      return;
+    }
+    next(e);
+  }
+},
+```
+
+`e.message` procede aquí de la clase cerrada y solo va a la respuesta de esa cuenta; jamás a logs. No introducir ningún sumidero nuevo. En `accountRoutes`, importar `previewAccountDeletion` e insertar después de `router.use(authenticateToken)`:
+
+```ts
+router.post('/deletion-preview',checkBody(op.deleteAccountBody),asyncHandler(async(req,res)=>{
+  const pendingGroups=await previewAccountDeletion(req.user!.id,req.body.password);
+  res.json({pendingGroups});
+}));
+```
+
+El test «autor eliminado conserva nota e imagen» es la prueba de orden que permite retirar el bloqueo temporal: pasa solamente con 009, proyección tolerante y cola activas. «baja personal retira enlaces...» y «B12-C1 borra grupo...» prueban que RESTRICT sigue activo y no produce 500. Los casos existentes de `accountDeletion` mantienen identidad: el bloqueo ahora se prepara con grupo propio y espera `OWNED_GROUPS_PENDING`; el feliz espera `null` como B12; contraseña incorrecta espera 403 `REAUTH_FAILED`; rollback y release siguen comprobando la transacción real del repositorio con un fallo sintético. Actualizar los dobles de `purgeTargets` al sustituir `unlinkTargets`, sin borrar sus aserciones de no acceso a disco. La salida de owner continúa 403 por ambos caminos.
+
+Reemplazo completo de los cuatro casos y su preparación en `accountDeletion.test.ts`, conservando los títulos históricos para comparar el gate:
+
+```ts
+import {pool} from '../database';
+import bcrypt from 'bcrypt';
+import {deleteAccountSafely} from '../services/accountDeletion';
+jest.mock('../database',()=>({pool:{connect:jest.fn()}}));
+jest.mock('bcrypt',()=>({compare:jest.fn()}));
+const client={query:jest.fn(),release:jest.fn()};
+beforeEach(()=>{
+  client.query.mockReset();client.release.mockClear();
+  (pool.connect as jest.Mock).mockResolvedValue(client);
+  (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+});
+function arrange(blocked:boolean) {
+  client.query.mockImplementation(async(sql:string)=>{
+    if(sql.startsWith('SELECT id,password FROM users')) return {rows:[{id:'u',password:'hash'}],rowCount:1};
+    if(sql.startsWith('SELECT id,name FROM user_groups')) return {rows:blocked?[{id:'g',name:'Sintético'}]:[],rowCount:blocked?1:0};
+    return {rows:[],rowCount:0};
+  });
+}
+it('no borra al autor o propietario y revierte',async()=>{
+  arrange(true);
+  await expect(deleteAccountSafely('u','Pass1234')).rejects.toMatchObject({statusCode:409,code:'OWNED_GROUPS_PENDING'});
+  expect(client.query.mock.calls.some(([sql])=>sql.startsWith('DELETE'))).toBe(false);
+  expect(client.query).toHaveBeenCalledWith('ROLLBACK');expect(client.release).toHaveBeenCalledTimes(1);
+});
+it('borra cuenta personal después de reautenticar y comprobar dependencias',async()=>{
+  arrange(false);await expect(deleteAccountSafely('u','Pass1234')).resolves.toBeNull();
+  expect(client.query).toHaveBeenCalledWith('DELETE FROM users WHERE id=$1',['u']);
+  expect(client.query).toHaveBeenCalledWith('COMMIT');
+});
+it('contraseña incorrecta no alcanza el DELETE',async()=>{
+  arrange(false);(bcrypt.compare as jest.Mock).mockResolvedValue(false);
+  await expect(deleteAccountSafely('u','mala')).rejects.toMatchObject({statusCode:403,code:'REAUTH_FAILED'});
+  expect(client.query.mock.calls.some(([sql])=>sql.startsWith('DELETE'))).toBe(false);
+});
+it('fallo SQL revierte y libera',async()=>{
+  arrange(false);client.query.mockImplementation(async(sql:string)=>{
+    if(sql.startsWith('SELECT id,password FROM users')) throw new Error('fallo sintético');
+    return {rows:[],rowCount:0};
+  });
+  await expect(deleteAccountSafely('u','Pass1234')).rejects.toThrow('fallo sintético');
+  expect(client.query).toHaveBeenCalledWith('ROLLBACK');expect(client.release).toHaveBeenCalledTimes(1);
+});
+```
+
+- [ ] **Step 4: Ejecutar el verde.** Comando de Step 2: rc 0, 1 suite/14 tests. Ejecutar una vez las guardas B12 de almacenamiento inseguro y recuperación: `npm --prefix backend run test:ci -- --runInBand --runTestsByPath src/__tests__/attachmentStorage.test.ts src/__tests__/accountDeletion.test.ts src/__tests__/account.controller.test.ts src/__tests__/notes.controller.test.ts src/__tests__/groupNote.controller.test.ts src/__tests__/logSinks.test.ts`; esperado rc 0. `npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/attachmentDeletion.test.ts src/__tests__/pg/attachmentCrashes.test.ts`; esperado rc 0, sin nuevas pérdidas. Los casos de symlinks, `..`, rutas absolutas y escapes son guardas verdes de B12, cada uno con raíz temporal propia, sin escribir ni mover ni unlink fuera de ella. Acumulado PG 32/373 y backend 63/683.
+
+- [ ] **Step 5: Formato y tipos.** `cd backend && npx prettier --write src/attachments/purge.ts src/services/groupDeletion.ts src/services/accountDeletion.ts src/controllers/accountController.ts src/controllers/usergroup src/routes/accountRoutes.ts src/routes/userGroupsRoutes.ts src/utils/noteLifecycle.ts src/__tests__/pg/groupAccountDeletion.test.ts src/__tests__/accountDeletion.test.ts src/__tests__/account.controller.test.ts src/__tests__/notes.controller.test.ts src/__tests__/groupNote.controller.test.ts && npm run typecheck`; esperado rc 0.
+
+- [ ] **Step 6: Commit.** `git add backend/src` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "fix(bajas): comparte la purga y conserva contribuciones de grupo"`. Esperado commit creado con B12-C1 cerrado y catorce casos PG registrados.
+
+### Task 13.5: Transferencia y borrado en la interfaz de grupos
+
+**Files:** crear `frontend/src/services/groupOwnership.ts`, `frontend/src/components/UserGroups/GroupOwnershipControls.tsx`, `frontend/src/components/UserGroups/__tests__/GroupOwnershipControls.test.tsx`; modificar `frontend/src/pages/Groups.tsx`, `frontend/src/components/UserGroups/GroupOfMembersList.tsx`, `frontend/src/hooks/useUserGroups.ts`, `frontend/src/types/index.ts`.
+
+**Interfaces:**
+
+- Consumes: `api` de B7, contratos 13.3/13.4, `is_owner` y membresías de la respuesta autenticada, `isSessionClosedError`.
+- Produces: contraseña para transferir, confirmación explícita de todo el contenido para borrar, refresco de autoridad después del éxito y mensajes españoles cerrados.
+
+- [ ] **Step 1: Crear siete casos Vitest.** Crear `GroupOwnershipControls.test.tsx`; todos los dobles se implementan en `beforeEach` o en el caso, porque A8 usa `mockReset: true`:
+
+```tsx
+import React,{useState} from 'react';
+import {render,screen,fireEvent,waitFor} from '@testing-library/react';
+import {beforeEach,it,expect,vi} from 'vitest';
+import {GroupOwnershipControls} from '../GroupOwnershipControls';
+import GroupOfMembersList from '../GroupOfMembersList';
+import {groupOwnership,ownershipMessage} from '../../../services/groupOwnership';
+import {GroupMember} from '../../../types';
+vi.mock('../../../services/groupOwnership',()=>({groupOwnership:{transfer:vi.fn(),remove:vi.fn()},
+  ownershipMessage:vi.fn()}));
+const changed=vi.fn(), choose=vi.fn();
+const members=[{id:'m1',user_id:'a',username:'Ana',role:'owner'},
+  {id:'m2',user_id:'b',username:'Bea',role:'member'}] as GroupMember[];
+beforeEach(()=>{
+  vi.mocked(groupOwnership.transfer).mockResolvedValue(undefined);
+  vi.mocked(groupOwnership.remove).mockResolvedValue(undefined);
+  vi.mocked(ownershipMessage).mockReturnValue('Contraseña incorrecta');
+  changed.mockResolvedValue(undefined); choose.mockImplementation(()=>{});
+});
+function View({owner=true}:{owner?:boolean}) {
+  const [target,setTarget]=useState<string|null>(null);
+  return <GroupOwnershipControls groupId="g" isOwner={owner} members={members}
+    target={target} onTarget={setTarget} afterChange={changed}/>;
+}
+const fill=()=>fireEvent.change(screen.getByLabelText('Contraseña actual'),{target:{value:'Clave-B13-1A'}});
+it('transfiere con miembro y contraseña y recarga autoridad',async()=>{
+  render(<View/>);fireEvent.click(screen.getByRole('button',{name:'Transferir propiedad'}));fill();
+  fireEvent.click(screen.getByRole('button',{name:'Confirmar transferencia'}));
+  await waitFor(()=>expect(changed).toHaveBeenCalledOnce());
+  expect(groupOwnership.transfer).toHaveBeenCalledWith('g','b','Clave-B13-1A');
+});
+it('contraseña incorrecta mantiene el diálogo sin cambiar roles',async()=>{
+  vi.mocked(groupOwnership.transfer).mockRejectedValue({response:{data:{error:{code:'REAUTH_FAILED'}}}});
+  render(<View/>);fireEvent.click(screen.getByRole('button',{name:'Transferir propiedad'}));fill();
+  fireEvent.click(screen.getByRole('button',{name:'Confirmar transferencia'}));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Contraseña incorrecta');
+  expect(changed).not.toHaveBeenCalled();
+});
+it('sin confirmación no borra el contenido de otros miembros',()=>{
+  render(<View/>);fireEvent.click(screen.getByRole('button',{name:'Eliminar grupo'}));fill();
+  expect(screen.getByRole('button',{name:'Confirmar eliminación del grupo'})).toBeDisabled();
+  expect(groupOwnership.remove).not.toHaveBeenCalled();
+});
+it('borra con confirmación y contraseña',async()=>{
+  render(<View/>);fireEvent.click(screen.getByRole('button',{name:'Eliminar grupo'}));fill();
+  fireEvent.click(screen.getByLabelText('Confirmo que se elimina el contenido de todos los miembros'));
+  fireEvent.click(screen.getByRole('button',{name:'Confirmar eliminación del grupo'}));
+  await waitFor(()=>expect(groupOwnership.remove).toHaveBeenCalledWith('g','Clave-B13-1A'));
+  expect(changed).toHaveBeenCalledOnce();
+});
+it('admin no ve controles reservados al propietario',()=>{
+  render(<View owner={false}/>);expect(screen.queryByText('Transferir propiedad')).not.toBeInTheDocument();
+  expect(screen.queryByText('Eliminar grupo')).not.toBeInTheDocument();
+});
+it('la lista permite elegir un miembro activo para transferir',()=>{
+  render(<GroupOfMembersList members={members} currentUserId="a" isOwnerOrAdmin
+    onRemoveMember={choose} onEditPermissions={choose} onTransferOwnership={choose}/>);
+  fireEvent.click(screen.getByRole('button',{name:'Transferir a Bea'}));
+  expect(choose).toHaveBeenCalledWith('b');
+});
+it('desmontar impide aplicar una transferencia tardía a otro grupo',async()=>{
+  let finish:()=>void=()=>{};
+  vi.mocked(groupOwnership.transfer).mockImplementation(()=>new Promise<void>(resolve=>{finish=resolve;}));
+  const view=render(<View/>);fireEvent.click(screen.getByRole('button',{name:'Transferir propiedad'}));fill();
+  fireEvent.click(screen.getByRole('button',{name:'Confirmar transferencia'}));view.unmount();finish();
+  await Promise.resolve();expect(changed).not.toHaveBeenCalled();
+});
+```
+
+- [ ] **Step 2: Ejecutar el rojo.** `npm --prefix frontend run test -- --run --maxWorkers=1 src/components/UserGroups/__tests__/GroupOwnershipControls.test.tsx`. Esperado rc 1 por los nuevos módulos ausentes; tras crear sus exports y antes del JSX, siete casos rojos por falta de controles. No aceptar fallos por dobles reseteados como prueba funcional.
+
+- [ ] **Step 3: Crear servicio, controles e integración.** `groupOwnership.ts`:
+
+```ts
+import axios from 'axios';
+import api from './api';
+export const groupOwnership={
+  async transfer(group:string,newOwnerId:string,password:string):Promise<void> {
+    await api.post(`/user-groups/${group}/transfer-ownership`,{newOwnerId,password});
+  },
+  async remove(group:string,password:string):Promise<void> {
+    await api.delete(`/user-groups/${group}`,{data:{password,confirmAllContent:true}});
+  },
+};
+export function ownershipMessage(error:unknown):string {
+  if(axios.isAxiosError(error)) {
+    const data=error.response?.data;
+    if((data?.error?.code??data?.code)==='REAUTH_FAILED') return 'Contraseña incorrecta';
+    if(error.response?.status===403 || error.response?.status===404) return 'Ya no tienes permiso para esta acción';
+  }
+  return 'No se pudo completar la operación. Vuelve a intentarlo';
+}
+```
+
+`GroupOwnershipControls.tsx` completo:
+
+```tsx
+import React,{useEffect,useRef,useState} from 'react';
+import {GroupMember} from '../../types';
+import {groupOwnership,ownershipMessage} from '../../services/groupOwnership';
+import {isSessionClosedError} from '../../services/tokenStore';
+type Props={groupId:string;isOwner:boolean;members:GroupMember[];target:string|null;
+  onTarget:(id:string|null)=>void;afterChange:()=>Promise<void>};
+export function GroupOwnershipControls({groupId,isOwner,members,target,onTarget,afterChange}:Props) {
+  const [deleting,setDeleting]=useState(false),[password,setPassword]=useState('');
+  const [confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  const live=useRef(true);
+  useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
+  const candidates=members.filter(m=>m.role!=='owner');
+  if(!isOwner) return null;
+  const submit=async()=>{
+    if(busy || !password || (deleting?!confirmed:!candidates.some(m=>m.user_id===target))) return;
+    setBusy(true);setError('');
+    try {
+      if(deleting) await groupOwnership.remove(groupId,password);
+      else await groupOwnership.transfer(groupId,target!,password);
+      if(!live.current) return;
+      await afterChange();
+      if(live.current){setDeleting(false);onTarget(null);setConfirmed(false);}
+    } catch(e) {if(live.current && !isSessionClosedError(e)) setError(ownershipMessage(e));}
+    finally {if(live.current){setPassword('');setBusy(false);}}
+  };
+  return <section aria-label="Propiedad del grupo">
+    <button type="button" disabled={busy||!candidates.length} onClick={()=>{setDeleting(false);onTarget(candidates[0].user_id);}}>Transferir propiedad</button>
+    <button type="button" disabled={busy} onClick={()=>{onTarget(null);setDeleting(true);setConfirmed(false);}}>Eliminar grupo</button>
+    {(target||deleting)&&<div role="dialog" aria-label={deleting?'Eliminar grupo':'Transferir propiedad'}>
+      {deleting?<p>Se eliminarán todas las notas e imágenes de todos los miembros. Esta acción no se puede deshacer.</p>
+        :<><p>El nuevo propietario será responsable del grupo. Pasarás a ser administrador.</p>
+          <label>Nuevo propietario<select value={target??''} onChange={e=>onTarget(e.target.value)}>
+            {candidates.map(m=><option key={m.user_id} value={m.user_id}>{m.username}</option>)}
+          </select></label></>}
+      <label>Contraseña actual<input type="password" autoComplete="current-password" value={password}
+        onChange={e=>setPassword(e.target.value)}/></label>
+      {deleting&&<label><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>
+        Confirmo que se elimina el contenido de todos los miembros</label>}
+      {error&&<p role="alert">{error}</p>}
+      <button type="button" disabled={busy||!password||(deleting&&!confirmed)} onClick={()=>void submit()}>
+        {deleting?'Confirmar eliminación del grupo':'Confirmar transferencia'}</button>
+      <button type="button" disabled={busy} onClick={()=>{setDeleting(false);onTarget(null);setPassword('');setError('');}}>Cancelar</button>
+    </div>}
+  </section>;
+}
+```
+
+En `GroupOfMembersListProps` añadir `onTransferOwnership?: (userId:string)=>void;` y desestructurarlo. Dentro de cada `member-item`, junto a los controles de miembro, insertar:
+
+```tsx
+{isCurrentUserOwner && member.role!=='owner' && onTransferOwnership &&
+  <button type="button" onClick={()=>onTransferOwnership(member.user_id)}>
+    Transferir a {member.username}
+  </button>}
+```
+
+Sustituir `shouldShowEditButton` por `const shouldShowEditButton=(member:GroupMember)=>isCurrentUserOwner && member.role!=='owner' && member.user_id!==currentUserId;`. No mostrar a admins un control de promoción que el servidor rechaza. Para salida y expulsión, retirar la actualización optimista de `localMembers` anterior a `onRemoveMember`: `const handleRemoveMember=(userId:string)=>onRemoveMember(userId);`. La lista nueva llega después de la respuesta autorizada. Mantener el bloqueo visual de salida del owner.
+
+En `useUserGroups`, añadir y exportar dentro del hook:
+
+```ts
+const refreshGroupState=useCallback(async(groupId:string)=>{
+  const response=await api.get('/user-groups');
+  const groups:UserGroup[]=response.data.groups;
+  const current=groups.find(g=>g.id===groupId)??null;
+  setUserGroups(groups);
+  setSelectedGroup(previous=>previous?.id===groupId?current:previous);
+  if(!current) setGroupNotes([]);
+},[]);
+```
+
+`Groups.tsx`: importar `GroupOwnershipControls`; desestructurar `refreshGroupState` del hook y añadir `const [transferTarget,setTransferTarget]=useState<string|null>(null);` y `useEffect(()=>setTransferTarget(null),[selectedGroup?.id]);`. Al inicio del contenido de `selectedGroup`, antes de las pestañas, insertar:
+
+```tsx
+<GroupOwnershipControls key={selectedGroup.id} groupId={selectedGroup.id}
+  isOwner={selectedGroup.is_owner===true} members={selectedGroup.members||[]}
+  target={transferTarget} onTarget={setTransferTarget}
+  afterChange={()=>refreshGroupState(selectedGroup.id)}/>
+```
+
+Pasar `onTransferOwnership={setTransferTarget}` a `GroupOfMembersList`. Sustituir `handleRemoveMember` por:
+
+```ts
+const handleRemoveMember=async(userId:string)=>{
+  if(!selectedGroup || !window.confirm('¿Confirmas la salida o retirada de este miembro?')) return;
+  await removeGroupMember(selectedGroup.id,userId);
+  await refreshGroupState(selectedGroup.id);
+};
+```
+
+Las decisiones de servidor nunca usan el usuario de localStorage. Esta tarea consume `is_owner` autenticado para el nuevo control; el reemplazo general del hook de identidad de grupos queda en B14. En `types/index.ts`, añadir `is_owner?: boolean;` a `UserGroup` y cambiar `GroupNote.user_id` a `string | null`; la ausencia de `is_owner` en un fixture no concede autoridad. `created_by_username` sigue siendo string, ya proyectada como «Cuenta eliminada». No crear un almacén de atribución antigua ni otro interceptor de renovación.
+
+- [ ] **Step 4: Ejecutar el verde.** Comando de Step 2: rc 0, 1 archivo/7 tests. `npm --prefix frontend run test -- --run --maxWorkers=1 src/pages/__tests__/Groups.recipient.test.tsx src/pages/__tests__/Groups.export.test.tsx src/hooks/__tests__/useUserGroups.uploads.test.ts`: esperado rc 0 y mismos casos. En sus mocks del hook añadir `refreshGroupState:vi.fn()` cuando la interacción lo use y fijar `mockResolvedValue(undefined)` en `beforeEach`; ninguna implementación en `vi.fn(impl)` global. En `Groups.recipient`, sustituir el `mockAdd` global por `const mockAdd=vi.fn<(_data:unknown)=>Promise<boolean>>();`; su `beforeEach` ya fija `mockResolvedValue(true)`. Acumulado Vitest 42/261; PG y backend sin nuevos casos.
+
+- [ ] **Step 5: Formato y tipos.** `cd frontend && npx prettier --write src/services/groupOwnership.ts src/components/UserGroups/GroupOwnershipControls.tsx src/components/UserGroups/GroupOfMembersList.tsx src/components/UserGroups/__tests__/GroupOwnershipControls.test.tsx src/pages/Groups.tsx src/hooks/useUserGroups.ts src/types/index.ts && npm run typecheck`; esperado rc 0.
+
+- [ ] **Step 6: Commit.** `git add frontend/src` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(grupos): añade transferencia y borrado con confirmación"`. Esperado commit creado con siete pruebas Vitest nuevas registradas.
+
+### Task 13.6: Revisar grupos propios antes de confirmar la baja en Ajustes
+
+**Files:** crear `frontend/src/components/AccountDeletion.tsx`, `frontend/src/components/__tests__/AccountDeletion.test.tsx`; modificar `frontend/src/services/accountService.ts`, `frontend/src/pages/settings.tsx`, `frontend/src/pages/Groups.tsx` y las expectativas de baja de `frontend/src/pages/__tests__/settings.test.tsx`.
+
+**Interfaces:**
+
+- Consumes: preview y DELETE de 13.4, `api` y cierre B7, `AuthContext.logout`, errores cerrados de 13.5.
+- Produces: lista privada de acciones útiles, política visible antes de confirmar, ELIMINAR y contraseña, conservación del diálogo ante error y cierre de sesión esperado antes de navegar.
+
+- [ ] **Step 1: Crear siete casos Vitest.** `AccountDeletion.test.tsx`:
+
+```tsx
+import React from 'react';
+import {render,screen,fireEvent,waitFor} from '@testing-library/react';
+import {beforeEach,it,expect,vi} from 'vitest';
+import {AccountDeletion} from '../AccountDeletion';
+import {accountService} from '../../services/accountService';
+vi.mock('../../services/accountService',()=>({accountService:{previewDeletion:vi.fn(),deleteUserAccount:vi.fn()}}));
+const deleted=vi.fn();
+beforeEach(()=>{
+  vi.mocked(accountService.previewDeletion).mockResolvedValue({pendingGroups:[]});
+  vi.mocked(accountService.deleteUserAccount).mockResolvedValue({message:'Cuenta eliminada correctamente'});
+  deleted.mockResolvedValue(undefined);
+});
+async function preview() {
+  fireEvent.change(screen.getByLabelText('Contraseña actual para la baja'),{target:{value:'Clave-B13-1A'}});
+  fireEvent.click(screen.getByRole('button',{name:'Revisar baja de cuenta'}));
+  await waitFor(()=>expect(accountService.previewDeletion).toHaveBeenCalledOnce());
+}
+const confirm=()=>fireEvent.change(screen.getByLabelText('Escribe ELIMINAR'),{target:{value:'ELIMINAR'}});
+it('lista grupos propios con enlace y política de contribuciones',async()=>{
+  vi.mocked(accountService.previewDeletion).mockResolvedValue({pendingGroups:[{id:'g',name:'Equipo',actions:['transferir','eliminar']}]});
+  render(<AccountDeletion userId="u" onDeleted={deleted}/>);await preview();
+  expect(await screen.findByRole('link',{name:'Transferir o eliminar Equipo'})).toHaveAttribute('href','/groups?group=g');
+  expect(screen.getByText(/Cuenta eliminada/)).toBeVisible();
+  expect(accountService.deleteUserAccount).not.toHaveBeenCalled();
+});
+it('contraseña incorrecta no muestra acciones ajenas ni borra',async()=>{
+  vi.mocked(accountService.previewDeletion).mockRejectedValue({isAxiosError:true,response:{data:{error:{code:'REAUTH_FAILED'}}}});
+  render(<AccountDeletion userId="u" onDeleted={deleted}/>);await preview();
+  expect(await screen.findByRole('alert')).toHaveTextContent('Contraseña incorrecta');
+  expect(accountService.deleteUserAccount).not.toHaveBeenCalled();
+});
+it('exige confirmación explícita después de revisar',async()=>{
+  render(<AccountDeletion userId="u" onDeleted={deleted}/>);await preview();
+  expect(await screen.findByRole('button',{name:'Confirmar baja de cuenta'})).toBeDisabled();
+});
+it('borra y espera cierre antes de dar por terminado el flujo',async()=>{
+  let finish:()=>void=()=>{};
+  deleted.mockImplementation(()=>new Promise<void>(resolve=>{finish=resolve;}));
+  render(<AccountDeletion userId="u" onDeleted={deleted}/>);await preview();
+  await screen.findByLabelText('Escribe ELIMINAR');confirm();
+  fireEvent.click(screen.getByRole('button',{name:'Confirmar baja de cuenta'}));
+  await waitFor(()=>expect(deleted).toHaveBeenCalledOnce());
+  expect(screen.getByRole('button',{name:'Confirmar baja de cuenta'})).toBeDisabled();
+  expect(accountService.deleteUserAccount).toHaveBeenCalledWith('u','Clave-B13-1A');finish();
+});
+it('una propiedad adquirida tras preview vuelve a mostrar acciones sin cerrar sesión',async()=>{
+  vi.mocked(accountService.deleteUserAccount).mockRejectedValue({isAxiosError:true,response:{status:409,
+    data:{code:'OWNED_GROUPS_PENDING',pendingGroups:[{id:'g',name:'Nuevo',actions:['transferir','eliminar']}]}}});
+  render(<AccountDeletion userId="u" onDeleted={deleted}/>);await preview();
+  await screen.findByLabelText('Escribe ELIMINAR');confirm();fireEvent.click(screen.getByRole('button',{name:'Confirmar baja de cuenta'}));
+  expect(await screen.findByRole('link',{name:'Transferir o eliminar Nuevo'})).toBeVisible();
+  expect(deleted).not.toHaveBeenCalled();
+});
+it('cambiar contraseña obliga a revisar otra vez',async()=>{
+  render(<AccountDeletion userId="u" onDeleted={deleted}/>);await preview();
+  await screen.findByLabelText('Escribe ELIMINAR');
+  fireEvent.change(screen.getByLabelText('Contraseña actual para la baja'),{target:{value:'otra'}});
+  expect(screen.queryByRole('button',{name:'Confirmar baja de cuenta'})).not.toBeInTheDocument();
+});
+it('desmontar descarta preview tardío de otra identidad',async()=>{
+  let finish:(value:{pendingGroups:[]})=>void=()=>{};
+  vi.mocked(accountService.previewDeletion).mockImplementation(()=>new Promise(resolve=>{finish=resolve;}));
+  const view=render(<AccountDeletion userId="u" onDeleted={deleted}/>);await preview();view.unmount();
+  finish({pendingGroups:[]});await Promise.resolve();expect(deleted).not.toHaveBeenCalled();
+});
+```
+
+- [ ] **Step 2: Ejecutar el rojo.** `npm --prefix frontend run test -- --run --maxWorkers=1 src/components/__tests__/AccountDeletion.test.tsx`. Esperado rc 1: no existen preview ni el componente. Tras crear exports, los fallos deben corresponder a ausencia de revisión, política y confirmación, no a mocks sin implementación.
+
+- [ ] **Step 3: Implementar la revisión y sustituir el flujo anterior.** Exportar en `accountService.ts`:
+
+```ts
+export type PendingOwnedGroup={id:string;name:string;actions:('transferir'|'eliminar')[]};
+```
+
+Añadir al objeto `accountService` el método `previewDeletion` y sustituir completo `deleteUserAccount`, conservando errores estructurados:
+
+```ts
+previewDeletion:async(password:string):Promise<{pendingGroups:PendingOwnedGroup[]}>=>(
+  await api.post('/account/deletion-preview',{password})).data,
+deleteUserAccount:async(userId:string|undefined,password:string):Promise<{message:string}>=>{
+  if(!userId) throw new Error('Sesión no disponible');
+  return (await api.delete('/account/delete',{data:{password}})).data;
+},
+```
+
+`AccountDeletion.tsx` completo:
+
+```tsx
+import React,{useEffect,useRef,useState} from 'react';
+import axios from 'axios';
+import {accountService,PendingOwnedGroup} from '../services/accountService';
+import {ownershipMessage} from '../services/groupOwnership';
+import {isSessionClosedError} from '../services/tokenStore';
+export function AccountDeletion({userId,onDeleted}:{userId:string;onDeleted:()=>Promise<void>}) {
+  const [password,setPassword]=useState(''),[confirmation,setConfirmation]=useState('');
+  const [groups,setGroups]=useState<PendingOwnedGroup[]>([]),[reviewed,setReviewed]=useState(false);
+  const [busy,setBusy]=useState(false),[error,setError]=useState('');
+  const live=useRef(true);
+  useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
+  const failure=(e:unknown)=>{
+    if(!live.current || isSessionClosedError(e)) return;
+    if(axios.isAxiosError(e) && e.response?.data?.code==='OWNED_GROUPS_PENDING') {
+      setGroups(e.response.data.pendingGroups);setReviewed(true);
+      setError('Transfiere o elimina tus grupos antes de dar de baja la cuenta');
+    } else setError(ownershipMessage(e));
+  };
+  const review=async()=>{
+    if(!password||busy)return;
+    setBusy(true);setError('');setReviewed(false);
+    try {const r=await accountService.previewDeletion(password);
+      if(live.current){setGroups(r.pendingGroups);setReviewed(true);setConfirmation('');}}
+    catch(e){failure(e);}finally{if(live.current)setBusy(false);}
+  };
+  const remove=async()=>{
+    if(busy||!reviewed||groups.length||confirmation!=='ELIMINAR')return;
+    setBusy(true);setError('');
+    try {await accountService.deleteUserAccount(userId,password);if(live.current)await onDeleted();}
+    catch(e){failure(e);}finally{if(live.current){setBusy(false);setPassword('');setConfirmation('');}}
+  };
+  return <section aria-label="Baja de cuenta">
+    <h3>Eliminar cuenta</h3>
+    <p>Se eliminarán tus notas personales, imágenes personales, permisos y sesiones.
+      Tus contribuciones e imágenes en grupos de otros miembros se conservarán como «Cuenta eliminada», sin tu nombre ni correo.
+      Antes debes transferir o eliminar cada grupo que poseas. Eliminar un grupo también elimina el contenido de todos sus miembros.</p>
+    <label>Contraseña actual para la baja<input type="password" autoComplete="current-password" value={password}
+      disabled={busy} onChange={e=>{setPassword(e.target.value);setReviewed(false);setGroups([]);setConfirmation('');}}/></label>
+    <button type="button" disabled={busy||!password} onClick={()=>void review()}>Revisar baja de cuenta</button>
+    {reviewed&&groups.length>0&&<div><p>Transfiere o elimina tus grupos antes de dar de baja la cuenta</p>
+      <ul>{groups.map(g=><li key={g.id}><a href={'/groups?group='+encodeURIComponent(g.id)}>
+        Transferir o eliminar {g.name}</a></li>)}</ul></div>}
+    {reviewed&&groups.length===0&&<div>
+      <p>Esta baja no se puede deshacer. Las contribuciones de grupo se conservarán sin tu identidad.</p>
+      <label>Escribe ELIMINAR<input value={confirmation} disabled={busy} onChange={e=>setConfirmation(e.target.value)}/></label>
+      <button type="button" disabled={busy||confirmation!=='ELIMINAR'||!password} onClick={()=>void remove()}>Confirmar baja de cuenta</button>
+    </div>}
+    {error&&<p role="alert">{error}</p>}
+  </section>;
+}
+```
+
+En `settings.tsx`, importar `AccountDeletion`, eliminar los tres estados exclusivos del diálogo anterior (`showDeleteConfirmation`, `deleteConfirmText`, `isDeletingAccount`) y `handleDeleteAccount`; sustituir el contenido completo del div `id="cuenta-eliminar"` por:
+
+```tsx
+{user&&<AccountDeletion key={user.id} userId={user.id} onDeleted={async()=>{
+  await authLogout();
+  navigate('/login',{replace:true});
+}}/>}
+```
+
+Mantener el div y el resto de ajustes. Eliminar la espera artificial de dos segundos del flujo antiguo; esperar `authLogout` conserva el contrato del hotfix. No duplicar `refreshAccessToken`, `closeSession` ni interceptores. B7 cancela respuestas antiguas, limpia medios e impresión y propaga cierre a las otras pestañas.
+
+En `Groups.tsx`, importar `useLocation` de `react-router-dom`, añadir `const location=useLocation();` y después de desestructurar el hook:
+
+```ts
+useEffect(()=>{
+  const id=new URLSearchParams(location.search).get('group');
+  if(id && selectedGroup?.id!==id && userGroups.some(g=>g.id===id)) void selectGroup(id);
+},[location.search,selectedGroup?.id,userGroups,selectGroup]);
+```
+
+Así los enlaces de acciones pendientes llevan al grupo concreto. No aceptan un usuario destino y no conceden acceso. Los mocks de `react-router-dom` de `Groups` añaden `useLocation:vi.fn()` e importan `useLocation`; en cada `beforeEach` se fija `vi.mocked(useLocation).mockReturnValue({pathname:'/groups',search:'',hash:'',state:null,key:'test'});`. Los tests existentes de Ajustes que confirman baja incorporan primero click en `Revisar baja de cuenta`, respuesta `{pendingGroups:[]}`, escritura de `ELIMINAR` y click en `Confirmar baja de cuenta`; conservan la aserción de logout esperado antes de navegar. Los siete casos nuevos fijan todas sus implementaciones en `beforeEach` o dentro del test.
+
+- [ ] **Step 4: Ejecutar el verde.** Comando de Step 2: rc 0, 1 archivo/7 tests. `npm --prefix frontend run test -- --run --maxWorkers=1 src/pages/__tests__/settings.test.tsx src/pages/__tests__/settingsAccountSync.test.tsx src/contexts/__tests__/AuthContext.logoutRaces.test.tsx`; esperado rc 0, guardas de hotfix y sincronización sin pérdidas. Acumulado Vitest 43/268; las otras columnas permanecen iguales.
+
+- [ ] **Step 5: Formato y tipos.** `cd frontend && npx prettier --write src/components/AccountDeletion.tsx src/components/__tests__/AccountDeletion.test.tsx src/services/accountService.ts src/pages/settings.tsx src/pages/Groups.tsx src/pages/__tests__/settings.test.tsx && npm run typecheck`; esperado rc 0.
+
+- [ ] **Step 6: Commit.** `git add frontend/src` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(cuenta): revisa grupos propios antes de confirmar la baja"`. Esperado commit creado con siete casos nuevos verdes.
+
+### Task 13.7: Recorridos HTTPS y aceptación completa de B13
+
+**Files:** crear `e2e/tests/propiedad-y-baja.spec.ts`; modificar `e2e/seed-media.cjs`, `e2e/playwright.config.ts`; completar los pequeños ajustes de integración de controles identificados por estos recorridos en `GroupOfMembersList.tsx`. No modificar `e2e/Caddyfile`.
+
+**Interfaces:**
+
+- Consumes: pila HTTPS A4/A9, `mediaFixture`, `loginUI`, `apiToken`, `auth`, UI 13.5/13.6 y `scripts/e2e.sh`; gate A9/A11 con Node 24.
+- Produces: seis pruebas de navegador bloqueantes, evidencia sin secretos y aceptación del incremento completo. Ningún despliegue intermedio.
+
+- [ ] **Step 1: Crear los seis recorridos.** Añadir a `labels` de `e2e/seed-media.cjs` estos seis literales, cada uno genera usuarios, grupo y archivos distintos con el CTE de 13.1:
+
+```js
+'b13-transfer', 'b13-delete', 'b13-leave', 'b13-account', 'b13-password', 'b13-owner-exit',
+```
+
+Crear `propiedad-y-baja.spec.ts`:
+
+```ts
+import {test,expect,Page} from '@playwright/test';
+import {mediaFixture} from '../helpers/media';
+import {loginUI,apiToken,auth} from '../helpers/users';
+async function open(page:Page,key:string,reader=false) {
+  const f=mediaFixture(key);
+  await loginUI(page,reader?f.reader:f.owner);
+  await page.goto('/groups?group='+f.group);
+  await expect(page.locator('.group-tabs')).toBeVisible();
+  return f;
+}
+async function transferUI(page:Page,password:string) {
+  await page.getByRole('button',{name:'Transferir propiedad',exact:true}).click();
+  await page.getByLabel('Contraseña actual').fill(password);
+  const response=page.waitForResponse(r=>r.url().endsWith('/transfer-ownership'));
+  await page.getByRole('button',{name:'Confirmar transferencia'}).click();
+  expect((await response).status()).toBe(200);
+  await expect(page.getByRole('region',{name:'Propiedad del grupo'})).toHaveCount(0);
+}
+async function reviewUI(page:Page,password:string) {
+  await page.goto('/settings');
+  await page.getByLabel('Contraseña actual para la baja').fill(password);
+  await page.getByRole('button',{name:'Revisar baja de cuenta'}).click();
+}
+test('B13 transfiere desde miembros y convierte al propietario anterior en admin',async({page,request})=>{
+  const f=await open(page,'b13-transfer');
+  await page.locator('.group-tabs .tab').filter({hasText:'Miembros'}).click();
+  await page.getByRole('button',{name:'Transferir a '+f.reader.username}).click();
+  await page.getByLabel('Contraseña actual').fill(f.owner.password);
+  const done=page.waitForResponse(r=>r.url().endsWith('/transfer-ownership'));
+  await page.getByRole('button',{name:'Confirmar transferencia'}).click();
+  expect((await done).status()).toBe(200);
+  await expect(page.getByRole('button',{name:'Eliminar grupo',exact:true})).toHaveCount(0);
+  const token=await apiToken(request,f.reader);
+  const r=await request.get('/api/user-groups/'+f.group,{headers:auth(token)});
+  expect(r.status()).toBe(200);
+  const group=(await r.json()).group;
+  expect(group.owner_id).toBe(f.reader.id);
+  expect(group.members.find((m:{user_id:string})=>m.user_id===f.owner.id).role).toBe('admin');
+});
+test('B13 borrar grupo exige confirmar todo el contenido y retira imágenes',async({page,request})=>{
+  const f=await open(page,'b13-delete');
+  await page.getByRole('button',{name:'Eliminar grupo',exact:true}).click();
+  await page.getByLabel('Contraseña actual').fill(f.owner.password);
+  const confirm=page.getByRole('button',{name:'Confirmar eliminación del grupo'});
+  await expect(confirm).toBeDisabled();
+  await page.getByLabel('Confirmo que se elimina el contenido de todos los miembros').check();
+  const done=page.waitForResponse(r=>r.url().endsWith('/api/user-groups/'+f.group)&&r.request().method()==='DELETE');
+  await confirm.click();expect((await done).status()).toBe(200);
+  await expect(page.getByText('Selecciona un grupo o crea uno nuevo')).toBeVisible();
+  await apiToken(request,f.reader);
+  expect((await request.get(f.groupUrl)).status()).toBe(404);
+});
+test('B13 abandonar desde miembros retira lectura e imágenes',async({page,context})=>{
+  const f=await open(page,'b13-leave',true);
+  expect((await context.request.get(f.groupUrl)).status()).toBe(200);
+  page.on('dialog',dialog=>dialog.accept());
+  await page.locator('.group-tabs .tab').filter({hasText:'Miembros'}).click();
+  await page.getByRole('button',{name:'Abandonar Grupo'}).click();
+  await expect(page.getByText('Selecciona un grupo o crea uno nuevo')).toBeVisible();
+  expect((await context.request.get(f.groupUrl)).status()).toBe(404);
+});
+test('B13 cuenta lista acciones, transfiere, se elimina y conserva contribuciones',async({page,browser})=>{
+  const f=await open(page,'b13-account');
+  await reviewUI(page,f.owner.password);
+  const action=page.getByRole('link',{name:'Transferir o eliminar Medios sintéticos'});
+  await expect(action).toBeVisible();
+  await expect(page.getByRole('button',{name:'Confirmar baja de cuenta'})).toHaveCount(0);
+  await action.click();await transferUI(page,f.owner.password);
+  await reviewUI(page,f.owner.password);
+  await expect(page.getByText(/Tus contribuciones e imágenes/)).toBeVisible();
+  await page.getByLabel('Escribe ELIMINAR').fill('ELIMINAR');
+  await page.getByRole('button',{name:'Confirmar baja de cuenta'}).click();
+  await expect(page).toHaveURL(/\/login$/);
+  const other=await browser.newContext({ignoreHTTPSErrors:true,baseURL:test.info().project.use.baseURL});
+  try {
+    const reader=await other.newPage();await loginUI(reader,f.reader);await reader.goto('/groups?group='+f.group);
+    await expect(reader.locator('.note-creator')).toHaveText('Creado por: Cuenta eliminada');
+    await expect(reader.locator('.notes-grid')).not.toContainText(f.owner.username);
+    expect((await other.request.get(f.groupUrl)).status()).toBe(200);
+    expect((await page.context().request.get(f.groupUrl)).status()).toBe(401);
+  } finally {await other.close();}
+});
+test('B13 contraseña incorrecta se explica sin una renovación adicional',async({page})=>{
+  await open(page,'b13-password');
+  let renewals=0;
+  page.on('request',r=>{if(new URL(r.url()).pathname==='/api/auth/refresh')renewals++;});
+  await page.getByRole('button',{name:'Transferir propiedad',exact:true}).click();
+  await page.getByLabel('Contraseña actual').fill('incorrecta');
+  await page.getByRole('button',{name:'Confirmar transferencia'}).click();
+  await expect(page.getByRole('alert')).toHaveText('Contraseña incorrecta');
+  expect(renewals).toBe(0);
+  await expect(page.getByRole('button',{name:'Eliminar grupo',exact:true})).toBeVisible();
+});
+test('B13 propietario no abandona por UI ni por ninguno de los dos alias HTTP',async({page,request})=>{
+  const f=await open(page,'b13-owner-exit');
+  await page.locator('.group-tabs .tab').filter({hasText:'Miembros'}).click();
+  await expect(page.getByRole('button',{name:'Abandonar Grupo'})).toHaveCount(0);
+  const headers=auth(await apiToken(request,f.owner)),base='/api/user-groups/'+f.group;
+  expect((await request.post(base+'/leave',{headers,data:{}})).status()).toBe(403);
+  expect((await request.delete(base+'/members/'+f.owner.id,{headers,data:{}})).status()).toBe(403);
+});
+```
+
+- [ ] **Step 2: Registrar el criterio rojo y la guarda existente.** Comando de navegador: `bash scripts/e2e.sh`. Sobre B12 los cinco recorridos nuevos de controles fallan por ausencia de UI; owner-exit ya debe estar verde. En la secuencia de este plan, 13.5 y 13.6 ya entregan esos controles, por lo que esta tarea es aceptación integrada y se espera verde. Ejecutar el comando una sola vez, en Step 4 después de completar el arnés; no fingir un rojo ni repetir el recorrido sobre el mismo árbol. El criterio rojo identifica qué habría detectado cada prueba en la base, no un resultado obtenido en este turno.
+
+- [ ] **Step 3: Completar arnés y eliminar doble confirmación.** En `playwright.config.ts`, añadir `workers: 1,` al objeto de `defineConfig`. En el botón `Abandonar Grupo` de `GroupOfMembersList.tsx`, sustituir el `onClick` con confirmación anidada por `onClick={() => handleRemoveMember(member.user_id)}`: `Groups.handleRemoveMember` ya pide la única confirmación. No añadir comandos `docker run`; los existentes de Playwright conservan la red HTTPS de A y los escáneres `--network none`. Si el build necesita añadir un contenedor auxiliar al script, su invocación deberá incluir `--network none`; nunca introducir un bridge por defecto. Los fixtures quedan en el volumen sintético de e2e y el teardown existente destruye contenedores y volúmenes.
+
+- [ ] **Step 4: Ejecutar aceptación una vez por candidato.** Desde un `git archive` del candidato, con configuración sintética de A y PostgreSQL real disponible, ejecutar por separado y esperar a que termine cada comando:
+
+```bash
+bash scripts/gate.sh backend
+```
+
+Esperado rc 0: backend 63 suites/683 tests; PG 32 suites/373 tests; lint, tipos, build, formato y manifiesto verdes. No se admiten exclusiones ni pérdida de las regresiones de logout/refresh/reset.
+
+```bash
+bash scripts/gate.sh frontend
+```
+
+Esperado rc 0: Vitest 43 archivos/268 tests con un worker, lint, tipos, build y formato verdes. B12 ya fija un worker en `test:ci`; conservar ese flag.
+
+```bash
+bash scripts/e2e.sh
+```
+
+Esperado rc 0: 48 passing y 1 skipped contando los proyectos vigentes, incluidos seis recorridos B13; escaneo de artefactos verde. Los recuentos de B12 están confirmados por el coordinador en `9b0c7c9`; registrar cualquier delta posterior sin reducir casos para cuadrar esta tabla. Claude revisa el resultado y la comparación contra la última aceptación; la integración solo sigue con `b13_ok_2026_12_17`. Una vez creado el merge final en lavado, ejecutar estos tres comandos completos una vez sobre ese merge y registrar los resultados allí. No repetirlos en un commit sin cambios.
+
+- [ ] **Step 5: Formato y tipos.** Antes del gate anterior ejecutar `frontend/node_modules/.bin/prettier --write e2e/tests/propiedad-y-baja.spec.ts e2e/seed-media.cjs e2e/playwright.config.ts frontend/src/components/UserGroups/GroupOfMembersList.tsx`; esperado rc 0. Luego `npm --prefix backend run typecheck`, esperar rc 0, y `npm --prefix frontend run typecheck`, esperar rc 0. No lanzar verificaciones en paralelo; los typechecks del gate final son los de aceptación del candidato completo.
+
+- [ ] **Step 6: Commit.** `git add e2e frontend/src/components/UserGroups/GroupOfMembersList.tsx` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "test(grupos): verifica propiedad y bajas seguras en HTTPS"`. Esperado commit creado. Para que el gate use el archivo exacto del commit, realizar Step 5 y este commit antes de Step 4; registrar resultados contra su hash. No crear un commit vacío para repetir pruebas.
+
+**Entrega a B14 y B15:** B14 consume 009, `groupTransaction`, el protocolo de bloqueos, `changeMember`, los contratos reautenticados y la baja atómica. Añade sus invitaciones y su limpieza en esa transacción, sin otorgar membresía a pendientes; mantiene propietario único. B15 consume `009_propiedad_grupos.sql` junto con 004 a 008, los contadores cerrados, la cola común y estos recorridos para el ensayo de limpieza sintética del corte. Nix resuelve localmente los grupos incoherentes antes del corte; no se solicitan ids ni datos privados. No hay decisiones nuevas pendientes para construir B13. Siguen pendientes para B15 presupuesto/retención y aprobación del ensayo productivo que ya exige la spec; este incremento no los sustituye.
 
 ## Incremento 14. Invitaciones pendientes y roles unificados
 
@@ -16959,4 +18512,4 @@ Esperado rc 0 en todos, backend 63 suites/683 casos, test:pg 28/317, frontend 41
 
 **Pruebas que lo bloquean:** 26 cuentas tras una IP, diez fallos de login por cuenta y cien por IP/15 min sin contar éxitos; registro 30/h/IP; API 300/min/usuario, medios 120, búsqueda 30, subidas 20/10 min y una decodificación por usuario; techo IP 6000/min. Reset 3/h/cuenta y 100/h/IP, validación y confirmación 30/15 min/IP en cubos separados. 429 con Retry-After, origen exacto y X-Requested-With, forwarded headers falsos y salud fuera del limitador. Cabeceras del documento real, sin scripts inline/eval, sin Google Fonts/cdnjs; impresión funciona con CSP y sandbox, sin solicitudes externas ni acceso al padre por payloads. Escaneo y artefactos sin secretos. Migración vacía/antigua, checksums, relleno interrumpido y restauración real de PostgreSQL y archivos de la misma copia. Ensayo de pausa, drenaje, invalidación de sesiones/resets, verificación sintética autorizada y limpieza completa antes de reabrir. Recuperación en aislamiento, nunca reabrir estáticos públicos ni tokens antiguos; documentar pérdida de cambios posteriores a la copia, retención confirmada e IONOS pendiente.
 
-Los tres apartados anteriores, incrementos 13 a 15, son contratos de espera y aceptación, no órdenes de implementación incompletas. Cada uno tendrá su plan detallado con código, pruebas y comandos sobre las interfaces efectivamente entregadas por A y los incrementos previos de B. El incremento 5 consume el runner y `testDb` de A2 y ocupa `004_identidad_normalizada.sql` para B-M1; el incremento 6 ocupa `005_comparticion_privada.sql` para B-M3. `006_sesiones_persistidas.sql` corresponde a B8 y `007_registro_adjuntos.sql` a B10. B11 no toma ningún archivo SQL: consume 006 y 007 y no necesita migración. B12 toma `008_reservas_y_borrado_adjuntos.sql`, que completa B-M6 con reservas, expiración materializada de pendientes y `file_deletion_jobs`. El incremento 7 consume los helpers y comandos existentes de `e2e/`. Los números SQL de los incrementos restantes los confirma el coordinador antes de implementar.
+Los dos apartados anteriores, incrementos 14 y 15, son contratos de espera y aceptación, no órdenes de implementación incompletas. Cada uno tendrá su plan detallado con código, pruebas y comandos sobre las interfaces efectivamente entregadas por A y los incrementos previos de B. El incremento 5 consume el runner y `testDb` de A2 y ocupa `004_identidad_normalizada.sql` para B-M1; el incremento 6 ocupa `005_comparticion_privada.sql` para B-M3. `006_sesiones_persistidas.sql` corresponde a B8 y `007_registro_adjuntos.sql` a B10. B11 no toma ningún archivo SQL: consume 006 y 007 y no necesita migración. B12 toma `008_reservas_y_borrado_adjuntos.sql`, que completa B-M6 con reservas, expiración materializada de pendientes y `file_deletion_jobs`. B13 toma `009_propiedad_grupos.sql` para B-M4, propietario restrictivo, autoría nullable, vistas e integridad diferida de la membresía owner. El incremento 7 consume los helpers y comandos existentes de `e2e/`. Los números SQL de los incrementos restantes los confirma el coordinador antes de implementar.
