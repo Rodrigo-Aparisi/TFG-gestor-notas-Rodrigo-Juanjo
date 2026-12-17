@@ -24,6 +24,7 @@ import { readManifest, SchemaManifest } from '../migrator/manifest';
 import {
   metricSql,
   resetMetricTables,
+  invitationMetricTables,
   referenceCategories,
   classifyReference,
   emailPattern,
@@ -55,6 +56,7 @@ export function encodeReport(report: Report): string {
   for (const [key, value] of Object.entries(report.metricas)) {
     const absent =
       Object.prototype.hasOwnProperty.call(resetMetricTables, key) ||
+      Object.prototype.hasOwnProperty.call(invitationMetricTables, key) ||
       postKeys.includes(key as (typeof postKeys)[number]);
     if (
       value !== 'no_medido' &&
@@ -164,7 +166,7 @@ export async function inspectPreflight(
       ).length;
     }
     for (const [key, sql] of Object.entries(metricSql)) {
-      const resetTable = resetMetricTables[key];
+      const resetTable = resetMetricTables[key] ?? invitationMetricTables[key];
       if (resetTable && !actual.tables[resetTable]) {
         report.metricas[key] = 'no_aplicable_tabla_ausente';
         continue;

@@ -149,3 +149,14 @@ it('solo las métricas de reset declaradas admiten tabla ausente', () => {
   report.metricas.usuarios = 'no_aplicable_tabla_ausente' as never;
   expect(() => encodeReport(report)).toThrow('informe_invalido');
 });
+
+it('admite solo recuentos o ausencia declarada en los cinco estados de invitación', () => {
+  const r = emptyReport();
+  for (const s of ['pendiente', 'aceptada', 'rechazada', 'revocada', 'vencida']) {
+    expect(r.metricas['invitaciones_' + s]).toBe('no_medido');
+    r.metricas['invitaciones_' + s] = 'no_aplicable_tabla_ausente';
+  }
+  expect(() => encodeReport(r)).not.toThrow();
+  (r.metricas as Record<string, unknown>).invitaciones_pendiente = 'SEÑUELO_persona';
+  expect(() => encodeReport(r)).toThrow('informe_invalido');
+});

@@ -9,6 +9,13 @@ const classes = (expression: string, accounts: boolean) =>
   expression +
   ' HAVING count(*) > 1) d';
 export const emailPattern = z.regexes.email.source;
+export const invitationMetricTables: Record<string, string> = {
+  invitaciones_pendiente: 'group_invitations',
+  invitaciones_aceptada: 'group_invitations',
+  invitaciones_rechazada: 'group_invitations',
+  invitaciones_revocada: 'group_invitations',
+  invitaciones_vencida: 'group_invitations',
+};
 export const metricSql: Record<string, string> = {
   migraciones: '',
   checksums_inesperados: '',
@@ -23,6 +30,18 @@ export const metricSql: Record<string, string> = {
   concesiones: count('shared_notes'),
   grupos: count('user_groups'),
   membresias: count('group_members'),
+  invitaciones_pendiente: count(
+    'group_invitations',
+    "state='pendiente' AND expires_at>CURRENT_TIMESTAMP"
+  ),
+  invitaciones_aceptada: count('group_invitations', "state='aceptada'"),
+  invitaciones_rechazada: count('group_invitations', "state='rechazada'"),
+  invitaciones_revocada: count('group_invitations', "state='revocada'"),
+  invitaciones_vencida: count(
+    'group_invitations',
+    "state='vencida' OR (state='pendiente' AND expires_at<=CURRENT_TIMESTAMP)"
+  ),
+
   notas_grupo: count('group_notes'),
   grupos_personales: count('note_groups'),
   asociaciones_personales: count('note_group_items'),
