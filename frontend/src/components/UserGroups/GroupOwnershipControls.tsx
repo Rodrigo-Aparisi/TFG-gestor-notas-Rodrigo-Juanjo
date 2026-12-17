@@ -1,0 +1,152 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { GroupMember } from '../../types';
+import { groupOwnership, ownershipMessage } from '../../services/groupOwnership';
+import { isSessionClosedError } from '../../services/tokenStore';
+type Props = {
+  groupId: string;
+  isOwner: boolean;
+  members: GroupMember[];
+  target: string | null;
+  onTarget: (id: string | null) => void;
+  afterChange: () => Promise<void>;
+};
+export function GroupOwnershipControls({
+  groupId,
+  isOwner,
+  members,
+  target,
+  onTarget,
+  afterChange,
+}: Props) {
+  const [deleting, setDeleting] = useState(false),
+    [password, setPassword] = useState('');
+  const [confirmed, setConfirmed] = useState(false),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState('');
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  const candidates = members.filter(m => m.role !== 'owner');
+  if (!isOwner) return null;
+  const submit = async () => {
+    if (
+      busy ||
+      !password ||
+      (!deleting && !target) ||
+      (deleting ? !confirmed : !candidates.some(m => m.user_id === target))
+    )
+      return;
+    setBusy(true);
+    setError('');
+    try {
+      if (deleting) await groupOwnership.remove(groupId, password);
+      else await groupOwnership.transfer(groupId, target ?? '', password);
+      if (!live.current) return;
+      await afterChange();
+      if (live.current) {
+        setDeleting(false);
+        onTarget(null);
+        setConfirmed(false);
+      }
+    } catch (e) {
+      if (live.current && !isSessionClosedError(e)) setError(ownershipMessage(e));
+    } finally {
+      if (live.current) {
+        setPassword('');
+        setBusy(false);
+      }
+    }
+  };
+  return (
+    <section aria-label="Propiedad del grupo">
+      <button
+        type="button"
+        disabled={busy || !candidates.length}
+        onClick={() => {
+          setDeleting(false);
+          onTarget(candidates[0].user_id);
+        }}
+      >
+        Transferir propiedad
+      </button>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => {
+          onTarget(null);
+          setDeleting(true);
+          setConfirmed(false);
+        }}
+      >
+        Eliminar grupo
+      </button>
+      {(target || deleting) && (
+        <div role="dialog" aria-label={deleting ? 'Eliminar grupo' : 'Transferir propiedad'}>
+          {deleting ? (
+            <p>
+              Se eliminarán todas las notas e imágenes de todos los miembros. Esta acción no se
+              puede deshacer.
+            </p>
+          ) : (
+            <>
+              <p>El nuevo propietario será responsable del grupo. Pasarás a ser administrador.</p>
+              <label>
+                Nuevo propietario
+                <select value={target ?? ''} onChange={e => onTarget(e.target.value)}>
+                  {candidates.map(m => (
+                    <option key={m.user_id} value={m.user_id}>
+                      {m.username}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
+          <label>
+            Contraseña actual
+            <input
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+            />
+          </label>
+          {deleting && (
+            <label>
+              <input
+                type="checkbox"
+                checked={confirmed}
+                onChange={e => setConfirmed(e.target.checked)}
+              />
+              Confirmo que se elimina el contenido de todos los miembros
+            </label>
+          )}
+          {error && <p role="alert">{error}</p>}
+          <button
+            type="button"
+            disabled={busy || !password || (deleting && !confirmed)}
+            onClick={() => void submit()}
+          >
+            {deleting ? 'Confirmar eliminación del grupo' : 'Confirmar transferencia'}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setDeleting(false);
+              onTarget(null);
+              setPassword('');
+              setError('');
+            }}
+          >
+            Cancelar
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

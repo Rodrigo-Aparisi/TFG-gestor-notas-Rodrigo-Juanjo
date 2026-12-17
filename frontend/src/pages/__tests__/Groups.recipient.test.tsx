@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import Groups from '../Groups';
-const mockAdd = vi.fn(async (_data: unknown) => true);
+const mockAdd = vi.fn<(_data: unknown) => Promise<boolean>>();
 const mockClose = vi.fn();
 vi.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'actor' } }) }));
 vi.mock('../../hooks/useUserGroups', () => ({

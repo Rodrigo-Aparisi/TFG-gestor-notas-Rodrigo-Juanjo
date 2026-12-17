@@ -17956,7 +17956,7 @@ it('fallo SQL revierte y libera',async()=>{
 
 ### Task 13.5: Transferencia y borrado en la interfaz de grupos
 
-**Files:** crear `frontend/src/services/groupOwnership.ts`, `frontend/src/components/UserGroups/GroupOwnershipControls.tsx`, `frontend/src/components/UserGroups/__tests__/GroupOwnershipControls.test.tsx`; modificar `frontend/src/pages/Groups.tsx`, `frontend/src/components/UserGroups/GroupOfMembersList.tsx`, `frontend/src/hooks/useUserGroups.ts`, `frontend/src/types/index.ts`.
+**Files:** crear `frontend/src/services/groupOwnership.ts`, `frontend/src/components/UserGroups/GroupOwnershipControls.tsx`, `frontend/src/components/UserGroups/__tests__/GroupOwnershipControls.test.tsx`; modificar `frontend/src/pages/Groups.tsx`, `frontend/src/components/UserGroups/GroupOfMembersList.tsx`, `frontend/src/hooks/useUserGroups.ts`, `frontend/src/types/index.ts` y `frontend/src/pages/__tests__/Groups.recipient.test.tsx`.
 
 **Interfaces:**
 
@@ -18034,7 +18034,7 @@ it('desmontar impide aplicar una transferencia tardía a otro grupo',async()=>{
 });
 ```
 
-- [ ] **Step 2: Ejecutar el rojo.** `npm --prefix frontend run test -- --run --maxWorkers=1 src/components/UserGroups/__tests__/GroupOwnershipControls.test.tsx`. Esperado rc 1 por los nuevos módulos ausentes; tras crear sus exports y antes del JSX, siete casos rojos por falta de controles. No aceptar fallos por dobles reseteados como prueba funcional.
+- [ ] **Step 2: Ejecutar el rojo.** `npm --prefix frontend run test -- --run --maxWorkers=1 src/components/UserGroups/__tests__/GroupOwnershipControls.test.tsx`. Esperado rc 1 por los nuevos módulos ausentes; tras crear sus exports y antes del JSX, seis casos rojos por falta de controles; la guarda que oculta controles a admins ya pasa con JSX vacío. No aceptar fallos por dobles reseteados como prueba funcional.
 
 - [ ] **Step 3: Crear servicio, controles e integración.** `groupOwnership.ts`:
 

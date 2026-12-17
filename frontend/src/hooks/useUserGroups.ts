@@ -58,6 +58,15 @@ export const useUserGroups = () => {
     }
   }, []);
 
+  const refreshGroupState = useCallback(async (groupId: string) => {
+    const response = await api.get('/user-groups');
+    const groups: UserGroup[] = response.data.groups;
+    const current = groups.find(g => g.id === groupId) ?? null;
+    setUserGroups(groups);
+    setSelectedGroup(previous => (previous?.id === groupId ? current : previous));
+    if (!current) setGroupNotes([]);
+  }, []);
+
   // Obtener notas de un grupo específico
   const fetchGroupNotes = useCallback(async (groupId: string) => {
     setLoading(true);
@@ -567,6 +576,7 @@ export const useUserGroups = () => {
     newNote,
     editingNote,
     fetchUserGroups,
+    refreshGroupState,
     fetchGroupNotes,
     createGroup,
     addGroupMember,

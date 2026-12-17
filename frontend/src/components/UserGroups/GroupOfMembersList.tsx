@@ -7,6 +7,7 @@ interface GroupOfMembersListProps {
   currentUserId: string;
   isOwnerOrAdmin: boolean;
   onRemoveMember: (userId: string) => void;
+  onTransferOwnership?: (userId: string) => void;
   onEditPermissions: (memberId: string, newRole: string) => void;
 }
 
@@ -16,6 +17,7 @@ const GroupOfMembersList: React.FC<GroupOfMembersListProps> = ({
   isOwnerOrAdmin,
   onRemoveMember,
   onEditPermissions,
+  onTransferOwnership,
 }) => {
   // Estado para controlar qué miembro está siendo editado
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
@@ -50,28 +52,11 @@ const GroupOfMembersList: React.FC<GroupOfMembersListProps> = ({
   };
 
   // Manejar la eliminación de un miembro
-  const handleRemoveMember = (userId: string) => {
-    // Actualizar el estado local primero para reflejar el cambio inmediatamente
-    setLocalMembers(prevMembers => prevMembers.filter(member => member.user_id !== userId));
-
-    // Luego llamar a la función del prop
-    onRemoveMember(userId);
-  };
+  const handleRemoveMember = (userId: string) => onRemoveMember(userId);
 
   // Verificar si se debe mostrar el botón de editar permisos para un miembro
-  const shouldShowEditButton = (member: GroupMember) => {
-    // Nunca mostrar el botón para el usuario actual
-    if (member.user_id === currentUserId) return false;
-
-    // No mostrar para propietarios
-    if (member.role === 'owner') return false;
-
-    // Si el usuario actual es propietario, mostrar para todos los demás
-    if (isCurrentUserOwner) return true;
-
-    // Si el usuario actual es admin, mostrar solo para miembros normales
-    return isOwnerOrAdmin && member.role !== 'admin';
-  };
+  const shouldShowEditButton = (member: GroupMember) =>
+    isCurrentUserOwner && member.role !== 'owner' && member.user_id !== currentUserId;
 
   // Verificar si se debe mostrar el botón de eliminar para un miembro
   const shouldShowRemoveButton = (member: GroupMember) => {
@@ -131,6 +116,11 @@ const GroupOfMembersList: React.FC<GroupOfMembersListProps> = ({
               </div>
 
               <div className="member-actions" style={{ display: 'flex', gap: '8px' }}>
+                {isCurrentUserOwner && member.role !== 'owner' && onTransferOwnership && (
+                  <button type="button" onClick={() => onTransferOwnership(member.user_id)}>
+                    Transferir a {member.username}
+                  </button>
+                )}
                 {/* Mostrar el selector de roles solo si estamos editando este miembro */}
                 {editingMemberId === member.id && showEditButton && (
                   <div className="role-selector" style={{ display: 'flex', gap: '8px' }}>

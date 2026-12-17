@@ -12,6 +12,7 @@ import GroupOfMembersList from '../components/UserGroups/GroupOfMembersList';
 import CreateGroupModal from '../components/UserGroups/CreateGroupModal';
 import AddMemberModal from '../components/UserGroups/AddMemberModal';
 import CreateGroupNoteForm from '../components/UserGroups/CreateGroupNoteForm';
+import { GroupOwnershipControls } from '../components/UserGroups/GroupOwnershipControls';
 import GroupTabs from '../components/UserGroups/GroupTabs';
 import { useTextareaResize } from '../hooks/useTextareaResize';
 import api from '../services/api';
@@ -33,6 +34,7 @@ const Groups: React.FC = () => {
     createGroup,
     addGroupMember,
     removeGroupMember,
+    refreshGroupState,
     createGroupNote,
     updateGroupNote,
     handleNoteChange,
@@ -46,6 +48,9 @@ const Groups: React.FC = () => {
     setNewNote,
     setEditingNote,
   } = useUserGroups();
+
+  const [transferTarget, setTransferTarget] = useState<string | null>(null);
+  useEffect(() => setTransferTarget(null), [selectedGroup?.id]);
 
   const [activeTab, setActiveTab] = useState<'notes' | 'members'>('notes');
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
@@ -107,10 +112,10 @@ const Groups: React.FC = () => {
   };
 
   const handleRemoveMember = async (userId: string) => {
-    if (!selectedGroup) return;
-    if (window.confirm('¿Estás seguro de que deseas eliminar a este miembro del grupo?')) {
-      await removeGroupMember(selectedGroup.id, userId);
-    }
+    if (!selectedGroup || !window.confirm('¿Confirmas la salida o retirada de este miembro?'))
+      return;
+    await removeGroupMember(selectedGroup.id, userId);
+    await refreshGroupState(selectedGroup.id);
   };
 
   const handleDeleteNote = async (noteId: string) => {
@@ -466,6 +471,16 @@ const Groups: React.FC = () => {
               </div>
             </div>
 
+            <GroupOwnershipControls
+              key={selectedGroup.id}
+              groupId={selectedGroup.id}
+              isOwner={selectedGroup.is_owner === true}
+              members={selectedGroup.members || []}
+              target={transferTarget}
+              onTarget={setTransferTarget}
+              afterChange={() => refreshGroupState(selectedGroup.id)}
+            />
+
             <GroupTabs activeTab={activeTab} onTabChange={setActiveTab} />
 
             {activeTab === 'notes' ? (
@@ -508,6 +523,7 @@ const Groups: React.FC = () => {
                 members={selectedGroup.members || []}
                 currentUserId={user?.id || ''}
                 isOwnerOrAdmin={isOwnerOrAdmin}
+                onTransferOwnership={setTransferTarget}
                 onRemoveMember={handleRemoveMember}
                 onEditPermissions={handleEditPermissions}
               />

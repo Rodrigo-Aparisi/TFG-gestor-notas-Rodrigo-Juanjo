@@ -43,6 +43,7 @@ export interface UserGroup {
   name: string;
   description?: string;
   owner_id: string;
+  is_owner?: boolean;
   created_at: Date;
   updated_at: Date;
   members: GroupMember[];
@@ -62,7 +63,7 @@ export interface GroupNote {
   id: string;
   title: string;
   content: string;
-  user_id: string;
+  user_id: string | null;
   created_by_username: string;
   group_id: string;
   is_pinned: boolean;
