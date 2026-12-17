@@ -11558,12 +11558,12 @@ B9 queda bloqueado por cualquier consumo doble, resurrección de sesión, ausenc
 | Base | 55/610 | 16/191 | 37/224 | 26 + 1 |
 | 10.0 | 55/610 | 16/191 | 37/226 | 27 + 1 |
 | 10.1 | 55/610 | 17/196 | 37/226 | 27 + 1 |
-| 10.2 | 56/619 | 17/196 | 37/226 | 27 + 1 |
-| 10.3 | 57/630 | 17/196 | 37/226 | 27 + 1 |
-| 10.4 | 57/630 | 18/207 | 37/226 | 27 + 1 |
-| 10.5 | 58/633 | 19/210 | 37/226 | 27 + 1 |
+| 10.2 | 56/620 | 17/196 | 37/226 | 27 + 1 |
+| 10.3 | 57/631 | 17/196 | 37/226 | 27 + 1 |
+| 10.4 | 58/635 | 18/212 | 37/226 | 27 + 1 |
+| 10.5 | 59/639 | 19/220 | 37/226 | 27 + 1 |
 
-Los deltas corresponden a los `it` e `it.each` de abajo; no reducir pruebas anteriores para cuadrarlos. Los tests existentes cuyo contrato cambia conservan su nombre y caso. Los comandos dirigidos no acreditan el total de la tabla: lo acredita el gate.
+Tras la revisión de Claude se añaden una prueba de entorno, cuatro de decisiones, una de referencias ausentes, cinco PG de relleno y cinco PG de preflight. Se conservan todos los nombres anteriores, incluido «archivo cambiado o desaparecido invalida asociaciones sin liberar los originales»: ahora comprueba invalidación del avance con `inventario_cambiado`, enlaces pendientes no publicables intactos y ningún consumo liberado. No se necesita `--allow-missing-tests`. Los deltas corresponden a los `it` e `it.each` de abajo; no reducir pruebas anteriores para cuadrarlos. Los tests existentes cuyo contrato cambia conservan su nombre y caso. Los comandos dirigidos no acreditan el total de la tabla: lo acredita el gate.
 
 ### Task 10.0: Cierre inmediato después de cambiar contraseña y PostgreSQL homogéneo
 
@@ -11633,7 +11633,7 @@ test('cambiar clave cierra localmente y presenta login sin otro logout', async (
 
 - [ ] **Step 2: Rojo.** `(cd frontend && npx vitest run src/pages/__tests__/settingsAccountSync.test.tsx src/pages/__tests__/ResetPassword.test.tsx)`; esperado fallo en navegación inmediata del reset y caso `true` de Ajustes. El caso `false`, las barreras de respuesta tardía, la limpieza del reset y las regresiones de B7 ya están verdes en la base. No ejecutar e2e dos veces: el nuevo comportamiento se demuestra rojo con Vitest y verde en el gate e2e final.
 
-- [ ] **Step 3: Implementación mínima.** Añadir `reloginRequired?: boolean;` a `UpdateResponse`. En settings importar `closeSession` junto a `sessionVersion`. Inmediatamente después de `if (!currentSave()) return;`, insertar:
+- [ ] **Step 3: Implementación mínima.** Añadir `reloginRequired?: boolean;` a `UpdateResponse`. En settings importar `closeSession` junto a `sessionVersion`. En `handleSubmit`, el ancla anterior es `if (!currentSave()) return;` y la posterior es `if (response.user) {`. Insertar exclusivamente entre esas dos líneas:
 
 ```tsx
 if (response.reloginRequired === true) {
@@ -11645,7 +11645,7 @@ if (response.reloginRequired === true) {
 }
 ```
 
-Conservar el flujo histórico de cambio de email y las barreras de respuesta tardía. El nuevo bloque sale antes de ese flujo, por lo que no invoca `authLogout` cuando el servidor ya revocó. `closeSession` de B7 invalida la época, emite el cierre privado y propaga el cambio entre pestañas; AuthContext, medios e impresión consumen esa misma señal. En ResetPassword sustituir `const response = await api.post('/password/reset', {` por `await api.post('/password/reset', {` y sustituir desde `clearResetToken();` hasta el final de su `setTimeout` por:
+Conservar el flujo histórico de cambio de email y las barreras de respuesta tardía. El nuevo bloque sale antes de ese flujo, por lo que no invoca `authLogout` cuando el servidor ya revocó. `closeSession` de B7 invalida la época, emite el cierre privado y propaga el cambio entre pestañas; AuthContext, medios e impresión consumen esa misma señal. En ResetPassword sustituir `const response = await api.post('/password/reset', {` por `await api.post('/password/reset', {` y sustituir solo el tramo del `try` de `onSubmit` situado entre el cierre de `await api.post('/password/reset', { token, newPassword: data.newPassword });` y `} catch (error: unknown) {`. Ese tramo empieza por `clearResetToken();` y acaba en `}, 3000);`; el reemplazo completo entre ambas anclas es:
 
 ```tsx
 clearResetToken();
@@ -11664,7 +11664,7 @@ La respuesta exitosa del endpoint siempre exige relogin; no se conserva una sesi
 ```sh
 (cd frontend && npx prettier --write src/services/accountService.ts src/pages/settings.tsx src/pages/ResetPassword.tsx src/pages/__tests__/settingsAccountSync.test.tsx src/pages/__tests__/ResetPassword.test.tsx)
 (cd frontend && npm run typecheck)
-(cd backend && npx prettier --write ../.github/workflows/ci.yml ../e2e/tests/cambio-clave.spec.ts)
+./backend/node_modules/.bin/prettier --config .prettierrc --write .github/workflows/ci.yml e2e/tests/cambio-clave.spec.ts
 (cd backend && npm run typecheck)
 ```
 
@@ -11740,21 +11740,21 @@ it('las claves y los estados no permiten resucitar ni publicar originales', asyn
 
 ```sql
 LOCK TABLE users, user_groups, notes, group_notes IN SHARE ROW EXCLUSIVE MODE;
-CREATE TABLE attachment_scopes (
+CREATE TABLE IF NOT EXISTS attachment_scopes (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   kind text NOT NULL CHECK (kind IN ('personal','group')),
   user_id uuid UNIQUE REFERENCES users(id) ON DELETE SET NULL,
   group_id uuid UNIQUE REFERENCES user_groups(id) ON DELETE SET NULL,
   CHECK ((kind='personal' AND group_id IS NULL) OR (kind='group' AND user_id IS NULL))
 );
-CREATE TABLE attachment_budget (
+CREATE TABLE IF NOT EXISTS attachment_budget (
   singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
   max_bytes bigint CHECK (max_bytes > 0),
   reserve_bytes bigint CHECK (reserve_bytes >= 0),
   CHECK ((max_bytes IS NULL) = (reserve_bytes IS NULL))
 );
-INSERT INTO attachment_budget(singleton) VALUES(true);
-CREATE TABLE attachment_inventory (
+INSERT INTO attachment_budget(singleton) VALUES(true) ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS attachment_inventory (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   physical_id text UNIQUE NOT NULL,
   paths text[] NOT NULL,
@@ -11763,10 +11763,12 @@ CREATE TABLE attachment_inventory (
   category text NOT NULL CHECK (category IN ('regular','symlink','nonregular','unreadable','missing','unsafe')),
   inspection jsonb,
   phase text NOT NULL DEFAULT 'discovered' CHECK (phase IN ('discovered','inspected','registered','associated','quarantined')),
+  reason text CHECK(reason IN ('decision_operador','decision_parcial','datos_no_admitidos')),
+  skip_reason text CHECK(skip_reason='borrado_en_curso'),
   updated_at timestamptz NOT NULL,
   CHECK (cardinality(paths)>0)
 );
-CREATE TABLE attachments (
+CREATE TABLE IF NOT EXISTS attachments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   object_key uuid UNIQUE NOT NULL DEFAULT gen_random_uuid(),
   inventory_id uuid UNIQUE REFERENCES attachment_inventory(id) ON DELETE RESTRICT,
@@ -11783,24 +11785,24 @@ CREATE TABLE attachments (
   CHECK (NOT canonical_ready OR bytes<=10485760),
   UNIQUE(id,scope_id)
 );
-CREATE TABLE note_attachments (
+CREATE TABLE IF NOT EXISTS note_attachments (
   note_id uuid NOT NULL REFERENCES notes(id) ON DELETE RESTRICT,
   attachment_id uuid NOT NULL REFERENCES attachments(id) ON DELETE RESTRICT,
   position integer NOT NULL CHECK(position BETWEEN 0 AND 9),
   PRIMARY KEY(note_id,attachment_id), UNIQUE(note_id,position)
 );
-CREATE TABLE group_note_attachments (
+CREATE TABLE IF NOT EXISTS group_note_attachments (
   note_id uuid NOT NULL REFERENCES group_notes(id) ON DELETE RESTRICT,
   attachment_id uuid NOT NULL REFERENCES attachments(id) ON DELETE RESTRICT,
   position integer NOT NULL CHECK(position BETWEEN 0 AND 9),
   PRIMARY KEY(note_id,attachment_id), UNIQUE(note_id,position)
 );
-CREATE TABLE profile_attachments (
+CREATE TABLE IF NOT EXISTS profile_attachments (
   user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE RESTRICT,
   attachment_id uuid NOT NULL REFERENCES attachments(id) ON DELETE RESTRICT,
   position integer NOT NULL DEFAULT 0 CHECK(position=0)
 );
-CREATE TABLE attachment_legacy_refs (
+CREATE TABLE IF NOT EXISTS attachment_legacy_refs (
   source text NOT NULL CHECK(source IN ('notas','grupos','perfiles')),
   target_id uuid NOT NULL,
   position integer NOT NULL CHECK(position>=0),
@@ -11810,9 +11812,18 @@ CREATE TABLE attachment_legacy_refs (
   category text NOT NULL CHECK(category IN ('relativa_admitida','absoluta_admitida','absoluta_no_admitida','esquema_no_http','path_inseguro','formato_no_reconocido')),
   PRIMARY KEY(source,target_id,position)
 );
-CREATE INDEX attachment_refs_inventory ON attachment_legacy_refs(inventory_id);
-CREATE INDEX attachments_scope ON attachments(scope_id,id);
-CREATE INDEX attachment_inventory_phase ON attachment_inventory(phase,id);
+CREATE TABLE IF NOT EXISTS attachment_quarantine_decisions (
+  target_kind text NOT NULL CHECK(target_kind IN ('referencia','objeto')),
+  target_key text NOT NULL,
+  inventory_id uuid NOT NULL REFERENCES attachment_inventory(id) ON DELETE RESTRICT,
+  action text NOT NULL CHECK(action='cuarentena'),
+  reason text NOT NULL DEFAULT 'decision_operador' CHECK(reason='decision_operador'),
+  applied_at timestamptz NOT NULL,
+  PRIMARY KEY(target_kind,target_key)
+);
+CREATE INDEX IF NOT EXISTS attachment_refs_inventory ON attachment_legacy_refs(inventory_id);
+CREATE INDEX IF NOT EXISTS attachments_scope ON attachments(scope_id,id);
+CREATE INDEX IF NOT EXISTS attachment_inventory_phase ON attachment_inventory(phase,id);
 CREATE FUNCTION guard_attachment_state() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF NEW.object_key<>OLD.object_key OR NEW.inventory_id IS DISTINCT FROM OLD.inventory_id
@@ -11908,7 +11919,7 @@ En los dos tests existentes de ledger sustituir únicamente la lista esperada `[
 
 **Files:** crear `backend/src/attachments/imageInspection.ts`, `backend/src/__tests__/attachmentImage.test.ts`, `backend/src/__tests__/helpers/syntheticImages.ts`, `backend/Dockerfile.image-check`; modificar `backend/package.json`, `backend/package-lock.json`, `.github/workflows/ci.yml`.
 
-**Interfaces:** Consumes: buffers sintéticos o lecturas verificadas del volumen; Node 24, Alpine y sharp fijado en lock. Produces: categoría cerrada, dimensiones, bytes canónicos previstos y flags agregables; nunca guarda ni sirve la salida. Delta: test:ci +1 archivo/+9 casos. La misma suite corre en x86_64 y aarch64.
+**Interfaces:** Consumes: buffers sintéticos o lecturas verificadas del volumen; Node 24, Alpine y sharp fijado en lock. Produces: categoría cerrada, dimensiones, bytes canónicos previstos y flags agregables; nunca guarda ni sirve la salida. Delta: test:ci +1 archivo/+10 casos. La misma suite corre en x86_64 y aarch64.
 
 - [ ] **Step 1: Fixtures y prueba.** Crear `syntheticImages.ts`:
 
@@ -11933,7 +11944,8 @@ Crear `attachmentImage.test.ts`:
 
 ```ts
 import sharp from 'sharp';
-import { inspectImage } from '../attachments/imageInspection';
+import { inspectImage, decoderEnvironment } from '../attachments/imageInspection';
+import { spawnSync } from 'child_process';
 import { gif, synthetic } from './helpers/syntheticImages';
 it.each(['jpeg','png','webp','gif'] as const)('recodifica %s sin metadatos', async format => {
   const result = await inspectImage(await synthetic(format));
@@ -11942,6 +11954,16 @@ it.each(['jpeg','png','webp','gif'] as const)('recodifica %s sin metadatos', asy
   expect(result.outputMetadata).toBe(false);
   expect(result.outputFormat).toBe(format === 'gif' ? 'png' : format);
   if (format === 'png' || format === 'webp' || format === 'gif') expect(result.transparent).toBe(true);
+});
+it('el hijo no recibe secretos del entorno del padre',()=>{
+  const previous=process.env.B10_SMTP_SECRET;
+  process.env.B10_SMTP_SECRET='SEÑUELO_NO_HEREDAR';
+  try{
+    const child=spawnSync(process.execPath,['-e',"process.stdout.write(JSON.stringify({present:Object.hasOwn(process.env,'B10_SMTP_SECRET'),keys:Object.keys(process.env).sort()}))"],{env:decoderEnvironment(),encoding:'utf8'});
+    expect(child.status).toBe(0);
+    expect(JSON.parse(child.stdout)).toEqual({present:false,keys:['MALLOC_ARENA_MAX','PATH','VIPS_CONCURRENCY']});
+    expect(child.stderr).toBe('');
+  }finally{if(previous===undefined)delete process.env.B10_SMTP_SECRET;else process.env.B10_SMTP_SECRET=previous;}
 });
 it('aplica orientación 6 antes de medir la salida', async () => {
   const result = await inspectImage(await synthetic('jpeg'));
@@ -11972,10 +11994,13 @@ it('limita entrada, píxeles, dimensiones y tiempo sin propagar errores', async 
 
 - [ ] **Step 2: Rojo.** `(cd backend && npx jest --runInBand --runTestsByPath src/__tests__/attachmentImage.test.ts)`; esperado módulo nuevo ausente. Preparar la dependencia solo al construir: `(cd backend && npm install --save-exact sharp@0.34.5)`; esperado package y lock con versión exacta e integridades, sin `--ignore-scripts`, sin `--omit=optional` y sin editar lock a mano. La instalación no es evidencia ARM.
 
-- [ ] **Step 3: Implementación.** Crear `imageInspection.ts`. El hijo no recibe paths: solo stdin binario. Tiene un trabajo, un hilo vips, caché desactivada, tiempo límite y salida acotada; el padre mata y espera el cierre. La cola máxima es ocho, con concurrencia uno. No se usa un simple Promise.race que deje vips trabajando.
+- [ ] **Step 3: Implementación.** Crear `imageInspection.ts`. El hijo no recibe paths: solo stdin binario. Su entorno contiene únicamente PATH, VIPS_CONCURRENCY y MALLOC_ARENA_MAX; sharp se resuelve desde las dependencias locales del cwd, sin NODE_PATH ni credenciales heredadas. Una imagen sana que supera píxeles o dimensión conserva su categoría de formato y los flags; `limite_recursos` queda para plazo, cola llena, más de 25 MiB de entrada o caída del hijo. Tiene un trabajo, un hilo vips, caché desactivada, tiempo límite y salida acotada; el padre mata y espera el cierre. La cola máxima es ocho, con concurrencia uno. No se usa un simple Promise.race que deje vips trabajando.
 
 ```ts
 import { spawn } from 'child_process';
+export function decoderEnvironment():NodeJS.ProcessEnv {
+  return { PATH:process.env.PATH||'/usr/local/bin:/usr/bin:/bin', VIPS_CONCURRENCY:'1', MALLOC_ARENA_MAX:'2' };
+}
 export type ImageCategory = 'jpeg'|'png'|'webp'|'gif'|'animacion'|'no_admitido'|'corrupto'|'limite_recursos';
 export interface Inspection {
   category: ImageCategory; inputBytes: number; outputBytes: number;
@@ -12021,7 +12046,7 @@ process.stdin.on('end', async()=>{
   r.overPixels=r.width*r.height>24000000;
   r.overDimension=r.width>8192||r.height>8192;
   if((m.pages||1)>1){r.category='animacion';process.stdout.write(JSON.stringify(r));return;}
-  if(r.overPixels||r.overDimension){r.category='limite_recursos';process.stdout.write(JSON.stringify(r));return;}
+  if(r.overPixels||r.overDimension){r.category=sig;process.stdout.write(JSON.stringify(r));return;}
   const target=sig==='gif'?'png':sig;
   const {data,info}=await sharp(b,{limitInputPixels:24000000,failOn:'warning',sequentialRead:true})
     .rotate().toFormat(target).toBuffer({resolveWithObject:true});
@@ -12042,7 +12067,7 @@ export async function inspectImage(input: Buffer, timeoutMs = 5000): Promise<Ins
   try {
     return await new Promise<Inspection>(resolve => {
       const child=spawn(process.execPath,['--max-old-space-size=128','-e',childCode], {
-        stdio:['pipe','pipe','pipe'], env:{...process.env,VIPS_CONCURRENCY:'1',MALLOC_ARENA_MAX:'2'},
+        stdio:['pipe','pipe','pipe'], env:decoderEnvironment(),
       });
       let text='',failed=false;
       const timer=setTimeout(()=>{failed=true;child.kill('SIGKILL');},timeoutMs);
@@ -12066,7 +12091,7 @@ export async function inspectImage(input: Buffer, timeoutMs = 5000): Promise<Ins
 Crear `backend/Dockerfile.image-check`; se construye tanto para verificar instalación musl como para ejecutar la prueba con un límite del contenedor que también acota memoria nativa:
 
 ```dockerfile
-FROM node:24-alpine
+FROM node:24.24.0-alpine3.25
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -12088,17 +12113,26 @@ Añadir este job completo al mapping `jobs` de CI, sin tocar los otros jobs salv
       - uses: actions/checkout@v7
       - name: Arquitectura nativa
         run: test "$(uname -m)" = aarch64
+      - name: Misma base que producción
+        shell: bash
+        run: |
+          mapfile -t production < <(awk 'toupper($1)=="FROM" {print $2}' backend/Dockerfile)
+          mapfile -t check < <(awk 'toupper($1)=="FROM" {print $2}' backend/Dockerfile.image-check)
+          test "${#production[@]}" -eq 3
+          test "${#check[@]}" -eq 1
+          for base in "${production[@]}"; do test "$base" = "${check[0]}" || exit 1; done
+          test "${check[0]}" = node:24.24.0-alpine3.25
       - name: Instalar sharp del lock en Alpine
         run: docker build --platform linux/arm64 -f backend/Dockerfile.image-check -t olympus-adjuntos-arm64 backend
       - name: Recodificar fixtures sintéticos sin red
         run: docker run --rm --network none --memory 1536m --cpus 2 --pids-limit 96 olympus-adjuntos-arm64
 ```
 
-Esperado: instalación código 0, `PASS src/__tests__/attachmentImage.test.ts`, `Tests: 9 passed, 9 total`, salida 0. No usar emulación de esta máquina como sustituto. La disponibilidad del runner la cubre `b10_aarch64_github_arm_2026_12_17`. Si sharp no pasa instalación, orientación, alfa, eliminación de metadatos o límites en musl ARM, bloquear integración y evaluar ImageMagick 7 en un proceso aislado con policy que permita solo JPEG/PNG/WebP/GIF; exigir los mismos nueve tests, límites y job antes de sustituirlo. No afirmar que esa alternativa está validada ni rebajar el contrato. La prueba local forma parte de test:ci sin opt-out.
+Esperado: comparación de las cuatro bases código 0, sin salida; cambiar cualquiera de las etiquetas provoca código 1 antes del build. Instalación código 0, `PASS src/__tests__/attachmentImage.test.ts`, `Tests: 10 passed, 10 total`, salida 0. No usar emulación de esta máquina como sustituto. La disponibilidad del runner la cubre `b10_aarch64_github_arm_2026_12_17`. Si sharp no pasa instalación, orientación, alfa, eliminación de metadatos o límites en musl ARM, bloquear integración y evaluar ImageMagick 7 en un proceso aislado con policy que permita solo JPEG/PNG/WebP/GIF; exigir los mismos diez tests, límites y job antes de sustituirlo. No afirmar que esa alternativa está validada ni rebajar el contrato. La prueba local forma parte de test:ci sin opt-out.
 
-- [ ] **Step 4: Verde.** `(cd backend && npx jest --runInBand --runTestsByPath src/__tests__/attachmentImage.test.ts)`; esperado 9/9. El coordinador registra además URL, hash y resultado del job ARM, no solo el log del build. Los números de memoria y tiempo son techos técnicos del inspector, no medidas de producción.
+- [ ] **Step 4: Verde.** `(cd backend && npx jest --runInBand --runTestsByPath src/__tests__/attachmentImage.test.ts)`; esperado 10/10. El coordinador registra además URL, hash y resultado del job ARM, no solo el log del build. Los números de memoria y tiempo son techos técnicos del inspector, no medidas de producción.
 
-- [ ] **Step 5: Formato y tipos.** `(cd backend && npx prettier --write src/attachments/imageInspection.ts src/__tests__/attachmentImage.test.ts src/__tests__/helpers/syntheticImages.ts package.json ../.github/workflows/ci.yml)` y `(cd backend && npm run typecheck)`; esperado código 0, secuencialmente. Conservar el lock generado por npm.
+- [ ] **Step 5: Formato y tipos.** `(cd backend && npx prettier --write src/attachments/imageInspection.ts src/__tests__/attachmentImage.test.ts src/__tests__/helpers/syntheticImages.ts package.json)` y `./backend/node_modules/.bin/prettier --config .prettierrc --write .github/workflows/ci.yml` y `(cd backend && npm run typecheck)`; esperado código 0, secuencialmente. Conservar el lock generado por npm.
 
 - [ ] **Step 6: Commit.** `git add backend/src/attachments/imageInspection.ts backend/src/__tests__/attachmentImage.test.ts backend/src/__tests__/helpers/syntheticImages.ts backend/Dockerfile.image-check backend/package.json backend/package-lock.json .github/workflows/ci.yml` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "test(adjuntos): verifica sharp acotado en Alpine y ARM"`; esperado commit con suite local verde y ARM pendiente de ejecución del coordinador, requisito antes de integrar.
 
@@ -12339,9 +12373,13 @@ En el bucle de referencias de `preflightB.ts`, sustituir `classifyReference(row.
 
 ### Task 10.4: Relleno transaccional reanudable, asociaciones y presupuesto
 
-**Files:** crear `backend/src/attachments/budget.ts`, `backend/src/attachments/backfill.ts`, `backend/src/scripts/backfillAttachments.ts`, `backend/src/__tests__/helpers/backfillChild.ts`, `backend/src/__tests__/pg/attachmentBackfill.test.ts`.
+**Files:** crear `backend/src/attachments/decisions.ts`, `backend/src/__tests__/attachmentDecisions.test.ts`, `backend/src/attachments/budget.ts`, `backend/src/attachments/backfill.ts`, `backend/src/scripts/backfillAttachments.ts`, `backend/src/__tests__/helpers/backfillChild.ts`, `backend/src/__tests__/pg/attachmentBackfill.test.ts`.
 
-**Interfaces:** Consumes: 007, inventario seguro, `Pool`, reloj y hook posterior a COMMIT. Produces: programa independiente, fases persistidas `discovered`, `inspected`, `registered`, `associated` o `quarantined`, asociaciones pendientes no publicables y consumo deduplicado. Delta: test:pg +1 archivo/+11 casos. Sin cron ni import desde app/index; las escrituras HTTP continúan fuera del nuevo registro hasta B11/B12.
+**Interfaces:** Consumes: 007, inventario seguro, `Pool`, reloj y hook posterior a COMMIT. Produces: programa independiente, fases persistidas `discovered`, `inspected`, `registered`, `associated` o `quarantined`, asociaciones pendientes no publicables y consumo deduplicado. Delta: test:ci +1 archivo/+4 casos y test:pg +1 archivo/+16 casos. Sin cron ni import desde app/index; las escrituras HTTP continúan fuera del nuevo registro hasta B11/B12.
+
+**Decisiones de cuarentena:** el relleno admite `--decisiones <file>`; el preflight admite la misma opción de solo lectura. El JSON vive fuera del repositorio y contiene exclusivamente `{ "version": 1, "decisiones": [{ "tipo": "referencia", "id": "notas:00000000-0000-4000-8000-000000000001:0", "accion": "cuarentena" }] }` (ejemplo sintético). Esa forma descriptiva se concreta en el esquema cerrado de abajo: un id de referencia es `origen:uuid:posición`, y un id de objeto es la huella SHA-256 del inventario privado calculada por `objectDecisionId`. No son rutas ni se imprimen en informes. Los ids se consultan localmente por el operador, no se adjuntan a revisión. Una decisión de objeto abarca todas sus referencias; una decisión de referencia no aprueba las demás. Si solo se decide parte de un objeto compartido, todo el objeto permanece privado y el preflight sigue bloqueado por la parte sin decidir. El preflight distingue la proyección `cuarentena_decidida_*` de `adjuntos_decisiones_aplicadas`, que cuenta únicamente el ledger confirmado. Las decisiones aplicadas quedan en PostgreSQL con razón `decision_operador`, reloj inyectado y unicidad; repetirlas no duplica transiciones. Se conservan todos los bytes y contadores físicos, incluso los aprobados para cuarentena. Una decisión desconocida, duplicada, con campos adicionales o acción distinta falla cerrada antes de mutar el registro.
+
+(por defecto, pendiente de Nix)
 
 - [ ] **Step 1: Pruebas.** Crear el helper de proceso, usado únicamente por las pruebas:
 
@@ -12350,10 +12388,53 @@ import { Pool } from 'pg';
 import { buildClientConfig } from '../../config/dbConfig';
 import { runBackfill } from '../../attachments/backfill';
 import { readBudget } from '../../attachments/budget';
+import { decisionsArgument, readDecisions } from '../../attachments/decisions';
 const pool=new Pool(buildClientConfig());
-void runBackfill(pool,process.env.UPLOADS_DIR!,[],readBudget(process.env),()=>new Date(1000),async phase=>{
+void (async()=>runBackfill(pool,process.env.UPLOADS_DIR!,[],readBudget(process.env),()=>new Date(1000),async phase=>{
   if(phase===process.env.B10_STOP){process.send?.({phase});process.kill(process.pid,'SIGSTOP');}
-}).then(()=>pool.end()).catch(async()=>{await pool.end();process.exitCode=2;});
+},await readDecisions(decisionsArgument(process.argv.slice(2)))))().then(()=>pool.end()).catch(async()=>{await pool.end();process.exitCode=2;});
+```
+
+Crear además `attachmentDecisions.test.ts` (cuatro casos, directorio propio por caso):
+
+```ts
+import fs from 'fs/promises';
+import path from 'path';
+import os from 'os';
+import { parseDecisions, readDecisions, selectDecisions, decisionsArgument } from '../attachments/decisions';
+let root:string;
+beforeEach(async()=>{root=await fs.mkdtemp(path.join(os.tmpdir(),'b10-decisions-'));});
+afterEach(async()=>{await fs.rm(root,{recursive:true,force:true});});
+const id='notas:00000000-0000-4000-8000-000000000001:0';
+it('admite solo el contrato cerrado de referencia u objeto y la opción exacta',()=>{
+  const decisiones=[{tipo:'referencia',id,accion:'cuarentena'},{tipo:'objeto',id:'a'.repeat(64),accion:'cuarentena'}];
+  expect(parseDecisions({version:1,decisiones})).toEqual(decisiones);
+  expect(decisionsArgument([])).toBeUndefined();
+  expect(decisionsArgument(['--decisiones','/operacion/decisiones.json'])).toBe('/operacion/decisiones.json');
+  expect(()=>decisionsArgument(['--decisiones'])).toThrow('decisiones_invalidas');
+});
+it('rechaza duplicados, acciones, nombres de disco y claves no previstas',()=>{
+  const d={tipo:'referencia',id,accion:'cuarentena'};
+  for(const value of [
+    {version:1,decisiones:[d,d]}, {version:1,decisiones:[{...d,accion:'publicar'}]},
+    {version:1,decisiones:[{...d,path:'/uploads/SEÑUELO.png'}]},
+    {version:1,decisiones:[{tipo:'objeto',id:'a.png',accion:'cuarentena'}]},
+  ])expect(()=>parseDecisions(value)).toThrow('decisiones_invalidas');
+});
+it('lee JSON externo regular y rechaza fichero interior, enlace o JSON inválido',async()=>{
+  const repo=path.join(root,'repo');await fs.mkdir(repo);
+  const file=path.join(root,'decisiones.json');await fs.writeFile(file,JSON.stringify({version:1,decisiones:[]}));
+  expect(await readDecisions(file,repo)).toEqual([]);
+  const inside=path.join(repo,'decisiones.json');await fs.copyFile(file,inside);
+  await expect(readDecisions(inside,repo)).rejects.toThrow('decisiones_invalidas');
+  const link=path.join(root,'enlace');await fs.symlink(file,link);
+  await expect(readDecisions(link,repo)).rejects.toThrow('decisiones_invalidas');
+  await fs.writeFile(file,'SEÑUELO');await expect(readDecisions(file,repo)).rejects.toThrow('decisiones_invalidas');
+});
+it('una decisión de un id no inventariado falla cerrada',()=>{
+  expect(()=>selectDecisions({objects:[],refs:[],totalBytes:0,freeBytes:0},
+    parseDecisions({version:1,decisiones:[{tipo:'referencia',id,accion:'cuarentena'}]}))).toThrow('decisiones_invalidas');
+});
 ```
 
 Crear `attachmentBackfill.test.ts`:
@@ -12367,6 +12448,7 @@ import { once } from 'events';
 import { createTestDb, TestDb } from '../helpers/testDb';
 import { runBackfill, linkAttachment } from '../../attachments/backfill';
 import { synthetic } from '../helpers/syntheticImages';
+import { Decision, objectDecisionId } from '../../attachments/decisions';
 let db:TestDb,root:string,user:string,note:string;
 const policy={maxBytes:1000000000,reserveBytes:0,backupSameDevice:false,backupDbBytes:0};
 const clock=()=>new Date(1000);
@@ -12378,11 +12460,16 @@ beforeEach(async()=>{
   user=(await db.pool.query("INSERT INTO users(username,email,password) VALUES('Ana','ana@example.test','hash') RETURNING id")).rows[0].id;
   note=(await db.pool.query("INSERT INTO notes(user_id,title,images) VALUES($1,'sintética',ARRAY['/note-images/a.png']) RETURNING id",[user])).rows[0].id;
 });
-afterEach(async()=>{await db.drop();await fs.rm(root,{recursive:true,force:true});});
+afterEach(async()=>{await db.drop();await fs.rm(root,{recursive:true,force:true});await fs.rm(root+'.decisiones.json',{force:true});});
 it.each(['discovered','inspected','registered','associated','quarantined'])(
   'mata el programa después de %s y lo reanuda',async phase=>{
-    if(phase==='quarantined')await fs.writeFile(path.join(root,'note-images','a.png'),'corrupto');
-    const child=fork(path.resolve('src/__tests__/helpers/backfillChild.ts'),[],{
+    const args:string[]=[];
+    if(phase==='quarantined'){
+      await fs.writeFile(path.join(root,'note-images','a.png'),'corrupto');
+      await fs.writeFile(root+'.decisiones.json',JSON.stringify({version:1,decisiones:[{tipo:'referencia',id:'notas:'+note+':0',accion:'cuarentena'}]}));
+      args.push('--decisiones',root+'.decisiones.json');
+    }
+    const child=fork(path.resolve('src/__tests__/helpers/backfillChild.ts'),args,{
       execArgv:['-r','ts-node/register'],silent:true,env:{...process.env,
         DB_NAME:db.name,UPLOADS_DIR:root,B10_STOP:phase,
         ATTACHMENTS_BUDGET_BYTES:'1000000000',ATTACHMENTS_FREE_RESERVE_BYTES:'0',ATTACHMENTS_BACKUP_SAME_DEVICE:'false'},
@@ -12395,6 +12482,7 @@ it.each(['discovered','inspected','registered','associated','quarantined'])(
       expect(message[0]).toEqual({phase});child.kill('SIGKILL');await exited;
       expect((await db.pool.query('SELECT phase FROM attachment_inventory')).rows[0].phase).toBe(phase);
       await run();await run();
+      if(phase==='quarantined')expect((await db.pool.query('SELECT reason FROM attachment_quarantine_decisions')).rows).toEqual([{reason:'decision_operador'}]);
       const a=(await db.pool.query('SELECT * FROM attachments')).rows;
       expect(a).toHaveLength(1);expect(a[0].canonical_ready).toBe(false);
       expect(a[0].state).toBe(phase==='quarantined'?'quarantine':'pending');
@@ -12465,16 +12553,137 @@ it('capacidad insuficiente bloquea sin filas y cuotas no multiplican papelera',a
   expect(Number((await db.pool.query('SELECT bytes FROM attachment_scope_usage')).rows[0].bytes)).toBe(262144001);
 });
 it('archivo cambiado o desaparecido invalida asociaciones sin liberar los originales',async()=>{
-  await run();await fs.writeFile(path.join(root,'note-images','a.png'),'cambiado');await run();
-  expect((await db.pool.query('SELECT state FROM attachments')).rows[0].state).toBe('quarantine');
-  expect((await db.pool.query('SELECT * FROM note_attachments')).rowCount).toBe(0);
+  await run();const before=(await db.pool.query('SELECT * FROM attachment_inventory')).rows;
+  await fs.writeFile(path.join(root,'note-images','a.png'),'cambiado');
+  await expect(run()).rejects.toThrow('inventario_cambiado');
+  expect((await db.pool.query('SELECT * FROM attachment_inventory')).rows).toEqual(before);
+  expect((await db.pool.query('SELECT state,canonical_ready FROM attachments')).rows[0]).toMatchObject({state:'pending',canonical_ready:false});
+  expect((await db.pool.query('SELECT * FROM note_attachments')).rowCount).toBe(1);
+  await fs.unlink(path.join(root,'note-images','a.png'));
+  await expect(run()).rejects.toThrow('inventario_cambiado');
   expect(Number((await db.pool.query('SELECT original_bytes FROM attachment_physical_usage')).rows[0].original_bytes)).toBeGreaterThan(0);
 });
+it('un cambio de identidad física falla antes de modificar ninguna fila',async()=>{
+  await run();const before=(await db.pool.query('SELECT * FROM attachment_inventory ORDER BY id')).rows;
+  const alternate=path.join(root,'alternate');await fs.mkdir(alternate);await fs.mkdir(path.join(alternate,'note-images'));
+  await fs.copyFile(path.join(root,'note-images','a.png'),path.join(alternate,'note-images','a.png'));
+  await expect(runBackfill(db.pool,alternate,[],policy,clock)).rejects.toThrow('inventario_cambiado');
+  expect((await db.pool.query('SELECT * FROM attachment_inventory ORDER BY id')).rows).toEqual(before);
+  expect((await db.pool.query('SELECT state FROM attachments')).rows).toEqual([{state:'pending'}]);
+});
+it('omite borrado pendiente con razón contada y no atasca la siguiente ejecución',async()=>{
+  await fs.writeFile(path.join(root,'note-images','a.png'),'corrupto');await run();
+  await db.pool.query("UPDATE attachments SET state='deletion_pending'");
+  expect(await run()).toMatchObject({omitidos_borrado_en_curso:1});
+  expect(await run()).toMatchObject({omitidos_borrado_en_curso:1});
+  expect((await db.pool.query('SELECT skip_reason FROM attachment_inventory')).rows).toEqual([{skip_reason:'borrado_en_curso'}]);
+  expect((await db.pool.query('SELECT state FROM attachments')).rows).toEqual([{state:'deletion_pending'}]);
+});
+it.each(['referencia','objeto'] as const)('aplica cuarentena explícita por %s una sola vez',async tipo=>{
+  await fs.writeFile(path.join(root,'note-images','a.png'),'corrupto');await run();
+  const row=(await db.pool.query('SELECT * FROM attachment_inventory')).rows[0];
+  const id=tipo==='referencia'?'notas:'+note+':0':objectDecisionId({physicalId:row.physical_id,paths:row.paths,bytes:Number(row.bytes),fingerprint:row.fingerprint,category:row.category});
+  const decisions:Decision[]=[{tipo,id,accion:'cuarentena'}];
+  const result=await runBackfill(db.pool,root,[],policy,clock,async()=>{},decisions);
+  expect(result.transiciones_decision_operador).toBe(1);
+  expect((await db.pool.query('SELECT reason FROM attachment_inventory')).rows).toEqual([{reason:'decision_operador'}]);
+  expect((await db.pool.query('SELECT state,canonical_ready FROM attachments')).rows).toEqual([{state:'quarantine',canonical_ready:false}]);
+  expect((await db.pool.query('SELECT applied_at FROM attachment_quarantine_decisions')).rows).toEqual([{applied_at:clock()}]);
+  expect((await run()).transiciones_decision_operador).toBe(0);
+  expect((await db.pool.query('SELECT * FROM attachment_quarantine_decisions')).rowCount).toBe(1);
+  expect((await db.pool.query('SELECT * FROM note_attachments')).rowCount).toBe(0);
+});
+it('una referencia decidida no aprueba las otras del mismo objeto',async()=>{
+  const second=(await db.pool.query("INSERT INTO notes(user_id,title,images) VALUES($1,'otra',ARRAY['/note-images/a.png']) RETURNING id",[user])).rows[0].id;
+  const first:Decision={tipo:'referencia',id:'notas:'+note+':0',accion:'cuarentena'};
+  await runBackfill(db.pool,root,[],policy,clock,async()=>{},[first]);
+  expect((await db.pool.query('SELECT reason FROM attachment_inventory')).rows).toEqual([{reason:'decision_parcial'}]);
+  expect((await db.pool.query('SELECT * FROM note_attachments')).rowCount).toBe(0);
+  const result=await runBackfill(db.pool,root,[],policy,clock,async()=>{},[{tipo:'referencia',id:'notas:'+second+':0',accion:'cuarentena'}]);
+  expect(result.transiciones_decision_operador).toBe(1);
+  expect((await db.pool.query('SELECT reason FROM attachment_inventory')).rows).toEqual([{reason:'decision_operador'}]);
+  expect((await db.pool.query('SELECT * FROM attachment_quarantine_decisions')).rowCount).toBe(2);
+});
+
 ```
 
-- [ ] **Step 2: Rojo.** `(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/attachmentBackfill.test.ts)`; esperado imports ausentes. Los cinco cortes son procesos reales que se detienen después de COMMIT y mueren; no un mock de transacción ni una excepción que haga rollback del mismo paso.
+- [ ] **Step 2: Rojo.** Primero `(cd backend && npx jest --runInBand --runTestsByPath src/__tests__/attachmentDecisions.test.ts)`; después `(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/attachmentBackfill.test.ts)`; esperado imports ausentes. Las nuevas guardas deben fallar si un cambio de identidad modifica filas o si un borrado pendiente vuelve a entrar en cuarentena. Los cinco cortes son procesos reales que se detienen después de COMMIT y mueren; no un mock de transacción ni una excepción que haga rollback del mismo paso.
 
-- [ ] **Step 3: Implementación.** Crear `budget.ts`:
+- [ ] **Step 3: Implementación.** Crear primero `decisions.ts`:
+
+```ts
+import fs from 'fs/promises';
+import { constants, existsSync } from 'fs';
+import path from 'path';
+import { createHash } from 'crypto';
+import { ClientBase } from 'pg';
+import { z } from 'zod';
+import { DiskObject, Inventory, LegacyRef } from './inventory';
+const uuid='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const schema=z.object({version:z.literal(1),decisiones:z.array(z.discriminatedUnion('tipo',[
+  z.object({tipo:z.literal('referencia'),id:z.string().regex(new RegExp('^(notas|grupos|perfiles):'+uuid+':(0|[1-9][0-9]{0,8})$')),accion:z.literal('cuarentena')}).strict(),
+  z.object({tipo:z.literal('objeto'),id:z.string().regex(/^[0-9a-f]{64}$/),accion:z.literal('cuarentena')}).strict(),
+])).max(100000)}).strict();
+export type Decision=z.infer<typeof schema>['decisiones'][number];
+export const decisionKey=(d:Decision)=>d.tipo+':'+d.id;
+export const referenceDecisionId=(r:LegacyRef)=>r.source+':'+r.target+':'+r.position;
+export function objectDecisionId(o:Pick<DiskObject,'physicalId'|'paths'|'bytes'|'fingerprint'|'category'>):string {
+  return createHash('sha256').update(JSON.stringify([o.physicalId,[...o.paths].sort(),o.bytes,o.fingerprint,o.category])).digest('hex');
+}
+export function parseDecisions(value:unknown):Decision[]{
+  const result=schema.safeParse(value);
+  if(!result.success)throw new Error('decisiones_invalidas');
+  const rows=result.data.decisiones;
+  if(new Set(rows.map(decisionKey)).size!==rows.length)throw new Error('decisiones_invalidas');
+  return rows;
+}
+export function decisionsArgument(args:string[]):string|undefined {
+  if(!args.length)return undefined;
+  if(args.length!==2||args[0]!=='--decisiones'||!path.isAbsolute(args[1]))throw new Error('decisiones_invalidas');
+  return args[1];
+}
+export async function readDecisions(file?:string,repositoryRoot=existsSync(path.resolve(__dirname,'../../../docker-compose.yml'))?path.resolve(__dirname,'../../..'):path.resolve(__dirname,'../..')):Promise<Decision[]> {
+  if(file===undefined)return [];
+  let handle:Awaited<ReturnType<typeof fs.open>>|undefined;
+  try{
+    const canonical=path.join(await fs.realpath(path.dirname(file)),path.basename(file));
+    const relative=path.relative(await fs.realpath(repositoryRoot),canonical);
+    if(!relative||(!relative.startsWith('..'+path.sep)&&relative!=='..'&&!path.isAbsolute(relative)))throw new Error();
+    handle=await fs.open(canonical,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+    const stat=await handle.stat();if(!stat.isFile()||stat.size>1048576)throw new Error();
+    const buffer=Buffer.alloc(1048577);let size=0;
+    for(;;){const r=await handle.read(buffer,size,buffer.length-size,size);if(!r.bytesRead)break;size+=r.bytesRead;if(size>1048576)throw new Error();}
+    return parseDecisions(JSON.parse(buffer.subarray(0,size).toString('utf8')));
+  }catch{throw new Error('decisiones_invalidas');}finally{await handle?.close();}
+}
+export async function persistedDecisions(c:ClientBase):Promise<Decision[]>{
+  if(!(await c.query("SELECT to_regclass('attachment_quarantine_decisions') t")).rows[0].t)return [];
+  const rows=(await c.query('SELECT target_kind AS tipo,target_key AS id,action AS accion FROM attachment_quarantine_decisions ORDER BY target_kind,target_key LIMIT 100001')).rows;
+  return parseDecisions({version:1,decisiones:rows});
+}
+export const mergeDecisions=(stored:Decision[],supplied:Decision[]):Decision[]=>
+  [...new Map([...stored,...supplied].map(d=>[decisionKey(d),d])).values()];
+export function selectDecisions(i:Inventory,decisions:Decision[]) {
+  const objects=new Map(i.objects.map(o=>[objectDecisionId(o),o]));
+  const refs=new Map(i.refs.map(r=>[referenceDecisionId(r),r]));
+  const approved=new Set<string>(),touched=new Set<string>(),references=new Set<string>();
+  const targets=new Map<string,string>();
+  for(const d of decisions){
+    const physical=d.tipo==='objeto'?objects.get(d.id)?.physicalId:refs.get(d.id)?.physicalId;
+    if(!physical)throw new Error('decisiones_invalidas');
+    targets.set(decisionKey(d),physical);touched.add(physical);
+    if(d.tipo==='objeto')approved.add(physical);else references.add(d.id);
+  }
+  for(const o of i.objects){
+    if(o.references.length&&o.references.every(r=>references.has(referenceDecisionId(r))))approved.add(o.physicalId);
+    if(approved.has(o.physicalId))for(const r of o.references)references.add(referenceDecisionId(r));
+  }
+  return {approved,touched,references,targets};
+}
+export type DecisionSelection=ReturnType<typeof selectDecisions>;
+```
+
+Crear `budget.ts`:
 
 ```ts
 import { Inventory } from './inventory';
@@ -12489,9 +12698,9 @@ export function readBudget(env:NodeJS.ProcessEnv):Budget {
   return {maxBytes:integer('ATTACHMENTS_BUDGET_BYTES',true),reserveBytes:integer('ATTACHMENTS_FREE_RESERVE_BYTES'),
     backupSameDevice:same==='true',backupDbBytes:same==='true'?integer('ATTACHMENTS_BACKUP_DB_BYTES'):0};
 }
-export function capacity(i:Inventory,b:Budget) {
+export function capacity(i:Inventory,b:Budget,quarantined:ReadonlySet<string>=new Set()) {
   const originals=i.objects.reduce((n,o)=>n+o.bytes,0);
-  const canonical=i.objects.reduce((n,o)=>n+(o.inspection?.outputBytes||0),0);
+  const canonical=i.objects.reduce((n,o)=>n+(quarantined.has(o.physicalId)?0:o.inspection?.outputBytes||0),0);
   const temporary=20971520;
   const backup=b.backupSameDevice?originals+b.backupDbBytes:0;
   const additions=canonical+temporary+backup;
@@ -12506,6 +12715,7 @@ Crear `backfill.ts` completo. Ningún fallo SQL se traga: la transacción revier
 import { Pool, PoolClient } from 'pg';
 import { readLegacyRefs, scanInventory, readRegular, DiskObject, Source } from './inventory';
 import { Budget, capacity } from './budget';
+import { Decision, decisionKey, objectDecisionId, persistedDecisions, mergeDecisions, selectDecisions } from './decisions';
 export type Phase='discovered'|'inspected'|'registered'|'associated'|'quarantined';
 type Clock=()=>Date;
 async function tx<T>(c:PoolClient,work:()=>Promise<T>):Promise<T>{
@@ -12528,14 +12738,26 @@ export async function linkAttachment(pool:Pool,source:Source,target:string,attac
     await insertLink(c,source,target,attachment,position);
   });}finally{c.release();}
 }
-export async function runBackfill(pool:Pool,root:string,origins:string[],budget:Budget,clock:Clock=()=>new Date(),after: (phase:Phase)=>Promise<void>=async()=>{}):Promise<void>{
+export async function runBackfill(pool:Pool,root:string,origins:string[],budget:Budget,clock:Clock=()=>new Date(),after: (phase:Phase)=>Promise<void>=async()=>{},decisions:Decision[]=[]):Promise<{transiciones_decision_operador:number;omitidos_borrado_en_curso:number}>{
   const c=await pool.connect();
+  const summary={transiciones_decision_operador:0,omitidos_borrado_en_curso:0};
   try{
     await c.query('SELECT pg_advisory_lock(10010,1)');
     const refs=await tx(c,()=>readLegacyRefs(c));
     const inventory=await scanInventory(root,refs,origins);
-    if(!capacity(inventory,budget).fits)throw new Error('capacidad');
-    const seeded=Number((await c.query('SELECT count(*) n FROM attachment_inventory')).rows[0].n)>0;
+    const snapshot=(await c.query('SELECT * FROM attachment_inventory ORDER BY physical_id')).rows;
+    const seeded=snapshot.length>0;
+    if(inventory.objects.some(o=>o.changed))throw new Error('inventario_cambiado');
+    if(seeded){
+      const stored=snapshot.map(r=>objectDecisionId({physicalId:r.physical_id,paths:r.paths,bytes:Number(r.bytes),fingerprint:r.fingerprint,category:r.category})).sort();
+      const current=inventory.objects.map(objectDecisionId).sort();
+      if(JSON.stringify(stored)!==JSON.stringify(current))throw new Error('inventario_cambiado');
+    }
+    const recorded=await persistedDecisions(c);
+    const selected=mergeDecisions(recorded,decisions);
+    const selection=selectDecisions(inventory,selected);
+    if(!capacity(inventory,budget,selection.approved).fits)throw new Error('capacidad');
+    const already=new Set(recorded.map(decisionKey));
     await tx(c,async()=>{
       await c.query('SELECT singleton FROM attachment_budget FOR UPDATE');
       await c.query('UPDATE attachment_budget SET max_bytes=$1,reserve_bytes=$2',[budget.maxBytes,budget.reserveBytes]);
@@ -12561,32 +12783,67 @@ export async function runBackfill(pool:Pool,root:string,origins:string[],budget:
     for(const row of rows){
       const current=inventory.objects.find(o=>o.physicalId===row.physical_id);
       const original:DiskObject=current||{physicalId:row.physical_id,paths:row.paths,bytes:Number(row.bytes),fingerprint:row.fingerprint,category:'missing',inspection:null,references:[],ambiguous:true,changed:true};
+      const pending=(await c.query('SELECT state FROM attachments WHERE inventory_id=$1',[row.id])).rows[0];
+      if(pending&&['deletion_pending','deleted'].includes(pending.state)){
+        await tx(c,async()=>{
+          await c.query('SELECT singleton FROM attachment_budget FOR UPDATE');
+          await c.query("UPDATE attachment_inventory SET skip_reason='borrado_en_curso' WHERE id=$1",[row.id]);
+        });
+        summary.omitidos_borrado_en_curso++;continue;
+      }
       let changed=original.changed||original.fingerprint!==row.fingerprint;
       if(row.category==='regular'&&row.fingerprint){
         try{const read=await readRegular(root,row.paths[0]);changed ||= read.changed||read.fingerprint!==row.fingerprint||read.physicalId!==row.physical_id;}
         catch{changed=true;}
       }
+      if(changed)throw new Error('inventario_cambiado');
       const refsFor=original.references;
       const overNote=refsFor.some(r=>{
         const related=inventory.refs.filter(x=>x.source===r.source&&x.target===r.target);
         return new Set(related.map(x=>x.physicalId)).size>(r.source==='perfiles'?1:10);
       });
       const image=original.inspection;
-      const valid=!changed&&!original.ambiguous&&original.category==='regular'&&refsFor.length>0&&!overNote&&image&&
+      const valid=!selection.touched.has(original.physicalId)&&!changed&&!original.ambiguous&&original.category==='regular'&&refsFor.length>0&&!overNote&&image&&
         ['jpeg','png','webp','gif'].includes(image.category)&&!image.overInput&&!image.overPixels&&!image.overDimension&&!image.overOutput;
       let phase:Phase=row.phase;
-      const persist=async(next:Phase,work:()=>Promise<void>)=>{
-        await tx(c,async()=>{
+      const persist=async(next:Phase,work:()=>Promise<void|boolean>)=>{
+        if(row.category==='regular'&&row.fingerprint){
+          try{
+            const fresh=await readRegular(root,row.paths[0]);
+            if(fresh.changed||fresh.physicalId!==row.physical_id||fresh.fingerprint!==row.fingerprint)throw new Error();
+          }catch{throw new Error('inventario_cambiado');}
+        }
+        const advanced=await tx(c,async()=>{
           await c.query('SELECT singleton FROM attachment_budget FOR UPDATE');
-          await work();await c.query('UPDATE attachment_inventory SET phase=$1,updated_at=$2 WHERE id=$3',[next,clock(),row.id]);
-        });phase=next;await after(next);
+          if(await work()===false)return false;
+          await c.query('UPDATE attachment_inventory SET phase=$1,updated_at=$2 WHERE id=$3',[next,clock(),row.id]);
+          return true;
+        });
+        if(advanced){phase=next;await after(next);}
       };
       if(!valid){
-        if(phase!=='quarantined')await persist('quarantined',async()=>{
+        const reason=selection.approved.has(original.physicalId)?'decision_operador':selection.touched.has(original.physicalId)?'decision_parcial':'datos_no_admitidos';
+        const pendingDecisions=selected.filter(d=>selection.targets.get(decisionKey(d))===original.physicalId&&!already.has(decisionKey(d)));
+        let applied=0,skipped=false;
+        if(phase!=='quarantined'||row.reason!==reason||pendingDecisions.length)await persist('quarantined',async()=>{
+          applied=0;skipped=false;
+          const state=(await c.query('SELECT state FROM attachments WHERE inventory_id=$1 FOR UPDATE',[row.id])).rows[0]?.state;
+          if(state&&['deletion_pending','deleted'].includes(state)){
+            await c.query("UPDATE attachment_inventory SET skip_reason='borrado_en_curso' WHERE id=$1",[row.id]);
+            skipped=true;return false;
+          }
           for(const [table] of Object.values(links))await c.query(`DELETE FROM ${table} WHERE attachment_id IN (SELECT id FROM attachments WHERE inventory_id=$1)`,[row.id]);
           await c.query(`INSERT INTO attachments(inventory_id,state,created_at,updated_at) VALUES($1,'quarantine',$2,$2)
             ON CONFLICT(inventory_id) DO UPDATE SET state='quarantine',updated_at=$2`,[row.id,clock()]);
+          await c.query('UPDATE attachment_inventory SET reason=$1,skip_reason=NULL WHERE id=$2',[reason,row.id]);
+          for(const d of pendingDecisions){
+            const r=await c.query(`INSERT INTO attachment_quarantine_decisions(target_kind,target_key,inventory_id,action,applied_at)
+              VALUES($1,$2,$3,'cuarentena',$4) ON CONFLICT DO NOTHING`,[d.tipo,d.id,row.id,clock()]);
+            applied+=r.rowCount||0;
+          }
         });
+        if(skipped)summary.omitidos_borrado_en_curso++;
+        summary.transiciones_decision_operador+=applied;
         continue;
       }
       if(phase==='quarantined')continue;
@@ -12612,8 +12869,7 @@ export async function runBackfill(pool:Pool,root:string,origins:string[],budget:
         }
       });
     }
-    const persisted=new Set(rows.map(r=>r.physical_id));
-    if(inventory.objects.some(o=>!persisted.has(o.physicalId)))throw new Error('inventario_cambiado');
+    return summary;
   }finally{
     await c.query('SELECT pg_advisory_unlock(10010,1)').catch(()=>undefined);c.release();
   }
@@ -12628,6 +12884,7 @@ import { buildClientConfig } from '../config/dbConfig';
 import { getUploadsDir } from '../config/uploads';
 import { readBudget } from '../attachments/budget';
 import { runBackfill } from '../attachments/backfill';
+import { decisionsArgument, readDecisions } from '../attachments/decisions';
 export function historicalOrigins(env:NodeJS.ProcessEnv):string[]{
   return [...new Set([env.API_URL,env.APP_URL,env.APP_URL_2].filter((v):v is string=>Boolean(v)).map(v=>{
     const u=new URL(v);if(!['http:','https:'].includes(u.protocol)||u.username||u.password)throw new Error('configuracion');return u.origin;
@@ -12640,7 +12897,8 @@ if(require.main===module){
       pool=new Pool(buildClientConfig());
       pool.on('error',()=>{failed=true;});
       if(process.env.B_ATTACHMENTS_CUTOVER!=='writes-stopped')throw new Error('corte_no_confirmado');
-      await runBackfill(pool,getUploadsDir(),historicalOrigins(process.env),readBudget(process.env));
+      const decisions=await readDecisions(decisionsArgument(process.argv.slice(2)));
+      await runBackfill(pool,getUploadsDir(),historicalOrigins(process.env),readBudget(process.env),()=>new Date(),async()=>{},decisions);
       if(failed)throw new Error('base_no_disponible');
       console.info('relleno_completado');
     }catch{console.error('relleno_bloqueado');process.exitCode=2;}
@@ -12649,19 +12907,19 @@ if(require.main===module){
 }
 ```
 
-El flag no sustituye detener API y escritores: es una guarda de operador, dentro del procedimiento de corte de A. Ejecución futura en el contenedor candidato: `B_ATTACHMENTS_CUTOVER=writes-stopped node dist/scripts/backfillAttachments.js`, con configuración aprobada ya presente; esperado `relleno_completado`, código 0, o `relleno_bloqueado`, código 2 sin detalles privados. Un original cambiado retira enlaces pendientes y queda en cuarentena; no se libera contabilidad antigua por adivinar un nuevo tamaño. Un archivo nuevo o referencias cambiadas produce bloqueo explícito, para repetir inventario y resolver localmente; B10 no prepara copias antes de la pausa. El delta de recodificación previo al corte pertenece a B12 y deberá reconciliar el mismo registro. Las tablas privadas conservan paths y huellas porque hacen falta para reanudar, pero ningún descriptor ni log los exporta.
+El flag no sustituye detener API y escritores: es una guarda de operador, dentro del procedimiento de corte de A. Ejecución futura en el contenedor candidato: `B_ATTACHMENTS_CUTOVER=writes-stopped node dist/scripts/backfillAttachments.js`, con configuración aprobada ya presente; la variante con decisiones es `B_ATTACHMENTS_CUTOVER=writes-stopped node dist/scripts/backfillAttachments.js --decisiones /run/operacion/decisiones-adjuntos.json`, fichero externo montado solo para lectura; esperado `relleno_completado`, código 0, o `relleno_bloqueado`, código 2 sin detalles privados. Antes de cualquier transición se compara la huella completa del inventario, incluidos dev:ino, paths internos, bytes y SHA-256; si cambia, se falla con `inventario_cambiado` sin tocar filas. También se relee cada objeto antes de su transición; una variación posterior al censo detiene la ejecución. Nunca se convierte un cambio de dispositivo en una cuarentena masiva. Los adjuntos en `deletion_pending` o `deleted` se omiten, se conservan intactos y se cuentan con razón `borrado_en_curso`. Un archivo nuevo o referencias cambiadas produce bloqueo explícito, para repetir inventario y resolver localmente; B10 no prepara copias antes de la pausa. El delta de recodificación previo al corte pertenece a B12 y deberá reconciliar el mismo registro. Las tablas privadas conservan paths y huellas porque hacen falta para reanudar, pero ningún descriptor ni log los exporta.
 
-- [ ] **Step 4: Verde.** `(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/attachmentBackfill.test.ts)`; esperado 11/11, incluidos cinco procesos matados y reanudados. Las carreras usan dos conexiones reales; el reloj devuelve 1000 ms, no hay sleeps de expiración. `tx` reintenta como máximo tres transacciones completas solo ante 40001 o 40P01, sin efectos de disco ni hooks antes del COMMIT.
+- [ ] **Step 4: Verde.** Primero `(cd backend && npx jest --runInBand --runTestsByPath src/__tests__/attachmentDecisions.test.ts)`, esperado 4/4; después `(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/attachmentBackfill.test.ts)`, esperado 16/16, incluidos cinco procesos matados y reanudados. El corte en `quarantined` incluye una decisión de operador confirmada y demuestra que reanudar no la duplica. Las carreras usan dos conexiones reales; el reloj devuelve 1000 ms, no hay sleeps de expiración. `tx` reintenta como máximo tres transacciones completas solo ante 40001 o 40P01, sin efectos de disco ni hooks antes del COMMIT.
 
-- [ ] **Step 5: Formato y tipos.** `(cd backend && npx prettier --write src/attachments/budget.ts src/attachments/backfill.ts src/scripts/backfillAttachments.ts src/__tests__/helpers/backfillChild.ts src/__tests__/pg/attachmentBackfill.test.ts)` y `(cd backend && npm run typecheck)`; código 0. No añadir logs de `error.message`; las dos llamadas nuevas son literales y pasan `logSinks.test.ts` sin cambiar `safe`.
+- [ ] **Step 5: Formato y tipos.** `(cd backend && npx prettier --write src/attachments/decisions.ts src/__tests__/attachmentDecisions.test.ts src/attachments/budget.ts src/attachments/backfill.ts src/scripts/backfillAttachments.ts src/__tests__/helpers/backfillChild.ts src/__tests__/pg/attachmentBackfill.test.ts)` y `(cd backend && npm run typecheck)`; código 0. No añadir logs de `error.message`; las dos llamadas nuevas son literales y pasan `logSinks.test.ts` sin cambiar `safe`.
 
-- [ ] **Step 6: Commit.** `git add backend/src/attachments/budget.ts backend/src/attachments/backfill.ts backend/src/scripts/backfillAttachments.ts backend/src/__tests__/helpers/backfillChild.ts backend/src/__tests__/pg/attachmentBackfill.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(adjuntos): persiste el relleno reanudable y su contabilidad"`; esperado commit con los once resultados PG registrados.
+- [ ] **Step 6: Commit.** `git add backend/src/attachments/decisions.ts backend/src/__tests__/attachmentDecisions.test.ts backend/src/attachments/budget.ts backend/src/attachments/backfill.ts backend/src/scripts/backfillAttachments.ts backend/src/__tests__/helpers/backfillChild.ts backend/src/__tests__/pg/attachmentBackfill.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(adjuntos): persiste el relleno reanudable y su contabilidad"`; esperado commit con los cuatro resultados unitarios y dieciséis PG registrados.
 
 ### Task 10.5: Preflight agregado completo de adjuntos y aceptación del incremento
 
 **Files:** crear `backend/src/attachments/metrics.ts`, `backend/src/__tests__/attachmentMetrics.test.ts`, `backend/src/__tests__/pg/attachmentPreflight.test.ts`; modificar `backend/src/scripts/preflightB.ts`, `backend/src/scripts/preflightMetrics.ts`, `backend/src/__tests__/preflightB.test.ts`, `backend/src/__tests__/pg/preflightB.test.ts`.
 
-**Interfaces:** Consumes: snapshot READ ONLY existente, métricas SQL anteriores, inventario, presupuesto sin defaults y registro 007 opcional. Produces: métricas de 5.10 a 5.15 y verificación del registro, claves fijas, categorías cerradas, cero datos identificables. Delta: test:ci +1 archivo/+3 casos, test:pg +1 archivo/+3 casos. No se suprime ninguna métrica o caso existente.
+**Interfaces:** Consumes: snapshot READ ONLY existente, métricas SQL anteriores, inventario, presupuesto sin defaults y registro 007 opcional. Produces: métricas de 5.10 a 5.15 y verificación del registro, claves fijas, categorías cerradas, cero datos identificables. Delta: test:ci +1 archivo/+4 casos, test:pg +1 archivo/+8 casos. No se suprime ninguna métrica o caso existente.
 
 - [ ] **Step 1: Pruebas.** Crear `attachmentMetrics.test.ts`:
 
@@ -12693,6 +12951,14 @@ it('solo produce claves cerradas y valores enteros o no medidos',()=>{
   expect(Object.values(r).every(v=>v==='no_medido'||Number.isSafeInteger(v)&&Number(v)>=0)).toBe(true);
   expect(JSON.stringify(r)).not.toMatch(/example|\/uploads|SEÑUELO/);
 });
+it('dos referencias ausentes no son repetición de un objeto físico',()=>{
+  const refs=[0,1].map(position=>({source:'notas' as const,target:'nota',owner:'cuenta',position,
+    raw:'/note-images/missing.png',category:'relativa_admitida' as const,relative:'note-images/missing.png',
+    physicalId:'missing:note-images/missing.png',resolution:'missing' as const}));
+  const m=attachmentMetrics({...empty,refs},budget,1,0);
+  expect(m.local_ausentes).toBe(2);expect(m.repeticiones_mismo_elemento).toBe(0);
+});
+
 ```
 
 Crear `attachmentPreflight.test.ts`, con BD real y directorio propio en cada caso:
@@ -12708,9 +12974,12 @@ import { loadMigrations } from '../../migrator/runner';
 import { inspectPreflight, encodeReport, runPreflight } from '../../scripts/preflightB';
 import { runBackfill } from '../../attachments/backfill';
 import { synthetic } from '../helpers/syntheticImages';
+import sharp from 'sharp';
+import { Decision, objectDecisionId } from '../../attachments/decisions';
+import { scanInventory } from '../../attachments/inventory';
 let db:TestDb,root:string;
 const budget={maxBytes:1000000000,reserveBytes:0,backupSameDevice:false,backupDbBytes:0};
-const inspect=()=>inspectPreflight(new Client(db.connection),JSON.parse(fs.readFileSync(MANIFEST_PATH,'utf8')),loadMigrations(MIGRATIONS_DIR),[],{root,budget});
+const inspect=(decisions:Decision[]=[],configured:typeof budget|null=budget)=>inspectPreflight(new Client(db.connection),JSON.parse(fs.readFileSync(MANIFEST_PATH,'utf8')),loadMigrations(MIGRATIONS_DIR),[],{root,budget:configured,decisions});
 beforeEach(async()=>{db=await createTestDb();root=await fsp.mkdtemp(path.join(os.tmpdir(),'b10-report-'));await fsp.mkdir(path.join(root,'note-images'));});
 afterEach(async()=>{await db.drop();await fsp.rm(root,{recursive:true,force:true});jest.restoreAllMocks();});
 it('cuenta duplicados, ausentes y huérfanos sin emitir señuelos ni cambiar BD o disco',async()=>{
@@ -12746,6 +13015,57 @@ it('fallo de disco y entradas inseguras bloquean con salida cerrada',async()=>{
   expect(r.metricas.errores_disco).toBe(1);expect(r.resultado).toBe('incompleto');
   expect(encodeReport(r)).not.toContain('SEÑUELO');
 });
+it('una imagen sana de más de 24 MP bloquea por datos y no por decodificador',async()=>{
+  const buffer=await sharp({create:{width:5000,height:5000,channels:3,background:'white'}}).png().toBuffer();
+  await fsp.writeFile(path.join(root,'note-images','large.png'),buffer);
+  const r=await inspect();
+  expect(r.resultado).toBe('bloqueado_datos');
+  expect(r.metricas).toMatchObject({objetos_png:1,objetos_mayores_24mp:1,objetos_limite_recursos:0,errores_decodificador:0});
+});
+it('sin presupuesto el inventario completo queda bloqueado por capacidad',async()=>{
+  const r=await inspect([],null);
+  expect(r.resultado).toBe('bloqueado_capacidad');
+  expect(r.metricas).toMatchObject({presupuesto_configurado:0,presupuesto_bytes:'no_medido',bytes_margen_operativo:'no_medido',bytes_copia_mismo_dispositivo:'no_medido',capacidad_insuficiente:'no_medido'});
+  expect(r.metricas.capacidad_bytes_libres).toBeGreaterThan(0);
+});
+it.each(['referencia','objeto'] as const)('cuenta cuarentena decidida por %s sin ocultar bytes ni publicar',async tipo=>{
+  let id:string;
+  if(tipo==='referencia'){
+    const user=(await db.pool.query("INSERT INTO users(username,email,password) VALUES('Ana','ana@example.test','x') RETURNING id")).rows[0].id;
+    const note=(await db.pool.query("INSERT INTO notes(user_id,title,images) VALUES($1,'sintética',ARRAY['/note-images/missing.png']) RETURNING id",[user])).rows[0].id;
+    id='notas:'+note+':0';
+  }else{
+    await fsp.writeFile(path.join(root,'note-images','SEÑUELO.png'),'corrupto');
+    id=objectDecisionId((await scanInventory(root,[],[])).objects[0]);
+  }
+  expect((await inspect()).resultado).toBe('bloqueado_datos');
+  const decisions:Decision[]=[{tipo,id,accion:'cuarentena'}];
+  const preview=await inspect(decisions);
+  expect(preview.resultado).toBe('apto');
+  expect(preview.metricas.cuarentena_decidida_objetos).toBe(1);
+  expect(preview.metricas.adjuntos_decisiones_aplicadas).toBe(0);
+  const bytes=preview.metricas.bytes_originales_necesarios;
+  await runBackfill(db.pool,root,[],budget,()=>new Date(1000),async()=>{},decisions);
+  const r=await inspect();
+  expect(r.resultado).toBe('apto');
+  expect(r.metricas).toMatchObject({cuarentena_decidida_objetos:1,adjuntos_decisiones_aplicadas:1,adjuntos_active:0,bytes_originales_necesarios:bytes});
+  expect(encodeReport(r)).not.toContain(id);expect(encodeReport(r)).not.toContain('SEÑUELO.png');
+});
+it('una decisión parcial u otro objeto sin decidir siguen bloqueando',async()=>{
+  await fsp.writeFile(path.join(root,'note-images','a.png'),'corrupto');
+  const user=(await db.pool.query("INSERT INTO users(username,email,password) VALUES('Ana','ana@example.test','x') RETURNING id")).rows[0].id;
+  const notes=(await db.pool.query("INSERT INTO notes(user_id,title,images) VALUES($1,'una',ARRAY['/note-images/a.png']),($1,'dos',ARRAY['/note-images/a.png']) RETURNING id",[user])).rows;
+  const decisions:Decision[]=notes.map(n=>({tipo:'referencia',id:'notas:'+n.id+':0',accion:'cuarentena'}));
+  const partial=await inspect(decisions.slice(0,1));
+  expect(partial.resultado).toBe('bloqueado_datos');expect(partial.metricas.decisiones_parciales).toBe(1);
+  expect((await inspect(decisions)).resultado).toBe('apto');
+  await fsp.writeFile(path.join(root,'note-images','undecided.png'),'corrupto');
+  const unresolved=await inspect(decisions);
+  expect(unresolved.resultado).toBe('bloqueado_datos');
+  expect(unresolved.metricas.cuarentena_decidida_objetos).toBe(1);
+  expect(unresolved.metricas.adjuntos_anomalias_sin_decidir).toBeGreaterThan(0);
+});
+
 ```
 
 - [ ] **Step 2: Rojo.** Ejecutar primero `(cd backend && npx jest --runInBand --runTestsByPath src/__tests__/attachmentMetrics.test.ts)` y después `(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/attachmentPreflight.test.ts)`; esperado imports/firma ausentes. Las pruebas previas de READ ONLY, ROLLBACK, señuelos, errores, reset heredado y digests son guardas ya verdes en la base; se conservan.
@@ -12757,6 +13077,7 @@ import { ClientBase } from 'pg';
 import { Inventory, readRegular } from './inventory';
 import { Budget, capacity } from './budget';
 import { attachmentBaseMetricKeys } from '../scripts/preflightMetrics';
+import { DecisionSelection } from './decisions';
 export const states=['reserved','pending','active','quarantine','deletion_pending','deleted'] as const;
 export const postKeys=[...states.flatMap(s=>['adjuntos_'+s,'adjuntos_bytes_'+s]),
   'adjuntos_asociaciones_personales','adjuntos_asociaciones_grupo','adjuntos_asociaciones_perfil',
@@ -12764,11 +13085,13 @@ export const postKeys=[...states.flatMap(s=>['adjuntos_'+s,'adjuntos_bytes_'+s])
   'adjuntos_diferencias_cuota','adjuntos_historicos_pendientes','adjuntos_filas_almacenamiento_antiguo',
   'adjuntos_reservas_vigentes','adjuntos_reservas_vencidas',
   'adjuntos_trabajos_pendientes','adjuntos_trabajos_arrendados','adjuntos_trabajos_reintentables',
-  'adjuntos_trabajos_terminados','adjuntos_trabajos_sin_avance'] as const;
+  'adjuntos_trabajos_terminados','adjuntos_trabajos_sin_avance','adjuntos_decisiones_aplicadas','adjuntos_omitidos_borrado_en_curso'] as const;
 export const attachmentMetricKeys=[...attachmentBaseMetricKeys,'archivos_duplicados','bytes_duplicados',
-  'presupuesto_configurado','presupuesto_bytes','capacidad_insuficiente'] as const;
+  'presupuesto_configurado','presupuesto_bytes','capacidad_insuficiente',
+  'cuarentena_decidida_objetos','cuarentena_decidida_referencias','cuarentena_decidida_bytes',
+  'decisiones_parciales','adjuntos_anomalias_sin_decidir','lecturas_fallidas_sin_decidir'] as const;
 export type Count=number|'no_medido'|'no_aplicable_tabla_ausente';
-export function attachmentMetrics(i:Inventory,b:Budget|null,users:number,groups:number):Record<string,Count>{
+export function attachmentMetrics(i:Inventory,b:Budget|null,users:number,groups:number,selection?:DecisionSelection):Record<string,Count>{
   const m:Record<string,Count>=Object.fromEntries(attachmentMetricKeys.map(k=>[k,0]));
   const inc=(k:string,n=1)=>{m[k]=Number(m[k])+n;};
   const scopes=new Map<string,number>(),seenHashes=new Set<string>();
@@ -12782,7 +13105,7 @@ export function attachmentMetrics(i:Inventory,b:Budget|null,users:number,groups:
     if(r.resolution!=='present')inc('referencias_no_resueltas');
   }
   for(const refs of targetRefs.values()){
-    const ids=refs.map(r=>r.physicalId);inc('repeticiones_mismo_elemento',ids.length-new Set(ids).size);
+    const ids=refs.filter(r=>r.resolution==='present').map(r=>r.physicalId);inc('repeticiones_mismo_elemento',ids.length-new Set(ids).size);
   }
   for(const o of i.objects){
     if(o.category==='symlink')inc('enlaces_simbolicos');
@@ -12809,7 +13132,7 @@ export function attachmentMetrics(i:Inventory,b:Budget|null,users:number,groups:
     if(im.overInput)inc('objetos_mayores_10mib');if(im.overPixels)inc('objetos_mayores_24mp');
     if(im.overDimension)inc('objetos_dimension_mayor_8192');if(im.metadata)inc('objetos_metadatos');
     if(im.overOutput)inc('objetos_canonicos_mayores_10mib');inc('bytes_canonicos_previstos',im.outputBytes);
-    const valid=o.references.length&&!o.ambiguous&&!o.changed&&['jpeg','png','webp','gif'].includes(im.category)&&!im.overInput&&!im.overPixels&&!im.overDimension&&!im.overOutput;
+    const valid=!selection?.approved.has(o.physicalId)&&o.references.length&&!o.ambiguous&&!o.changed&&['jpeg','png','webp','gif'].includes(im.category)&&!im.overInput&&!im.overPixels&&!im.overDimension&&!im.overOutput;
     if(valid){
       const r=o.references[0],key=(r.source==='grupos'?'g:':'u:')+r.owner;
       scopes.set(key,(scopes.get(key)||0)+im.outputBytes);
@@ -12824,13 +13147,30 @@ export function attachmentMetrics(i:Inventory,b:Budget|null,users:number,groups:
   }
   m.capacidad_bytes_totales=i.totalBytes;m.capacidad_bytes_libres=i.freeBytes;
   m.bytes_originales_necesarios=i.objects.reduce((n,o)=>n+o.bytes,0);
-  m.bytes_canonicos_necesarios=m.bytes_canonicos_previstos;m.bytes_temporales_necesarios=20971520;
+  m.bytes_canonicos_necesarios=i.objects.reduce((n,o)=>n+(selection?.approved.has(o.physicalId)?0:o.inspection?.outputBytes||0),0);m.bytes_temporales_necesarios=20971520;
   m.presupuesto_configurado=b?1:0;m.presupuesto_bytes=b?.maxBytes??'no_medido';
-  m.bytes_margen_operativo=b?.reserveBytes??'no_medido';m.bytes_copia_mismo_dispositivo=b?capacity(i,b).backup:'no_medido';
-  m.capacidad_insuficiente=b?(capacity(i,b).fits?0:1):'no_medido';
+  m.bytes_margen_operativo=b?.reserveBytes??'no_medido';m.bytes_copia_mismo_dispositivo=b?capacity(i,b,selection?.approved).backup:'no_medido';
+  m.capacidad_insuficiente=b?(capacity(i,b,selection?.approved).fits?0:1):'no_medido';
+  const anomalies=['local_ausentes','local_ilegibles','local_symlink_escape','enlaces_simbolicos','entradas_no_regulares',
+    'objetos_varias_cuentas','objetos_varios_grupos','objetos_ambitos_mixtos','archivos_cambiados',
+    'referencias_no_resueltas','bytes_ambiguos','objetos_animacion','objetos_no_admitido','objetos_corrupto',
+    'objetos_mayores_10mib','objetos_mayores_24mp','objetos_dimension_mayor_8192','objetos_canonicos_mayores_10mib'];
+  m.adjuntos_anomalias_sin_decidir=anomalies.filter(k=>Number(m[k])>0).length+
+    [...targetRefs.values()].filter(refs=>refs[0].source!=='perfiles'&&refs.length>10).length;
+  m.lecturas_fallidas_sin_decidir=m.lecturas_fallidas;
+  if(selection){
+    const remaining={...i,objects:i.objects.filter(o=>!selection.approved.has(o.physicalId)),refs:i.refs.filter(r=>!selection.approved.has(r.physicalId))};
+    const unresolved=attachmentMetrics(remaining,b,users,groups);
+    m.adjuntos_anomalias_sin_decidir=unresolved.adjuntos_anomalias_sin_decidir;
+    m.lecturas_fallidas_sin_decidir=unresolved.lecturas_fallidas;
+    m.cuarentena_decidida_objetos=selection.approved.size;
+    m.cuarentena_decidida_referencias=selection.references.size;
+    m.cuarentena_decidida_bytes=i.objects.filter(o=>selection.approved.has(o.physicalId)).reduce((n,o)=>n+o.bytes,0);
+    m.decisiones_parciales=[...selection.touched].filter(id=>!selection.approved.has(id)).length;
+  }
   return m;
 }
-export async function registryMetrics(c:ClientBase,root:string):Promise<Record<string,Count>>{
+export async function registryMetrics(c:ClientBase,root:string,approved:ReadonlySet<string>=new Set()):Promise<Record<string,Count>>{
   const m:Record<string,Count>=Object.fromEntries(postKeys.map(k=>[k,'no_aplicable_tabla_ausente']));
   if(!(await c.query("SELECT to_regclass('attachments') t")).rows[0].t)return m;
   for(const s of states){
@@ -12849,7 +13189,9 @@ export async function registryMetrics(c:ClientBase,root:string):Promise<Record<s
   m.adjuntos_publicables_sin_recodificar=Number((await c.query("SELECT count(*) n FROM attachments WHERE state='active' AND NOT canonical_ready")).rows[0].n);
   m.adjuntos_diferencias_cuota=Number((await c.query(`SELECT count(*) n FROM attachment_scope_usage u WHERE u.bytes IS DISTINCT FROM
     (SELECT coalesce(sum(a.bytes),0) FROM attachments a WHERE a.scope_id=u.id AND a.state<>'deleted')`)).rows[0].n);
-  m.adjuntos_historicos_pendientes=Number((await c.query("SELECT count(*) n FROM attachment_legacy_refs r JOIN attachment_inventory i ON i.id=r.inventory_id WHERE i.phase<>'associated'")).rows[0].n);
+  m.adjuntos_historicos_pendientes=Number((await c.query("SELECT count(*) n FROM attachment_legacy_refs r JOIN attachment_inventory i ON i.id=r.inventory_id WHERE i.phase<>'associated' AND NOT(i.physical_id=ANY($1::text[]))",[[...approved]])).rows[0].n);
+  m.adjuntos_decisiones_aplicadas=Number((await c.query('SELECT count(*) n FROM attachment_quarantine_decisions')).rows[0].n);
+  m.adjuntos_omitidos_borrado_en_curso=Number((await c.query("SELECT count(*) n FROM attachment_inventory WHERE skip_reason='borrado_en_curso'")).rows[0].n);
   m.adjuntos_filas_almacenamiento_antiguo=Number((await c.query("SELECT (SELECT count(*) FROM notes WHERE cardinality(images)>0)+(SELECT count(*) FROM group_notes WHERE cardinality(images)>0)+(SELECT count(*) FROM users WHERE profile_image IS NOT NULL AND profile_image<>'') AS n")).rows[0].n);
   m.adjuntos_activos_ausentes=0;
   const active=(await c.query("SELECT object_key FROM attachments WHERE state='active' LIMIT 100001")).rows;
@@ -12859,7 +13201,9 @@ export async function registryMetrics(c:ClientBase,root:string):Promise<Record<s
 }
 ```
 
-Las reservas y trabajos tienen categoría explícita de tabla ausente en B10, nunca un falso cero. B12 sustituye esas categorías por consultas reales al crear sus tablas; B15 agrega invitaciones y demás verificación final. La columna histórica retirada seguirá requiriendo `no_aplicable`, nunca borrarla del contrato. B10 no hace pasar el preflight final de todo B antes de implementar B11 a B15.
+`adjuntos_diferencias_cuota` vale 0 por construcción en B10 porque compara la vista con su suma; B12 añadirá las reservas a una reconciliación independiente, sin confundir superar cuota con un descuadre.
+
+Las reservas y trabajos tienen categoría explícita de tabla ausente en B10, nunca un falso cero. B12 sustituye esas categorías por consultas reales al crear sus tablas; B15 agrega invitaciones y cierra todas las postKeys hoy marcadas `no_aplicable_tabla_ausente` mediante un modo de verificación posterior separado; una tabla obligatoria ausente en ese modo bloquea, no se acepta como cero ni como excepción permanente. La columna histórica retirada seguirá requiriendo `no_aplicable`, nunca borrarla del contrato. B10 no hace pasar el preflight final de todo B antes de implementar B11 a B15.
 
 En `preflightB.ts` añadir imports:
 
@@ -12868,6 +13212,7 @@ import { getUploadsDir } from '../config/uploads';
 import { readLegacyRefs, scanInventory } from '../attachments/inventory';
 import { attachmentMetricKeys, attachmentMetrics, postKeys, registryMetrics } from '../attachments/metrics';
 import { Budget, readBudget } from '../attachments/budget';
+import { Decision, decisionsArgument, readDecisions, persistedDecisions, mergeDecisions, selectDecisions } from '../attachments/decisions';
 ```
 
 Sustituir `type Value` por `type Value = number | 'no_medido' | 'no_aplicable_tabla_ausente';`. En `emptyReport`, sustituir el bucle de `deferredMetrics` por:
@@ -12893,7 +13238,7 @@ export function encodeReport(report:Report):string {
 }
 ```
 
-Ampliar la firma de `inspectPreflight` después de `origins` con `attachments?: { root:string; budget:Budget|null; timeoutMs?:number; clock?:()=>number }`. El modo sin ese argumento queda disponible solo para las pruebas anteriores del lector SQL: informa `incompleto` y `no_medido`, nunca certifica un inventario que no se hizo. Justo antes de `if (failed)` al final del `try`, insertar el bloque siguiente. Todas las consultas usan el mismo `q`, dentro de la misma transacción READ ONLY; el keepalive impide que el límite idle mate una decodificación admitida. El plazo predeterminado del lector SQL sigue siendo 30 s; el inventario permite un plazo explícito acotado y su agotamiento exige inventario incompleto, no omitir objetos. Sustituir `const deadline = Date.now() + 30000;` por:
+Ampliar la firma de `inspectPreflight` después de `origins` con `attachments?: { root:string; budget:Budget|null; timeoutMs?:number; clock?:()=>number; decisions?:Decision[] }`. El modo sin ese argumento queda disponible solo para las pruebas anteriores del lector SQL: informa `incompleto` y `no_medido`, nunca certifica un inventario que no se hizo. Justo antes de `if (failed)` al final del `try`, insertar el bloque siguiente. Todas las consultas usan el mismo `q`, dentro de la misma transacción READ ONLY; el keepalive impide que el límite idle mate una decodificación admitida. El plazo predeterminado del lector SQL sigue siendo 30 s; el inventario permite un plazo explícito acotado y su agotamiento exige inventario incompleto, no omitir objetos. Sustituir `const deadline = Date.now() + 30000;` por:
 
 ```ts
 const now=attachments?.clock??Date.now;
@@ -12910,14 +13255,16 @@ if(attachments){
   let phase:'db'|'disk'='db';
   try{
     const references=await readLegacyRefs({query:q} as unknown as ClientBase);
+    const decisions=mergeDecisions(await persistedDecisions({query:q} as unknown as ClientBase),attachments.decisions||[]);
     keepalive=setInterval(()=>{void q('SELECT 1').catch(()=>{failed=true;});},1000);
     phase='disk';
     const inventory=await scanInventory(attachments.root,references,origins,()=>failed||now()>=deadline);
+    const selection=selectDecisions(inventory,decisions);
     Object.assign(report.metricas,attachmentMetrics(inventory,attachments.budget,
-      Number(report.metricas.usuarios),Number(report.metricas.grupos)));
-    report.metricas.errores_decodificador=inventory.objects.filter(o=>o.inspection?.category==='limite_recursos').length;
+      Number(report.metricas.usuarios),Number(report.metricas.grupos),selection));
+    report.metricas.errores_decodificador=inventory.objects.filter(o=>!selection.approved.has(o.physicalId)&&o.inspection?.category==='limite_recursos').length;
     phase='db';
-    Object.assign(report.metricas,await registryMetrics({query:q} as unknown as ClientBase,attachments.root));
+    Object.assign(report.metricas,await registryMetrics({query:q} as unknown as ClientBase,attachments.root,selection.approved));
   }catch{if(phase==='db')report.metricas.errores_bd=1;else report.metricas.errores_disco=1;}
   finally{if(keepalive)clearInterval(keepalive);}
 }
@@ -12934,23 +13281,20 @@ if(attachments){
     'nombres_vacios','nombres_invalidos','correos_clases','correos_vacios','correos_invalidos',
     'concesiones_can_edit_nulo','concesiones_include_images_nulo','notas_estado_nulo','activas_con_fecha','papelera_sin_fecha',
     'grupos_rol_propietario_incorrecto','grupos_cero_owner','grupos_varios_owner','grupos_owner_ajeno',
-    'notas_mas_diez_referencias','grupos_mas_diez_referencias',
     ...Object.keys(metricSql).filter(k=>/invalido|distinto|duplicados|ambiguos|sin_membresia|sin_propietario|varios_propietarios/.test(k)),
-    'local_ausentes','local_ilegibles','local_symlink_escape','enlaces_simbolicos','entradas_no_regulares',
-    'objetos_varias_cuentas','objetos_varios_grupos','objetos_ambitos_mixtos','archivos_cambiados',
-    'referencias_no_resueltas','bytes_ambiguos','objetos_animacion','objetos_no_admitido','objetos_corrupto',
-    'objetos_mayores_10mib','objetos_mayores_24mp','objetos_dimension_mayor_8192','objetos_canonicos_mayores_10mib',
+    'adjuntos_anomalias_sin_decidir','decisiones_parciales',
     'adjuntos_asociaciones_invalidas','adjuntos_activos_ausentes','adjuntos_publicables_sin_recodificar',
     'adjuntos_diferencias_cuota','adjuntos_historicos_pendientes',
   ];
-  const incomplete=positive(['errores_bd','errores_disco','errores_decodificador','lecturas_fallidas','objetos_limite_recursos'])||
-    Object.values(m).includes('no_medido');
+  const budgetKeys=new Set(['presupuesto_bytes','bytes_margen_operativo','bytes_copia_mismo_dispositivo','capacidad_insuficiente']);
+  const incomplete=positive(['errores_bd','errores_disco','errores_decodificador','lecturas_fallidas_sin_decidir'])||
+    Object.entries(m).some(([key,value])=>value==='no_medido'&&!(m.presupuesto_configurado===0&&budgetKeys.has(key)));
   report.resultado=incomplete?'incompleto':positive(dataBlock)?'bloqueado_datos':
     m.presupuesto_configurado!==1||positive(['capacidad_insuficiente'])?'bloqueado_capacidad':'apto';
 }
 ```
 
-En la CLI, antes de `return inspectPreflight`, añadir `let budget:Budget|null=null; try { budget=readBudget(process.env); } catch { budget=null; }`; pasar `{ root:getUploadsDir(), budget, timeoutMs: process.env.B_PREFLIGHT_SCAN_TIMEOUT_MS ? Number(process.env.B_PREFLIGHT_SCAN_TIMEOUT_MS) : 30000 }` como quinto argumento. La falta de presupuesto no impide medir el disco que Nix necesita para decidirlo. Sustituir el final de `runPreflight`, desde `const aggregateLine`, por:
+En la CLI, antes de `return inspectPreflight`, añadir `let budget:Budget|null=null; try { budget=readBudget(process.env); } catch { budget=null; }`; añadir `const decisions=await readDecisions(decisionsArgument(process.argv.slice(2)));` y pasar `{ root:getUploadsDir(), budget, decisions, timeoutMs: process.env.B_PREFLIGHT_SCAN_TIMEOUT_MS ? Number(process.env.B_PREFLIGHT_SCAN_TIMEOUT_MS) : 30000 }` como quinto argumento. La falta de presupuesto no impide medir el disco que Nix necesita para decidirlo: solo se excluyen del criterio de incompleto sus cuatro claves no medidas cuando `presupuesto_configurado===0`. La cuarentena decidida conserva los contadores brutos, bytes físicos, copias y margen; la decisión de aptitud consulta únicamente anomalías y lecturas sin resolver. El contador `adjuntos_anomalias_sin_decidir` cuenta categorías no nulas y destinos con exceso de referencias, no personas ni ids. Las decisiones parciales siguen bloqueando; una decisión nunca perdona un fallo global de BD, disco o un inventario incompleto. Sustituir el final de `runPreflight`, desde `const aggregateLine`, por:
 
 ```ts
 const aggregateLine=encodeReport(report);
@@ -12964,7 +13308,7 @@ Se conserva ese literal por compatibilidad y por el scanner: el motivo exacto es
 
 Adaptar sin borrar casos las dos pruebas anteriores: en `preflightB.test.ts` quitar el import de `deferredMetrics`, importar `attachmentMetricKeys, postKeys` y cambiar la lista esperada de claves a `[...Object.keys(metricSql), ...attachmentMetricKeys, ...postKeys]`; cambiar el predicado de valores iniciales a `v === 'no_medido'`. En el test PG «clasifica referencias sin abrir archivos…» sustituir únicamente `'pendiente_incremento_10'` por `'no_medido'`. Mantener la llamada de cuatro argumentos: esa guarda comprueba el lector sin acceso al volumen. Las pruebas nuevas de cinco argumentos acreditan el inventario real. No quitar métricas de reset heredado ni de digests.
 
-- [ ] **Step 4: Verde.** Primero `(cd backend && npx jest --runInBand --runTestsByPath src/__tests__/attachmentMetrics.test.ts src/__tests__/preflightB.test.ts)`; después `(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/attachmentPreflight.test.ts src/__tests__/pg/preflightB.test.ts)`; esperado todas verdes, tres casos nuevos en cada suite, seis en total. El preflight con señuelos solo emite contadores y categorías y deja intactos snapshot y volumen.
+- [ ] **Step 4: Verde.** Primero `(cd backend && npx jest --runInBand --runTestsByPath src/__tests__/attachmentMetrics.test.ts src/__tests__/preflightB.test.ts)`; después `(cd backend && npm run test:pg -- --runTestsByPath src/__tests__/pg/attachmentPreflight.test.ts src/__tests__/pg/preflightB.test.ts)`; esperado todas verdes, cuatro casos en la nueva suite unitaria y ocho en la nueva suite PG, doce en total. El preflight con señuelos solo emite contadores y categorías y deja intactos snapshot y volumen.
 
 - [ ] **Step 5: Formato, tipos y aceptación.** Ejecutar uno por uno, sin paralelizar por el límite de 3 GiB:
 
@@ -12974,7 +13318,7 @@ Adaptar sin borrar casos las dos pruebas anteriores: en `preflightB.test.ts` qui
 (cd frontend && npm run typecheck)
 ```
 
-Esperado código 0. Después del commit, Claude construye el archivo del candidato y ejecuta el gate vigente una vez. Los comandos de comprobación completa, secuenciales, son `scripts/gate.sh backend`, después `scripts/gate.sh frontend`, después `scripts/e2e.sh`. Esperado todos los pasos obligatorios con código 0, backend 58/633, PG 19/210, frontend 37/226, Chromium 27 y tras-recrear 1, sin regresiones del hotfix ni de B8/B9. El job ARM de 10.2 también es obligatorio y debe corresponder al mismo hash revisado. No repetir estas suites sobre ese hash; volver a ejecutar en pleno sobre el merge final. Si hace falta corregir código, el resultado anterior queda asociado a su commit, no al nuevo.
+Esperado código 0. Después del commit, Claude construye el archivo del candidato y ejecuta el gate vigente una vez. Los comandos de comprobación completa, secuenciales, son `scripts/gate.sh backend`, después `scripts/gate.sh frontend`, después `scripts/e2e.sh`. Esperado todos los pasos obligatorios con código 0, backend 59/639, PG 19/220, frontend 37/226, Chromium 27 y tras-recrear 1, sin regresiones del hotfix ni de B8/B9. El job ARM de 10.2 también es obligatorio y debe corresponder al mismo hash revisado. No repetir estas suites sobre ese hash; volver a ejecutar en pleno sobre el merge final. Si hace falta corregir código, el resultado anterior queda asociado a su commit, no al nuevo.
 
 `scripts/e2e.sh` ejecuta la suite completa, no admite filtros. B10 añade solo el spec de cambio de clave de 10.0; ningún test de navegador intenta activar inventario, backfill o nuevas rutas. Conservar `--network none` en todos los `docker run` del scanner de B9 y usarlo en cualquier contenedor nuevo que pueda correr durante Playwright. No tocar Caddy ni bajar cookies Secure. El job ARM corre separado y también usa `--network none` al ejecutar la prueba.
 
@@ -12999,7 +13343,11 @@ No se instala ni se mide producción en este turno. El plazo `B_PREFLIGHT_SCAN_T
 
 **Files:** servicio de subidas y decodificador acotado, repositorios de cuotas/reservas/asociaciones, worker, migraciones complementarias B-M6, middleware multipart, servicios y componentes de edición de imágenes, pruebas de fallos y reinicios.
 
-**Interfaz de A que espera:** A2, `UPLOADS_DIR`, runner, `testDb`, PostgreSQL e imagen de ejecución; A4, `e2e/`, Caddy y límites configurables. Consumo global aprobado por Nix antes de producción.
+**Interfaz de A que espera:** A2, `UPLOADS_DIR`, runner, `testDb`, PostgreSQL e imagen de ejecución; A4, `e2e/`, Caddy y límites configurables. Consumo global aprobado por Nix antes de producción. Las reservas y `file_deletion_jobs` de B-M6 se crean en una migración complementaria de B12, con número confirmado al construirla.
+
+(por defecto, pendiente de Nix)
+
+**Interfaz con B10 y B13:** antes de ejecutar el relleno del corte, la purga de papelera y los borrados de notas deben enumerar y retirar los enlaces protegidos por las FKs ON DELETE RESTRICT de `notes`, `group_notes` y `users` hacia las tablas de asociaciones y encolar los archivos en la misma transacción; B13 hace lo propio en baja de cuenta y grupo. No se retiran esas FKs para permitir cascadas. `registryMetrics` debe consultar el deadline antes de cada lectura y hash de un objeto activo, cancelando con informe incompleto al agotarlo, también con muchos activos.
 
 **Pruebas que lo bloquean:** JPEG/PNG/WebP estáticos y GIF de una imagen convertido a PNG; rechazar animación, SVG, HTML, truncados, firmas falsas y tamaños extremos. Límites 10 MiB de entrada/salida, 24 MP, 8192 por dimensión y diez adjuntos; cuotas 250 MiB cuenta y 1 GiB grupo. Reservar 10 MiB canónicos y hasta 20 MiB físicos antes de multipart, sin superar cuotas en carreras. Matar procesos en cada transición, antes/después de unlink, recuperar arrendamientos y no liberar bytes prematuramente. Ninguna referencia revive un objeto en borrado; borrado de cuenta/grupo no borra trabajos por cascada; pendientes y papelera cuentan. UI distingue formato, límite, cuota y fallo temporal.
 
@@ -13009,7 +13357,7 @@ No se instala ni se mide producción en este turno. El plazo `B_PREFLIGHT_SCAN_T
 
 **Files:** migración de grupos y vistas, controladores CRUD/miembros/notas y cuenta, servicios de bloqueos, `Groups.tsx`, `GroupOfMembersList.tsx`, pantalla de ajustes y pruebas de propiedad/bajas.
 
-**Interfaz de A que espera:** A2, runner y `testDb`; A4, `e2e/` para transferencia, confirmaciones, salida y baja. Consume registros y worker de 10 a 12.
+**Interfaz de A que espera:** A2, runner y `testDb`; A4, `e2e/` para transferencia, confirmaciones, salida y baja. Consume registros y worker de 10 a 12. Antes de ejecutar el relleno del corte, la baja de cuenta y grupo debe retirar explícitamente los enlaces protegidos por las FKs ON DELETE RESTRICT de `notes`, `group_notes` y `users`, conservando y encolando los objetos antes de borrar sus filas; coordinar este requisito con la purga de papelera de B12.
 
 **Pruebas que lo bloquean:** miembro vigente antes de autoría y rol; autor expulsado no opera por ninguna ruta; propietario no sale por ninguno de los dos caminos; administrador no promueve, degrada o expulsa otro administrador. Exactamente una membresía owner coherente con `owner_id`, comprobación diferida, transferencias y bajas concurrentes con orden usuarios, grupos y notas. Borrar autor conserva notas e imágenes y muestra «Cuenta eliminada», sin identidad histórica; borrado de grupo exige contraseña y confirmación; baja devuelve acciones pendientes solo a esa cuenta, sin efectos parciales.
 
@@ -13031,6 +13379,8 @@ No se instala ni se mide producción en este turno. El plazo `B_PREFLIGHT_SCAN_T
 
 **Interfaz de A que espera:** A4, `security-headers.conf`, Caddy de prueba HTTPS, `e2e/`, Mailpit y límites configurables; A2, `testDb`, runner, ledger y `UPLOADS_DIR`; gate completo de A desde su incremento 9, Compose y procedimiento de copia/restauración. No modificar Caddy ni desplegar sin el OK separado de Nix.
 
+**Cierre operativo:** `docs/despliegue.md` debe nombrar 006 y 007 junto a 004 y 005 en «no hay vuelta atrás», con restauración de la pareja consistente previa de PostgreSQL y uploads. El modo de verificación posterior de B15 debe cerrar las postKeys que B10 informa como `no_aplicable_tabla_ausente`; ninguna tabla requerida ausente queda aceptada en ese modo. La verificación posterior confirma además que las decisiones de cuarentena previstas se aplicaron, con razón `decision_operador`, estado no publicable y sin asociaciones servibles; una proyección previa de decisiones no sustituye esa comprobación.
+
 **Pruebas que lo bloquean:** 26 cuentas tras una IP, diez fallos de login por cuenta y cien por IP/15 min sin contar éxitos; registro 30/h/IP; API 300/min/usuario, medios 120, búsqueda 30, subidas 20/10 min y una decodificación por usuario; techo IP 6000/min. Reset 3/h/cuenta y 100/h/IP, validación y confirmación 30/15 min/IP en cubos separados. 429 con Retry-After, origen exacto y X-Requested-With, forwarded headers falsos y salud fuera del limitador. Cabeceras del documento real, sin scripts inline/eval, sin Google Fonts/cdnjs; impresión funciona con CSP y sandbox, sin solicitudes externas ni acceso al padre por payloads. Escaneo y artefactos sin secretos. Migración vacía/antigua, checksums, relleno interrumpido y restauración real de PostgreSQL y archivos de la misma copia. Ensayo de pausa, drenaje, invalidación de sesiones/resets, verificación sintética autorizada y limpieza completa antes de reabrir. Recuperación en aislamiento, nunca reabrir estáticos públicos ni tokens antiguos; documentar pérdida de cambios posteriores a la copia, retención confirmada e IONOS pendiente.
 
-Los cinco apartados anteriores, incrementos 11 a 15, son contratos de espera y aceptación, no órdenes de implementación incompletas. Cada uno tendrá su plan detallado con código, pruebas y comandos sobre las interfaces efectivamente entregadas por A. El incremento 5 consume el runner y `testDb` de A2 y ocupa 004 para B-M1; el incremento 6 ocupa 005 para B-M3. El incremento 7 no prevé migraciones y ya consume los helpers y comandos existentes de `e2e/`. Los números SQL de los incrementos restantes los confirma el coordinador antes de implementar.
+Los cinco apartados anteriores, incrementos 11 a 15, son contratos de espera y aceptación, no órdenes de implementación incompletas. Cada uno tendrá su plan detallado con código, pruebas y comandos sobre las interfaces efectivamente entregadas por A. El incremento 5 consume el runner y `testDb` de A2 y ocupa 004 para B-M1; el incremento 6 ocupa 005 para B-M3. La 006 corresponde a B8, sesiones persistidas, y la 007 a B10, registro de adjuntos. El incremento 7 consume los helpers y comandos existentes de `e2e/`. Los números SQL de los incrementos restantes los confirma el coordinador antes de implementar.
