@@ -16921,13 +16921,15 @@ Esperado rc 0 en todos, backend 63 suites/683 casos, test:pg 28/317, frontend 41
 
 ## Incremento 13. Propiedad de grupos y baja segura
 
-**Base, rama y aceptación:** redactado sobre `9e8d573015db0733c26dddce27b38abb6e7c9f22`. Construir `lavado-b/13-propiedad-grupos` desde `lavado` después de integrar B12. Contrato construido: `lavado-b/12-recodificacion`, `97fc85e`, diff de evidencia `06-impl-b/b12/97fc85e/b12-code.diff`, leído como datos. El coordinador reconcilia su última corrección de lint, fixture y listas de migraciones antes de construir. Ejecutar `git switch -c lavado-b/13-propiedad-grupos lavado`; esperado rc 0. Integrar tras gate, e2e y revisión favorable de Claude, decisión `b13_ok_2026_12_17`. Incorporar avances mediante merge. Producción espera al corte único después de B, decisión `a5_single_deployment_2026_12_16`; nunca desplegar este estado intermedio.
+**Base, rama y aceptación:** redactado sobre `9e8d573015db0733c26dddce27b38abb6e7c9f22`. Construir `lavado-b/13-propiedad-grupos` desde `lavado`, con B12 integrado en `9b0c7c98b8ad4b42e132f51739eaaf9297f9fec4`, según confirma el coordinador en esta revisión. Contrato construido: `lavado-b/12-recodificacion`, `97fc85e`, diff de evidencia `06-impl-b/b12/97fc85e/b12-code.diff`, leído como datos; conservar las correcciones finales de lint, fixture y listas de migraciones de la integración. Ejecutar `git switch -c lavado-b/13-propiedad-grupos lavado`; esperado rc 0. Integrar tras gate, e2e y revisión favorable de Claude, decisión `b13_ok_2026_12_17`. Incorporar avances mediante merge. Producción espera al corte único después de B, decisión `a5_single_deployment_2026_12_16`; nunca desplegar este estado intermedio.
 
 **Goal:** ejecutar B-M4 y la parte de 3.4 relativa a pertenencia, propietario único, transferencia, salida, borrado de grupos y baja de cuenta. Conservar atribución al salir y sustituirla por «Cuenta eliminada» al borrar la cuenta, sin conservar nombre ni email históricos. Cerrar B12-C1 mediante la misma retirada de enlaces y cola que usa la purga de papelera.
 
 **Consumes:** B10: `007_registro_adjuntos.sql`, `attachment_budget`, `attachment_scopes`, `attachments`, asociaciones `note_attachments`, `group_note_attachments`, `profile_attachments`, inventario y contabilidad, FKs RESTRICT y ámbito técnico con dueño NULL. B11: `mediaResponses`, `visibleAttachments`, descriptores relativos, `PrivateImage`, autorización vigente de GET/HEAD y cookie de medios. B12 construido: `008_reservas_y_borrado_adjuntos.sql`, `Target`, `AttachmentError`, `AttachmentRepository.tx/target/reserve/addLocked/add/remove/discard`, `attachmentRepository()`, `lockStorage(c, scopes?)`, `unlinkTargets(c, kind, ids, now)`, `enqueueUnreferenced(c, ids, now)`, `references`, `runDeletionBatch`, `storage`, reservas, `file_deletion_jobs`, `mutateOwnedNotes`, `expireTrash`, `storageFixture`. `unlinkTargets` ya llama a `enqueueUnreferenced` dentro de la transacción; no añadir otro worker ni borrar físicamente en HTTP. Reservas y trabajos conservan `scope_id` técnico tras SET NULL y sobreviven a la baja. A: runner transaccional y CHECK, ledger, `testDb`, `test:pg`, `UPLOADS_DIR`, Node 24, gate completo, HTTPS y `scripts/e2e.sh`. B7 es el único coordinador de renovación, cancelación y cierre de sesión. No modificar Caddy.
 
 **Diferencias comprobadas:** B12 ya retira enlaces personales y de perfil en `deleteAccountSafely`, pero conserva el bloqueo por contribuciones; el borrado de grupo sigue siendo un DELETE directo que falla con adjuntos. Su `target` toma presupuesto y ámbito antes de usuarios/grupos, como decía su plan: no satisface por sí solo el orden de 3.4. La tarea 13.2 cambia ese orden en los escritores vivos, sin modificar 007 ni 008. En la base y el diff no existe un 409 de salida por autoría: B1 tiene `preventOwnerExit` con 403 permanente y un 409 temporal de baja por propiedad o autoría. 13.4 retira solo el segundo y demuestra salida de un autor por ambos caminos. No hay tabla de invitaciones en 000 a 008: `/invite` es un alias de alta inmediata por id; B13 conserva ese contrato, con las mismas restricciones de autoridad, hasta B14. No se inventa una tabla para borrarla. B14 deberá retirar sus futuras invitaciones al borrar cualquiera de sus cuentas vinculadas.
+
+**Cambio de contrato:** la reautenticación fallida pasa intencionadamente de 401 a 403 `REAUTH_FAILED`; el 401 de sesión conserva la renovación coordinada de B7 y una contraseña incorrecta no la provoca.
 
 **Orden compuesto:** usuarios por UUID, grupos por UUID, presupuesto global, ámbitos por UUID, notas de ambas clases por UUID, adjuntos por UUID, reservas y trabajos por UUID. Es la composición de usuarios antes de grupos antes de notas con el orden interno de B12, presupuesto antes de ámbitos antes de notas antes de adjuntos. No significa tomar notas dos veces ni tomar presupuesto después de notas. Cada operación enumera sin bloquear, adquiere el prefijo y vuelve a comprobar bajo bloqueo. No se adquiere después un usuario o grupo nuevo. Worker, pipeline y conversión, que no bloquean usuarios/grupos, conservan el sufijo de B12 y nunca vuelven hacia el prefijo. El relleno histórico se ejecuta con escritores detenidos, como exige B12; no compite con bajas. Las pruebas concurrentes usan conexiones PostgreSQL reales y observan bloqueos, sin mocks de transacciones ni pausas aproximadas.
 
@@ -16937,7 +16939,7 @@ Esperado rc 0 en todos, backend 63 suites/683 casos, test:pg 28/317, frontend 41
 
 | Al terminar | backend test:ci | test:pg | Vitest | e2e passing + skipped |
 | --- | --- | --- | --- | --- |
-| B12, a confirmar por el coordinador | 63/683 | 28/317 | 41/254 | 42 + 1 |
+| B12, 9b0c7c9, confirmado por el coordinador | 63/683 | 28/317 | 41/254 | 42 + 1 |
 | 13.1, +8 PG | 63/683 | 29/325 | 41/254 | 42 + 1 |
 | 13.2, +4 PG | 63/683 | 30/329 | 41/254 | 42 + 1 |
 | 13.3, +30 PG | 63/683 | 31/359 | 41/254 | 42 + 1 |
@@ -16950,7 +16952,7 @@ Los ajustes de fixtures y expectativas conservan los nombres y el número de cas
 
 ### Task 13.1: B-M4, propietario único y autoría que sobrevive a la cuenta
 
-**Files:** crear `backend/migrations/009_propiedad_grupos.sql`, `backend/src/__tests__/pg/groupOwnershipMigration.test.ts`, `backend/src/__tests__/helpers/ownedGroup.ts`; modificar `backend/src/scripts/preflightMetrics.ts`, `backend/src/__tests__/helpers/mediaFixture.ts`, `backend/src/__tests__/pg/{identityApi,attachmentBackfill,attachmentDeletion,attachmentPreflight,mediaAuthorization,sharingMigration,sessionMigration}.test.ts`, `e2e/seed-media.cjs` y las listas explícitas de versiones que B12 haya actualizado. No cambiar el manifiesto histórico de 000 a 003 ni 004 a 008.
+**Files:** crear `backend/migrations/009_propiedad_grupos.sql`, `backend/src/__tests__/pg/groupOwnershipMigration.test.ts`, `backend/src/__tests__/helpers/ownedGroup.ts`; modificar `backend/src/scripts/preflightMetrics.ts`, `backend/src/__tests__/helpers/mediaFixture.ts`, `backend/src/__tests__/pg/{identityApi,attachmentBackfill,attachmentDeletion,attachmentPreflight,attachmentUploads,mediaAuthorization,sharingMigration,sessionMigration}.test.ts`, `e2e/seed-media.cjs` y las listas explícitas de versiones que B12 haya actualizado. No cambiar el manifiesto histórico de 000 a 003 ni 004 a 008.
 
 **Interfaces:**
 
@@ -17129,7 +17131,7 @@ autoria_cuenta_eliminada: count('group_notes', 'user_id IS NULL'),
 
 Las seis métricas existentes de propiedad siguen bloqueando; `autoria_cuenta_eliminada` es un recuento válido y no se añade a `dataBlock`. No registra identificadores. En `mediaFixture`, sustituir la creación de grupo por `const group = await createOwnedGroup(f.db.pool, s.ids.Owner);`, importar el helper y cambiar el bucle de miembros a `['Reader']`, rol `'member'`. En los dos casos de `identityApi`, sustituir el INSERT de grupo y el INSERT de owner por `const group = await createOwnedGroup(db.pool, a.id, 'Sintético');`. En `attachmentBackfill`, usar `const group = await createOwnedGroup(db.pool, user, 'grupo');`. Son sustituciones de fixture, no cambios de aserciones.
 
-En `mediaAuthorization`, caso «pendientes solo propios y con membresía actual», antes de borrar la membresía Owner transferir coherentemente en una única sentencia:
+En `mediaAuthorization`, caso «pendientes solo propios y con membresía actual», antes de borrar la membresía Owner transferir coherentemente en una única sentencia. PB-47: insertar también este bloque al inicio de cada uno de los dos casos de `attachmentUploads.test.ts`, «grupo expulsado no puede reclamar y alias sin contexto no existe» y «autor expulsado no alcanza multipart», antes de su DELETE de membresía existente. Reader pasa a ser propietario y Owner conserva la autoría, pero deja de ser propietario antes de ser expulsado. Mantener los títulos, los DELETE y todas las aserciones de los tres casos:
 
 ```ts
 await f.db.pool.query(`WITH old AS (
@@ -17148,9 +17150,9 @@ await c.query("UPDATE group_members SET role='admin' WHERE group_id=$1 AND user_
 await c.query("UPDATE group_members SET role='owner' WHERE group_id=$1 AND user_id=$2",[f.group,f.ids.Reader]);
 ```
 
-- [ ] **Step 4: Ejecutar el verde.** Repetir el comando de Step 2 después del cambio: rc 0, 1 suite/8 tests. Ejecutar una vez las guardas afectadas: `npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/identityApi.test.ts src/__tests__/pg/attachmentBackfill.test.ts src/__tests__/pg/mediaAuthorization.test.ts src/__tests__/pg/sharingMigration.test.ts src/__tests__/pg/sessionMigration.test.ts`; esperado rc 0, mismos casos que B12. Acumulado previsto: PG 29/325, las otras tres columnas sin cambio.
+- [ ] **Step 4: Ejecutar el verde.** Repetir el comando de Step 2 después del cambio: rc 0, 1 suite/8 tests. Ejecutar una vez las guardas afectadas: `npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/identityApi.test.ts src/__tests__/pg/attachmentBackfill.test.ts src/__tests__/pg/attachmentUploads.test.ts src/__tests__/pg/mediaAuthorization.test.ts src/__tests__/pg/sharingMigration.test.ts src/__tests__/pg/sessionMigration.test.ts`; esperado rc 0, mismos casos que B12, incluidos los dos fixtures corregidos por PB-47. Acumulado previsto: PG 29/325, las otras tres columnas sin cambio.
 
-- [ ] **Step 5: Formato y tipos.** `cd backend && npx prettier --write src/scripts/preflightMetrics.ts src/__tests__/helpers/ownedGroup.ts src/__tests__/helpers/mediaFixture.ts src/__tests__/pg/groupOwnershipMigration.test.ts src/__tests__/pg/identityApi.test.ts src/__tests__/pg/attachmentBackfill.test.ts src/__tests__/pg/mediaAuthorization.test.ts src/__tests__/pg/sharingMigration.test.ts src/__tests__/pg/sessionMigration.test.ts && npm run typecheck`; esperado rc 0. Luego, desde raíz, `backend/node_modules/.bin/prettier --write e2e/seed-media.cjs`; esperado rc 0. SQL se valida con el runner, no con un parser Prettier inexistente.
+- [ ] **Step 5: Formato y tipos.** `cd backend && npx prettier --write src/scripts/preflightMetrics.ts src/__tests__/helpers/ownedGroup.ts src/__tests__/helpers/mediaFixture.ts src/__tests__/pg/groupOwnershipMigration.test.ts src/__tests__/pg/identityApi.test.ts src/__tests__/pg/attachmentBackfill.test.ts src/__tests__/pg/attachmentUploads.test.ts src/__tests__/pg/mediaAuthorization.test.ts src/__tests__/pg/sharingMigration.test.ts src/__tests__/pg/sessionMigration.test.ts && npm run typecheck`; esperado rc 0. Luego, desde raíz, `backend/node_modules/.bin/prettier --write e2e/seed-media.cjs`; esperado rc 0. SQL se valida con el runner, no con un parser Prettier inexistente.
 
 - [ ] **Step 6: Commit.** `git add backend/migrations/009_propiedad_grupos.sql backend/src/scripts/preflightMetrics.ts backend/src/__tests__ e2e/seed-media.cjs` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(grupos): protege propietario y conserva autoría sin cuenta"`. Esperado commit creado; adjuntar los resultados registrados, sin repetirlos.
 
@@ -17546,9 +17548,28 @@ async updateGroupDescription(req:Request,res:Response,next:NextFunction):Promise
 }
 ```
 
-En `userGroupsRoutes.ts`, después de POST `/` y antes de GET `/:id`, insertar `router.use('/:id', checkParams(op.idParams), requireGroupMember);`. Mantener `preventOwnerExit` como rechazo temprano, y la comprobación autoritativa dentro de `changeMember`. Retirar imports que queden sin consumidores (`buildPartialUpdate` en GroupNote, por ejemplo); no reabrir alias muertos. Las rutas de adjuntos montadas antes usan `repo.target` y las de medios usan `visibleAttachments`, ambas con membresía vigente antes de atribución.
+En `userGroupsRoutes.ts`, después de POST `/` y antes de GET `/:id`, insertar este middleware limitado a ids con formato UUID (PB-48):
 
-Los tests unitarios de adaptación HTTP conservan sus casos y pasan a doblar `changeMember`, `transferGroup`, `patchGroup` y `writeGroupNote` en el límite del servicio: las pruebas de transacción pasan a los treinta casos PG, sin afirmar que un mock demuestra serialización. Usar `jest.fn()` sin implementación global y fijar `mockResolvedValue`/`mockRejectedValue` en el caso. Ejemplo completo del reemplazo del caso de transferencia feliz, conservando su título existente:
+```ts
+router.use(
+  '/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})',
+  checkParams(op.idParams),
+  requireGroupMember
+);
+```
+
+El segmento `notes` no coincide: POST `/api/user-groups/notes/upload-image` y DELETE `/api/user-groups/notes/:noteId/images/0` siguen hasta el 404 existente, sin convertirse en 400. Mantener sin cambios los casos 404 de `groupAccess.test.ts`, incluida la aserción de que el parser no se llama, y el caso del alias de borrado de `groupOwnershipHttp.test.ts`. Mantener `preventOwnerExit` como rechazo temprano, y la comprobación autoritativa dentro de `changeMember`. Retirar imports que queden sin consumidores (`buildPartialUpdate` en GroupNote, por ejemplo); no reabrir alias muertos. Las rutas de adjuntos montadas antes usan `repo.target` y las de medios usan `visibleAttachments`, ambas con membresía vigente antes de atribución.
+
+Los tests unitarios de adaptación HTTP conservan sus casos y pasan a doblar `changeMember`, `transferGroup`, `patchGroup` y `writeGroupNote` en el límite del servicio: las pruebas de transacción pasan a los treinta casos PG, sin afirmar que un mock demuestra serialización. Usar este mock parcial para conservar `groupTransaction` real en los casos de rollback/release; importarlo del mismo módulo, sin sustituirlo por `jest.fn()`:
+
+```ts
+jest.mock('../services/groupOperations',()=>({
+  ...jest.requireActual('../services/groupOperations'),
+  changeMember:jest.fn(),transferGroup:jest.fn(),patchGroup:jest.fn(),writeGroupNote:jest.fn(),
+}));
+```
+
+Fijar `mockResolvedValue`/`mockRejectedValue` en el caso. Ejemplo completo del reemplazo del caso de transferencia feliz, conservando su título existente:
 
 ```ts
 const transfer=jest.mocked(transferGroup);
@@ -17578,7 +17599,7 @@ beforeEach(()=>{
 });
 ```
 
-- [ ] **Step 4: Ejecutar el verde.** Comando de Step 2: rc 0, 1 suite/30 tests. Ejecutar una vez las guardas adaptadas: `npm --prefix backend run test:ci -- --runInBand --runTestsByPath src/__tests__/groupMember.controller.test.ts src/__tests__/groupNote.controller.test.ts src/__tests__/userGroupCrud.controller.test.ts src/__tests__/ownerExit.test.ts`; esperado rc 0, mismo número de casos. Acumulado PG 31/359; backend 63/683, Vitest 41/254 y e2e 42 + 1.
+- [ ] **Step 4: Ejecutar el verde.** Comando de Step 2: rc 0, 1 suite/30 tests. Ejecutar una vez las guardas adaptadas y de alias: `npm --prefix backend run test:ci -- --runInBand --runTestsByPath src/__tests__/groupMember.controller.test.ts src/__tests__/groupNote.controller.test.ts src/__tests__/userGroupCrud.controller.test.ts src/__tests__/ownerExit.test.ts src/__tests__/groupAccess.test.ts`; esperado rc 0, mismo número de casos y los 404 de `groupAccess` intactos. Acumulado PG 31/359; backend 63/683, Vitest 41/254 y e2e 42 + 1.
 
 - [ ] **Step 5: Formato y tipos.** `cd backend && npx prettier --write src/services/groupOperations.ts src/controllers/usergroup src/routes/userGroupsRoutes.ts src/validation/schemas/group.schema.ts src/__tests__/helpers/ownershipFixture.ts src/__tests__/pg/groupOwnershipHttp.test.ts src/__tests__/groupMember.controller.test.ts src/__tests__/groupNote.controller.test.ts src/__tests__/userGroupCrud.controller.test.ts && npm run typecheck`; esperado rc 0.
 
@@ -17608,6 +17629,8 @@ const transfer=(target=f.ids.Reader)=>request(f.app).post(f.base+'/transfer-owne
   .send({newOwnerId:target,password}).then(r=>r);
 async function jobs() {return (await f.db.pool.query('SELECT attachment_id FROM file_deletion_jobs')).rows.map(r=>r.attachment_id);}
 async function simultaneous(a:()=>Promise<{status:number}>,b:()=>Promise<{status:number}>) {
+  // Tras COMMIT cualquiera puede adquirir primero; las aserciones aceptan ambos resultados válidos.
+  // Los 2500 ms para observar la espera dejan 500 ms antes del lock_timeout de 3 s.
   const c=await f.db.pool.connect();
   const pending:Promise<{status:number}>[]=[];
   try {
@@ -17956,7 +17979,7 @@ function View({owner=true}:{owner?:boolean}) {
   return <GroupOwnershipControls groupId="g" isOwner={owner} members={members}
     target={target} onTarget={setTarget} afterChange={changed}/>;
 }
-const fill=()=>fireEvent.change(screen.getByLabelText('Contraseña actual del grupo'),{target:{value:'Clave-B13-1A'}});
+const fill=()=>fireEvent.change(screen.getByLabelText('Contraseña actual'),{target:{value:'Clave-B13-1A'}});
 it('transfiere con miembro y contraseña y recarga autoridad',async()=>{
   render(<View/>);fireEvent.click(screen.getByRole('button',{name:'Transferir propiedad'}));fill();
   fireEvent.click(screen.getByRole('button',{name:'Confirmar transferencia'}));
@@ -18063,7 +18086,7 @@ export function GroupOwnershipControls({groupId,isOwner,members,target,onTarget,
           <label>Nuevo propietario<select value={target??''} onChange={e=>onTarget(e.target.value)}>
             {candidates.map(m=><option key={m.user_id} value={m.user_id}>{m.username}</option>)}
           </select></label></>}
-      <label>Contraseña actual del grupo<input type="password" autoComplete="current-password" value={password}
+      <label>Contraseña actual<input type="password" autoComplete="current-password" value={password}
         onChange={e=>setPassword(e.target.value)}/></label>
       {deleting&&<label><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>
         Confirmo que se elimina el contenido de todos los miembros</label>}
@@ -18338,7 +18361,7 @@ async function open(page:Page,key:string,reader=false) {
 }
 async function transferUI(page:Page,password:string) {
   await page.getByRole('button',{name:'Transferir propiedad',exact:true}).click();
-  await page.getByLabel('Contraseña actual del grupo').fill(password);
+  await page.getByLabel('Contraseña actual').fill(password);
   const response=page.waitForResponse(r=>r.url().endsWith('/transfer-ownership'));
   await page.getByRole('button',{name:'Confirmar transferencia'}).click();
   expect((await response).status()).toBe(200);
@@ -18353,7 +18376,7 @@ test('B13 transfiere desde miembros y convierte al propietario anterior en admin
   const f=await open(page,'b13-transfer');
   await page.locator('.group-tabs .tab').filter({hasText:'Miembros'}).click();
   await page.getByRole('button',{name:'Transferir a '+f.reader.username}).click();
-  await page.getByLabel('Contraseña actual del grupo').fill(f.owner.password);
+  await page.getByLabel('Contraseña actual').fill(f.owner.password);
   const done=page.waitForResponse(r=>r.url().endsWith('/transfer-ownership'));
   await page.getByRole('button',{name:'Confirmar transferencia'}).click();
   expect((await done).status()).toBe(200);
@@ -18368,7 +18391,7 @@ test('B13 transfiere desde miembros y convierte al propietario anterior en admin
 test('B13 borrar grupo exige confirmar todo el contenido y retira imágenes',async({page,request})=>{
   const f=await open(page,'b13-delete');
   await page.getByRole('button',{name:'Eliminar grupo',exact:true}).click();
-  await page.getByLabel('Contraseña actual del grupo').fill(f.owner.password);
+  await page.getByLabel('Contraseña actual').fill(f.owner.password);
   const confirm=page.getByRole('button',{name:'Confirmar eliminación del grupo'});
   await expect(confirm).toBeDisabled();
   await page.getByLabel('Confirmo que se elimina el contenido de todos los miembros').check();
@@ -18413,7 +18436,7 @@ test('B13 contraseña incorrecta se explica sin una renovación adicional',async
   let renewals=0;
   page.on('request',r=>{if(new URL(r.url()).pathname==='/api/auth/refresh')renewals++;});
   await page.getByRole('button',{name:'Transferir propiedad',exact:true}).click();
-  await page.getByLabel('Contraseña actual del grupo').fill('incorrecta');
+  await page.getByLabel('Contraseña actual').fill('incorrecta');
   await page.getByRole('button',{name:'Confirmar transferencia'}).click();
   await expect(page.getByRole('alert')).toHaveText('Contraseña incorrecta');
   expect(renewals).toBe(0);
@@ -18451,7 +18474,7 @@ Esperado rc 0: Vitest 43 archivos/268 tests con un worker, lint, tipos, build y 
 bash scripts/e2e.sh
 ```
 
-Esperado rc 0: 48 passing y 1 skipped contando los proyectos vigentes, incluidos seis recorridos B13; escaneo de artefactos verde. El coordinador confirma los recuentos de B12 antes de construir y registra cualquier delta de su último gate sin reducir casos para cuadrar esta tabla. Claude revisa el resultado y la comparación contra la última aceptación; la integración solo sigue con `b13_ok_2026_12_17`. Una vez creado el merge final en lavado, ejecutar estos tres comandos completos una vez sobre ese merge y registrar los resultados allí. No repetirlos en un commit sin cambios.
+Esperado rc 0: 48 passing y 1 skipped contando los proyectos vigentes, incluidos seis recorridos B13; escaneo de artefactos verde. Los recuentos de B12 están confirmados por el coordinador en `9b0c7c9`; registrar cualquier delta posterior sin reducir casos para cuadrar esta tabla. Claude revisa el resultado y la comparación contra la última aceptación; la integración solo sigue con `b13_ok_2026_12_17`. Una vez creado el merge final en lavado, ejecutar estos tres comandos completos una vez sobre ese merge y registrar los resultados allí. No repetirlos en un commit sin cambios.
 
 - [ ] **Step 5: Formato y tipos.** Antes del gate anterior ejecutar `frontend/node_modules/.bin/prettier --write e2e/tests/propiedad-y-baja.spec.ts e2e/seed-media.cjs e2e/playwright.config.ts frontend/src/components/UserGroups/GroupOfMembersList.tsx`; esperado rc 0. Luego `npm --prefix backend run typecheck`, esperar rc 0, y `npm --prefix frontend run typecheck`, esperar rc 0. No lanzar verificaciones en paralelo; los typechecks del gate final son los de aceptación del candidato completo.
 
