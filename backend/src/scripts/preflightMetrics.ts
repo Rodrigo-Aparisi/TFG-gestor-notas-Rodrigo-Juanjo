@@ -128,8 +128,9 @@ export const metricSql: Record<string, string> = {
   ),
   autoria_usuario_invalido: count(
     'group_notes n',
-    'NOT EXISTS (SELECT 1 FROM users u WHERE u.id=n.user_id)'
+    'n.user_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id=n.user_id)'
   ),
+  autoria_cuenta_eliminada: count('group_notes', 'user_id IS NULL'),
   autoria_fuera_grupo: count(
     'group_notes n',
     'EXISTS (SELECT 1 FROM users u WHERE u.id=n.user_id) AND NOT EXISTS (SELECT 1 FROM group_members m WHERE m.group_id=n.group_id AND m.user_id=n.user_id)'

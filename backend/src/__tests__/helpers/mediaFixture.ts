@@ -1,3 +1,4 @@
+import { createOwnedGroup } from './ownedGroup';
 import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
@@ -27,17 +28,12 @@ export async function mediaFixture() {
     cookies[name] = 'media_token=' + credentials.mint(row, now, 'media');
     s.headers[name].Authorization = 'Bearer ' + credentials.mint(row, now, 'access');
   }
-  const group = (
-    await f.db.pool.query(
-      "INSERT INTO user_groups(name,owner_id) VALUES('Grupo sintético',$1) RETURNING id",
-      [s.ids.Owner]
-    )
-  ).rows[0].id;
-  for (const name of ['Owner', 'Reader']) {
+  const group = await createOwnedGroup(f.db.pool, s.ids.Owner);
+  for (const name of ['Reader']) {
     await f.db.pool.query('INSERT INTO group_members(group_id,user_id,role) VALUES($1,$2,$3)', [
       group,
       s.ids[name],
-      name === 'Owner' ? 'owner' : 'member',
+      'member',
     ]);
   }
   const groupNote = (

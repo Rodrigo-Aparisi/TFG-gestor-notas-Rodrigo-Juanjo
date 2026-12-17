@@ -1,3 +1,4 @@
+import { createOwnedGroup } from '../helpers/ownedGroup';
 import request from 'supertest';
 import { Express } from 'express';
 import { Pool } from 'pg';
@@ -125,16 +126,7 @@ it('igualdad normalizada exacta, guion bajo literal y respuesta mínima', async 
 it('búsqueda de grupo requiere pertenencia y excluye miembros', async () => {
   const a = await actor('Actor', 'actor@example.test'),
     b = await actor('Bea', 'b@example.test');
-  const group = (
-    await db.pool.query(
-      "INSERT INTO user_groups(name,owner_id) VALUES('Sintético',$1) RETURNING id",
-      [a.id]
-    )
-  ).rows[0].id;
-  await db.pool.query("INSERT INTO group_members(group_id,user_id,role) VALUES($1,$2,'owner')", [
-    group,
-    a.id,
-  ]);
+  const group = await createOwnedGroup(db.pool, a.id, 'Sintético');
   const url = '/api/user-groups/' + group + '/search-users';
   expect((await request(app).get(url).set(b.auth).query({ q: 'Actor' })).status).toBe(403);
   expect((await request(app).get(url).set(a.auth).query({ q: 'Actor' })).body).toEqual({
@@ -186,16 +178,7 @@ it('members e invite escriben ids con las mismas autorizaciones', async () => {
   const a = await actor('Actor', 'actor@example.test'),
     b = await actor('Bea', 'b@example.test'),
     c = await actor('Celia', 'c@example.test');
-  const group = (
-    await db.pool.query(
-      "INSERT INTO user_groups(name,owner_id) VALUES('Sintético',$1) RETURNING id",
-      [a.id]
-    )
-  ).rows[0].id;
-  await db.pool.query("INSERT INTO group_members(group_id,user_id,role) VALUES($1,$2,'owner')", [
-    group,
-    a.id,
-  ]);
+  const group = await createOwnedGroup(db.pool, a.id, 'Sintético');
   const root = '/api/user-groups/' + group;
   expect(
     (

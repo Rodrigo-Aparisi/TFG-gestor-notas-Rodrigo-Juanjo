@@ -143,6 +143,14 @@ it('retirar nota y perfil conserva trabajos al borrar la cuenta', async () => {
     await unlinkTargets(c, 'group', [f.groupNote], f.now());
     await c.query('DELETE FROM group_notes WHERE id=$1', [f.groupNote]);
     await c.query('DELETE FROM notes WHERE id=$1', [f.note]);
+    await c.query("UPDATE group_members SET role='admin' WHERE group_id=$1 AND user_id=$2", [
+      f.group,
+      f.ids.Owner,
+    ]);
+    await c.query("UPDATE group_members SET role='owner' WHERE group_id=$1 AND user_id=$2", [
+      f.group,
+      f.ids.Reader,
+    ]);
     await c.query('UPDATE user_groups SET owner_id=$1 WHERE id=$2', [f.ids.Reader, f.group]);
     await c.query('DELETE FROM users WHERE id=$1', [f.ids.Owner]);
   });

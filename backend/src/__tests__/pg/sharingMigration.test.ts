@@ -83,7 +83,7 @@ it('base vacía y antigua convergen e incluyen 005', async () => {
       (await pool.query('SELECT version FROM schema_migrations ORDER BY version')).rows.map(
         r => r.version
       )
-    ).toEqual(['000', '001', '002', '003', '004', '005', '006', '007', '008']);
+    ).toEqual(['000', '001', '002', '003', '004', '005', '006', '007', '008', '009']);
   } finally {
     await fresh.drop();
   }

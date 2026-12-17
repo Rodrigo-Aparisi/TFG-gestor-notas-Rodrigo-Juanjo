@@ -1,3 +1,4 @@
+import { createOwnedGroup } from '../helpers/ownedGroup';
 import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
@@ -126,11 +127,7 @@ it('deduplica referencias y conserva el orden entre objetos y notas', async () =
   ).rows;
   expect(rows.map(r => r.paths[0])).toEqual(['note-images/b.png', 'note-images/a.png']);
   const a = (await db.pool.query('SELECT id FROM attachments LIMIT 1')).rows[0].id;
-  const group = (
-    await db.pool.query("INSERT INTO user_groups(name,owner_id) VALUES('grupo',$1) RETURNING id", [
-      user,
-    ])
-  ).rows[0].id;
+  const group = await createOwnedGroup(db.pool, user, 'grupo');
   const groupNote = (
     await db.pool.query(
       "INSERT INTO group_notes(group_id,user_id,title) VALUES($1,$2,'grupo') RETURNING id",

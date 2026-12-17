@@ -120,6 +120,14 @@ it('borrar por id deniega el medio antes del worker', async () => {
   expect((await request(f.app).get(url).set('Cookie', f.cookies.Owner)).status).toBe(404);
 });
 it('grupo expulsado no puede reclamar y alias sin contexto no existe', async () => {
+  await f.db.pool.query(
+    `WITH old AS (
+ UPDATE group_members SET role='admin' WHERE group_id=$1 AND user_id=$2 RETURNING group_id
+), next AS (
+ UPDATE group_members SET role='owner' WHERE group_id IN(SELECT group_id FROM old) AND user_id=$3
+) UPDATE user_groups SET owner_id=$3 WHERE id=$1`,
+    [f.group, f.ids.Owner, f.ids.Reader]
+  );
   await f.db.pool.query('DELETE FROM group_members WHERE group_id=$1 AND user_id=$2', [
     f.group,
     f.ids.Owner,
@@ -137,6 +145,14 @@ it('grupo expulsado no puede reclamar y alias sin contexto no existe', async () 
   ).toBe(404);
 });
 it('autor expulsado no alcanza multipart', async () => {
+  await f.db.pool.query(
+    `WITH old AS (
+ UPDATE group_members SET role='admin' WHERE group_id=$1 AND user_id=$2 RETURNING group_id
+), next AS (
+ UPDATE group_members SET role='owner' WHERE group_id IN(SELECT group_id FROM old) AND user_id=$3
+) UPDATE user_groups SET owner_id=$3 WHERE id=$1`,
+    [f.group, f.ids.Owner, f.ids.Reader]
+  );
   await f.db.pool.query('DELETE FROM group_members WHERE group_id=$1 AND user_id=$2', [
     f.group,
     f.ids.Owner,

@@ -61,15 +61,19 @@ async function seed(label) {
   );
   const group = (
     await pool.query(
-      "INSERT INTO user_groups(name,owner_id) VALUES('Medios sintéticos',$1) RETURNING id",
-      [owner.id]
+      `WITH g AS (
+ INSERT INTO user_groups(name,owner_id) VALUES($1,$2) RETURNING id,owner_id
+), m AS (
+ INSERT INTO group_members(group_id,user_id,role) SELECT id,owner_id,'owner' FROM g
+) SELECT id FROM g`,
+      ['Medios sintéticos', owner.id]
     )
   ).rows[0].id;
-  for (const u of [owner, reader])
+  for (const u of [reader])
     await pool.query('INSERT INTO group_members(group_id,user_id,role) VALUES($1,$2,$3)', [
       group,
       u.id,
-      u.id === owner.id ? 'owner' : 'member',
+      'member',
     ]);
   const groupNote = (
     await pool.query(
