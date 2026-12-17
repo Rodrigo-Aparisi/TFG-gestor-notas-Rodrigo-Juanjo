@@ -1,3 +1,4 @@
+import { lockPrincipals } from '../../services/groupLocks';
 import { BodyRequest } from '../../middleware/validate';
 import * as schema_group from '../../validation/schemas/group.schema';
 import { Request, Response, NextFunction } from 'express';
@@ -64,6 +65,9 @@ export class UserGroupCrudController {
 
       const { name, description } = req.body;
       const ownerId = req.user!.id;
+      if ((await lockPrincipals(client, [ownerId])).users.length !== 1) {
+        throw new ForbiddenError('No tienes acceso a este grupo');
+      }
 
       if (!name || name.trim() === '') {
         await client.query('ROLLBACK'); // no devolver el cliente al pool con la transacción abierta

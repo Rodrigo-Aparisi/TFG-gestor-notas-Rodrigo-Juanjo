@@ -1,3 +1,4 @@
+import { lockAccountGroups } from './groupLocks';
 import { lockStorage, unlinkTargets } from '../attachments/repository';
 import { sessionClock } from '../services/sessionCredentials';
 import bcrypt from 'bcrypt';
@@ -16,6 +17,7 @@ export async function deleteAccountSafely(
     throw new BadRequestError('La contraseña actual es obligatoria');
   }
   return withTransaction(async client => {
+    await lockAccountGroups(client, userId);
     await lockStorage(
       client,
       (await client.query('SELECT id FROM attachment_scopes WHERE user_id=$1', [userId])).rows.map(

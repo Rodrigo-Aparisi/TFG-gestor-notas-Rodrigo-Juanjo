@@ -1,3 +1,4 @@
+import { lockPrincipals } from '../services/groupLocks';
 import { Pool, PoolClient } from 'pg';
 import { randomUUID } from 'crypto';
 import { readBudget } from './budget';
@@ -87,32 +88,19 @@ export class AttachmentRepository {
     }
   }
   async target(c: PoolClient, actor: string, t: Target) {
-    await c.query('SELECT singleton FROM attachment_budget WHERE singleton FOR UPDATE');
-    const kind = t.kind === 'group' ? 'group' : 'personal',
-      owner = kind === 'group' ? t.groupId : actor;
+    const kind = t.kind === 'group' ? 'group' : 'personal';
+    const owner = kind === 'group' ? t.groupId : actor;
     if (!owner) {
       throw new AttachmentError('ATTACHMENT_DENIED', 404);
     }
-    const column = kind === 'group' ? 'group_id' : 'user_id';
-    const exists = await c.query(
-      `SELECT id FROM ${kind === 'group' ? 'user_groups' : 'users'} WHERE id=$1`,
-      [owner]
-    );
-    if (!exists.rowCount) {
+    const p = await lockPrincipals(c, [actor], kind === 'group' ? [owner] : []);
+    if (p.users.length !== 1 || (kind === 'group' && p.groups.length !== 1)) {
       throw new AttachmentError('ATTACHMENT_DENIED', 404);
     }
-    await c.query(
-      `INSERT INTO attachment_scopes(kind,${column}) VALUES($1,$2) ON CONFLICT(${column}) DO NOTHING`,
-      [kind, owner]
-    );
-    const scope = (
-      await c.query(`SELECT * FROM attachment_scopes WHERE ${column}=$1 FOR UPDATE`, [owner])
-    ).rows[0];
     let role = 'owner';
     if (kind === 'group') {
-      await c.query('SELECT id FROM user_groups WHERE id=$1 FOR UPDATE', [owner]);
       const m = (
-        await c.query('SELECT role FROM group_members WHERE group_id=$1 AND user_id=$2 FOR SHARE', [
+        await c.query('SELECT role FROM group_members WHERE group_id=$1 AND user_id=$2', [
           owner,
           actor,
         ])
@@ -121,9 +109,16 @@ export class AttachmentRepository {
         throw new AttachmentError('ATTACHMENT_DENIED', 404);
       }
       role = m.role;
-    } else {
-      await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [actor]);
     }
+    await c.query('SELECT singleton FROM attachment_budget WHERE singleton FOR UPDATE');
+    const column = kind === 'group' ? 'group_id' : 'user_id';
+    await c.query(
+      `INSERT INTO attachment_scopes(kind,${column}) VALUES($1,$2) ON CONFLICT(${column}) DO NOTHING`,
+      [kind, owner]
+    );
+    const scope = (
+      await c.query(`SELECT * FROM attachment_scopes WHERE ${column}=$1 FOR UPDATE`, [owner])
+    ).rows[0];
     if (t.id && t.kind !== 'profile') {
       const table = t.kind === 'group' ? 'group_notes' : 'notes';
       const n = (await c.query(`SELECT * FROM ${table} WHERE id=$1 FOR UPDATE`, [t.id])).rows[0];
@@ -131,7 +126,7 @@ export class AttachmentRepository {
         !n ||
         (kind === 'personal' && (n.user_id !== actor || n.is_deleted)) ||
         (kind === 'group' &&
-          (n.group_id !== owner || (n.user_id !== actor && !['admin', 'owner'].includes(role))))
+          (n.group_id !== owner || (n.user_id !== actor && !['owner', 'admin'].includes(role))))
       ) {
         throw new AttachmentError('ATTACHMENT_DENIED', 404);
       }

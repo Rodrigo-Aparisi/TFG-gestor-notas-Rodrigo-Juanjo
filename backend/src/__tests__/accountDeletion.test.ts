@@ -1,3 +1,18 @@
+import { lockPrincipals, lockAccountGroups } from '../services/groupLocks';
+jest.mock('../services/groupLocks', () => ({
+  lockPrincipals: jest.fn(),
+  lockAccountGroups: jest.fn(),
+}));
+beforeEach(() => {
+  (lockPrincipals as jest.Mock).mockResolvedValue({
+    users: [{ id: 'u', password: 'hash' }],
+    groups: [],
+  });
+  (lockAccountGroups as jest.Mock).mockResolvedValue({
+    users: [{ id: 'u', password: 'hash' }],
+    groups: [],
+  });
+});
 import { pool } from '../database';
 import bcrypt from 'bcrypt';
 import { deleteAccountSafely } from '../services/accountDeletion';

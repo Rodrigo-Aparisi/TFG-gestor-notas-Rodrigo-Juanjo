@@ -1,3 +1,4 @@
+import { lockPrincipals } from '../services/groupLocks';
 import { lockStorage, unlinkTargets } from '../attachments/repository';
 import { sessionClock } from '../services/sessionCredentials';
 import { withTransaction } from './db';
@@ -10,6 +11,7 @@ export async function mutateOwnedNotes(
   action: 'delete' | 'restore' | 'empty'
 ) {
   return withTransaction(async client => {
+    await lockPrincipals(client, [userId]);
     await lockStorage(
       client,
       (await client.query('SELECT id FROM attachment_scopes WHERE user_id=$1', [userId])).rows.map(
