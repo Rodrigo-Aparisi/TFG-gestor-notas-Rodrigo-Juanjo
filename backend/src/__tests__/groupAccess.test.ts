@@ -48,6 +48,18 @@ beforeEach(() => {
   parser.mockClear();
   (deleteImage as jest.Mock).mockClear();
   query.mockReset().mockImplementation(async (sql: string) => {
+    if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(sql) || sql.startsWith('SET LOCAL'))
+      return { rows: [], rowCount: 0 };
+    if (sql.includes('FROM attachment_scopes'))
+      return {
+        rows: [{ id: '550e8400-e29b-41d4-a716-446655440004', kind: 'group', group_id: group }],
+        rowCount: 1,
+      };
+    if (sql.includes('INSERT INTO attachment_scopes')) return { rows: [], rowCount: 1 };
+    if (sql.includes('FROM attachment_budget')) return { rows: [{ singleton: true }], rowCount: 1 };
+    if (sql.includes('FROM user_groups')) return { rows: [{ id: group }], rowCount: 1 };
+    if (sql.startsWith('DELETE FROM group_note_attachments')) return { rows: [], rowCount: 0 };
+
     if (sql.includes('JOIN group_members')) {
       return { rows: member ? [note] : [], rowCount: member ? 1 : 0 };
     }
@@ -61,6 +73,10 @@ beforeEach(() => {
       return { rows: [{ username: 'Autor' }] };
     }
     return { rows: [note], rowCount: 1 };
+  });
+  (pool.connect as jest.Mock).mockReset().mockResolvedValue({
+    query: jest.fn((sql: string, args?: unknown[]) => query(sql, args)),
+    release: jest.fn(),
   });
 });
 it.each(['put', 'delete', 'patch'] as const)('autor expulsado recibe 403 en %s', async method => {
@@ -86,6 +102,10 @@ it.each(['put', 'delete', 'patch'] as const)(
       ).status
     ).toBe(200);
     expect(query.mock.calls.some(([sql]) => /UPDATE|DELETE/.test(sql))).toBe(true);
+    if (method === 'delete') {
+      expect(pool.connect).toHaveBeenCalledTimes(1);
+      expect(deleteImage).not.toHaveBeenCalled();
+    }
   }
 );
 

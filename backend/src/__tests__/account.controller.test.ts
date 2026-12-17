@@ -6,7 +6,6 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
-import { getUploadsDir } from '../config/uploads';
 import { safeDeleteFile } from '../utils/pathHelpers';
 import { accountController } from '../controllers/accountController';
 import { NotFoundError, UnauthorizedError, BadRequestError } from '../errors/AppError';
@@ -199,6 +198,15 @@ describe('accountController.deleteAccount', () => {
         if (sql.includes('AS blocked')) {
           return Promise.resolve({ rows: [{ blocked: false }] });
         }
+        if (
+          sql.includes('attachment_budget') ||
+          sql.includes('attachment_scopes') ||
+          sql.includes('note_attachments') ||
+          sql.includes('profile_attachments') ||
+          sql.startsWith('SELECT id FROM notes')
+        )
+          return Promise.resolve({ rows: [], rowCount: 0 });
+
         return (mockPool.query as jest.Mock)(sql, values);
       }),
       release: jest.fn(),
@@ -223,10 +231,7 @@ describe('accountController.deleteAccount', () => {
       next
     );
     expect(next).not.toHaveBeenCalled();
-    expect(safeDeleteFile).toHaveBeenCalledWith(
-      '/uploads/profile-images/perfil.png',
-      getUploadsDir()
-    );
+    expect(safeDeleteFile).not.toHaveBeenCalled();
   });
 
   it('calls next with an error when password is missing from the body', async () => {

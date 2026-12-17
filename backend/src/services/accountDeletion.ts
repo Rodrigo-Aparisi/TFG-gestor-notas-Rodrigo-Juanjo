@@ -1,3 +1,5 @@
+import { lockStorage, unlinkTargets } from '../attachments/repository';
+import { sessionClock } from '../services/sessionCredentials';
 import bcrypt from 'bcrypt';
 import { withTransaction } from '../utils/db';
 import {
@@ -14,6 +16,12 @@ export async function deleteAccountSafely(
     throw new BadRequestError('La contraseña actual es obligatoria');
   }
   return withTransaction(async client => {
+    await lockStorage(
+      client,
+      (await client.query('SELECT id FROM attachment_scopes WHERE user_id=$1', [userId])).rows.map(
+        s => s.id
+      )
+    );
     const result = await client.query(
       'SELECT password, profile_image FROM users WHERE id = $1 FOR UPDATE',
       [userId]
@@ -37,7 +45,18 @@ export async function deleteAccountSafely(
         'COLLABORATION_DELETE_BLOCKED'
       );
     }
+    const personalNotes = (
+      await client.query('SELECT id FROM notes WHERE user_id=$1 ORDER BY id FOR UPDATE', [userId])
+    ).rows;
+    await unlinkTargets(
+      client,
+      'personal',
+      personalNotes.map(n => n.id),
+      sessionClock.now()
+    );
+    await unlinkTargets(client, 'profile', [userId], sessionClock.now());
+
     await client.query('DELETE FROM users WHERE id = $1', [userId]);
-    return result.rows[0].profile_image;
+    return null;
   });
 }

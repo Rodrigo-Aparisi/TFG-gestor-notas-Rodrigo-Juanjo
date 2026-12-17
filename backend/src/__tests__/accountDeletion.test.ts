@@ -12,12 +12,13 @@ beforeEach(() => {
 });
 function arrange(blocked: boolean) {
   client.query.mockImplementation(async (sql: string) => {
-    if (sql.includes('FOR UPDATE')) {
+    if (sql.startsWith('SELECT password, profile_image FROM users')) {
       return { rows: [{ password: 'hash', profile_image: '/uploads/profile-images/a.png' }] };
     }
     if (sql.includes('AS blocked')) {
       return { rows: [{ blocked }] };
     }
+    if (sql.startsWith('SELECT id FROM notes')) return { rows: [] };
     return { rows: [], rowCount: 1 };
   });
 }
@@ -33,7 +34,7 @@ it('no borra al autor o propietario y revierte', async () => {
 });
 it('borra cuenta personal después de reautenticar y comprobar dependencias', async () => {
   arrange(false);
-  await expect(deleteAccountSafely('u', 'Pass1234')).resolves.toBe('/uploads/profile-images/a.png');
+  await expect(deleteAccountSafely('u', 'Pass1234')).resolves.toBeNull();
   expect(client.query).toHaveBeenCalledWith('DELETE FROM users WHERE id = $1', ['u']);
   expect(client.query).toHaveBeenCalledWith('COMMIT');
 });
@@ -46,7 +47,7 @@ it('contraseña incorrecta no alcanza el DELETE', async () => {
 it('fallo SQL revierte y libera', async () => {
   arrange(false);
   client.query.mockImplementation(async (sql: string) => {
-    if (sql.includes('FOR UPDATE')) {
+    if (sql.startsWith('SELECT password, profile_image FROM users')) {
       throw new Error('fallo sintético');
     }
     return { rows: [] };

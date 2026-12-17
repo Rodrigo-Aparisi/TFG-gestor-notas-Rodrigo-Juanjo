@@ -16063,13 +16063,13 @@ export async function runDeletionBatch(repo:AttachmentRepository,root:string,
 export function startAttachmentWorker(repo:AttachmentRepository,root:string):ScheduledTask{
  const runs=trackRuns();let busy=false;
  const tick=async()=>{if(busy||process.env.ATTACHMENTS_WORKER_PAUSED==='true')return;busy=true;
-  try{await runDeletionBatch(repo,root);}catch{console.error('Fallo temporal del worker de adjuntos');}finally{busy=false;}};
+  try{await runDeletionBatch(repo,root);}catch{/* El siguiente tick reintenta; no se añaden logs. */}finally{busy=false;}};
  const timer=setInterval(()=>void runs.run(tick),1000);
  return {name:'borrado de adjuntos',stop:()=>clearInterval(timer),inFlight:runs.inFlight};
 }
 ```
 
-La clase local `ReferencedObject` identifica una categoría cerrada. El único log nuevo es el literal fijo del scheduler y pasa el scanner sin ampliar `safe`.
+La clase local `ReferencedObject` identifica una categoría cerrada. El scheduler no añade logs, conforme a la instrucción de construcción de B12; el siguiente tick reintenta los fallos transitorios sin ampliar `safe`.
 
 En `noteLifecycle.ts`, importar `lockStorage,unlinkTargets` y `sessionClock`. En `mutateOwnedNotes`, antes de seleccionar notas, añadir `await lockStorage(client,(await client.query('SELECT id FROM attachment_scopes WHERE user_id=$1',[userId])).rows.map(s=>s.id));`. En `expireTrash`, cuyo lote cruza cuentas, añadir `await lockStorage(client);` antes de seleccionar notas. Antes de `DELETE FROM notes ... [permanent]`, insertar:
 

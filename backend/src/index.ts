@@ -1,3 +1,5 @@
+import { startAttachmentWorker } from './attachments/worker';
+import { attachmentRepository } from './attachments/runtime';
 // Arranque del backend (spec A 3.1): valida el entorno, prepara los directorios de ficheros
 // subidos, espera a la base de datos y sirve la app (app.ts). La base, las rutas y las tareas se
 // cargan después de validar, porque database.ts construye el pool al importarse.
@@ -96,6 +98,7 @@ async function main(): Promise<void> {
 
     // Iniciar tareas programadas
     tasks.push(setupTrashCleanup(), setupEmailScheduler());
+    tasks.push(startAttachmentWorker(attachmentRepository(), uploadsDir));
   });
 
   const shutdown = createShutdown({

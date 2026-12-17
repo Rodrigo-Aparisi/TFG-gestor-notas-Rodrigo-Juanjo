@@ -1,3 +1,5 @@
+import { AttachmentRepository } from '../../attachments/repository';
+import { runDeletionBatch } from '../../attachments/worker';
 import { synthetic } from '../helpers/syntheticImages';
 /**
  * La app entera (createApp) contra una base Postgres real creada con el ejecutor: el arnés con
@@ -57,10 +59,6 @@ afterAll(async () => {
 });
 
 const H = { 'X-Requested-With': 'XMLHttpRequest' };
-const PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
-  'base64'
-);
 
 /** Registra y entra; devuelve la cabecera de autorización y el id del usuario. */
 async function signUp(name: string): Promise<{ auth: { Authorization: string }; id: string }> {
@@ -112,13 +110,6 @@ async function registeredProfile(id: string) {
 }
 
 /** La foto de perfil guardada en la base y si su fichero está en UPLOADS_DIR. */
-async function profileImage(id: string): Promise<{ stored: string | null; onDisk: boolean }> {
-  const { rows } = await db.pool.query('SELECT profile_image FROM users WHERE id = $1', [id]);
-  const stored: string | null = rows[0]?.profile_image ?? null;
-  const onDisk =
-    stored !== null && fs.existsSync(path.join(uploads, stored.replace('/uploads/', '')));
-  return { stored, onDisk };
-}
 
 describe('app against real PostgreSQL', () => {
   it('GET /api/health answers 200 with the database up', async () => {
@@ -176,41 +167,70 @@ describe('app against real PostgreSQL', () => {
       ).rows[0].state
     ).toBe('pending');
     expect(fs.existsSync(path.join(uploads, 'objects', firstRow.object_key))).toBe(true);
+    await drainUploads();
+    expect(fs.existsSync(path.join(uploads, 'objects', firstRow.object_key))).toBe(false);
+    expect(
+      (
+        await db.pool.query('SELECT state FROM file_deletion_jobs WHERE attachment_id=$1', [
+          first.id,
+        ])
+      ).rows[0].state
+    ).toBe('done');
   });
 
   it('deletes the account only with its password: the row, its sessions and its image go', async () => {
     const { auth, id } = await signUp('eva_pg');
-    const legacy = '/uploads/profile-images/profile-synthetic.png';
-    fs.mkdirSync(path.join(uploads, 'profile-images'), { recursive: true });
-    fs.writeFileSync(path.join(uploads, 'profile-images', 'profile-synthetic.png'), PNG);
-    await db.pool.query('UPDATE users SET profile_image=$1 WHERE id=$2', [legacy, id]);
-    const image = await profileImage(id);
-    expect(image.onDisk).toBe(true);
-
+    const image = await attachProfile(auth),
+      row = await registeredProfile(id);
     const sessions = async () =>
-      (await db.pool.query('SELECT count(*)::int AS n FROM auth_sessions WHERE user_id = $1', [id]))
+      (await db.pool.query('SELECT count(*)::int AS n FROM auth_sessions WHERE user_id=$1', [id]))
         .rows[0].n;
     expect(await sessions()).toBe(1);
-
     const wrong = await request(app)
       .delete('/api/account/delete')
       .set(H)
       .set(auth)
       .send({ password: 'otra' });
     expect(wrong.status).toBe(401);
-    expect(await profileImage(id)).toEqual(image);
-
-    const res = await request(app)
+    expect(await registeredProfile(id)).toEqual(row);
+    const deleted = await request(app)
       .delete('/api/account/delete')
       .set(H)
       .set(auth)
       .send({ password: 'Prueba123' });
-    expect(res.status).toBe(200);
-    const { rows } = await db.pool.query('SELECT count(*)::int AS n FROM users WHERE id = $1', [
-      id,
-    ]);
-    expect(rows[0].n).toBe(0);
+    expect(deleted.status).toBe(200);
+    expect(
+      (await db.pool.query('SELECT count(*)::int n FROM users WHERE id=$1', [id])).rows[0].n
+    ).toBe(0);
     expect(await sessions()).toBe(0);
-    expect(fs.existsSync(path.join(uploads, image.stored!.replace('/uploads/', '')))).toBe(false);
+    expect(await registeredProfile(id)).toBeNull();
+    expect(
+      (
+        await db.pool.query('SELECT state FROM file_deletion_jobs WHERE attachment_id=$1', [
+          image.id,
+        ])
+      ).rows[0].state
+    ).toBe('pending');
+    expect(fs.existsSync(path.join(uploads, 'objects', row.object_key))).toBe(true);
+    await drainUploads();
+    expect(fs.existsSync(path.join(uploads, 'objects', row.object_key))).toBe(false);
+    expect(
+      (
+        await db.pool.query('SELECT state FROM file_deletion_jobs WHERE attachment_id=$1', [
+          image.id,
+        ])
+      ).rows[0].state
+    ).toBe('done');
   });
 });
+
+const drainUploads = () =>
+  runDeletionBatch(
+    new AttachmentRepository(
+      db.pool,
+      process.env,
+      () => new Date(),
+      async () => 10737418240n
+    ),
+    uploads
+  );

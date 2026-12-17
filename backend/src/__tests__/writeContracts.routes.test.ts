@@ -1,9 +1,6 @@
 import express from 'express';
 import request from 'supertest';
 import fs from 'fs';
-import path from 'path';
-import { getUploadsDir } from '../config/uploads';
-import { getGroupNoteImageUrl } from '../utils/urlHelpers';
 import { pool } from '../database';
 import notes from '../routes/noteRoutes';
 import groups from '../routes/noteGroupRoutes';
@@ -74,45 +71,59 @@ it('false llega a la inserción de ajustes', async () => {
   expect(result.status).toBe(200);
   expect((pool.query as jest.Mock).mock.calls[1][1]).toEqual([id, 'dark', false, 'es']);
 });
-it('la imagen guardada por el contrato sigue llegando a unlink al borrar la nota', async () => {
-  const image = getGroupNoteImageUrl('persistida.png');
+it('rechaza rutas históricas y encola el último adjunto al borrar la nota', async () => {
   const noteId = '550e8400-e29b-41d4-a716-446655440001';
-  let storedImages: string[] = [image];
+  const attachmentId = '550e8400-e29b-41d4-a716-446655440002',
+    scopeId = '550e8400-e29b-41d4-a716-446655440003';
+  let linked = true,
+    job = false;
   const unlink = jest.spyOn(fs.promises, 'unlink').mockResolvedValue(undefined);
-  (pool.query as jest.Mock).mockImplementation(async (sql: string, values: unknown[] = []) => {
-    if (sql.includes('FROM group_members')) {
+  const query = jest.fn(async (sql: string) => {
+    if (sql.includes('FROM group_members'))
       return { rows: [{ role: 'member', is_member: true }], rowCount: 1 };
+    if (sql.includes('FROM user_groups')) return { rows: [{ id }], rowCount: 1 };
+    if (sql.includes('FROM attachment_scopes'))
+      return { rows: [{ id: scopeId, kind: 'group', group_id: id }], rowCount: 1 };
+    if (sql.startsWith('SELECT * FROM group_notes'))
+      return { rows: [{ id: noteId, user_id: id, group_id: id }], rowCount: 1 };
+    if (sql.startsWith('DELETE FROM group_note_attachments')) {
+      linked = false;
+      return { rows: [{ attachment_id: attachmentId }], rowCount: 1 };
     }
-    if (sql.includes('INSERT INTO group_notes')) {
-      storedImages = values[4] as string[];
-      return { rows: [{ id: noteId, user_id: id, group_id: id, images: storedImages }] };
-    }
-    if (sql.includes('SELECT username')) {
-      return { rows: [{ username: 'Ana' }] };
-    }
-    if (sql.includes('SELECT images')) {
-      return { rows: [{ images: storedImages }] };
-    }
-    if (sql.includes('SELECT user_id')) {
-      return { rows: [{ user_id: id }] };
-    }
+    if (sql.startsWith('SELECT * FROM attachments'))
+      return { rows: [{ id: attachmentId, scope_id: scopeId, state: 'active' }], rowCount: 1 };
+    if (sql.includes('SELECT 1 FROM ('))
+      return { rows: linked ? [{ attachment_id: attachmentId }] : [], rowCount: linked ? 1 : 0 };
+    if (sql.includes('INSERT INTO file_deletion_jobs')) job = true;
     return { rows: [], rowCount: 1 };
   });
+  (pool.query as jest.Mock).mockImplementation(query);
+  const release = jest.fn();
+  (pool.connect as jest.Mock).mockResolvedValue({ query, release });
   try {
-    const created = await request(app)
-      .post(`/user-groups/${id}/notes`)
-      .send({ title: 'Imagen', images: [image] });
-    expect(created.status).toBe(400);
-    expect(storedImages).toEqual([image]);
+    expect(
+      (
+        await request(app)
+          .post(`/user-groups/${id}/notes`)
+          .send({ title: 'Imagen', images: ['/uploads/group-note-images/persistida.png'] })
+      ).status
+    ).toBe(400);
     expect((await request(app).delete(`/user-groups/${id}/notes/${noteId}`)).status).toBe(200);
-    expect(unlink).toHaveBeenCalledTimes(1);
-    expect(unlink).toHaveBeenCalledWith(
-      path.join(getUploadsDir(), 'group-note-images', 'persistida.png')
+    expect(pool.connect).toHaveBeenCalledTimes(1);
+    expect(linked).toBe(false);
+    expect(job).toBe(true);
+    expect(query).toHaveBeenCalledWith('COMMIT');
+    expect(release).toHaveBeenCalledTimes(1);
+    const calls = query.mock.calls.map(([sql]) => sql);
+    expect(calls.findIndex(sql => sql.includes('INSERT INTO file_deletion_jobs'))).toBeLessThan(
+      calls.findIndex(sql => sql.startsWith('DELETE FROM group_notes'))
     );
+    expect(unlink).not.toHaveBeenCalled();
   } finally {
     unlink.mockRestore();
   }
 });
+
 it.each([
   ['page=0', 50, 0],
   ['limit=0', 50, 0],

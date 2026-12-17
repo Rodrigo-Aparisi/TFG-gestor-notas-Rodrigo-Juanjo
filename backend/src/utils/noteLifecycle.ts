@@ -1,3 +1,5 @@
+import { lockStorage, unlinkTargets } from '../attachments/repository';
+import { sessionClock } from '../services/sessionCredentials';
 import { withTransaction } from './db';
 import { NotFoundError } from '../errors/AppError';
 export const trashNotice =
@@ -8,6 +10,12 @@ export async function mutateOwnedNotes(
   action: 'delete' | 'restore' | 'empty'
 ) {
   return withTransaction(async client => {
+    await lockStorage(
+      client,
+      (await client.query('SELECT id FROM attachment_scopes WHERE user_id=$1', [userId])).rows.map(
+        s => s.id
+      )
+    );
     const selected = await client.query(
       `SELECT id,is_deleted FROM notes WHERE user_id=$1
       ${ids ? 'AND id=ANY($2::uuid[])' : 'AND is_deleted IS TRUE'} ORDER BY id FOR UPDATE`,
@@ -34,6 +42,8 @@ export async function mutateOwnedNotes(
     const permanent = selected.rows.filter(n => n.is_deleted === true).map(n => n.id);
     const active = selected.rows.filter(n => n.is_deleted === false).map(n => n.id);
     if (permanent.length) {
+      await unlinkTargets(client, 'personal', permanent, sessionClock.now());
+
       await client.query('DELETE FROM notes WHERE id=ANY($1::uuid[])', [permanent]);
     }
     if (active.length) {
@@ -47,17 +57,17 @@ export async function mutateOwnedNotes(
 }
 export async function expireTrash(): Promise<void> {
   await withTransaction(async client => {
+    await lockStorage(client);
     const result = await client.query(
-      "SELECT id FROM notes WHERE is_deleted IS TRUE AND deleted_at<NOW()-INTERVAL '30 days' ORDER BY id FOR UPDATE"
+      'SELECT id FROM notes WHERE is_deleted IS TRUE AND deleted_at<$1 ORDER BY id FOR UPDATE',
+      [new Date(+sessionClock.now() - 30 * 86400000)]
     );
     const ids = result.rows.map(n => n.id);
     if (!ids.length) {
       return;
     }
     await client.query('DELETE FROM shared_notes WHERE note_id=ANY($1::uuid[])', [ids]);
-    await client.query(
-      "DELETE FROM notes WHERE id=ANY($1::uuid[]) AND is_deleted IS TRUE AND deleted_at<NOW()-INTERVAL '30 days'",
-      [ids]
-    );
+    await unlinkTargets(client, 'personal', ids, sessionClock.now());
+    await client.query('DELETE FROM notes WHERE id=ANY($1::uuid[]) AND is_deleted IS TRUE', [ids]);
   });
 }

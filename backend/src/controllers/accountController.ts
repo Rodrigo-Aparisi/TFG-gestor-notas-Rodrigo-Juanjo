@@ -8,10 +8,8 @@ import { sessions } from '../services/sessions';
 import { clearSessionCookies } from '../services/sessionCredentials';
 import { QueryResult } from 'pg';
 import dotenv from 'dotenv';
-import { safeDeleteFile, extractSafeRelativePath } from '../utils/pathHelpers';
 import { ConflictError, NotFoundError, UnauthorizedError } from '../errors/AppError';
 import { deleteAccountSafely } from '../services/accountDeletion';
-import { getUploadsDir } from '../config/uploads';
 
 dotenv.config();
 
@@ -76,13 +74,7 @@ export const accountController = {
     next: NextFunction
   ): Promise<void> => {
     try {
-      const profileImage = await deleteAccountSafely(req.user!.id, req.body.password);
-      if (profileImage) {
-        const safePath = extractSafeRelativePath(profileImage, '/uploads/');
-        if (safePath) {
-          await safeDeleteFile(safePath, getUploadsDir());
-        }
-      }
+      await deleteAccountSafely(req.user!.id, req.body.password);
       res.json({ message: 'Cuenta eliminada exitosamente' });
     } catch (error) {
       next(error);

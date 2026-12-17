@@ -1,11 +1,9 @@
-import { isGroupNoteImageUrl } from '../../utils/urlHelpers';
 import { attachmentRepository } from '../../attachments/runtime';
-import { AttachmentError } from '../../attachments/repository';
+import { AttachmentError, unlinkTargets } from '../../attachments/repository';
 import { BodyRequest } from '../../middleware/validate';
 import * as schema_operations from '../../validation/schemas/operations.schema';
 import { Request, Response, NextFunction } from 'express';
 import { pool } from '../../database';
-import { deleteImage } from '../../middleware/upload';
 import { buildPartialUpdate } from '../../utils/queryHelpers';
 import { NotFoundError, ForbiddenError } from '../../errors/AppError';
 
@@ -238,73 +236,20 @@ export class GroupNoteController {
   // Delete a group note
   async deleteGroupNote(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const groupId = req.params.id;
-      const noteId = req.params.noteId;
-      const userId = req.user!.id;
-
-      // Verify note exists and belongs to group
-      const noteCheckResult = await pool.query(
-        `
-        SELECT user_id FROM group_notes
-        WHERE id = $1 AND group_id = $2
-      `,
-        [noteId, groupId]
-      );
-
-      if (noteCheckResult.rows.length === 0) {
-        return next(new NotFoundError('Nota no encontrada'));
-      }
-
-      // Verify user is creator or has admin/owner permissions
-      if (noteCheckResult.rows[0].user_id !== userId) {
-        const roleCheckResult = await pool.query(
-          `
-          SELECT role FROM group_members
-          WHERE group_id = $1 AND user_id = $2
-        `,
-          [groupId, userId]
-        );
-
-        if (roleCheckResult.rows.length === 0) {
-          return next(new ForbiddenError('No tienes acceso a este grupo'));
-        }
-
-        const role = roleCheckResult.rows[0].role;
-        if (role !== 'owner' && role !== 'admin') {
-          return next(new ForbiddenError('No tienes permisos para eliminar esta nota'));
-        }
-      }
-
-      // Delete associated images if they exist
-      const noteResult = await pool.query(
-        `
-        SELECT images FROM group_notes WHERE id = $1
-      `,
-        [noteId]
-      );
-
-      const images = noteResult.rows[0].images || [];
-
-      await Promise.allSettled(
-        images
-          .filter((imagePath: string) => imagePath && isGroupNoteImageUrl(imagePath))
-          .map(async (imagePath: string) => {
-            await deleteImage(imagePath);
-          })
-      );
-
-      // Delete the note
-      await pool.query(
-        `
-        DELETE FROM group_notes
-        WHERE id = $1
-      `,
-        [noteId]
-      );
-
+      const repo = attachmentRepository(),
+        t = { kind: 'group' as const, groupId: req.params.id, id: req.params.noteId };
+      await repo.tx(async c => {
+        await repo.target(c, req.user!.id, t);
+        await unlinkTargets(c, 'group', [t.id], repo.now());
+        await c.query('DELETE FROM group_notes WHERE id=$1', [t.id]);
+      });
       res.json({ message: 'Nota eliminada correctamente' });
-    } catch (error) {
-      next(error);
+    } catch (e) {
+      if (e instanceof AttachmentError) {
+        res.status(e.status).json({ code: e.code });
+        return;
+      }
+      next(e);
     }
   }
 
