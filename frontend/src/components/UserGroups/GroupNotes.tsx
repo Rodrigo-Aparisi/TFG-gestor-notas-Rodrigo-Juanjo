@@ -24,7 +24,7 @@ interface GroupNoteProps {
   insertList?: (noteId: string, type: 'bullet' | 'number') => void;
   autoResizeTextarea?: (element: HTMLTextAreaElement) => void;
   handleImageUpload?: (e: React.ChangeEvent<HTMLInputElement>, noteId: string) => void;
-  handleDeleteImage?: (noteId: string, imageIndex: number) => void;
+  handleDeleteImage?: (noteId: string, attachmentId: string) => void;
   handleExportNote?: (format: string, noteId?: string) => void;
 }
 
@@ -333,16 +333,16 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
       )}
 
       {/* Imágenes adjuntas */}
-      {note.images && note.images.length > 0 && (
+      {!!note.attachments?.length && (
         <div className="note-images">
-          {note.images.map((imageUrl, index) => (
+          {(note.attachments || []).map((a, index) => (
             <div
-              key={index}
+              key={a.id}
               className="note-image-wrapper"
               style={{ position: 'relative', display: 'inline-block' }}
             >
               <PrivateImage
-                src={imageUrl}
+                src={a.url}
                 alt={`Imagen ${index + 1}`}
                 style={{ maxWidth: '100%', maxHeight: '120px' }}
               />
@@ -350,7 +350,7 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
                 <button
                   onClick={e => {
                     e.stopPropagation();
-                    handleDeleteImage(note.id, index);
+                    handleDeleteImage(note.id, a.id);
                   }}
                   title="Eliminar imagen"
                   style={{

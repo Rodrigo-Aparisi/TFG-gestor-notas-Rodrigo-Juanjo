@@ -1,5 +1,5 @@
+import { attachments, Attachment } from './attachments';
 import axios, { AxiosError } from 'axios';
-import { mediaPath } from '../utils/mediaDescriptor';
 import { User } from '../types';
 import api from './api';
 import { isSessionClosedError } from './tokenStore';
@@ -121,25 +121,12 @@ export const accountService = {
     }
   },
 
-  updateUserProfileImage: async (formData: FormData): Promise<string> => {
-    try {
-      const response = await api.post('/account/upload-profile-image', formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      });
-
-      if (!response.data || !response.data.profile_image) {
-        throw new Error('No se recibió la URL de la imagen');
-      }
-
-      // La respuesta debe contener una ruta autorizada.
-      const imageUrl = response.data.profile_image;
-      return mediaPath(imageUrl);
-    } catch (error) {
-      console.error('Error en updateUserProfileImage:');
-      throw error;
-    }
+  updateUserProfileImage: async (formData: FormData): Promise<Attachment> => {
+    const file = formData.get('image');
+    if (!(file instanceof File)) throw new Error('ATTACHMENT_FORMAT');
+    const a = await attachments.upload({ kind: 'profile' }, file);
+    const items = await attachments.add({ kind: 'profile' }, a.id);
+    return items[0];
   },
 
   deleteUserAccount: async (userId: string | undefined, password: string) => {

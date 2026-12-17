@@ -16478,6 +16478,7 @@ it('grupo usa contexto y jamás el alias muerto',async()=>{
 it('caducidad y error desconocido no divulgan mensajes del servidor',()=>{
  expect(attachmentMessage({response:{data:{code:'ATTACHMENT_EXPIRED'}}})).toBe('La imagen pendiente ha caducado. Vuelve a subirla');
  expect(attachmentMessage(new Error('/ruta/privada'))).toBe('Fallo temporal. Inténtalo de nuevo');
+ for(const code of ['__proto__','constructor',{toString:null}])expect(attachmentMessage({response:{data:{code}}})).toBe('Fallo temporal. Inténtalo de nuevo');
 });
 ```
 
@@ -16509,7 +16510,7 @@ export function attachmentMessage(error:unknown):string{
   ATTACHMENT_QUOTA:'Cuota de almacenamiento agotada',ATTACHMENT_EXPIRED:'La imagen pendiente ha caducado. Vuelve a subirla',
   ATTACHMENT_DENIED:'No tienes permiso para cambiar estas imágenes',
  };
- return messages[code||'']||'Fallo temporal. Inténtalo de nuevo';
+ return typeof code==='string'&&Object.prototype.hasOwnProperty.call(messages,code)?messages[code]:'Fallo temporal. Inténtalo de nuevo';
 }
 ```
 
@@ -16554,7 +16555,7 @@ En `NoteCard`, sustituir el map de imágenes por `(note.attachments||[]).map((a,
 
 Conservar el reset del borrador; los pendientes abandonados vencen a las 24 horas. No liberar cuota en el cliente.
 
-En `useUserGroups`, eliminar los handlers `handleImageUpload` y `handleDeleteImage` completos y sus propiedades de retorno, que no consume Groups. Esto retira el POST muerto. Al crear, enviar explícitamente:
+En `useUserGroups`, eliminar los handlers `handleImageUpload`, `handleDeleteImage` y `handleDeleteNoteImage` completos y sus propiedades de retorno, que no consume Groups. Esto retira el POST muerto. Al crear, enviar explícitamente:
 
 ```ts
 const response=await api.post(`/user-groups/${selectedGroup.id}/notes`,{
@@ -16616,7 +16617,7 @@ updateUserProfile({profile_image:image.url,profile_attachment:image});
 refreshProfileImage(image.url);
 ```
 
-Actualizar su tipo y los tests consumidores. Sustituir su catch por `catch(error){showMessage(attachmentMessage(error),'error');setImageError(true);}`. Añadir el handler y botón de eliminación:
+Actualizar su tipo y los tests consumidores. Sustituir su catch por `catch(error){showMessage(attachmentMessage(error),'error');setImageError(true);}`. Obtener también `setImageError` de la desestructuración existente de `useProfileImage`. Añadir el handler y botón de eliminación:
 
 ```tsx
 const removeProfileImage=async()=>{

@@ -24,7 +24,7 @@ interface GroupNotesGridProps {
   insertList?: (noteId: string, type: 'bullet' | 'number') => void;
   autoResizeTextarea?: (element: HTMLTextAreaElement) => void;
   handleImageUpload?: (e: React.ChangeEvent<HTMLInputElement>, noteId: string) => void;
-  handleDeleteImage?: (noteId: string, imageIndex: number) => void;
+  handleDeleteImage?: (noteId: string, attachmentId: string) => void;
   handleExportNote?: (format: string, noteId?: string) => void;
 }
 

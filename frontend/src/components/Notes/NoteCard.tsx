@@ -136,14 +136,14 @@ const NoteCard: React.FC<NoteCardProps> = ({ note }) => {
         {note.created_at && <div className="note-date">{getTimeAgo(note.created_at)}</div>}
 
         {/* Sección de imágenes */}
-        {note.images && note.images.length > 0 && (
+        {!!note.attachments?.length && (
           <div className="note-images">
-            {note.images.map((imageUrl, index) => (
+            {(note.attachments || []).map((a, index) => (
               <NoteImage
-                key={index}
-                imageUrl={imageUrl}
+                key={a.id}
+                imageUrl={a.url}
                 index={index}
-                onDelete={() => handleDeleteImage(note.id, index)}
+                onDelete={() => handleDeleteImage(note.id, a.id)}
               />
             ))}
           </div>

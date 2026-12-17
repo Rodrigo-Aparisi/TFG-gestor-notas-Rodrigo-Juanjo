@@ -1,14 +1,16 @@
+import { attachments, attachmentMessage } from '../../services/attachments';
+import { isSessionClosedError } from '../../services/tokenStore';
+import toast from 'react-hot-toast';
+import type { DraftNote } from '../../types';
 import React from 'react';
 import NoteImage from './NoteImage';
 import NoteActionsMenu from './NoteActionsMenu';
 
 interface CreateNoteFormProps {
-  newNote: { title: string; content: string; images: string[] };
+  newNote: DraftNote;
   isExpanded: boolean;
   isLoading: boolean;
-  setNewNote: React.Dispatch<
-    React.SetStateAction<{ title: string; content: string; images: string[] }>
-  >;
+  setNewNote: React.Dispatch<React.SetStateAction<DraftNote>>;
   setIsExpanded: React.Dispatch<React.SetStateAction<boolean>>;
   handleCreateNote: () => Promise<void>;
   handleKeyDown: (
@@ -63,18 +65,25 @@ const CreateNoteForm: React.FC<CreateNoteFormProps> = ({
           />
 
           {/* Sección de imágenes para la nota nueva */}
-          {newNote.images && newNote.images.length > 0 && (
+          {!!newNote.attachments?.length && (
             <div className="note-images">
-              {newNote.images.map((imageUrl, index) => (
+              {(newNote.attachments || []).map((a, index) => (
                 <NoteImage
-                  key={index}
-                  imageUrl={imageUrl}
+                  key={a.id}
+                  imageUrl={a.url}
                   index={index}
                   onDelete={() => {
-                    setNewNote(prev => ({
-                      ...prev,
-                      images: prev.images.filter((_, i) => i !== index),
-                    }));
+                    void attachments
+                      .discard(a.id)
+                      .then(() =>
+                        setNewNote(n => {
+                          const items = (n.attachments || []).filter(x => x.id !== a.id);
+                          return { ...n, attachments: items, images: items.map(x => x.url) };
+                        })
+                      )
+                      .catch(e => {
+                        if (!isSessionClosedError(e)) toast.error(attachmentMessage(e));
+                      });
                   }}
                 />
               ))}

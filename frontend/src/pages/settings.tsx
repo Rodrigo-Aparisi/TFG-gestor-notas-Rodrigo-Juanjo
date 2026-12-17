@@ -1,3 +1,4 @@
+import { attachments, attachmentMessage } from '../services/attachments';
 import { PrivateImage } from '../components/PrivateImage';
 import React, { useState, useEffect, useCallback, startTransition } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -21,7 +22,8 @@ const Settings = () => {
   const { user, logout: authLogout, updateUserProfile } = useAuth();
   const { updateSettings } = useSettings();
 
-  const { profileImageUrl, imageLoaded, imageError, refreshProfileImage } = useProfileImage();
+  const { profileImageUrl, imageLoaded, imageError, setImageError, refreshProfileImage } =
+    useProfileImage();
 
   // Mueve estos estados dentro del componente
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
@@ -31,27 +33,36 @@ const Settings = () => {
   const [isUploadingImage, setIsUploadingImage] = useState(false);
 
   const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    if (event.target.files && event.target.files[0]) {
-      const formData = new FormData();
-      formData.append('image', event.target.files[0]);
-      try {
-        setIsUploadingImage(true);
-        const response = await accountService.updateUserProfileImage(formData);
-
-        if (user) {
-          updateUserProfile({ profile_image: response });
-        }
-
-        // Refresh the shared profile image hook state
-        refreshProfileImage(response);
-
-        showMessage('Imagen de perfil actualizada correctamente', 'success');
-      } catch {
-        console.error('Error subiendo la imagen:');
-        showMessage('Error al subir la imagen', 'error');
-      } finally {
-        setIsUploadingImage(false);
-      }
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const formData = new FormData();
+    formData.append('image', file);
+    try {
+      setIsUploadingImage(true);
+      const image = await accountService.updateUserProfileImage(formData);
+      updateUserProfile({ profile_image: image.url, profile_attachment: image });
+      refreshProfileImage(image.url);
+      showMessage('Imagen de perfil actualizada correctamente', 'success');
+    } catch (error) {
+      if (isSessionClosedError(error)) return;
+      showMessage(attachmentMessage(error), 'error');
+      setImageError(true);
+    } finally {
+      setIsUploadingImage(false);
+      event.target.value = '';
+    }
+  };
+  const removeProfileImage = async () => {
+    const id = user?.profile_attachment?.id;
+    if (!id) return;
+    try {
+      await attachments.remove({ kind: 'profile' }, id);
+      updateUserProfile({ profile_image: '', profile_attachment: null });
+      refreshProfileImage('');
+      showMessage('Imagen eliminada', 'success');
+    } catch (e) {
+      if (isSessionClosedError(e)) return;
+      showMessage(attachmentMessage(e), 'error');
     }
   };
 
@@ -375,6 +386,16 @@ const Settings = () => {
                   <AiOutlineUser size={50} />
                 )}
               </div>
+              {user?.profile_attachment && (
+                <button
+                  type="button"
+                  onClick={() => void removeProfileImage()}
+                  disabled={isUploadingImage}
+                >
+                  Quitar imagen de perfil
+                </button>
+              )}
+
               <div className="image-upload-container">
                 <input
                   type="file"

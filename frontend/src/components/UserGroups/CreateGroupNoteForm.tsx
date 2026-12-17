@@ -1,3 +1,7 @@
+import { PrivateImage } from '../PrivateImage';
+import { attachments, attachmentMessage } from '../../services/attachments';
+import { isSessionClosedError } from '../../services/tokenStore';
+import toast from 'react-hot-toast';
 import React, { useState } from 'react';
 import { CreateGroupNoteData } from '../../types';
 
@@ -6,7 +10,6 @@ interface CreateGroupNoteFormProps {
   isLoading: boolean;
   setNewNote: React.Dispatch<React.SetStateAction<CreateGroupNoteData>>;
   handleCreateNote: () => Promise<unknown>;
-  // Groups.tsx lo pasa, pero el formulario todavía no sube imágenes.
   handleImageUpload?: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
   autoResizeTextarea: (element: HTMLTextAreaElement) => void;
 }
@@ -16,6 +19,7 @@ const CreateGroupNoteForm: React.FC<CreateGroupNoteFormProps> = ({
   isLoading,
   setNewNote,
   handleCreateNote,
+  handleImageUpload,
   autoResizeTextarea,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -45,6 +49,39 @@ const CreateGroupNoteForm: React.FC<CreateGroupNoteFormProps> = ({
             }}
             onInput={e => autoResizeTextarea(e.target as HTMLTextAreaElement)}
           />
+
+          <label>
+            Añadir imagen
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              onChange={handleImageUpload}
+            />
+          </label>
+          {(newNote.attachments || []).map(a => (
+            <div key={a.id}>
+              <PrivateImage src={a.url} alt="Imagen pendiente" />
+              <button
+                type="button"
+                title="Eliminar imagen"
+                onClick={() => {
+                  void attachments
+                    .discard(a.id)
+                    .then(() =>
+                      setNewNote(n => {
+                        const items = (n.attachments || []).filter(x => x.id !== a.id);
+                        return { ...n, attachments: items, images: items.map(x => x.url) };
+                      })
+                    )
+                    .catch(e => {
+                      if (!isSessionClosedError(e)) toast.error(attachmentMessage(e));
+                    });
+                }}
+              >
+                Quitar
+              </button>
+            </div>
+          ))}
 
           <div className="button-container">
             <div className="right-actions">

@@ -1,9 +1,11 @@
+import { attachments, attachmentMessage } from '../services/attachments';
+import { isSessionClosedError } from '../services/tokenStore';
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { noteService } from '../services/api';
 import { authService } from '../services/auth';
-import { Note, UpdateNoteData } from '../types';
+import { Note, DraftNote } from '../types';
 import { exportAsPDF as exportAsPDFHelper } from '../utils/exportHelpers';
 import { toApiError } from '../utils/apiError';
 import { clientLogger } from '../utils/clientLogger';
@@ -11,7 +13,7 @@ import { clientLogger } from '../utils/clientLogger';
 export function useNotes() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [trashNotes, setTrashNotes] = useState<Note[]>([]);
-  const [newNote, setNewNote] = useState({ title: '', content: '', images: [] as string[] });
+  const [newNote, setNewNote] = useState<DraftNote>({ title: '', content: '', images: [] });
   const [editingNote, setEditingNote] = useState<{
     [key: string]: { title: string; content: string };
   }>({});
@@ -65,11 +67,10 @@ export function useNotes() {
 
     setIsLoading(true);
     try {
-      // Asegúrate de que images se envíe correctamente
       const result = await noteService.createNote({
         title: newNote.title.trim(),
         content: newNote.content.trim(),
-        images: newNote.images, // Enviar el array de imágenes
+        attachmentIds: (newNote.attachments || []).map(a => a.id),
       });
 
       if (result && result.note) {
@@ -154,73 +155,48 @@ export function useNotes() {
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, noteId: string) => {
-    if (!e.target.files || !e.target.files[0]) return;
-
-    const file = e.target.files[0];
-    const formData = new FormData();
-    formData.append('image', file);
-
+    const file = e.target.files?.[0];
+    if (!file) return;
     try {
-      toast('Subiendo imagen...');
-      const response = await noteService.uploadNoteImage(formData);
-
-      if (response.data && response.data.data && response.data.data.imageUrl) {
-        if (noteId === 'new') {
-          // Para nota nueva, añadimos la imagen al array de imágenes
-          setNewNote(prev => ({
-            ...prev,
-            images: [...(prev.images || []), response.data.data.imageUrl],
-          }));
-          toast.success('Imagen añadida a la nota nueva');
-        } else {
-          const note = notes.find(n => n.id === noteId);
-          if (note) {
-            const updatedImages = [...(note.images || []), response.data.data.imageUrl];
-            const updateData: UpdateNoteData = {
-              images: updatedImages,
-            };
-
-            await noteService.updateNote(noteId, updateData);
-
-            const updatedNote = {
-              ...note,
-              images: updatedImages,
-            };
-
-            setNotes(prevNotes => prevNotes.map(n => (n.id === noteId ? updatedNote : n)));
-
-            toast.success('Imagen subida correctamente');
-          }
-        }
+      const t = { kind: 'personal' as const, id: noteId === 'new' ? undefined : noteId };
+      const a = await attachments.upload(t, file);
+      if (noteId === 'new')
+        setNewNote(n => ({
+          ...n,
+          attachments: [...(n.attachments || []), a],
+          images: [...n.images, a.url],
+        }));
+      else {
+        const items = await attachments.add(t, a.id);
+        setNotes(ns =>
+          ns.map(n =>
+            n.id === noteId ? { ...n, attachments: items, images: items.map(x => x.url) } : n
+          )
+        );
       }
-    } catch {
-      clientLogger.error('Error uploading image');
-      toast.error('Error al subir la imagen');
+      toast.success('Imagen añadida');
+    } catch (e) {
+      if (isSessionClosedError(e)) return;
+      toast.error(attachmentMessage(e));
+    } finally {
+      e.target.value = '';
     }
   };
 
-  const handleDeleteImage = async (noteId: string, imageIndex: number) => {
-    const note = notes.find(n => n.id === noteId);
-    if (!note) return;
-
-    const updatedImages = note.images.filter((_, index) => index !== imageIndex);
-    const updateData: UpdateNoteData = {
-      images: updatedImages,
-    };
-
+  const handleDeleteImage = async (noteId: string, attachmentId: string) => {
     try {
-      await noteService.updateNote(noteId, updateData);
-
-      const updatedNote = {
-        ...note,
-        images: updatedImages,
-      };
-
-      setNotes(prevNotes => prevNotes.map(n => (n.id === noteId ? updatedNote : n)));
-      toast.success('Imagen eliminada correctamente');
-    } catch {
-      clientLogger.error('Error deleting image');
-      toast.error('Error al eliminar la imagen');
+      await attachments.remove({ kind: 'personal', id: noteId }, attachmentId);
+      setNotes(ns =>
+        ns.map(n => {
+          if (n.id !== noteId) return n;
+          const items = (n.attachments || []).filter(a => a.id !== attachmentId);
+          return { ...n, attachments: items, images: items.map(a => a.url) };
+        })
+      );
+      toast.success('Imagen eliminada');
+    } catch (e) {
+      if (isSessionClosedError(e)) return;
+      toast.error(attachmentMessage(e));
     }
   };
 

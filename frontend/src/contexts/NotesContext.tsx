@@ -18,7 +18,7 @@ interface NotesContextType {
 
   // Image functions
   handleImageUpload: (e: React.ChangeEvent<HTMLInputElement>, noteId: string) => Promise<void>;
-  handleDeleteImage: (noteId: string, imageIndex: number) => Promise<void>;
+  handleDeleteImage: (noteId: string, attachmentId: string) => Promise<void>;
 
   // Export functions
   handleExportNote: (format: string, noteId?: string) => void;

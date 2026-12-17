@@ -12,9 +12,6 @@ const config = {
   BASE_URL: undefined as string | undefined,
   FRONT_URL: undefined as string | undefined,
 
-  // Rutas para imágenes
-  UPLOAD_PATH: '/uploads/profile-images/',
-
   // Configuraciones específicas por entorno
   ENABLE_LOGS: !isProduction,
 

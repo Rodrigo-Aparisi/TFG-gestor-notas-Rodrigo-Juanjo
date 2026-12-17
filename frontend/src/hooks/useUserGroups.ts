@@ -207,7 +207,11 @@ export const useUserGroups = () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await api.post(`/user-groups/${selectedGroup.id}/notes`, newNote);
+      const response = await api.post(`/user-groups/${selectedGroup.id}/notes`, {
+        title: newNote.title,
+        content: newNote.content,
+        attachmentIds: (newNote.attachments || []).map(a => a.id),
+      });
       setGroupNotes(prev => [...prev, response.data.note]);
       setNewNote({ title: '', content: '' });
       toast.success('Nota creada correctamente');
@@ -332,115 +336,6 @@ export const useUserGroups = () => {
       }
     },
     [selectedGroup, editingNote, groupNotes]
-  );
-
-  // Subir una imagen para una nota
-  const handleImageUpload = useCallback(
-    async (e: React.ChangeEvent<HTMLInputElement>, noteId: string) => {
-      if (!e.target.files || !e.target.files[0] || !selectedGroup) return;
-
-      const file = e.target.files[0];
-      const formData = new FormData();
-      formData.append('image', file);
-
-      setLoading(true);
-      toast('Subiendo imagen...');
-
-      try {
-        const response = await api.post('/uploads/group-note-image', formData, {
-          headers: {
-            'Content-Type': 'multipart/form-data',
-          },
-        });
-
-        if (response.data && response.data.data && response.data.data.imageUrl) {
-          const imageUrl = response.data.data.imageUrl;
-          const note = groupNotes.find(n => n.id === noteId);
-
-          if (note) {
-            const updatedImages = [...(note.images || []), imageUrl];
-
-            // Actualizar estado local
-            setEditingNote(prev => ({
-              ...prev,
-              [noteId]: {
-                ...(prev[noteId] || note),
-                images: updatedImages,
-              },
-            }));
-
-            // Actualizar en el servidor
-            await api.put(`/user-groups/${selectedGroup.id}/notes/${noteId}`, {
-              images: updatedImages,
-            });
-
-            // Actualizar el estado de notas
-            setGroupNotes(prev =>
-              prev.map(n =>
-                n.id === noteId
-                  ? {
-                      ...n,
-                      images: updatedImages,
-                    }
-                  : n
-              )
-            );
-
-            toast.success('Imagen añadida correctamente');
-          }
-        }
-      } catch {
-        console.error('Error al subir imagen:');
-        toast.error('Error al subir la imagen');
-      } finally {
-        setLoading(false);
-        // Limpiar el input de archivo
-        e.target.value = '';
-      }
-    },
-    [selectedGroup, groupNotes]
-  );
-
-  // Eliminar una imagen de una nota
-  const handleDeleteImage = useCallback(
-    async (noteId: string, imageIndex: number) => {
-      if (!selectedGroup) return;
-
-      const note = groupNotes.find(n => n.id === noteId);
-      if (!note || !note.images || imageIndex >= note.images.length) return;
-
-      const updatedImages = [...note.images];
-      updatedImages.splice(imageIndex, 1);
-
-      setLoading(true);
-
-      try {
-        // Actualizar en el servidor
-        await api.put(`/user-groups/${selectedGroup.id}/notes/${noteId}`, {
-          images: updatedImages,
-        });
-
-        // Actualizar estado local
-        setGroupNotes(prev =>
-          prev.map(n =>
-            n.id === noteId
-              ? {
-                  ...n,
-                  images: updatedImages,
-                }
-              : n
-          )
-        );
-
-        toast.success('Imagen eliminada correctamente');
-      } catch {
-        console.error('Error al eliminar imagen:');
-        toast.error('Error al eliminar la imagen');
-      } finally {
-        setLoading(false);
-      }
-    },
-    [selectedGroup, groupNotes]
   );
 
   // Marcar/desmarcar una nota como importante
@@ -655,34 +550,6 @@ export const useUserGroups = () => {
     [userGroups, fetchGroupNotes]
   );
 
-  const handleDeleteNoteImage = async (noteId: string, imageIndex: number) => {
-    try {
-      const note = groupNotes.find(n => n.id === noteId);
-      if (!note || !note.images || note.images.length <= imageIndex) return;
-
-      const updatedImages = [...note.images];
-      updatedImages.splice(imageIndex, 1);
-
-      const updatedNote = {
-        ...note,
-        images: updatedImages,
-      };
-
-      setEditingNote({ ...editingNote, [noteId]: updatedNote });
-
-      // Llamar a la API para eliminar la imagen
-      await api.delete(`/user-groups/notes/${noteId}/images/${imageIndex}`);
-
-      // Actualizar la nota
-      await updateGroupNote(noteId);
-
-      toast.success('Imagen eliminada correctamente');
-    } catch {
-      console.error('Error al eliminar la imagen:');
-      toast.error('Error al eliminar la imagen');
-    }
-  };
-
   // Cargar grupos al montar el componente
   useEffect(() => {
     fetchUserGroups();
@@ -711,8 +578,6 @@ export const useUserGroups = () => {
     selectGroup,
     togglePinGroupNote,
     toggleMarkGroupNote,
-    handleImageUpload,
-    handleDeleteImage,
     handleExportNote,
     insertList,
     handleKeyDown,
@@ -721,6 +586,5 @@ export const useUserGroups = () => {
     setShowAddMemberModal,
     setNewNote,
     setEditingNote,
-    handleDeleteNoteImage,
   };
 };

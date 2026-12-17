@@ -1,3 +1,4 @@
+import type { DraftNote } from '../../types';
 import React from 'react';
 import { Note, Group, SharedNote } from '../../types';
 import NoteTabs from './NoteTabs';
@@ -26,12 +27,10 @@ interface NotesContentProps {
   onRemoveFromGroup: (groupId: string) => Promise<void>;
 
   // Note creation
-  newNote: { title: string; content: string; images: string[] };
+  newNote: DraftNote;
   isExpanded: boolean;
   isLoading: boolean;
-  setNewNote: React.Dispatch<
-    React.SetStateAction<{ title: string; content: string; images: string[] }>
-  >;
+  setNewNote: React.Dispatch<React.SetStateAction<DraftNote>>;
   setIsExpanded: React.Dispatch<React.SetStateAction<boolean>>;
   handleCreateNote: () => Promise<void>;
   handleKeyDown: (

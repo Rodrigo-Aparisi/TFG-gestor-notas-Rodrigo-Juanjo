@@ -1,3 +1,5 @@
+import { attachments, attachmentMessage } from '../services/attachments';
+import { isSessionClosedError } from '../services/tokenStore';
 import React, { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import '../styles/groups.css';
@@ -133,109 +135,52 @@ const Groups: React.FC = () => {
   };
 
   const handleGroupImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files || e.target.files.length === 0) return;
-    if (!selectedGroup) return; // Asegúrate de que hay un grupo seleccionado
-
-    const file = e.target.files[0];
-    const formData = new FormData();
-    formData.append('image', file);
-
+    const file = e.target.files?.[0];
+    if (!file || !selectedGroup) return;
     try {
-      const response = await api.post(
-        `/user-groups/${selectedGroup.id}/notes/upload-image`,
-        formData,
-        {
-          headers: {
-            'Content-Type': 'multipart/form-data',
-          },
-        }
-      );
-
-      if (response.data && response.data.data && response.data.data.imageUrl) {
-        setNewNote(prev => ({
-          ...prev,
-          images: [...(prev.images || []), response.data.data.imageUrl],
-        }));
-        toast.success('Imagen subida correctamente');
-      }
-    } catch {
-      console.error('Error al subir la imagen:');
-      toast.error('Error al subir la imagen');
+      const a = await attachments.upload({ kind: 'group', groupId: selectedGroup.id }, file);
+      setNewNote(n => ({
+        ...n,
+        attachments: [...(n.attachments || []), a],
+        images: [...(n.images || []), a.url],
+      }));
+    } catch (e) {
+      if (isSessionClosedError(e)) return;
+      toast.error(attachmentMessage(e));
+    } finally {
+      e.target.value = '';
     }
   };
 
   const handleNoteImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, noteId: string) => {
-    if (!e.target.files || e.target.files.length === 0 || !selectedGroup) return;
-
-    const file = e.target.files[0];
-    const formData = new FormData();
-    formData.append('image', file);
-
+    const file = e.target.files?.[0];
+    if (!file || !selectedGroup) return;
     try {
-      // Usa la ruta con el ID del grupo
-      const response = await api.post(
-        `/user-groups/${selectedGroup.id}/notes/upload-image`,
-        formData,
-        {
-          headers: {
-            'Content-Type': 'multipart/form-data',
-          },
-        }
-      );
-
-      if (response.data && response.data.data && response.data.data.imageUrl) {
-        const imageUrl = response.data.data.imageUrl;
-
-        const note = groupNotes.find(n => n.id === noteId);
-        if (note) {
-          const updatedImages = [...(note.images || []), imageUrl];
-          const updatedNote = {
-            ...note,
-            images: updatedImages,
-          };
-
-          setEditingNote({ ...editingNote, [noteId]: updatedNote });
-
-          const success = await updateGroupNote(noteId);
-
-          if (success) {
-            toast.success('Imagen subida y guardada correctamente');
-          } else {
-            toast.error('La imagen se subió pero no se pudo guardar en la nota');
-          }
-        }
-      }
-    } catch {
-      console.error('Error al subir la imagen:');
-      toast.error('Error al subir la imagen');
+      const t = { kind: 'group' as const, groupId: selectedGroup.id, id: noteId };
+      const a = await attachments.upload(t, file);
+      await attachments.add(t, a.id);
+      await selectGroup(selectedGroup.id);
+      toast.success('Imagen añadida');
+    } catch (e) {
+      if (isSessionClosedError(e)) return;
+      toast.error(attachmentMessage(e));
+    } finally {
+      e.target.value = '';
     }
   };
 
-  const handleDeleteNoteImage = async (noteId: string, imageIndex: number) => {
+  const handleDeleteNoteImage = async (noteId: string, attachmentId: string) => {
+    if (!selectedGroup) return;
     try {
-      const note = groupNotes.find(n => n.id === noteId);
-      if (!note || !note.images || note.images.length <= imageIndex) return;
-
-      const updatedImages = [...note.images];
-      updatedImages.splice(imageIndex, 1);
-
-      const updatedNote = {
-        ...note,
-        images: updatedImages,
-      };
-
-      setEditingNote({ ...editingNote, [noteId]: updatedNote });
-
-      // Llamar a la API para eliminar la imagen
-      await api.delete(`/user-groups/notes/${noteId}/images/${imageIndex}`);
-
-      // Actualizar la nota
-      await updateGroupNote(noteId);
-
-      toast.success('Imagen eliminada correctamente');
-    } catch {
-      console.error('Error al eliminar la imagen:');
-      toast.error('Error al eliminar la imagen');
+      await attachments.remove(
+        { kind: 'group', groupId: selectedGroup.id, id: noteId },
+        attachmentId
+      );
+      await selectGroup(selectedGroup.id);
+      toast.success('Imagen eliminada');
+    } catch (e) {
+      if (isSessionClosedError(e)) return;
+      toast.error(attachmentMessage(e));
     }
   };
 

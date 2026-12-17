@@ -1,4 +1,6 @@
+import type { Attachment } from '../services/attachments';
 export interface User {
+  profile_attachment?: Attachment | null;
   id: string;
   username: string;
   email: string;
@@ -9,6 +11,7 @@ export interface User {
 }
 
 export interface Note {
+  attachments?: Attachment[];
   id: string;
   title: string;
   content: string;
@@ -55,6 +58,7 @@ export interface GroupMember {
 }
 
 export interface GroupNote {
+  attachments?: Attachment[];
   id: string;
   title: string;
   content: string;
@@ -81,6 +85,8 @@ export interface AddGroupMemberData {
 }
 
 export interface CreateGroupNoteData {
+  attachmentIds?: string[];
+  attachments?: Attachment[];
   title: string;
   content: string;
   images?: string[];
@@ -247,4 +253,11 @@ export interface GroupResponse {
   name: string;
   color: string;
   note_ids: (string | null)[];
+}
+
+export interface DraftNote {
+  title: string;
+  content: string;
+  images: string[];
+  attachments?: Attachment[];
 }

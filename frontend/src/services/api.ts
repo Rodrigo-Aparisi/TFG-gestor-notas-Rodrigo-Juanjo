@@ -31,11 +31,6 @@ interface UpdateResponse {
   message: string;
 }
 
-interface ProfileImageResponse {
-  profile_image: string;
-  message: string;
-}
-
 interface ShareNoteOptions {
   includeImages?: boolean;
   canEdit?: boolean;
@@ -202,7 +197,7 @@ export const noteService = {
     }
   },
 
-  createNote: async (noteData: { title: string; content: string; images?: string[] }) => {
+  createNote: async (noteData: { title: string; content: string; attachmentIds?: string[] }) => {
     try {
       const response = await api.post('notes', noteData);
       return response.data;
@@ -309,20 +304,6 @@ export const noteService = {
       signal,
     });
     return response.data;
-  },
-
-  uploadNoteImage: async (formData: FormData) => {
-    try {
-      const response = await api.post('notes/upload-image', formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      });
-      return response;
-    } catch (error) {
-      console.error('Error uploading image:');
-      throw error;
-    }
   },
 
   deleteNote: async (id: string) => {
@@ -554,32 +535,6 @@ export const accountService = {
         throw new Error(error.response?.data?.error || 'Error al actualizar el usuario');
       }
       throw new Error('Error inesperado al actualizar el usuario');
-    }
-  },
-
-  updateUserProfileImage: async (formData: FormData): Promise<string> => {
-    try {
-      const response = await api.post<ProfileImageResponse>(
-        '/account/upload-profile-image',
-        formData,
-        {
-          headers: {
-            'Content-Type': 'multipart/form-data',
-          },
-        }
-      );
-
-      if (!response.data || !response.data.profile_image) {
-        throw new Error('No se recibió la URL de la imagen');
-      }
-
-      return response.data.profile_image;
-    } catch (error) {
-      console.error('Error en updateUserProfileImage:');
-      if (axios.isAxiosError(error)) {
-        throw new Error(error.response?.data?.message || 'Error al subir la imagen');
-      }
-      throw new Error('Error inesperado al subir la imagen');
     }
   },
 
