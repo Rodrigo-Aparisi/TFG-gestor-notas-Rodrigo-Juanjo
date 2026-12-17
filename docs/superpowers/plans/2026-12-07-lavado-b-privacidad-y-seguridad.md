@@ -16951,10 +16951,10 @@ Esperado rc 0 en todos, backend 63 suites/683 casos, test:pg 28/317, frontend 41
 | 13.1, +8 PG | 63/683 | 29/325 | 41/254 | 42 + 1 |
 | 13.2, +4 PG | 63/683 | 30/329 | 41/254 | 42 + 1 |
 | 13.3, +30 PG | 63/683 | 31/359 | 41/254 | 42 + 1 |
-| 13.4, +14 PG | 63/683 | 32/373 | 41/254 | 42 + 1 |
-| 13.5, +7 Vitest | 63/683 | 32/373 | 42/261 | 42 + 1 |
-| 13.6, +7 Vitest | 63/683 | 32/373 | 43/268 | 42 + 1 |
-| 13.7, +6 e2e | 63/683 | 32/373 | 43/268 | 48 + 1 |
+| 13.4, +14 PG y +1 regresión de controlador | 63/684 | 32/373 | 41/254 | 42 + 1 |
+| 13.5, +7 Vitest | 63/684 | 32/373 | 42/261 | 42 + 1 |
+| 13.6, +7 Vitest | 63/684 | 32/373 | 43/268 | 42 + 1 |
+| 13.7, +6 e2e | 63/684 | 32/373 | 43/268 | 48 + 1 |
 
 Los ajustes de fixtures y expectativas conservan los nombres y el número de casos existentes; una nueva restricción no justifica borrar pruebas. Los cambios de expectativas de los bloqueos temporales se describen en 13.4. No atribuir al plan resultados de ejecución.
 
@@ -17166,7 +17166,7 @@ await c.query("UPDATE group_members SET role='owner' WHERE group_id=$1 AND user_
 
 ### Task 13.2: Componer los bloqueos de identidad y almacenamiento
 
-**Files:** crear `backend/src/services/groupLocks.ts`, `backend/src/__tests__/pg/groupLockOrder.test.ts`; modificar `backend/src/attachments/repository.ts`, `backend/src/services/accountDeletion.ts`, `backend/src/utils/noteLifecycle.ts`, `backend/src/controllers/usergroup/UserGroupCrudController.ts`. Ajustar solo los dobles de esas dependencias en los tests unitarios existentes.
+**Files:** crear `backend/src/services/groupLocks.ts`, `backend/src/__tests__/pg/groupLockOrder.test.ts`; modificar `backend/src/attachments/repository.ts`, `backend/src/services/accountDeletion.ts`, `backend/src/utils/noteLifecycle.ts`, `backend/src/controllers/usergroup/UserGroupCrudController.ts`, `backend/src/__tests__/writeContracts.routes.test.ts`. Ajustar solo los dobles de esas dependencias en los tests unitarios existentes.
 
 **Interfaces:**
 
@@ -17293,6 +17293,14 @@ if ((await lockPrincipals(client,[ownerId])).users.length!==1)
 
 Crear notas personales y de grupo ya llama a `repo.target` antes del INSERT y a `addLocked` con los mismos principales y nota, según el diff construido; no añadir otro bloqueo posterior. `pipeline`, `discard`, conversión y worker solo toman el sufijo y no bloquean usuarios/grupos. La FK del perfil en `guard_attachment_link` de 008 vuelve a tomar un usuario ya bloqueado por `target`; los escritores online no llegan allí sin ese prefijo. `runBackfill` y `linkAttachment` son de relleno con escrituras detenidas, no rutas de usuario. Para los dobles unitarios que consumen estos métodos, añadir en su fábrica existente `lockPrincipals: jest.fn(), lockAccountGroups: jest.fn()` y fijar en cada `beforeEach` `lockPrincipals.mockResolvedValue({users:[{id:'u',password:'hash'}],groups:[]})` y `lockAccountGroups.mockResolvedValue({users:[{id:'u',password:'hash'}],groups:[]})`; los tests SQL nuevos no usan esos dobles.
 
+En `writeContracts.routes.test.ts`, el caso «rechaza rutas históricas y encola el último adjunto al borrar la nota» conserva el repositorio y los bloqueos reales. Su doble SQL debe devolver el actor para la nueva consulta de principales, antes de comprobar membresía; conservar todas las aserciones de HTTP, cola, COMMIT, release y ausencia de unlink:
+
+```ts
+if (sql.startsWith('SELECT id,password FROM users')) {
+  return { rows: [{ id, password: 'hash' }], rowCount: 1 };
+}
+```
+
 - [ ] **Step 4: Ejecutar el verde.** Comando de Step 2: rc 0, 1 suite/4 tests. `npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/attachmentQuota.test.ts src/__tests__/pg/attachmentDeletion.test.ts src/__tests__/pg/sharingRaces.test.ts`: rc 0, mismas guardas de B12. Acumulado PG 30/329; backend, Vitest y e2e sin cambios de recuento.
 
 - [ ] **Step 5: Formato y tipos.** `cd backend && npx prettier --write src/services/groupLocks.ts src/attachments/repository.ts src/services/accountDeletion.ts src/utils/noteLifecycle.ts src/controllers/usergroup/UserGroupCrudController.ts src/__tests__/pg/groupLockOrder.test.ts && npm run typecheck`; esperado rc 0. Formatear los archivos de dobles modificados con el mismo Prettier; no cambiar su número de casos.
@@ -17301,7 +17309,7 @@ Crear notas personales y de grupo ya llama a `repo.target` antes del INSERT y a 
 
 ### Task 13.3: Autoridad vigente, transferencia reautenticada y escrituras de grupo
 
-**Files:** crear `backend/src/services/groupOperations.ts`, `backend/src/__tests__/helpers/ownershipFixture.ts`, `backend/src/__tests__/pg/groupOwnershipHttp.test.ts`; modificar `backend/src/controllers/usergroup/{GroupMemberController,GroupNoteController,UserGroupCrudController}.ts`, `backend/src/routes/userGroupsRoutes.ts`, `backend/src/validation/schemas/group.schema.ts` y sus tests unitarios de controladores, además de `backend/src/__tests__/ownerExit.test.ts` (su adaptación se especifica en Step 3). Conservar los alias retirados por B11/B12.
+**Files:** crear `backend/src/services/groupOperations.ts`, `backend/src/__tests__/helpers/ownershipFixture.ts`, `backend/src/__tests__/pg/groupOwnershipHttp.test.ts`; modificar `backend/src/controllers/usergroup/{GroupMemberController,GroupNoteController,UserGroupCrudController}.ts`, `backend/src/routes/userGroupsRoutes.ts`, `backend/src/validation/schemas/group.schema.ts` y sus tests unitarios de controladores, además de `backend/src/__tests__/ownerExit.test.ts` y `backend/src/__tests__/recipientSearch.test.ts` (su adaptación se especifica en Step 3). Conservar los alias retirados por B11/B12.
 
 **Interfaces:**
 
@@ -17557,7 +17565,26 @@ async updateGroupDescription(req:Request,res:Response,next:NextFunction):Promise
 }
 ```
 
-En `userGroupsRoutes.ts`, después de POST `/` y antes de GET `/:id`, insertar este middleware limitado a ids con formato UUID (PB-48):
+En `userGroupsRoutes.ts`, insertar `requireGroupMember` en cada ruta declarada bajo `/:id`, después de todos sus validadores de parámetros, cuerpo y query, y antes de `preventOwnerExit` o del controlador. Retirar el `router.use('/:id/notes', checkParams(op.idParams), requireGroupMember)` anterior para evitar consultas antes de validar y comprobaciones duplicadas. La entrada inválida conserva 400 sin SQL. Por ejemplo:
+
+```ts
+router.post(
+  '/:id/members',
+  checkParams(op.idParams),
+  validate(addGroupMemberSchema),
+  requireGroupMember,
+  asyncHandler(userGroupController.addGroupMember.bind(userGroupController))
+);
+router.get(
+  '/:id/search-users',
+  checkParams(op.idParams),
+  checkQuery(op.searchGroupUsersQuery),
+  requireGroupMember,
+  asyncHandler(userGroupController.searchUsers.bind(userGroupController))
+);
+```
+
+Después de todas las rutas y antes de `export default router`, insertar esta guarda para los alias con contexto UUID (PB-48), que comprueba membresía antes del 404:
 
 ```ts
 router.use(
@@ -17568,6 +17595,8 @@ router.use(
 ```
 
 El segmento `notes` no coincide: POST `/api/user-groups/notes/upload-image` y DELETE `/api/user-groups/notes/:noteId/images/0` siguen hasta el 404 existente, sin convertirse en 400. Mantener sin cambios los casos 404 de `groupAccess.test.ts`, incluida la aserción de que el parser no se llama, y el caso del alias de borrado de `groupOwnershipHttp.test.ts`. Mantener `preventOwnerExit` como rechazo temprano, y la comprobación autoritativa dentro de `changeMember`. Retirar imports que queden sin consumidores (`buildPartialUpdate` en GroupNote, por ejemplo); no reabrir alias muertos. Las rutas de adjuntos montadas antes usan `repo.target` y las de medios usan `visibleAttachments`, ambas con membresía vigente antes de atribución.
+
+En `recipientSearch.test.ts`, anteponer `{rows:[{role:'member'}]}` a las respuestas de membresía y búsqueda del caso válido de grupo; las tres aserciones de SQL de búsqueda pasan al índice 2, sin cambiar su contenido. El ajeno devuelve `{rows:[]}` desde la guarda y conserva 403 y una sola consulta. Las entradas inválidas de este archivo y de `recipientMutations.test.ts` conservan 400 y cero SQL; este último archivo no necesita cambios.
 
 Los tests unitarios de adaptación HTTP conservan sus casos y pasan a doblar `changeMember`, `transferGroup`, `patchGroup` y `writeGroupNote` en el límite del servicio: las pruebas de transacción pasan a los treinta casos PG, sin afirmar que un mock demuestra serialización. Usar este mock parcial para conservar `groupTransaction` real en los casos de rollback/release; importarlo del mismo módulo, sin sustituirlo por `jest.fn()`:
 
@@ -17616,7 +17645,7 @@ beforeEach(()=>{
 
 ### Task 13.4: Baja atómica, cola compartida y cierre de B12-C1
 
-**Files:** crear `backend/src/attachments/purge.ts`, `backend/src/services/groupDeletion.ts`, `backend/src/__tests__/pg/groupAccountDeletion.test.ts`; sustituir `backend/src/services/accountDeletion.ts`; modificar `backend/src/controllers/accountController.ts`, `backend/src/controllers/usergroup/{UserGroupCrudController,GroupNoteController}.ts`, `backend/src/routes/{accountRoutes,userGroupsRoutes}.ts`, `backend/src/utils/noteLifecycle.ts`, `backend/src/__tests__/{accountDeletion,account.controller,notes.controller,groupNote.controller}.test.ts`.
+**Files:** crear `backend/src/attachments/purge.ts`, `backend/src/services/groupDeletion.ts`, `backend/src/__tests__/pg/groupAccountDeletion.test.ts`; sustituir `backend/src/services/accountDeletion.ts`; modificar `backend/src/controllers/accountController.ts`, `backend/src/controllers/usergroup/{UserGroupCrudController,GroupNoteController}.ts`, `backend/src/routes/{accountRoutes,userGroupsRoutes}.ts`, `backend/src/utils/noteLifecycle.ts`, `backend/src/__tests__/{accountDeletion,account.controller,notes.controller,groupNote.controller}.test.ts`, `backend/src/__tests__/pg/app.test.ts`.
 
 **Interfaces:**
 
@@ -17828,6 +17857,7 @@ export type OwnedGroup={id:string;name:string;actions:['transferir','eliminar']}
 export class OwnedGroupsError extends ConflictError {
   constructor(public groups:OwnedGroup[]) {
     super('Transfiere o elimina tus grupos antes de dar de baja la cuenta','OWNED_GROUPS_PENDING');
+    Object.setPrototypeOf(this, OwnedGroupsError.prototype);
   }
 }
 async function inspectLocked(c:PoolClient,userId:string,password:unknown):Promise<OwnedGroup[]> {
@@ -17889,7 +17919,34 @@ deleteAccount:async(req:BodyRequest<typeof schema_operations.deleteAccountBody>,
 },
 ```
 
-La respuesta usa el mismo literal cerrado que la clase; no lee `e.message` ni introduce ningún sumidero nuevo. En `accountRoutes`, importar `previewAccountDeletion` e insertar después de `router.use(authenticateToken)`:
+La respuesta usa el mismo literal cerrado que la clase; no lee `e.message` ni introduce ningún sumidero nuevo. `OwnedGroupsError` restaura su prototipo porque `ConflictError` lo reemplaza: así el `instanceof` alcanza esta respuesta con `code` y `pendingGroups` en la raíz y no el formato del manejador genérico. En `account.controller.test.ts`, importar también `OwnedGroupsError` y añadir dentro de `describe('accountController.deleteAccount')` esta regresión sin socket:
+
+```ts
+it('devuelve los grupos propios y sus acciones sin cerrar la sesión', async () => {
+  const error = new OwnedGroupsError([
+    { id: 'g-1', name: 'Grupo', actions: ['transferir', 'eliminar'] },
+  ]);
+  jest.mocked(deleteAccountSafely).mockRejectedValueOnce(error);
+  const res = mockRes();
+  const next = mockNext();
+  await accountController.deleteAccount(
+    authReq({ password: 'CorrectPass1' }) as Request,
+    res as Response,
+    next
+  );
+  expect(res.status).toHaveBeenCalledWith(409);
+  expect(res.json).toHaveBeenCalledWith({
+    code: 'OWNED_GROUPS_PENDING',
+    message: 'Transfiere o elimina tus grupos antes de dar de baja la cuenta',
+    pendingGroups: [{ id: 'g-1', name: 'Grupo', actions: ['transferir', 'eliminar'] }],
+  });
+  expect(next).not.toHaveBeenCalled();
+  expect(res.clearCookie).not.toHaveBeenCalled();
+  expect(safeDeleteFile).not.toHaveBeenCalled();
+});
+```
+
+En `accountRoutes`, importar `previewAccountDeletion` e insertar después de `router.use(authenticateToken)`:
 
 ```ts
 router.post('/deletion-preview',checkBody(op.deleteAccountBody),asyncHandler(async(req,res)=>{
@@ -17899,6 +17956,13 @@ router.post('/deletion-preview',checkBody(op.deleteAccountBody),asyncHandler(asy
 ```
 
 El test «autor eliminado conserva nota e imagen» es la prueba de orden que permite retirar el bloqueo temporal: pasa solamente con 009, proyección tolerante y cola activas. «baja personal retira enlaces...» y «B12-C1 borra grupo...» prueban que RESTRICT sigue activo y no produce 500. Los casos existentes de `accountDeletion` mantienen identidad: el bloqueo ahora se prepara con grupo propio y espera `OWNED_GROUPS_PENDING`; el feliz espera `null` como B12; contraseña incorrecta espera 403 `REAUTH_FAILED`; rollback y release siguen comprobando la transacción real del repositorio con un fallo sintético. Actualizar los dobles de `purgeTargets` al sustituir `unlinkTargets`, sin borrar sus aserciones de no acceso a disco. La salida de owner continúa 403 por ambos caminos.
+
+En `pg/app.test.ts`, conservar el título y las aserciones de ausencia de efectos del caso de baja con contraseña, sustituyendo solo la expectativa antigua de 401 por el contrato de reautenticación de 13.3/13.4:
+
+```ts
+expect(wrong.status).toBe(403);
+expect(wrong.body.error.code).toBe('REAUTH_FAILED');
+```
 
 Reemplazo completo de los cuatro casos y su preparación en `accountDeletion.test.ts`, conservando los títulos históricos para comparar el gate. El fixture reconoce también la consulta anterior de contraseña y `AS blocked`: así el rojo muestra el cambio de contrato, en vez de un 404 causado por el doble:
 
@@ -17949,7 +18013,7 @@ it('fallo SQL revierte y libera',async()=>{
 });
 ```
 
-- [ ] **Step 4: Ejecutar el verde.** Comando de Step 2: rc 0, 1 suite/14 tests. Ejecutar una vez las guardas B12 de almacenamiento inseguro y recuperación: `npm --prefix backend run test:ci -- --runInBand --runTestsByPath src/__tests__/attachmentStorage.test.ts src/__tests__/accountDeletion.test.ts src/__tests__/account.controller.test.ts src/__tests__/notes.controller.test.ts src/__tests__/groupNote.controller.test.ts src/__tests__/logSinks.test.ts`; esperado rc 0. `npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/attachmentDeletion.test.ts src/__tests__/pg/attachmentCrashes.test.ts`; esperado rc 0, sin nuevas pérdidas. Los casos de symlinks, `..`, rutas absolutas y escapes son guardas verdes de B12, cada uno con raíz temporal propia, sin escribir ni mover ni unlink fuera de ella. Acumulado PG 32/373 y backend 63/683.
+- [ ] **Step 4: Ejecutar el verde.** Comando de Step 2: rc 0, 1 suite/14 tests. Ejecutar una vez las guardas B12 de almacenamiento inseguro y recuperación: `npm --prefix backend run test:ci -- --runInBand --runTestsByPath src/__tests__/attachmentStorage.test.ts src/__tests__/accountDeletion.test.ts src/__tests__/account.controller.test.ts src/__tests__/notes.controller.test.ts src/__tests__/groupNote.controller.test.ts src/__tests__/logSinks.test.ts`; esperado rc 0. `npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/attachmentDeletion.test.ts src/__tests__/pg/attachmentCrashes.test.ts`; esperado rc 0, sin nuevas pérdidas. Los casos de symlinks, `..`, rutas absolutas y escapes son guardas verdes de B12, cada uno con raíz temporal propia, sin escribir ni mover ni unlink fuera de ella. Acumulado PG 32/373 y backend 63/684; el caso adicional comprueba la respuesta OWNED_GROUPS_PENDING del controlador.
 
 - [ ] **Step 5: Formato y tipos.** `cd backend && npx prettier --write src/attachments/purge.ts src/services/groupDeletion.ts src/services/accountDeletion.ts src/controllers/accountController.ts src/controllers/usergroup src/routes/accountRoutes.ts src/routes/userGroupsRoutes.ts src/utils/noteLifecycle.ts src/__tests__/pg/groupAccountDeletion.test.ts src/__tests__/accountDeletion.test.ts src/__tests__/account.controller.test.ts src/__tests__/notes.controller.test.ts src/__tests__/groupNote.controller.test.ts && npm run typecheck`; esperado rc 0.
 
@@ -18473,7 +18537,7 @@ test('B13 propietario no abandona por UI ni por ninguno de los dos alias HTTP',a
 bash scripts/gate.sh backend
 ```
 
-Esperado rc 0: backend 63 suites/683 tests; PG 32 suites/373 tests; lint, tipos, build, formato y manifiesto verdes. No se admiten exclusiones ni pérdida de las regresiones de logout/refresh/reset.
+Esperado rc 0: backend 63 suites/684 tests; PG 32 suites/373 tests; lint, tipos, build, formato y manifiesto verdes. No se admiten exclusiones ni pérdida de las regresiones de logout/refresh/reset.
 
 ```bash
 bash scripts/gate.sh frontend

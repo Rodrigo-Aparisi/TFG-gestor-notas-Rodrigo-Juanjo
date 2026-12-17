@@ -53,19 +53,21 @@ it('nota usa igualdad literal y proyecta solo id y nombre', async () => {
   expect(q.mock.calls[0][1]).toEqual(['A_B']);
 });
 it('grupo filtra membresía en SQL y no proyecta perfil', async () => {
-  q.mockResolvedValueOnce({ rows: [{ is_member: true }] }).mockResolvedValueOnce({
-    rows: [{ id, username: 'Ana', profile_image: 'SEÑUELO', email: 'SEÑUELO' }],
-  });
+  q.mockResolvedValueOnce({ rows: [{ role: 'member' }] })
+    .mockResolvedValueOnce({ rows: [{ is_member: true }] })
+    .mockResolvedValueOnce({
+      rows: [{ id, username: 'Ana', profile_image: 'SEÑUELO', email: 'SEÑUELO' }],
+    });
   const r = await request(app)
     .get('/groups/' + id + '/search-users?q=ana')
     .set('Authorization', 'doble');
   expect(r.body).toEqual({ users: [{ id, username: 'Ana' }] });
-  expect(q.mock.calls[1][0]).toContain('NOT EXISTS');
-  expect(q.mock.calls[1][0]).toContain('username_key = lower(btrim($1))');
-  expect(q.mock.calls[1][1]).toEqual(['ana', id]);
+  expect(q.mock.calls[2][0]).toContain('NOT EXISTS');
+  expect(q.mock.calls[2][0]).toContain('username_key = lower(btrim($1))');
+  expect(q.mock.calls[2][1]).toEqual(['ana', id]);
 });
 it('un ajeno no busca destinatarios del grupo', async () => {
-  q.mockResolvedValueOnce({ rows: [{ is_member: false }] });
+  q.mockResolvedValueOnce({ rows: [] });
   expect(
     (
       await request(app)

@@ -191,7 +191,8 @@ describe('app against real PostgreSQL', () => {
       .set(H)
       .set(auth)
       .send({ password: 'otra' });
-    expect(wrong.status).toBe(401);
+    expect(wrong.status).toBe(403);
+    expect(wrong.body.error.code).toBe('REAUTH_FAILED');
     expect(await registeredProfile(id)).toEqual(row);
     const deleted = await request(app)
       .delete('/api/account/delete')

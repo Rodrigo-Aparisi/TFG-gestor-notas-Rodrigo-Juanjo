@@ -36,38 +36,38 @@ router.post(
   validate(createGroupSchema),
   asyncHandler(userGroupController.createUserGroup.bind(userGroupController))
 );
-router.use(
-  '/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})',
-  checkParams(op.idParams),
-  requireGroupMember
-);
 router.get(
   '/:id',
   checkParams(op.idParams),
+  requireGroupMember,
   asyncHandler(userGroupController.getUserGroup.bind(userGroupController))
 );
 router.put(
   '/:id',
   checkParams(op.idParams),
   validate(updateGroupSchema),
+  requireGroupMember,
   asyncHandler(userGroupController.updateUserGroup.bind(userGroupController))
 );
 router.delete(
   '/:id',
   checkParams(op.idParams),
   checkBody(deleteGroupSchema),
+  requireGroupMember,
   asyncHandler(userGroupController.deleteUserGroup.bind(userGroupController))
 );
 router.put(
   '/:id/rename',
   checkParams(op.idParams),
   validate(renameGroupSchema),
+  requireGroupMember,
   asyncHandler(userGroupController.renameUserGroup.bind(userGroupController))
 );
 router.put(
   '/:id/description',
   checkParams(op.idParams),
   validate(updateGroupDescriptionSchema),
+  requireGroupMember,
   asyncHandler(userGroupController.updateGroupDescription.bind(userGroupController))
 );
 
@@ -75,18 +75,21 @@ router.put(
 router.get(
   '/:id/members',
   checkParams(op.idParams),
+  requireGroupMember,
   asyncHandler(userGroupController.getGroupMembers.bind(userGroupController))
 );
 router.post(
   '/:id/members',
   checkParams(op.idParams),
   validate(addGroupMemberSchema),
+  requireGroupMember,
   asyncHandler(userGroupController.addGroupMember.bind(userGroupController))
 );
 router.delete(
   '/:id/members/:userId',
   checkParams(op.memberParams),
   checkBody(op.emptyBody),
+  requireGroupMember,
   preventOwnerExit,
   asyncHandler(userGroupController.removeGroupMember.bind(userGroupController))
 );
@@ -94,44 +97,49 @@ router.put(
   '/:id/members/:userId/role',
   checkParams(op.memberParams),
   validate(updateMemberRoleSchema),
+  requireGroupMember,
   asyncHandler(userGroupController.updateMemberRole.bind(userGroupController))
 );
-
-router.use('/:id/notes', checkParams(op.idParams), requireGroupMember);
 
 // Rutas para notas de grupo
 router.get(
   '/:id/notes',
   checkParams(op.idParams),
+  requireGroupMember,
   asyncHandler(userGroupController.getGroupNotes.bind(userGroupController))
 );
 router.post(
   '/:id/notes',
   checkParams(op.idParams),
   checkBody(op.groupNoteCreateBody),
+  requireGroupMember,
   asyncHandler(userGroupController.createGroupNote.bind(userGroupController))
 );
 router.get(
   '/:id/notes/:noteId',
   checkParams(op.groupNoteParams),
+  requireGroupMember,
   asyncHandler(userGroupController.getGroupNote.bind(userGroupController))
 );
 router.put(
   '/:id/notes/:noteId',
   checkParams(op.groupNoteParams),
   checkBody(op.groupNoteUpdateBody),
+  requireGroupMember,
   asyncHandler(userGroupController.updateGroupNote.bind(userGroupController))
 );
 router.delete(
   '/:id/notes/:noteId',
   checkParams(op.groupNoteParams),
   checkBody(op.emptyBody),
+  requireGroupMember,
   asyncHandler(userGroupController.deleteGroupNote.bind(userGroupController))
 );
 router.patch(
   '/:id/notes/:noteId/pin',
   checkParams(op.groupNoteParams),
   checkBody(op.emptyBody),
+  requireGroupMember,
   asyncHandler(userGroupController.togglePinGroupNote.bind(userGroupController))
 );
 
@@ -142,18 +150,21 @@ router.post(
   '/:id/invite',
   checkParams(op.idParams),
   validate(inviteByEmailSchema),
+  requireGroupMember,
   asyncHandler(userGroupController.inviteUserByEmail.bind(userGroupController))
 );
 router.get(
   '/:id/search-users',
   checkParams(op.idParams),
   checkQuery(op.searchGroupUsersQuery),
+  requireGroupMember,
   asyncHandler(userGroupController.searchUsers.bind(userGroupController))
 );
 router.post(
   '/:id/leave',
   checkParams(op.idParams),
   checkBody(op.emptyBody),
+  requireGroupMember,
   preventOwnerExit,
   asyncHandler(userGroupController.leaveGroup.bind(userGroupController))
 );
@@ -161,7 +172,15 @@ router.post(
   '/:id/transfer-ownership',
   checkParams(op.idParams),
   validate(transferOwnershipSchema),
+  requireGroupMember,
   asyncHandler(userGroupController.transferOwnership.bind(userGroupController))
+);
+
+// Los alias con contexto también comprueban membresía antes de terminar en 404.
+router.use(
+  '/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})',
+  checkParams(op.idParams),
+  requireGroupMember
 );
 
 export default router;

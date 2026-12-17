@@ -10,6 +10,7 @@ export type OwnedGroup = { id: string; name: string; actions: ['transferir', 'el
 export class OwnedGroupsError extends ConflictError {
   constructor(public groups: OwnedGroup[]) {
     super('Transfiere o elimina tus grupos antes de dar de baja la cuenta', 'OWNED_GROUPS_PENDING');
+    Object.setPrototypeOf(this, OwnedGroupsError.prototype);
   }
 }
 async function inspectLocked(

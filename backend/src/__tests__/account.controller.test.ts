@@ -1,4 +1,4 @@
-import { deleteAccountSafely } from '../services/accountDeletion';
+import { deleteAccountSafely, OwnedGroupsError } from '../services/accountDeletion';
 jest.mock('../services/accountDeletion', () => ({
   ...jest.requireActual('../services/accountDeletion'),
   deleteAccountSafely: jest.fn(),
@@ -212,6 +212,29 @@ describe('accountController.updateUserSettings', () => {
 describe('accountController.deleteAccount', () => {
   beforeEach(() => {
     jest.mocked(deleteAccountSafely).mockReset();
+  });
+
+  it('devuelve los grupos propios y sus acciones sin cerrar la sesión', async () => {
+    const error = new OwnedGroupsError([
+      { id: 'g-1', name: 'Grupo', actions: ['transferir', 'eliminar'] },
+    ]);
+    jest.mocked(deleteAccountSafely).mockRejectedValueOnce(error);
+    const res = mockRes();
+    const next = mockNext();
+    await accountController.deleteAccount(
+      authReq({ password: 'CorrectPass1' }) as Request,
+      res as Response,
+      next
+    );
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect(res.json).toHaveBeenCalledWith({
+      code: 'OWNED_GROUPS_PENDING',
+      message: 'Transfiere o elimina tus grupos antes de dar de baja la cuenta',
+      pendingGroups: [{ id: 'g-1', name: 'Grupo', actions: ['transferir', 'eliminar'] }],
+    });
+    expect(next).not.toHaveBeenCalled();
+    expect(res.clearCookie).not.toHaveBeenCalled();
+    expect(safeDeleteFile).not.toHaveBeenCalled();
   });
 
   it('borra el perfil en la misma raíz que Multer y el estático', async () => {

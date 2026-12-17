@@ -79,6 +79,9 @@ it('rechaza rutas históricas y encola el último adjunto al borrar la nota', as
     job = false;
   const unlink = jest.spyOn(fs.promises, 'unlink').mockResolvedValue(undefined);
   const query = jest.fn(async (sql: string) => {
+    if (sql.startsWith('SELECT id,password FROM users')) {
+      return { rows: [{ id, password: 'hash' }], rowCount: 1 };
+    }
     if (sql.includes('FROM group_members')) {
       return { rows: [{ role: 'member', is_member: true }], rowCount: 1 };
     }
