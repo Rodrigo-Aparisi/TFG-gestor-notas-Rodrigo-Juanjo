@@ -17328,9 +17328,10 @@ export async function ownershipFixture() {
 ```ts
 import request from 'supertest';
 import { ownershipFixture,ownershipPassword as password } from '../helpers/ownershipFixture';
-let f:Awaited<ReturnType<typeof ownershipFixture>>;
-beforeEach(async()=>{f=await ownershipFixture();});
-afterEach(async()=>{await f.close();});
+import { storageEnv } from '../helpers/storageFixture';
+let f:Awaited<ReturnType<typeof ownershipFixture>>,previous:NodeJS.ProcessEnv;
+beforeEach(async()=>{previous={...process.env};Object.assign(process.env,storageEnv);f=await ownershipFixture();});
+afterEach(async()=>{await f.close();process.env=previous;});
 const transfer=(who='Owner',body:object={newOwnerId:f.ids.Reader,password})=>
   request(f.app).post(f.base+'/transfer-ownership').set(f.headers[who]).send(body);
 describe.each(['salida','expulsion'])('autor tras %s',mode=>{
