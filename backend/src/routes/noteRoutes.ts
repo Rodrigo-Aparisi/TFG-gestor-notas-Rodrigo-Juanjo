@@ -9,8 +9,6 @@ import {
 import express from 'express';
 import { NoteController } from '../controllers/noteController';
 import { authenticateToken } from '../middleware/auth';
-import { upload } from '../middleware/upload';
-import { handleMulterError } from '../middleware/upload';
 import { validate } from '../middleware/validate';
 import { createNoteSchema, updateNoteSchema } from '../validation/schemas/note.schema';
 import { asyncHandler } from '../middleware/errorHandler';
@@ -149,13 +147,6 @@ router.post(
   '/sort-preferences',
   checkBody(op.sortBody),
   asyncHandler(noteController.saveUserSortPreferences.bind(noteController))
-);
-router.post(
-  '/upload-image',
-  upload.single('image'),
-  handleMulterError,
-  checkBody(op.emptyBody),
-  asyncHandler(noteController.uploadNoteImage.bind(noteController))
 );
 
 export default router;

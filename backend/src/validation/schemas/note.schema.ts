@@ -1,4 +1,9 @@
 import { z } from 'zod';
+const attachmentIds = z
+  .array(z.string().uuid())
+  .max(10)
+  .refine(ids => new Set(ids).size === ids.length, 'Adjuntos repetidos')
+  .default([]);
 
 /**
  * Esquemas de validación para operaciones de notas
@@ -36,6 +41,7 @@ export const createNoteSchema = z
     content: contentSchema,
     color: colorSchema,
     images: imagesSchema,
+    attachmentIds,
   })
   .strict();
 

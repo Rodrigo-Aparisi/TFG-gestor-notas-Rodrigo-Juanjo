@@ -1,12 +1,13 @@
+import { isGroupNoteImageUrl } from '../../utils/urlHelpers';
+import { attachmentRepository } from '../../attachments/runtime';
+import { AttachmentError } from '../../attachments/repository';
 import { BodyRequest } from '../../middleware/validate';
 import * as schema_operations from '../../validation/schemas/operations.schema';
 import { Request, Response, NextFunction } from 'express';
 import { pool } from '../../database';
-import fs from 'fs';
-import { RequestWithFile, deleteImage } from '../../middleware/upload';
-import { getGroupNoteImageUrl, isGroupNoteImageUrl } from '../../utils/urlHelpers';
+import { deleteImage } from '../../middleware/upload';
 import { buildPartialUpdate } from '../../utils/queryHelpers';
-import { NotFoundError, ForbiddenError, BadRequestError } from '../../errors/AppError';
+import { NotFoundError, ForbiddenError } from '../../errors/AppError';
 
 /**
  * Controller for Group Notes operations
@@ -66,40 +67,20 @@ export class GroupNoteController {
     try {
       const groupId = req.params.id;
       const userId = req.user!.id;
-      const { title, content, images = [] } = req.body;
-
-      if (!title || title.trim() === '') {
-        return next(new BadRequestError('El título es obligatorio'));
-      }
-
-      // Verify user is a member
-      const memberCheckResult = await pool.query(
-        `
-        SELECT EXISTS(
-          SELECT 1 FROM group_members
-          WHERE group_id = $1 AND user_id = $2
-        ) as is_member
-      `,
-        [groupId, userId]
-      );
-
-      const isMember = memberCheckResult.rows[0].is_member;
-
-      if (!isMember) {
-        return next(new ForbiddenError('No tienes acceso a este grupo'));
-      }
-
-      // Create the note
-      const createNoteResult = await pool.query(
-        `
-        INSERT INTO group_notes (title, content, user_id, group_id, images)
-        VALUES ($1, $2, $3, $4, $5)
-        RETURNING *
-      `,
-        [title, content, userId, groupId, images]
-      );
-
-      const note = createNoteResult.rows[0];
+      const { title, content, attachmentIds = [] } = req.body;
+      const repo = attachmentRepository();
+      const note = await repo.tx(async c => {
+        await repo.target(c, userId, { kind: 'group', groupId });
+        const n = (
+          await c.query(
+            'INSERT INTO group_notes(title,content,user_id,group_id) VALUES($1,$2,$3,$4) RETURNING *',
+            [title, content, userId, groupId]
+          )
+        ).rows[0];
+        for (const id of attachmentIds)
+          await repo.addLocked(c, userId, { kind: 'group', groupId, id: n.id }, id);
+        return n;
+      });
 
       // Get creator username
       const userResult = await pool.query(
@@ -119,6 +100,10 @@ export class GroupNoteController {
         },
       });
     } catch (error) {
+      if (error instanceof AttachmentError) {
+        res.status(error.status).json({ code: error.code });
+        return;
+      }
       next(error);
     }
   }
@@ -180,7 +165,7 @@ export class GroupNoteController {
       const groupId = req.params.id;
       const noteId = req.params.noteId;
       const userId = req.user!.id;
-      const { title, content, color, images } = req.body;
+      const { title, content, color } = req.body;
 
       // Verify note exists and belongs to group
       const noteCheckResult = await pool.query(
@@ -214,7 +199,6 @@ export class GroupNoteController {
         title,
         content,
         color,
-        images,
       });
       const setPart = setClause ? `, ${setClause}` : '';
       const query =
@@ -400,102 +384,6 @@ export class GroupNoteController {
   }
 
   // Upload group note image
-  async uploadGroupNoteImage(
-    req: RequestWithFile,
-    res: Response,
-    next: NextFunction
-  ): Promise<void> {
-    try {
-      if (!req.file) {
-        return next(new BadRequestError('No se ha proporcionado ninguna imagen'));
-      }
-
-      // Build relative URL for the image
-      const imageUrl = getGroupNoteImageUrl(req.file.filename);
-
-      res.json({
-        message: 'Imagen subida correctamente',
-        data: {
-          imageUrl: imageUrl,
-        },
-      });
-    } catch (error) {
-      if (req.file) {
-        fs.unlink(req.file.path, err => {
-          if (err) {
-            console.error('Error eliminando archivo temporal:');
-          }
-        });
-      }
-      next(error);
-    }
-  }
 
   // Delete group note image
-  async deleteGroupNoteImage(req: Request, res: Response, next: NextFunction): Promise<void> {
-    try {
-      const { noteId, imageIndex } = req.params;
-      const userId = req.user!.id;
-      const index = parseInt(imageIndex);
-
-      // Fetch note together with a membership check to prevent IDOR
-      // The JOIN ensures only notes from groups the user belongs to are returned
-      const noteResult = await pool.query(
-        `SELECT gn.* FROM group_notes gn
-         INNER JOIN group_members gm ON gm.group_id = gn.group_id AND gm.user_id = $2
-         WHERE gn.id = $1`,
-        [noteId, userId]
-      );
-
-      if (noteResult.rows.length === 0) {
-        return next(new NotFoundError('Nota no encontrada'));
-      }
-
-      const note = noteResult.rows[0];
-      const images = note.images || [];
-
-      if (index < 0 || index >= images.length) {
-        return next(new BadRequestError('Índice de imagen inválido'));
-      }
-
-      // Verify permissions (note creator or group admin/owner)
-      let hasPermission = note.user_id === userId;
-
-      if (!hasPermission) {
-        const roleResult = await pool.query(
-          `SELECT role FROM group_members
-          WHERE group_id = $1 AND user_id = $2`,
-          [note.group_id, userId]
-        );
-
-        if (roleResult.rows.length > 0) {
-          const role = roleResult.rows[0].role;
-          hasPermission = role === 'owner' || role === 'admin';
-        }
-      }
-
-      if (!hasPermission) {
-        return next(new ForbiddenError('No tienes permiso para eliminar esta imagen'));
-      }
-
-      // Delete file if it exists on server
-      const imageUrl = images[index];
-      if (imageUrl && isGroupNoteImageUrl(imageUrl)) {
-        await deleteImage(imageUrl);
-      }
-
-      // Update images array in database
-      const updatedImages = [...images];
-      updatedImages.splice(index, 1);
-
-      await pool.query(`UPDATE group_notes SET images = $1 WHERE id = $2`, [updatedImages, noteId]);
-
-      res.json({
-        success: true,
-        message: 'Imagen eliminada correctamente',
-      });
-    } catch (error) {
-      next(error);
-    }
-  }
 }

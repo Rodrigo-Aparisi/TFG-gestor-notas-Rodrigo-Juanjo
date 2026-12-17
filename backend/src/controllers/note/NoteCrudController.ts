@@ -1,13 +1,13 @@
+import { attachmentRepository } from '../../attachments/runtime';
+import { AttachmentError } from '../../attachments/repository';
 import { notesQuery } from '../../validation/schemas/operations.schema';
 import { BodyRequest, queryInput } from '../../middleware/validate';
 import * as schema_note from '../../validation/schemas/note.schema';
 import * as schema_operations from '../../validation/schemas/operations.schema';
 import { Request, Response, NextFunction } from 'express';
 import { pool } from '../../database';
-import fs from 'fs';
 import { buildOrderByClause, buildPartialUpdate } from '../../utils/queryHelpers';
 import { mutateOwnedNotes, trashNotice } from '../../utils/noteLifecycle';
-import { RequestWithFile } from '../../middleware/upload';
 import { AppError, NotFoundError, BadRequestError } from '../../errors/AppError';
 import logger from '../../config/logger';
 
@@ -39,30 +39,37 @@ export class NoteCrudController {
     next: NextFunction
   ): Promise<void> {
     try {
-      const { title, content, images } = req.body;
-      const userId = req.user!.id;
-
-      if (!title || title.trim() === '') {
-        return next(new BadRequestError('El título es requerido'));
+      const { title, content, attachmentIds = [] } = req.body;
+      if (!title || !title.trim()) {
+        next(new BadRequestError('El título es requerido'));
+        return;
       }
-
-      // Process content for lists
-      const processedContent = content
-        ?.replace(/^- (.+)$/gm, '• $1')
-        .replace(/^\* (.+)$/gm, '• $1')
-        .replace(/^(\d+)\. (.+)$/gm, '$1. $2');
-
-      const result = await pool.query(
-        'INSERT INTO notes (title, content, user_id, images) VALUES ($1, $2, $3, $4) RETURNING *',
-        [title, processedContent, userId, images || []]
-      );
-
-      res.status(201).json({
-        message: 'Nota creada exitosamente',
-        note: result.rows[0],
+      const actor = req.user!.id,
+        repo = attachmentRepository();
+      const note = await repo.tx(async c => {
+        await repo.target(c, actor, { kind: 'personal' });
+        const processed = content
+          ?.replace(/^- (.+)$/gm, '• $1')
+          .replace(/^\* (.+)$/gm, '• $1')
+          .replace(/^(\d+)\. (.+)$/gm, '$1. $2');
+        const n = (
+          await c.query('INSERT INTO notes(title,content,user_id) VALUES($1,$2,$3) RETURNING *', [
+            title,
+            processed,
+            actor,
+          ])
+        ).rows[0];
+        for (const id of attachmentIds)
+          await repo.addLocked(c, actor, { kind: 'personal', id: n.id }, id);
+        return n;
       });
-    } catch (error) {
-      next(error);
+      res.status(201).json({ message: 'Nota creada exitosamente', note });
+    } catch (e) {
+      if (e instanceof AttachmentError) {
+        res.status(e.status).json({ code: e.code });
+        return;
+      }
+      next(e);
     }
   }
 
@@ -150,7 +157,7 @@ export class NoteCrudController {
   ): Promise<void> {
     try {
       const { id } = req.params;
-      const { title, content, images } = req.body;
+      const { title, content } = req.body;
       const userId = req.user!.id;
 
       // Verify note exists and belongs to user
@@ -163,7 +170,7 @@ export class NoteCrudController {
         return next(new NotFoundError('Nota no encontrada'));
       }
 
-      const { setClause, values, nextIndex } = buildPartialUpdate({ title, content, images });
+      const { setClause, values, nextIndex } = buildPartialUpdate({ title, content });
       const setWithTimestamp = setClause
         ? `${setClause}, updated_at = NOW()`
         : 'updated_at = NOW()';
@@ -252,30 +259,6 @@ export class NoteCrudController {
   }
 
   // ==================== Image Operations ====================
-
-  async uploadNoteImage(req: RequestWithFile, res: Response, next: NextFunction): Promise<void> {
-    try {
-      if (!req.file) {
-        return next(new BadRequestError('No se ha proporcionado ninguna imagen'));
-      }
-
-      const imageUrl = `/uploads/note-images/${req.file.filename}`;
-
-      res.json({
-        message: 'Imagen subida correctamente',
-        data: { imageUrl },
-      });
-    } catch (error) {
-      if (req.file) {
-        fs.unlink(req.file.path, err => {
-          if (err) {
-            console.error('Error eliminando archivo temporal:');
-          }
-        });
-      }
-      next(error);
-    }
-  }
 
   // ==================== Pin/Mark Operations ====================
 
@@ -441,14 +424,11 @@ export class NoteCrudController {
     content: string;
     user_id: string;
     color?: string;
-    images?: string[];
   }) {
     try {
       const result = await pool.query(
-        `INSERT INTO notes (title, content, user_id, color, images)
-        VALUES ($1, $2, $3, $4, $5)
-        RETURNING *`,
-        [noteData.title, noteData.content, noteData.user_id, noteData.color, noteData.images]
+        'INSERT INTO notes(title,content,user_id,color) VALUES($1,$2,$3,$4) RETURNING *',
+        [noteData.title, noteData.content, noteData.user_id, noteData.color]
       );
 
       return result.rows[0];

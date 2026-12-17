@@ -1,3 +1,12 @@
+jest.mock('../attachments/runtime', () => ({
+  attachmentRepository: () => ({
+    target: jest.fn().mockResolvedValue({}),
+    addLocked: jest.fn().mockResolvedValue(undefined),
+    tx: async (fn: (c: import('pg').PoolClient) => Promise<unknown>) =>
+      fn({ query: jest.requireMock('../database').pool.query } as import('pg').PoolClient),
+  }),
+}));
+
 /**
  * Notes Controller Tests
  *

@@ -3,12 +3,9 @@ import { validate as checkBody, validateParams as checkParams } from '../middlew
 import express from 'express';
 import { NoteController } from '../controllers/noteController';
 import { authenticateToken } from '../middleware/auth';
-import { requireImageGroupMember } from '../middleware/groupAccess';
-import { UserGroupController } from '../controllers/UserGroupController';
 
 const router = express.Router();
 const noteController = new NoteController();
-const userGroupController = new UserGroupController();
 
 router.use(authenticateToken);
 
@@ -30,13 +27,6 @@ router.delete(
   checkParams(op.personalIdParams),
   checkBody(op.emptyBody),
   noteController.deleteGroup
-);
-router.delete(
-  '/notes/:noteId/images/:imageIndex',
-  checkParams(op.imageParams),
-  checkBody(op.emptyBody),
-  requireImageGroupMember,
-  userGroupController.deleteGroupNoteImage
 );
 
 // Rutas para gestionar notas dentro de grupos

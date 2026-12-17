@@ -1,3 +1,4 @@
+import { synthetic } from '../helpers/syntheticImages';
 /**
  * La app entera (createApp) contra una base Postgres real creada con el ejecutor: el arnés con
  * el que B y C escriben sus tests HTTP (spec A 3.6, K-33). Los ficheros subidos van a un
@@ -15,7 +16,13 @@ let db: TestDb;
 let app: Express;
 let appPool: Pool;
 let uploads: string;
-const saved = { DB_NAME: process.env.DB_NAME, UPLOADS_DIR: process.env.UPLOADS_DIR };
+const saved = {
+  DB_NAME: process.env.DB_NAME,
+  UPLOADS_DIR: process.env.UPLOADS_DIR,
+  ATTACHMENTS_BUDGET_BYTES: process.env.ATTACHMENTS_BUDGET_BYTES,
+  ATTACHMENTS_FREE_RESERVE_BYTES: process.env.ATTACHMENTS_FREE_RESERVE_BYTES,
+  ATTACHMENTS_BACKUP_SAME_DEVICE: process.env.ATTACHMENTS_BACKUP_SAME_DEVICE,
+};
 
 beforeAll(async () => {
   db = await createTestDb();
@@ -26,6 +33,12 @@ beforeAll(async () => {
   process.env.DB_NAME = db.name;
   jest.resetModules();
   ({ pool: appPool } = await import('../../database'));
+  Object.assign(process.env, {
+    ATTACHMENTS_BUDGET_BYTES: '10737418240',
+    ATTACHMENTS_FREE_RESERVE_BYTES: '1048576',
+    ATTACHMENTS_BACKUP_SAME_DEVICE: 'false',
+  });
+
   const { createApp } = await import('../../app');
   app = createApp();
 });
@@ -66,12 +79,37 @@ async function signUp(name: string): Promise<{ auth: { Authorization: string }; 
   return { auth: { Authorization: `Bearer ${login.body.token}` }, id: rows[0].id };
 }
 
-const uploadProfileImage = (auth: { Authorization: string }) =>
+const uploadProfileImage = async (auth: { Authorization: string }) =>
   request(app)
     .post('/api/account/upload-profile-image')
     .set(H)
     .set(auth)
-    .attach('image', PNG, { filename: 'a.png', contentType: 'image/png' });
+    .attach('image', await synthetic('png'), {
+      filename: 'synthetic.png',
+      contentType: 'image/png',
+    });
+async function attachProfile(auth: { Authorization: string }) {
+  const upload = await uploadProfileImage(auth);
+  expect(upload.status).toBe(201);
+  const associated = await request(app)
+    .post('/api/account/attachments')
+    .set(H)
+    .set(auth)
+    .send({ attachmentId: upload.body.attachment.id });
+  expect(associated.status).toBe(200);
+  return associated.body.items[0] as { id: string; url: string };
+}
+async function registeredProfile(id: string) {
+  return (
+    (
+      await db.pool.query(
+        `SELECT a.id,a.object_key,a.state FROM profile_attachments p
+  JOIN attachments a ON a.id=p.attachment_id WHERE p.user_id=$1`,
+        [id]
+      )
+    ).rows[0] || null
+  );
+}
 
 /** La foto de perfil guardada en la base y si su fichero está en UPLOADS_DIR. */
 async function profileImage(id: string): Promise<{ stored: string | null; onDisk: boolean }> {
@@ -114,10 +152,30 @@ describe('app against real PostgreSQL', () => {
 
   it('replaces the profile image: the row points to the new file and the old one leaves UPLOADS_DIR', async () => {
     const { auth, id } = await signUp('luis_pg');
-    expect((await uploadProfileImage(auth)).status).toBe(409);
-    expect(await profileImage(id)).toEqual({ stored: null, onDisk: false });
-    expect((await uploadProfileImage(auth)).status).toBe(409);
-    expect(await profileImage(id)).toEqual({ stored: null, onDisk: false });
+    const first = await attachProfile(auth),
+      firstRow = await registeredProfile(id);
+    expect(firstRow.id).toBe(first.id);
+    expect(firstRow.state).toBe('active');
+    const second = await attachProfile(auth),
+      secondRow = await registeredProfile(id);
+    expect(second.id).not.toBe(first.id);
+    expect(secondRow.id).toBe(second.id);
+    expect(fs.existsSync(path.join(uploads, 'objects', secondRow.object_key))).toBe(true);
+    expect(
+      (await db.pool.query('SELECT profile_image FROM users WHERE id=$1', [id])).rows[0]
+        .profile_image
+    ).toBeNull();
+    expect(
+      (await db.pool.query('SELECT state FROM attachments WHERE id=$1', [first.id])).rows[0].state
+    ).toBe('deletion_pending');
+    expect(
+      (
+        await db.pool.query('SELECT state FROM file_deletion_jobs WHERE attachment_id=$1', [
+          first.id,
+        ])
+      ).rows[0].state
+    ).toBe('pending');
+    expect(fs.existsSync(path.join(uploads, 'objects', firstRow.object_key))).toBe(true);
   });
 
   it('deletes the account only with its password: the row, its sessions and its image go', async () => {

@@ -1,4 +1,10 @@
 import { z } from 'zod';
+const attachmentIds = z
+  .array(z.string().uuid())
+  .max(10)
+  .refine(ids => new Set(ids).size === ids.length, 'Adjuntos repetidos')
+  .default([]);
+
 const uuid = z.string().uuid();
 const positiveId = z
   .string()
@@ -51,7 +57,7 @@ export const sharePermissionsBody = z
     'Faltan permisos'
   );
 export const groupNoteCreateBody = z
-  .object({ title, content: content.optional(), images: images.default([]) })
+  .object({ title, content: content.optional(), images: images.default([]), attachmentIds })
   .strict();
 export const groupNoteUpdateBody = z
   .object({

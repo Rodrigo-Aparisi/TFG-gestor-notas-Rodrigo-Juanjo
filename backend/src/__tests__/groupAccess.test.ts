@@ -72,12 +72,7 @@ it.each(['put', 'delete', 'patch'] as const)('autor expulsado recibe 403 en %s',
   expect(query.mock.calls.some(([sql]) => /UPDATE|DELETE/.test(sql))).toBe(false);
   expect(deleteImage).not.toHaveBeenCalled();
 });
-it('autor expulsado no alcanza multipart', async () => {
-  expect(
-    (await request(app).post(`/api/user-groups/${group}/notes/upload-image`).send({})).status
-  ).toBe(403);
-  expect(parser).not.toHaveBeenCalled();
-});
+
 it.each(['put', 'delete', 'patch'] as const)(
   'miembro actual llega al controlador %s',
   async method => {
@@ -93,21 +88,15 @@ it.each(['put', 'delete', 'patch'] as const)(
     expect(query.mock.calls.some(([sql]) => /UPDATE|DELETE/.test(sql))).toBe(true);
   }
 );
-it('miembro actual sube por la ruta con grupo', async () => {
+
+it('alias de borrado por índice no existe para ningún actor', async () => {
+  const route = `/api/groups/notes/${noteId}/images/0`;
+  expect((await request(app).delete(route)).status).toBe(404);
   member = true;
-  const response = await request(app).post(`/api/user-groups/${group}/notes/upload-image`).send({});
-  expect(response.status).toBe(200);
-  expect(response.body.data.imageUrl).toContain('/uploads/group-note-images/');
-  expect(parser).toHaveBeenCalledTimes(1);
-});
-it('alias de borrado deniega al expulsado y llega al controlador para miembro', async () => {
-  const path = `/api/groups/notes/${noteId}/images/0`;
-  expect((await request(app).delete(path)).status).toBe(403);
+  expect((await request(app).delete(route)).status).toBe(404);
   expect(deleteImage).not.toHaveBeenCalled();
-  member = true;
-  expect((await request(app).delete(path)).status).toBe(200);
-  expect(deleteImage).toHaveBeenCalledWith(image);
 });
+
 it.each(['/api/groups/notes/upload-image', '/api/user-groups/notes/upload-image'])(
   'no existe subida sin contexto %s',
   async path => {

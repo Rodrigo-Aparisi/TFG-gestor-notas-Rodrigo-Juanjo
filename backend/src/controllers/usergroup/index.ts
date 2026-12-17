@@ -52,6 +52,4 @@ export class UserGroupController {
   updateGroupNote = groupNoteController.updateGroupNote.bind(groupNoteController);
   deleteGroupNote = groupNoteController.deleteGroupNote.bind(groupNoteController);
   togglePinGroupNote = groupNoteController.togglePinGroupNote.bind(groupNoteController);
-  uploadGroupNoteImage = groupNoteController.uploadGroupNoteImage.bind(groupNoteController);
-  deleteGroupNoteImage = groupNoteController.deleteGroupNoteImage.bind(groupNoteController);
 }

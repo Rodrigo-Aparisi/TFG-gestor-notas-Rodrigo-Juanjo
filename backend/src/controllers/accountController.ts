@@ -1,3 +1,4 @@
+import { getProfileImageUrl } from '../utils/urlHelpers';
 import { BodyRequest } from '../middleware/validate';
 import * as schema_user from '../validation/schemas/user.schema';
 import * as schema_operations from '../validation/schemas/operations.schema';
@@ -6,98 +7,15 @@ import { pool } from '../database';
 import { sessions } from '../services/sessions';
 import { clearSessionCookies } from '../services/sessionCredentials';
 import { QueryResult } from 'pg';
-import fs from 'fs';
-import path from 'path';
 import dotenv from 'dotenv';
 import { safeDeleteFile, extractSafeRelativePath } from '../utils/pathHelpers';
-import { getBaseServerUrl, getProfileImageUrl } from '../utils/urlHelpers';
-import {
-  ConflictError,
-  NotFoundError,
-  UnauthorizedError,
-  BadRequestError,
-} from '../errors/AppError';
-import { RequestWithFile } from '../middleware/upload';
+import { ConflictError, NotFoundError, UnauthorizedError } from '../errors/AppError';
 import { deleteAccountSafely } from '../services/accountDeletion';
 import { getUploadsDir } from '../config/uploads';
 
 dotenv.config();
 
 export const accountController = {
-  uploadProfileImage: async (
-    req: RequestWithFile,
-    res: Response,
-    next: NextFunction
-  ): Promise<void> => {
-    try {
-      if (!req.file) {
-        return next(new BadRequestError('No se ha proporcionado ninguna imagen'));
-      }
-
-      const userId = req.user!.id;
-      const baseUrl = getBaseServerUrl();
-      const imageUrl = `/uploads/profile-images/${req.file.filename}`;
-      const fullImageUrl = getProfileImageUrl(imageUrl) || `${baseUrl}${imageUrl}`;
-
-      // Mover esta consulta aquí, antes de usarla
-      const previousImageResult: QueryResult = await pool.query(
-        'SELECT profile_image FROM users WHERE id = $1',
-        [userId]
-      );
-
-      // Safely delete previous profile image if exists
-      if (previousImageResult.rows[0]?.profile_image) {
-        const previousImagePath = previousImageResult.rows[0].profile_image;
-
-        // Extract safe relative path from DB
-        const safePath = extractSafeRelativePath(previousImagePath, '/uploads/');
-
-        if (safePath) {
-          await safeDeleteFile(safePath, getUploadsDir());
-        } else {
-          console.warn('Path inseguro detectado en DB');
-        }
-      }
-
-      // Actualizar la imagen de perfil en la base de datos
-      // Guardar solo la ruta relativa en la base de datos
-      const result: QueryResult = await pool.query(
-        'UPDATE users SET profile_image = $1, updated_at = NOW() WHERE id = $2 RETURNING id, username, email, profile_image',
-        [imageUrl, userId]
-      );
-
-      if (result.rows.length === 0) {
-        // Corregir la ruta para eliminar la imagen en caso de error
-        const uploadedImagePath = path.join(getUploadsDir(), 'profile-images', req.file.filename);
-        if (fs.existsSync(uploadedImagePath)) {
-          await fs.promises.unlink(uploadedImagePath);
-        }
-        return next(new NotFoundError('Usuario no encontrado'));
-      }
-
-      // Construir el objeto de respuesta
-      const userResponse = {
-        ...result.rows[0],
-        profile_image: fullImageUrl, // Usar la URL completa para la respuesta
-      };
-
-      res.json({
-        message: 'Imagen de perfil actualizada correctamente',
-        profile_image: fullImageUrl,
-        user: userResponse,
-      });
-    } catch (error) {
-      // Corregir la ruta para eliminar la imagen en caso de error
-      if (req.file) {
-        const uploadedImagePath = path.join(getUploadsDir(), 'profile-images', req.file.filename);
-        if (fs.existsSync(uploadedImagePath)) {
-          await fs.promises.unlink(uploadedImagePath);
-        }
-      }
-      next(error);
-    }
-  },
-
   updateUser: async (
     req: BodyRequest<typeof schema_user.updateUserSchema>,
     res: Response,

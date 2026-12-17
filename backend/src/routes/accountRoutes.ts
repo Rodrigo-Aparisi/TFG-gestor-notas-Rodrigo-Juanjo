@@ -3,15 +3,10 @@ import { validate as checkBody } from '../middleware/validate';
 import { Router } from 'express';
 import { accountController } from '../controllers/accountController';
 import { authenticateToken } from '../middleware/auth';
-import { profileImageUpload } from '../middleware/upload';
 import { Request, Response, NextFunction } from 'express';
 import { validate } from '../middleware/validate';
 import { updateUserSchema } from '../validation/schemas/user.schema';
 import { asyncHandler } from '../middleware/errorHandler';
-
-interface RequestWithFileAndUser extends Request {
-  file?: Express.Multer.File;
-}
 
 const router = Router();
 
@@ -59,20 +54,5 @@ router.put(
 );
 
 // Ruta para subir imagen de perfil
-router.post(
-  '/upload-profile-image',
-  profileImageUpload.single('image'),
-  checkBody(op.emptyBody),
-  async (req: RequestWithFileAndUser, res: Response, next: NextFunction) => {
-    try {
-      if (!req.file) {
-        return res.status(400).json({ error: 'No se ha proporcionado ninguna imagen' });
-      }
-      return accountController.uploadProfileImage(req as any, res, next);
-    } catch (error) {
-      next(error);
-    }
-  }
-);
 
 export default router;

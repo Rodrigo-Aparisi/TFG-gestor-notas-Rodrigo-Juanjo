@@ -38,7 +38,6 @@ export class NoteController {
   emptyTrash = noteCrudController.emptyTrash.bind(noteCrudController);
 
   // Image Operations
-  uploadNoteImage = noteCrudController.uploadNoteImage.bind(noteCrudController);
 
   // Pin/Mark Operations
   togglePin = noteCrudController.togglePin.bind(noteCrudController);

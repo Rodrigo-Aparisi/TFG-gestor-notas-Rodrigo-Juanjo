@@ -9,8 +9,6 @@ import { UserGroupController } from '../controllers/UserGroupController';
 import { authenticateToken } from '../middleware/auth';
 import { requireGroupMember } from '../middleware/groupAccess';
 import { preventOwnerExit } from '../middleware/ownerExit';
-import { upload } from '../middleware/upload';
-import { handleMulterError } from '../middleware/upload';
 import { validate } from '../middleware/validate';
 import { asyncHandler } from '../middleware/errorHandler';
 import {
@@ -132,14 +130,6 @@ router.patch(
 );
 
 // Ruta para subir imágenes - usando el mismo middleware que en notesRoutes
-router.post(
-  '/:id/notes/upload-image',
-  checkParams(op.idParams),
-  upload.single('image'),
-  handleMulterError,
-  checkBody(op.emptyBody),
-  asyncHandler(userGroupController.uploadGroupNoteImage.bind(userGroupController))
-);
 
 // Rutas adicionales
 router.post(

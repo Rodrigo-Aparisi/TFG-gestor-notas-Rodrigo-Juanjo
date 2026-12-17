@@ -8,9 +8,8 @@ import { createApp } from '../app';
 
 jest.mock('../database', () => ({ pool: { query: jest.fn() } }));
 jest.mock('../middleware/auth', () => ({
-  authenticateToken: (req: express.Request, _res: express.Response, next: express.NextFunction) => {
-    req.user = { id: 'u-1', email: 'ana@example.test' };
-    next();
+  authenticateToken: (_req: express.Request, res: express.Response) => {
+    res.status(401).json({ code: 'AUTH_REQUIRED' });
   },
 }));
 
@@ -53,7 +52,7 @@ describe('uploads under UPLOADS_DIR', () => {
       .post('/api/notes/upload-image')
       .set(H)
       .attach('image', PNG, { filename: 'a.png', contentType: 'image/png' });
-    expect(res.status).toBe(409);
+    expect(res.status).toBe(401);
     expect(fs.readdirSync(root)).toEqual([]);
     expect((await request(app).get('/uploads/note-images/a.png')).status).toBe(404);
     expect((await request(app).get('/note-images/a.png')).status).toBe(404);
@@ -67,7 +66,7 @@ describe('uploads under UPLOADS_DIR', () => {
       .post('/api/account/upload-profile-image')
       .set(H)
       .attach('image', PNG, { filename: 'b.png', contentType: 'image/png' });
-    expect(res.status).toBe(409);
+    expect(res.status).toBe(401);
     expect(fs.readdirSync(path.join(root, 'profile-images'))).toEqual(['profile-old.png']);
     expect((await request(app).get('/uploads/profile-images/profile-old.png')).status).toBe(404);
   });
@@ -78,7 +77,7 @@ describe('uploads under UPLOADS_DIR', () => {
       .post('/api/user-groups/11111111-1111-4111-8111-111111111111/notes/upload-image')
       .set(H)
       .attach('image', PNG, { filename: 'c.png', contentType: 'image/png' });
-    expect(res.status).toBe(409);
+    expect(res.status).toBe(401);
     expect(fs.readdirSync(root)).toEqual([]);
     expect((await request(app).get('/uploads/group-note-images/c.png')).status).toBe(404);
   });

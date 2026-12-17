@@ -1,3 +1,4 @@
+import attachmentRoutes from './routes/attachments';
 import { ForbiddenError } from './errors/AppError';
 import express from 'express';
 import cors from 'cors';
@@ -107,19 +108,7 @@ export function createApp(): express.Express {
   // Defensa CSRF: exige X-Requested-With en métodos mutantes de la API
   app.use('/api', requireXRequestedWith);
 
-  app.post(
-    [
-      '/api/notes/upload-image',
-      '/api/account/upload-profile-image',
-      '/api/user-groups/:id/notes/upload-image',
-    ],
-    (_req, res) => {
-      res
-        .status(409)
-        .type('application/json')
-        .end(JSON.stringify({ code: 'MEDIA_PIPELINE_PENDING' }));
-    }
-  );
+  app.use('/api', attachmentRoutes);
   app.use('/api', mediaResponses);
 
   // Configurar rutas
