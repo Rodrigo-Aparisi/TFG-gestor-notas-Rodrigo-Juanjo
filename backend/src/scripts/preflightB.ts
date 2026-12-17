@@ -1,5 +1,5 @@
 import { getUploadsDir } from '../config/uploads';
-import { readLegacyRefs, scanInventory } from '../attachments/inventory';
+import { readLegacyRefs, scanInventory, managedStoragePaths } from '../attachments/inventory';
 import {
   attachmentMetricKeys,
   attachmentMetrics,
@@ -236,7 +236,8 @@ export async function inspectPreflight(
           attachments.root,
           references,
           origins,
-          () => failed || now() >= deadline
+          () => failed || now() >= deadline,
+          await managedStoragePaths({ query: q } as unknown as ClientBase)
         );
         const selection = selectDecisions(inventory, decisions);
         Object.assign(
@@ -258,7 +259,11 @@ export async function inspectPreflight(
           await registryMetrics(
             { query: q } as unknown as ClientBase,
             attachments.root,
-            selection.approved
+            selection.approved,
+            () => {
+              if (failed || now() >= deadline) throw new Error('limite');
+            },
+            new Date(now())
           )
         );
       } catch {

@@ -39,7 +39,7 @@ export async function runDeletionBatch(
       const expired = (
         await c.query(
           `SELECT a.id FROM attachments a LEFT JOIN attachment_reservations r ON r.attachment_id=a.id
-    WHERE (r.state='held' AND r.lease_until<=$1) OR (a.state='pending' AND a.pending_expires_at<=$1)
+    WHERE (r.state='held' AND r.lease_until<=$1 AND a.inventory_id IS NULL) OR (a.state='pending' AND a.pending_expires_at<=$1)
     ORDER BY a.id LIMIT 32 FOR UPDATE OF a SKIP LOCKED`,
           [now]
         )
@@ -163,7 +163,7 @@ export function startAttachmentWorker(repo: AttachmentRepository, root: string):
     try {
       await runDeletionBatch(repo, root);
     } catch {
-      /* El siguiente tick reintenta; no se añaden logs. */
+      console.error('Fallo temporal del worker de adjuntos');
     } finally {
       busy = false;
     }

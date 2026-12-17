@@ -14845,7 +14845,7 @@ Esperado rc 0 en cada comando. El gate vigente incluye `test:pg`: acredita backe
 
 **Contabilidad y orden:** presupuesto global, ámbitos por UUID, usuarios/grupos, notas por UUID, adjuntos por UUID, reservas/trabajos. Todo escritor de asociaciones empieza tomando presupuesto y ámbitos antes de bloquear notas. La serialización global evita ciclos entre las tres clases de destino; B13 debe conservar este prefijo antes de su orden usuarios, grupos y notas. Una reserva carga 10 MiB lógicos y 20 MiB físicos; el canónico sustituye la carga lógica solamente al confirmar después de eliminar temporales. Pendientes, papelera y borrado pendiente cuentan. Los originales y cuarentena cuentan físicamente por inventario. Falta de configuración nunca significa cero: `readBudget` permanece obligatorio, incluidos sus valores de copia. Estar sobre cuota solo impide nuevas subidas. No se modifica texto, lectura ni borrado para exigir presupuesto disponible. Pipeline, descarte, conversión y bajas con dueño conocido bloquean solo sus ámbitos inmutables; crear nota conserva attachment_budget para ordenar reclamación de pendientes, y worker/purga conservan el prefijo global para seleccionar lotes coherentes entre ámbitos. Su coste de serialización de escrituras queda «measured in the build».
 
-**Ejecución:** este turno es documental: no instalar ni ejecutar pruebas. Los siguientes resultados son esperados. En construcción, Node 24, 3 GiB, comandos secuenciales, Jest `--runInBand` y Vitest un worker. Cada rojo y verde se registra una vez con el commit; las guardas ya verdes se identifican. No repetir pruebas sobre el mismo commit. El gate completo y e2e se ejecutan una vez al finalizar y una vez sobre el merge final. SQL concurrente, estados y reinicios usan PostgreSQL real, nunca mocks de transacciones. Cada caso de disco crea su raíz temporal. Reloj inyectable; ninguna espera aproximada para ordenar carreras. No añadir logs: las categorías cerradas se observan en tablas, respuestas y métricas; `logSinks.test.ts` y su mapa `safe` permanecen intactos. No incorporar dependencias ni cambiar lockfiles; 12.10 solo añade flags a los scripts npm de package.json: se reutilizan sharp, multer, pg, zod y módulos de Node existentes. Node 24 Alpine y ARM verifican instalación y recodificación en el job existente.
+**Ejecución:** este turno es documental: no instalar ni ejecutar pruebas. Los siguientes resultados son esperados. En construcción, Node 24, 3 GiB, comandos secuenciales, Jest `--runInBand` y Vitest un worker. Cada rojo y verde se registra una vez con el commit; las guardas ya verdes se identifican. No repetir pruebas sobre el mismo commit. El gate completo y e2e se ejecutan una vez al finalizar y una vez sobre el merge final. SQL concurrente, estados y reinicios usan PostgreSQL real, nunca mocks de transacciones. Cada caso de disco crea su raíz temporal. Reloj inyectable; ninguna espera aproximada para ordenar carreras. No añadir logs salvo el literal fijo del scheduler de borrado (`Fallo temporal del worker de adjuntos`): las categorías cerradas se observan en tablas, respuestas y métricas; `logSinks.test.ts` y su mapa `safe` permanecen intactos. No incorporar dependencias ni cambiar lockfiles; 12.10 solo añade flags a los scripts npm de package.json: se reutilizan sharp, multer, pg, zod y módulos de Node existentes. Node 24 Alpine y ARM verifican instalación y recodificación en el job existente.
 
 | Al terminar | backend test:ci | test:pg | Vitest | Chromium + tras-recrear |
 | --- | --- | --- | --- | --- |
@@ -16063,13 +16063,13 @@ export async function runDeletionBatch(repo:AttachmentRepository,root:string,
 export function startAttachmentWorker(repo:AttachmentRepository,root:string):ScheduledTask{
  const runs=trackRuns();let busy=false;
  const tick=async()=>{if(busy||process.env.ATTACHMENTS_WORKER_PAUSED==='true')return;busy=true;
-  try{await runDeletionBatch(repo,root);}catch{/* El siguiente tick reintenta; no se añaden logs. */}finally{busy=false;}};
+  try{await runDeletionBatch(repo,root);}catch{console.error('Fallo temporal del worker de adjuntos');}finally{busy=false;}};
  const timer=setInterval(()=>void runs.run(tick),1000);
  return {name:'borrado de adjuntos',stop:()=>clearInterval(timer),inFlight:runs.inFlight};
 }
 ```
 
-La clase local `ReferencedObject` identifica una categoría cerrada. El scheduler no añade logs, conforme a la instrucción de construcción de B12; el siguiente tick reintenta los fallos transitorios sin ampliar `safe`.
+La clase local `ReferencedObject` identifica una categoría cerrada. El único log nuevo es el literal fijo del scheduler y pasa el scanner sin ampliar `safe`.
 
 En `noteLifecycle.ts`, importar `lockStorage,unlinkTargets` y `sessionClock`. En `mutateOwnedNotes`, antes de seleccionar notas, añadir `await lockStorage(client,(await client.query('SELECT id FROM attachment_scopes WHERE user_id=$1',[userId])).rows.map(s=>s.id));`. En `expireTrash`, cuyo lote cruza cuentas, añadir `await lockStorage(client);` antes de seleccionar notas. Antes de `DELETE FROM notes ... [permanent]`, insertar:
 
@@ -16246,7 +16246,7 @@ Este caso nuevo suma una unitaria. Ningún test PG usa esos dobles de lockStorag
 
 ### Task 12.7: Convertir el histórico y cerrar las métricas de almacenamiento
 
-**Files:** crear `backend/src/attachments/canonicalBackfill.ts`, `backend/src/__tests__/pg/attachmentCanonicalBackfill.test.ts`; modificar `backend/src/scripts/backfillAttachments.ts`, `backend/src/attachments/inventory.ts`, `backend/src/attachments/metrics.ts`, `backend/src/scripts/preflightB.ts`, `backend/src/attachments/worker.ts`.
+**Files:** crear `backend/src/attachments/canonicalBackfill.ts`, `backend/src/__tests__/pg/attachmentCanonicalBackfill.test.ts`; modificar `backend/src/scripts/backfillAttachments.ts`, `backend/src/attachments/inventory.ts`, `backend/src/attachments/metrics.ts`, `backend/src/scripts/preflightB.ts`, `backend/src/attachments/worker.ts`, `backend/src/attachments/backfill.ts`, `backend/src/__tests__/pg/attachmentPreflight.test.ts` y, si cambia sus expectativas, `backend/src/__tests__/pg/attachmentBackfill.test.ts`.
 
 **Interfaces:** Consumes: inventario y relleno B10, originales conservados, decisiones explícitas de cuarentena, reserva y storage B12. Produces: conversión histórica reanudable, cuotas reales sin borrar sobrecuota, métricas reales de reservas/jobs y deadline aplicado a cada lectura/hash. No ejecuta el corte en producción.
 
@@ -16424,7 +16424,7 @@ if((await c.query("SELECT to_regclass('attachment_reservations') t")).rows[0].t)
 }
 ```
 
-Añadir quinto argumento `at:Date=new Date()` a `registryMetrics`; sustituir los `CURRENT_TIMESTAMP` de las consultas nuevas por `$1` y pasar `[at]`. En el test de métricas pasar `()=>{}` y `f.now()`. El tiempo del informe y el del worker quedan inyectables. La categoría tabla ausente solo permanece en el preflight previo contra un esquema que aún no tiene 008; con 008 todas las reservas/jobs son números reales. En `preflightB.ts`, pasar a `registryMetrics`:
+Añadir quinto argumento `at:Date=new Date()` a `registryMetrics`; sustituir los `CURRENT_TIMESTAMP` de las consultas nuevas por `$1` y pasar `[at]`; en la resta del intervalo usar `$1::timestamptz` para fijar el tipo del parámetro. En el test de métricas pasar `()=>{}` y `f.now()`. El tiempo del informe y el del worker quedan inyectables. La categoría tabla ausente solo permanece en el preflight previo contra un esquema que aún no tiene 008; con 008 todas las reservas/jobs son números reales. En `preflightB.ts`, pasar a `registryMetrics`:
 
 ```ts
 ()=>{if(failed||now()>=deadline)throw new Error('limite');},new Date(now())

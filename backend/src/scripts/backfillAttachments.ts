@@ -1,3 +1,6 @@
+import fs from 'fs';
+import { convertHistorical } from '../attachments/canonicalBackfill';
+import { AttachmentRepository } from '../attachments/repository';
 import { Pool } from 'pg';
 import { buildClientConfig } from '../config/dbConfig';
 import { getUploadsDir } from '../config/uploads';
@@ -41,6 +44,19 @@ if (require.main === module) {
         async () => {},
         decisions
       );
+      await convertHistorical(
+        new AttachmentRepository(
+          pool,
+          process.env,
+          () => new Date(),
+          async () => {
+            const s = await fs.promises.statfs(getUploadsDir(), { bigint: true });
+            return s.bavail * s.bsize;
+          }
+        ),
+        getUploadsDir()
+      );
+
       if (failed) {
         throw new Error('base_no_disponible');
       }

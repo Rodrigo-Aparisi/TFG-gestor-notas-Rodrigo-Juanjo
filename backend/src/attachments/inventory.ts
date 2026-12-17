@@ -116,7 +116,8 @@ async function openRelative(root: string, relative: string) {
 }
 export async function readRegular(
   root: string,
-  relative: string
+  relative: string,
+  guard: () => void = () => {}
 ): Promise<{
   buffer: Buffer;
   fingerprint: string;
@@ -124,6 +125,7 @@ export async function readRegular(
   physicalId: string;
   changed: boolean;
 }> {
+  guard();
   const h = await openRelative(root, relative);
   try {
     const before = await h.stat({ bigint: true });
@@ -136,6 +138,7 @@ export async function readRegular(
     const bounded = Buffer.alloc(26214401);
     let used = 0;
     while (used < bounded.length) {
+      guard();
       const read = await h.read(bounded, used, bounded.length - used, used);
       if (!read.bytesRead) {
         break;
@@ -147,9 +150,13 @@ export async function readRegular(
     }
     const buffer = Buffer.from(bounded.subarray(0, used));
     const after = await h.stat({ bigint: true });
+    guard();
+    const fingerprint = createHash('sha256').update(buffer).digest('hex');
+    guard();
+
     return {
       buffer,
-      fingerprint: createHash('sha256').update(buffer).digest('hex'),
+      fingerprint,
       bytes: buffer.length,
       physicalId: before.dev + ':' + before.ino,
       changed:
@@ -188,7 +195,8 @@ export async function scanInventory(
   root: string,
   refs: LegacyRef[],
   origins: string[],
-  stopped: () => boolean = () => false
+  stopped: () => boolean = () => false,
+  managed: ReadonlySet<string> = new Set()
 ): Promise<Inventory> {
   const objects = new Map<string, DiskObject>();
   const byPath = new Map<string, DiskObject>();
@@ -222,6 +230,7 @@ export async function scanInventory(
       }
       const relative = prefix + name,
         anchored = '/proc/self/fd/' + fd + '/' + name;
+      if (managed.has(relative)) continue;
       let stat;
       try {
         stat = await fs.lstat(anchored, { bigint: true });
@@ -363,4 +372,22 @@ export async function readLegacyRefs(client: ClientBase): Promise<LegacyRef[]> {
     await client.query('CLOSE b10_refs');
   }
   return refs;
+}
+
+export async function managedStoragePaths(c: ClientBase): Promise<Set<string>> {
+  const paths = new Set<string>();
+  if (!(await c.query("SELECT to_regclass('attachments') t")).rows[0].t) return paths;
+  for (const a of (await c.query("SELECT object_key FROM attachments WHERE state<>'deleted'")).rows)
+    paths.add('objects/' + a.object_key);
+  if ((await c.query("SELECT to_regclass('attachment_reservations') t")).rows[0].t) {
+    for (const a of (
+      await c.query(
+        `SELECT a.object_key FROM attachments a JOIN attachment_reservations r ON r.attachment_id=a.id WHERE r.state IN ('held','reclaiming')`
+      )
+    ).rows) {
+      paths.add('tmp/' + a.object_key + '.input');
+      paths.add('tmp/' + a.object_key + '.output');
+    }
+  }
+  return paths;
 }

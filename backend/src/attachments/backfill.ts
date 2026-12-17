@@ -1,5 +1,12 @@
 import { Pool, PoolClient } from 'pg';
-import { readLegacyRefs, scanInventory, readRegular, DiskObject, Source } from './inventory';
+import {
+  readLegacyRefs,
+  scanInventory,
+  readRegular,
+  DiskObject,
+  Source,
+  managedStoragePaths,
+} from './inventory';
 import { Budget, capacity } from './budget';
 import {
   Decision,
@@ -76,7 +83,13 @@ export async function runBackfill(
   try {
     await c.query('SELECT pg_advisory_lock(10010,1)');
     const refs = await tx(c, () => readLegacyRefs(c));
-    const inventory = await scanInventory(root, refs, origins);
+    const inventory = await scanInventory(
+      root,
+      refs,
+      origins,
+      () => false,
+      await managedStoragePaths(c)
+    );
     const snapshot = (await c.query('SELECT * FROM attachment_inventory ORDER BY physical_id'))
       .rows;
     const seeded = snapshot.length > 0;

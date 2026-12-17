@@ -266,7 +266,9 @@ export function attachmentMetrics(
 export async function registryMetrics(
   c: ClientBase,
   root: string,
-  approved: ReadonlySet<string> = new Set()
+  approved: ReadonlySet<string> = new Set(),
+  guard: () => void = () => {},
+  at: Date = new Date()
 ): Promise<Record<string, Count>> {
   const m: Record<string, Count> = Object.fromEntries(
     postKeys.map(k => [k, 'no_aplicable_tabla_ausente'])
@@ -343,18 +345,61 @@ export async function registryMetrics(
     ).rows[0].n
   );
   m.adjuntos_activos_ausentes = 0;
-  const active = (
-    await c.query("SELECT object_key FROM attachments WHERE state='active' LIMIT 100001")
-  ).rows;
-  if (active.length > 100000) {
-    throw new Error('limite_recursos');
-  }
-  for (const a of active) {
-    try {
-      await readRegular(root, 'objects/' + a.object_key);
-    } catch {
-      m.adjuntos_activos_ausentes = Number(m.adjuntos_activos_ausentes) + 1;
+  let cursor = '00000000-0000-0000-0000-000000000000';
+  for (;;) {
+    guard();
+    const active = (
+      await c.query(
+        "SELECT id,object_key FROM attachments WHERE state='active' AND id>$1 ORDER BY id LIMIT 128",
+        [cursor]
+      )
+    ).rows;
+    if (!active.length) break;
+    for (const a of active) {
+      guard();
+      try {
+        await readRegular(root, 'objects/' + a.object_key, guard);
+      } catch {
+        guard();
+        m.adjuntos_activos_ausentes = Number(m.adjuntos_activos_ausentes) + 1;
+      }
+      cursor = a.id;
     }
   }
+  if ((await c.query("SELECT to_regclass('attachment_reservations') t")).rows[0].t) {
+    const r = (
+      await c.query(
+        `SELECT count(*) FILTER(WHERE state='held' AND lease_until>$1)::text vigente,
+ count(*) FILTER(WHERE state IN ('held','reclaiming') AND lease_until<=$1)::text vencida FROM attachment_reservations`,
+        [at]
+      )
+    ).rows[0];
+    m.adjuntos_reservas_vigentes = Number(r.vigente);
+    m.adjuntos_reservas_vencidas = Number(r.vencida);
+    const j = (
+      await c.query(
+        `SELECT count(*) FILTER(WHERE state='pending')::text pending,
+ count(*) FILTER(WHERE state='leased')::text leased,count(*) FILTER(WHERE state='retry')::text retry,
+ count(*) FILTER(WHERE state='done')::text done,count(*) FILTER(WHERE state<>'done' AND updated_at<$1::timestamptz-interval '1 hour')::text stalled FROM file_deletion_jobs`,
+        [at]
+      )
+    ).rows[0];
+    for (const [key, column] of [
+      ['pendientes', 'pending'],
+      ['arrendados', 'leased'],
+      ['reintentables', 'retry'],
+      ['terminados', 'done'],
+      ['sin_avance', 'stalled'],
+    ])
+      m['adjuntos_trabajos_' + key] = Number(j[column]);
+    m.adjuntos_diferencias_cuota = Number(
+      (
+        await c.query(`SELECT count(*) n FROM attachment_scope_usage u WHERE u.bytes IS DISTINCT FROM
+  ((SELECT coalesce(sum(bytes),0) FROM attachments a WHERE a.scope_id=u.id AND a.state<>'deleted')+
+   (SELECT coalesce(sum(logical_bytes),0) FROM attachment_reservations r WHERE r.scope_id=u.id AND r.state IN ('held','reclaiming')))`)
+      ).rows[0].n
+    );
+  }
+
   return m;
 }

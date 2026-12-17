@@ -3,8 +3,15 @@ import fsp from 'fs/promises';
 import os from 'os';
 import path from 'path';
 import { Client } from 'pg';
-import { createTestDb, TestDb, MANIFEST_PATH, MIGRATIONS_DIR } from '../helpers/testDb';
-import { loadMigrations } from '../../migrator/runner';
+import {
+  createTestDb,
+  createEmptyDb,
+  migrationsWith,
+  TestDb,
+  MANIFEST_PATH,
+  MIGRATIONS_DIR,
+} from '../helpers/testDb';
+import { loadMigrations, runMigrations } from '../../migrator/runner';
 import { inspectPreflight, encodeReport, runPreflight } from '../../scripts/preflightB';
 import { runBackfill } from '../../attachments/backfill';
 import { synthetic } from '../helpers/syntheticImages';
@@ -82,8 +89,46 @@ it('cuenta estados y asociaciones sin marcar publicable un original', async () =
     adjuntos_asociaciones_personales: 1,
     adjuntos_diferencias_cuota: 0,
   });
-  expect(r.metricas.adjuntos_reservas_vigentes).toBe('no_aplicable_tabla_ausente');
+  expect(r.metricas).toMatchObject({
+    adjuntos_reservas_vigentes: 0,
+    adjuntos_reservas_vencidas: 0,
+    adjuntos_trabajos_pendientes: 0,
+    adjuntos_trabajos_arrendados: 0,
+    adjuntos_trabajos_reintentables: 0,
+    adjuntos_trabajos_terminados: 0,
+    adjuntos_trabajos_sin_avance: 0,
+  });
   expect(encodeReport(r)).not.toContain(user);
+  const previous = await createEmptyDb();
+  const migrationsDir = migrationsWith({});
+  try {
+    await fsp.unlink(path.join(migrationsDir, '008_reservas_y_borrado_adjuntos.sql'));
+    await runMigrations({
+      connection: previous.connection,
+      migrationsDir,
+      manifestPath: MANIFEST_PATH,
+    });
+    const before008 = await inspectPreflight(
+      new Client(previous.connection),
+      JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8')),
+      loadMigrations(MIGRATIONS_DIR),
+      [],
+      { root, budget }
+    );
+    for (const key of [
+      'adjuntos_reservas_vigentes',
+      'adjuntos_reservas_vencidas',
+      'adjuntos_trabajos_pendientes',
+      'adjuntos_trabajos_arrendados',
+      'adjuntos_trabajos_reintentables',
+      'adjuntos_trabajos_terminados',
+      'adjuntos_trabajos_sin_avance',
+    ])
+      expect(before008.metricas[key]).toBe('no_aplicable_tabla_ausente');
+  } finally {
+    await previous.drop();
+    await fsp.rm(migrationsDir, { recursive: true, force: true });
+  }
 });
 it('fallo de disco y entradas inseguras bloquean con salida cerrada', async () => {
   await fsp.symlink('/SEÑUELO', path.join(root, 'note-images', 'escape.png'));
