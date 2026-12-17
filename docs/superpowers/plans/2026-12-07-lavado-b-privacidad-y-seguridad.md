@@ -1,6 +1,6 @@
-# Lavado B: privacidad y seguridad (plan ejecutable, incrementos 1 a 11)
+# Lavado B: privacidad y seguridad (plan ejecutable, incrementos 1 a 12)
 
-**Goal:** Entregar el plan ejecutable de los incrementos 1 a 11 de B: cerrar filtraciones y autorizaciones omitidas, retirar credenciales de logs y URLs, construir impresión y correo seguros, entregar validación con zod 4, añadir preflight, identidad normalizada y destinatarios por id, completar permisos y papelera privada, coordinar sesión, medios e impresión dentro y entre pestañas, activar sesiones persistidas, rotación y revocación en el servidor, completar el reset atómico con revocación conjunta y limpieza acotada, entregar el inventario, registro, asociaciones, contabilidad y relleno reanudable de adjuntos, y completar medios autorizados, descriptores relativos, recuperación coordinada de su cookie y retirada de estáticos. Los cuatro incrementos restantes conservan su objetivo, dependencias y aceptación; se detallarán sobre las interfaces efectivamente disponibles de A.
+**Goal:** Entregar el plan ejecutable de los incrementos 1 a 12 de B: cerrar filtraciones y autorizaciones omitidas, retirar credenciales de logs y URLs, construir impresión y correo seguros, entregar validación con zod 4, añadir preflight, identidad normalizada y destinatarios por id, completar permisos y papelera privada, coordinar sesión, medios e impresión dentro y entre pestañas, activar sesiones persistidas, rotación y revocación en el servidor, completar el reset atómico con revocación conjunta y limpieza acotada, entregar el inventario, registro, asociaciones, contabilidad y relleno reanudable de adjuntos, y completar medios autorizados, descriptores relativos, recuperación coordinada de su cookie y retirada de estáticos, y entregar recodificación persistente, reservas de cuota, vencimiento de pendientes, borrado recuperable y controles de adjuntos por id. Los tres incrementos restantes conservan su objetivo, dependencias y aceptación; se detallarán sobre las interfaces efectivamente disponibles de A.
 
 **Architecture:** Cambios acotados sobre Express 4, PostgreSQL y la SPA actual. Primero se cierran las fronteras existentes sin cambiar el esquema. Después se sustituye el transporte del reset, se elimina la interpolación HTML y se conecta la validación a los valores que usan los controladores. No se anticipan las tablas de sesiones, identidad ni adjuntos. Cada tarea contiene una prueba roja, su ejecución, el código mínimo, la comprobación verde y un commit. Ejecutar en orden; no integrar un incremento incompleto.
 
@@ -14833,17 +14833,2091 @@ Esperado rc 0 en cada comando. El gate vigente incluye `test:pg`: acredita backe
 
 ## Incremento 12. Recodificación, cuotas y borrado persistente
 
-**Goal:** Decodificación completa y salida canónica sin metadatos, reservas atómicas, pendientes de 24 horas, cola `file_deletion_jobs`, worker idempotente y controles de añadir/quitar adjuntos por id.
+**Base, rama y aceptación:** `lavado-b/12-recodificacion` desde `lavado`, con B11 integrado en `ad9f16d8901b8c959950f64dc12281df11c345b7`. Este plan se redacta sobre `50a61b2573e29ac91f80ba335fcde56a63f1dfbc`; el contrato construido de B11 procede del diff `d3a48c9`, leído como datos. Su integración `ad9f16d` añade únicamente la corrección de `e2e/tests/medios-autorizados.spec.ts`, según el coordinador; conservarla al construir. Ejecutar `git switch -c lavado-b/12-recodificacion lavado`; esperado rc 0. Entra en lavado después del gate, e2e y revisión de Claude, conforme a `b12_plan_and_build_into_lavado_ok_2026_12_17`. Incorporar avances mediante merge. Producción espera al corte único después de B, decisión `a5_single_deployment_2026_12_16`; nunca desplegar este estado intermedio.
 
-**Files:** servicio de subidas y decodificador acotado, repositorios de cuotas/reservas/asociaciones, worker, migraciones complementarias B-M6, middleware multipart, servicios y componentes de edición de imágenes, pruebas de fallos y reinicios.
+**Goal:** completar 3.6 con recodificación persistente, reservas antes de multipart, pendientes de 24 horas, asociaciones por id, borrado transaccional y worker recuperable; convertir los objetos históricos que B10 dejó pendientes sin publicar originales.
 
-**Interfaz de A que espera:** A2, `UPLOADS_DIR`, runner, `testDb`, PostgreSQL e imagen de ejecución; A4, `e2e/`, Caddy y límites configurables. Consumo global aprobado por Nix antes de producción. Las reservas y `file_deletion_jobs` de B-M6 se crean en una migración complementaria de B12, con número confirmado al construirla.
+**Consumes:** B10 entrega 007, `attachment_budget`, `attachment_scopes`, `attachment_scope_usage`, `attachment_inventory`, `attachments`, las tres tablas de asociaciones y sus FKs RESTRICT, estados irreversibles, claves UUID inmutables, `readBudget`, `readRegular`, `runBackfill`, `registryMetrics`, `inspectImage`, fixtures sintéticos y `sharp` 0.35.6. B11 construido entrega `MediaDescriptor {id,width,height,type,url}`, `descriptor`, `visibleAttachments`, `openCanonical`, `mediaResponses`, `/api/media/{notes,group-notes,profiles,pending}/:context/attachments/:id`, `sessionClock`, cookie separada, `mediaRecovery`, `acceptMedia`, `PrivateImage`, cierre de estáticos y los tres 409 previos a multipart. B7 conserva exclusivamente la renovación y cancelación de sesión. A entrega runner y CHECK, `schema_migrations`, `testDb`, `UPLOADS_DIR`, Node 24 Alpine, `adjuntos-arm64`, gate, HTTPS y e2e. No modificar Caddy.
 
-(decidido por Nix el 2026-12-17)
+**Diferencias respecto al plan de B11:** el diff conserva la proyección por fila de `media/responses.ts`, el writer de grupo por índice y el POST cliente a `/uploads/group-note-image`. `UPLOAD_PATH` existe sin consumidores en `frontend/src/config/config.ts`; B11-C3 citaba por error `backend/src/config.ts`. La tarea 12.8 retira la clave en su ubicación real. B12 cierra B11-C2 y C3; no necesita editar `media/responses.ts`, por lo que C1 opcional queda fuera. La caducidad construida se deduce de `created_at`; 008 la materializa y B12 cambia esa condición de lectura. El frontend construido termina en 40 archivos/244 casos, no 39/242 como preveía el plan. El resto de los contratos consumidos coincide. B11 ya está integrado; conservar sus recuentos aceptados y su corrección e2e.
 
-**Interfaz con B10 y B13:** antes de ejecutar el relleno del corte, la purga de papelera y los borrados de notas deben enumerar y retirar los enlaces protegidos por las FKs ON DELETE RESTRICT de `notes`, `group_notes` y `users` hacia las tablas de asociaciones y encolar los archivos en la misma transacción; B13 hace lo propio en baja de cuenta y grupo. No se retiran esas FKs para permitir cascadas. `registryMetrics` debe consultar el deadline antes de cada lectura y hash de un objeto activo, cancelando con informe incompleto al agotarlo, también con muchos activos.
+**Alcance y decisiones:** 008 se llama `008_reservas_y_borrado_adjuntos.sql`, decisión de Nix de 2026-12-17. No editar 004 a 007 ni retirar sus FKs. El ámbito técnico es la fila de `attachment_scopes` cuyo usuario/grupo pasa a NULL, sin nombre copiado. B13 consume la retirada explícita de enlaces para bajas de cuenta/grupo, implementa propiedad y autoría; B14 implementa invitaciones; B15 completa límites de abuso, CSP, retirada de columnas antiguas, retención confirmada, ensayo y corte. B12 sí impone los límites de recursos del decodificador y de almacenamiento de 3.6. El barrido no borra huérfanos históricos por edad: los inventaría y conserva privados para decisión local. Los originales recodificados siguen contando en inventario hasta que el corte y su ventana de recuperación autoricen su limpieza.
 
-**Pruebas que lo bloquean:** JPEG/PNG/WebP estáticos y GIF de una imagen convertido a PNG; rechazar animación, SVG, HTML, truncados, firmas falsas y tamaños extremos. Límites 10 MiB de entrada/salida, 24 MP, 8192 por dimensión y diez adjuntos; cuotas 250 MiB cuenta y 1 GiB grupo. Reservar 10 MiB canónicos y hasta 20 MiB físicos antes de multipart, sin superar cuotas en carreras. Matar procesos en cada transición, antes/después de unlink, recuperar arrendamientos y no liberar bytes prematuramente. Ninguna referencia revive un objeto en borrado; borrado de cuenta/grupo no borra trabajos por cascada; pendientes y papelera cuentan. UI distingue formato, límite, cuota y fallo temporal.
+**Contabilidad y orden:** presupuesto global, ámbitos por UUID, usuarios/grupos, notas por UUID, adjuntos por UUID, reservas/trabajos. Todo escritor de asociaciones empieza tomando presupuesto y ámbitos antes de bloquear notas. La serialización global evita ciclos entre las tres clases de destino; B13 debe conservar este prefijo antes de su orden usuarios, grupos y notas. Una reserva carga 10 MiB lógicos y 20 MiB físicos; el canónico sustituye la carga lógica solamente al confirmar después de eliminar temporales. Pendientes, papelera y borrado pendiente cuentan. Los originales y cuarentena cuentan físicamente por inventario. Falta de configuración nunca significa cero: `readBudget` permanece obligatorio, incluidos sus valores de copia. Estar sobre cuota solo impide nuevas subidas. No se modifica texto, lectura ni borrado para exigir presupuesto disponible. Pipeline, descarte, conversión y bajas con dueño conocido bloquean solo sus ámbitos inmutables; crear nota conserva attachment_budget para ordenar reclamación de pendientes, y worker/purga conservan el prefijo global para seleccionar lotes coherentes entre ámbitos. Su coste de serialización de escrituras queda «measured in the build».
+
+**Ejecución:** este turno es documental: no instalar ni ejecutar pruebas. Los siguientes resultados son esperados. En construcción, Node 24, 3 GiB, comandos secuenciales, Jest `--runInBand` y Vitest un worker. Cada rojo y verde se registra una vez con el commit; las guardas ya verdes se identifican. No repetir pruebas sobre el mismo commit. El gate completo y e2e se ejecutan una vez al finalizar y una vez sobre el merge final. SQL concurrente, estados y reinicios usan PostgreSQL real, nunca mocks de transacciones. Cada caso de disco crea su raíz temporal. Reloj inyectable; ninguna espera aproximada para ordenar carreras. No añadir logs: las categorías cerradas se observan en tablas, respuestas y métricas; `logSinks.test.ts` y su mapa `safe` permanecen intactos. No incorporar dependencias ni cambiar lockfiles; 12.10 solo añade flags a los scripts npm de package.json: se reutilizan sharp, multer, pg, zod y módulos de Node existentes. Node 24 Alpine y ARM verifican instalación y recodificación en el job existente.
+
+| Al terminar | backend test:ci | test:pg | Vitest | Chromium + tras-recrear |
+| --- | --- | --- | --- | --- |
+| Lavado B10, antes de integrar B11 | 59/639 | 19/220 | 37/226 | 27 + 1 |
+| Base B11 integrada, ad9f16d | 61/655 | 22/260 | 40/244 | 35 + 1 |
+| 12.1 (+6 PG) | 61/655 | 23/266 | 40/244 | 35 + 1 |
+| 12.2 (+19 unitarias) | 62/674 | 23/266 | 40/244 | 35 + 1 |
+| 12.3 (+10 unitarias) | 63/684 | 23/266 | 40/244 | 35 + 1 |
+| 12.4 (+12 PG) | 63/684 | 24/278 | 40/244 | 35 + 1 |
+| 12.5 (+14 PG, -2 unitarias trasladadas) | 63/682 | 25/292 | 40/244 | 35 + 1 |
+| 12.6 (+10 PG, +1 unitaria) | 63/683 | 26/302 | 40/244 | 35 + 1 |
+| 12.7 (+6 PG) | 63/683 | 27/308 | 40/244 | 35 + 1 |
+| 12.8 (+10 Vitest) | 63/683 | 27/308 | 41/254 | 35 + 1 |
+| 12.9 (+9 PG) | 63/683 | 28/317 | 41/254 | 35 + 1 |
+| 12.10 (+7 Chromium) | 63/683 | 28/317 | 41/254 | 42 + 1 |
+
+Conservar cobertura y casos existentes: los dos traslados y dos renombres de PB-44 se enumeran debajo; no eliminar otros casos para cuadrar cifras. Las cifras son previsiones basadas en los casos escritos aquí y se contrastan con la integración real de B11.
+
+**Identidades de pruebas para compare-gate.py (PB-44):** excepción específica de B12 a la regla común de nombres. En `backend: npm run test:ci` desaparecen exactamente estas cuatro identidades. El coordinador puede usar `--allow-missing-tests "backend: npm run test:ci"` después de contrastar esta lista con el informe; esa opción no autoriza ninguna pérdida adicional ni un menor total de casos. No usar `--dropped`, no renombrar pasos y no aplicar la excepción a test:pg ni a frontend.
+
+| Archivo y nombre anteriores | Destino o nombre nuevo | Cambio de recuento |
+| --- | --- | --- |
+| `backend/src/__tests__/groupAccess.test.ts`: `autor expulsado no alcanza multipart` | `backend/src/__tests__/pg/attachmentUploads.test.ts`, mismo nombre y servidor real | -1 test:ci, +1 test:pg en 12.5 |
+| `backend/src/__tests__/groupAccess.test.ts`: `miembro actual sube por la ruta con grupo` | `backend/src/__tests__/pg/attachmentUploads.test.ts`, mismo nombre y servidor real | -1 test:ci, +1 test:pg en 12.5 |
+| `backend/src/__tests__/groupAccess.test.ts`: `alias de borrado deniega al expulsado y llega al controlador para miembro` | mismo archivo: `alias de borrado por índice no existe para ningún actor` | cero, renombre en 12.5 |
+| `backend/src/__tests__/writeContracts.routes.test.ts`: `la imagen guardada por el contrato sigue llegando a unlink al borrar la nota` | mismo archivo: `rechaza rutas históricas y encola el último adjunto al borrar la nota` | cero, renombre en 12.6 |
+
+No se elimina ninguna suite. `pg/app.test.ts` conserva sus cuatro nombres, incluidos reemplazo y baja de perfil; `notes.controller.test.ts` conserva sus nombres y añade `Notes Controller / emptyTrash / vacía papelera después de retirar sus enlaces`. Frente a B11: test:ci suma 19+10-2+1=28 casos y dos suites; test:pg suma 6+12+14+10+6+9=57 casos y seis suites. Los cuatro casos e2e reescritos conservan sus nombres. El resto de los casos existentes del incremento conserva su identidad.
+
+### Task 12.1: Persistir reservas, vencimientos y trabajos sin cascadas
+
+**Files:** crear `backend/migrations/008_reservas_y_borrado_adjuntos.sql` y `backend/src/__tests__/pg/attachmentStorageMigration.test.ts`; modificar `backend/src/media/registry.ts`.
+
+**Interfaces:** Consumes: runner A, 007, `mediaFixture`. Produces: reservas con lease y fase, expiración materializada, cola con categorías cerradas, vistas de consumo y barrera SQL contra resurrección; ninguna FK hacia cuentas/grupos desde reservas o trabajos.
+
+- [ ] **Step 1: Prueba roja.** Crear el archivo de prueba:
+
+```ts
+import { mediaFixture, MediaFixture } from '../helpers/mediaFixture';
+let f: MediaFixture;
+beforeEach(async () => { f = await mediaFixture(); });
+afterEach(async () => { await f.close(); });
+it('008 está en el ledger y mantiene las FKs restrictivas', async () => {
+  const q = f.db.pool;
+  expect((await q.query("SELECT count(*) n FROM schema_migrations WHERE version='008'")).rows[0].n).toBe('1');
+  const rows = (await q.query(`SELECT confdeltype FROM pg_constraint WHERE contype='f'
+    AND conrelid IN ('note_attachments'::regclass,'group_note_attachments'::regclass,
+    'profile_attachments'::regclass)`)).rows;
+  expect(rows.every(r => r.confdeltype === 'r')).toBe(true);
+});
+it('materializa veinticuatro horas y no vence el histórico sin convertir', async () => {
+  const q = f.db.pool;
+  const p = (await q.query('SELECT pending_expires_at FROM attachments WHERE id=$1',[f.pending.id])).rows[0];
+  expect(+p.pending_expires_at).toBe(+f.now()+86400000);
+  const h = await f.object(f.personal,'pending',false);
+  expect((await q.query('SELECT pending_expires_at FROM attachments WHERE id=$1',[h.id])).rows[0].pending_expires_at).toBeNull();
+});
+it('reserva y trabajo sobreviven al ámbito técnico sin dueño', async () => {
+  const q=f.db.pool, a=await f.object(f.personal,'reserved',false);
+  await q.query(`INSERT INTO attachment_reservations(attachment_id,scope_id,lease_until)
+    VALUES($1,$2,$3)`,[a.id,f.personal,f.now()]);
+  await q.query("UPDATE attachments SET state='deletion_pending' WHERE id=$1",[a.id]);
+  await q.query('INSERT INTO file_deletion_jobs(attachment_id,scope_id,next_run) VALUES($1,$2,$3)',[a.id,f.personal,f.now()]);
+  await q.query('UPDATE attachment_scopes SET user_id=NULL WHERE id=$1',[f.personal]);
+  expect((await q.query('SELECT count(*) n FROM attachment_reservations')).rows[0].n).toBe('1');
+  expect((await q.query('SELECT count(*) n FROM file_deletion_jobs')).rows[0].n).toBe('1');
+});
+it('no se puede asociar mientras el objeto espera borrado', async () => {
+  await f.db.pool.query("UPDATE attachments SET state='deletion_pending' WHERE id=$1",[f.pending.id]);
+  await expect(f.db.pool.query('INSERT INTO note_attachments VALUES($1,$2,1)',[f.note,f.pending.id])).rejects.toMatchObject({code:'23514'});
+});
+it('contabiliza reserva lógica y física sin duplicar el canónico', async () => {
+  const q=f.db.pool,a=await f.object(f.personal,'reserved',false);
+  await q.query('UPDATE attachments SET bytes=0 WHERE id=$1',[a.id]);
+  const before=BigInt((await q.query('SELECT bytes FROM attachment_scope_usage WHERE id=$1',[f.personal])).rows[0].bytes);
+  await q.query('INSERT INTO attachment_reservations(attachment_id,scope_id,lease_until) VALUES($1,$2,$3)',[a.id,f.personal,f.now()]);
+  expect(BigInt((await q.query('SELECT bytes FROM attachment_scope_usage WHERE id=$1',[f.personal])).rows[0].bytes)-before).toBe(10485760n);
+  expect(BigInt((await q.query('SELECT reserved_bytes FROM attachment_storage_usage')).rows[0].reserved_bytes)).toBe(20971520n);
+});
+it('rechaza categorías y tamaños de reserva fuera del contrato', async () => {
+  await expect(f.db.pool.query(`INSERT INTO file_deletion_jobs(attachment_id,scope_id,next_run,last_error)
+    VALUES($1,$2,$3,'ruta privada')`,[f.pending.id,f.personal,f.now()])).rejects.toMatchObject({code:'23514'});
+});
+```
+
+La consulta del ledger usa `version` textual con valor `008`, como el runner de A. La barrera contra resurrección ya está verde en 007 y se conserva como guarda.
+
+- [ ] **Step 2: Ejecutar rojo.** `(cd backend && npm run test:pg -- --runInBand --runTestsByPath src/__tests__/pg/attachmentStorageMigration.test.ts)`; esperado fallo por columnas/tablas de 008 ausentes, y guarda de resurrección PASS.
+- [ ] **Step 3: Implementación mínima.** Crear 008:
+
+```sql
+LOCK TABLE attachment_budget, attachment_scopes, attachments IN SHARE ROW EXCLUSIVE MODE;
+ALTER TABLE attachments ADD COLUMN pending_expires_at timestamptz;
+UPDATE attachments SET pending_expires_at=created_at+interval '24 hours'
+ WHERE state='pending' AND canonical_ready;
+CREATE FUNCTION materialize_attachment_expiry() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF NEW.state='pending' AND NEW.canonical_ready THEN
+  NEW.pending_expires_at:=coalesce(NEW.pending_expires_at,NEW.created_at+interval '24 hours');
+ ELSE NEW.pending_expires_at:=NULL; END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER attachment_expiry BEFORE INSERT OR UPDATE ON attachments
+ FOR EACH ROW EXECUTE FUNCTION materialize_attachment_expiry();
+CREATE INDEX attachment_pending_expiry ON attachments(pending_expires_at,id)
+ WHERE state='pending' AND canonical_ready;
+CREATE TABLE attachment_reservations (
+ attachment_id uuid PRIMARY KEY REFERENCES attachments(id) ON DELETE RESTRICT,
+ scope_id uuid NOT NULL REFERENCES attachment_scopes(id) ON DELETE RESTRICT,
+ token uuid NOT NULL DEFAULT gen_random_uuid(),
+ state text NOT NULL DEFAULT 'held' CHECK(state IN ('held','complete','reclaiming','cleaned')),
+ stage text NOT NULL DEFAULT 'reserved' CHECK(stage IN ('reserved','input','output','moved')),
+ logical_bytes bigint NOT NULL DEFAULT 10485760 CHECK(logical_bytes BETWEEN 0 AND 10485760),
+ physical_bytes bigint NOT NULL DEFAULT 20971520 CHECK(physical_bytes BETWEEN 0 AND 20971520),
+ lease_until timestamptz NOT NULL,
+ updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(attachment_id,scope_id) REFERENCES attachments(id,scope_id) ON DELETE RESTRICT
+);
+CREATE INDEX attachment_reservation_lease ON attachment_reservations(lease_until,attachment_id)
+ WHERE state='held';
+CREATE TABLE file_deletion_jobs (
+ attachment_id uuid PRIMARY KEY REFERENCES attachments(id) ON DELETE RESTRICT,
+ scope_id uuid NOT NULL REFERENCES attachment_scopes(id) ON DELETE RESTRICT,
+ state text NOT NULL DEFAULT 'pending' CHECK(state IN ('pending','leased','retry','done')),
+ attempts integer NOT NULL DEFAULT 0 CHECK(attempts>=0),
+ next_run timestamptz NOT NULL,
+ lease_until timestamptz,
+ lease_token uuid,
+ last_error text CHECK(last_error IN ('permisos','disco','inseguro','referencia','temporal')),
+ updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(attachment_id,scope_id) REFERENCES attachments(id,scope_id) ON DELETE RESTRICT,
+ CHECK((state='leased')=(lease_until IS NOT NULL AND lease_token IS NOT NULL))
+);
+CREATE INDEX file_deletion_due ON file_deletion_jobs(next_run,attachment_id) WHERE state<>'done';
+CREATE OR REPLACE VIEW attachment_scope_usage AS
+ SELECT s.id,s.kind,s.user_id,s.group_id,
+ (coalesce((SELECT sum(a.bytes) FROM attachments a WHERE a.scope_id=s.id AND a.state<>'deleted'),0)
+ +coalesce((SELECT sum(r.logical_bytes) FROM attachment_reservations r WHERE r.scope_id=s.id
+ AND r.state IN ('held','reclaiming')),0))::bigint AS bytes,
+ CASE WHEN s.kind='personal' THEN 262144000 ELSE 1073741824 END::bigint AS quota
+ FROM attachment_scopes s;
+CREATE VIEW attachment_storage_usage AS SELECT
+ coalesce((SELECT sum(bytes) FROM attachment_inventory),0)::bigint AS original_bytes,
+ coalesce((SELECT sum(bytes) FROM attachments WHERE canonical_ready AND state<>'deleted'),0)::bigint AS canonical_bytes,
+ coalesce((SELECT sum(physical_bytes) FROM attachment_reservations WHERE state IN ('held','reclaiming')),0)::bigint AS reserved_bytes;
+CREATE OR REPLACE FUNCTION guard_attachment_link() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE owner uuid; wanted text; s attachment_scopes; a attachments;
+BEGIN
+ PERFORM singleton FROM attachment_budget WHERE singleton FOR UPDATE;
+ SELECT * INTO a FROM attachments WHERE id=NEW.attachment_id;
+ SELECT * INTO s FROM attachment_scopes WHERE id=a.scope_id FOR UPDATE;
+ IF TG_TABLE_NAME='note_attachments' THEN
+  SELECT user_id INTO owner FROM notes WHERE id=NEW.note_id FOR UPDATE; wanted:='personal';
+ ELSIF TG_TABLE_NAME='group_note_attachments' THEN
+  SELECT group_id INTO owner FROM group_notes WHERE id=NEW.note_id FOR UPDATE; wanted:='group';
+ ELSE SELECT id INTO owner FROM users WHERE id=NEW.user_id FOR UPDATE; wanted:='personal'; END IF;
+ SELECT * INTO a FROM attachments WHERE id=NEW.attachment_id FOR UPDATE;
+ IF owner IS NULL OR a.id IS NULL OR a.state NOT IN ('pending','active')
+ OR s.kind IS DISTINCT FROM wanted
+ OR (wanted='personal' AND s.user_id IS DISTINCT FROM owner)
+ OR (wanted='group' AND s.group_id IS DISTINCT FROM owner)
+ OR EXISTS(SELECT 1 FROM file_deletion_jobs WHERE attachment_id=a.id)
+ THEN RAISE EXCEPTION 'ambito_invalido' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
+```
+
+En `media/registry.ts`, sustituir únicamente `a.created_at>$3::timestamptz-interval '24 hours'` por `a.pending_expires_at>$3::timestamptz`. Conservar todos los filtros de propietario, membresía, estado y canónico. Los fixtures que envejecían solo `created_at` deben envejecer también `pending_expires_at` para ensayar el mismo vencimiento materializado.
+
+- [ ] **Step 4: Verde.** Repetir el comando de Step 2 sobre el árbol modificado; esperado 1 suite/6 casos PASS. Ejecutar `(cd backend && npm run test:pg -- --runInBand --runTestsByPath src/__tests__/pg/attachmentMigration.test.ts src/__tests__/pg/mediaAuthorization.test.ts)`; esperado guardas anteriores PASS, sin modificar 007 ni el manifiesto baseline 000 a 003.
+- [ ] **Step 5: Formato y tipos.** `(cd backend && npx prettier --write src/media/registry.ts src/__tests__/pg/attachmentStorageMigration.test.ts src/__tests__/pg/mediaAuthorization.test.ts)`; después `(cd backend && npm run typecheck)`; ambos rc 0. SQL se valida por el runner del test, no mediante un parser de Prettier inexistente.
+- [ ] **Step 6: Commit.** `git add backend/migrations/008_reservas_y_borrado_adjuntos.sql backend/src/media/registry.ts backend/src/__tests__/pg/attachmentStorageMigration.test.ts backend/src/__tests__/pg/mediaAuthorization.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(adjuntos): persiste reservas y trabajos de borrado"`; esperado un commit, delta +1 suite/+6 PG.
+
+### Task 12.2: Obtener canónicos con el decodificador acotado de B10
+
+**Files:** modificar `backend/src/attachments/imageInspection.ts`; crear `backend/src/__tests__/attachmentRecoding.test.ts`.
+
+**Interfaces:** Consumes: `inspectImage`, `decoderEnvironment`, sharp 0.35.6, `synthetic` y `gif`. Produces: `recodeImage(Buffer, timeoutMs)` con salida canónica y la misma inspección; un proceso activo, ocho en espera, plazo total desde encolado, memoria del hijo acotada y cancelación efectiva antes de liberar el turno.
+
+- [ ] **Step 1: Prueba roja.** Crear:
+
+```ts
+import sharp from 'sharp';
+import { recodeImage, inspectImage, watchDecoderMemory } from '../attachments/imageInspection';
+import {spawn} from 'child_process';import {once} from 'events';
+import { synthetic, gif } from './helpers/syntheticImages';
+it.each(['jpeg','png','webp','gif'] as const)('recodifica %s sin metadatos',async format=>{
+ const input=await synthetic(format), {inspection:r,data}=await recodeImage(input);
+ const m=await sharp(data).metadata();
+ expect(m.format).toBe(format==='gif'?'png':format);
+ expect(m.exif).toBeUndefined(); expect(m.icc).toBeUndefined();
+ expect(m.xmp).toBeUndefined(); expect(m.iptc).toBeUndefined(); expect(m.orientation).toBeUndefined();
+ expect(data.includes(Buffer.from('B10_METADATA_MARKER'))).toBe(false);
+ expect(r.outputBytes).toBe(data.length); expect(data.equals(input)).toBe(false);
+ if(format!=='gif'){expect(m.width).toBe(2);expect(m.height).toBe(3);}
+ if(format==='png'||format==='webp') expect(r.transparent).toBe(true);
+});
+it.each([
+ ['svg',Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>')],
+ ['html',Buffer.from('<html>imagen</html>')],
+ ['firma',Buffer.from('89504e470d0a1a0a00000000','hex')],
+ ['gif animado',gif(2)],
+ ['entrada grande',Buffer.alloc(10485761)],
+] as const)('rechaza %s',async (_name,b)=>{
+ await expect(recodeImage(b)).rejects.toMatchObject({code:expect.stringMatching(/^ATTACHMENT_(FORMAT|LIMIT)$/)});
+});
+it.each(['png','webp'] as const)('rechaza animación %s',async format=>{
+ let b:Buffer;
+ if(format==='png'){const png=await synthetic('png'),chunk=Buffer.alloc(20);chunk.writeUInt32BE(8);chunk.write('acTL',4);b=Buffer.concat([png.subarray(0,33),chunk,png.subarray(33)]);}
+ else b=await sharp(gif(2),{animated:true}).webp().toBuffer();
+ await expect(recodeImage(b)).rejects.toMatchObject({code:'ATTACHMENT_FORMAT'});
+});
+it('rechaza truncados después de una firma válida',async()=>{
+ const b=await synthetic('jpeg');
+ await expect(recodeImage(b.subarray(0,Math.floor(b.length/2)))).rejects.toMatchObject({code:'ATTACHMENT_FORMAT'});
+});
+it('rechaza más de 8192 por dimensión',async()=>{
+ const b=await sharp({create:{width:8193,height:1,channels:3,background:'red'}}).png().toBuffer();
+ await expect(recodeImage(b)).rejects.toMatchObject({code:'ATTACHMENT_LIMIT'});
+});
+it('rechaza más de 24 MP',async()=>{
+ const b=await sharp({create:{width:6000,height:4001,channels:3,background:'red'}}).png().toBuffer();
+ await expect(recodeImage(b)).rejects.toMatchObject({code:'ATTACHMENT_LIMIT'});
+});
+it('el plazo incluye la cola y mata el proceso antes de devolver',async()=>{
+ await expect(recodeImage(await synthetic('png'),1)).rejects.toMatchObject({code:'ATTACHMENT_TEMPORARY'});
+ expect((await recodeImage(await synthetic('png'))).data.length).toBeGreaterThan(0);
+ await expect(recodeImage(await synthetic('png'),5000,1)).rejects.toMatchObject({code:'ATTACHMENT_LIMIT'});
+});
+it('la cola llena devuelve un error controlado',async()=>{
+ const b=await synthetic('png');
+ const r=await Promise.allSettled(Array.from({length:12},()=>recodeImage(b)));
+ expect(r.some(x=>x.status==='rejected'&&x.reason.code==='ATTACHMENT_TEMPORARY')).toBe(true);
+});
+it('la vigilancia RSS termina cuando el hijo sale inmediatamente',async()=>{
+ const child=spawn(process.execPath,['-e','process.exit(0)'],{stdio:'ignore'});
+ const exceeded=jest.fn(),read=jest.fn(()=> 'VmRSS: 0 kB');
+ const clear=jest.spyOn(global,'clearInterval');
+ const monitor=watchDecoderMemory(child,exceeded,read);
+ try{
+  const [code]=await once(child,'exit');expect(code).toBe(0);
+  expect(clear).toHaveBeenCalledTimes(1);
+  const calls=read.mock.calls.length;
+  read.mockImplementation(()=>{throw Object.assign(new Error('ausente'),{code:'ENOENT'});});
+  monitor.poll();expect(read).toHaveBeenCalledTimes(calls);expect(exceeded).not.toHaveBeenCalled();
+ }finally{monitor.stop();clear.mockRestore();if(child.exitCode===null)child.kill('SIGKILL');}
+});
+it('admite exactamente 8192 píxeles por dimensión',async()=>{
+ const input=await sharp({create:{width:8192,height:1,channels:3,background:'red'}}).png().toBuffer();
+ const {inspection:r}=await recodeImage(input);expect(r.width).toBe(8192);expect(r.overDimension).toBe(false);
+});
+it('la inspección B10 conserva su contrato sin devolver bytes',async()=>{
+ const r=await inspectImage(await synthetic('png'));
+ expect(r.category).toBe('png');expect(r.outputMetadata).toBe(false);expect(r).not.toHaveProperty('data');
+});
+```
+
+Son 19 casos. La última guarda ya está verde en B10. Los fixtures grandes se generan uno por uno, fuera de las carreras de cola.
+
+- [ ] **Step 2: Rojo.** `(cd backend && npm test -- --runInBand --runTestsByPath src/__tests__/attachmentRecoding.test.ts)`; esperado export `recodeImage` ausente en B11; contra el bloque previo a PB-41 falta el helper y la salida inmediata no garantiza limpiar el intervalo. El caso nuevo debe quedar verde con la limpieza en exit. No atribuir el fallo a sharp ni cambiar su versión.
+- [ ] **Step 3: Implementación mínima.** Reutilizar íntegro el código de firma, detección APNG/WebP/GIF, orientación y recodificación de `childCode`. En el literal del hijo, antes de `try`, declarar `let canonical=Buffer.alloc(0);`. Justo después de calcular `r.outputBytes`, añadir `if(!r.overOutput) canonical=data;`. Sustituir cada `process.stdout.write(JSON.stringify(r));` por `process.stdout.write(JSON.stringify({inspection:r,data:canonical.toString('base64')}));`. No usar `withMetadata`, `keepMetadata` ni el MIME declarado por el cliente. Sustituir desde `let active = false` hasta el final del archivo por:
+
+```ts
+export class AttachmentImageError extends Error {
+ constructor(public code:'ATTACHMENT_FORMAT'|'ATTACHMENT_LIMIT'|'ATTACHMENT_TEMPORARY') { super(code); }
+}
+export function watchDecoderMemory(child:import('child_process').ChildProcess,exceeded:()=>void,
+ read=(pid:number)=>fs.readFileSync(`/proc/${pid}/status`,'utf8')){
+ let exited=child.exitCode!==null||child.signalCode!==null;
+ const poll=()=>{
+  if(exited||!child.pid)return;
+  try{const rss=Number(read(child.pid).match(/^VmRSS:\s+(\d+)/m)?.[1]||0);if(rss>262144)exceeded();}
+  catch(e){
+   if((e as NodeJS.ErrnoException).code==='ENOENT'&&(exited||child.exitCode!==null||child.signalCode!==null))return;
+   exceeded();
+  }
+ };
+ let timer:ReturnType<typeof setInterval>|undefined;
+ const stop=()=>{if(timer!==undefined){clearInterval(timer);timer=undefined;}};
+ if(!exited)timer=setInterval(poll,20);
+ child.once('exit',()=>{exited=true;stop();});
+ return {poll,stop};
+}
+interface Decoded { inspection:Inspection; data:Buffer }
+let active=false;
+const waiting:Array<()=>void>=[];
+async function decode(input:Buffer,timeoutMs:number):Promise<Decoded>{
+ if(input.length>26214400||waiting.length>=8) throw new AttachmentImageError('ATTACHMENT_TEMPORARY');
+ const deadline=Date.now()+timeoutMs;
+ if(active){
+  await new Promise<void>((resolve,reject)=>{
+   const start=()=>{clearTimeout(timer);resolve();};
+   const timer=setTimeout(()=>{
+    const index=waiting.indexOf(start);if(index>=0)waiting.splice(index,1);
+    reject(new AttachmentImageError('ATTACHMENT_TEMPORARY'));
+   },Math.max(1,deadline-Date.now()));
+   waiting.push(start);
+  });
+ }
+ active=true;
+ try {
+  return await new Promise<Decoded>((resolve,reject)=>{
+   const child=spawn(process.execPath,['--max-old-space-size=128','-e',childCode],{
+    stdio:['pipe','pipe','pipe'],env:decoderEnvironment(),
+   });
+   const chunks:Buffer[]=[];let length=0,failed=false;
+   const kill=()=>{failed=true;child.kill('SIGKILL');};
+   const timer=setTimeout(kill,Math.max(1,deadline-Date.now()));
+   const memory=watchDecoderMemory(child,kill);
+   child.stdout.on('data',(b:Buffer)=>{length+=b.length;if(length>14000000)kill();else chunks.push(b);});
+   child.stderr.resume();child.stdin.on('error',kill);child.on('error',kill);
+   child.on('close',code=>{
+    clearTimeout(timer);memory.stop();
+    if(failed||code!==0){reject(new AttachmentImageError('ATTACHMENT_TEMPORARY'));return;}
+    try{
+     const r=JSON.parse(Buffer.concat(chunks).toString()) as {inspection:Inspection;data:string};
+     resolve({inspection:r.inspection,data:Buffer.from(r.data,'base64')});
+    }catch{reject(new AttachmentImageError('ATTACHMENT_FORMAT'));}
+   });
+   child.stdin.end(input);
+  });
+ }finally{const next=waiting.shift();if(next)next();else active=false;}
+}
+export async function inspectImage(input:Buffer,timeoutMs=5000):Promise<Inspection>{
+ try{return (await decode(input,timeoutMs)).inspection;}
+ catch(e){return empty(input.length,e instanceof AttachmentImageError&&e.code==='ATTACHMENT_FORMAT'?'corrupto':'limite_recursos');}
+}
+export async function recodeImage(input:Buffer,timeoutMs=5000,outputLimit=10485760):Promise<Decoded>{
+ if(input.length>10485760)throw new AttachmentImageError('ATTACHMENT_LIMIT');
+ const result=await decode(input,timeoutMs),r=result.inspection;
+ if(r.overInput||r.overOutput||r.overPixels||r.overDimension||result.data.length>Math.min(outputLimit,10485760))throw new AttachmentImageError('ATTACHMENT_LIMIT');
+ if(!['jpeg','png','webp','gif'].includes(r.category)||!result.data.length||r.outputMetadata)
+  throw new AttachmentImageError('ATTACHMENT_FORMAT');
+ return result;
+}
+```
+
+Añadir `import fs from 'fs';`. PB-41: la vigilancia limpia el intervalo en `exit`, antes de `close`, y no clasifica como fallo ENOENT de un hijo que ya salió. El caso nuevo usa un proceso real que termina inmediatamente; no espera un tiempo aproximado. JSON de salida ilegible mantiene la categoría `corrupto` de B10. El límite RSS complementa el heap de 128 MiB; el proceso se termina al observar 256 MiB y el contenedor de construcción mantiene su techo de 3 GiB. La salida máxima es 10 MiB más JSON/base64 acotado. El tercer argumento de recodeImage permite reducir ese límite en una prueba; nunca aumentarlo y ningún endpoint lo toma del cliente. La vigilancia de RSS es Linux, como Node 24 Alpine y ARM de A; un fallo al leerla cierra el trabajo. No se envían credenciales en el entorno del hijo.
+
+- [ ] **Step 4: Verde.** Comando de Step 2; esperado 1 suite/19 casos PASS. Las pruebas existentes de inspección se ejecutan en el gate final con su contrato conservado.
+- [ ] **Step 5: Formato y tipos.** `(cd backend && npx prettier --write src/attachments/imageInspection.ts src/__tests__/attachmentRecoding.test.ts)` y después `(cd backend && npm run typecheck)`; esperado rc 0.
+- [ ] **Step 6: Commit.** `git add backend/src/attachments/imageInspection.ts backend/src/__tests__/attachmentRecoding.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(adjuntos): recodifica imágenes con recursos acotados"`; esperado delta +1 suite/+19 unitarias.
+
+### Task 12.3: Encerrar temporales, publicación y unlink en UPLOADS_DIR
+
+**Files:** crear `backend/src/attachments/storage.ts` y `backend/src/__tests__/attachmentStorage.test.ts`.
+
+**Interfaces:** Consumes: claves UUID del servidor, Linux `/proc/self/fd`, raíz de A. Produces: ubicaciones fijas registrables `tmp/<key>.input`, `tmp/<key>.output` y `objects/<key>`; apertura nofollow, publicación mediante rename y limpieza idempotente. Nunca acepta una ruta del cliente.
+
+- [ ] **Step 1: Prueba roja.** Crear:
+
+```ts
+import fs from 'fs/promises';import os from 'os';import path from 'path';import {randomUUID} from 'crypto';
+import {storage} from '../attachments/storage';
+let root:string,outside:string;
+beforeEach(async()=>{root=await fs.mkdtemp(path.join(os.tmpdir(),'b12-disk-'));outside=await fs.mkdtemp(path.join(os.tmpdir(),'b12-out-'));});
+afterEach(async()=>{await fs.rm(root,{recursive:true,force:true});await fs.rm(outside,{recursive:true,force:true});});
+it.each(['../escape','/tmp/escape','a/b','%2e%2e'])('rechaza clave %s',async key=>{
+ await expect(storage(root,key,async s=>s.write('input',Buffer.from('x')))).rejects.toThrow('ATTACHMENT_STORAGE');
+ expect(await fs.readdir(outside)).toEqual([]);
+});
+it('publica atómicamente y limpia dos veces',async()=>{
+ const key=randomUUID();await storage(root,key,async s=>{
+  await s.write('input',Buffer.from('original'));await s.write('output',Buffer.from('canonico'));
+  await s.publish();expect(await s.read('final')).toEqual(Buffer.from('canonico'));
+  await s.remove('input');await s.remove('input');await s.remove('final');await s.remove('final');
+ });
+});
+it('no sigue un directorio tmp simbólico',async()=>{
+ await fs.symlink(outside,path.join(root,'tmp'));
+ await expect(storage(root,randomUUID(),s=>s.write('input',Buffer.from('x')))).rejects.toThrow('ATTACHMENT_STORAGE');
+ expect(await fs.readdir(outside)).toEqual([]);
+});
+it('no escribe ni borra un archivo simbólico',async()=>{
+ const key=randomUUID();await fs.mkdir(path.join(root,'tmp'));await fs.writeFile(path.join(outside,'keep'),'x');
+ await fs.symlink(path.join(outside,'keep'),path.join(root,'tmp',key+'.input'));
+ await expect(storage(root,key,s=>s.write('input',Buffer.from('y')))).rejects.toThrow('ATTACHMENT_STORAGE');
+ await expect(storage(root,key,s=>s.remove('input'))).rejects.toThrow('ATTACHMENT_STORAGE');
+ expect(await fs.readFile(path.join(outside,'keep'),'utf8')).toBe('x');
+});
+it('no publica sobre un destino existente o simbólico',async()=>{
+ const key=randomUUID();await fs.mkdir(path.join(root,'objects'));await fs.writeFile(path.join(outside,'keep'),'x');
+ await fs.symlink(path.join(outside,'keep'),path.join(root,'objects',key));
+ await expect(storage(root,key,async s=>{await s.write('output',Buffer.from('y'));await s.publish();})).rejects.toThrow('ATTACHMENT_STORAGE');
+ expect(await fs.readFile(path.join(outside,'keep'),'utf8')).toBe('x');
+});
+it('rechaza raíz simbólica y enlaces físicos',async()=>{
+ const alias=path.join(outside,'alias');await fs.symlink(root,alias);
+ await expect(storage(alias,randomUUID(),s=>s.remove('final'))).rejects.toThrow('ATTACHMENT_STORAGE');
+ const key=randomUUID();await fs.mkdir(path.join(root,'objects'));await fs.writeFile(path.join(outside,'keep'),'x');
+ await fs.link(path.join(outside,'keep'),path.join(root,'objects',key));
+ await expect(storage(root,key,s=>s.remove('final'))).rejects.toThrow('ATTACHMENT_STORAGE');
+});
+it('conserva intactos los errores del callback',async()=>{
+ const semantic=new Error('formato inválido');
+ const sql=Object.assign(new Error('fallo SQL'),{code:'23514'});
+ const forged=Object.assign(new Error('callback'),{code:'EACCES',errno:-13,syscall:'open'});
+ for(const error of [semantic,sql,forged])await expect(storage(root,randomUUID(),async()=>{throw error;})).rejects.toBe(error);
+});
+
+```
+
+- [ ] **Step 2: Rojo.** `(cd backend && npm test -- --runInBand --runTestsByPath src/__tests__/attachmentStorage.test.ts)`; esperado módulo ausente en B11; si se contrasta contra el bloque previo a PB-42, el caso nuevo falla porque recibe StorageError en lugar del mismo error del callback.
+- [ ] **Step 3: Implementación mínima.** Crear `storage.ts`:
+
+```ts
+import fs,{FileHandle} from 'fs/promises';import {constants} from 'fs';import path from 'path';
+import {uuid} from '../media/registry';
+type Slot='input'|'output'|'final';
+export class StorageError extends Error{
+ constructor(public category:'permisos'|'disco'|'inseguro'){super('ATTACHMENT_STORAGE');}
+}
+async function disk<T>(call:()=>Promise<T>):Promise<T>{
+ try{return await call();}catch(e){
+  const errno=e as NodeJS.ErrnoException;
+  if(typeof errno?.errno!=='number'||typeof errno.code!=='string'||typeof errno.syscall!=='string')throw e;
+  throw new StorageError(errno.code==='EACCES'||errno.code==='EPERM'?'permisos':
+   ['ELOOP','ENOTDIR','EEXIST'].includes(errno.code)?'inseguro':'disco');
+ }
+}
+export async function storage<T>(root:string,key:string,work:(s:{
+ write(slot:'input'|'output',b:Buffer):Promise<void>;read(slot:Slot):Promise<Buffer>;
+ remove(slot:Slot):Promise<void>;publish():Promise<void>;
+})=>Promise<T>):Promise<T>{
+ const handles:FileHandle[]=[];
+ const directory=constants.O_RDONLY|constants.O_DIRECTORY|constants.O_NOFOLLOW;
+ let callbackFailed=false;
+ try{
+  if(!uuid.test(key)||!path.isAbsolute(root))throw new StorageError('inseguro');
+  const dirs=await disk(async()=>{
+   let parent=await fs.open('/',directory);handles.push(parent);
+   for(const part of root.split('/').filter(Boolean)){
+    if(part==='.'||part==='..')throw new StorageError('inseguro');
+    parent=await fs.open(`/proc/self/fd/${parent.fd}/${part}`,directory);handles.push(parent);
+   }
+   const result:Record<string,FileHandle>={};
+   for(const name of ['tmp','objects']){
+    const p=`/proc/self/fd/${parent.fd}/${name}`;
+    try{await fs.mkdir(p,{mode:0o700});}catch(e){if((e as NodeJS.ErrnoException).code!=='EEXIST')throw e;}
+    result[name]=await fs.open(p,directory);handles.push(result[name]);
+   }
+   return result;
+  });
+  const location=(slot:Slot)=>`/proc/self/fd/${dirs[slot==='final'?'objects':'tmp'].fd}/${key}${slot==='final'?'':'.'+slot}`;
+  const regular=async(slot:Slot)=>{
+   const h=await fs.open(location(slot),constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+   try{const st=await h.stat();if(!st.isFile()||st.nlink!==1)throw new StorageError('inseguro');return h;}
+   catch(e){await h.close();throw e;}
+  };
+  return await work({
+   write:(slot,b)=>disk(async()=>{
+    if(b.length>10485760)throw new StorageError('inseguro');
+    const h=await fs.open(location(slot),constants.O_WRONLY|constants.O_CREAT|constants.O_EXCL|constants.O_NOFOLLOW,0o600);
+    try{await h.writeFile(b);await h.sync();}finally{await h.close();}
+   }),
+   read:slot=>disk(async()=>{const h=await regular(slot);try{if((await h.stat()).size>10485760)throw new StorageError('inseguro');return await h.readFile();}finally{await h.close();}}),
+   remove:slot=>disk(async()=>{
+    let h:FileHandle;
+    try{h=await regular(slot);}catch(e){if((e as NodeJS.ErrnoException).code==='ENOENT')return;throw e;}
+    try{
+     const before=await h.stat(),current=await fs.lstat(location(slot));
+     if(!current.isFile()||current.ino!==before.ino||current.dev!==before.dev)throw new StorageError('inseguro');
+     await fs.unlink(location(slot));await dirs[slot==='final'?'objects':'tmp'].sync();
+    }finally{await h.close();}
+   }),
+   publish:()=>disk(async()=>{
+    const h=await regular('output');await h.close();
+    try{await fs.lstat(location('final'));throw new StorageError('inseguro');}
+    catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;}
+    await fs.rename(location('output'),location('final'));await dirs.objects.sync();await dirs.tmp.sync();
+   }),
+  });
+ }catch(e){callbackFailed=true;throw e;}
+ finally{
+  let closeError:unknown;
+  for(const h of handles.reverse())try{await disk(()=>h.close());}catch(e){closeError??=e;}
+  if(!callbackFailed&&closeError)throw closeError;
+ }
+}
+
+```
+
+PB-42: `disk` envuelve exclusivamente operaciones fs propias; el callback de storage queda fuera. Sus errores semánticos, SQL o incluso con forma errno se relanzan por identidad, y un fallo de cierre no sustituye al error original. FORMAT conserva su 400 en 12.5 y su mensaje en 12.10. Los directorios privados solo los muta el servicio. Los descriptores de directorio permanecen abiertos durante la operación; renombrar un padre o sustituirlo por un symlink no redirige el destino fuera de esa raíz. La clave final no se reutiliza; `publish` se ejecuta bajo la exclusión de la reserva. No usar `path.resolve` sobre una entrada HTTP ni `rm({recursive:true})` en producción.
+
+- [ ] **Step 4: Verde.** Comando de Step 2; esperado 1 suite/10 casos PASS.
+- [ ] **Step 5: Formato y tipos.** `(cd backend && npx prettier --write src/attachments/storage.ts src/__tests__/attachmentStorage.test.ts)` y `(cd backend && npm run typecheck)` secuenciales; esperado rc 0.
+- [ ] **Step 6: Commit.** `git add backend/src/attachments/storage.ts backend/src/__tests__/attachmentStorage.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(adjuntos): confina temporales y borrado al volumen"`; esperado delta +1 suite/+10 unitarias.
+
+### Task 12.4: Reservar cuotas y mutar asociaciones en PostgreSQL
+
+**Files:** crear `backend/src/attachments/repository.ts`, `backend/src/__tests__/helpers/storageFixture.ts` y `backend/src/__tests__/pg/attachmentQuota.test.ts`.
+
+**Interfaces:** Consumes: 008, presupuesto obligatorio, `sessionClock`, pool real. Produces: `AttachmentRepository`, `lockStorage`, `unlinkTargets`, `enqueueUnreferenced` para B13; reservas de máximo, autorización revalidada y límite de diez bajo bloqueo. No realiza I/O de escritura dentro de la transacción.
+
+- [ ] **Step 1: Prueba roja.** Crear el helper:
+
+```ts
+import {mediaFixture} from './mediaFixture';
+import {AttachmentRepository} from '../../attachments/repository';
+export const storageEnv={ATTACHMENTS_BUDGET_BYTES:'10737418240',ATTACHMENTS_FREE_RESERVE_BYTES:'1048576',ATTACHMENTS_BACKUP_SAME_DEVICE:'false'};
+export async function storageFixture(){
+ const f=await mediaFixture();
+ const repo=new AttachmentRepository(f.db.pool,storageEnv,f.now,async()=>10737418240n);
+ return {...f,repo,personalTarget:{kind:'personal' as const,id:f.note},groupTarget:{kind:'group' as const,id:f.groupNote,groupId:f.group}};
+}
+```
+
+Crear `attachmentQuota.test.ts`:
+
+```ts
+import {storageFixture,storageEnv} from '../helpers/storageFixture';
+import {AttachmentRepository} from '../../attachments/repository';
+let f:Awaited<ReturnType<typeof storageFixture>>;
+beforeEach(async()=>{f=await storageFixture();});afterEach(async()=>{await f.close();});
+it('reserva diez MiB lógicos y veinte físicos',async()=>{
+ const a=await f.repo.reserve(f.ids.Owner,f.personalTarget);
+ const r=(await f.db.pool.query('SELECT * FROM attachment_reservations WHERE attachment_id=$1',[a.id])).rows[0];
+ expect(r.logical_bytes).toBe('10485760');expect(r.physical_bytes).toBe('20971520');expect(a.state).toBe('reserved');
+});
+it('no hay dos decodificaciones reservadas por usuario',async()=>{
+ const r=await Promise.allSettled([f.repo.reserve(f.ids.Owner,f.personalTarget),f.repo.reserve(f.ids.Owner,f.personalTarget)]);
+ expect(r.filter(x=>x.status==='fulfilled')).toHaveLength(1);
+});
+it('dos conexiones no exceden la cuota de grupo',async()=>{
+ const scope=(await f.db.pool.query('SELECT scope_id FROM attachments WHERE id=$1',[f.groupPending.id])).rows[0].scope_id;
+ await f.db.pool.query(`INSERT INTO attachments(scope_id,bytes,state,created_at,updated_at) SELECT $1,quota-bytes-10485760,'quarantine',$2,$2 FROM attachment_scope_usage WHERE id=$1`,[scope,f.now()]);
+ const target={kind:'group' as const,groupId:f.group};
+ const r=await Promise.allSettled([f.repo.reserve(f.ids.Owner,target),f.repo.reserve(f.ids.Reader,target)]);
+ expect(r.filter(x=>x.status==='fulfilled')).toHaveLength(1);
+});
+it('cuota personal incluye perfil y papelera',async()=>{
+ await f.db.pool.query('UPDATE notes SET is_deleted=true WHERE id=$1',[f.note]);
+ await f.db.pool.query(`INSERT INTO attachments(scope_id,bytes,state,created_at,updated_at) VALUES($1,262144000,'quarantine',$2,$2)`,[f.personal,f.now()]);
+ await expect(f.repo.reserve(f.ids.Owner,{kind:'profile'})).rejects.toMatchObject({code:'ATTACHMENT_QUOTA'});
+ expect((await f.db.pool.query('SELECT bytes FROM attachment_scope_usage WHERE id=$1',[f.personal])).rows[0].bytes).not.toBe('0');
+});
+it('presupuesto ausente no equivale a cero',async()=>{
+ const repo=new AttachmentRepository(f.db.pool,{},f.now,async()=>999999999n);
+ await expect(repo.reserve(f.ids.Owner,f.personalTarget)).rejects.toMatchObject({code:'ATTACHMENT_TEMPORARY'});
+});
+it('reserva global y margen libre se comprueban antes de aceptar',async()=>{
+ const repo=new AttachmentRepository(f.db.pool,storageEnv,f.now,async()=>1048576n);
+ await expect(repo.reserve(f.ids.Owner,f.personalTarget)).rejects.toMatchObject({code:'ATTACHMENT_QUOTA'});
+ expect((await f.db.pool.query('SELECT count(*) n FROM attachment_reservations')).rows[0].n).toBe('0');
+});
+it('ajeno no reserva ni asocia',async()=>{
+ await expect(f.repo.reserve(f.ids.Stranger,f.personalTarget)).rejects.toMatchObject({code:'ATTACHMENT_DENIED'});
+ await expect(f.repo.add(f.ids.Stranger,f.personalTarget,f.pending.id)).rejects.toMatchObject({code:'ATTACHMENT_DENIED'});
+});
+it('rechaza ámbito cruzado y pendiente de otro uploader',async()=>{
+ await expect(f.repo.add(f.ids.Owner,f.personalTarget,f.groupPending.id)).rejects.toMatchObject({code:'ATTACHMENT_DENIED'});
+ await f.db.pool.query('UPDATE attachments SET uploader_id=$1 WHERE id=$2',[f.ids.Reader,f.pending.id]);
+ await expect(f.repo.add(f.ids.Owner,f.personalTarget,f.pending.id)).rejects.toMatchObject({code:'ATTACHMENT_DENIED'});
+});
+it('el límite de diez se comprueba bajo bloqueo de nota',async()=>{
+ for(let i=1;i<9;i++){const a=await f.object(f.personal,'pending');await f.repo.add(f.ids.Owner,f.personalTarget,a.id);}
+ const ids=await Promise.all([f.object(f.personal,'pending'),f.object(f.personal,'pending')]);
+ const r=await Promise.allSettled(ids.map(a=>f.repo.add(f.ids.Owner,f.personalTarget,a.id)));
+ expect(r.filter(x=>x.status==='fulfilled')).toHaveLength(1);
+ expect(r.filter(x=>x.status==='rejected'&&x.reason.code==='ATTACHMENT_LIMIT')).toHaveLength(1);
+ expect((await f.db.pool.query('SELECT count(*) n FROM note_attachments WHERE note_id=$1',[f.note])).rows[0].n).toBe('10');
+});
+it('al borrar la última referencia encola y no revive',async()=>{
+ await f.repo.add(f.ids.Owner,f.personalTarget,f.pending.id);
+ await f.repo.remove(f.ids.Owner,f.personalTarget,f.pending.id);
+ expect((await f.db.pool.query('SELECT state FROM attachments WHERE id=$1',[f.pending.id])).rows[0].state).toBe('deletion_pending');
+ await expect(f.repo.add(f.ids.Owner,f.personalTarget,f.pending.id)).rejects.toMatchObject({code:'ATTACHMENT_EXPIRED'});
+ expect((await f.db.pool.query('SELECT count(*) n FROM file_deletion_jobs')).rows[0].n).toBe('1');
+});
+it('conserva un objeto compartido por nota y perfil',async()=>{
+ await f.repo.remove(f.ids.Owner,f.personalTarget,f.noteImage.id);
+ expect((await f.db.pool.query('SELECT state FROM attachments WHERE id=$1',[f.noteImage.id])).rows[0].state).toBe('active');
+ expect((await f.db.pool.query('SELECT count(*) n FROM file_deletion_jobs')).rows[0].n).toBe('0');
+});
+it('reemplazar perfil encola el anterior y expirar impide reclamar',async()=>{
+ await f.repo.remove(f.ids.Owner,f.personalTarget,f.noteImage.id);
+ await f.repo.add(f.ids.Owner,{kind:'profile'},f.pending.id);
+ expect((await f.db.pool.query('SELECT attachment_id FROM profile_attachments WHERE user_id=$1',[f.ids.Owner])).rows[0].attachment_id).toBe(f.pending.id);
+ const a=await f.object(f.personal,'pending');f.advance(86400000);
+ await expect(f.repo.add(f.ids.Owner,f.personalTarget,a.id)).rejects.toMatchObject({code:'ATTACHMENT_EXPIRED'});
+});
+```
+
+- [ ] **Step 2: Rojo.** `(cd backend && npm run test:pg -- --runInBand --runTestsByPath src/__tests__/pg/attachmentQuota.test.ts)`; esperado repositorio ausente.
+- [ ] **Step 3: Implementación mínima.** Crear `repository.ts`:
+
+```ts
+import {Pool,PoolClient} from 'pg';import {randomUUID} from 'crypto';
+import {readBudget} from './budget';
+export type Target={kind:'personal'|'group'|'profile';id?:string;groupId?:string};
+export class AttachmentError extends Error{constructor(public code:string,public status=400){super(code);}}
+export const references=`SELECT attachment_id FROM note_attachments UNION ALL
+ SELECT attachment_id FROM group_note_attachments UNION ALL SELECT attachment_id FROM profile_attachments`;
+export async function lockStorage(c:PoolClient,scopes?:string[]){
+ await c.query('SELECT singleton FROM attachment_budget WHERE singleton FOR UPDATE');
+ await c.query(`SELECT id FROM attachment_scopes ${scopes?'WHERE id=ANY($1::uuid[])':''} ORDER BY id FOR UPDATE`,scopes?[scopes]:[]);
+}
+export async function enqueueUnreferenced(c:PoolClient,ids:string[],now:Date){
+ for(const id of [...new Set(ids)].sort()){
+  const a=(await c.query('SELECT * FROM attachments WHERE id=$1 FOR UPDATE',[id])).rows[0];
+  if(!a||a.state==='deleted')continue;
+  if((await c.query(`SELECT 1 FROM (${references}) r WHERE attachment_id=$1 LIMIT 1`,[id])).rowCount)continue;
+  await c.query("UPDATE attachments SET state='deletion_pending',updated_at=$2 WHERE id=$1",[id,now]);
+  await c.query(`INSERT INTO file_deletion_jobs(attachment_id,scope_id,next_run,updated_at)
+   VALUES($1,$2,$3,$3) ON CONFLICT(attachment_id) DO NOTHING`,[id,a.scope_id,now]);
+ }
+}
+const links={personal:['note_attachments','note_id'],group:['group_note_attachments','note_id'],profile:['profile_attachments','user_id']} as const;
+export async function unlinkTargets(c:PoolClient,kind:Target['kind'],ids:string[],now:Date){
+ const [table,key]=links[kind];
+ const removed=await c.query(`DELETE FROM ${table} WHERE ${key}=ANY($1::uuid[]) RETURNING attachment_id`,[ids]);
+ await enqueueUnreferenced(c,removed.rows.map(r=>r.attachment_id),now);
+}
+export class AttachmentRepository{
+ constructor(public db:Pool,private env:NodeJS.ProcessEnv,public now:()=>Date,
+ private free:()=>Promise<bigint>){ }
+ async tx<T>(work:(c:PoolClient)=>Promise<T>):Promise<T>{
+  for(let attempt=0;;attempt++){
+   const c=await this.db.connect();
+   try{await c.query('BEGIN');await c.query("SET LOCAL lock_timeout='3s'");const out=await work(c);await c.query('COMMIT');return out;}
+   catch(e){await c.query('ROLLBACK');if(attempt<2&&['40001','40P01'].includes((e as {code:string}).code))continue;throw e;}
+   finally{c.release();}
+  }
+ }
+ async target(c:PoolClient,actor:string,t:Target){
+  await c.query('SELECT singleton FROM attachment_budget WHERE singleton FOR UPDATE');
+  const kind=t.kind==='group'?'group':'personal',owner=kind==='group'?t.groupId:actor;
+  if(!owner)throw new AttachmentError('ATTACHMENT_DENIED',404);
+  const column=kind==='group'?'group_id':'user_id';
+  const exists=await c.query(`SELECT id FROM ${kind==='group'?'user_groups':'users'} WHERE id=$1`,[owner]);
+  if(!exists.rowCount)throw new AttachmentError('ATTACHMENT_DENIED',404);
+  await c.query(`INSERT INTO attachment_scopes(kind,${column}) VALUES($1,$2) ON CONFLICT(${column}) DO NOTHING`,[kind,owner]);
+  const scope=(await c.query(`SELECT * FROM attachment_scopes WHERE ${column}=$1 FOR UPDATE`,[owner])).rows[0];
+  let role='owner';
+  if(kind==='group'){
+   await c.query('SELECT id FROM user_groups WHERE id=$1 FOR UPDATE',[owner]);
+   const m=(await c.query('SELECT role FROM group_members WHERE group_id=$1 AND user_id=$2 FOR SHARE',[owner,actor])).rows[0];
+   if(!m)throw new AttachmentError('ATTACHMENT_DENIED',404);role=m.role;
+  }else await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[actor]);
+  if(t.id&&t.kind!=='profile'){
+   const table=t.kind==='group'?'group_notes':'notes';
+   const n=(await c.query(`SELECT * FROM ${table} WHERE id=$1 FOR UPDATE`,[t.id])).rows[0];
+   if(!n||(kind==='personal'&&(n.user_id!==actor||n.is_deleted))||
+    (kind==='group'&&(n.group_id!==owner||(n.user_id!==actor&&!['admin','owner'].includes(role)))))
+    throw new AttachmentError('ATTACHMENT_DENIED',404);
+  }
+  return scope;
+ }
+ async reserve(actor:string,t:Target){
+  let b;try{b=readBudget(this.env);}catch{throw new AttachmentError('ATTACHMENT_TEMPORARY',503);}
+  return this.tx(async c=>{
+   const s=await this.target(c,actor,t),now=this.now();
+   const use=(await c.query('SELECT * FROM attachment_scope_usage WHERE id=$1',[s.id])).rows[0];
+   const physical=(await c.query('SELECT * FROM attachment_storage_usage')).rows[0];
+   const required=BigInt(physical.original_bytes)+BigInt(physical.canonical_bytes)+BigInt(physical.reserved_bytes)+20971520n;
+   const backup=b.backupSameDevice?required+BigInt(b.backupDbBytes):0n;
+   if(BigInt(use.bytes)+10485760n>BigInt(use.quota)||required+backup>BigInt(b.maxBytes)||
+    await this.free()<BigInt(b.reserveBytes)+20971520n+backup)throw new AttachmentError('ATTACHMENT_QUOTA',409);
+   const held=(await c.query(`SELECT a.uploader_id FROM attachment_reservations r JOIN attachments a ON a.id=r.attachment_id WHERE r.state='held'`)).rows;
+   if(held.length>=8||held.some(r=>r.uploader_id===actor))throw new AttachmentError('ATTACHMENT_TEMPORARY',503);
+   await c.query('UPDATE attachment_budget SET max_bytes=$1,reserve_bytes=$2 WHERE singleton',[b.maxBytes,b.reserveBytes]);
+   const a=(await c.query(`INSERT INTO attachments(id,object_key,scope_id,uploader_id,state,created_at,updated_at)
+    VALUES($1,$2,$3,$4,'reserved',$5,$5) RETURNING *`,[randomUUID(),randomUUID(),s.id,actor,now])).rows[0];
+   await c.query('INSERT INTO attachment_reservations(attachment_id,scope_id,lease_until,updated_at) VALUES($1,$2,$3,$4)',[a.id,s.id,new Date(+now+60000),now]);
+   return a;
+  });
+ }
+ async addLocked(c:PoolClient,actor:string,t:Target,id:string){
+  const s=await this.target(c,actor,t),now=this.now();
+  const a=(await c.query('SELECT * FROM attachments WHERE id=$1 FOR UPDATE',[id])).rows[0];
+  if(!a||a.scope_id!==s.id||(a.state==='pending'&&a.uploader_id!==actor))throw new AttachmentError('ATTACHMENT_DENIED',404);
+  if(!a.canonical_ready||!['pending','active'].includes(a.state)||
+   (a.state==='pending'&&(!a.pending_expires_at||+a.pending_expires_at<=+now)))throw new AttachmentError('ATTACHMENT_EXPIRED',409);
+  const [table,key]=links[t.kind],context=t.kind==='profile'?actor:t.id;
+  if(!context)throw new AttachmentError('ATTACHMENT_DENIED',404);
+  const existing=(await c.query(`SELECT attachment_id,position FROM ${table} WHERE ${key}=$1 ORDER BY position`,[context])).rows;
+  if(existing.some(r=>r.attachment_id===id))return;
+  if(t.kind==='profile')await unlinkTargets(c,'profile',[actor],now);
+  else if(existing.length>=10)throw new AttachmentError('ATTACHMENT_LIMIT',409);
+  const used=new Set(existing.map(r=>r.position));let position=0;
+  if(t.kind!=='profile')while(used.has(position))position++;
+  await c.query(`INSERT INTO ${table}(${key},attachment_id,position) VALUES($1,$2,$3)`,[context,id,position]);
+  await c.query("UPDATE attachments SET state='active',updated_at=$2 WHERE id=$1",[id,now]);
+ }
+ async add(actor:string,t:Target,id:string){return this.tx(c=>this.addLocked(c,actor,t,id));}
+ async remove(actor:string,t:Target,id:string){
+  return this.tx(async c=>{
+   await this.target(c,actor,t);
+   const [table,key]=links[t.kind],context=t.kind==='profile'?actor:t.id;
+   const r=await c.query(`DELETE FROM ${table} WHERE ${key}=$1 AND attachment_id=$2 RETURNING attachment_id`,[context,id]);
+   if(!r.rowCount)throw new AttachmentError('ATTACHMENT_DENIED',404);
+   await enqueueUnreferenced(c,[id],this.now());
+  });
+ }
+ async discard(actor:string,id:string){
+  return this.tx(async c=>{
+   const scopes=(await c.query('SELECT scope_id FROM attachments WHERE id=$1',[id])).rows.map(r=>r.scope_id);
+   await lockStorage(c,scopes);
+   const a=(await c.query('SELECT * FROM attachments WHERE id=$1 FOR UPDATE',[id])).rows[0];
+   if(!a||a.uploader_id!==actor||a.state!=='pending')throw new AttachmentError('ATTACHMENT_DENIED',404);
+   if((await c.query(`SELECT 1 FROM (${references}) r WHERE attachment_id=$1`,[id])).rowCount)throw new AttachmentError('ATTACHMENT_DENIED',404);
+   await enqueueUnreferenced(c,[id],this.now());
+  });
+ }
+}
+```
+
+El constructor recibe reloj y espacio libre obligatoriamente; producción usa `sessionClock.now`. Los errores SQL de lock timeout se traducen en el borde HTTP a fallo temporal. Los reintentos SQL son solo para transacciones abortadas, nunca repiten escrituras de disco.
+
+- [ ] **Step 4: Verde.** Comando de Step 2; esperado 1 suite/12 casos PASS con conexiones PostgreSQL independientes.
+- [ ] **Step 5: Formato y tipos.** `(cd backend && npx prettier --write src/attachments/repository.ts src/__tests__/helpers/storageFixture.ts src/__tests__/pg/attachmentQuota.test.ts)` y `(cd backend && npm run typecheck)`; esperado rc 0.
+- [ ] **Step 6: Commit.** `git add backend/src/attachments/repository.ts backend/src/__tests__/helpers/storageFixture.ts backend/src/__tests__/pg/attachmentQuota.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(adjuntos): reserva cuota y asocia por identificador"`; esperado +1 suite/+12 PG.
+
+### Task 12.5: Sustituir las tres subidas cerradas y los writers antiguos
+
+**Files:** crear `backend/src/attachments/pipeline.ts`, `backend/src/attachments/runtime.ts`, `backend/src/routes/attachments.ts`, `backend/src/__tests__/pg/attachmentUploads.test.ts`; modificar `backend/src/app.ts`, `backend/src/routes/noteRoutes.ts`, `backend/src/routes/userGroupsRoutes.ts`, `backend/src/routes/accountRoutes.ts`, `backend/src/routes/noteGroupRoutes.ts`, `backend/src/controllers/note/NoteCrudController.ts`, `backend/src/controllers/note/index.ts`, `backend/src/controllers/usergroup/GroupNoteController.ts`, `backend/src/controllers/usergroup/index.ts`, `backend/src/controllers/accountController.ts`, `backend/src/validation/schemas/note.schema.ts`, `backend/src/validation/schemas/operations.schema.ts`, `backend/src/__tests__/notes.controller.test.ts`, `backend/src/__tests__/groupNote.controller.test.ts`, `backend/src/__tests__/mediaBoundary.test.ts`, `backend/src/__tests__/app.uploads.test.ts`, `backend/src/__tests__/groupAccess.test.ts` y `backend/src/__tests__/pg/app.test.ts`. `writeContracts.routes.test.ts` se conserva como guarda en esta tarea y se reescribe con el borrado transaccional en 12.6. `UPLOAD_PATH` se retira en 12.8.
+
+**Interfaces:** Consumes: tareas 12.1 a 12.4, autenticación/CSRF, descriptores B11. Produces: multipart después de autorización y reserva, pendientes canónicos, POST/DELETE por id y creación que reclama pendientes en su propia transacción. B11-C2 y la parte servidor de C3 quedan cerrados. No se toca `media/responses.ts`.
+
+- [ ] **Step 1: Prueba roja.** Crear:
+
+```ts
+import request from 'supertest';import fs from 'fs/promises';
+import {storageFixture,storageEnv} from '../helpers/storageFixture';import {synthetic} from '../helpers/syntheticImages';
+let f:Awaited<ReturnType<typeof storageFixture>>,previous:NodeJS.ProcessEnv;
+beforeEach(async()=>{previous={...process.env};Object.assign(process.env,storageEnv);f=await storageFixture();});
+afterEach(async()=>{await f.close();process.env=previous;});
+const post=(url:string,who='Owner')=>request(f.app).post(url).set(f.headers[who]);
+it.each(['/api/notes/upload-image','/api/account/upload-profile-image','group'])('sube un canónico en %s',async route=>{
+ const url=route==='group'?`/api/user-groups/${f.group}/notes/upload-image`:route;
+ const input=await synthetic('png'),r=await post(url).attach('image',input,'synthetic.png');
+ expect(r.status).toBe(201);expect(r.body.attachment.id).toMatch(/^[a-f0-9-]{36}$/);
+ expect(r.body.attachment.url).toMatch(/^\/api\/media\/pending\//);
+ const a=(await f.db.pool.query('SELECT * FROM attachments WHERE id=$1',[r.body.attachment.id])).rows[0];
+ expect(a.canonical_ready).toBe(true);expect(a.state).toBe('pending');
+ expect(await fs.readdir(f.root+'/tmp')).toEqual([]);
+ expect((await fs.readFile(f.root+'/objects/'+a.object_key)).equals(input)).toBe(false);
+});
+it('rechaza anónimo antes de reservar o parsear',async()=>{
+ const r=await request(f.app).post('/api/notes/upload-image').set('X-Requested-With','XMLHttpRequest').attach('image',Buffer.from('x'),'x');
+ expect(r.status).toBe(401);expect((await f.db.pool.query('SELECT count(*) n FROM attachment_reservations')).rows[0].n).toBe('0');
+});
+it('rechaza destino ajeno antes del parser',async()=>{
+ const r=await post('/api/notes/upload-image?noteId='+f.note,'Stranger').attach('image',Buffer.alloc(10485761),'x');
+ expect(r.status).toBe(404);expect((await f.db.pool.query('SELECT count(*) n FROM attachment_reservations')).rows[0].n).toBe('0');
+});
+it('rechaza formato y conserva la reserva hasta limpieza',async()=>{
+ const r=await post('/api/notes/upload-image').attach('image',Buffer.from('<svg/>'),'image.png');
+ expect(r.status).toBe(400);expect(r.body.code).toBe('ATTACHMENT_FORMAT');
+ expect((await f.db.pool.query("SELECT count(*) n FROM file_deletion_jobs WHERE state='pending'")).rows[0].n).toBe('1');
+});
+it('límite multipart devuelve categoría cerrada',async()=>{
+ const r=await post('/api/notes/upload-image').attach('image',Buffer.alloc(10485761),'x.png');
+ expect(r.status).toBe(413);expect(r.body.code).toBe('ATTACHMENT_LIMIT');
+});
+it('creación reclama pendientes propios sin escribir images',async()=>{
+ const r=await post('/api/notes').send({title:'Nueva',content:'Texto',attachmentIds:[f.pending.id]});
+ expect(r.status).toBe(201);expect(r.body.note.attachments[0].id).toBe(f.pending.id);
+ expect((await f.db.pool.query('SELECT images FROM notes WHERE id=$1',[r.body.note.id])).rows[0].images||[]).toEqual([]);
+});
+it('creación con pendiente ajeno revierte también la nota',async()=>{
+ const r=await post('/api/notes').send({title:'Revertida',attachmentIds:[f.groupPending.id]});
+ expect(r.status).toBe(404);
+ expect((await f.db.pool.query("SELECT count(*) n FROM notes WHERE title='Revertida'")).rows[0].n).toBe('0');
+});
+it('el cliente no envía paths, URL ni índice para asociar',async()=>{
+ for(const body of [{attachmentId:'/tmp/a'},{attachmentId:'https://x/a'},{imageIndex:0},{attachmentId:f.pending.id,path:'/tmp/a'}]){
+  expect((await post(`/api/notes/${f.note}/attachments`).send(body)).status).toBe(400);
+ }
+ expect((await request(f.app).delete(`/api/groups/notes/${f.groupNote}/images/0`).set(f.headers.Owner)).status).toBe(404);
+});
+it('borrar por id deniega el medio antes del worker',async()=>{
+ await f.repo.add(f.ids.Owner,f.personalTarget,f.pending.id);
+ const url=`/api/media/notes/${f.note}/attachments/${f.pending.id}`;
+ expect((await request(f.app).delete(`/api/notes/${f.note}/attachments/${f.pending.id}`).set(f.headers.Owner)).status).toBe(204);
+ expect((await request(f.app).get(url).set('Cookie',f.cookies.Owner)).status).toBe(404);
+});
+it('grupo expulsado no puede reclamar y alias sin contexto no existe',async()=>{
+ await f.db.pool.query('DELETE FROM group_members WHERE group_id=$1 AND user_id=$2',[f.group,f.ids.Owner]);
+ expect((await post(`/api/user-groups/${f.group}/notes/${f.groupNote}/attachments`).send({attachmentId:f.groupPending.id})).status).toBe(404);
+ expect((await post('/api/uploads/group-note-image').attach('image',await synthetic('png'),'x.png')).status).toBe(404);
+});
+it('autor expulsado no alcanza multipart',async()=>{
+ await f.db.pool.query('DELETE FROM group_members WHERE group_id=$1 AND user_id=$2',[f.group,f.ids.Owner]);
+ const r=await post(`/api/user-groups/${f.group}/notes/upload-image`).attach('image',Buffer.alloc(10485761),'synthetic.png');
+ expect(r.status).toBe(404);
+ expect((await f.db.pool.query('SELECT count(*) n FROM attachment_reservations')).rows[0].n).toBe('0');
+ expect(await fs.readdir(f.root)).toEqual(['objects']);
+});
+it('miembro actual sube por la ruta con grupo',async()=>{
+ const r=await post(`/api/user-groups/${f.group}/notes/upload-image`,'Reader').attach('image',await synthetic('png'),'synthetic.png');
+ expect(r.status).toBe(201);
+ const a=(await f.db.pool.query(`SELECT a.state,a.uploader_id,s.kind,s.group_id FROM attachments a JOIN attachment_scopes s ON s.id=a.scope_id WHERE a.id=$1`,[r.body.attachment.id])).rows[0];
+ expect(a).toEqual({state:'pending',uploader_id:f.ids.Reader,kind:'group',group_id:f.group});
+});
+
+```
+
+- [ ] **Step 2: Rojo.** `(cd backend && npm run test:pg -- --runInBand --runTestsByPath src/__tests__/pg/attachmentUploads.test.ts)`; esperado los tres 409 de B11 y rutas por id ausentes. La guarda C2 en `/api/groups/notes/${f.groupNote}/images/0` debe fallar antes de retirar la ruta: con el fixture y su columna histórica vacía devuelve 400 por índice inválido, no el 404 esperado. La subida sin contexto ya es una guarda verde distinta.
+- [ ] **Step 3: Implementación mínima.** Crear `runtime.ts`:
+
+```ts
+import fs from 'fs/promises';import {pool} from '../database';import {getUploadsDir} from '../config/uploads';
+import {sessionClock} from '../services/sessionCredentials';import {AttachmentRepository} from './repository';
+export const attachmentRepository=()=>new AttachmentRepository(pool,process.env,()=>sessionClock.now(),async()=>{
+ const s=await fs.statfs(getUploadsDir(),{bigint:true});return s.bavail*s.bsize;
+});
+```
+
+Crear `pipeline.ts`:
+
+```ts
+import {PoolClient} from 'pg';import {AttachmentRepository,enqueueUnreferenced,lockStorage,AttachmentError} from './repository';
+import {recodeImage} from './imageInspection';import {storage} from './storage';
+export type Checkpoint=(stage:'reserved'|'input'|'output'|'moved'|'confirmed')=>Promise<void>;
+export const advisory="SELECT pg_advisory_lock(hashtextextended($1,12))";
+export async function uploadPipeline(repo:AttachmentRepository,root:string,a:{id:string;object_key:string},
+ receive:()=>Promise<Buffer>,checkpoint:Checkpoint=async()=>{}){
+ const c=await repo.db.connect();let locked=false,confirmed=false;
+ const transaction=async(work:(c:PoolClient)=>Promise<void>)=>{
+  await c.query('BEGIN');try{const scopes=(await c.query('SELECT scope_id FROM attachments WHERE id=$1',[a.id])).rows.map(r=>r.scope_id);await lockStorage(c,scopes);await work(c);await c.query('COMMIT');}
+  catch(e){await c.query('ROLLBACK');throw e;}
+ };
+ try{
+  await c.query(advisory,[a.id]);locked=true;
+  const reservation=(await c.query('SELECT * FROM attachment_reservations WHERE attachment_id=$1',[a.id])).rows[0];
+  if(!reservation||reservation.state!=='held'||+reservation.lease_until<=+repo.now())throw new AttachmentError('ATTACHMENT_TEMPORARY',503);
+  await checkpoint('reserved');
+  const input=await receive();
+  return await storage(root,a.object_key,async s=>{
+   await s.write('input',input);
+   await c.query("UPDATE attachment_reservations SET stage='input',updated_at=$2 WHERE attachment_id=$1",[a.id,repo.now()]);await checkpoint('input');
+   const {data,inspection}=await recodeImage(input);
+   await s.write('output',data);
+   await c.query("UPDATE attachment_reservations SET stage='output',updated_at=$2 WHERE attachment_id=$1",[a.id,repo.now()]);await checkpoint('output');
+   await s.publish();
+   await c.query("UPDATE attachment_reservations SET stage='moved',updated_at=$2 WHERE attachment_id=$1",[a.id,repo.now()]);await checkpoint('moved');
+   await s.remove('input');
+   await transaction(async db=>{
+    const r=(await db.query('SELECT * FROM attachment_reservations WHERE attachment_id=$1 FOR UPDATE',[a.id])).rows[0];
+    if(r.state!=='held'||r.token!==reservation.token)throw new AttachmentError('ATTACHMENT_TEMPORARY',503);
+    await db.query(`UPDATE attachments SET state='pending',canonical_ready=true,bytes=$2,format=$3,width=$4,height=$5,
+      pending_expires_at=$6::timestamptz+interval '24 hours',updated_at=$6 WHERE id=$1 AND state='reserved'`,
+      [a.id,data.length,inspection.outputFormat,inspection.width,inspection.height,repo.now()]);
+    await db.query("UPDATE attachment_reservations SET state='complete',logical_bytes=0,physical_bytes=0,updated_at=$2 WHERE attachment_id=$1",[a.id,repo.now()]);
+   });
+   confirmed=true;await checkpoint('confirmed');
+   return (await c.query('SELECT *,0 AS position FROM attachments WHERE id=$1',[a.id])).rows[0];
+  });
+ }catch(e){
+  if(confirmed)throw e;
+  await transaction(async db=>{
+   await db.query("UPDATE attachment_reservations SET state='reclaiming',updated_at=$2 WHERE attachment_id=$1 AND state='held'",[a.id,repo.now()]);
+   await enqueueUnreferenced(db,[a.id],repo.now());
+  });throw e;
+ }finally{
+  if(locked)await c.query('SELECT pg_advisory_unlock(hashtextextended($1,12))',[a.id]);c.release();
+ }
+}
+```
+
+Crear el router `routes/attachments.ts`:
+
+```ts
+import {Router,Request,Response} from 'express';import multer from 'multer';import {z} from 'zod';
+import {authenticateToken} from '../middleware/auth';import {getUploadsDir} from '../config/uploads';
+import {attachmentRepository} from '../attachments/runtime';import {AttachmentError,Target} from '../attachments/repository';
+import {AttachmentImageError} from '../attachments/imageInspection';import {StorageError} from '../attachments/storage';
+import {uploadPipeline} from '../attachments/pipeline';import {descriptor,visibleAttachments,MediaKind} from '../media/registry';
+const router=Router(),id=z.string().uuid();
+const body=z.object({attachmentId:id}).strict();
+const parser=multer({storage:multer.memoryStorage(),limits:{fileSize:10485760,files:1,fields:0,parts:1}}).single('image');
+const target=(req:Request):Target=>req.path.startsWith('/user-groups/')?
+ {kind:'group',groupId:id.parse(req.params.groupId),id:req.params.noteId? id.parse(req.params.noteId):undefined}:
+ req.path.startsWith('/account/')?{kind:'profile'}:{kind:'personal',id:req.params.noteId?id.parse(req.params.noteId):undefined};
+const wrap=(work:(req:Request,res:Response)=>Promise<void>)=>(req:Request,res:Response)=>{
+ void work(req,res).catch(e=>{
+  if(res.headersSent){res.destroy();return;}
+  if(e instanceof z.ZodError){res.status(400).json({code:'ATTACHMENT_INVALID'});return;}
+  if(e instanceof AttachmentError){res.status(e.status).json({code:e.code});return;}
+  if(e instanceof AttachmentImageError){res.status(e.code==='ATTACHMENT_FORMAT'?400:e.code==='ATTACHMENT_LIMIT'?413:503).json({code:e.code});return;}
+  if(e instanceof multer.MulterError){res.status(413).json({code:'ATTACHMENT_LIMIT'});return;}
+  if(e instanceof StorageError){res.status(503).json({code:'ATTACHMENT_TEMPORARY'});return;}
+  res.status(503).json({code:'ATTACHMENT_TEMPORARY'});
+ });
+};
+const urls=['/notes/upload-image','/account/upload-profile-image','/user-groups/:groupId/notes/upload-image'];
+router.post(urls,authenticateToken,wrap(async(req,res)=>{
+ const query=z.object({noteId:id.optional()}).strict().parse(req.query);
+ const t=target(req);if(query.noteId){if(t.kind==='profile')throw new AttachmentError('ATTACHMENT_INVALID');t.id=query.noteId;}
+ const repo=attachmentRepository(),a=await repo.reserve(req.user!.id,t);
+ const row=await uploadPipeline(repo,getUploadsDir(),a,()=>new Promise<Buffer>((resolve,reject)=>{
+  const timer=setTimeout(()=>{req.destroy();reject(new AttachmentError('ATTACHMENT_TEMPORARY',503));},30000);
+  const aborted=()=>{clearTimeout(timer);reject(new AttachmentError('ATTACHMENT_TEMPORARY',503));};
+  req.once('aborted',aborted);
+  parser(req,res,error=>{
+   clearTimeout(timer);req.off('aborted',aborted);
+   if(error)reject(error);else if(!req.file)reject(new AttachmentError('ATTACHMENT_FORMAT'));
+   else resolve(req.file.buffer);
+  });
+ }));
+ res.status(201).json({attachment:descriptor('pending',row.id,row)});
+}));
+for(const url of ['/notes/:noteId/attachments','/user-groups/:groupId/notes/:noteId/attachments','/account/attachments']){
+ router.post(url,authenticateToken,wrap(async(req,res)=>{
+  const t=target(req),repo=attachmentRepository();await repo.add(req.user!.id,t,body.parse(req.body).attachmentId);
+  const kind:MediaKind=t.kind==='personal'?'notes':t.kind==='group'?'group-notes':'profiles';
+  const context=t.kind==='profile'?req.user!.id:t.id!;
+  const rows=await visibleAttachments(repo.db,req.user!.id,kind,context,repo.now());
+  res.json({items:rows.map(a=>descriptor(kind,context,a))});
+ }));
+ router.delete(url+'/:attachmentId',authenticateToken,wrap(async(req,res)=>{
+  z.object({}).strict().parse(req.body||{});await attachmentRepository().remove(req.user!.id,target(req),id.parse(req.params.attachmentId));res.status(204).end();
+ }));
+}
+router.delete('/attachments/pending/:attachmentId',authenticateToken,wrap(async(req,res)=>{
+ z.object({}).strict().parse(req.body||{});await attachmentRepository().discard(req.user!.id,id.parse(req.params.attachmentId));res.status(204).end();
+}));
+export default router;
+```
+
+En `app.ts`, importar `attachmentRoutes` y sustituir el bloque `app.post([...], 409)` de B11 por `app.use('/api', attachmentRoutes);`, después de CSRF y antes de los routers antiguos. Los descriptores de este router son construidos directamente; las respuestas ordinarias mantienen `mediaResponses`. El router no instala un middleware global que autentique salud/login ni intercepta los GET de medios.
+
+Eliminar los tres registros de upload de los routers antiguos, sus imports de multer, sus handlers `uploadNoteImage`, `uploadGroupNoteImage`, `uploadProfileImage` y sus delegaciones en `controllers/note/index.ts` y `controllers/usergroup/index.ts`. Eliminar el registro `/notes/:noteId/images/:imageIndex` de `noteGroupRoutes.ts`, el método `deleteGroupNoteImage` y su delegación. Los endpoints nuevos de grupo llevan contexto completo. Conservar esquemas y pruebas de índices como pruebas de rechazo de la frontera retirada, sin mantener un writer.
+
+Añadir en ambos archivos de esquemas:
+
+```ts
+const attachmentIds=z.array(z.string().uuid()).max(10).refine(ids=>new Set(ids).size===ids.length,'Adjuntos repetidos').default([]);
+```
+
+En `createNoteSchema` y `groupNoteCreateBody`, añadir la propiedad `attachmentIds`; conservar `.strict()` y el rechazo de arrays de rutas de B11; su compatibilidad `images:[]` se tolera hasta B15 pero nunca se escribe. No añadirla al PUT: las mutaciones de imágenes pasan por sus endpoints. Sustituir `NoteCrudController.createNote` por:
+
+```ts
+async createNote(req:BodyRequest<typeof schema_note.createNoteSchema>,res:Response,next:NextFunction):Promise<void>{
+ try{
+  const {title,content,attachmentIds=[]}=req.body;
+  if(!title||!title.trim()){next(new BadRequestError('El título es requerido'));return;}
+  const actor=req.user!.id,repo=attachmentRepository();
+  const note=await repo.tx(async c=>{
+   await repo.target(c,actor,{kind:'personal'});
+   const processed=content?.replace(/^- (.+)$/gm,'• $1').replace(/^\* (.+)$/gm,'• $1').replace(/^(\d+)\. (.+)$/gm,'$1. $2');
+   const n=(await c.query('INSERT INTO notes(title,content,user_id) VALUES($1,$2,$3) RETURNING *',[title,processed,actor])).rows[0];
+   for(const id of attachmentIds)await repo.addLocked(c,actor,{kind:'personal',id:n.id},id);
+   return n;
+  });res.status(201).json({message:'Nota creada exitosamente',note});
+ }catch(e){if(e instanceof AttachmentError){res.status(e.status).json({code:e.code});return;}next(e);}
+}
+```
+
+Importar `attachmentRepository` y `AttachmentError`. En `GroupNoteController.createGroupNote`, sustituir el bloque desde lectura de `req.body` hasta `const note = createNoteResult.rows[0]` por:
+
+```ts
+const {title,content,attachmentIds=[]}=req.body;
+const repo=attachmentRepository();
+const note=await repo.tx(async c=>{
+ await repo.target(c,userId,{kind:'group',groupId});
+ const n=(await c.query('INSERT INTO group_notes(title,content,user_id,group_id) VALUES($1,$2,$3,$4) RETURNING *',[title,content,userId,groupId])).rows[0];
+ for(const id of attachmentIds)await repo.addLocked(c,userId,{kind:'group',groupId,id:n.id},id);
+ return n;
+});
+```
+
+En su catch, antes de `next(error)`, añadir `if(error instanceof AttachmentError){res.status(error.status).json({code:error.code});return;}`. Conservar la proyección de autor y la respuesta completa de creación. En los dos métodos de actualización, retirar `images` de destructuring y de `buildPartialUpdate`. En `createNoteInternal`, retirar `images?: string[]` y sustituir su query por:
+
+```ts
+const result=await pool.query('INSERT INTO notes(title,content,user_id,color) VALUES($1,$2,$3,$4) RETURNING *',
+ [noteData.title,noteData.content,noteData.user_id,noteData.color]);
+```
+
+Borrar los imports de `deleteImage`, helpers de URL y fs que queden sin uso; el borrado de notas se sustituye en 12.6. No escribir `users.profile_image` al subir o quitar perfil. La baja de cuenta permanece bloqueada para contenido colaborativo hasta B13; 12.6 elimina su borrado físico directo restante y entrega el helper transaccional.
+
+En `mediaBoundary.test.ts`, conservar el caso de las tres subidas: sustituir `expect(r.status).toBe(409)` por `expect(r.status).toBe(401)` y la igualdad con MEDIA_PIPELINE_PENDING por `expect(r.body.code).not.toBe('MEDIA_PIPELINE_PENDING')`. En `app.uploads.test.ts`, sustituir el factory de autenticación por:
+
+```ts
+jest.mock('../middleware/auth',()=>({authenticateToken:(_req:express.Request,res:express.Response)=>{res.status(401).json({code:'AUTH_REQUIRED'});}}));
+```
+
+Conservar los tres casos de B11, su raíz temporal por caso y los GET 404; cambiar sus aserciones `expect(res.status).toBe(409)` a `expect(res.status).toBe(401)`. La cobertura positiva queda en los catorce casos PG de arriba. En `notes.controller.test.ts`, añadir este doble exclusivamente para la proyección unitaria, conservando todos los casos y sus mocks de query:
+
+```ts
+jest.mock('../attachments/runtime',()=>({attachmentRepository:()=>({
+ target:jest.fn().mockResolvedValue({}),addLocked:jest.fn().mockResolvedValue(undefined),
+ tx:async(fn:(c:import('pg').PoolClient)=>Promise<unknown>)=>fn({query:jest.requireMock('../database').pool.query} as import('pg').PoolClient),
+})}));
+```
+
+El handler conserva sus comprobaciones de título vacío y el default `attachmentIds=[]` para estas guardas. Añadir los archivos de pruebas modificados a Files, Prettier y commit de esta tarea; delta de casos existentes cero. La atomicidad solo la acredita PostgreSQL real.
+
+En `groupNote.controller.test.ts`, añadir este doble de repositorio para conservar los casos de proyección y sus guardas 403; los permisos reales con 404 uniforme están en PG:
+
+```ts
+jest.mock('../attachments/runtime',()=>({attachmentRepository:()=>({
+ now:()=>new Date('2030-01-01'),
+ target:async()=>{
+  const r=await jest.requireMock('../database').pool.query('membership');
+  if(!r.rows[0]?.is_member)throw new (jest.requireActual('../errors/AppError').ForbiddenError)('Sin permiso');
+ },
+ addLocked:jest.fn().mockResolvedValue(undefined),
+ tx:async(fn:(c:import('pg').PoolClient)=>Promise<unknown>)=>fn({query:jest.requireMock('../database').pool.query} as import('pg').PoolClient),
+})}));
+```
+
+La lectura membership consume la primera respuesta del mock existente; el INSERT y la consulta de nombre conservan su orden. No usar ese doble en `test:pg`.
+
+PB-44, subidas de grupo: trasladar los dos casos `autor expulsado no alcanza multipart` y `miembro actual sube por la ruta con grupo` desde `groupAccess.test.ts` a `pg/attachmentUploads.test.ts`, con los cuerpos reales anteriores. El primero prueba que se rechaza al expulsado antes del parser incluso con una entrada que excedería su límite; el segundo usa un miembro distinto del propietario. No dejar copias de esos casos en la suite unitaria. En `groupAccess.test.ts`, sustituir el caso del alias por:
+
+```ts
+it('alias de borrado por índice no existe para ningún actor',async()=>{
+ const route=`/api/groups/notes/${noteId}/images/0`;
+ expect((await request(app).delete(route)).status).toBe(404);
+ member=true;
+ expect((await request(app).delete(route)).status).toBe(404);
+ expect(deleteImage).not.toHaveBeenCalled();
+});
+```
+
+Conservar los seis casos parametrizados de editar/borrar/pin y los dos de subida sin contexto. `groupAccess.test.ts` pasa de once a nueve casos; los dos restantes pasan a PostgreSQL, sin perder cobertura. Su doble para DELETE mediante connect se completa en 12.6, cuando cambia ese controlador.
+
+PB-44, perfil: en `pg/app.test.ts`, importar `synthetic` desde `../helpers/syntheticImages`. Añadir a `saved` las tres propiedades ATTACHMENTS_BUDGET_BYTES, ATTACHMENTS_FREE_RESERVE_BYTES y ATTACHMENTS_BACKUP_SAME_DEVICE con su valor previo de process.env, para que el afterAll existente las restaure. Antes de importar createApp en beforeAll añadir:
+
+```ts
+Object.assign(process.env,{
+ ATTACHMENTS_BUDGET_BYTES:'10737418240',ATTACHMENTS_FREE_RESERVE_BYTES:'1048576',ATTACHMENTS_BACKUP_SAME_DEVICE:'false',
+});
+```
+
+Sustituir el helper uploadProfileImage y añadir estos helpers, manteniendo profileImage histórico hasta 12.6 porque el caso de baja aún lo usa:
+
+```ts
+const uploadProfileImage=async(auth:{Authorization:string})=>request(app)
+ .post('/api/account/upload-profile-image').set(H).set(auth)
+ .attach('image',await synthetic('png'),{filename:'synthetic.png',contentType:'image/png'});
+async function attachProfile(auth:{Authorization:string}){
+ const upload=await uploadProfileImage(auth);expect(upload.status).toBe(201);
+ const associated=await request(app).post('/api/account/attachments').set(H).set(auth).send({attachmentId:upload.body.attachment.id});
+ expect(associated.status).toBe(200);
+ return associated.body.items[0] as {id:string;url:string};
+}
+async function registeredProfile(id:string){
+ return (await db.pool.query(`SELECT a.id,a.object_key,a.state FROM profile_attachments p
+  JOIN attachments a ON a.id=p.attachment_id WHERE p.user_id=$1`,[id])).rows[0]||null;
+}
+```
+
+Conservar el nombre `replaces the profile image: the row points to the new file and the old one leaves UPLOADS_DIR`, sustituyendo su cuerpo por:
+
+```ts
+const {auth,id}=await signUp('luis_pg');
+const first=await attachProfile(auth),firstRow=await registeredProfile(id);
+expect(firstRow.id).toBe(first.id);expect(firstRow.state).toBe('active');
+const second=await attachProfile(auth),secondRow=await registeredProfile(id);
+expect(second.id).not.toBe(first.id);expect(secondRow.id).toBe(second.id);
+expect(fs.existsSync(path.join(uploads,'objects',secondRow.object_key))).toBe(true);
+expect((await db.pool.query('SELECT profile_image FROM users WHERE id=$1',[id])).rows[0].profile_image).toBeNull();
+expect((await db.pool.query('SELECT state FROM attachments WHERE id=$1',[first.id])).rows[0].state).toBe('deletion_pending');
+expect((await db.pool.query('SELECT state FROM file_deletion_jobs WHERE attachment_id=$1',[first.id])).rows[0].state).toBe('pending');
+expect(fs.existsSync(path.join(uploads,'objects',firstRow.object_key))).toBe(true);
+```
+
+Esto sustituye expresamente los dos 409 de B11 por dos subidas 201 y dos asociaciones 200 con PostgreSQL real. El archivo antiguo sigue contando hasta que 12.6 ejecute el worker; esa tarea añade la última aserción de eliminación al mismo caso. Delta de pg/app: cero.
+
+- [ ] **Step 4: Verde.** Comando de Step 2; esperado 1 suite/14 casos PASS. Ejecutar después `(cd backend && npm run test:pg -- --runInBand --runTestsByPath src/__tests__/pg/app.test.ts)`; esperado 1 suite/4 casos PASS, incluido reemplazo de perfil sin 409. `(cd backend && npm test -- --runInBand --runTestsByPath src/__tests__/mediaBoundary.test.ts src/__tests__/app.uploads.test.ts src/__tests__/writeContracts.routes.test.ts src/__tests__/groupAccess.test.ts src/__tests__/logSinks.test.ts)`; esperado casos existentes PASS, ninguna ampliación de `safe`.
+- [ ] **Step 5: Formato y tipos.** `(cd backend && npx prettier --write src/attachments/pipeline.ts src/attachments/runtime.ts src/routes/attachments.ts src/app.ts src/routes/noteRoutes.ts src/routes/userGroupsRoutes.ts src/routes/accountRoutes.ts src/routes/noteGroupRoutes.ts src/controllers/note src/controllers/usergroup src/controllers/accountController.ts src/validation/schemas/note.schema.ts src/validation/schemas/operations.schema.ts src/__tests__/pg/attachmentUploads.test.ts src/__tests__/mediaBoundary.test.ts src/__tests__/app.uploads.test.ts src/__tests__/notes.controller.test.ts src/__tests__/groupNote.controller.test.ts src/__tests__/groupAccess.test.ts src/__tests__/pg/app.test.ts)`; después `(cd backend && npm run typecheck)`; esperado rc 0.
+- [ ] **Step 6: Commit.** `git add backend/src` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(adjuntos): conecta subidas y elimina writers históricos"`; revisar el staged diff antes del commit, esperado solo los archivos de esta tarea y delta +1 suite/+14 PG y -2 casos unitarios trasladados a PG.
+
+### Task 12.6: Encolar bajas, recuperar leases y borrar de forma idempotente
+
+**Files:** crear `backend/src/attachments/worker.ts`, `backend/src/__tests__/pg/attachmentDeletion.test.ts`; modificar `backend/src/utils/noteLifecycle.ts`, `backend/src/controllers/usergroup/GroupNoteController.ts`, `backend/src/controllers/accountController.ts`, `backend/src/services/accountDeletion.ts`, `backend/src/index.ts`, `backend/src/__tests__/pg/app.test.ts`, `backend/src/__tests__/writeContracts.routes.test.ts`, `backend/src/__tests__/groupAccess.test.ts`, `backend/src/__tests__/notes.controller.test.ts`, `backend/src/__tests__/accountDeletion.test.ts` y `backend/src/__tests__/account.controller.test.ts`.
+
+**Interfaces:** Consumes: `lockStorage`, `unlinkTargets`, `enqueueUnreferenced`, reservas y jobs de 008, apagado A10. Produces: batches `SKIP LOCKED`, lease de treinta segundos, exclusión de procesos vivos, backoff creciente, categorías persistidas y limpieza de papelera compatible con RESTRICT. B13 debe usar los mismos helpers antes de eliminar cuentas/grupos.
+
+- [ ] **Step 1: Prueba roja.** Crear:
+
+```ts
+import fs from 'fs/promises';import {storageFixture} from '../helpers/storageFixture';
+import {runDeletionBatch} from '../../attachments/worker';import {StorageError} from '../../attachments/storage';
+import {lockStorage,unlinkTargets} from '../../attachments/repository';
+let f:Awaited<ReturnType<typeof storageFixture>>;
+beforeEach(async()=>{f=await storageFixture();});afterEach(async()=>{await f.close();});
+async function queued(){await f.repo.add(f.ids.Owner,f.personalTarget,f.pending.id);await f.repo.remove(f.ids.Owner,f.personalTarget,f.pending.id);return f.pending;}
+it('unlink y confirmación liberan bytes solo al final',async()=>{
+ const a=await queued();let seen=false;
+ await runDeletionBatch(f.repo,f.root,async stage=>{if(stage==='claimed')await expect(f.repo.add(f.ids.Owner,f.personalTarget,a.id)).rejects.toMatchObject({code:'ATTACHMENT_EXPIRED'});if(stage==='after_unlink'){
+  seen=true;expect((await f.db.pool.query('SELECT state FROM attachments WHERE id=$1',[a.id])).rows[0].state).toBe('deletion_pending');
+ }});
+ expect(seen).toBe(true);expect((await f.db.pool.query('SELECT state FROM attachments WHERE id=$1',[a.id])).rows[0].state).toBe('deleted');
+});
+it('archivo ausente es éxito',async()=>{const a=await queued();await fs.unlink(f.root+'/objects/'+a.key);await runDeletionBatch(f.repo,f.root);expect((await f.db.pool.query('SELECT state FROM file_deletion_jobs')).rows[0].state).toBe('done');});
+it('error de permisos conserva bytes y programa backoff',async()=>{
+ await queued();await runDeletionBatch(f.repo,f.root,async()=>{},async()=>{throw new StorageError('permisos');});
+ const r=(await f.db.pool.query('SELECT * FROM file_deletion_jobs')).rows[0];expect(r.state).toBe('retry');expect(r.last_error).toBe('permisos');expect(+r.next_run).toBe(+f.now()+2000);
+ f.advance(2000);await runDeletionBatch(f.repo,f.root,async()=>{},async()=>{throw new StorageError('permisos');});
+ const second=(await f.db.pool.query('SELECT * FROM file_deletion_jobs')).rows[0];expect(second.attempts).toBe(2);expect(+second.next_run).toBe(+f.now()+4000);
+ expect((await f.db.pool.query('SELECT bytes FROM attachment_scope_usage WHERE id=$1',[f.personal])).rows[0].bytes).not.toBe('0');
+});
+it('dos workers no reclaman el mismo trabajo',async()=>{
+ await queued();const counts=await Promise.all([runDeletionBatch(f.repo,f.root),runDeletionBatch(f.repo,f.root)]);expect(counts.reduce((a,b)=>a+b,0)).toBe(1);
+});
+it('recupera lease vencido con reloj inyectado',async()=>{
+ const a=await queued();await f.db.pool.query(`UPDATE file_deletion_jobs SET state='leased',lease_token=gen_random_uuid(),lease_until=$2 WHERE attachment_id=$1`,[a.id,new Date(+f.now()-1)]);
+ expect(await runDeletionBatch(f.repo,f.root)).toBe(1);
+});
+it('no limpia una reserva cuyo proceso conserva la exclusión',async()=>{
+ const a=await f.repo.reserve(f.ids.Owner,f.personalTarget),c=await f.db.pool.connect();
+ try{await c.query('SELECT pg_advisory_lock(hashtextextended($1,12))',[a.id]);f.advance(61000);
+  await runDeletionBatch(f.repo,f.root);expect((await f.db.pool.query('SELECT state FROM attachment_reservations WHERE attachment_id=$1',[a.id])).rows[0].state).toBe('held');
+ }finally{await c.query('SELECT pg_advisory_unlock(hashtextextended($1,12))',[a.id]);c.release();}
+ await runDeletionBatch(f.repo,f.root);expect((await f.db.pool.query('SELECT state FROM attachments WHERE id=$1',[a.id])).rows[0].state).toBe('deleted');
+});
+it('pendiente vence a las veinticuatro horas y no vence un asociado',async()=>{
+ await f.repo.add(f.ids.Owner,f.personalTarget,f.pending.id);f.advance(86400000);
+ await runDeletionBatch(f.repo,f.root);
+ expect((await f.db.pool.query('SELECT state FROM attachments WHERE id=$1',[f.pending.id])).rows[0].state).toBe('active');
+ expect((await f.db.pool.query('SELECT state FROM attachments WHERE id=$1',[f.groupPending.id])).rows[0].state).toBe('deleted');
+});
+it('retirar nota y perfil conserva trabajos al borrar la cuenta',async()=>{
+ await f.repo.tx(async c=>{
+  await lockStorage(c,(await c.query('SELECT id FROM attachment_scopes WHERE user_id=$1 OR group_id=$2',[f.ids.Owner,f.group])).rows.map(s=>s.id));await unlinkTargets(c,'personal',[f.note],f.now());await unlinkTargets(c,'profile',[f.ids.Owner],f.now());
+  await unlinkTargets(c,'group',[f.groupNote],f.now());await c.query('DELETE FROM group_notes WHERE id=$1',[f.groupNote]);
+  await c.query('DELETE FROM notes WHERE id=$1',[f.note]);
+  await c.query('UPDATE user_groups SET owner_id=$1 WHERE id=$2',[f.ids.Reader,f.group]);
+  await c.query('DELETE FROM users WHERE id=$1',[f.ids.Owner]);
+ });
+ expect((await f.db.pool.query('SELECT count(*) n FROM file_deletion_jobs')).rows[0].n).toBe('2');
+ expect((await f.db.pool.query('SELECT user_id FROM attachment_scopes WHERE id=$1',[f.personal])).rows[0].user_id).toBeNull();
+});
+it('retirar grupo conserva trabajo y ámbito técnico',async()=>{
+ await f.repo.tx(async c=>{await lockStorage(c,(await c.query('SELECT id FROM attachment_scopes WHERE group_id=$1',[f.group])).rows.map(s=>s.id));await unlinkTargets(c,'group',[f.groupNote],f.now());await c.query('DELETE FROM user_groups WHERE id=$1',[f.group]);});
+ expect((await f.db.pool.query('SELECT count(*) n FROM file_deletion_jobs')).rows[0].n).toBe('1');
+ expect((await f.db.pool.query("SELECT group_id FROM attachment_scopes WHERE kind='group'")).rows[0].group_id).toBeNull();
+});
+it('una referencia vigente impide unlink incluso ante trabajo inconsistente',async()=>{
+ await f.db.pool.query('INSERT INTO file_deletion_jobs(attachment_id,scope_id,next_run) VALUES($1,$2,$3)',[f.noteImage.id,f.personal,f.now()]);
+ await runDeletionBatch(f.repo,f.root);expect((await f.db.pool.query('SELECT last_error FROM file_deletion_jobs')).rows[0].last_error).toBe('referencia');
+ expect((await fs.stat(f.root+'/objects/'+f.noteImage.key)).isFile()).toBe(true);
+});
+```
+
+La prueba de cuenta prepara expresamente el grupo y retira la nota de grupo sintética antes de la baja: quedan dos trabajos, personal y de grupo. La producción B13 conservará contribuciones y no hará esa preparación sintética.
+
+- [ ] **Step 2: Rojo.** `(cd backend && npm run test:pg -- --runInBand --runTestsByPath src/__tests__/pg/attachmentDeletion.test.ts)`; esperado worker ausente.
+- [ ] **Step 3: Implementación mínima.** Crear `worker.ts`:
+
+```ts
+import {randomUUID} from 'crypto';import {AttachmentRepository,lockStorage,enqueueUnreferenced,references} from './repository';
+import {storage,StorageError} from './storage';import {trackRuns,ScheduledTask} from '../utils/shutdown';
+class ReferencedObject extends Error {}
+export type DeleteCheckpoint=(stage:'claimed'|'before_unlink'|'after_unlink'|'confirmed')=>Promise<void>;
+const removeObject=async(root:string,key:string)=>storage(root,key,async s=>{
+ await s.remove('input');await s.remove('output');await s.remove('final');
+});
+export async function runDeletionBatch(repo:AttachmentRepository,root:string,
+ checkpoint:DeleteCheckpoint=async()=>{},remove=removeObject):Promise<number>{
+ const c=await repo.db.connect(),held:string[]=[];let completed=0;
+ const transact=async<T>(fn:()=>Promise<T>):Promise<T>=>{
+  await c.query('BEGIN');try{await lockStorage(c);const out=await fn();await c.query('COMMIT');return out;}
+  catch(e){await c.query('ROLLBACK');throw e;}
+ };
+ try{
+  const jobs=await transact(async()=>{
+   const now=repo.now();
+   const expired=(await c.query(`SELECT a.id FROM attachments a LEFT JOIN attachment_reservations r ON r.attachment_id=a.id
+    WHERE (r.state='held' AND r.lease_until<=$1) OR (a.state='pending' AND a.pending_expires_at<=$1)
+    ORDER BY a.id LIMIT 32 FOR UPDATE OF a SKIP LOCKED`,[now])).rows;
+   for(const a of expired){
+    const locked=(await c.query('SELECT pg_try_advisory_lock(hashtextextended($1,12)) ok',[a.id])).rows[0].ok;
+    if(!locked)continue;
+    try{
+     await c.query("UPDATE attachment_reservations SET state='reclaiming',updated_at=$2 WHERE attachment_id=$1 AND state='held'",[a.id,now]);
+     await enqueueUnreferenced(c,[a.id],now);
+    }finally{await c.query('SELECT pg_advisory_unlock(hashtextextended($1,12))',[a.id]);}
+   }
+   const rows=(await c.query(`SELECT j.*,a.object_key FROM file_deletion_jobs j JOIN attachments a ON a.id=j.attachment_id
+    WHERE (j.state IN ('pending','retry') AND j.next_run<=$1) OR (j.state='leased' AND j.lease_until<=$1)
+    ORDER BY j.next_run,j.attachment_id LIMIT 8 FOR UPDATE OF j SKIP LOCKED`,[now])).rows;
+   const claimed=[];
+   for(const row of rows){
+    if(!(await c.query('SELECT pg_try_advisory_lock(hashtextextended($1,12)) ok',[row.attachment_id])).rows[0].ok)continue;
+    held.push(row.attachment_id);const token=randomUUID();
+    await c.query(`UPDATE file_deletion_jobs SET state='leased',lease_token=$2,lease_until=$3,attempts=attempts+1,updated_at=$4 WHERE attachment_id=$1`,[row.attachment_id,token,new Date(+now+30000),now]);
+    claimed.push({...row,token,attempts:row.attempts+1});
+   }
+   return claimed;
+  });
+  for(const job of jobs){
+   try{
+    await checkpoint('claimed');
+    const allowed=await transact(async()=>{
+     const a=(await c.query('SELECT state FROM attachments WHERE id=$1 FOR UPDATE',[job.attachment_id])).rows[0];
+     const refs=await c.query(`SELECT 1 FROM (${references}) r WHERE attachment_id=$1 LIMIT 1`,[job.attachment_id]);
+     return a?.state==='deletion_pending'&&!refs.rowCount;
+    });
+    if(!allowed)throw new ReferencedObject();
+    await checkpoint('before_unlink');await remove(root,job.object_key);await checkpoint('after_unlink');
+    await transact(async()=>{
+     const own=await c.query("SELECT 1 FROM file_deletion_jobs WHERE attachment_id=$1 AND state='leased' AND lease_token=$2 FOR UPDATE",[job.attachment_id,job.token]);
+     if(!own.rowCount)throw new Error('temporal');
+     await c.query("UPDATE attachments SET state='deleted',updated_at=$2 WHERE id=$1 AND state='deletion_pending'",[job.attachment_id,repo.now()]);
+     await c.query("UPDATE attachment_reservations SET state='cleaned',logical_bytes=0,physical_bytes=0,updated_at=$2 WHERE attachment_id=$1",[job.attachment_id,repo.now()]);
+     await c.query("UPDATE file_deletion_jobs SET state='done',lease_token=NULL,lease_until=NULL,last_error=NULL,updated_at=$2 WHERE attachment_id=$1",[job.attachment_id,repo.now()]);
+    });completed++;await checkpoint('confirmed');
+   }catch(e){
+    const category=e instanceof StorageError?e.category:e instanceof ReferencedObject?'referencia':'temporal';
+    const delay=Math.min(3600000,1000*2**Math.min(job.attempts,12));
+    await transact(async()=>{await c.query(`UPDATE file_deletion_jobs SET state='retry',lease_token=NULL,lease_until=NULL,last_error=$3,next_run=$4,updated_at=$5
+     WHERE attachment_id=$1 AND lease_token=$2`,[job.attachment_id,job.token,category,new Date(+repo.now()+delay),repo.now()]);});
+   }finally{
+    await c.query('SELECT pg_advisory_unlock(hashtextextended($1,12))',[job.attachment_id]);held.splice(held.indexOf(job.attachment_id),1);
+   }
+  }
+  return completed;
+ }finally{for(const id of held)await c.query('SELECT pg_advisory_unlock(hashtextextended($1,12))',[id]);c.release();}
+}
+export function startAttachmentWorker(repo:AttachmentRepository,root:string):ScheduledTask{
+ const runs=trackRuns();let busy=false;
+ const tick=async()=>{if(busy||process.env.ATTACHMENTS_WORKER_PAUSED==='true')return;busy=true;
+  try{await runDeletionBatch(repo,root);}catch{console.error('Fallo temporal del worker de adjuntos');}finally{busy=false;}};
+ const timer=setInterval(()=>void runs.run(tick),1000);
+ return {name:'borrado de adjuntos',stop:()=>clearInterval(timer),inFlight:runs.inFlight};
+}
+```
+
+La clase local `ReferencedObject` identifica una categoría cerrada. El único log nuevo es el literal fijo del scheduler y pasa el scanner sin ampliar `safe`.
+
+En `noteLifecycle.ts`, importar `lockStorage,unlinkTargets` y `sessionClock`. En `mutateOwnedNotes`, antes de seleccionar notas, añadir `await lockStorage(client,(await client.query('SELECT id FROM attachment_scopes WHERE user_id=$1',[userId])).rows.map(s=>s.id));`. En `expireTrash`, cuyo lote cruza cuentas, añadir `await lockStorage(client);` antes de seleccionar notas. Antes de `DELETE FROM notes ... [permanent]`, insertar:
+
+```ts
+await unlinkTargets(client,'personal',permanent,sessionClock.now());
+```
+
+Antes del DELETE de `expireTrash`, insertar el mismo bloque con `ids`. No retirar enlaces al enviar a papelera ni al restaurar: conservan cuota y el propietario puede seguir leyendo. Sustituir `NOW()` de la comparación de caducidad por `$1` y pasar `new Date(+sessionClock.now()-30*86400000)` a la selección; el DELETE final usa solo los ids bloqueados y `is_deleted IS TRUE`, pues su fecha ya se comprobó bajo lock.
+
+Sustituir `GroupNoteController.deleteGroupNote` completo por:
+
+```ts
+async deleteGroupNote(req:Request,res:Response,next:NextFunction):Promise<void>{
+ try{
+  const repo=attachmentRepository(),t={kind:'group' as const,groupId:req.params.id,id:req.params.noteId};
+  await repo.tx(async c=>{await repo.target(c,req.user!.id,t);await unlinkTargets(c,'group',[t.id],repo.now());await c.query('DELETE FROM group_notes WHERE id=$1',[t.id]);});
+  res.json({message:'Nota eliminada correctamente'});
+ }catch(e){if(e instanceof AttachmentError){res.status(e.status).json({code:e.code});return;}next(e);}
+}
+```
+
+Importar `unlinkTargets`. En `accountController.deleteAccount`, sustituir el bloque desde `const profileImage = await deleteAccountSafely` hasta el final de su `if (profileImage)` por `await deleteAccountSafely(req.user!.id,req.body.password);`. Retirar los imports de borrado físico sin uso. La transacción real está en `services/accountDeletion.ts`, no en el controlador. Importar allí `lockStorage`, `unlinkTargets` y `sessionClock`; añadir `await lockStorage(client,(await client.query('SELECT id FROM attachment_scopes WHERE user_id=$1',[userId])).rows.map(s=>s.id));` al comienzo de la transacción, antes del SELECT FOR UPDATE de usuario. Después de comprobar contraseña y bloqueo colaborativo, y antes de DELETE FROM users, insertar:
+
+```ts
+const personalNotes=(await client.query('SELECT id FROM notes WHERE user_id=$1 ORDER BY id FOR UPDATE',[userId])).rows;
+await unlinkTargets(client,'personal',personalNotes.map(n=>n.id),sessionClock.now());
+await unlinkTargets(client,'profile',[userId],sessionClock.now());
+```
+
+Sustituir `return result.rows[0].profile_image;` por `return null;`. Conservar el bloqueo B1 de bajas colaborativas y su reautenticación; B13 sustituirá ese flujo. Las reservas sin asociaciones conservan `uploader_id=NULL` y su ámbito técnico, y vencen por el worker. No borrar registros, jobs ni reservas por cascada. En `index.ts`, importar `startAttachmentWorker` y `attachmentRepository`; en el callback de `listen`, añadir `tasks.push(startAttachmentWorker(attachmentRepository(),uploadsDir));`. `stop` evita nuevos lotes y A10 espera `inFlight` antes de cerrar el pool. Para el corte B15 detiene API, drena y fija `ATTACHMENTS_WORKER_PAUSED=true`; reanuda solo tras verificar asociaciones.
+
+En `accountDeletion.test.ts`, limitar el matcher de contraseña a `sql.startsWith('SELECT password, profile_image FROM users')`, pues ahora hay otros FOR UPDATE; añadir antes del retorno genérico `if(sql.startsWith('SELECT id FROM notes'))return {rows:[]};`. Cambiar la expectativa del resultado de baja a `.resolves.toBeNull()`. Conservar todos los casos y el fallo SQL. En `account.controller.test.ts`, en el cliente sintético de baja, antes de delegar a mockPool.query insertar:
+
+```ts
+if(sql.includes('attachment_budget')||sql.includes('attachment_scopes')||sql.includes('note_attachments')||sql.includes('profile_attachments')||sql.startsWith('SELECT id FROM notes'))return Promise.resolve({rows:[],rowCount:0});
+```
+
+Conservar el caso de perfil pero sustituir la llamada esperada a safeDeleteFile por `expect(safeDeleteFile).not.toHaveBeenCalled();`. Retirar el import getUploadsDir si queda sin uso. Los tests PG acreditan que su trabajo se encola; este test acredita que el controlador no borra físicamente. Añadir ambos a Prettier y al commit, sin delta de casos.
+
+PB-44, baja de perfil en PostgreSQL: en `pg/app.test.ts`, importar `AttachmentRepository` de `../../attachments/repository` y `runDeletionBatch` de `../../attachments/worker`; añadir:
+
+```ts
+const drainUploads=()=>runDeletionBatch(new AttachmentRepository(db.pool,process.env,()=>new Date(),async()=>10737418240n),uploads);
+```
+
+Al final del cuerpo de reemplazo de 12.5, añadir:
+
+```ts
+await drainUploads();
+expect(fs.existsSync(path.join(uploads,'objects',firstRow.object_key))).toBe(false);
+expect((await db.pool.query('SELECT state FROM file_deletion_jobs WHERE attachment_id=$1',[first.id])).rows[0].state).toBe('done');
+```
+
+Sustituir el cuerpo de `deletes the account only with its password: the row, its sessions and its image go`, conservando ese nombre, por:
+
+```ts
+const {auth,id}=await signUp('eva_pg');
+const image=await attachProfile(auth),row=await registeredProfile(id);
+const sessions=async()=>(await db.pool.query('SELECT count(*)::int AS n FROM auth_sessions WHERE user_id=$1',[id])).rows[0].n;
+expect(await sessions()).toBe(1);
+const wrong=await request(app).delete('/api/account/delete').set(H).set(auth).send({password:'otra'});
+expect(wrong.status).toBe(401);expect(await registeredProfile(id)).toEqual(row);
+const deleted=await request(app).delete('/api/account/delete').set(H).set(auth).send({password:'Prueba123'});
+expect(deleted.status).toBe(200);
+expect((await db.pool.query('SELECT count(*)::int n FROM users WHERE id=$1',[id])).rows[0].n).toBe(0);
+expect(await sessions()).toBe(0);expect(await registeredProfile(id)).toBeNull();
+expect((await db.pool.query('SELECT state FROM file_deletion_jobs WHERE attachment_id=$1',[image.id])).rows[0].state).toBe('pending');
+expect(fs.existsSync(path.join(uploads,'objects',row.object_key))).toBe(true);
+await drainUploads();
+expect(fs.existsSync(path.join(uploads,'objects',row.object_key))).toBe(false);
+expect((await db.pool.query('SELECT state FROM file_deletion_jobs WHERE attachment_id=$1',[image.id])).rows[0].state).toBe('done');
+```
+
+Retirar el helper profileImage antiguo, la constante PNG si queda sin referencias y la creación/UPDATE de la columna histórica de ese caso. Los cuatro nombres de pg/app se conservan; delta cero.
+
+PB-44, DELETE de grupo en `writeContracts.routes.test.ts`: sustituir únicamente el caso de unlink por este, y retirar los imports path/getUploadsDir/getGroupNoteImageUrl sin uso:
+
+```ts
+it('rechaza rutas históricas y encola el último adjunto al borrar la nota',async()=>{
+ const noteId='550e8400-e29b-41d4-a716-446655440001';
+ const attachmentId='550e8400-e29b-41d4-a716-446655440002',scopeId='550e8400-e29b-41d4-a716-446655440003';
+ let linked=true,job=false;
+ const unlink=jest.spyOn(fs.promises,'unlink').mockResolvedValue(undefined);
+ const query=jest.fn(async(sql:string)=>{
+  if(sql.includes('FROM group_members'))return {rows:[{role:'member',is_member:true}],rowCount:1};
+  if(sql.includes('FROM user_groups'))return {rows:[{id}],rowCount:1};
+  if(sql.includes('FROM attachment_scopes'))return {rows:[{id:scopeId,kind:'group',group_id:id}],rowCount:1};
+  if(sql.startsWith('SELECT * FROM group_notes'))return {rows:[{id:noteId,user_id:id,group_id:id}],rowCount:1};
+  if(sql.startsWith('DELETE FROM group_note_attachments')){linked=false;return {rows:[{attachment_id:attachmentId}],rowCount:1};}
+  if(sql.startsWith('SELECT * FROM attachments'))return {rows:[{id:attachmentId,scope_id:scopeId,state:'active'}],rowCount:1};
+  if(sql.includes('SELECT 1 FROM ('))return {rows:linked?[{attachment_id:attachmentId}]:[],rowCount:linked?1:0};
+  if(sql.includes('INSERT INTO file_deletion_jobs'))job=true;
+  return {rows:[],rowCount:1};
+ });
+ (pool.query as jest.Mock).mockImplementation(query);
+ const release=jest.fn();(pool.connect as jest.Mock).mockResolvedValue({query,release});
+ try{
+  expect((await request(app).post(`/user-groups/${id}/notes`).send({title:'Imagen',images:['/uploads/group-note-images/persistida.png']})).status).toBe(400);
+  expect((await request(app).delete(`/user-groups/${id}/notes/${noteId}`)).status).toBe(200);
+  expect(pool.connect).toHaveBeenCalledTimes(1);expect(linked).toBe(false);expect(job).toBe(true);
+  expect(query).toHaveBeenCalledWith('COMMIT');expect(release).toHaveBeenCalledTimes(1);
+  const calls=query.mock.calls.map(([sql])=>sql);
+  expect(calls.findIndex(sql=>sql.includes('INSERT INTO file_deletion_jobs'))).toBeLessThan(calls.findIndex(sql=>sql.startsWith('DELETE FROM group_notes')));
+  expect(unlink).not.toHaveBeenCalled();
+ }finally{unlink.mockRestore();}
+});
+```
+
+Es un doble de frontera, no evidencia de atomicidad: esa evidencia permanece en test:pg. El nombre cambia porque unlink se ejecuta en el worker, nunca en el controlador.
+
+PB-44, `groupAccess.test.ts`: en su beforeEach, antes del matcher JOIN group_members, insertar estos casos en la implementación de query:
+
+```ts
+if(['BEGIN','COMMIT','ROLLBACK'].includes(sql)||sql.startsWith('SET LOCAL'))return {rows:[],rowCount:0};
+if(sql.includes('FROM attachment_scopes'))return {rows:[{id:'550e8400-e29b-41d4-a716-446655440004',kind:'group',group_id:group}],rowCount:1};
+if(sql.includes('INSERT INTO attachment_scopes'))return {rows:[],rowCount:1};
+if(sql.includes('FROM attachment_budget'))return {rows:[{singleton:true}],rowCount:1};
+if(sql.includes('FROM user_groups'))return {rows:[{id:group}],rowCount:1};
+if(sql.startsWith('DELETE FROM group_note_attachments'))return {rows:[],rowCount:0};
+```
+
+Después de configurar query, añadir el cliente para el recorrido real del controlador a repo.tx:
+
+```ts
+(pool.connect as jest.Mock).mockReset().mockResolvedValue({
+ query:jest.fn((sql:string,args?:unknown[])=>query(sql,args)),release:jest.fn(),
+});
+```
+
+Conservar los dos it.each con put/delete/patch. En el caso `miembro actual llega al controlador %s`, añadir dentro de `if(method==='delete')` las aserciones `expect(pool.connect).toHaveBeenCalledTimes(1); expect(deleteImage).not.toHaveBeenCalled();`. El middleware de pertenencia existente sigue devolviendo 403 al expulsado antes del controlador; no se cambia ese nombre ni se simula la respuesta de autorización. Los nueve casos restantes de este archivo deben pasar.
+
+PB-44, `notes.controller.test.ts`: el mock de runtime de 12.5 solo cubre crear nota. Añadir import de `lockStorage,unlinkTargets` y este mock independiente del repositorio para las guardas unitarias de noteLifecycle:
+
+```ts
+jest.mock('../attachments/repository',()=>({
+ ...jest.requireActual('../attachments/repository'),lockStorage:jest.fn(),unlinkTargets:jest.fn(),
+}));
+```
+
+En su beforeEach añadir:
+
+```ts
+(lockStorage as jest.Mock).mockResolvedValue(undefined);
+(unlinkTargets as jest.Mock).mockResolvedValue(undefined);
+```
+
+En query del cliente de connect, antes de delegar a mockPool.query, añadir `if(sql.includes('FROM attachment_scopes'))return {rows:[],rowCount:0};`. Conservar los bypass BEGIN/COMMIT/ROLLBACK y DELETE FROM shared_notes. Así las nuevas consultas de ámbitos/bloqueos no consumen las respuestas mockResolvedValueOnce de selección de nota y mutación. Mantener los cuatro casos existentes y añadir sus aserciones:
+
+- `deleteNote (soft delete) / should soft delete a note successfully`: `expect(lockStorage).toHaveBeenCalledTimes(1); expect(unlinkTargets).not.toHaveBeenCalled();`.
+- `deleteNote (soft delete) / should permanently delete a note that is already in trash`: `expect(unlinkTargets).toHaveBeenCalledWith(expect.anything(),'personal',[noteId],expect.any(Date));`.
+- `deleteNote (soft delete) / should call next with NotFoundError when note not found`: `expect(unlinkTargets).not.toHaveBeenCalled();`, conservando su 404.
+- `restoreNote / should restore a deleted note successfully`: `expect(lockStorage).toHaveBeenCalledTimes(1); expect(unlinkTargets).not.toHaveBeenCalled();`.
+
+Hay cuatro casos existentes en esos dos describe, no un caso emptyTrash en la base leída. Dentro del describe exterior `Notes Controller`, añadir exactamente uno:
+
+```ts
+describe('emptyTrash',()=>{
+ it('vacía papelera después de retirar sus enlaces',async()=>{
+  const noteId='nota-en-papelera';
+  (mockPool.query as jest.Mock).mockResolvedValueOnce({rows:[{id:noteId,is_deleted:true}],rowCount:1}).mockResolvedValueOnce({rows:[],rowCount:1});
+  await controller.emptyTrash(mockReq as Request,mockRes as Response,mockNext);
+  expect(mockNext).not.toHaveBeenCalled();expect(lockStorage).toHaveBeenCalledTimes(1);
+  expect(unlinkTargets).toHaveBeenCalledWith(expect.anything(),'personal',[noteId],expect.any(Date));
+  expect(mockRes.json).toHaveBeenCalledWith({message:'Papelera vaciada exitosamente'});
+ });
+});
+```
+
+Este caso nuevo suma una unitaria. Ningún test PG usa esos dobles de lockStorage/unlinkTargets.
+
+- [ ] **Step 4: Verde.** Comando de Step 2; esperado 1 suite/10 casos PASS. Ejecutar después `(cd backend && npm run test:pg -- --runInBand --runTestsByPath src/__tests__/pg/app.test.ts)`; esperado 1 suite/4 casos PASS con reemplazo y baja completos mediante worker. Ejecutar después `(cd backend && npm test -- --runInBand --runTestsByPath src/__tests__/writeContracts.routes.test.ts src/__tests__/groupAccess.test.ts src/__tests__/notes.controller.test.ts src/__tests__/accountDeletion.test.ts src/__tests__/account.controller.test.ts)`; esperado PASS, groupAccess 9 casos y notes.controller un caso más que B11. Las demás guardas B6 se conservan para el gate final.
+- [ ] **Step 5: Formato y tipos.** `(cd backend && npx prettier --write src/attachments/worker.ts src/__tests__/pg/attachmentDeletion.test.ts src/utils/noteLifecycle.ts src/controllers/usergroup/GroupNoteController.ts src/controllers/accountController.ts src/services/accountDeletion.ts src/index.ts src/__tests__/pg/app.test.ts src/__tests__/writeContracts.routes.test.ts src/__tests__/groupAccess.test.ts src/__tests__/notes.controller.test.ts src/__tests__/accountDeletion.test.ts src/__tests__/account.controller.test.ts)` y `(cd backend && npm run typecheck)`; esperado rc 0.
+- [ ] **Step 6: Commit.** `git add backend/src` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(adjuntos): recupera trabajos y borra archivos sin cascadas"`; esperado los archivos enumerados y +1 suite/+10 PG, más una unitaria en notes.controller.
+
+### Task 12.7: Convertir el histórico y cerrar las métricas de almacenamiento
+
+**Files:** crear `backend/src/attachments/canonicalBackfill.ts`, `backend/src/__tests__/pg/attachmentCanonicalBackfill.test.ts`; modificar `backend/src/scripts/backfillAttachments.ts`, `backend/src/attachments/inventory.ts`, `backend/src/attachments/metrics.ts`, `backend/src/scripts/preflightB.ts`, `backend/src/attachments/worker.ts`.
+
+**Interfaces:** Consumes: inventario y relleno B10, originales conservados, decisiones explícitas de cuarentena, reserva y storage B12. Produces: conversión histórica reanudable, cuotas reales sin borrar sobrecuota, métricas reales de reservas/jobs y deadline aplicado a cada lectura/hash. No ejecuta el corte en producción.
+
+- [ ] **Step 1: Prueba roja.** Crear:
+
+```ts
+import fs from 'fs/promises';import {createHash} from 'crypto';
+import {storageFixture,storageEnv} from '../helpers/storageFixture';import {synthetic} from '../helpers/syntheticImages';
+import {convertHistorical} from '../../attachments/canonicalBackfill';import {registryMetrics} from '../../attachments/metrics';
+let f:Awaited<ReturnType<typeof storageFixture>>;
+beforeEach(async()=>{f=await storageFixture();});afterEach(async()=>{await f.close();});
+async function historical(){
+ const b=await synthetic('jpeg');await fs.mkdir(f.root+'/note-images');await fs.writeFile(f.root+'/note-images/synthetic.jpg',b);
+ const inv=(await f.db.pool.query(`INSERT INTO attachment_inventory(physical_id,paths,bytes,fingerprint,category,phase,updated_at)
+ VALUES('synthetic:1',ARRAY['note-images/synthetic.jpg'],$1,$2,'regular','associated',$3) RETURNING id`,[b.length,createHash('sha256').update(b).digest('hex'),f.now()])).rows[0].id;
+ const a=(await f.db.pool.query(`INSERT INTO attachments(inventory_id,scope_id,uploader_id,bytes,state,created_at,updated_at)
+ VALUES($1,$2,$3,$4,'pending',$5,$5) RETURNING *`,[inv,f.personal,f.ids.Owner,b.length,f.now()])).rows[0];
+ await f.db.pool.query('INSERT INTO note_attachments VALUES($1,$2,1)',[f.note,a.id]);return {a,b};
+}
+it('convierte, activa y conserva original e inventario físico',async()=>{
+ const {a,b}=await historical();await convertHistorical(f.repo,f.root,async()=>{},storageEnv);
+ const row=(await f.db.pool.query('SELECT * FROM attachments WHERE id=$1',[a.id])).rows[0];
+ expect(row.state).toBe('active');expect(row.canonical_ready).toBe(true);
+ expect(await fs.readFile(f.root+'/note-images/synthetic.jpg')).toEqual(b);
+ expect((await f.db.pool.query('SELECT original_bytes FROM attachment_storage_usage')).rows[0].original_bytes).toBe(String(b.length));
+});
+it('repetir conversión no cambia clave ni duplica reservas',async()=>{
+ const {a}=await historical();await convertHistorical(f.repo,f.root,async()=>{},storageEnv);await convertHistorical(f.repo,f.root,async()=>{},storageEnv);
+ expect((await f.db.pool.query('SELECT object_key FROM attachments WHERE id=$1',[a.id])).rows[0].object_key).toBe(a.object_key);
+ expect((await f.db.pool.query('SELECT count(*) n FROM attachment_reservations WHERE attachment_id=$1',[a.id])).rows[0].n).toBe('1');
+});
+it('original cambiado bloquea sin publicarlo ni borrarlo',async()=>{
+ const {a}=await historical();await fs.writeFile(f.root+'/note-images/synthetic.jpg',await synthetic('png'));
+ await expect(convertHistorical(f.repo,f.root,async()=>{},storageEnv)).rejects.toThrow('historico_cambiado');
+ expect((await f.db.pool.query('SELECT canonical_ready FROM attachments WHERE id=$1',[a.id])).rows[0].canonical_ready).toBe(false);
+});
+it('la conversión histórica no borra cuentas por encima de cuota',async()=>{
+ const {a}=await historical();await f.db.pool.query(`INSERT INTO attachments(scope_id,bytes,state,created_at,updated_at) VALUES($1,262144000,'quarantine',$2,$2)`,[f.personal,f.now()]);
+ await convertHistorical(f.repo,f.root,async()=>{},storageEnv);expect((await f.db.pool.query('SELECT state FROM attachments WHERE id=$1',[a.id])).rows[0].state).toBe('active');
+ await expect(f.repo.reserve(f.ids.Owner,{kind:'personal'})).rejects.toMatchObject({code:'ATTACHMENT_QUOTA'});
+});
+it('métricas consultan reservas y trabajos reales',async()=>{
+ await f.repo.reserve(f.ids.Owner,f.personalTarget);
+ const c=await f.db.pool.connect();try{const m=await registryMetrics(c,f.root);expect(m.adjuntos_reservas_vigentes).toBe(1);expect(m.adjuntos_trabajos_pendientes).toBe(0);}finally{c.release();}
+});
+it('deadline interrumpe lecturas y hashes aun con muchos activos',async()=>{
+ for(let i=0;i<130;i++)await f.object(f.personal);
+ let ticks=0;const guard=()=>{if(++ticks>20)throw new Error('limite');};
+ const c=await f.db.pool.connect();try{await expect(registryMetrics(c,f.root,new Set(),guard)).rejects.toThrow('limite');expect(ticks).toBeLessThan(30);}finally{c.release();}
+});
+```
+
+- [ ] **Step 2: Rojo.** `(cd backend && npm run test:pg -- --runInBand --runTestsByPath src/__tests__/pg/attachmentCanonicalBackfill.test.ts)`; esperado conversión ausente, reservas no aplicables y deadline no propagado.
+- [ ] **Step 3: Implementación mínima.** Crear `canonicalBackfill.ts`:
+
+```ts
+import {readBudget} from './budget';import fs from 'fs/promises';
+import {AttachmentRepository,lockStorage,references} from './repository';import {readRegular} from './inventory';
+import {storage} from './storage';import {recodeImage} from './imageInspection';
+export async function convertHistorical(repo:AttachmentRepository,root:string,checkpoint:(stage:string)=>Promise<void>=async()=>{},env:NodeJS.ProcessEnv=process.env){
+ const b=readBudget(env),c=await repo.db.connect();let cursor='00000000-0000-0000-0000-000000000000';
+ try{
+  for(;;){
+   const a=(await c.query(`SELECT a.*,i.paths,i.fingerprint FROM attachments a JOIN attachment_inventory i ON i.id=a.inventory_id
+    WHERE a.id>$1 AND a.state='pending' AND NOT a.canonical_ready AND i.phase='associated' ORDER BY a.id LIMIT 1`,[cursor])).rows[0];
+   if(!a)break;cursor=a.id;
+   await c.query('SELECT pg_advisory_lock(hashtextextended($1,12))',[a.id]);
+   try{
+    const original=await readRegular(root,a.paths[0]);
+    if(original.changed||original.fingerprint!==a.fingerprint)throw new Error('historico_cambiado');
+    await c.query('BEGIN');try{
+     await lockStorage(c,[a.scope_id]);
+     const live=(await c.query('SELECT state,canonical_ready FROM attachments WHERE id=$1 FOR UPDATE',[a.id])).rows[0];
+     if(live.state!=='pending'||live.canonical_ready){await c.query('ROLLBACK');continue;}
+     const use=(await c.query('SELECT * FROM attachment_storage_usage')).rows[0],stat=await fs.statfs(root,{bigint:true});
+     const held=(await c.query('SELECT physical_bytes,state FROM attachment_reservations WHERE attachment_id=$1',[a.id])).rows[0];
+     const existing=held&&['held','reclaiming'].includes(held.state)?BigInt(held.physical_bytes):0n;
+     const bytes=BigInt(use.original_bytes)+BigInt(use.canonical_bytes)+BigInt(use.reserved_bytes)-existing+20971520n;
+     const backup=b.backupSameDevice?bytes+BigInt(b.backupDbBytes):0n;
+     if(bytes+backup>BigInt(b.maxBytes)||stat.bavail*stat.bsize<BigInt(b.reserveBytes)+20971520n+backup)throw new Error('presupuesto_insuficiente');
+     await c.query(`INSERT INTO attachment_reservations(attachment_id,scope_id,logical_bytes,lease_until,updated_at)
+      VALUES($1,$2,0,$3,$4) ON CONFLICT(attachment_id) DO UPDATE SET state='held',token=gen_random_uuid(),
+      stage='reserved',logical_bytes=0,physical_bytes=20971520,lease_until=EXCLUDED.lease_until,updated_at=EXCLUDED.updated_at`,[a.id,a.scope_id,new Date(+repo.now()+60000),repo.now()]);
+     await c.query('COMMIT');
+    }catch(e){await c.query('ROLLBACK');throw e;}
+    await checkpoint('reserved');
+    await storage(root,a.object_key,async s=>{
+     await s.remove('input');await s.remove('output');await s.remove('final');
+     await s.write('input',original.buffer);await checkpoint('input');
+     const out=await recodeImage(original.buffer);await s.write('output',out.data);await checkpoint('output');
+     await s.publish();await checkpoint('moved');await s.remove('input');
+     await c.query('BEGIN');try{
+      await lockStorage(c,[a.scope_id]);
+      const refs=(await c.query(`SELECT 1 FROM (${references}) r WHERE attachment_id=$1 LIMIT 1`,[a.id])).rowCount;
+      if(!refs)throw new Error('historico_sin_referencia');
+      const updated=await c.query(`UPDATE attachments SET state='active',canonical_ready=true,bytes=$2,format=$3,width=$4,height=$5,updated_at=$6
+       WHERE id=$1 AND state='pending' AND NOT canonical_ready`,[a.id,out.data.length,out.inspection.outputFormat,out.inspection.width,out.inspection.height,repo.now()]);
+      if(updated.rowCount!==1)throw new Error('historico_cambiado');
+      await c.query("UPDATE attachment_reservations SET state='complete',stage='moved',logical_bytes=0,physical_bytes=0,updated_at=$2 WHERE attachment_id=$1",[a.id,repo.now()]);
+      await c.query('COMMIT');
+     }catch(e){await c.query('ROLLBACK');throw e;}
+    });await checkpoint('confirmed');
+   }finally{await c.query('SELECT pg_advisory_unlock(hashtextextended($1,12))',[a.id]);}
+  }
+ }finally{c.release();}
+}
+```
+
+Los tests pasan configuración sintética explícita. La lectura y la reserva ocurren bajo exclusión, y una repetición elimina únicamente canónicos todavía no publicables y temporales de esa clave; nunca originales. Si se corta después de confirmar, la consulta ya no selecciona el objeto. Si se corta antes, reserva y bytes permanecen contabilizados hasta reanudar. Las anomalías nuevas bloquean el relleno; no se convierten en decisiones del operador implícitas.
+
+En la consulta `expired` de 12.6, restringir el primer término a `r.state='held' AND r.lease_until<=$1 AND a.inventory_id IS NULL`. Las conversiones históricas interrumpidas se reanudan con este comando bajo pausa, no las cancela el recolector de uploads. El preflight las cuenta como reservas vencidas y bloquea la reapertura hasta resolverlas.
+
+En `backfillAttachments.ts`, importar `convertHistorical` y `AttachmentRepository`, y después de `await runBackfill(...)` añadir:
+
+```ts
+await convertHistorical(new AttachmentRepository(pool,process.env,()=>new Date(),async()=>{
+ const s=await fs.promises.statfs(getUploadsDir(),{bigint:true});return s.bavail*s.bsize;
+}),getUploadsDir());
+```
+
+El script existente tiene la variable `pool` inicializada en ese punto y usa `getUploadsDir()`. Añadir `import fs from 'fs';`. El comando existente de relleno sigue siendo el único comando operativo: ahora completa registro y conversión. Su catch conserva exclusivamente la categoría literal de fallo. El inventario adicional sigue usando `scanInventory`: archivos sin asociación, temporales no registrados y claves desconocidas no se borran, se incorporan a cuarentena mediante el circuito de decisiones B10. Las reservas registradas sí se limpian por 12.6. No añadir una regla «más antiguo que» para huérfanos.
+
+Antes de repetir el comando completo, impedir que sus propios canónicos alteren el snapshot histórico de B10. Añadir quinto parámetro `managed:ReadonlySet<string>=new Set()` a `scanInventory`. En `walk`, después de calcular `relative` y `anchored`, insertar `if(managed.has(relative))continue;`. Añadir a `inventory.ts`:
+
+```ts
+export async function managedStoragePaths(c:ClientBase):Promise<Set<string>>{
+ const paths=new Set<string>();
+ if(!(await c.query("SELECT to_regclass('attachments') t")).rows[0].t)return paths;
+ for(const a of (await c.query("SELECT object_key FROM attachments WHERE state<>'deleted'")).rows)paths.add('objects/'+a.object_key);
+ if((await c.query("SELECT to_regclass('attachment_reservations') t")).rows[0].t){
+  for(const a of (await c.query(`SELECT a.object_key FROM attachments a JOIN attachment_reservations r ON r.attachment_id=a.id WHERE r.state IN ('held','reclaiming')`)).rows){
+   paths.add('tmp/'+a.object_key+'.input');paths.add('tmp/'+a.object_key+'.output');
+  }
+ }
+ return paths;
+}
+```
+
+Importar ese helper en `backfill.ts` y sustituir su llamada por `scanInventory(root,refs,origins,()=>false,await managedStoragePaths(c))`. En `preflightB.ts`, pasar como quinto argumento `await managedStoragePaths({query:q} as unknown as ClientBase)`. Las rutas desconocidas, symlinks y archivos con claves sin registro siguen inventariándose. Las conocidas se verifican por registro, reservas y lectura de activos, sin duplicarlas como originales. Añadir `backfill.ts` a Files, Prettier y commit de esta tarea. La guarda B10 de snapshot conserva su ejecución dirigida del Step 4; el helper solo excluye las ubicaciones acreditadas por el registro.
+
+En `inventory.ts`, ampliar `readRegular(root,relative,guard:()=>void=()=>{})`. Añadir `guard();` antes de `openRelative`, dentro del while antes de cada `h.read` y justo antes de `createHash`. El cálculo del hash se extrae de la expresión de retorno:
+
+```ts
+guard();
+const fingerprint=createHash('sha256').update(buffer).digest('hex');
+guard();
+```
+
+El retorno usa `fingerprint`. En `registryMetrics`, añadir cuarto argumento `guard:()=>void=()=>{}`. Sustituir desde `m.adjuntos_activos_ausentes = 0` hasta antes de `return m` por:
+
+```ts
+m.adjuntos_activos_ausentes=0;
+let cursor='00000000-0000-0000-0000-000000000000';
+for(;;){
+ guard();
+ const active=(await c.query("SELECT id,object_key FROM attachments WHERE state='active' AND id>$1 ORDER BY id LIMIT 128",[cursor])).rows;
+ if(!active.length)break;
+ for(const a of active){
+  guard();try{await readRegular(root,'objects/'+a.object_key,guard);}
+  catch{guard();m.adjuntos_activos_ausentes=Number(m.adjuntos_activos_ausentes)+1;}
+  cursor=a.id;
+ }
+}
+if((await c.query("SELECT to_regclass('attachment_reservations') t")).rows[0].t){
+ const r=(await c.query(`SELECT count(*) FILTER(WHERE state='held' AND lease_until>CURRENT_TIMESTAMP)::text vigente,
+ count(*) FILTER(WHERE state IN ('held','reclaiming') AND lease_until<=CURRENT_TIMESTAMP)::text vencida FROM attachment_reservations`)).rows[0];
+ m.adjuntos_reservas_vigentes=Number(r.vigente);m.adjuntos_reservas_vencidas=Number(r.vencida);
+ const j=(await c.query(`SELECT count(*) FILTER(WHERE state='pending')::text pending,
+ count(*) FILTER(WHERE state='leased')::text leased,count(*) FILTER(WHERE state='retry')::text retry,
+ count(*) FILTER(WHERE state='done')::text done,count(*) FILTER(WHERE state<>'done' AND updated_at<CURRENT_TIMESTAMP-interval '1 hour')::text stalled FROM file_deletion_jobs`)).rows[0];
+ for(const [key,column] of [['pendientes','pending'],['arrendados','leased'],['reintentables','retry'],['terminados','done'],['sin_avance','stalled']])m['adjuntos_trabajos_'+key]=Number(j[column]);
+ m.adjuntos_diferencias_cuota=Number((await c.query(`SELECT count(*) n FROM attachment_scope_usage u WHERE u.bytes IS DISTINCT FROM
+  ((SELECT coalesce(sum(bytes),0) FROM attachments a WHERE a.scope_id=u.id AND a.state<>'deleted')+
+   (SELECT coalesce(sum(logical_bytes),0) FROM attachment_reservations r WHERE r.scope_id=u.id AND r.state IN ('held','reclaiming')))`)).rows[0].n);
+}
+```
+
+Añadir quinto argumento `at:Date=new Date()` a `registryMetrics`; sustituir los `CURRENT_TIMESTAMP` de las consultas nuevas por `$1` y pasar `[at]`. En el test de métricas pasar `()=>{}` y `f.now()`. El tiempo del informe y el del worker quedan inyectables. La categoría tabla ausente solo permanece en el preflight previo contra un esquema que aún no tiene 008; con 008 todas las reservas/jobs son números reales. En `preflightB.ts`, pasar a `registryMetrics`:
+
+```ts
+()=>{if(failed||now()>=deadline)throw new Error('limite');},new Date(now())
+```
+
+El catch existente marca `resultado='incompleto'`, nunca convierte un deadline en cero objetos ausentes. No permitir que el guard se absorba dentro del catch de disco. La paginación mantiene memoria acotada con muchos activos.
+
+- [ ] **Step 4: Verde.** Comando de Step 2; esperado 1 suite/6 casos PASS. `(cd backend && npm run test:pg -- --runInBand --runTestsByPath src/__tests__/pg/attachmentPreflight.test.ts src/__tests__/pg/attachmentBackfill.test.ts)`; esperado guardas B10 PASS; sustituir sus expectativas de reservas/jobs ausentes por contadores cero cuando el fixture migra hasta 008. Conservar ausencia explícita para el fixture pre-008.
+- [ ] **Step 5: Formato y tipos.** `(cd backend && npx prettier --write src/attachments/canonicalBackfill.ts src/attachments/inventory.ts src/attachments/metrics.ts src/attachments/worker.ts src/scripts/backfillAttachments.ts src/scripts/preflightB.ts src/__tests__/pg/attachmentCanonicalBackfill.test.ts)` y `(cd backend && npm run typecheck)`; esperado rc 0.
+- [ ] **Step 6: Commit.** `git add backend/src` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(adjuntos): completa conversión histórica y métricas"`; esperado los archivos enumerados y +1 suite/+6 PG.
+
+### Task 12.8: Añadir y quitar por id en notas, grupos y perfil
+
+**Files:** crear `frontend/src/services/attachments.ts`, `frontend/src/services/__tests__/attachments.test.ts`; modificar `frontend/src/config/config.ts`, `frontend/src/types/index.ts`, `hooks/useNotes.ts`, `hooks/useUserGroups.ts`, `pages/Groups.tsx`, `pages/settings.tsx`, `services/api.ts`, `services/accountService.ts`, `contexts/NotesContext.tsx`, `components/Notes/NoteCard.tsx`, `components/Notes/CreateNoteForm.tsx`, `components/Notes/NotesContent.tsx`, `components/UserGroups/GroupNotes.tsx`, `components/UserGroups/GroupNotesGrid.tsx`, `components/UserGroups/CreateGroupNoteForm.tsx` y `hooks/__tests__/useUserGroups.uploads.test.ts` (todos bajo `frontend/src/`).
+
+**Interfaces:** Consumes: `api` y su coordinador B7, descriptores relativos B11, endpoints B12. Produces: ids en todas las mutaciones, pendientes de borrador y mensajes españoles cerrados. No añade un POST de refresh ni una cola de renovación.
+
+- [ ] **Step 1: Prueba roja.** Crear `attachments.test.ts`:
+
+```ts
+import {beforeEach,expect,it,vi} from 'vitest';import api from '../api';
+import {attachments,attachmentMessage} from '../attachments';
+vi.mock('../api',()=>({default:{post:vi.fn(),delete:vi.fn()}}));
+const id='11111111-1111-4111-8111-111111111111';
+const item={id,width:2,height:3,type:'image/png',url:`/api/media/pending/${id}/attachments/${id}`};
+beforeEach(()=>{
+ vi.mocked(api.post).mockResolvedValue({data:{attachment:item,items:[item]}});
+ vi.mocked(api.delete).mockResolvedValue({status:204});
+});
+it.each([
+ ['ATTACHMENT_FORMAT','Formato de imagen inválido'],['ATTACHMENT_LIMIT','Límite de imagen o adjuntos alcanzado'],
+ ['ATTACHMENT_QUOTA','Cuota de almacenamiento agotada'],['ATTACHMENT_TEMPORARY','Fallo temporal. Inténtalo de nuevo'],
+])('mensaje cerrado %s',(code,message)=>{expect(attachmentMessage({response:{data:{code}}})).toBe(message);});
+it.each([
+ [{kind:'personal' as const,id},'/notes/'+id+'/attachments'],
+ [{kind:'group' as const,id,groupId:id},'/user-groups/'+id+'/notes/'+id+'/attachments'],
+ [{kind:'profile' as const},'/account/attachments'],
+])('asocia y borra con id en %s',async(t,url)=>{
+ await attachments.add(t,id);await attachments.remove(t,id);
+ expect(api.post).toHaveBeenCalledWith(url,{attachmentId:id});expect(api.delete).toHaveBeenCalledWith(url+'/'+id);
+});
+it('subida sin nombre físico devuelto y borrador descartable',async()=>{
+ const result=await attachments.upload({kind:'personal'},new File(['synthetic'],'synthetic.png',{type:'image/png'}));
+ expect(result).toEqual(item);expect(api.post).toHaveBeenCalledWith('/notes/upload-image',expect.any(FormData),{headers:{'Content-Type':undefined}});
+ await attachments.discard(id);expect(api.delete).toHaveBeenCalledWith('/attachments/pending/'+id);
+});
+it('grupo usa contexto y jamás el alias muerto',async()=>{
+ await attachments.upload({kind:'group',id,groupId:id},new File(['synthetic'],'synthetic.png'));
+ expect(api.post).toHaveBeenCalledWith(`/user-groups/${id}/notes/upload-image?noteId=${id}`,expect.any(FormData),{headers:{'Content-Type':undefined}});
+});
+it('caducidad y error desconocido no divulgan mensajes del servidor',()=>{
+ expect(attachmentMessage({response:{data:{code:'ATTACHMENT_EXPIRED'}}})).toBe('La imagen pendiente ha caducado. Vuelve a subirla');
+ expect(attachmentMessage(new Error('/ruta/privada'))).toBe('Fallo temporal. Inténtalo de nuevo');
+});
+```
+
+Son diez casos. `vi.fn()` no tiene implementación al declarar el módulo; todas se asignan en `beforeEach` por `mockReset:true`.
+
+- [ ] **Step 2: Rojo.** `(cd frontend && npx vitest run src/services/__tests__/attachments.test.ts --maxWorkers=1)`; esperado servicio ausente.
+- [ ] **Step 3: Implementación mínima.** En `frontend/src/config/config.ts`, eliminar el comentario `// Rutas para imágenes` y la propiedad `UPLOAD_PATH: '/uploads/profile-images/',`; no tienen consumidores. Crear `services/attachments.ts`:
+
+```ts
+import api from './api';import {descriptorUrl} from '../utils/mediaDescriptor';
+export interface Attachment{id:string;width:number;height:number;type:string;url:string}
+export interface AttachmentTarget{kind:'personal'|'group'|'profile';id?:string;groupId?:string}
+const base=(t:AttachmentTarget)=>t.kind==='profile'?'/account':t.kind==='group'?`/user-groups/${t.groupId}/notes/${t.id}`:`/notes/${t.id}`;
+export const attachments={
+ async upload(t:AttachmentTarget,file:File):Promise<Attachment>{
+  const form=new FormData();form.append('image',file);
+  const route=t.kind==='profile'?'/account/upload-profile-image':t.kind==='group'?`/user-groups/${t.groupId}/notes/upload-image`:'/notes/upload-image';
+  const r=await api.post(route+(t.id?'?noteId='+encodeURIComponent(t.id):''),form,{headers:{'Content-Type':undefined}});
+  const a=r.data.attachment as Attachment;if(!descriptorUrl(a))throw new Error('ATTACHMENT_TEMPORARY');return a;
+ },
+ async add(t:AttachmentTarget,id:string):Promise<Attachment[]>{return (await api.post(base(t)+'/attachments',{attachmentId:id})).data.items;},
+ async remove(t:AttachmentTarget,id:string){await api.delete(base(t)+'/attachments/'+encodeURIComponent(id));},
+ async discard(id:string){await api.delete('/attachments/pending/'+encodeURIComponent(id));},
+};
+export function attachmentMessage(error:unknown):string{
+ const code=(error as {response?:{data?:{code?:string}}})?.response?.data?.code;
+ const messages:Record<string,string>={
+  ATTACHMENT_FORMAT:'Formato de imagen inválido',ATTACHMENT_LIMIT:'Límite de imagen o adjuntos alcanzado',
+  ATTACHMENT_QUOTA:'Cuota de almacenamiento agotada',ATTACHMENT_EXPIRED:'La imagen pendiente ha caducado. Vuelve a subirla',
+  ATTACHMENT_DENIED:'No tienes permiso para cambiar estas imágenes',
+ };
+ return messages[code||'']||'Fallo temporal. Inténtalo de nuevo';
+}
+```
+
+Añadir en `types/index.ts` el import de tipo `Attachment`; añadir `attachments?:Attachment[]` a Note, GroupNote y CreateGroupNoteData, `profile_attachment?:Attachment|null` a User y `attachmentIds?:string[]` a CreateGroupNoteData. Añadir:
+
+```ts
+export interface DraftNote{title:string;content:string;images:string[];attachments?:Attachment[]}
+```
+
+En `useNotes`, tipar `newNote` con `DraftNote`, importar el servicio y sustituir ambos handlers completos:
+
+```ts
+const handleImageUpload=async(e:React.ChangeEvent<HTMLInputElement>,noteId:string)=>{
+ const file=e.target.files?.[0];if(!file)return;
+ try{
+  const t={kind:'personal' as const,id:noteId==='new'?undefined:noteId};
+  const a=await attachments.upload(t,file);
+  if(noteId==='new')setNewNote(n=>({...n,attachments:[...(n.attachments||[]),a],images:[...n.images,a.url]}));
+  else{const items=await attachments.add(t,a.id);setNotes(ns=>ns.map(n=>n.id===noteId?{...n,attachments:items,images:items.map(x=>x.url)}:n));}
+  toast.success('Imagen añadida');
+ }catch(e){toast.error(attachmentMessage(e));}
+ finally{e.target.value='';}
+};
+const handleDeleteImage=async(noteId:string,attachmentId:string)=>{
+ try{
+  await attachments.remove({kind:'personal',id:noteId},attachmentId);
+  setNotes(ns=>ns.map(n=>{if(n.id!==noteId)return n;const items=(n.attachments||[]).filter(a=>a.id!==attachmentId);return {...n,attachments:items,images:items.map(a=>a.url)};}));
+  toast.success('Imagen eliminada');
+ }catch(e){toast.error(attachmentMessage(e));}
+};
+```
+
+En `handleCreateNote`, enviar `{title:newNote.title.trim(),content:newNote.content.trim(),attachmentIds:(newNote.attachments||[]).map(a=>a.id)}`. Conservar respuesta completa y reseteo. En `noteService.createNote` de api.ts, sustituir el tipo `images?:string[]` por `attachmentIds?:string[]`; no retirar el interceptor B11 que elimina `images` y `attachments` de escrituras: `attachmentIds` y `attachmentId` sí pasan. Eliminar `uploadNoteImage` del servicio viejo una vez que no lo referencia ningún consumidor.
+
+En `NoteCard`, sustituir el map de imágenes por `(note.attachments||[]).map((a,index)=><NoteImage key={a.id} imageUrl={a.url} index={index} onDelete={()=>handleDeleteImage(note.id,a.id)}/>)`. La condición usa `note.attachments?.length`. En `NotesContext`, el segundo argumento de `handleDeleteImage` pasa a `attachmentId:string`. En `CreateNoteForm` y `NotesContent`, usar `DraftNote` donde aparece el tipo literal de `newNote`. En `CreateNoteForm`, importar attachments/attachmentMessage/toast y sustituir su map por:
+
+```tsx
+{(newNote.attachments||[]).map((a,index)=><NoteImage key={a.id} imageUrl={a.url} index={index} onDelete={()=>{
+ void attachments.discard(a.id).then(()=>setNewNote(n=>{const items=(n.attachments||[]).filter(x=>x.id!==a.id);return {...n,attachments:items,images:items.map(x=>x.url)};})).catch(e=>toast.error(attachmentMessage(e)));
+}}/>)}
+```
+
+Conservar el reset del borrador; los pendientes abandonados vencen a las 24 horas. No liberar cuota en el cliente.
+
+En `useUserGroups`, eliminar los handlers `handleImageUpload` y `handleDeleteImage` completos y sus propiedades de retorno, que no consume Groups. Esto retira el POST muerto. Al crear, enviar explícitamente:
+
+```ts
+const response=await api.post(`/user-groups/${selectedGroup.id}/notes`,{
+ title:newNote.title,content:newNote.content,attachmentIds:(newNote.attachments||[]).map(a=>a.id),
+});
+```
+
+En `Groups.tsx`, importar el nuevo servicio y sustituir sus tres handlers completos:
+
+```ts
+const handleGroupImageUpload=async(e:React.ChangeEvent<HTMLInputElement>)=>{
+ const file=e.target.files?.[0];if(!file||!selectedGroup)return;
+ try{const a=await attachments.upload({kind:'group',groupId:selectedGroup.id},file);
+  setNewNote(n=>({...n,attachments:[...(n.attachments||[]),a],images:[...(n.images||[]),a.url]}));
+ }catch(e){toast.error(attachmentMessage(e));}finally{e.target.value='';}
+};
+const handleNoteImageUpload=async(e:React.ChangeEvent<HTMLInputElement>,noteId:string)=>{
+ const file=e.target.files?.[0];if(!file||!selectedGroup)return;
+ try{const t={kind:'group' as const,groupId:selectedGroup.id,id:noteId};const a=await attachments.upload(t,file);
+  await attachments.add(t,a.id);await selectGroup(selectedGroup.id);toast.success('Imagen añadida');
+ }catch(e){toast.error(attachmentMessage(e));}finally{e.target.value='';}
+};
+const handleDeleteNoteImage=async(noteId:string,attachmentId:string)=>{
+ if(!selectedGroup)return;
+ try{await attachments.remove({kind:'group',groupId:selectedGroup.id,id:noteId},attachmentId);
+  await selectGroup(selectedGroup.id);toast.success('Imagen eliminada');
+ }catch(e){toast.error(attachmentMessage(e));}
+};
+```
+
+En GroupNotes y GroupNotesGrid, cambiar el segundo argumento del callback a `attachmentId:string`. En el map de GroupNotes sustituir `note.images.map((imageUrl,index)` por `(note.attachments||[]).map((a,index)`, `key={a.id}`, `src={a.url}` sobre el `PrivateImage` de B11 y `handleDeleteImage(note.id,a.id)`. La condición usa `note.attachments?.length`. En CreateGroupNoteForm, incluir `handleImageUpload` en la desestructuración de props, importar `PrivateImage`, attachments, attachmentMessage y toast. Insertar antes de `button-container`:
+
+```tsx
+<label>Añadir imagen<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={handleImageUpload}/></label>
+{(newNote.attachments||[]).map(a=><div key={a.id}>
+ <PrivateImage src={a.url} alt="Imagen pendiente"/>
+ <button type="button" title="Eliminar imagen" onClick={()=>{
+  void attachments.discard(a.id).then(()=>setNewNote(n=>{const items=(n.attachments||[]).filter(x=>x.id!==a.id);return {...n,attachments:items,images:items.map(x=>x.url)};})).catch(e=>{if(!isSessionClosedError(e))toast.error(attachmentMessage(e));});
+ }}>Quitar</button>
+</div>)}
+```
+
+El borrador de grupo solo envía `attachmentIds` al crear. Su cancelación puede abandonar pendientes, que vencen sin convertirse en asociaciones.
+
+En `accountService.updateUserProfileImage` y la función homónima de `services/api.ts`, sustituir el cuerpo por:
+
+```ts
+const file=formData.get('image');if(!(file instanceof File))throw new Error('ATTACHMENT_FORMAT');
+const a=await attachments.upload({kind:'profile'},file);
+const items=await attachments.add({kind:'profile'},a.id);
+return items[0].url;
+```
+
+Para evitar import circular api/attachments, eliminar la función homónima sin consumidores de `api.ts` y conservar solo accountService. En settings, importar attachments/attachmentMessage; cambiar el retorno de `accountService.updateUserProfileImage` a `Promise<Attachment>`, retornar `items[0]` en vez de `items[0].url`, y usar en settings:
+
+```ts
+const image=await accountService.updateUserProfileImage(formData);
+updateUserProfile({profile_image:image.url,profile_attachment:image});
+refreshProfileImage(image.url);
+```
+
+Actualizar su tipo y los tests consumidores. Sustituir su catch por `catch(error){showMessage(attachmentMessage(error),'error');setImageError(true);}`. Añadir el handler y botón de eliminación:
+
+```tsx
+const removeProfileImage=async()=>{
+ const id=user?.profile_attachment?.id;if(!id)return;
+ try{await attachments.remove({kind:'profile'},id);updateUserProfile({profile_image:'',profile_attachment:null});refreshProfileImage('');showMessage('Imagen eliminada','success');}
+ catch(e){showMessage(attachmentMessage(e),'error');}
+};
+```
+
+```tsx
+{user?.profile_attachment&&<button type="button" onClick={()=>void removeProfileImage()} disabled={isUploadingImage}>Quitar imagen de perfil</button>}
+```
+
+En `useUserGroups.uploads.test.ts`, cambiar `const mockGet = vi.fn(async () => ({ data: { groups: [] } }))` por `const mockGet=vi.fn();`, conservando su implementación en beforeEach y el caso existente. Para pruebas de los handlers retirados, conservar el caso y afirmar que no se exportan; las mutaciones reales las prueba e2e. No añadir logs de errores dinámicos. Los errores `SessionClosedError` se siguen filtrando por B7: en cada catch nuevo, antes del mensaje, insertar `if(isSessionClosedError(e))return;` usando el export existente de `services/tokenStore`; para catch llamado `error`, pasar `error`.
+
+- [ ] **Step 4: Verde.** Comando de Step 2; esperado 1 archivo/10 casos PASS. `(cd frontend && npx vitest run src/hooks/__tests__/useUserGroups.uploads.test.ts src/services/__tests__/sessionCoordinator.test.ts --maxWorkers=1)`; esperado guardas verdes, sin segunda renovación.
+- [ ] **Step 5: Formato y tipos.** `(cd frontend && npx prettier --write src/config/config.ts src/services/attachments.ts src/services/__tests__/attachments.test.ts src/types/index.ts src/hooks/useNotes.ts src/hooks/useUserGroups.ts src/pages/Groups.tsx src/pages/settings.tsx src/services/api.ts src/services/accountService.ts src/contexts/NotesContext.tsx src/components/Notes/NoteCard.tsx src/components/Notes/CreateNoteForm.tsx src/components/Notes/NotesContent.tsx src/components/UserGroups/GroupNotes.tsx src/components/UserGroups/GroupNotesGrid.tsx src/components/UserGroups/CreateGroupNoteForm.tsx src/hooks/__tests__/useUserGroups.uploads.test.ts)`; después `(cd frontend && npm run typecheck)`; esperado rc 0.
+Guarda PB-45: `rg -n 'UPLOAD_PATH' frontend/src`; esperado ninguna salida y rc 1, que significa cero coincidencias; rc 2 es un error y bloquea la tarea.
+
+- [ ] **Step 6: Commit.** `git add frontend/src` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(adjuntos): añade controles por id y mensajes de cuota"`; esperado los archivos enumerados y +1 archivo/+10 Vitest.
+
+### Task 12.9: Matar procesos en las transiciones y demostrar recuperación real
+
+**Files:** crear `backend/src/__tests__/helpers/storageCrashChild.ts` y `backend/src/__tests__/pg/attachmentCrashes.test.ts`.
+
+**Interfaces:** Consumes: checkpoints de pipeline/worker, `testDb`, procesos Node y reloj inyectado. Produces: evidencia real de SIGKILL y reinicio, sin mocks de pg ni simulación de unlink. Los cambios de asociación/active son una única transacción SQL ya cubierta por rollback en 12.5; estados de cuarentena conservan las guardas B10.
+
+- [ ] **Step 1: Prueba roja.** Crear `attachmentCrashes.test.ts`:
+
+```ts
+import {fork} from 'child_process';import path from 'path';import fs from 'fs/promises';
+import {storageFixture,storageEnv} from '../helpers/storageFixture';import {runDeletionBatch} from '../../attachments/worker';
+let f:Awaited<ReturnType<typeof storageFixture>>;
+beforeEach(async()=>{f=await storageFixture();});afterEach(async()=>{await f.close();});
+async function killAt(mode:'upload'|'delete',stage:string,a:{id:string;object_key:string}){
+ const child=fork(path.join(__dirname,'../helpers/storageCrashChild.ts'),[],{
+  execArgv:['-r','ts-node/register/transpile-only'],stdio:['ignore','ignore','ignore','ipc'],
+  env:{PATH:process.env.PATH,TS_NODE_PROJECT:path.resolve('tsconfig.json')},
+ });
+ await new Promise<void>((resolve,reject)=>{
+  const timer=setTimeout(()=>{child.kill('SIGKILL');reject(new Error('checkpoint_no_alcanzado'));},15000);
+  child.once('error',e=>{clearTimeout(timer);reject(e);});
+  let reached=false;
+  child.on('message',message=>{if((message as {stage:string}).stage===stage){reached=true;child.kill('SIGKILL');}});
+  child.once('exit',(_code,signal)=>{clearTimeout(timer);if(reached&&signal==='SIGKILL')resolve();else reject(new Error('hijo_terminado_antes'));});
+  child.send({mode,stage,a,root:f.root,connection:f.db.connection,env:storageEnv,now:f.now().toISOString()});
+ });
+}
+it.each(['reserved','input','output','moved','confirmed'])('SIGKILL en subida %s conserva contabilidad',async stage=>{
+ const a=await f.repo.reserve(f.ids.Owner,f.personalTarget);await killAt('upload',stage,a);
+ const row=(await f.db.pool.query('SELECT state FROM attachments WHERE id=$1',[a.id])).rows[0];
+ expect(row.state).toBe(stage==='confirmed'?'pending':'reserved');
+ const r=(await f.db.pool.query('SELECT physical_bytes FROM attachment_reservations WHERE attachment_id=$1',[a.id])).rows[0];
+ expect(r.physical_bytes).toBe(stage==='confirmed'?'0':'20971520');
+ f.advance(stage==='confirmed'?86400000:61000);await runDeletionBatch(f.repo,f.root);
+ expect((await f.db.pool.query('SELECT state FROM attachments WHERE id=$1',[a.id])).rows[0].state).toBe('deleted');
+ expect((await fs.readdir(f.root+'/objects')).includes(a.object_key)).toBe(false);
+ expect(await fs.readdir(f.root+'/tmp')).toEqual([]);
+});
+it.each(['claimed','before_unlink','after_unlink','confirmed'])('SIGKILL del worker %s es idempotente',async stage=>{
+ await f.repo.add(f.ids.Owner,f.personalTarget,f.pending.id);await f.repo.remove(f.ids.Owner,f.personalTarget,f.pending.id);
+ await killAt('delete',stage,{id:f.pending.id,object_key:f.pending.key});
+ f.advance(31000);await runDeletionBatch(f.repo,f.root);
+ expect((await f.db.pool.query('SELECT state FROM file_deletion_jobs WHERE attachment_id=$1',[f.pending.id])).rows[0].state).toBe('done');
+ expect((await f.db.pool.query('SELECT state FROM attachments WHERE id=$1',[f.pending.id])).rows[0].state).toBe('deleted');
+ await expect(f.repo.add(f.ids.Owner,f.personalTarget,f.pending.id)).rejects.toMatchObject({code:'ATTACHMENT_EXPIRED'});
+});
+```
+
+- [ ] **Step 2: Rojo.** `(cd backend && npm run test:pg -- --runInBand --runTestsByPath src/__tests__/pg/attachmentCrashes.test.ts)`; esperado hijo no disponible, nunca presentar ese error como fallo de PostgreSQL. Las invariantes del código de 12.5/12.6 ya deberían estar verdes; aquí el rojo es el arnés de proceso ausente.
+- [ ] **Step 3: Implementación mínima del arnés.** Crear `storageCrashChild.ts`:
+
+```ts
+import {Pool,ClientConfig} from 'pg';import {AttachmentRepository} from '../../attachments/repository';
+import {uploadPipeline} from '../../attachments/pipeline';import {runDeletionBatch} from '../../attachments/worker';
+import {synthetic} from './syntheticImages';
+interface Input{mode:'upload'|'delete';stage:string;a:{id:string;object_key:string};root:string;connection:ClientConfig;env:NodeJS.ProcessEnv;now:string}
+process.once('message',async(input:Input)=>{
+ const pool=new Pool(input.connection),repo=new AttachmentRepository(pool,input.env,()=>new Date(input.now),async()=>10737418240n);
+ const checkpoint=async(stage:string)=>{
+  if(stage===input.stage){process.send?.({stage});await new Promise<void>(()=>{});}
+ };
+ try{
+  if(input.mode==='upload')await uploadPipeline(repo,input.root,input.a,()=>synthetic('png'),checkpoint);
+  else await runDeletionBatch(repo,input.root,checkpoint);
+  await pool.end();process.exit(0);
+ }catch{await pool.end();process.exit(2);}
+});
+```
+
+No se registra conexión, ruta ni id; IPC solo sincroniza un nombre de transición cerrado. El helper vive bajo `__tests__` y no se ejecuta en producción. `ts-node` ya existe en backend; no cambiar dependencias.
+
+- [ ] **Step 4: Verde.** Comando de Step 2; esperado 1 suite/9 casos PASS con nueve procesos terminados por SIGKILL y ninguna reserva o archivo del caso sin resolver. El directorio de cada caso se destruye en afterEach.
+- [ ] **Step 5: Formato y tipos.** `(cd backend && npx prettier --write src/__tests__/helpers/storageCrashChild.ts src/__tests__/pg/attachmentCrashes.test.ts)` y `(cd backend && npm run typecheck)`; esperado rc 0.
+- [ ] **Step 6: Commit.** `git add backend/src/__tests__/helpers/storageCrashChild.ts backend/src/__tests__/pg/attachmentCrashes.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "test(adjuntos): mata procesos y comprueba recuperación persistente"`; esperado +1 suite/+9 PG.
+
+### Task 12.10: Probar el recorrido HTTPS y aceptar el incremento completo
+
+**Files:** crear `e2e/tests/adjuntos-pipeline.spec.ts`; modificar `e2e/seed-media.cjs`, `e2e/helpers/media.ts`, `e2e/tests/imagen-nota.spec.ts`, `e2e/tests/perfil-y-grupo.spec.ts`, `docker-compose.e2e.yml`, `backend/package.json`, `frontend/package.json`, `backend/Dockerfile.image-check`. Conservar `scripts/e2e.sh`, su scanner, Caddy y el proyecto tras-recrear.
+
+**Interfaces:** Consumes: fixtures sintéticos B11, helpers A, worker B12 y coordinador B7. Produces: siete pruebas de navegador nuevas y reactivación de los casos existentes de subida. Gate, e2e y ARM son condiciones de integración; producción sigue esperando a B15.
+
+- [ ] **Step 1: Prueba roja.** Crear:
+
+```ts
+import {test,expect,Page} from '@playwright/test';import {mediaFixture} from '../helpers/media';
+import {loginUI,apiToken,auth} from '../helpers/users';import {png} from '../helpers/images';
+async function openNote(page:Page,label:string){const f=mediaFixture(label);await loginUI(page,f.owner);return {f,card:page.locator(`.note-card[data-note-id="${f.note}"]`)};}
+async function upload(page:Page,note:string){
+ const saved=page.waitForResponse(r=>r.url().endsWith(`/notes/${note}/attachments`)&&r.request().method()==='POST');
+ await page.locator('#image-input-'+note).setInputFiles(png('azul'));
+ const r=await saved;expect(r.status()).toBe(200);return (await r.json()).items.at(-1) as {id:string;url:string};
+}
+test('B12 personal añade y quita por id con denegación inmediata',async({page})=>{
+ const {f,card}=await openNote(page,'b12-note');const a=await upload(page,f.note);
+ await expect(card.locator(`img[src="${a.url}"]`)).toBeVisible();
+ const removed=page.waitForResponse(r=>r.url().endsWith('/attachments/'+a.id)&&r.request().method()==='DELETE');
+ await card.getByTitle('Eliminar imagen').last().click();expect((await removed).status()).toBe(204);
+ expect((await page.request.get(a.url)).status()).toBe(404);await page.reload();await expect(card.locator(`img[src="${a.url}"]`)).toHaveCount(0);
+});
+test('B12 grupo añade y quita desde su contexto',async({page})=>{
+ const f=mediaFixture('b12-group');await loginUI(page,f.owner);await page.goto('/groups');
+ await page.getByText('b12-group',{exact:true}).click();
+ const card=page.locator(`[data-note-id="${f.groupNote}"]`).first();
+ const saved=page.waitForResponse(r=>r.url().endsWith(`/notes/${f.groupNote}/attachments`)&&r.request().method()==='POST');
+ await card.locator('input[type="file"]').setInputFiles(png('verde'));
+ const a=(await (await saved).json()).items.at(-1);
+ await expect(card.locator(`img[src="${a.url}"]`)).toBeVisible();
+ await card.getByTitle('Eliminar imagen').last().click();await expect(card.locator(`img[src="${a.url}"]`)).toHaveCount(0);
+ expect((await page.request.get(a.url)).status()).toBe(404);
+});
+test('B12 perfil reemplaza y permite quitar',async({page})=>{
+ const f=mediaFixture('b12-profile');await loginUI(page,f.owner);await page.goto('/settings');
+ const saved=page.waitForResponse(r=>r.url().endsWith('/account/attachments')&&r.request().method()==='POST');
+ await page.locator('#profile-image-input').setInputFiles(png('rojo'));const a=(await (await saved).json()).items[0];
+ await expect(page.locator('img.profile-image')).toHaveAttribute('src',a.url);
+ expect((await page.request.get(f.profile)).status()).toBe(404);
+ await page.getByRole('button',{name:'Quitar imagen de perfil'}).click();await expect(page.locator('img.profile-image')).toHaveCount(0);
+ expect((await page.request.get(a.url)).status()).toBe(404);
+});
+test('B12 formato inválido muestra categoría española',async({page})=>{
+ const {f}=await openNote(page,'b12-format');
+ await page.locator('#image-input-'+f.note).setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from('<svg/>')});
+ await expect(page.getByText('Formato de imagen inválido',{exact:true})).toBeVisible();
+ await page.route('**/api/notes/upload-image*',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({code:'ATTACHMENT_TEMPORARY'})}));
+ await page.locator('#image-input-'+f.note).setInputFiles(png('rojo'));
+ await expect(page.getByText('Fallo temporal. Inténtalo de nuevo',{exact:true})).toBeVisible();
+});
+test('B12 límite de entrada muestra categoría española',async({page})=>{
+ const {f}=await openNote(page,'b12-limit');
+ await page.locator('#image-input-'+f.note).setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:Buffer.alloc(10485761)});
+ await expect(page.getByText('Límite de imagen o adjuntos alcanzado',{exact:true})).toBeVisible();
+});
+test('B12 sobrecuota permite leer editar texto y borrar',async({page})=>{
+ const {f,card}=await openNote(page,'b12-quota');
+ await page.locator('#image-input-'+f.note).setInputFiles(png('rojo'));
+ await expect(page.getByText('Cuota de almacenamiento agotada',{exact:true})).toBeVisible();
+ await expect(card.locator('img').first()).toBeVisible();
+ const token=await apiToken(page.request,f.owner);
+ expect((await page.request.put('/api/notes/'+f.note,{headers:auth(token),data:{content:'Texto sobre cuota'}})).status()).toBe(200);
+ await card.getByTitle('Eliminar imagen').click();await expect(card.locator('img.note-image')).toHaveCount(0);
+});
+test('B12 pendiente vencido se comunica sin repetir renovación',async({page})=>{
+ const {f}=await openNote(page,'b12-expired');let refreshes=0;
+ page.on('request',r=>{if(r.url().endsWith('/auth/refresh'))refreshes++;});
+ await page.route('**/api/notes/'+f.note+'/attachments',async route=>{
+  if(route.request().method()==='POST')await route.continue({postData:JSON.stringify({attachmentId:f.expiredAttachment})});
+  else await route.continue();
+ });
+ await page.locator('#image-input-'+f.note).setInputFiles(png('verde'));
+ await expect(page.getByText('La imagen pendiente ha caducado. Vuelve a subirla',{exact:true})).toBeVisible();expect(refreshes).toBe(0);
+});
+```
+
+El 503 añadido al caso de formato verifica exclusivamente el mensaje en navegador ante indisponibilidad de transporte; la reserva, autorización y formatos se prueban contra el backend real. La última prueba altera solo el id que enviaría una pestaña antigua; la autorización, caducidad y respuesta proceden del servidor y PostgreSQL reales. No simula la respuesta de error.
+
+- [ ] **Step 2: Rojo.** `bash scripts/e2e.sh`; esperado fallo de los siete casos por fixtures B12 ausentes. Los casos B11 de lectura/cookie/impresión son guardas verdes. No ejecutar el gate completo todavía.
+- [ ] **Step 3: Implementación mínima de fixtures y aceptación.** En `seed-media.cjs`, añadir a `labels`:
+
+```js
+'b12-note','b12-group','b12-profile','b12-format','b12-limit','b12-quota','b12-expired',
+```
+
+Dentro de `seed(label)`, después de insertar las tres asociaciones, añadir:
+
+```js
+let expiredAttachment;
+if(label.startsWith('b12-'))await pool.query('UPDATE user_groups SET name=$1 WHERE id=$2',[label,group]);
+if(label==='b12-quota')await pool.query(`INSERT INTO attachments(scope_id,bytes,state,created_at,updated_at)
+ VALUES($1,262144000,'quarantine',NOW(),NOW())`,[personal]);
+if(label==='b12-expired'){
+ expiredAttachment=randomUUID();
+ await pool.query(`INSERT INTO attachments(id,scope_id,uploader_id,bytes,format,width,height,state,canonical_ready,created_at,updated_at,pending_expires_at)
+ VALUES($1,$2,$3,1,'png',1,1,'pending',true,NOW()-interval '25 hours',NOW(),NOW()-interval '1 hour')`,[expiredAttachment,personal,owner.id]);
+}
+```
+
+Añadir `expiredAttachment` al retorno y `expiredAttachment?:string` a `MediaFixture` en `e2e/helpers/media.ts`. El fixture de cuota solo representa consumo SQL sintético; no genera un archivo grande. Ninguna semilla sale de la base `olympus_e2e` ni de su volumen desechable.
+
+En `docker-compose.e2e.yml`, expandir la entrada backend conservando container_name y ports:
+
+```yaml
+  backend:
+    container_name: !reset null
+    ports: !reset []
+    environment:
+      ATTACHMENTS_BUDGET_BYTES: '10737418240'
+      ATTACHMENTS_FREE_RESERVE_BYTES: '1048576'
+      ATTACHMENTS_BACKUP_SAME_DEVICE: 'false'
+      ATTACHMENTS_WORKER_PAUSED: 'false'
+```
+
+Son valores de pruebas, no defaults ni cifras de producción. No modificar `.env.ci` productiva ni Caddy. El worker permanece activo en e2e; las pruebas de estado antes de unlink se hacen en PG mediante barreras.
+
+Sustituir `imagen-nota.spec.ts` por este archivo completo, conservando sus dos nombres:
+
+```ts
+import {mkdirSync,writeFileSync} from 'node:fs';import path from 'node:path';
+import {test,expect,Page} from '@playwright/test';import {mediaFixture} from '../helpers/media';
+import {loginUI} from '../helpers/users';import {png} from '../helpers/images';
+async function add(page:Page,note:string){
+ const saved=page.waitForResponse(r=>r.url().endsWith(`/notes/${note}/attachments`)&&r.request().method()==='POST');
+ await page.locator('#image-input-'+note).setInputFiles(png('azul'));
+ const r=await saved;expect(r.status()).toBe(200);return (await r.json()).items.at(-1) as {id:string;url:string};
+}
+test('imagen de nota: subir, ver, sustituir y borrar',async({page,context,request})=>{
+ const f=mediaFixture('legacy-note');await loginUI(page,f.owner);
+ const card=page.locator(`.note-card[data-note-id="${f.note}"]`);
+ for(let i=0;i<2;i++){
+  const a=await add(page,f.note);await expect(card.locator(`img[src="${a.url}"]`)).toHaveClass(/loaded/);
+  expect((await context.request.get(a.url)).status()).toBe(200);expect((await request.get(a.url)).status()).toBe(401);
+  const removed=page.waitForResponse(r=>r.url().endsWith('/attachments/'+a.id)&&r.request().method()==='DELETE');
+  await card.getByTitle('Eliminar imagen').last().click();expect((await removed).status()).toBe(204);
+  expect((await context.request.get(a.url)).status()).toBe(404);
+ }
+ await page.reload();await expect(card.locator('img.note-image')).toHaveAttribute('src',f.url);
+});
+test('imagen de nota que sobrevive a recrear los contenedores',async({page,context})=>{
+ const f=mediaFixture('persist');await loginUI(page,f.owner);const a=await add(page,f.note);
+ const served=await context.request.get(a.url);expect(served.status()).toBe(200);const size=(await served.body()).length;
+ const dir=path.join(__dirname,'../estado');mkdirSync(dir,{recursive:true});
+ writeFileSync(path.join(dir,'antes.json'),JSON.stringify({fixture:'persist',url:a.url,size}));
+});
+```
+
+Sustituir `perfil-y-grupo.spec.ts` por:
+
+```ts
+import {test,expect} from '@playwright/test';import {mediaFixture} from '../helpers/media';
+import {loginUI,apiToken,auth} from '../helpers/users';import {png} from '../helpers/images';
+test('imagen de perfil desde Ajustes con URL bajo API_URL',async({page,context})=>{
+ const f=mediaFixture('legacy-profile');await loginUI(page,f.owner);await page.goto('/settings');
+ const saved=page.waitForResponse(r=>r.url().endsWith('/account/attachments')&&r.request().method()==='POST');
+ await page.locator('#profile-image-input').setInputFiles(png('rojo'));
+ const r=await saved;expect(r.status()).toBe(200);const a=(await r.json()).items[0];
+ await expect(page.locator('img.profile-image')).toHaveAttribute('src',a.url);
+ expect((await context.request.get(a.url)).status()).toBe(200);expect((await context.request.get(f.profile)).status()).toBe(404);
+});
+test('imagen de nota de grupo con URL bajo API_URL',async({request})=>{
+ const f=mediaFixture('legacy-group'),token=await apiToken(request,f.owner);
+ const upload=await request.post(`/api/user-groups/${f.group}/notes/upload-image`,{multipart:{image:png('azul')},headers:auth(token)});
+ expect(upload.status()).toBe(201);const id=(await upload.json()).attachment.id;
+ const added=await request.post(`/api/user-groups/${f.group}/notes/${f.groupNote}/attachments`,{headers:auth(token),data:{attachmentId:id}});
+ expect(added.status()).toBe(200);const a=(await added.json()).items.find((x:{id:string})=>x.id===id);
+ expect(a.url).toMatch(/^\/api\/media\/group-notes\//);expect((await request.get(a.url)).status()).toBe(200);
+});
+```
+
+No se compara longitud canónica con la entrada ni se elimina el proyecto tras-recrear; los cuatro casos anteriores mantienen delta cero.
+
+PB-46: conservar íntegros `scripts/gate.sh` y sus nombres de pasos, incluidos `npm run test:ci` y `npm run test:pg`, para que compare-gate.py compare contra la misma línea base. En `backend/package.json`, sustituir únicamente la propiedad de scripts:
+
+```json
+"test:ci": "jest --coverage --passWithNoTests --runInBand"
+```
+
+En `frontend/package.json`, sustituir únicamente:
+
+```json
+"test:ci": "vitest run --coverage --reporter=verbose --maxWorkers=1"
+```
+
+`test:pg` ya incorpora `--runInBand`. Los cambios de scripts no alteran dependencias ni requieren modificar los lockfiles; `npm ci` de Node 24 Alpine y ARM sigue siendo obligatorio en el gate y el job existentes. En `backend/Dockerfile.image-check`, sustituir CMD por `CMD ["npx","jest","--runInBand","--runTestsByPath","src/__tests__/attachmentImage.test.ts","src/__tests__/attachmentRecoding.test.ts"]`. Esto prueba los bytes nuevos en Node 24 Alpine aarch64 con el lock sin cambiar dependencias. El job existente ya usa `--network none`. No se añade ningún `docker run`; si la reconciliación exige añadir uno durante Playwright, llevará obligatoriamente `--network none`.
+
+- [ ] **Step 4: Verde.** `bash scripts/e2e.sh`; esperado rc 0, 42 Chromium y 1 tras-recrear PASS, scanner de artefactos rc 0. Registrar el resultado sobre el árbol y no repetir al hacer commit. Se mantienen los casos de logout/refresh, B7, reset, medios e impresión.
+- [ ] **Step 5: Formato, tipos y gate final.** Ejecutar cada línea por separado, esperando su resultado; nunca en paralelo:
+
+```bash
+(cd frontend && npx prettier --write ../e2e/tests/adjuntos-pipeline.spec.ts ../e2e/seed-media.cjs ../e2e/helpers/media.ts ../e2e/tests/imagen-nota.spec.ts ../e2e/tests/perfil-y-grupo.spec.ts ../docker-compose.e2e.yml ../backend/package.json package.json)
+(cd e2e && npx tsc --noEmit)
+bash -n scripts/gate.sh
+bash -n scripts/e2e.sh
+bash scripts/gate.sh
+```
+
+Esperado rc 0 en todos, backend 63 suites/683 casos, test:pg 28/317, frontend 41 archivos/254 casos. `test:pg` ya está dentro del gate, no repetirlo aparte. El job `adjuntos-arm64` debe pasar instalación por `npm ci` y recodificación; Claude registra su enlace sobre el candidato. Revisar también el diff de migraciones: solo 008 nuevo, checksums 004 a 007 intactos. Conservar `logSinks`, hotfix, runner CHECK y ausencia de nuevas exclusiones. Una divergencia real de recuentos se explica caso por caso, no se arregla borrando tests.
+
+- [ ] **Step 6: Commit.** `git add e2e/tests/adjuntos-pipeline.spec.ts e2e/seed-media.cjs e2e/helpers/media.ts e2e/tests/imagen-nota.spec.ts e2e/tests/perfil-y-grupo.spec.ts docker-compose.e2e.yml backend/package.json frontend/package.json backend/Dockerfile.image-check` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "test(adjuntos): verifica subidas y borrado en HTTPS"`; esperado los archivos enumerados y +7 Chromium. Claude revisa usando la evidencia registrada y ejecuta una sola vez gate y e2e sobre el merge final. La aprobación de integración ya está dada por `b12_plan_and_build_into_lavado_ok_2026_12_17`; el despliegue no forma parte de este incremento.
+
+**Entrega a B13 a B15:** B13 recibe `lockStorage`, `unlinkTargets`, `enqueueUnreferenced` y el worker para bajas completas de cuentas y grupos sin retirar RESTRICT; también debe conservar reservas y trabajos técnicos al hacer SET NULL de propietarios. B14 no recibe una membresía implícita de un pendiente: deberá exigir aceptación. B15 reúne límites finales, CSP, retirada de columnas/contratos históricos, ensayo de pausa y restauración conjunta y retención real confirmada por Nix. Nota de despliegue para B15: `UPLOADS_DIR` debe ser absoluto y no contener componentes enlazados simbólicamente, porque storage aplica `O_NOFOLLOW` a cada componente. El corte exige presupuesto aprobado, reconciliación completa, reservas vencidas resueltas, jobs observables, limpieza sintética terminada y worker reanudado después de verificar asociaciones. No reabrir estáticos ni ejecutar una limpieza histórica por antigüedad.
+
 
 ## Incremento 13. Propiedad de grupos y baja segura
 
@@ -14877,4 +16951,4 @@ Esperado rc 0 en cada comando. El gate vigente incluye `test:pg`: acredita backe
 
 **Pruebas que lo bloquean:** 26 cuentas tras una IP, diez fallos de login por cuenta y cien por IP/15 min sin contar éxitos; registro 30/h/IP; API 300/min/usuario, medios 120, búsqueda 30, subidas 20/10 min y una decodificación por usuario; techo IP 6000/min. Reset 3/h/cuenta y 100/h/IP, validación y confirmación 30/15 min/IP en cubos separados. 429 con Retry-After, origen exacto y X-Requested-With, forwarded headers falsos y salud fuera del limitador. Cabeceras del documento real, sin scripts inline/eval, sin Google Fonts/cdnjs; impresión funciona con CSP y sandbox, sin solicitudes externas ni acceso al padre por payloads. Escaneo y artefactos sin secretos. Migración vacía/antigua, checksums, relleno interrumpido y restauración real de PostgreSQL y archivos de la misma copia. Ensayo de pausa, drenaje, invalidación de sesiones/resets, verificación sintética autorizada y limpieza completa antes de reabrir. Recuperación en aislamiento, nunca reabrir estáticos públicos ni tokens antiguos; documentar pérdida de cambios posteriores a la copia, retención confirmada e IONOS pendiente.
 
-Los cuatro apartados anteriores, incrementos 12 a 15, son contratos de espera y aceptación, no órdenes de implementación incompletas. Cada uno tendrá su plan detallado con código, pruebas y comandos sobre las interfaces efectivamente entregadas por A y los incrementos previos de B. El incremento 5 consume el runner y `testDb` de A2 y ocupa `004_identidad_normalizada.sql` para B-M1; el incremento 6 ocupa `005_comparticion_privada.sql` para B-M3. `006_sesiones_persistidas.sql` corresponde a B8 y `007_registro_adjuntos.sql` a B10. B11 no toma ningún archivo SQL: consume 006 y 007 y no necesita migración. El incremento 7 consume los helpers y comandos existentes de `e2e/`. Los números SQL de los incrementos restantes los confirma el coordinador antes de implementar.
+Los tres apartados anteriores, incrementos 13 a 15, son contratos de espera y aceptación, no órdenes de implementación incompletas. Cada uno tendrá su plan detallado con código, pruebas y comandos sobre las interfaces efectivamente entregadas por A y los incrementos previos de B. El incremento 5 consume el runner y `testDb` de A2 y ocupa `004_identidad_normalizada.sql` para B-M1; el incremento 6 ocupa `005_comparticion_privada.sql` para B-M3. `006_sesiones_persistidas.sql` corresponde a B8 y `007_registro_adjuntos.sql` a B10. B11 no toma ningún archivo SQL: consume 006 y 007 y no necesita migración. B12 toma `008_reservas_y_borrado_adjuntos.sql`, que completa B-M6 con reservas, expiración materializada de pendientes y `file_deletion_jobs`. El incremento 7 consume los helpers y comandos existentes de `e2e/`. Los números SQL de los incrementos restantes los confirma el coordinador antes de implementar.
