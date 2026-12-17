@@ -16,7 +16,9 @@ export async function lockAccountGroups(c: PoolClient, user: string) {
     await c.query<{ id: string }>(
       `SELECT id FROM user_groups WHERE owner_id=$1
     UNION SELECT group_id FROM group_members WHERE user_id=$1
-    UNION SELECT group_id FROM group_notes WHERE user_id=$1 ORDER BY id`,
+    UNION SELECT group_id FROM group_notes WHERE user_id=$1
+    UNION SELECT group_id FROM group_invitations WHERE inviter_id=$1 OR recipient_id=$1
+    ORDER BY id`,
       [user]
     )
   ).rows.map(r => r.id);

@@ -17,6 +17,7 @@ export async function deleteGroupSafely(
     if (confirmed !== true) {
       throw new BadRequestError('Confirma que se elimina el contenido de todos los miembros');
     }
+    await c.query('DELETE FROM group_invitations WHERE group_id=$1', [group]);
     const scopes = (
       await c.query('SELECT id FROM attachment_scopes WHERE group_id=$1', [group])
     ).rows.map(r => r.id);

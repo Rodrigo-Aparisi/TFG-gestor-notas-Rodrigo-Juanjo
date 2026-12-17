@@ -40,6 +40,7 @@ export async function deleteAccountSafely(userId: string, password: unknown): Pr
     if (groups.length) {
       throw new OwnedGroupsError(groups);
     }
+    await c.query('DELETE FROM group_invitations WHERE inviter_id=$1 OR recipient_id=$1', [userId]);
     const scopes = (
       await c.query('SELECT id FROM attachment_scopes WHERE user_id=$1', [userId])
     ).rows.map(r => r.id);
