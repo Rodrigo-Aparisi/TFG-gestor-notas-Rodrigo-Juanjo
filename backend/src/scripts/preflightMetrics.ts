@@ -223,7 +223,7 @@ for (const [source, table, column] of [
     metricSql[source + '_' + category] = '';
   }
 }
-export const deferredMetrics = [
+export const attachmentBaseMetricKeys = [
   'local_presentes',
   'local_ausentes',
   'local_ilegibles',
@@ -280,6 +280,7 @@ export const deferredMetrics = [
   'referencias_no_resueltas',
   'lecturas_fallidas',
 ];
+export const deferredMetrics = attachmentBaseMetricKeys;
 export function classifyReference(
   value: string,
   origins: string[],

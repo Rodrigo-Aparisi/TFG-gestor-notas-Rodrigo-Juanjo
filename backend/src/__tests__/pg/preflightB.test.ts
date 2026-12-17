@@ -124,7 +124,7 @@ it('clasifica referencias sin abrir archivos y mantiene categorías cero', async
     notas_formato_no_reconocido: 1,
     grupos_referencias: 0,
     perfiles_referencias: 0,
-    archivos_regulares_personales: 'pendiente_incremento_10',
+    archivos_regulares_personales: 'no_medido',
   });
   expect(encodeReport(r)).not.toContain('SEÑUELO');
 });

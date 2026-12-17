@@ -1,6 +1,7 @@
+import { attachmentMetricKeys, postKeys } from '../attachments/metrics';
 import { Client } from 'pg';
 import { emptyReport, encodeReport, inspectPreflight, runPreflight } from '../scripts/preflightB';
-import { metricSql, deferredMetrics } from '../scripts/preflightMetrics';
+import { metricSql } from '../scripts/preflightMetrics';
 
 const decoy = 'SEÑUELO_persona@example.test_/privado/token_contenido';
 const manifest = {
@@ -47,10 +48,12 @@ afterEach(() => jest.restoreAllMocks());
 
 it('el codificador solo emite las claves y categorías cerradas', () => {
   const report = emptyReport();
-  expect(Object.keys(report.metricas)).toEqual([...Object.keys(metricSql), ...deferredMetrics]);
-  expect(
-    Object.values(report.metricas).every(v => v === 'no_medido' || v === 'pendiente_incremento_10')
-  ).toBe(true);
+  expect(Object.keys(report.metricas)).toEqual([
+    ...Object.keys(metricSql),
+    ...attachmentMetricKeys,
+    ...postKeys,
+  ]);
+  expect(Object.values(report.metricas).every(v => v === 'no_medido')).toBe(true);
   expect(JSON.parse(encodeReport(report)).resultado).toBe('incompleto');
   expect(() => encodeReport({ ...report, intruso: decoy } as typeof report)).toThrow(
     'informe_invalido'

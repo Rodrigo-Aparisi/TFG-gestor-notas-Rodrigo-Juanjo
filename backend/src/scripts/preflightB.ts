@@ -1,3 +1,20 @@
+import { getUploadsDir } from '../config/uploads';
+import { readLegacyRefs, scanInventory } from '../attachments/inventory';
+import {
+  attachmentMetricKeys,
+  attachmentMetrics,
+  postKeys,
+  registryMetrics,
+} from '../attachments/metrics';
+import { Budget, readBudget } from '../attachments/budget';
+import {
+  Decision,
+  decisionsArgument,
+  readDecisions,
+  persistedDecisions,
+  mergeDecisions,
+  selectDecisions,
+} from '../attachments/decisions';
 import fs from 'fs';
 import path from 'path';
 import { Client, ClientBase } from 'pg';
@@ -7,21 +24,18 @@ import { readManifest, SchemaManifest } from '../migrator/manifest';
 import {
   metricSql,
   resetMetricTables,
-  deferredMetrics,
   referenceCategories,
   classifyReference,
   emailPattern,
 } from './preflightMetrics';
 
-type Value = number | 'no_medido' | 'pendiente_incremento_10' | 'no_aplicable_tabla_ausente';
+type Value = number | 'no_medido' | 'no_aplicable_tabla_ausente';
 export function emptyReport() {
   const metricas: Record<string, Value> = {};
   for (const key of Object.keys(metricSql)) {
     metricas[key] = 'no_medido';
   }
-  for (const key of deferredMetrics) {
-    metricas[key] = 'pendiente_incremento_10';
-  }
+  for (const key of [...attachmentMetricKeys, ...postKeys]) metricas[key] = 'no_medido';
   return { version: 1, modo: 'previo', resultado: 'incompleto', metricas };
 }
 type Report = ReturnType<typeof emptyReport>;
@@ -31,26 +45,20 @@ export function encodeReport(report: Report): string {
     Object.keys(report).sort().join() !== 'metricas,modo,resultado,version' ||
     report.version !== 1 ||
     report.modo !== 'previo' ||
-    report.resultado !== 'incompleto' ||
+    !['apto', 'bloqueado_datos', 'bloqueado_capacidad', 'incompleto'].includes(report.resultado) ||
     Object.keys(report.metricas).join() !== Object.keys(template.metricas).join()
-  ) {
+  )
     throw new Error('informe_invalido');
-  }
   for (const [key, value] of Object.entries(report.metricas)) {
-    if (deferredMetrics.includes(key)) {
-      if (value !== 'pendiente_incremento_10') {
-        throw new Error('informe_invalido');
-      }
-    } else if (
+    const absent =
+      Object.prototype.hasOwnProperty.call(resetMetricTables, key) ||
+      postKeys.includes(key as (typeof postKeys)[number]);
+    if (
       value !== 'no_medido' &&
-      !(
-        Object.prototype.hasOwnProperty.call(resetMetricTables, key) &&
-        value === 'no_aplicable_tabla_ausente'
-      ) &&
+      !(absent && value === 'no_aplicable_tabla_ausente') &&
       !(typeof value === 'number' && Number.isSafeInteger(value) && value >= 0)
-    ) {
+    )
       throw new Error('informe_invalido');
-    }
   }
   return JSON.stringify(report);
 }
@@ -68,20 +76,31 @@ export async function inspectPreflight(
   client: Client,
   expected: SchemaManifest,
   files: MigrationFile[],
-  origins: string[]
+  origins: string[],
+  attachments?: {
+    root: string;
+    budget: Budget | null;
+    timeoutMs?: number;
+    clock?: () => number;
+    decisions?: Decision[];
+  }
 ): Promise<Report> {
   const report = emptyReport();
   let failed = false;
-  const deadline = Date.now() + 30000;
+  const now = attachments?.clock ?? Date.now;
+  const timeout = attachments?.timeoutMs ?? 30000;
+  if (!Number.isSafeInteger(timeout) || timeout < 1000 || timeout > 3600000)
+    throw new Error('limite_invalido');
+  const deadline = now() + timeout;
   client.on('error', () => {
     failed = true;
   });
   const timer = setTimeout(() => {
     failed = true;
     void client.end().catch(() => undefined);
-  }, 30000);
+  }, timeout);
   const q = async (sql: string, values: unknown[] = []) => {
-    if (failed || Date.now() >= deadline) {
+    if (failed || now() >= deadline) {
       throw new Error('limite');
     }
     return client.query(sql, values);
@@ -193,6 +212,57 @@ export async function inspectPreflight(
       }
       await q('CLOSE refs');
     }
+    if (attachments) {
+      let keepalive: ReturnType<typeof setInterval> | undefined;
+      let phase: 'db' | 'disk' = 'db';
+      try {
+        const references = await readLegacyRefs({ query: q } as unknown as ClientBase);
+        const decisions = mergeDecisions(
+          await persistedDecisions({ query: q } as unknown as ClientBase),
+          attachments.decisions || []
+        );
+        keepalive = setInterval(() => {
+          void q('SELECT 1').catch(() => {
+            failed = true;
+          });
+        }, 1000);
+        phase = 'disk';
+        const inventory = await scanInventory(
+          attachments.root,
+          references,
+          origins,
+          () => failed || now() >= deadline
+        );
+        const selection = selectDecisions(inventory, decisions);
+        Object.assign(
+          report.metricas,
+          attachmentMetrics(
+            inventory,
+            attachments.budget,
+            Number(report.metricas.usuarios),
+            Number(report.metricas.grupos),
+            selection
+          )
+        );
+        report.metricas.errores_decodificador = inventory.objects.filter(
+          o => !selection.approved.has(o.physicalId) && o.inspection?.category === 'limite_recursos'
+        ).length;
+        phase = 'db';
+        Object.assign(
+          report.metricas,
+          await registryMetrics(
+            { query: q } as unknown as ClientBase,
+            attachments.root,
+            selection.approved
+          )
+        );
+      } catch {
+        if (phase === 'db') report.metricas.errores_bd = 1;
+        else report.metricas.errores_disco = 1;
+      } finally {
+        if (keepalive) clearInterval(keepalive);
+      }
+    }
     if (failed) {
       throw new Error('conexion');
     }
@@ -207,6 +277,67 @@ export async function inspectPreflight(
     });
     clearTimeout(timer);
   }
+  if (attachments) {
+    const m = report.metricas;
+    const positive = (keys: string[]) =>
+      keys.some(k => typeof m[k] === 'number' && Number(m[k]) > 0);
+    const dataBlock = [
+      'checksums_inesperados',
+      'objetos_ausentes',
+      'nombres_minusculas_clases',
+      'nombres_recortados_clases',
+      'nombres_vacios',
+      'nombres_invalidos',
+      'correos_clases',
+      'correos_vacios',
+      'correos_invalidos',
+      'concesiones_can_edit_nulo',
+      'concesiones_include_images_nulo',
+      'notas_estado_nulo',
+      'activas_con_fecha',
+      'papelera_sin_fecha',
+      'grupos_rol_propietario_incorrecto',
+      'grupos_cero_owner',
+      'grupos_varios_owner',
+      'grupos_owner_ajeno',
+      ...Object.keys(metricSql).filter(k =>
+        /invalido|distinto|duplicados|ambiguos|sin_membresia|sin_propietario|varios_propietarios/.test(
+          k
+        )
+      ),
+      'adjuntos_anomalias_sin_decidir',
+      'decisiones_parciales',
+      'adjuntos_asociaciones_invalidas',
+      'adjuntos_activos_ausentes',
+      'adjuntos_publicables_sin_recodificar',
+      'adjuntos_diferencias_cuota',
+      'adjuntos_historicos_pendientes',
+    ];
+    const budgetKeys = new Set([
+      'presupuesto_bytes',
+      'bytes_margen_operativo',
+      'bytes_copia_mismo_dispositivo',
+      'capacidad_insuficiente',
+    ]);
+    const incomplete =
+      positive([
+        'errores_bd',
+        'errores_disco',
+        'errores_decodificador',
+        'lecturas_fallidas_sin_decidir',
+      ]) ||
+      Object.entries(m).some(
+        ([key, value]) =>
+          value === 'no_medido' && !(m.presupuesto_configurado === 0 && budgetKeys.has(key))
+      );
+    report.resultado = incomplete
+      ? 'incompleto'
+      : positive(dataBlock)
+        ? 'bloqueado_datos'
+        : m.presupuesto_configurado !== 1 || positive(['capacidad_insuficiente'])
+          ? 'bloqueado_capacidad'
+          : 'apto';
+  }
   return report;
 }
 export async function runPreflight(work: () => Promise<Report>): Promise<number> {
@@ -219,6 +350,7 @@ export async function runPreflight(work: () => Promise<Report>): Promise<number>
   }
   const aggregateLine = encodeReport(report);
   process.stdout.write(aggregateLine + '\n');
+  if (report.resultado === 'apto') return 0;
   console.error('preflight_incompleto');
   return 2;
 }
@@ -238,6 +370,13 @@ if (require.main === module) {
     if (!origins.length) {
       throw new Error('configuracion');
     }
+    let budget: Budget | null = null;
+    try {
+      budget = readBudget(process.env);
+    } catch {
+      budget = null;
+    }
+    const decisions = await readDecisions(decisionsArgument(process.argv.slice(2)));
     return inspectPreflight(
       new Client({
         ...config,
@@ -247,7 +386,15 @@ if (require.main === module) {
       }),
       JSON.parse(fs.readFileSync(path.join(dir, 'baseline-manifest.json'), 'utf8')),
       loadMigrations(dir),
-      origins
+      origins,
+      {
+        root: getUploadsDir(),
+        budget,
+        decisions,
+        timeoutMs: process.env.B_PREFLIGHT_SCAN_TIMEOUT_MS
+          ? Number(process.env.B_PREFLIGHT_SCAN_TIMEOUT_MS)
+          : 30000,
+      }
     );
   }).then(
     code => {
