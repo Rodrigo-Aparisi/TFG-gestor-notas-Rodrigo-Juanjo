@@ -141,6 +141,10 @@ test('medios: permiso denegado con sesión válida no entra en bucle', async ({
 }) => {
   const f = mediaFixture('denied');
   const token = await apiToken(request, f.owner);
+  let releaseImage!: () => void;
+  const sharedNotesRefreshed = new Promise<void>(resolve => {
+    releaseImage = resolve;
+  });
   let checks = 0,
     refreshes = 0,
     images = 0;
@@ -150,6 +154,8 @@ test('medios: permiso denegado con sesión válida no entra en bucle', async ({
   });
   await context.route('**' + f.url, async route => {
     images++;
+    // La pestaña vuelve a pedir la lista; revocar antes haría que la nota saliera de ella.
+    await sharedNotesRefreshed;
     expect(
       (
         await request.delete(`/api/notes/${f.note}/permissions/${f.reader.id}`, {
@@ -159,8 +165,17 @@ test('medios: permiso denegado con sesión válida no entra en bucle', async ({
     ).toBe(204);
     await route.continue();
   });
+  const initialSharedNotes = page.waitForResponse(
+    r => r.url().endsWith('/api/notes/shared-notes') && r.request().method() === 'GET'
+  );
   await loginUI(page, f.reader);
+  await initialSharedNotes;
+  const refreshedSharedNotes = page.waitForResponse(
+    r => r.url().endsWith('/api/notes/shared-notes') && r.request().method() === 'GET'
+  );
   await page.getByRole('tab', { name: 'Notas Compartidas' }).click();
+  await refreshedSharedNotes;
+  releaseImage();
   await expect(page.getByText('Imagen no disponible').first()).toBeVisible();
   expect(checks).toBe(1);
   expect(refreshes).toBe(0);
