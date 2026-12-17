@@ -5,6 +5,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import authRoutes from './routes/auth';
+import mediaRoutes from './routes/media';
 import notesRoutes from './routes/noteRoutes';
 import groupRoutes from './routes/noteGroupRoutes';
 import userGroupRoutes from './routes/userGroupsRoutes';
@@ -98,6 +99,7 @@ export function createApp(): express.Express {
 
   app.use(express.json());
   app.use(cookieParser());
+  app.use('/api/media', mediaRoutes);
 
   app.use('/api/health', healthRoutes); // sin rate limit — usada por healthchecks
 

@@ -80,3 +80,35 @@ export function clearSessionCookies(res: Response): void {
   res.clearCookie('refresh_token', options('/api/auth'));
   res.clearCookie('media_token', options('/api/media'));
 }
+
+export interface MediaClaims {
+  id: string;
+  sid: string;
+  ver: number;
+  exp: number;
+  purpose: 'media';
+}
+export function readMedia(token: string): MediaClaims {
+  const p = jwt.verify(token, process.env.JWT_SECRET!, {
+    algorithms: ['HS256'],
+    issuer: 'olympus-scribe',
+    audience: 'olympus-media',
+    ignoreExpiration: true,
+  });
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (
+    typeof p === 'string' ||
+    p.purpose !== 'media' ||
+    !uuid.test(p.id) ||
+    !uuid.test(p.sid) ||
+    !Number.isSafeInteger(p.ver) ||
+    p.ver < 1 ||
+    !Number.isSafeInteger(p.exp) ||
+    !Number.isSafeInteger(p.iat) ||
+    p.exp! <= p.iat! ||
+    p.exp! - p.iat! > 300
+  ) {
+    throw new Error('MEDIA_CLOSED');
+  }
+  return { id: p.id, sid: p.sid, ver: p.ver, exp: p.exp!, purpose: 'media' };
+}
