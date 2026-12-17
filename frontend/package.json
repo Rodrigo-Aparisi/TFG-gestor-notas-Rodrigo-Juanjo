@@ -20,7 +20,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest",
-    "test:ci": "vitest run --coverage --reporter=verbose",
+    "test:ci": "vitest run --coverage --reporter=verbose --maxWorkers=1",
     "lint": "eslint .",
     "format": "prettier --write src/",
     "format:check": "prettier --check src/",

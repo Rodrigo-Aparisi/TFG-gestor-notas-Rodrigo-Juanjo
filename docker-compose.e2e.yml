@@ -5,7 +5,14 @@
 services:
   postgres: { container_name: !reset null }
   migrate: { container_name: !reset null }
-  backend: { container_name: !reset null, ports: !reset [] }
+  backend:
+    container_name: !reset null
+    ports: !reset []
+    environment:
+      ATTACHMENTS_BUDGET_BYTES: '10737418240'
+      ATTACHMENTS_FREE_RESERVE_BYTES: '1048576'
+      ATTACHMENTS_BACKUP_SAME_DEVICE: 'false'
+      ATTACHMENTS_WORKER_PAUSED: 'false'
   frontend: { container_name: !reset null, ports: !reset [] }
   mailpit:
     image: axllent/mailpit:v1.35.1

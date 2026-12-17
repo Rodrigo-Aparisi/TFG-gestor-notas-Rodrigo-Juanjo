@@ -9,6 +9,14 @@ const png = Buffer.from(
   'base64'
 );
 const labels = [
+  'b12-note',
+  'b12-group',
+  'b12-profile',
+  'b12-format',
+  'b12-limit',
+  'b12-quota',
+  'b12-expired',
+
   'cookies',
   'permissions',
   'headers',
@@ -97,11 +105,30 @@ async function seed(label) {
   await pool.query('INSERT INTO note_attachments VALUES($1,$2,0)', [note, a]);
   await pool.query('INSERT INTO profile_attachments VALUES($1,$2,0)', [owner.id, a]);
   await pool.query('INSERT INTO group_note_attachments VALUES($1,$2,0)', [groupNote, g]);
+  let expiredAttachment;
+  if (label.startsWith('b12-'))
+    await pool.query('UPDATE user_groups SET name=$1 WHERE id=$2', [label, group]);
+  if (label === 'b12-quota')
+    await pool.query(
+      `INSERT INTO attachments(scope_id,bytes,state,created_at,updated_at)
+ VALUES($1,262144000,'quarantine',NOW(),NOW())`,
+      [personal]
+    );
+  if (label === 'b12-expired') {
+    expiredAttachment = randomUUID();
+    await pool.query(
+      `INSERT INTO attachments(id,scope_id,uploader_id,bytes,format,width,height,state,canonical_ready,created_at,updated_at,pending_expires_at)
+ VALUES($1,$2,$3,1,'png',1,1,'pending',true,NOW()-interval '25 hours',NOW(),NOW()-interval '1 hour')`,
+      [expiredAttachment, personal, owner.id]
+    );
+  }
+
   return {
     ...users,
     note,
     group,
     groupNote,
+    expiredAttachment,
     size: png.length,
     url: `/api/media/notes/${note}/attachments/${a}`,
     profile: `/api/media/profiles/${owner.id}/attachments/${a}`,

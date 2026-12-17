@@ -3,6 +3,7 @@ import path from 'node:path';
 import { Page, expect } from '@playwright/test';
 import { TestUser } from './users';
 export interface MediaFixture {
+  expiredAttachment?: string;
   owner: TestUser;
   reader: TestUser;
   stranger: TestUser;

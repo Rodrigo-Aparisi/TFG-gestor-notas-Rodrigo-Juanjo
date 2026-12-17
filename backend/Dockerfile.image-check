@@ -7,4 +7,4 @@ COPY src ./src
 USER node
 ENV NODE_ENV=test
 ENV JWT_SECRET=test-jwt-secret-key-for-ci-pipeline-only-32chars
-CMD ["npx","jest","--runInBand","--runTestsByPath","src/__tests__/attachmentImage.test.ts"]
+CMD ["npx","jest","--runInBand","--runTestsByPath","src/__tests__/attachmentImage.test.ts","src/__tests__/attachmentRecoding.test.ts"]

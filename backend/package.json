@@ -13,7 +13,7 @@
     "format": "prettier --write . --ignore-path ../.prettierignore",
     "format:check": "prettier --check . --ignore-path ../.prettierignore",
     "typecheck": "tsc --noEmit",
-    "test:ci": "jest --coverage --passWithNoTests",
+    "test:ci": "jest --coverage --passWithNoTests --runInBand",
     "test:pg": "jest -c jest.pg.config.js --runInBand",
     "migrate": "ts-node src/migrate.ts",
     "migrate:manifest": "ts-node src/migrate.ts manifest --write",
