@@ -87,7 +87,10 @@ describe('Settings account save and the auth session', () => {
     // react-scripts usa resetMocks: las implementaciones se fijan en cada test.
     (api.get as Mock).mockResolvedValue({ data: {} });
     (api.post as Mock).mockResolvedValue({ data: {} });
-    mockRefresh.mockResolvedValue('access-token');
+    mockRefresh.mockImplementation(async () => {
+      tokenStore.set('access-token');
+      return 'access-token';
+    });
     mockGetUserSettings.mockResolvedValue({
       theme: 'dark',
       defaultPage: 'notes',
@@ -99,6 +102,30 @@ describe('Settings account save and the auth session', () => {
       message: 'Usuario actualizado exitosamente',
       user: { id: 'user-1', username: data.username, email: data.email, profile_image: null },
     }));
+  });
+
+  it.each([false, true])('obedece reloginRequired=%s de la respuesta', async required => {
+    mockUpdateUser.mockResolvedValue({ user: storedUser, reloginRequired: required });
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(await screen.findByRole('button', { name: 'Editar datos' }));
+    await user.type(passwordField('currentPassword'), 'Actual123');
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledTimes(1));
+    if (required) {
+      await waitFor(() =>
+        expect(mockNavigate).toHaveBeenCalledWith('/login', {
+          replace: true,
+          state: { message: 'Contraseña actualizada. Inicia sesión de nuevo.' },
+        })
+      );
+      expect(tokenStore.get()).toBeNull();
+      expect(localStorage.getItem('user')).toBeNull();
+    } else {
+      expect(tokenStore.get()).toBe('access-token');
+      expect(mockNavigate).not.toHaveBeenCalledWith('/login', expect.anything());
+    }
+    expect((api.post as Mock).mock.calls.filter(([url]) => url === '/auth/logout')).toHaveLength(0);
   });
 
   it('keeps a new username after a reload, and the next save does not revert it', async () => {

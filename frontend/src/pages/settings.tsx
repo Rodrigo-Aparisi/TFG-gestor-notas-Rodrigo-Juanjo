@@ -11,7 +11,7 @@ import { AiOutlineEye, AiOutlineEyeInvisible, AiOutlineMail, AiOutlineUser } fro
 import '../styles/settings.css';
 import { useProfileImage } from '../hooks/useProfileImage';
 import { tokenStore, isSessionClosedError } from '../services/tokenStore';
-import { sessionVersion } from '../services/sessionLifecycle';
+import { closeSession, sessionVersion } from '../services/sessionLifecycle';
 
 type ThemeType = keyof typeof themeConfig.themes;
 
@@ -281,6 +281,14 @@ const Settings = () => {
       });
 
       if (!currentSave()) return;
+      if (response.reloginRequired === true) {
+        closeSession();
+        navigate('/login', {
+          replace: true,
+          state: { message: 'Contraseña actualizada. Inicia sesión de nuevo.' },
+        });
+        return;
+      }
       if (response.user) {
         const requiresRelogin = userData.email !== user?.email || userData.newPassword;
 

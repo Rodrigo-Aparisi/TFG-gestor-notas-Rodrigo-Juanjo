@@ -21,6 +21,7 @@ interface UpdateUserData {
 }
 
 interface UpdateResponse {
+  reloginRequired?: boolean;
   user: User;
   message?: string;
 }

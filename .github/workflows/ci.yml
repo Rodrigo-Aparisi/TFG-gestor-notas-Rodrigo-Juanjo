@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:16.16-alpine3.25
         env:
           POSTGRES_USER: test
           POSTGRES_PASSWORD: test

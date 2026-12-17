@@ -68,24 +68,16 @@ const ResetPassword: React.FC = () => {
   const onSubmit = async (data: FormData) => {
     setIsSubmitting(true);
     try {
-      const response = await api.post('/password/reset', {
+      await api.post('/password/reset', {
         token,
         newPassword: data.newPassword,
       });
       clearResetToken();
       closeSession();
-
-      setIsSuccess(true);
-      setMessage(response.data.message);
-
-      // Redireccionar al login después de 3 segundos
-      setTimeout(() => {
-        navigate('/login', {
-          state: {
-            message: 'Contraseña actualizada correctamente. Inicia sesión con tu nueva contraseña.',
-          },
-        });
-      }, 3000);
+      navigate('/login', {
+        replace: true,
+        state: { message: 'Contraseña actualizada. Inicia sesión de nuevo.' },
+      });
     } catch (error: unknown) {
       setIsSuccess(false);
       const response = (error as { response?: { status?: number; data?: { code?: unknown } } })

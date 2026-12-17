@@ -440,7 +440,7 @@ Política y estado actual de los controles principales (detalle de incidencias e
 ```yaml
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16.16-alpine3.25
     container_name: olympus_scribe_db
     restart: unless-stopped
     environment:

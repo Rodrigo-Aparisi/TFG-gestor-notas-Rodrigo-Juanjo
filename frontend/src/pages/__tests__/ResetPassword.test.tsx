@@ -134,7 +134,6 @@ it('rechaza una contraseña sin mayúscula ni número antes de enviar el POST', 
   mount();
   await screen.findByText('Crear nueva contraseña');
   mockPost.mockClear();
-  vi.useFakeTimers();
   await act(async () => {
     submit('abcdefgh');
   });
@@ -155,7 +154,6 @@ it('reintentar validación temporal conserva el token y recupera el formulario',
 it('éxito cierra sesión, borra el token y exige login sin emitir otra sesión', async () => {
   mount();
   await screen.findByText('Crear nueva contraseña');
-  vi.useFakeTimers();
   mockPost.mockResolvedValue({
     data: { message: 'Contraseña actualizada correctamente', reloginRequired: true },
   });
@@ -168,8 +166,9 @@ it('éxito cierra sesión, borra el token y exige login sin emitir otra sesión'
     token: 'sintetico',
     newPassword: 'Nueva123',
   });
-  act(() => {
-    vi.advanceTimersByTime(3000);
+  expect(mockNavigate).toHaveBeenCalledWith('/login', {
+    replace: true,
+    state: { message: 'Contraseña actualizada. Inicia sesión de nuevo.' },
   });
-  expect(mockNavigate).toHaveBeenCalledWith('/login', expect.any(Object));
+  expect(mockPost.mock.calls.filter(([url]) => url === '/auth/logout')).toHaveLength(0);
 });

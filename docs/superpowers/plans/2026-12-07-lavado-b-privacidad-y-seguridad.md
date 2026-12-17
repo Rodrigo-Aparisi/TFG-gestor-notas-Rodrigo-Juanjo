@@ -11596,6 +11596,8 @@ it.each([false, true])('obedece reloginRequired=%s de la respuesta', async requi
 });
 ```
 
+Corrección de construcción 10.0: en `beforeEach`, el mock de `refreshAccessToken` debe guardar `access-token` en `tokenStore` antes de devolverlo, como hace el servicio real. `mockResolvedValue` solo actualiza el estado de AuthContext y deja falsa la guarda del caso `false`.
+
 En el caso existente de ResetPassword «éxito cierra sesión…», quitar únicamente `vi.useFakeTimers()` y el bloque `act` que adelanta 3000 ms; conservar todas las aserciones y sustituir la última por:
 
 ```tsx
