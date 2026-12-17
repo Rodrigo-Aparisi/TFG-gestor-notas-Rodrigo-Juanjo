@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, startTransition } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate, Link } from 'react-router-dom';
 import api from '../services/api';
@@ -24,7 +24,6 @@ const ResetPassword: React.FC = () => {
   } = useForm<FormData>();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState('');
-  const [isSuccess, setIsSuccess] = useState(false);
   const [isValidToken, setIsValidToken] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -73,13 +72,15 @@ const ResetPassword: React.FC = () => {
         newPassword: data.newPassword,
       });
       clearResetToken();
-      closeSession();
-      navigate('/login', {
-        replace: true,
-        state: { message: 'Contraseña actualizada. Inicia sesión de nuevo.' },
+      // El cierre local es síncrono; React publica sesión y ruta en la misma transición.
+      startTransition(() => {
+        closeSession();
+        navigate('/login', {
+          replace: true,
+          state: { message: 'Contraseña actualizada. Inicia sesión de nuevo.' },
+        });
       });
     } catch (error: unknown) {
-      setIsSuccess(false);
       const response = (error as { response?: { status?: number; data?: { code?: unknown } } })
         .response;
       const status = response?.status;
@@ -145,65 +146,58 @@ const ResetPassword: React.FC = () => {
       <h1>Crear nueva contraseña</h1>
 
       {message && (
-        <div className={`alert ${isSuccess ? 'alert-success' : 'alert-error'}`}>
-          {isSuccess && <span>✓</span>}
-          {!isSuccess && <span>⚠</span>}
+        <div className="alert alert-error">
+          <span>⚠</span>
           {message}
         </div>
       )}
 
-      {!isSuccess && (
-        <form className="password-recovery-form" onSubmit={handleSubmit(onSubmit)}>
-          <div className="form-group">
-            <label htmlFor="newPassword">Nueva contraseña</label>
-            <input
-              id="newPassword"
-              type="password"
-              placeholder="Ingresa tu nueva contraseña"
-              {...register('newPassword', {
-                required: 'La contraseña es requerida',
-                minLength: {
-                  value: 8,
-                  message: 'La contraseña debe tener al menos 8 caracteres',
-                },
-                validate: {
-                  uppercase: value =>
-                    /[A-Z]/.test(value) ||
-                    'La contraseña debe incluir al menos una letra mayúscula',
-                  lowercase: value =>
-                    /[a-z]/.test(value) ||
-                    'La contraseña debe incluir al menos una letra minúscula',
-                  digit: value =>
-                    /[0-9]/.test(value) || 'La contraseña debe incluir al menos un número',
-                },
-              })}
-            />
-            {errors.newPassword && <span className="error">{errors.newPassword.message}</span>}
-          </div>
+      <form className="password-recovery-form" onSubmit={handleSubmit(onSubmit)}>
+        <div className="form-group">
+          <label htmlFor="newPassword">Nueva contraseña</label>
+          <input
+            id="newPassword"
+            type="password"
+            placeholder="Ingresa tu nueva contraseña"
+            {...register('newPassword', {
+              required: 'La contraseña es requerida',
+              minLength: {
+                value: 8,
+                message: 'La contraseña debe tener al menos 8 caracteres',
+              },
+              validate: {
+                uppercase: value =>
+                  /[A-Z]/.test(value) || 'La contraseña debe incluir al menos una letra mayúscula',
+                lowercase: value =>
+                  /[a-z]/.test(value) || 'La contraseña debe incluir al menos una letra minúscula',
+                digit: value =>
+                  /[0-9]/.test(value) || 'La contraseña debe incluir al menos un número',
+              },
+            })}
+          />
+          {errors.newPassword && <span className="error">{errors.newPassword.message}</span>}
+        </div>
 
-          <div className="form-group">
-            <label htmlFor="confirmPassword">Confirmar contraseña</label>
-            <input
-              id="confirmPassword"
-              type="password"
-              placeholder="Confirma tu nueva contraseña"
-              {...register('confirmPassword', {
-                required: 'Confirma tu contraseña',
-                validate: value => value === watch('newPassword') || 'Las contraseñas no coinciden',
-              })}
-            />
-            {errors.confirmPassword && (
-              <span className="error">{errors.confirmPassword.message}</span>
-            )}
-          </div>
+        <div className="form-group">
+          <label htmlFor="confirmPassword">Confirmar contraseña</label>
+          <input
+            id="confirmPassword"
+            type="password"
+            placeholder="Confirma tu nueva contraseña"
+            {...register('confirmPassword', {
+              required: 'Confirma tu contraseña',
+              validate: value => value === watch('newPassword') || 'Las contraseñas no coinciden',
+            })}
+          />
+          {errors.confirmPassword && (
+            <span className="error">{errors.confirmPassword.message}</span>
+          )}
+        </div>
 
-          <button type="submit" className="recovery-button" disabled={isSubmitting}>
-            {isSubmitting ? 'Actualizando...' : 'Actualizar contraseña'}
-          </button>
-        </form>
-      )}
-
-      {isSuccess && <div className="loading-indicator">Redireccionando al inicio de sesión...</div>}
+        <button type="submit" className="recovery-button" disabled={isSubmitting}>
+          {isSubmitting ? 'Actualizando...' : 'Actualizar contraseña'}
+        </button>
+      </form>
     </div>
   );
 };

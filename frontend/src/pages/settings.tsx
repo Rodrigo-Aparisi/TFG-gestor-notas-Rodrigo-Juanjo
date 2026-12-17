@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, startTransition } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
@@ -282,10 +282,13 @@ const Settings = () => {
 
       if (!currentSave()) return;
       if (response.reloginRequired === true) {
-        closeSession();
-        navigate('/login', {
-          replace: true,
-          state: { message: 'Contraseña actualizada. Inicia sesión de nuevo.' },
+        // El cierre local es síncrono; React publica sesión y ruta en la misma transición.
+        startTransition(() => {
+          closeSession();
+          navigate('/login', {
+            replace: true,
+            state: { message: 'Contraseña actualizada. Inicia sesión de nuevo.' },
+          });
         });
         return;
       }

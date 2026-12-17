@@ -58,8 +58,9 @@ it('cuenta duplicados, ausentes y huérfanos sin emitir señuelos ni cambiar BD 
   const out = jest.spyOn(process.stdout, 'write').mockImplementation(() => true);
   const err = jest.spyOn(console, 'error').mockImplementation(() => {});
   expect(await runPreflight(async () => r)).toBe(2);
-  for (const secret of ['SEÑUELO', root, user, 'ana@example.test', 'orphan.png'])
+  for (const secret of ['SEÑUELO', root, user, 'ana@example.test', 'orphan.png']) {
     expect(JSON.stringify([out.mock.calls, err.mock.calls])).not.toContain(secret);
+  }
 });
 it('cuenta estados y asociaciones sin marcar publicable un original', async () => {
   await fsp.writeFile(path.join(root, 'note-images', 'a.png'), await synthetic('png'));

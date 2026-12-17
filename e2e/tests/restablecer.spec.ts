@@ -20,18 +20,24 @@ async function mailToken(email: string): Promise<string> {
   return token;
 }
 function watch(page: Page) {
-  const records: Promise<string>[] = [],
+  const records: string[] = [],
     consoleText: string[] = [];
   page.on('request', req => {
     // El fragmento puede figurar en la observación de Playwright, pero no viaja por HTTP.
-    records.push(req.allHeaders().then(h => req.url().split('#', 1)[0] + '\n' + (h.referer || '')));
+    records.push(req.url().split('#', 1)[0], req.headers().referer || '');
+    // Capturar la URL y los headers iniciales no depende de allHeaders ni del cierre de página.
+    // Añadir los headers completos cuando estén disponibles, incluso entre comprobaciones.
+    void req.allHeaders().then(
+      headers => records.push(headers.referer || ''),
+      () => undefined
+    );
   });
   page.on('console', message => consoleText.push(message.text()));
   return async (token: string) => {
     await page.evaluate(async () => {
       await fetch('/api/health');
     });
-    const values = [...(await Promise.all(records)), ...consoleText];
+    const values = [...records, ...consoleText];
     expect(
       values.some(v => v.includes(token)),
       'sin token en URL, Referer o consola'

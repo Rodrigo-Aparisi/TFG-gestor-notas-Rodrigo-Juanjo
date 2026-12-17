@@ -35,7 +35,9 @@ export function emptyReport() {
   for (const key of Object.keys(metricSql)) {
     metricas[key] = 'no_medido';
   }
-  for (const key of [...attachmentMetricKeys, ...postKeys]) metricas[key] = 'no_medido';
+  for (const key of [...attachmentMetricKeys, ...postKeys]) {
+    metricas[key] = 'no_medido';
+  }
   return { version: 1, modo: 'previo', resultado: 'incompleto', metricas };
 }
 type Report = ReturnType<typeof emptyReport>;
@@ -47,8 +49,9 @@ export function encodeReport(report: Report): string {
     report.modo !== 'previo' ||
     !['apto', 'bloqueado_datos', 'bloqueado_capacidad', 'incompleto'].includes(report.resultado) ||
     Object.keys(report.metricas).join() !== Object.keys(template.metricas).join()
-  )
+  ) {
     throw new Error('informe_invalido');
+  }
   for (const [key, value] of Object.entries(report.metricas)) {
     const absent =
       Object.prototype.hasOwnProperty.call(resetMetricTables, key) ||
@@ -57,8 +60,9 @@ export function encodeReport(report: Report): string {
       value !== 'no_medido' &&
       !(absent && value === 'no_aplicable_tabla_ausente') &&
       !(typeof value === 'number' && Number.isSafeInteger(value) && value >= 0)
-    )
+    ) {
       throw new Error('informe_invalido');
+    }
   }
   return JSON.stringify(report);
 }
@@ -89,8 +93,9 @@ export async function inspectPreflight(
   let failed = false;
   const now = attachments?.clock ?? Date.now;
   const timeout = attachments?.timeoutMs ?? 30000;
-  if (!Number.isSafeInteger(timeout) || timeout < 1000 || timeout > 3600000)
+  if (!Number.isSafeInteger(timeout) || timeout < 1000 || timeout > 3600000) {
     throw new Error('limite_invalido');
+  }
   const deadline = now() + timeout;
   client.on('error', () => {
     failed = true;
@@ -257,10 +262,15 @@ export async function inspectPreflight(
           )
         );
       } catch {
-        if (phase === 'db') report.metricas.errores_bd = 1;
-        else report.metricas.errores_disco = 1;
+        if (phase === 'db') {
+          report.metricas.errores_bd = 1;
+        } else {
+          report.metricas.errores_disco = 1;
+        }
       } finally {
-        if (keepalive) clearInterval(keepalive);
+        if (keepalive) {
+          clearInterval(keepalive);
+        }
       }
     }
     if (failed) {
@@ -350,7 +360,9 @@ export async function runPreflight(work: () => Promise<Report>): Promise<number>
   }
   const aggregateLine = encodeReport(report);
   process.stdout.write(aggregateLine + '\n');
-  if (report.resultado === 'apto') return 0;
+  if (report.resultado === 'apto') {
+    return 0;
+  }
   console.error('preflight_incompleto');
   return 2;
 }

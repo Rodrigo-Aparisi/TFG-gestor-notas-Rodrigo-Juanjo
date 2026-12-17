@@ -7,7 +7,9 @@ export const gif = (frames = 1): Buffer =>
     'hex'
   );
 export async function synthetic(format: 'jpeg' | 'png' | 'webp' | 'gif'): Promise<Buffer> {
-  if (format === 'gif') return gif();
+  if (format === 'gif') {
+    return gif();
+  }
   const pixels = Buffer.from([
     255, 0, 0, 255, 0, 255, 0, 0, 0, 0, 255, 255, 255, 255, 0, 128, 0, 0, 0, 255, 255, 255, 255,
     255,
@@ -16,7 +18,9 @@ export async function synthetic(format: 'jpeg' | 'png' | 'webp' | 'gif'): Promis
     .toFormat(format)
     .withMetadata({ orientation: 6 })
     .toBuffer();
-  if (format !== 'jpeg') return encoded;
+  if (format !== 'jpeg') {
+    return encoded;
+  }
   const marker = Buffer.from('B10_METADATA_MARKER');
   const comment = Buffer.alloc(4);
   comment[0] = 255;

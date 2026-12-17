@@ -1,7 +1,7 @@
 import { spawn } from 'child_process';
 export function decoderEnvironment(): NodeJS.ProcessEnv {
   return {
-    PATH: process.env.PATH || '/usr/local/bin:/usr/bin:/bin',
+    PATH: '/usr/local/bin:/usr/bin:/bin',
     VIPS_CONCURRENCY: '1',
     MALLOC_ARENA_MAX: '2',
   };
@@ -95,8 +95,12 @@ process.stdin.on('end', async()=>{
 let active = false;
 const waiting: Array<() => void> = [];
 export async function inspectImage(input: Buffer, timeoutMs = 5000): Promise<Inspection> {
-  if (input.length > 26214400 || waiting.length >= 8) return empty(input.length, 'limite_recursos');
-  if (active) await new Promise<void>(resolve => waiting.push(resolve));
+  if (input.length > 26214400 || waiting.length >= 8) {
+    return empty(input.length, 'limite_recursos');
+  }
+  if (active) {
+    await new Promise<void>(resolve => waiting.push(resolve));
+  }
   active = true;
   try {
     return await new Promise<Inspection>(resolve => {
@@ -140,7 +144,10 @@ export async function inspectImage(input: Buffer, timeoutMs = 5000): Promise<Ins
     });
   } finally {
     const next = waiting.shift();
-    if (next) next();
-    else active = false;
+    if (next) {
+      next();
+    } else {
+      active = false;
+    }
   }
 }

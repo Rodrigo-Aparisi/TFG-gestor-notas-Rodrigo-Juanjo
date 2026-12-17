@@ -34,8 +34,9 @@ it('rechaza duplicados, acciones, nombres de disco y claves no previstas', () =>
     { version: 1, decisiones: [{ ...d, accion: 'publicar' }] },
     { version: 1, decisiones: [{ ...d, path: '/uploads/SEÑUELO.png' }] },
     { version: 1, decisiones: [{ tipo: 'objeto', id: 'a.png', accion: 'cuarentena' }] },
-  ])
+  ]) {
     expect(() => parseDecisions(value)).toThrow('decisiones_invalidas');
+  }
 });
 it('lee JSON externo regular y rechaza fichero interior, enlace o JSON inválido', async () => {
   const repo = path.join(root, 'repo');

@@ -11056,7 +11056,6 @@ Tras el `clearResetToken()` del éxito de `onSubmit`, añadir `closeSession();`.
 
 ```ts
 } catch (error: unknown) {
-  setIsSuccess(false);
   const response = (error as { response?: { status?: number; data?: { code?: unknown } } })
     .response;
   const status = response?.status;
@@ -11168,15 +11167,21 @@ async function mailToken(email: string): Promise<string> {
   return token;
 }
 function watch(page: Page) {
-  const records: Promise<string>[] = [], consoleText: string[] = [];
+  const records: string[] = [], consoleText: string[] = [];
   page.on('request', req => {
     // El fragmento puede figurar en la observación de Playwright, pero no viaja por HTTP.
-    records.push(req.allHeaders().then(h => req.url().split('#', 1)[0] + '\n' + (h.referer || '')));
+    records.push(req.url().split('#', 1)[0], req.headers().referer || '');
+    // Capturar la URL y los headers iniciales no depende de allHeaders ni del cierre de página.
+    // Añadir los headers completos cuando estén disponibles, incluso entre comprobaciones.
+    void req.allHeaders().then(
+      headers => records.push(headers.referer || ''),
+      () => undefined
+    );
   });
   page.on('console', message => consoleText.push(message.text()));
   return async (token: string) => {
     await page.evaluate(async () => { await fetch('/api/health'); });
-    const values = [...await Promise.all(records), ...consoleText];
+    const values = [...records, ...consoleText];
     expect(values.some(v => v.includes(token)), 'sin token en URL, Referer o consola').toBe(false);
     expect(await page.evaluate(() => location.hash === '' && location.search === '')).toBe(true);
     expect(await page.evaluate(secret => JSON.stringify({ local: { ...localStorage }, session: { ...sessionStorage } }).includes(secret), token), 'sin token persistido').toBe(false);
@@ -11635,13 +11640,16 @@ test('cambiar clave cierra localmente y presenta login sin otro logout', async (
 
 - [ ] **Step 2: Rojo.** `(cd frontend && npx vitest run src/pages/__tests__/settingsAccountSync.test.tsx src/pages/__tests__/ResetPassword.test.tsx)`; esperado fallo en navegación inmediata del reset y caso `true` de Ajustes. El caso `false`, las barreras de respuesta tardía, la limpieza del reset y las regresiones de B7 ya están verdes en la base. No ejecutar e2e dos veces: el nuevo comportamiento se demuestra rojo con Vitest y verde en el gate e2e final.
 
-- [ ] **Step 3: Implementación mínima.** Añadir `reloginRequired?: boolean;` a `UpdateResponse`. En settings importar `closeSession` junto a `sessionVersion`. En `handleSubmit`, el ancla anterior es `if (!currentSave()) return;` y la posterior es `if (response.user) {`. Insertar exclusivamente entre esas dos líneas:
+- [ ] **Step 3: Implementación mínima.** Añadir `reloginRequired?: boolean;` a `UpdateResponse`. En settings importar `closeSession` junto a `sessionVersion`. En settings y ResetPassword importar `startTransition` de React. En `handleSubmit`, el ancla anterior es `if (!currentSave()) return;` y la posterior es `if (response.user) {`. Insertar exclusivamente entre esas dos líneas:
 
 ```tsx
 if (response.reloginRequired === true) {
-  closeSession();
-  navigate('/login', {
-    replace: true, state: { message: 'Contraseña actualizada. Inicia sesión de nuevo.' },
+  // El cierre local es síncrono; React publica sesión y ruta en la misma transición.
+  startTransition(() => {
+    closeSession();
+    navigate('/login', {
+      replace: true, state: { message: 'Contraseña actualizada. Inicia sesión de nuevo.' },
+    });
   });
   return;
 }
@@ -11651,11 +11659,16 @@ Conservar el flujo histórico de cambio de email y las barreras de respuesta tar
 
 ```tsx
 clearResetToken();
-closeSession();
-navigate('/login', {
-  replace: true, state: { message: 'Contraseña actualizada. Inicia sesión de nuevo.' },
+// El cierre local es síncrono; React publica sesión y ruta en la misma transición.
+startTransition(() => {
+  closeSession();
+  navigate('/login', {
+    replace: true, state: { message: 'Contraseña actualizada. Inicia sesión de nuevo.' },
+  });
 });
 ```
+
+Corrección B10f: React Router 7 actualiza la ubicación dentro de `startTransition`; el cierre privado urgente podía renderizar PrivateRoute con la ruta anterior y reemplazar el login con mensaje por otro sin estado. Agrupar ambos cambios conserva la limpieza síncrona de usuario y token antes de montar Login, sin POST de logout. Crear `frontend/src/__tests__/reloginRoutes.test.tsx` con AuthProvider, PrivateRoute, Login, settings y ResetPassword reales bajo MemoryRouter: dos recorridos desde una ruta privada, comprobando mensaje, usuario y token borrados ya al renderizar Login y ausencia de revocación adicional. El rojo de B10f falla en settings por mensaje ausente; reset pasa. Estos dos casos se añaden a los totales anteriores. Retirar de ResetPassword el estado muerto `isSuccess`, su setter y «Redireccionando al inicio de sesión...»: el aviso de error usa `alert alert-error` con su icono y el formulario se renderiza sin condición de éxito.
 
 La respuesta exitosa del endpoint siempre exige relogin; no se conserva una sesión si un servidor omitiera accidentalmente el flag. Se conserva la validación y todo el manejo de errores de B9. Sustituir `image: postgres:16-alpine` por `image: postgres:16.16-alpine3.25` en el servicio postgres de CI y en el ejemplo de architecture; Compose ya usa esa imagen.
 
@@ -11961,9 +11974,9 @@ it('el hijo no recibe secretos del entorno del padre',()=>{
   const previous=process.env.B10_SMTP_SECRET;
   process.env.B10_SMTP_SECRET='SEÑUELO_NO_HEREDAR';
   try{
-    const child=spawnSync(process.execPath,['-e',"process.stdout.write(JSON.stringify({present:Object.hasOwn(process.env,'B10_SMTP_SECRET'),keys:Object.keys(process.env).sort()}))"],{env:decoderEnvironment(),encoding:'utf8'});
+    const child=spawnSync(process.execPath,['-e',"process.stdout.write(JSON.stringify({present:Object.hasOwn(process.env,'B10_SMTP_SECRET'),keys:Object.keys(process.env).sort(),path:process.env.PATH}))"],{env:decoderEnvironment(),encoding:'utf8'});
     expect(child.status).toBe(0);
-    expect(JSON.parse(child.stdout)).toEqual({present:false,keys:['MALLOC_ARENA_MAX','PATH','VIPS_CONCURRENCY']});
+    expect(JSON.parse(child.stdout)).toEqual({present:false,keys:['MALLOC_ARENA_MAX','PATH','VIPS_CONCURRENCY'],path:'/usr/local/bin:/usr/bin:/bin'});
     expect(child.stderr).toBe('');
   }finally{if(previous===undefined)delete process.env.B10_SMTP_SECRET;else process.env.B10_SMTP_SECRET=previous;}
 });
@@ -11998,10 +12011,19 @@ it('limita entrada, píxeles, dimensiones y tiempo sin propagar errores', async 
 
 - [ ] **Step 3: Implementación.** Crear `imageInspection.ts`. El hijo no recibe paths: solo stdin binario. Su entorno contiene únicamente PATH, VIPS_CONCURRENCY y MALLOC_ARENA_MAX; sharp se resuelve desde las dependencias locales del cwd, sin NODE_PATH ni credenciales heredadas. Una imagen sana que supera píxeles o dimensión conserva su categoría de formato y los flags; `limite_recursos` queda para plazo, cola llena, más de 25 MiB de entrada o caída del hijo. Tiene un trabajo, un hilo vips, caché desactivada, tiempo límite y salida acotada; el padre mata y espera el cierre. La cola máxima es ocho, con concurrencia uno. No se usa un simple Promise.race que deje vips trabajando.
 
+En la corrección B10f, PATH es constante y no se lee del entorno del padre ni se añade a `.env.example`. Añadir a `backend/.env.example` estas dos variables operativas, con el corte vacío:
+
+```dotenv
+# Corte de adjuntos: indicar writes-stopped solo tras detener todos los escritores.
+B_ATTACHMENTS_CUTOVER=
+# Plazo máximo del censo de adjuntos en milisegundos.
+B_PREFLIGHT_SCAN_TIMEOUT_MS=30000
+```
+
 ```ts
 import { spawn } from 'child_process';
 export function decoderEnvironment():NodeJS.ProcessEnv {
-  return { PATH:process.env.PATH||'/usr/local/bin:/usr/bin:/bin', VIPS_CONCURRENCY:'1', MALLOC_ARENA_MAX:'2' };
+  return { PATH:'/usr/local/bin:/usr/bin:/bin', VIPS_CONCURRENCY:'1', MALLOC_ARENA_MAX:'2' };
 }
 export type ImageCategory = 'jpeg'|'png'|'webp'|'gif'|'animacion'|'no_admitido'|'corrupto'|'limite_recursos';
 export interface Inspection {
@@ -12232,6 +12254,7 @@ export const categories=['relativa_admitida','absoluta_admitida','absoluta_no_ad
 export type ReferenceCategory=typeof categories[number];
 export function resolveLegacy(raw:string|null,origins:string[],source:Source):{category:ReferenceCategory;relative?:string} {
   if(raw===null||raw==='') return {category:'formato_no_reconocido'};
+  // eslint-disable-next-line no-control-regex -- Rechaza controles antes de que URL los normalice.
   if(/[\\%\s\x00-\x1f]/.test(raw)||raw.includes('..')||raw.startsWith('//')) return {category:'path_inseguro'};
   if(source==='perfiles'&&/^profile-[0-9]+-[0-9]+\.(jpg|png|gif|webp)$/.test(raw))
     return {category:'relativa_admitida',relative:'profile-images/'+raw};

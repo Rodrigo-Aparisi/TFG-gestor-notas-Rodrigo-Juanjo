@@ -80,10 +80,11 @@ it.each(['discovered', 'inspected', 'registered', 'associated', 'quarantined'])(
       );
       await run();
       await run();
-      if (phase === 'quarantined')
+      if (phase === 'quarantined') {
         expect(
           (await db.pool.query('SELECT reason FROM attachment_quarantine_decisions')).rows
         ).toEqual([{ reason: 'decision_operador' }]);
+      }
       const a = (await db.pool.query('SELECT * FROM attachments')).rows;
       expect(a).toHaveLength(1);
       expect(a[0].canonical_ready).toBe(false);

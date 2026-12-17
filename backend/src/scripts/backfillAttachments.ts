@@ -11,8 +11,9 @@ export function historicalOrigins(env: NodeJS.ProcessEnv): string[] {
         .filter((v): v is string => Boolean(v))
         .map(v => {
           const u = new URL(v);
-          if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password)
+          if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password) {
             throw new Error('configuracion');
+          }
           return u.origin;
         })
     ),
@@ -27,8 +28,9 @@ if (require.main === module) {
       pool.on('error', () => {
         failed = true;
       });
-      if (process.env.B_ATTACHMENTS_CUTOVER !== 'writes-stopped')
+      if (process.env.B_ATTACHMENTS_CUTOVER !== 'writes-stopped') {
         throw new Error('corte_no_confirmado');
+      }
       const decisions = await readDecisions(decisionsArgument(process.argv.slice(2)));
       await runBackfill(
         pool,
@@ -39,7 +41,9 @@ if (require.main === module) {
         async () => {},
         decisions
       );
-      if (failed) throw new Error('base_no_disponible');
+      if (failed) {
+        throw new Error('base_no_disponible');
+      }
       console.info('relleno_completado');
     } catch {
       console.error('relleno_bloqueado');

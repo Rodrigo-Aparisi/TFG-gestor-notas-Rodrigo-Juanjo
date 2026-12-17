@@ -74,37 +74,56 @@ export function attachmentMetrics(
       };
       inc(keyBy[r.resolution]);
     }
-    if (r.resolution !== 'present') inc('referencias_no_resueltas');
+    if (r.resolution !== 'present') {
+      inc('referencias_no_resueltas');
+    }
   }
   for (const refs of targetRefs.values()) {
     const ids = refs.filter(r => r.resolution === 'present').map(r => r.physicalId);
     inc('repeticiones_mismo_elemento', ids.length - new Set(ids).size);
   }
   for (const o of i.objects) {
-    if (o.category === 'symlink') inc('enlaces_simbolicos');
-    if (o.category === 'nonregular') inc('entradas_no_regulares');
+    if (o.category === 'symlink') {
+      inc('enlaces_simbolicos');
+    }
+    if (o.category === 'nonregular') {
+      inc('entradas_no_regulares');
+    }
     if (o.category === 'unreadable') {
       inc('archivos_ilegibles');
       inc('lecturas_fallidas');
     }
-    if (o.changed) inc('archivos_cambiados');
+    if (o.changed) {
+      inc('archivos_cambiados');
+    }
     const usersSet = new Set(
       o.references.filter(r => r.source !== 'grupos' && r.owner).map(r => r.owner)
     );
     const groupsSet = new Set(
       o.references.filter(r => r.source === 'grupos' && r.owner).map(r => r.owner)
     );
-    if (usersSet.size > 1) inc('objetos_varias_cuentas');
-    if (groupsSet.size > 1) inc('objetos_varios_grupos');
-    if (usersSet.size && groupsSet.size) inc('objetos_ambitos_mixtos');
+    if (usersSet.size > 1) {
+      inc('objetos_varias_cuentas');
+    }
+    if (groupsSet.size > 1) {
+      inc('objetos_varios_grupos');
+    }
+    if (usersSet.size && groupsSet.size) {
+      inc('objetos_ambitos_mixtos');
+    }
     if (
       !o.ambiguous &&
       new Set(o.references.filter(r => r.source !== 'perfiles').map(r => r.source + ':' + r.target))
         .size > 1
-    )
+    ) {
       inc('objetos_varias_notas_mismo_ambito');
-    if (o.category !== 'regular') continue;
-    if (o.references.length) inc('objetos_referenciados_unicos');
+    }
+    if (o.category !== 'regular') {
+      continue;
+    }
+    if (o.references.length) {
+      inc('objetos_referenciados_unicos');
+    }
     const roots = new Set(o.paths.map(p => p.split('/')[0]));
     const prefix = roots.size === 1 ? [...roots][0] : '';
     const kind =
@@ -139,11 +158,21 @@ export function attachmentMetrics(
     }
     inc('objetos_' + im.category);
     inc('bytes_' + im.category, o.bytes);
-    if (im.overInput) inc('objetos_mayores_10mib');
-    if (im.overPixels) inc('objetos_mayores_24mp');
-    if (im.overDimension) inc('objetos_dimension_mayor_8192');
-    if (im.metadata) inc('objetos_metadatos');
-    if (im.overOutput) inc('objetos_canonicos_mayores_10mib');
+    if (im.overInput) {
+      inc('objetos_mayores_10mib');
+    }
+    if (im.overPixels) {
+      inc('objetos_mayores_24mp');
+    }
+    if (im.overDimension) {
+      inc('objetos_dimension_mayor_8192');
+    }
+    if (im.metadata) {
+      inc('objetos_metadatos');
+    }
+    if (im.overOutput) {
+      inc('objetos_canonicos_mayores_10mib');
+    }
     inc('bytes_canonicos_previstos', im.outputBytes);
     const valid =
       !selection?.approved.has(o.physicalId) &&
@@ -163,7 +192,9 @@ export function attachmentMetrics(
         r.source === 'grupos' ? 'bytes_grupo_asignables' : 'bytes_personales_asignables',
         im.outputBytes
       );
-    } else inc('bytes_ambiguos', o.bytes);
+    } else {
+      inc('bytes_ambiguos', o.bytes);
+    }
   }
   for (const [kind, total, prefix, quota] of [
     ['cuentas', users, 'u:', 262144000],
@@ -240,7 +271,9 @@ export async function registryMetrics(
   const m: Record<string, Count> = Object.fromEntries(
     postKeys.map(k => [k, 'no_aplicable_tabla_ausente'])
   );
-  if (!(await c.query("SELECT to_regclass('attachments') t")).rows[0].t) return m;
+  if (!(await c.query("SELECT to_regclass('attachments') t")).rows[0].t) {
+    return m;
+  }
   for (const s of states) {
     const row = (
       await c.query(
@@ -255,10 +288,11 @@ export async function registryMetrics(
     ['personales', 'note_attachments'],
     ['grupo', 'group_note_attachments'],
     ['perfil', 'profile_attachments'],
-  ])
+  ]) {
     m['adjuntos_asociaciones_' + key] = Number(
       (await c.query('SELECT count(*) n FROM ' + table)).rows[0].n
     );
+  }
   m.adjuntos_asociaciones_invalidas = Number(
     (
       await c.query(`SELECT count(*) n FROM (
@@ -312,7 +346,9 @@ export async function registryMetrics(
   const active = (
     await c.query("SELECT object_key FROM attachments WHERE state='active' LIMIT 100001")
   ).rows;
-  if (active.length > 100000) throw new Error('limite_recursos');
+  if (active.length > 100000) {
+    throw new Error('limite_recursos');
+  }
   for (const a of active) {
     try {
       await readRegular(root, 'objects/' + a.object_key);

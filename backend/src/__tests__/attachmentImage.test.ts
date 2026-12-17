@@ -8,8 +8,9 @@ it.each(['jpeg', 'png', 'webp', 'gif'] as const)('recodifica %s sin metadatos', 
   expect(result.outputBytes).toBeGreaterThan(0);
   expect(result.outputMetadata).toBe(false);
   expect(result.outputFormat).toBe(format === 'gif' ? 'png' : format);
-  if (format === 'png' || format === 'webp' || format === 'gif')
+  if (format === 'png' || format === 'webp' || format === 'gif') {
     expect(result.transparent).toBe(true);
+  }
 });
 it('el hijo no recibe secretos del entorno del padre', () => {
   const previous = process.env.B10_SMTP_SECRET;
@@ -19,7 +20,7 @@ it('el hijo no recibe secretos del entorno del padre', () => {
       process.execPath,
       [
         '-e',
-        "process.stdout.write(JSON.stringify({present:Object.hasOwn(process.env,'B10_SMTP_SECRET'),keys:Object.keys(process.env).sort()}))",
+        "process.stdout.write(JSON.stringify({present:Object.hasOwn(process.env,'B10_SMTP_SECRET'),keys:Object.keys(process.env).sort(),path:process.env.PATH}))",
       ],
       { env: decoderEnvironment(), encoding: 'utf8' }
     );
@@ -27,11 +28,15 @@ it('el hijo no recibe secretos del entorno del padre', () => {
     expect(JSON.parse(child.stdout)).toEqual({
       present: false,
       keys: ['MALLOC_ARENA_MAX', 'PATH', 'VIPS_CONCURRENCY'],
+      path: '/usr/local/bin:/usr/bin:/bin',
     });
     expect(child.stderr).toBe('');
   } finally {
-    if (previous === undefined) delete process.env.B10_SMTP_SECRET;
-    else process.env.B10_SMTP_SECRET = previous;
+    if (previous === undefined) {
+      delete process.env.B10_SMTP_SECRET;
+    } else {
+      process.env.B10_SMTP_SECRET = previous;
+    }
   }
 });
 it('aplica orientación 6 antes de medir la salida', async () => {

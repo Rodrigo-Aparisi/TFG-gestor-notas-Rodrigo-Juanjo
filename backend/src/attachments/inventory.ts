@@ -26,11 +26,16 @@ export function resolveLegacy(
   origins: string[],
   source: Source
 ): { category: ReferenceCategory; relative?: string } {
-  if (raw === null || raw === '') return { category: 'formato_no_reconocido' };
-  if (/[\\%\s\x00-\x1f]/.test(raw) || raw.includes('..') || raw.startsWith('//'))
+  if (raw === null || raw === '') {
+    return { category: 'formato_no_reconocido' };
+  }
+  // eslint-disable-next-line no-control-regex -- Rechaza controles antes de que URL los normalice.
+  if (/[\\%\s\x00-\x1f]/.test(raw) || raw.includes('..') || raw.startsWith('//')) {
     return { category: 'path_inseguro' };
-  if (source === 'perfiles' && /^profile-[0-9]+-[0-9]+\.(jpg|png|gif|webp)$/.test(raw))
+  }
+  if (source === 'perfiles' && /^profile-[0-9]+-[0-9]+\.(jpg|png|gif|webp)$/.test(raw)) {
     return { category: 'relativa_admitida', relative: 'profile-images/' + raw };
+  }
   const relative = raw.startsWith('/');
   let url: URL;
   try {
@@ -38,29 +43,41 @@ export function resolveLegacy(
   } catch {
     return { category: 'formato_no_reconocido' };
   }
-  if (!['http:', 'https:'].includes(url.protocol)) return { category: 'esquema_no_http' };
-  if (url.username || url.password || url.search || url.hash) return { category: 'path_inseguro' };
-  if (!relative && !origins.includes(url.origin)) return { category: 'absoluta_no_admitida' };
+  if (!['http:', 'https:'].includes(url.protocol)) {
+    return { category: 'esquema_no_http' };
+  }
+  if (url.username || url.password || url.search || url.hash) {
+    return { category: 'path_inseguro' };
+  }
+  if (!relative && !origins.includes(url.origin)) {
+    return { category: 'absoluta_no_admitida' };
+  }
   const m =
     /^\/(?:uploads\/)?(note-images|group-note-images|profile-images)\/([A-Za-z0-9_-][A-Za-z0-9_.-]*\.(?:jpg|png|gif|webp))$/.exec(
       url.pathname
     );
-  if (!m || (!url.pathname.startsWith('/uploads/') && m[1] !== 'note-images'))
+  if (!m || (!url.pathname.startsWith('/uploads/') && m[1] !== 'note-images')) {
     return { category: 'formato_no_reconocido' };
+  }
   return {
     category: relative ? 'relativa_admitida' : 'absoluta_admitida',
     relative: m[1] + '/' + m[2],
   };
 }
 function parts(relative: string): string[] {
-  if (path.isAbsolute(relative) || relative.includes('\\') || relative.includes('\0'))
+  if (path.isAbsolute(relative) || relative.includes('\\') || relative.includes('\0')) {
     throw new Error('path_inseguro');
+  }
   const p = relative.split('/');
-  if (p.some(x => !x || x === '.' || x === '..')) throw new Error('path_inseguro');
+  if (p.some(x => !x || x === '.' || x === '..')) {
+    throw new Error('path_inseguro');
+  }
   return p;
 }
 async function directory(root: string) {
-  if (!path.isAbsolute(root)) throw new Error('raiz_invalida');
+  if (!path.isAbsolute(root)) {
+    throw new Error('raiz_invalida');
+  }
   let handle = await fs.open('/', constants.O_RDONLY | constants.O_DIRECTORY);
   try {
     for (const part of parts(root.slice(1))) {
@@ -110,16 +127,24 @@ export async function readRegular(
   const h = await openRelative(root, relative);
   try {
     const before = await h.stat({ bigint: true });
-    if (!before.isFile()) throw new Error('no_regular');
-    if (before.size > 26214400n) throw new Error('limite_recursos');
+    if (!before.isFile()) {
+      throw new Error('no_regular');
+    }
+    if (before.size > 26214400n) {
+      throw new Error('limite_recursos');
+    }
     const bounded = Buffer.alloc(26214401);
     let used = 0;
     while (used < bounded.length) {
       const read = await h.read(bounded, used, bounded.length - used, used);
-      if (!read.bytesRead) break;
+      if (!read.bytesRead) {
+        break;
+      }
       used += read.bytesRead;
     }
-    if (used > 26214400) throw new Error('limite_recursos');
+    if (used > 26214400) {
+      throw new Error('limite_recursos');
+    }
     const buffer = Buffer.from(bounded.subarray(0, used));
     const after = await h.stat({ bigint: true });
     return {
@@ -192,7 +217,9 @@ export async function scanInventory(
   const walk = async (fd: number, prefix: string): Promise<void> => {
     const names = await fs.readdir('/proc/self/fd/' + fd);
     for (const name of names.sort()) {
-      if (stopped() || ++entries > 100000) throw new Error('limite_recursos');
+      if (stopped() || ++entries > 100000) {
+        throw new Error('limite_recursos');
+      }
       const relative = prefix + name,
         anchored = '/proc/self/fd/' + fd + '/' + name;
       let stat;
@@ -226,7 +253,9 @@ export async function scanInventory(
       const id = stat.dev + ':' + stat.ino,
         known = objects.has(id);
       const o = add(id, relative, Number(stat.size), 'regular');
-      if (known) continue;
+      if (known) {
+        continue;
+      }
       if (o.bytes > 26214400) {
         o.inspection = {
           category: 'limite_recursos',
@@ -322,10 +351,13 @@ export async function readLegacyRefs(client: ClientBase): Promise<LegacyRef[]> {
   try {
     for (;;) {
       const { rows } = await client.query('FETCH FORWARD 500 FROM b10_refs');
-      if (!rows.length) break;
+      if (!rows.length) {
+        break;
+      }
       refs.push(...rows);
-      if (refs.length > 100000 || rows.some(r => r.raw !== null && r.raw.length > 500))
+      if (refs.length > 100000 || rows.some(r => r.raw !== null && r.raw.length > 500)) {
         throw new Error('limite_recursos');
+      }
     }
   } finally {
     await client.query('CLOSE b10_refs');

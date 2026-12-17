@@ -21,7 +21,9 @@ async function tx<T>(c: PoolClient, work: () => Promise<T>): Promise<T> {
     } catch (error) {
       await c.query('ROLLBACK');
       const code = (error as { code?: string }).code;
-      if (attempt >= 2 || !['40001', '40P01'].includes(code || '')) throw error;
+      if (attempt >= 2 || !['40001', '40P01'].includes(code || '')) {
+        throw error;
+      }
     }
   }
 }
@@ -78,7 +80,9 @@ export async function runBackfill(
     const snapshot = (await c.query('SELECT * FROM attachment_inventory ORDER BY physical_id'))
       .rows;
     const seeded = snapshot.length > 0;
-    if (inventory.objects.some(o => o.changed)) throw new Error('inventario_cambiado');
+    if (inventory.objects.some(o => o.changed)) {
+      throw new Error('inventario_cambiado');
+    }
     if (seeded) {
       const stored = snapshot
         .map(r =>
@@ -92,13 +96,16 @@ export async function runBackfill(
         )
         .sort();
       const current = inventory.objects.map(objectDecisionId).sort();
-      if (JSON.stringify(stored) !== JSON.stringify(current))
+      if (JSON.stringify(stored) !== JSON.stringify(current)) {
         throw new Error('inventario_cambiado');
+      }
     }
     const recorded = await persistedDecisions(c);
     const selected = mergeDecisions(recorded, decisions);
     const selection = selectDecisions(inventory, selected);
-    if (!capacity(inventory, budget, selection.approved).fits) throw new Error('capacidad');
+    if (!capacity(inventory, budget, selection.approved).fits) {
+      throw new Error('capacidad');
+    }
     const already = new Set(recorded.map(decisionKey));
     await tx(c, async () => {
       await c.query('SELECT singleton FROM attachment_budget FOR UPDATE');
@@ -136,11 +143,14 @@ export async function runBackfill(
           a.position - b.position;
         const normalized = (rows: typeof refs) =>
           rows.sort(order).map(r => [r.source, r.target, r.owner, r.position, r.raw]);
-        if (JSON.stringify(normalized(stored)) !== JSON.stringify(normalized(refs)))
+        if (JSON.stringify(normalized(stored)) !== JSON.stringify(normalized(refs))) {
           throw new Error('referencias_cambiadas');
+        }
       }
     });
-    if (!seeded) await after('discovered');
+    if (!seeded) {
+      await after('discovered');
+    }
     const rows = (await c.query('SELECT * FROM attachment_inventory ORDER BY id')).rows;
     for (const row of rows) {
       const current = inventory.objects.find(o => o.physicalId === row.physical_id);
@@ -181,7 +191,9 @@ export async function runBackfill(
           changed = true;
         }
       }
-      if (changed) throw new Error('inventario_cambiado');
+      if (changed) {
+        throw new Error('inventario_cambiado');
+      }
       const refsFor = original.references;
       const overNote = refsFor.some(r => {
         const related = inventory.refs.filter(x => x.source === r.source && x.target === r.target);
@@ -210,15 +222,18 @@ export async function runBackfill(
               fresh.changed ||
               fresh.physicalId !== row.physical_id ||
               fresh.fingerprint !== row.fingerprint
-            )
+            ) {
               throw new Error();
+            }
           } catch {
             throw new Error('inventario_cambiado');
           }
         }
         const advanced = await tx(c, async () => {
           await c.query('SELECT singleton FROM attachment_budget FOR UPDATE');
-          if ((await work()) === false) return false;
+          if ((await work()) === false) {
+            return false;
+          }
           await c.query('UPDATE attachment_inventory SET phase=$1,updated_at=$2 WHERE id=$3', [
             next,
             clock(),
@@ -244,7 +259,7 @@ export async function runBackfill(
         );
         let applied = 0,
           skipped = false;
-        if (phase !== 'quarantined' || row.reason !== reason || pendingDecisions.length)
+        if (phase !== 'quarantined' || row.reason !== reason || pendingDecisions.length) {
           await persist('quarantined', async () => {
             applied = 0;
             skipped = false;
@@ -261,11 +276,12 @@ export async function runBackfill(
               skipped = true;
               return false;
             }
-            for (const [table] of Object.values(links))
+            for (const [table] of Object.values(links)) {
               await c.query(
                 `DELETE FROM ${table} WHERE attachment_id IN (SELECT id FROM attachments WHERE inventory_id=$1)`,
                 [row.id]
               );
+            }
             await c.query(
               `INSERT INTO attachments(inventory_id,state,created_at,updated_at) VALUES($1,'quarantine',$2,$2)
             ON CONFLICT(inventory_id) DO UPDATE SET state='quarantine',updated_at=$2`,
@@ -284,19 +300,25 @@ export async function runBackfill(
               applied += r.rowCount || 0;
             }
           });
-        if (skipped) summary.omitidos_borrado_en_curso++;
+        }
+        if (skipped) {
+          summary.omitidos_borrado_en_curso++;
+        }
         summary.transiciones_decision_operador += applied;
         continue;
       }
-      if (phase === 'quarantined') continue;
-      if (phase === 'discovered')
+      if (phase === 'quarantined') {
+        continue;
+      }
+      if (phase === 'discovered') {
         await persist('inspected', async () => {
           await c.query('UPDATE attachment_inventory SET inspection=$1 WHERE id=$2', [
             image,
             row.id,
           ]);
         });
-      if (phase === 'inspected')
+      }
+      if (phase === 'inspected') {
         await persist('registered', async () => {
           const ref = refsFor[0],
             group = ref.source === 'grupos',
@@ -322,7 +344,8 @@ export async function runBackfill(
             ]
           );
         });
-      if (phase === 'registered')
+      }
+      if (phase === 'registered') {
         await persist('associated', async () => {
           const attachment = (
             await c.query('SELECT id FROM attachments WHERE inventory_id=$1', [row.id])
@@ -342,6 +365,7 @@ export async function runBackfill(
             await insertLink(c, r.source, r.target, attachment, position);
           }
         });
+      }
     }
     return summary;
   } finally {

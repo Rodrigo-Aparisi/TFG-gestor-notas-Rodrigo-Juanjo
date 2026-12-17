@@ -8,14 +8,19 @@ export interface Budget {
 export function readBudget(env: NodeJS.ProcessEnv): Budget {
   const integer = (name: string, positive = false) => {
     const raw = env[name];
-    if (!raw || !/^\d+$/.test(raw)) throw new Error('presupuesto_sin_configurar');
+    if (!raw || !/^\d+$/.test(raw)) {
+      throw new Error('presupuesto_sin_configurar');
+    }
     const value = Number(raw);
-    if (!Number.isSafeInteger(value) || value < (positive ? 1 : 0))
+    if (!Number.isSafeInteger(value) || value < (positive ? 1 : 0)) {
       throw new Error('presupuesto_invalido');
+    }
     return value;
   };
   const same = env.ATTACHMENTS_BACKUP_SAME_DEVICE;
-  if (same !== 'true' && same !== 'false') throw new Error('presupuesto_sin_configurar');
+  if (same !== 'true' && same !== 'false') {
+    throw new Error('presupuesto_sin_configurar');
+  }
   return {
     maxBytes: integer('ATTACHMENTS_BUDGET_BYTES', true),
     reserveBytes: integer('ATTACHMENTS_FREE_RESERVE_BYTES'),

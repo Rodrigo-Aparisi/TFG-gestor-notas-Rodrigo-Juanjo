@@ -56,8 +56,9 @@ it('rollback de 007 no deja tablas ni ledger parcial', async () => {
     runMigrations({
       ...options(),
       beforeCommit: async (_step, c) => {
-        if ((await c.query("SELECT to_regclass('attachments') t")).rows[0].t)
+        if ((await c.query("SELECT to_regclass('attachments') t")).rows[0].t) {
           throw new Error('corte_sintetico');
+        }
       },
     })
   ).rejects.toThrow();
