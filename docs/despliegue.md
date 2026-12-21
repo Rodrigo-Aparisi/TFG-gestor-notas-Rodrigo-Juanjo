@@ -291,6 +291,13 @@ El tercer comando lo ejecuta el coordinador con gitleaks v8.21.2 preparado y reg
 
 Antes de proponer el corte productivo, Nix autoriza por separado el preflight agregado; resuelve localmente colisiones, propietarios y referencias ambiguas; fija presupuesto global, reserva libre y espacio para originales, canónicos, temporales, cuarentena y copia; confirma retención y ventana de recuperación. No se inventan números a partir del clon. UPLOADS_DIR debe ser absoluto y no contener componentes symlink. Verificar Node 24, Alpine y aarch64 con el ensayo de sharp aceptado en B12. No se repite ese ensayo en un commit sin cambios nativos. Verificar correo sin volver a rotar Gmail: su rotación de 2026-12-07 ya está cerrada.
 
+Antes del preflight, configurar en el .env del servidor ATTACHMENTS_BUDGET_BYTES y
+ATTACHMENTS_FREE_RESERVE_BYTES con los números aprobados por Nix para ese servidor, y
+ATTACHMENTS_BACKUP_SAME_DEVICE con true o false según la copia comparta dispositivo con uploads.
+Si comparte dispositivo, configurar también ATTACHMENTS_BACKUP_DB_BYTES con el número aprobado.
+Sin estas claves obligatorias, el backend rechaza todas las subidas con 503 ATTACHMENT_TEMPORARY
+y el preflight informa de que falta el presupuesto.
+
 Antes del corte, listar por nombre las claves RATE_LIMIT_* del .env del servidor y comprobar los orígenes, sin imprimir valores:
 
 ```bash
