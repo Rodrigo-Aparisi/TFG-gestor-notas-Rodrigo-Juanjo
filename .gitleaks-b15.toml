@@ -1,0 +1,5 @@
+[extend]
+useDefault = true
+[allowlist]
+description = "Dependencias y metadatos de Git no son código ni evidencia de esta ejecución"
+paths = ['''(^|/)node_modules/''', '''(^|/)\.git/''']

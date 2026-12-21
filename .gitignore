@@ -53,3 +53,5 @@ e2e/.session-fixtures.json
 e2e/.reset-digests
 
 e2e/.media-fixtures.json
+
+/.artifacts/b15/

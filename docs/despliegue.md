@@ -10,9 +10,7 @@ La rama que se despliega es `main` (`lavado` mientras el lavado esté en curso).
 
 ## Lo primero: no hay vuelta atrás a imágenes viejas
 
-Las migraciones 004 y 005 son del subproyecto B y cambian datos (por ejemplo, 005 quita las concesiones de las notas
-compartidas que están en la papelera). Una vez aplicadas, volver a arrancar las imágenes o el árbol anteriores sobre
-los mismos volúmenes no es una vuelta atrás válida: el código viejo leería un esquema que ya no es el suyo.
+Las migraciones 004_identidad_normalizada.sql, 005_comparticion_privada.sql, 006_sesiones_persistidas.sql, 007_registro_adjuntos.sql, 008_reservas_y_borrado_adjuntos.sql, 009_propiedad_grupos.sql, 010_invitaciones_grupos.sql y 011_retirada_tokens_heredados.sql cambian datos y contratos de B. No hay vuelta atrás arrancando imágenes viejas sobre esos volúmenes. 006 invalida credenciales, 005 revoca concesiones de papelera y 011 retira las tablas de tokens y su función. Recuperar requiere restaurar conjuntamente PostgreSQL y uploads de la pareja consistente previa al corte, en volúmenes limpios y aislados, y repetir B corregido. No se ofrece down ni se reabren estáticos o tokens históricos.
 
 El corte de producción y su recuperación son los de B:
 
@@ -202,21 +200,7 @@ test -z "$(docker volume ls -q --filter label=com.docker.compose.project=olympus
 
 Esperado: código 0 y ningún volumen del proyecto. Seguir ahora «Restauración en volúmenes limpios» con la pareja previa al corte, en el árbol de B corregido. El migrador debe contener 75164fe, que admite los CHECK varchar IN reparsados por pg_restore. No editar el dump para simular una adopción válida. Mantener el tráfico público cerrado durante la restauración, nueva invalidación de sesiones y reset, reconciliación de revocaciones, migraciones y comprobación sintética autorizada. No reabrir estáticos públicos ni tokens antiguos. Si la copia es posterior a 006, invalidar también auth_sessions y auth_reset_digests antes de arrancar la API; el ledger impide volver a ejecutar 006 como método de invalidación.
 
-```bash
-docker compose -p olympus-scribe exec -T postgres sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
-BEGIN;
-LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE;
-UPDATE users SET auth_version=auth_version+1;
-UPDATE auth_sessions SET revoked_at=COALESCE(revoked_at,NOW());
-UPDATE auth_reset_digests SET invalidated_at=COALESCE(invalidated_at,NOW());
-DELETE FROM password_reset_tokens;
-DELETE FROM refresh_tokens;
-DELETE FROM revoked_tokens;
-COMMIT;
-SQL
-```
-
-Este SQL corresponde al esquema de B8 a B14; B15 lo ajustará al retirar tablas antiguas. Si la copia es anterior a 006, ejecutar primero las migraciones del B corregido con la API detenida y después el mismo SQL. Esperado: transacción confirmada sin exponer filas. Si ya se habían reabierto escrituras, se pierden los cambios posteriores a la copia y Nix reconcilia revocaciones, bajas y transferencias antes de reabrir. La aceptación de esta documentación no autoriza ejecutar el corte ni crear usuarios sintéticos en producción.
+Después de restaurar, con API y workers parados, ejecutar primero el runner de B corregido. Ejecutar después `node dist/scripts/backfillAttachments.js --decisiones /run/b15/decisiones.json` y `node dist/scripts/finalizeB.js` con `B_ATTACHMENTS_CUTOVER=writes-stopped`, y `node dist/scripts/verifyB.js --decisiones /run/b15/decisiones.json`. El archivo privado aprobado se monta en /run/b15/decisiones.json fuera del repositorio, sin symlinks, con permisos 0600; es el mismo en ambos comandos y declara explícitamente un array vacío si no hay decisiones. Estos ejecutables existen en la imagen backend; el ensayo local comprueba su ejecución real. El finalizador incrementa auth_version, revoca auth_sessions e invalida auth_reset_digests, sin consultar tablas retiradas por 011. Nunca usar la reejecución del ledger como sustituto de esa invalidación. Si una copia anterior a 006 bloquea en identidad, propiedad o adjuntos, mantener mantenimiento y resolver localmente antes de continuar. Esta guía no autoriza consultar ni modificar producción.
 
 ### Restauración en volúmenes limpios
 
@@ -262,22 +246,7 @@ nombres de los árboles, `~/olympus-scribe.next` si aún no.
 4. Lo restaurado coincide con la copia: las órdenes de `recuentos.txt` y `ficheros.txt` de la copia consistente,
    corridas ahora, dan lo mismo que los ficheros guardados.
 
-5. Con la API detenida, ejecutar primero las migraciones y después invalidar las credenciales restauradas:
-
-   ```bash
-   docker compose -p olympus-scribe run --rm migrate
-   docker compose -p olympus-scribe exec -T postgres sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
-   BEGIN;
-   LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE;
-   UPDATE users SET auth_version=auth_version+1;
-   UPDATE auth_sessions SET revoked_at=COALESCE(revoked_at,NOW());
-   UPDATE auth_reset_digests SET invalidated_at=COALESCE(invalidated_at,NOW());
-   DELETE FROM password_reset_tokens;
-   DELETE FROM refresh_tokens;
-   DELETE FROM revoked_tokens;
-   COMMIT;
-   SQL
-   ```
+5. Después de restaurar, con API y workers parados, ejecutar primero el runner de B corregido. Ejecutar después `node dist/scripts/backfillAttachments.js --decisiones /run/b15/decisiones.json` y `node dist/scripts/finalizeB.js` con `B_ATTACHMENTS_CUTOVER=writes-stopped`, y `node dist/scripts/verifyB.js --decisiones /run/b15/decisiones.json`. El archivo privado aprobado se monta en /run/b15/decisiones.json fuera del repositorio, sin symlinks, con permisos 0600; es el mismo en ambos comandos y declara explícitamente un array vacío si no hay decisiones. Estos ejecutables existen en la imagen backend; el ensayo local comprueba su ejecución real. El finalizador incrementa auth_version, revoca auth_sessions e invalida auth_reset_digests, sin consultar tablas retiradas por 011. Nunca usar la reejecución del ledger como sustituto de esa invalidación. Si una copia anterior a 006 bloquea en identidad, propiedad o adjuntos, mantener mantenimiento y resolver localmente antes de continuar. Esta guía no autoriza consultar ni modificar producción.
 
 6. La pila entera y sus comprobaciones. Antes, la entrada de tráfico del servidor (el Caddy de producción) tiene que
    estar cerrada, como manda la spec B 8: si no lo está, no se sigue, porque `up` publica el backend y el frontend en
@@ -305,3 +274,29 @@ la copia semanal. En desarrollo, sin Docker, `UPLOADS_DIR` es `uploads`, relativ
 
 El backend corre como `node`, no como root. Por eso un volumen restaurado, o uno de antes de este cambio con ficheros
 de root, necesita `uploads-perms`, que Compose corre solo en cada `up` antes del backend.
+
+## Corte único de B y recuperación ensayada
+
+B se despliega solo al terminar B15, decisión a5_single_deployment_2026_12_16. La aprobación del plan b15_plan_tonight_ok_2026_12_17 no autoriza código ni producción. Nix autorizó el código mediante b15_code_ok_2026_12_18, después de que el plan entre en lavado; la entrada del código en lavado exige otro OK de Nix, gate, e2e y revisión de Claude. El cambio de dominio se realiza en otra ventana. Caddy productivo requiere su propia aprobación y B no lo modifica.
+
+El ensayo local se ejecuta desde la raíz con Node 24, Docker Compose y las dependencias de la cadena A instaladas, una orden cada vez. El ensayo y la pila e2e comparten los puertos 18443 y 18026: nunca se ejecutan a la vez; scripts/e2e.sh debe haber terminado y limpiado su pila antes de iniciar el ensayo. El último comando de esta lista lo ejecuta el coordinador:
+
+    scripts/rehearse-b15.sh --check
+    scripts/rehearse-b15.sh --run
+    scripts/scan-b15.sh
+
+El primer comando comprueba ejecutables, archivos y Compose sin crear datos. El segundo solo acepta los proyectos olympus-b15-cutover y olympus-b15-recovery, la configuración sintética .env.ci y volúmenes inicialmente ausentes. Si existen, se detiene sin borrarlos. No acepta un destino productivo. Ejecuta pausa y drenaje, copia PostgreSQL/uploads del mismo instante, runner, relleno, invalidación, verificación posterior, comprobación sintética por HTTP, reanudación del worker, limpieza completa y restauración en otro proyecto. Compara recuentos y hashes privados, vuelve a aplicar B e invalida credenciales otra vez sin abrir la API recuperada. Destruye únicamente sus propios volúmenes al terminar. Conserva recuentos, resultado y duración en .artifacts/b15; elimina dumps, archivos de volumen, listas de paths y material de autenticación del ensayo. La prueba testDb cutoverB confirma asimismo bajas y borrado físico, y los casos de migración comparan vacío con histórico, ledger y checksum.
+
+El tercer comando lo ejecuta el coordinador con gitleaks v8.21.2 preparado y registrado por digest, con --pull never y sin red, sobre el repositorio y artefactos generados exclusivamente dentro de él. Conserva solo el número de hallazgos. El e2e de A ya añade scan-reset-artifacts.cjs sobre logs, HTML y trazas comprimidas; ambos controles son obligatorios. Un fallo conserva la aplicación en mantenimiento. No se copian datos privados, dumps reales ni evidencias operativas a CI.
+
+Antes de proponer el corte productivo, Nix autoriza por separado el preflight agregado; resuelve localmente colisiones, propietarios y referencias ambiguas; fija presupuesto global, reserva libre y espacio para originales, canónicos, temporales, cuarentena y copia; confirma retención y ventana de recuperación. No se inventan números a partir del clon. UPLOADS_DIR debe ser absoluto y no contener componentes symlink. Verificar Node 24, Alpine y aarch64 con el ensayo de sharp aceptado en B12. No se repite ese ensayo en un commit sin cambios nativos. Verificar correo sin volver a rotar Gmail: su rotación de 2026-12-07 ya está cerrada.
+
+Para el corte, anunciar nuevo login para todos, enlaces pendientes anulados y pausa. Detener también login, refresh, reset, cargas, papelera, recordatorios y worker; drenar operaciones iniciadas y detener la API anterior antes de cambios de esquema. No llamar solo lectura a dejar el código viejo conectado. Con todos los escritores parados, tomar la pareja consistente de PostgreSQL y uploads por el procedimiento A y verificar catálogo, archivo y espacio. La comprobación sintética aún no existe en esa copia. Mantener el commit anterior y configuración en el circuito privado, nunca en fixtures.
+
+Ejecutar el runner de A, completar el delta de backfill y aplicar decisiones locales de cuarentena. Backfill y verificación posterior consumen el mismo archivo privado aprobado mediante --decisiones /run/b15/decisiones.json; nunca se omite para presentar como cero lo que no se comprobó. Ejecutar el finalizador solo después de reconciliar. El modo posterior debe ser apto: ninguna tabla requerida ausente; sin colisiones, escapes, asociaciones incorrectas, archivos activos ausentes, objetos publicables sin recodificación, diferencias de cuota, referencias históricas pendientes, reservas vencidas ni jobs sin avance. Confirmar que cada decisión prevista tiene reason=decision_operador, estado no publicable y ninguna asociación servible. Solo se publican recuentos. Los excesos de cuota no borran datos ni bloquean lectura, pero impiden nuevas subidas. Conservar originales y metadatos privados hasta cerrar la ventana de recuperación; no eliminar huérfanos por edad.
+
+Con tráfico público en mantenimiento, Nix debe autorizar específicamente crear las cuentas de comprobación y sus buzones controlados. Tras la copia, comprobar salud, login nuevo, nota con imagen, compartir/revocar, medio denegado a otro usuario, grupo/invitación aceptada, reset por el transporte previsto y cabeceras reales. El ensayo local usa Mailpit; no afirma haber comprobado SMTP productivo. Reanudar el worker solo después de verificar registro y asociaciones. Borrar primero grupos de comprobación, después sus cuentas por las rutas reautenticadas y esperar a que terminen sus trabajos. Comprobar cero cuentas, contenido, bytes o reservas pendientes de esas pruebas; encolar no es limpiar. Los tombstones técnicos sin identidad pueden permanecer y siguen contados. Nix da conformidad antes de reabrir. Si falta autorización, limpieza o reconciliación, o se supera la pausa aprobada, no reabrir.
+
+Ante fallo, detener API y workers, conservar el estado fallido en el circuito privado y restaurar PostgreSQL/uploads de la misma pareja en volúmenes limpios aislados. No arrancar el código antiguo públicamente, no restaurar solo una mitad y no reutilizar la copia nocturna como si fuera la del corte. Volver a aplicar B corregido, invalidar sesiones y resets y repetir verificaciones. Antes de reabrir escrituras no se pierden cambios nuevos de usuarios porque no se aceptaron; sí se pierde trabajo de migración o comprobación posterior a la copia. Después de reabrir se pierden altas, notas, adjuntos, claves, permisos, membresías y bajas posteriores. Correo, descargas y copias externas no se deshacen. Preferir reparar hacia delante cuando sea viable. Nix reconcilia revocaciones, bajas y transferencias antes de abrir una restauración; si no puede establecer el estado seguro, mantener mantenimiento.
+
+La retención real de backups y de la copia previa queda pendiente de confirmación de Nix y bloquea la propuesta productiva. No se promete borrado instantáneo en copias ni revocación de contenido descargado. Los límites de abuso en memoria se reinician y una segunda réplica exige almacén compartido; cuotas y autorizaciones siguen persistidas. La copia de IONOS sigue siendo una acción externa pendiente de Nix: aceptar B para Oracle no certifica su retirada.
