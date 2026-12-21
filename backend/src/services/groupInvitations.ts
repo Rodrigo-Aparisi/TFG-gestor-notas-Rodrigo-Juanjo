@@ -170,8 +170,10 @@ export async function listIncoming(actor: string) {
   return (
     await pool.query(
       `SELECT i.id,i.group_id,g.name AS group_name,i.created_at,i.expires_at,
-    CASE WHEN i.state='pendiente' AND i.expires_at<=$2 THEN 'vencida' ELSE i.state END AS state
-    FROM group_invitations i JOIN user_groups g ON g.id=i.group_id WHERE i.recipient_id=$1 ORDER BY i.created_at DESC,i.id`,
+ CASE WHEN i.state='pendiente' AND i.expires_at<=$2 THEN 'vencida' ELSE i.state END AS state
+ FROM group_invitations i JOIN user_groups g ON g.id=i.group_id
+ WHERE i.recipient_id=$1 AND ((i.state='pendiente' AND i.expires_at>$2) OR i.created_at>=$2::timestamptz-interval '30 days')
+ ORDER BY (i.state='pendiente' AND i.expires_at>$2) DESC,i.created_at DESC,i.id LIMIT 100`,
       [actor, sessionClock.now()]
     )
   ).rows;

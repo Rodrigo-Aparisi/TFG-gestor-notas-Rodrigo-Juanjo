@@ -22,7 +22,6 @@ const noteIds = z
   .array(uuid)
   .max(1000)
   .refine(ids => new Set(ids).size === ids.length, 'Ids duplicados');
-const images = z.array(z.never()).max(0);
 const nonempty = (data: object) => Object.keys(data).length > 0;
 export const emptyBody = z.object({}).strict();
 export const idParams = z.object({ id: uuid }).strict();
@@ -57,14 +56,13 @@ export const sharePermissionsBody = z
     'Faltan permisos'
   );
 export const groupNoteCreateBody = z
-  .object({ title, content: content.optional(), images: images.default([]), attachmentIds })
+  .object({ title, content: content.optional(), attachmentIds })
   .strict();
 export const groupNoteUpdateBody = z
   .object({
     title: title.optional(),
     content: content.optional(),
     color: color.optional(),
-    images: images.optional(),
   })
   .strict()
   .refine(nonempty, 'No hay campos para actualizar');

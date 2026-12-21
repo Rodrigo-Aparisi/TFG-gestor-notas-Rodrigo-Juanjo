@@ -104,8 +104,9 @@ it('identidad local antigua no habilita controles de gestor', () => {
   expect(screen.queryByRole('button', { name: 'Eliminar grupo' })).toBeNull();
   expect(useGroupInvitations).toHaveBeenCalledWith('actual', 'g', false, current.fetchUserGroups);
 });
-it('los cuatro conflictos tienen mensajes españoles cerrados', () => {
+it('los cinco conflictos tienen mensajes españoles cerrados', () => {
   for (const [code, message] of Object.entries({
+    INVITATION_PENDING: 'Ya hay una invitación pendiente',
     INVITATION_EXPIRED: 'La invitación ha vencido',
     INVITATION_REVOKED: 'La invitación fue revocada',
     INVITATION_ANSWERED: 'La invitación ya fue respondida',
@@ -114,4 +115,26 @@ it('los cuatro conflictos tienen mensajes españoles cerrados', () => {
     expect(invitationMessage({ isAxiosError: true, response: { data: { code } } })).toBe(message);
   }
   expect(invitationMessage(new Error('SEÑUELO'))).not.toContain('SEÑUELO');
+});
+
+it('la bandeja presenta INVITATION_PENDING sin copiar el mensaje del servidor', () => {
+  vi.mocked(useGroupInvitations).mockReturnValue({
+    incoming: [item],
+    managed: [],
+    busy: false,
+    answer,
+    revoke,
+    reload: vi.fn(),
+    error: invitationMessage({
+      isAxiosError: true,
+      response: { data: { code: 'INVITATION_PENDING', message: 'SEÑUELO_PRIVADO' } },
+    }),
+  });
+  render(
+    <MemoryRouter>
+      <Groups />
+    </MemoryRouter>
+  );
+  expect(screen.getByRole('alert').textContent).toBe('Ya hay una invitación pendiente');
+  expect(screen.queryByText('SEÑUELO_PRIVADO')).toBeNull();
 });

@@ -78,22 +78,10 @@ interface RegisterData {
   password: string;
 }
 
-interface UpdateUserData {
-  username: string;
-  email: string;
-  currentPassword: string;
-  newPassword?: string;
-}
-
 interface AuthResponse {
   token: string;
   // refreshToken eliminado — ahora en cookie HttpOnly gestionada por el servidor
   user: User;
-}
-
-interface UpdateResponse {
-  user: User;
-  message?: string;
 }
 
 export const authService = {
@@ -129,36 +117,6 @@ export const authService = {
       return response.data;
     } catch (error: unknown) {
       throw new Error(getFriendlyErrorMessage(error, 'Error en el registro'));
-    }
-  },
-
-  updateUser: async (userData: UpdateUserData): Promise<UpdateResponse> => {
-    const epoch = tokenStore.epoch();
-    const version = sessionVersion();
-    try {
-      const response = await api.put<UpdateResponse>('/auth/update', userData, {
-        headers: { Authorization: `Bearer ${tokenStore.get()}` },
-      });
-      if (tokenStore.epoch() !== epoch || sessionVersion() !== version) throw sessionClosedError();
-      if (response.data.user) localStorage.setItem('user', JSON.stringify(response.data.user));
-      return response.data;
-    } catch (error: unknown) {
-      if (isSessionClosedError(error)) throw error;
-      throw new Error(getFriendlyErrorMessage(error, 'Error al actualizar el usuario'));
-    }
-  },
-
-  updateUserProfile: async (profileData: Partial<User>): Promise<void> => {
-    try {
-      const userStr = localStorage.getItem('user');
-      if (userStr) {
-        const currentUser = JSON.parse(userStr) as User;
-        const updatedUser = { ...currentUser, ...profileData };
-        localStorage.setItem('user', JSON.stringify(updatedUser));
-      }
-    } catch (error) {
-      console.error('Error updating user profile:');
-      throw error;
     }
   },
 
@@ -203,27 +161,9 @@ export const authService = {
     return tokenStore.get();
   },
 
-  getRefreshToken: (): string | null => {
-    // Refresh token ahora está en cookie HttpOnly gestionada por el servidor
-    return null;
-  },
-
   refreshAccessToken: (excluded?: string | null): Promise<string> => {
     if (synchronizeSession()) return Promise.reject(sessionClosedError());
     return refresh.refresh(excluded);
-  },
-
-  getCurrentUser: (): User | null => {
-    const userStr = localStorage.getItem('user');
-    return userStr ? JSON.parse(userStr) : null;
-  },
-
-  initializeAuth: () => {
-    const userStr = localStorage.getItem('user');
-
-    if (!userStr) {
-      themeService.resetToDefault();
-    }
   },
 };
 

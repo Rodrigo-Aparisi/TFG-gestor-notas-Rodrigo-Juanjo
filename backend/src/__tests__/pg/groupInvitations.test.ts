@@ -123,3 +123,23 @@ it('revocación exige grupo coincidente y autoridad', async () => {
     )
   ).rejects.toMatchObject({ statusCode: 404 });
 });
+
+it('la bandeja prioriza pendientes y acota el historial reciente a cien entradas', async () => {
+  const pending = await invite();
+  await f.db.pool.query(
+    `INSERT INTO group_invitations(group_id,inviter_id,recipient_id,state,created_at,expires_at,answered_at)
+ SELECT $1,$2,$3,'rechazada',$4::timestamptz-interval '1 day',$4::timestamptz+interval '6 days',$4
+ FROM generate_series(1,150)`,
+    [f.group, f.ids.Owner, f.ids.Stranger, f.now()]
+  );
+  await f.db.pool.query(
+    `INSERT INTO group_invitations(group_id,inviter_id,recipient_id,state,created_at,expires_at,answered_at)
+ VALUES($1,$2,$3,'revocada',$4::timestamptz-interval '40 days',$4::timestamptz-interval '33 days',$4::timestamptz-interval '39 days')`,
+    [f.group, f.ids.Owner, f.ids.Stranger, f.now()]
+  );
+  const items = await invitations.listIncoming(f.ids.Stranger);
+  expect(items).toHaveLength(100);
+  expect(items[0].id).toBe(pending.id);
+  expect(items.some(i => i.state === 'revocada')).toBe(false);
+  expect(await invitations.listIncoming(f.ids.Reader)).toEqual([]);
+});

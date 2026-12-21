@@ -30,7 +30,6 @@ const colorSchema = z
   .optional();
 
 // B12 sustituirá esta entrada por asociaciones explícitas.
-const imagesSchema = z.array(z.never()).max(0).optional();
 
 /**
  * CREAR NOTA
@@ -40,7 +39,6 @@ export const createNoteSchema = z
     title: titleSchema,
     content: contentSchema,
     color: colorSchema,
-    images: imagesSchema,
     attachmentIds,
   })
   .strict();
@@ -54,7 +52,6 @@ export const updateNoteSchema = z
     content: contentSchema,
     color: colorSchema,
     is_pinned: z.boolean().optional(),
-    images: imagesSchema,
   })
   .strict();
 

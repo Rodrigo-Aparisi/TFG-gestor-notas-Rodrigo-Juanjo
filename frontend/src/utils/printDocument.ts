@@ -3,7 +3,6 @@ import { loadMediaImage } from './loadMediaImage';
 export interface PrintOptions {
   author?: string;
   images?: string[];
-  imageBaseUrl?: string;
 }
 export const localImagePath = mediaPath;
 function appendText(doc: Document, parent: HTMLElement, value: string): void {
