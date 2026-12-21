@@ -1,3 +1,4 @@
+import { uploadsLimiter } from '../middleware/rateLimiter';
 import { pipeline } from 'stream/promises';
 import { pool } from '../database';
 import { sessionClock } from '../services/sessionCredentials';
@@ -9,6 +10,7 @@ import { Router } from 'express';
 import { checkMediaSession } from '../media/session';
 const router = Router();
 router.use(checkMediaSession());
+router.use(uploadsLimiter);
 router.get('/session', (_req, res) => {
   res.status(204).end();
 });

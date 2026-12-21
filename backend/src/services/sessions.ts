@@ -18,6 +18,7 @@ import {
   readAccess,
   sessionClock,
 } from './sessionCredentials';
+const dummyPasswordHash = bcrypt.hash('b15-cuenta-inexistente', 10);
 interface UserRow {
   id: string;
   username: string;
@@ -140,11 +141,9 @@ export function createSessionService(db: Pool, clock: () => Date = () => session
             [email]
           )
         ).rows[0];
-        if (!u) {
-          throw new NotFoundError('Correo no encontrado', 'USER_NOT_FOUND');
-        }
-        if (!(await bcrypt.compare(password, u.password))) {
-          throw new UnauthorizedError('Contraseña incorrecta', 'INVALID_PASSWORD');
+        const matches = await bcrypt.compare(password, u ? u.password : await dummyPasswordHash);
+        if (!u || !matches) {
+          throw new UnauthorizedError('Credenciales no válidas', 'INVALID_CREDENTIALS');
         }
         const now = clock(),
           expires = new Date(now.getTime() + 604800000),

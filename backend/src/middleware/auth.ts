@@ -1,3 +1,4 @@
+import { authenticatedLimits } from './rateLimiter';
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { AuthUser } from '../models/types';
@@ -18,7 +19,7 @@ export const authenticateToken = async (req: Request, res: Response, next: NextF
   }
   try {
     req.user = await sessions.authorize(readAccess(token));
-    next();
+    authenticatedLimits(req, res, next);
   } catch (error) {
     if (error instanceof jwt.TokenExpiredError) {
       return res

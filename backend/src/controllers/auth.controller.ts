@@ -85,8 +85,8 @@ export const login = async (
       settings: result.settings,
     });
   } catch (error) {
-    if ((error as { code?: string })?.code === 'INVALID_PASSWORD') {
-      log.security('Intento de login fallido', { reason: 'password_incorrect' });
+    if ((error as { code?: string })?.code === 'INVALID_CREDENTIALS') {
+      log.security('Intento de login fallido', { reason: 'credentials_invalid' });
     }
     next(error);
   }

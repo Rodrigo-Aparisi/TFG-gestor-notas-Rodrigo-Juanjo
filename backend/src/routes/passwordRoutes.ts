@@ -1,6 +1,10 @@
 import express from 'express';
 import { passwordController } from '../controllers/passwordController';
-import { passwordResetLimiter, passwordResetConfirmLimiter } from '../middleware/rateLimiter';
+import {
+  passwordResetLimiter,
+  passwordResetConfirmLimiter,
+  passwordResetValidateLimiter,
+} from '../middleware/rateLimiter';
 import { validate } from '../middleware/validate';
 import {
   requestResetSchema,
@@ -22,7 +26,7 @@ router.post(
 // Rate-limited to prevent silent enumeration of password reset tokens
 router.post(
   '/validate-token',
-  passwordResetLimiter,
+  passwordResetValidateLimiter,
   validate(validateResetTokenSchema),
   asyncHandler(passwordController.validateToken.bind(passwordController))
 );

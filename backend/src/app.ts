@@ -15,7 +15,7 @@ import reminderRoutes from './routes/reminderRoutes';
 import contactRoutes from './routes/contact';
 import passwordRoutes from './routes/passwordRoutes';
 import healthRoutes from './routes/healthRoutes';
-import { generalApiLimiter } from './middleware/rateLimiter';
+import { createLimiters, ipLimiter } from './middleware/rateLimiter';
 import { requireXRequestedWith } from './middleware/csrf';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { logger } from './config/logger';
@@ -24,10 +24,21 @@ import { logger } from './config/logger';
  * La aplicación Express sin escuchar ni conectar nada: index.ts la sirve tras validar el entorno
  * y esperar a la base, y los tests la montan con supertest (spec A 3.6, K-33).
  */
-export function createApp(): express.Express {
+export function createApp(
+  options: { limitEnv?: NodeJS.ProcessEnv; limitClock?: () => number } = {}
+): express.Express {
   const app = express();
+  const rateLimits = createLimiters(
+    options.limitEnv || process.env,
+    options.limitClock || Date.now
+  );
+  app.use((_req, res, next) => {
+    res.locals.rateLimits = rateLimits;
+    next();
+  });
 
-  // Trust the first reverse proxy (Nginx/Cloudflare) to get real client IP for rate limiting
+  // Un único salto de Caddy entregado por A; backend sin acceso público directo.
+  // Caddy sustituye X-Forwarded-For del cliente; Express toma el salto derecho, nunca Forwarded.
   if (process.env.NODE_ENV === 'production') {
     app.set('trust proxy', 1);
   }
@@ -98,15 +109,14 @@ export function createApp(): express.Express {
 
   app.use(express.json());
   app.use(cookieParser());
-  app.use('/api/media', mediaRoutes);
 
   app.use('/api/health', healthRoutes); // sin rate limit — usada por healthchecks
 
-  // Apply rate limiting to all API routes
-  app.use('/api', generalApiLimiter);
+  app.use('/api', ipLimiter);
 
   // Defensa CSRF: exige X-Requested-With en métodos mutantes de la API
   app.use('/api', requireXRequestedWith);
+  app.use('/api/media', mediaRoutes);
 
   app.use('/api', attachmentRoutes);
   app.use('/api', mediaResponses);

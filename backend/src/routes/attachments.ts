@@ -1,3 +1,4 @@
+import { limitsFor, LimitError } from '../middleware/rateLimiter';
 import { Router, Request, Response } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
@@ -31,6 +32,10 @@ const wrap =
     void work(req, res).catch(e => {
       if (res.headersSent) {
         res.destroy();
+        return;
+      }
+      if (e instanceof LimitError) {
+        res.set('Retry-After', '1').status(429).json({ code: 'RATE_LIMITED' });
         return;
       }
       if (e instanceof z.ZodError) {
@@ -67,45 +72,51 @@ router.post(
   urls,
   authenticateToken,
   wrap(async (req, res) => {
-    const query = z.object({ noteId: id.optional() }).strict().parse(req.query);
-    const t = target(req);
-    if (query.noteId) {
-      if (t.kind === 'profile') {
-        throw new AttachmentError('ATTACHMENT_INVALID');
-      }
-      t.id = query.noteId;
+    const user = req.user;
+    if (!user) {
+      throw new AttachmentError('ATTACHMENT_INVALID');
     }
-    const repo = attachmentRepository(),
-      a = await repo.reserve(req.user!.id, t);
-    const row = await uploadPipeline(
-      repo,
-      getUploadsDir(),
-      a,
-      () =>
-        new Promise<Buffer>((resolve, reject) => {
-          const timer = setTimeout(() => {
-            req.destroy();
-            reject(new AttachmentError('ATTACHMENT_TEMPORARY', 503));
-          }, 30000);
-          const aborted = () => {
-            clearTimeout(timer);
-            reject(new AttachmentError('ATTACHMENT_TEMPORARY', 503));
-          };
-          req.once('aborted', aborted);
-          parser(req, res, error => {
-            clearTimeout(timer);
-            req.off('aborted', aborted);
-            if (error) {
-              reject(error);
-            } else if (!req.file) {
-              reject(new AttachmentError('ATTACHMENT_FORMAT'));
-            } else {
-              resolve(req.file.buffer);
-            }
-          });
-        })
-    );
-    res.status(201).json({ attachment: descriptor('pending', row.id, row) });
+    await limitsFor(res).decode(user.id, async () => {
+      const query = z.object({ noteId: id.optional() }).strict().parse(req.query);
+      const t = target(req);
+      if (query.noteId) {
+        if (t.kind === 'profile') {
+          throw new AttachmentError('ATTACHMENT_INVALID');
+        }
+        t.id = query.noteId;
+      }
+      const repo = attachmentRepository(),
+        a = await repo.reserve(user.id, t);
+      const row = await uploadPipeline(
+        repo,
+        getUploadsDir(),
+        a,
+        () =>
+          new Promise<Buffer>((resolve, reject) => {
+            const timer = setTimeout(() => {
+              req.destroy();
+              reject(new AttachmentError('ATTACHMENT_TEMPORARY', 503));
+            }, 30000);
+            const aborted = () => {
+              clearTimeout(timer);
+              reject(new AttachmentError('ATTACHMENT_TEMPORARY', 503));
+            };
+            req.once('aborted', aborted);
+            parser(req, res, error => {
+              clearTimeout(timer);
+              req.off('aborted', aborted);
+              if (error) {
+                reject(error);
+              } else if (!req.file) {
+                reject(new AttachmentError('ATTACHMENT_FORMAT'));
+              } else {
+                resolve(req.file.buffer);
+              }
+            });
+          })
+      );
+      res.status(201).json({ attachment: descriptor('pending', row.id, row) });
+    });
   })
 );
 for (const url of [

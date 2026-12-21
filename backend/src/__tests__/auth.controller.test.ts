@@ -1,5 +1,5 @@
 import { sessions } from '../services/sessions';
-import { NotFoundError, UnauthorizedError } from '../errors/AppError';
+import { UnauthorizedError } from '../errors/AppError';
 jest.mock('../services/sessions', () => ({
   sessions: { login: jest.fn(), rotate: jest.fn(), logout: jest.fn() },
 }));
@@ -179,14 +179,14 @@ describe('Auth Controller', () => {
       expect(mockNext).not.toHaveBeenCalled();
     });
     it('should return error when user not found', async () => {
-      const error = new NotFoundError('Correo no encontrado', 'USER_NOT_FOUND');
+      const error = new UnauthorizedError('Credenciales no válidas', 'INVALID_CREDENTIALS');
       jest.mocked(sessions.login).mockRejectedValueOnce(error);
       mockReq.body = { email: 'ausente@example.test', password: 'Clave123' };
       await login(mockReq as Request, mockRes as Response, mockNext);
       expect(mockNext).toHaveBeenCalledWith(error);
     });
     it('should return error when password is incorrect', async () => {
-      const error = new UnauthorizedError('Contraseña incorrecta', 'INVALID_PASSWORD');
+      const error = new UnauthorizedError('Credenciales no válidas', 'INVALID_CREDENTIALS');
       jest.mocked(sessions.login).mockRejectedValueOnce(error);
       mockReq.body = { email: 'ana@example.test', password: 'otra' };
       await login(mockReq as Request, mockRes as Response, mockNext);
