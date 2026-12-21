@@ -1,3 +1,4 @@
+import { LocalIcon } from '../LocalIcon';
 import React, { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { calendarService } from '../../services/api';
@@ -207,7 +208,7 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
             onClick={handlePrevWeek}
             aria-label="Semana anterior"
           >
-            <i className="fas fa-chevron-left"></i>
+            <LocalIcon className="fas fa-chevron-left" />
           </button>
 
           <div className="week-view-popup-title">
@@ -220,11 +221,11 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
             onClick={handleNextWeek}
             aria-label="Semana siguiente"
           >
-            <i className="fas fa-chevron-right"></i>
+            <LocalIcon className="fas fa-chevron-right" />
           </button>
 
           <button className="close-button" onClick={onClose} aria-label="Cerrar">
-            <i className="fas fa-times"></i>
+            <LocalIcon className="fas fa-times" />
           </button>
         </div>
 
@@ -316,7 +317,7 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
               className="create-reminder-button"
               onClick={() => setShowCreateForm(!showCreateForm)}
             >
-              <i className="fas fa-plus"></i>{' '}
+              <LocalIcon className="fas fa-plus" />{' '}
               {showCreateForm ? 'Ocultar formulario' : 'Nuevo recordatorio'}
             </button>
           </div>

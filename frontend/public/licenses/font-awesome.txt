@@ -1,0 +1,6 @@
+Font Awesome Free, SVG icons distributed by react-icons/fa.
+Copyright Fonticons, Inc.
+Icons licensed under Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/legalcode
+Source: https://fontawesome.com/
+The application changes their size and color; it does not change their paths.

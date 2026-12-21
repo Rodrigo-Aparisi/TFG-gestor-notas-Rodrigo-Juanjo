@@ -1,3 +1,4 @@
+import { LocalIcon } from '../LocalIcon';
 import { PrivateImage } from '../PrivateImage';
 import React, { useEffect, useState, useRef } from 'react';
 import { GroupNote } from '../../types';
@@ -182,7 +183,7 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
             }}
             title={note.is_marked ? 'Desmarcar nota' : 'Marcar nota'}
           >
-            <i className="fas fa-check-circle"></i>
+            <LocalIcon className="fas fa-check-circle" />
           </button>
         )}
 
@@ -198,7 +199,7 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
               note.is_pinned ? { color: '#2ecc71', backgroundColor: 'rgba(46, 204, 113, 0.1)' } : {}
             }
           >
-            <i className="fas fa-thumbtack"></i>
+            <LocalIcon className="fas fa-thumbtack" />
           </button>
         )}
 
@@ -212,7 +213,7 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
               }}
               title="Exportar nota"
             >
-              <i className="fas fa-download"></i>
+              <LocalIcon className="fas fa-download" />
             </button>
             {showExportMenu && (
               <div
@@ -317,7 +318,7 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
             }}
             title="Insertar lista de viñetas"
           >
-            <i className="fas fa-list-ul"></i>
+            <LocalIcon className="fas fa-list-ul" />
           </button>
           <button
             className="action-button"
@@ -327,7 +328,7 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
             }}
             title="Insertar lista numerada"
           >
-            <i className="fas fa-list-ol"></i>
+            <LocalIcon className="fas fa-list-ol" />
           </button>
         </div>
       )}
@@ -388,7 +389,7 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
             display: 'block',
           }}
         >
-          <i className="fas fa-image"></i> Añadir imagen
+          <LocalIcon className="fas fa-image" /> Añadir imagen
           <input
             type="file"
             accept="image/*"

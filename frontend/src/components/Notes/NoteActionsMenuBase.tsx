@@ -1,3 +1,4 @@
+import { LocalIcon } from '../LocalIcon';
 import React, { useState, useRef, useEffect } from 'react';
 import ReactDOM from 'react-dom';
 
@@ -156,7 +157,7 @@ const NoteActionsMenuBase: React.FC<NoteActionsMenuBaseProps> = ({
             onMouseEnter={saveSelection}
             onClick={() => handleButtonClick('list', listButtonRef)}
           >
-            <i className="fas fa-list"></i>
+            <LocalIcon className="fas fa-list" />
           </button>
 
           {activeMenu === 'list' &&
@@ -188,10 +189,10 @@ const NoteActionsMenuBase: React.FC<NoteActionsMenuBaseProps> = ({
                     e.currentTarget.style.backgroundColor = 'transparent';
                   }}
                 >
-                  <i
+                  <LocalIcon
                     className="fas fa-list-ul"
                     style={{ marginRight: '10px', width: '16px', color: '#f1c40f' }}
-                  ></i>
+                  />
                   Lista con viñetas
                 </button>
                 <button
@@ -210,10 +211,10 @@ const NoteActionsMenuBase: React.FC<NoteActionsMenuBaseProps> = ({
                     e.currentTarget.style.backgroundColor = 'transparent';
                   }}
                 >
-                  <i
+                  <LocalIcon
                     className="fas fa-list-ol"
                     style={{ marginRight: '10px', width: '16px', color: '#f1c40f' }}
-                  ></i>
+                  />
                   Lista numerada
                 </button>
               </div>,
@@ -235,7 +236,7 @@ const NoteActionsMenuBase: React.FC<NoteActionsMenuBaseProps> = ({
             onMouseEnter={saveSelection}
             onClick={() => handleButtonClick('export', exportButtonRef)}
           >
-            <i className="fas fa-file-export"></i>
+            <LocalIcon className="fas fa-file-export" />
           </button>
 
           {activeMenu === 'export' &&
@@ -267,10 +268,10 @@ const NoteActionsMenuBase: React.FC<NoteActionsMenuBaseProps> = ({
                     e.currentTarget.style.backgroundColor = 'transparent';
                   }}
                 >
-                  <i
+                  <LocalIcon
                     className="fas fa-file-pdf"
                     style={{ marginRight: '10px', width: '16px', color: '#f1c40f' }}
-                  ></i>
+                  />
                   PDF
                 </button>
                 <button
@@ -289,10 +290,10 @@ const NoteActionsMenuBase: React.FC<NoteActionsMenuBaseProps> = ({
                     e.currentTarget.style.backgroundColor = 'transparent';
                   }}
                 >
-                  <i
+                  <LocalIcon
                     className="fas fa-file-alt"
                     style={{ marginRight: '10px', width: '16px', color: '#f1c40f' }}
-                  ></i>
+                  />
                   TXT
                 </button>
               </div>,
@@ -303,7 +304,7 @@ const NoteActionsMenuBase: React.FC<NoteActionsMenuBaseProps> = ({
         {onImageUpload && (
           <div className="menu-item-container">
             <button className="list-button" onClick={onImageUpload} title="Insertar imagen">
-              <i className="fas fa-image"></i>
+              <LocalIcon className="fas fa-image" />
             </button>
           </div>
         )}

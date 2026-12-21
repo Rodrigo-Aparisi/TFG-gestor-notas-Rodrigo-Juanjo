@@ -193,9 +193,15 @@ test('medios: impresión espera al canónico con CSP y sandbox sin ejecutar cont
   const f = mediaFixture('print');
   let external = 0;
   page.on('request', r => {
-    if (r.url().includes('blocked.invalid')) external++;
+    if (
+      /^https?:/.test(r.url()) &&
+      new URL(r.url()).origin !== new URL(test.info().project.use.baseURL as string).origin
+    )
+      external++;
   });
   await loginUI(page, f.owner);
+  const document = await context.request.get('/notes');
+  expect(document.headers()['content-security-policy']).toContain("script-src 'self'");
   await expect(page.locator(`.note-card[data-note-id="${f.note}"] img`)).toHaveClass(/loaded/);
   let release!: () => void;
   const hold = new Promise<void>(resolve => {
@@ -292,3 +298,94 @@ test('medios: dos pestañas recuperan impresión por la renovación de B7', asyn
     await context.unrouteAll({ behavior: 'wait' });
   }
 });
+
+for (const kind of ['compartida', 'grupo'] as const)
+  test(
+    'B15 imprime ' + kind + ' desde su menú con CSP y payload literal',
+    async ({ page, context, request }) => {
+      const f = mediaFixture('print'),
+        ownerHeaders = auth(await apiToken(request, f.owner));
+      const payload =
+        '<script>parent.__ran=true</script><img src="https://blocked.invalid/a" onerror="parent.__ran=true">';
+      if (kind === 'compartida')
+        expect(
+          (
+            await request.patch('/api/notes/' + f.note + '/permissions/' + f.reader.id, {
+              headers: ownerHeaders,
+              data: { canEdit: true, includeImages: true },
+            })
+          ).status()
+        ).toBe(200);
+      else
+        expect(
+          (
+            await request.put('/api/user-groups/' + f.group + '/notes/' + f.groupNote, {
+              headers: ownerHeaders,
+              data: { title: payload, content: payload },
+            })
+          ).status()
+        ).toBe(200);
+      let external = 0;
+      page.on('request', r => {
+        if (new URL(r.url()).origin !== new URL(test.info().project.use.baseURL as string).origin)
+          external++;
+      });
+      await loginUI(page, kind === 'compartida' ? f.reader : f.owner);
+      if (kind === 'compartida') await page.getByRole('tab', { name: 'Notas Compartidas' }).click();
+      else await page.goto('/groups?group=' + f.group);
+      const id = kind === 'compartida' ? f.note : f.groupNote,
+        url = kind === 'compartida' ? f.url : f.groupUrl;
+      const card = page.locator('.note-card[data-note-id="' + id + '"]');
+      await expect(card.locator('img')).toHaveClass(/loaded/);
+      let release!: () => void;
+      const held = new Promise<void>(r => {
+        release = r;
+      });
+      await context.route('**' + url, async route => {
+        await held;
+        await route.continue();
+      });
+      try {
+        if (kind === 'compartida') await openPrint(page, id);
+        else {
+          await card.locator('.focus-indicator').click();
+          await card.getByTitle('Exportar nota', { exact: true }).click();
+          await card.getByRole('button', { name: 'PDF', exact: true }).click();
+        }
+        await expect(page.locator('#pdf-print-frame')).toHaveAttribute(
+          'sandbox',
+          'allow-same-origin allow-modals'
+        );
+        const state = await page.evaluate(() => {
+          const w = window as Window & { b15Printed?: boolean };
+          w.b15Printed = false;
+          const f = document.querySelector<HTMLIFrameElement>('#pdf-print-frame')!,
+            d = f.contentDocument!;
+          f.contentWindow!.print = () => {
+            w.b15Printed = true;
+          };
+          return {
+            text: d.body.textContent,
+            scripts: d.querySelectorAll('script').length,
+            csp: d
+              .querySelector('meta[http-equiv="Content-Security-Policy"]')
+              ?.getAttribute('content'),
+          };
+        });
+        expect(state.text).toContain('<script>');
+        expect(state.scripts).toBe(0);
+        expect(state.csp).toContain("script-src 'none'");
+        release();
+        await expect
+          .poll(() => page.evaluate(() => (window as Window & { b15Printed?: boolean }).b15Printed))
+          .toBe(true);
+        expect(
+          await page.evaluate(() => (window as Window & { __ran?: boolean }).__ran)
+        ).toBeUndefined();
+        expect(external).toBe(0);
+      } finally {
+        release();
+        await context.unrouteAll({ behavior: 'wait' });
+      }
+    }
+  );

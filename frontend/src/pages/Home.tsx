@@ -1,3 +1,4 @@
+import { LocalIcon } from '../components/LocalIcon';
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import '../styles/home.css';
@@ -182,15 +183,15 @@ const Home: React.FC = () => {
         </div>
         <div className="hero-image">
           <div className="floating-note note-1">
-            <i className="fas fa-sticky-note" aria-hidden="true"></i>
+            <LocalIcon className="fas fa-sticky-note" aria-hidden="true" />
             <span>Ideas</span>
           </div>
           <div className="floating-note note-2">
-            <i className="fas fa-tasks" aria-hidden="true"></i>
+            <LocalIcon className="fas fa-tasks" aria-hidden="true" />
             <span>Tareas</span>
           </div>
           <div className="floating-note note-3">
-            <i className="fas fa-calendar" aria-hidden="true"></i>
+            <LocalIcon className="fas fa-calendar" aria-hidden="true" />
             <span>Eventos</span>
           </div>
         </div>
@@ -202,7 +203,7 @@ const Home: React.FC = () => {
         <div className="features-grid">
           <div className="feature-card">
             <div className="feature-icon">
-              <i className="fas fa-lock" aria-hidden="true"></i>
+              <LocalIcon className="fas fa-lock" aria-hidden="true" />
             </div>
             <h3>Seguro</h3>
             <p>Tus notas están protegidas y solo tú puedes acceder a ellas</p>
@@ -210,7 +211,7 @@ const Home: React.FC = () => {
 
           <div className="feature-card">
             <div className="feature-icon">
-              <i className="fas fa-sync" aria-hidden="true"></i>
+              <LocalIcon className="fas fa-sync" aria-hidden="true" />
             </div>
             <h3>Sincronizado</h3>
             <p>Accede a tus notas desde cualquier dispositivo</p>
@@ -218,7 +219,7 @@ const Home: React.FC = () => {
 
           <div className="feature-card">
             <div className="feature-icon">
-              <i className="fas fa-palette" aria-hidden="true"></i>
+              <LocalIcon className="fas fa-palette" aria-hidden="true" />
             </div>
             <h3>Personalizable</h3>
             <p>Organiza tus notas como prefieras</p>
@@ -226,7 +227,7 @@ const Home: React.FC = () => {
 
           <div className="feature-card">
             <div className="feature-icon">
-              <i className="fas fa-share-alt" aria-hidden="true"></i>
+              <LocalIcon className="fas fa-share-alt" aria-hidden="true" />
             </div>
             <h3>Compartible</h3>
             <p>Comparte notas con quien tú elijas</p>
@@ -245,13 +246,13 @@ const Home: React.FC = () => {
             >
               <div className="testimonial-rating">
                 {[...Array(5)].map((_, i) => (
-                  <i key={i} className="fas fa-star" aria-hidden="true"></i>
+                  <LocalIcon key={i} className="fas fa-star" aria-hidden="true" />
                 ))}
               </div>
               <p className="testimonial-text">{testimonial.text}</p>
               <div className="testimonial-author-container">
                 <div className="testimonial-avatar">
-                  <i className="fas fa-user-circle" aria-hidden="true"></i>
+                  <LocalIcon className="fas fa-user-circle" aria-hidden="true" />
                 </div>
                 <div className="testimonial-author-info">
                   <p className="testimonial-author">{testimonial.author}</p>
@@ -274,17 +275,17 @@ const Home: React.FC = () => {
             </p>
             <div className="contact-methods">
               <div className="contact-method">
-                <i className="fas fa-envelope" aria-hidden="true"></i>
+                <LocalIcon className="fas fa-envelope" aria-hidden="true" />
                 <span>olympus.scribe@gmail.com</span>
               </div>
               {/*}
               <div className="contact-method">
-                <i className="fas fa-phone" aria-hidden="true"></i>
+                <LocalIcon className="fas fa-phone" aria-hidden="true" />
                 <span>+34 912 345 678</span>
               </div>
               */}
               <div className="contact-method">
-                <i className="fas fa-map-marker-alt" aria-hidden="true"></i>
+                <LocalIcon className="fas fa-map-marker-alt" aria-hidden="true" />
                 <span>Madrid, España</span>
               </div>
             </div>

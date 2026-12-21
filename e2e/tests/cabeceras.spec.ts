@@ -15,6 +15,12 @@ async function cabeceras(
 }
 
 function seguridad(h: Record<string, string>, ruta: string) {
+  expect(h['content-security-policy']).toContain("default-src 'none'");
+  expect(h['content-security-policy']).toContain("frame-ancestors 'none'");
+  expect(h['content-security-policy']).toContain("script-src-attr 'none'");
+  expect(h['content-security-policy']).not.toContain('unsafe-eval');
+  expect(h['x-frame-options']).toBe('DENY');
+
   expect(h['x-content-type-options'], `nosniff en ${ruta}`).toBe('nosniff');
   expect(h['referrer-policy'], `Referrer-Policy en ${ruta}`).toBeTruthy();
 }

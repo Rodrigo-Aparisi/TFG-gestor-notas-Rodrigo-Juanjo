@@ -1,3 +1,4 @@
+import { LocalIcon } from '../LocalIcon';
 import React from 'react';
 import { PrivateImage } from '../PrivateImage';
 interface NoteImageProps {
@@ -17,7 +18,7 @@ const NoteImage: React.FC<NoteImageProps> = ({ imageUrl, index, onDelete }) => (
           onDelete();
         }}
       >
-        <i className="fas fa-times" />
+        <LocalIcon className="fas fa-times" />
       </button>
     )}
   </div>

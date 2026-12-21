@@ -1,3 +1,4 @@
+import { LocalIcon } from '../LocalIcon';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Note } from '../../types';
 import { useClickOutside } from '../../hooks/useClickOutside';
@@ -148,7 +149,7 @@ const DateFilter: React.FC<DateFilterProps> = ({ notes, onDateFilter, onClearFil
         onClick={() => setShowCalendar(!showCalendar)}
         title="Filtrar por fecha"
       >
-        <i className="fas fa-calendar-alt"></i>
+        <LocalIcon className="fas fa-calendar-alt" />
         {isFiltering && <span className="filter-badge"></span>}
       </button>
 
@@ -202,7 +203,7 @@ const DateFilter: React.FC<DateFilterProps> = ({ notes, onDateFilter, onClearFil
                 onClick={handleClearFilter}
                 title="Limpiar filtro"
               >
-                <i className="fas fa-times"></i>
+                <LocalIcon className="fas fa-times" />
               </button>
             </div>
           )}

@@ -1,3 +1,4 @@
+import { LocalIcon } from '../LocalIcon';
 // src/components/Reminders/ReminderDashboard.tsx
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { Reminder } from '../../types';
@@ -236,7 +237,7 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({ reminders, onRemi
               onClick={() => setShowCalendar(!showCalendar)}
               title="Filtrar por fecha"
             >
-              <i className="fas fa-calendar-alt"></i>
+              <LocalIcon className="fas fa-calendar-alt" />
               {startDate && <span className="rd-filter-badge"></span>}
             </button>
 
@@ -290,7 +291,7 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({ reminders, onRemi
                       onClick={handleClearDateFilter}
                       title="Limpiar filtro"
                     >
-                      <i className="fas fa-times"></i>
+                      <LocalIcon className="fas fa-times" />
                     </button>
                   </div>
                 )}

@@ -1,3 +1,4 @@
+import { LocalIcon } from '../LocalIcon';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Note, SortType, SortDirection } from '../../types';
 import { noteService } from '../../services/api';
@@ -248,7 +249,7 @@ const NoteSort: React.FC<NoteSortProps> = ({ notes, onNotesFiltered }) => {
                 sortAndFilterNotes(sortType, sortDirection, '', dateFilteredNotes);
               }}
             >
-              <i className="fas fa-times"></i>
+              <LocalIcon className="fas fa-times" />
             </button>
           )}
         </div>
@@ -265,7 +266,7 @@ const NoteSort: React.FC<NoteSortProps> = ({ notes, onNotesFiltered }) => {
               title={`Ordenar por ${sortType === 'title' ? 'título' : sortType === 'date' ? 'fecha' : 'fijadas'}`}
             >
               {getSortTypeText()}
-              <i className={`fas fa-arrow-${sortDirection === 'asc' ? 'up' : 'down'}`}></i>
+              <LocalIcon className={`fas fa-arrow-${sortDirection === 'asc' ? 'up' : 'down'}`} />
             </button>
             <div className={`sort-dropdown-content ${isMenuOpen ? 'show' : ''}`}>
               <div
@@ -274,7 +275,9 @@ const NoteSort: React.FC<NoteSortProps> = ({ notes, onNotesFiltered }) => {
               >
                 Por título
                 {sortType === 'title' && (
-                  <i className={`fas fa-arrow-${sortDirection === 'asc' ? 'up' : 'down'}`}></i>
+                  <LocalIcon
+                    className={`fas fa-arrow-${sortDirection === 'asc' ? 'up' : 'down'}`}
+                  />
                 )}
               </div>
               <div
@@ -283,7 +286,9 @@ const NoteSort: React.FC<NoteSortProps> = ({ notes, onNotesFiltered }) => {
               >
                 Por modificación
                 {sortType === 'date' && (
-                  <i className={`fas fa-arrow-${sortDirection === 'asc' ? 'up' : 'down'}`}></i>
+                  <LocalIcon
+                    className={`fas fa-arrow-${sortDirection === 'asc' ? 'up' : 'down'}`}
+                  />
                 )}
               </div>
               <div
@@ -292,7 +297,9 @@ const NoteSort: React.FC<NoteSortProps> = ({ notes, onNotesFiltered }) => {
               >
                 Por fijadas
                 {sortType === 'pinned' && (
-                  <i className={`fas fa-arrow-${sortDirection === 'asc' ? 'up' : 'down'}`}></i>
+                  <LocalIcon
+                    className={`fas fa-arrow-${sortDirection === 'asc' ? 'up' : 'down'}`}
+                  />
                 )}
               </div>
             </div>
@@ -314,7 +321,7 @@ const NoteSort: React.FC<NoteSortProps> = ({ notes, onNotesFiltered }) => {
             }}
             title={showSearch ? 'Ocultar búsqueda' : 'Buscar en notas'}
           >
-            <i className="fas fa-search"></i>
+            <LocalIcon className="fas fa-search" />
           </button>
         </div>
       </div>

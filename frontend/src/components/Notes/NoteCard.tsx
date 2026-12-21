@@ -1,3 +1,4 @@
+import { LocalIcon } from '../LocalIcon';
 import React, { useEffect, useRef, useState, useCallback, memo } from 'react';
 import { Note } from '../../types';
 import ShareNote from './ShareNote';
@@ -93,7 +94,7 @@ const NoteCard: React.FC<NoteCardProps> = ({ note }) => {
           onClick={e => handleToggleMark(note.id, e)}
           title={note.is_marked || isMarked ? 'Desmarcar nota' : 'Marcar nota'}
         >
-          <i className="fas fa-check-circle"></i>
+          <LocalIcon className="fas fa-check-circle" />
         </button>
 
         <button
@@ -104,7 +105,7 @@ const NoteCard: React.FC<NoteCardProps> = ({ note }) => {
             note.is_pinned ? { color: '#2ecc71', backgroundColor: 'rgba(46, 204, 113, 0.1)' } : {}
           }
         >
-          <i className="fas fa-thumbtack"></i>
+          <LocalIcon className="fas fa-thumbtack" />
         </button>
         <button
           className="action-button"
@@ -118,7 +119,7 @@ const NoteCard: React.FC<NoteCardProps> = ({ note }) => {
           }}
           title="Compartir nota"
         >
-          <i className="fas fa-share-alt"></i>
+          <LocalIcon className="fas fa-share-alt" />
         </button>
       </div>
       <div className="focus-indicator" onClick={e => handleFocusIndicatorClick(e, note.id)} />

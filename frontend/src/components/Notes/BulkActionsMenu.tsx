@@ -1,3 +1,4 @@
+import { LocalIcon } from '../LocalIcon';
 import React, { useState, useRef, useEffect } from 'react';
 import { Group } from '../../types';
 import ReactDOM from 'react-dom';
@@ -89,7 +90,7 @@ const BulkActionsMenu: React.FC<BulkActionsMenuProps> = ({
           onClick={onShowGroupModal}
           disabled={markedNotes.length === 0}
         >
-          <i className="fas fa-layer-group"></i>
+          <LocalIcon className="fas fa-layer-group" />
           Crear grupo
         </button>
 
@@ -115,7 +116,7 @@ const BulkActionsMenu: React.FC<BulkActionsMenuProps> = ({
                 }
               }}
             >
-              <i className="fas fa-folder-plus"></i>
+              <LocalIcon className="fas fa-folder-plus" />
               Añadir a grupo
             </button>
 
@@ -187,7 +188,7 @@ const BulkActionsMenu: React.FC<BulkActionsMenuProps> = ({
             onClick={() => onRemoveFromGroup(activeGroup)}
             title="Eliminar del grupo actual"
           >
-            <i className="fas fa-folder-minus"></i>
+            <LocalIcon className="fas fa-folder-minus" />
             Eliminar del grupo
           </button>
         )}
@@ -197,7 +198,7 @@ const BulkActionsMenu: React.FC<BulkActionsMenuProps> = ({
           onClick={onDeleteMarkedNotes}
           title="Eliminar notas seleccionadas"
         >
-          <i className="fas fa-trash"></i>
+          <LocalIcon className="fas fa-trash" />
           Eliminar seleccionadas
         </button>
       </div>

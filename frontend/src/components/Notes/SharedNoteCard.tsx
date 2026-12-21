@@ -1,3 +1,4 @@
+import { LocalIcon } from '../LocalIcon';
 import React, { useState, useEffect, memo } from 'react';
 import toast from 'react-hot-toast';
 import { noteService } from '../../services/api';
@@ -176,7 +177,7 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
       {/* Indicador de edición */}
       {isEditable && (
         <div className="edit-indicator">
-          <i className="fas fa-edit"></i> Editable
+          <LocalIcon className="fas fa-edit" /> Editable
         </div>
       )}
 
