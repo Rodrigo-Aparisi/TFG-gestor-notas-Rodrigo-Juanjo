@@ -1,2 +1,15 @@
 # Solo fingerprints exactos revisados de hallazgos sintéticos del repositorio.
 # No se permiten rutas, patrones ni exclusiones de credenciales reales.
+# Revisados el 2026-12-21 sobre 49df939 (gitleaks --no-git, origen /repo): valores sintéticos, ninguno real.
+# Secreto JWT de prueba de CI (solo .env.ci y su copia en el plan A4).
+/repo/.env.ci:generic-api-key:6
+/repo/docs/superpowers/plans/2026-12-07-lavado-a4-eslint-vite-gate-e2e.md:generic-api-key:737
+# Marcadores de ejemplo para configurar el entorno.
+/repo/backend/.env.example:generic-api-key:31
+/repo/README.md:generic-api-key:151
+/repo/docs/superpowers/plans/2026-12-07-lavado-a2-arranque-migraciones-correo.md:generic-api-key:2138
+# Contraseñas de ensayo del corte (e2e) y su copia en el plan B.
+/repo/e2e/cutover-check.cjs:generic-api-key:19
+/repo/e2e/cutover-check.cjs:generic-api-key:143
+/repo/docs/superpowers/plans/2026-12-07-lavado-b-privacidad-y-seguridad.md:generic-api-key:21072
+/repo/docs/superpowers/plans/2026-12-07-lavado-b-privacidad-y-seguridad.md:generic-api-key:21106
