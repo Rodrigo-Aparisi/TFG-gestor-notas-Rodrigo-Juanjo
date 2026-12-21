@@ -19700,7 +19700,9 @@ Además ejecutar `git diff a03a54d8b25d83d56a6f446e1ac364bf6bc0173d -- backend/m
 
 ## Incremento 15. Límites, CSP, recursos locales y corte final
 
-**Base, rama y aceptación:** `lavado-b/15-limites-y-corte` nace de lavado después de B14, base comprobada `4c65de7466acfc292fb6ac75f7ef051e2d49ee47`. Preparación de implementación: `git switch -c lavado-b/15-limites-y-corte lavado` y `git merge-base --is-ancestor 4c65de7466acfc292fb6ac75f7ef051e2d49ee47 HEAD`; ambos rc 0. La decisión `b15_plan_tonight_ok_2026_12_17` autoriza este documento, no su código. Construir requiere el OK separado de Nix. Integrar requiere gate, e2e y revisión favorable de Claude, además de ese OK. Incorporar avances mediante merge, sin rebase. No hacer push ni desplegar. La decisión `a5_single_deployment_2026_12_16` mantiene un único corte productivo después de B completo. Los ensayos descritos usan datos sintéticos locales; nunca el servidor, `.env`, volúmenes o copias reales.
+**Base, rama y aceptación:** `lavado-b/15-limites-y-corte` nace de lavado, con B14 integrado, base comprobada `4c65de7466acfc292fb6ac75f7ef051e2d49ee47`. Preparación de implementación: `git switch -c lavado-b/15-limites-y-corte lavado` y `git merge-base --is-ancestor 4c65de7466acfc292fb6ac75f7ef051e2d49ee47 HEAD`; ambos rc 0. La decisión `b15_plan_tonight_ok_2026_12_17` autorizó este documento. Nix ya autorizó construir B15 mediante `b15_code_ok_2026_12_18`, después de que este plan entre en lavado. La entrada del código en lavado requiere otro OK de Nix, gate, e2e y revisión favorable de Claude. Incorporar avances mediante merge, sin rebase. No hacer push ni desplegar. La decisión `a5_single_deployment_2026_12_16` mantiene un único corte productivo después de B completo. Los ensayos descritos usan datos sintéticos locales; nunca el servidor, `.env`, volúmenes o copias reales.
+
+**Esquema y regresiones:** B15 toma `011_retirada_tokens_heredados.sql`, número confirmado por el coordinador. La tarea 15.6 adapta las dos aserciones de `backend/src/__tests__/pg/sessions.test.ts` a las tablas retiradas (PB-50), sin renombrar casos ni alterar recuentos.
 
 **Goal y división:** 15a comprende las tareas 15.1 a 15.4: límites, CSRF, recursos locales, CSP y navegador. 15b comprende 15.5 a 15.8: contratos pendientes, retirada de tokens históricos, verificación posterior y ensayo/documentación del corte. Cada parte tiene su propio gate completo y e2e. 15a puede revisarse antes, pero no es un despliegue. Ambas forman el incremento 15 y conservan sus commits de tarea.
 
@@ -20379,7 +20381,23 @@ for(const kind of ['compartida','grupo'] as const)test('B15 imprime '+kind+' des
 
 
 - [ ] **Step 2: Ejecutar rojo.** `npm --prefix frontend test -- --run --maxWorkers=1 src/components/__tests__/LocalIcon.test.tsx`; rc 1, falta LocalIcon. `scripts/e2e.sh` registra rojo por CSP ausente, recursos externos o búsqueda sin el valor de fixture adecuado. Si el rojo de navegador ya está registrado en el mismo árbol, no repetirlo. La impresión segura es guarda verde de B11 y debe seguir pasando con la CSP final.
-- [ ] **Step 3: Implementación mínima.** En implementación instalar y fijar `npm --prefix frontend install --save-exact @fontsource/poppins@5.2.5`; esperado rc 0 y lock con integridad del paquete. Este turno no descarga el paquete. No aceptar una fuente sin licencia si falla esa resolución; el build debe detenerse. Añadir a `src/index.tsx`:
+- [ ] **Step 3: Implementación mínima.** PB-51, preparación del coordinador con red antes del turno de construcción: ejecutar `npm --prefix frontend install --save-exact @fontsource/poppins@5.2.5`, después `git add frontend/package.json frontend/package-lock.json` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "build(frontend): fija Poppins local para B15"`. Esperado rc 0, versión exacta 5.2.5, licencia OFL-1.1 e integridad comprobada por el coordinador `sha512-1S3k45pZOz2jqGPPqKw0in3uxFwnB+d5jSU8Tp9YwH/dIJptE3jdkQbYN0QD861GtuOpn6QhPW/yKt1w7hVRBQ==`. El coordinador provisiona las dependencias con `npm --prefix frontend ci` antes de entregar el turno. Ese commit pertenece a la preparación de 15.4 y no añade casos. Codex no ejecuta npm install ni necesita red: después de npm ci, consume el paquete y ejecuta desde raíz esta comprobación local:
+
+```bash
+node <<'JS'
+const fs=require('node:fs');
+try {
+ const lock=JSON.parse(fs.readFileSync('frontend/package-lock.json','utf8'));
+ const entry=lock.packages['node_modules/@fontsource/poppins'];
+ if(entry?.version!=='5.2.5'||entry.integrity!=='sha512-1S3k45pZOz2jqGPPqKw0in3uxFwnB+d5jSU8Tp9YwH/dIJptE3jdkQbYN0QD861GtuOpn6QhPW/yKt1w7hVRBQ==')throw Error();
+ for(const name of ['LICENSE',...['300','400','500','600','700','800'].map(w=>'latin-'+w+'.css')])
+  if(!fs.statSync('frontend/node_modules/@fontsource/poppins/'+name).isFile())throw Error();
+ process.stdout.write('poppins_local_verificado\n');
+} catch {process.stderr.write('poppins_local_incompleto\n');process.exitCode=1;}
+JS
+```
+
+Esperado rc 0 y `poppins_local_verificado`; si falta el paquete, un CSS, LICENSE o la integridad no coincide, rc 1 con el literal `poppins_local_incompleto`, sin intentar descargar ni sustituir la fuente. Añadir a `src/index.tsx`:
 
 ```ts
 import '@fontsource/poppins/latin-300.css';
@@ -20390,7 +20408,7 @@ import '@fontsource/poppins/latin-700.css';
 import '@fontsource/poppins/latin-800.css';
 ```
 
-Eliminar el único `@import` externo de `login.css` y el link de cdnjs completo en `frontend/index.html`; conservar el script externo de Vite. Sustituir `security-headers.conf` completo:
+Eliminar el único `@import` externo de `login.css` y el link de cdnjs completo en `frontend/index.html`; conservar el script de módulo `/src/index.tsx`. Sustituir `security-headers.conf` completo:
 
 ```nginx
 # nginx incluye este archivo también en locations con add_header propio.
@@ -20420,7 +20438,7 @@ const icons:Record<string,IconType>={
 export function LocalIcon(props:React.HTMLAttributes<HTMLElement>) {
  const name=(props.className||'').split(/\s+/).find(s=>s.startsWith('fa-'))?.slice(3),Icon=name?icons[name]:undefined;
  if(!Icon)throw new Error('Icono local desconocido');
- return <i {...props} aria-hidden="true"><Icon focusable="false" style={{verticalAlign:'-0.125em'}}/></i>;
+ return React.createElement('i',{...props,'aria-hidden':'true'},<Icon focusable="false" style={{verticalAlign:'-0.125em'}}/>);
 }
 ```
 
@@ -20443,11 +20461,14 @@ fs.copyFileSync('frontend/node_modules/@fontsource/poppins/LICENSE','frontend/pu
 fs.copyFileSync('frontend/node_modules/react-icons/LICENSE','frontend/public/licenses/react-icons.txt');
 fs.writeFileSync('frontend/public/licenses/font-awesome.txt',
  'Font Awesome Free, SVG icons distributed by react-icons/fa.\nCopyright Fonticons, Inc.\nIcons licensed under Creative Commons Attribution 4.0 International.\nhttps://creativecommons.org/licenses/by/4.0/legalcode\nSource: https://fontawesome.com/\nThe application changes their size and color; it does not change their paths.\n');
-const p='.env.ci';fs.writeFileSync(p,fs.readFileSync(p,'utf8').replace(/^RATE_LIMIT_CONTACT_MAX=.*$/m,'RATE_LIMIT_CONTACT_MAX=2'));
+const p='.env.ci';let ci=fs.readFileSync(p,'utf8').replace(/^RATE_LIMIT_CONTACT_MAX=.*$/m,'RATE_LIMIT_CONTACT_MAX=2');
+ci+='\n# B15 e2e: contacto 2/hora/IP y búsqueda 4/minuto/usuario para probar 429 real.\n# Los casos de contacto comparten IP; cada búsqueda usa su propio usuario. No añadir tráfico ajeno al caso sin revisar estos cupos.\n';fs.writeFileSync(p,ci);
 JS
 ```
 
 No se añade fuente de iconos: `react-icons/fa` genera SVG dentro del bundle. Los textos completos de Poppins y react-icons proceden de sus paquetes fijados; la atribución de los SVG identifica CC BY 4.0 y enlaza su texto legal. Licencias y dependencias se sirven como archivos del build, sin petición externa al abrir la aplicación.
+
+Comprobación de la transformación: `rg '<i\b' frontend/src`; esperado cero coincidencias (rc 1). LocalIcon crea su elemento i con React.createElement y conserva la estructura CSS; no queda marcado JSX antiguo por transformar.
 
 - [ ] **Step 4: Verde y puerta 15a.** Formatear, confirmar y ejecutar secuencialmente `scripts/gate.sh`, después `scripts/e2e.sh`. Esperado rc 0; 64/691 backend, 39/429 PG, 46/278 Vitest, 57 passing y 1 skipped. El gate incluye las dos pruebas Vitest nuevas y todas las guardas previas; no ejecutarlas otra vez aparte en este árbol. Claude revisa el archive y registra el hash. 15b no sustituye este gate, y 15a no se despliega. El e2e existente escanea trazas y salida con `scan-reset-artifacts.cjs`, incluyendo los `docker run --network none` ya construidos; esta tarea no añade contenedores de navegador.
 - [ ] **Step 5: Formato y tipos.** `frontend/node_modules/.bin/prettier --write frontend/index.html frontend/src/index.tsx frontend/src/pages/Home.tsx frontend/src/components/UserGroups/GroupNotes.tsx frontend/src/components/Reminders/WeekViewPopup.tsx frontend/src/components/Reminders/ReminderDashboard.tsx frontend/src/components/Notes/SharedNoteCard.tsx frontend/src/components/Notes/NoteSort.tsx frontend/src/components/Notes/NoteImage.tsx frontend/src/components/Notes/NoteCard.tsx frontend/src/components/Notes/NoteActionsMenuBase.tsx frontend/src/components/Notes/DateFilter.tsx frontend/src/components/Notes/BulkActionsMenu.tsx frontend/src/components/LocalIcon.tsx frontend/src/components/__tests__/LocalIcon.test.tsx e2e/tests/cabeceras.spec.ts e2e/tests/medios-autorizados.spec.ts e2e/tests/seguridad-final.spec.ts`; después `npm --prefix frontend run typecheck`, `npm --prefix backend run typecheck` y `frontend/node_modules/.bin/tsc --noEmit -p e2e/tsconfig.json`; rc 0. Prettier solo debe producir diff en Files; cualquier otro diff se investiga antes de confirmar. nginx se valida con el `nginx -t` que ya ejecuta e2e.
@@ -20559,7 +20580,7 @@ LocalStorage: `user` permanece como caché de presentación y señal de bootstra
 
 ### Task 15.6: Migración 011 y lector histórico exclusivamente previo
 
-**Files:** crear `backend/migrations/011_retirada_tokens_heredados.sql`, `backend/src/scripts/legacyPreflightMetrics.ts`, `backend/src/__tests__/pg/retirementMigration.test.ts`; modificar `backend/src/scripts/preflightMetrics.ts`, `backend/src/scripts/preflightB.ts`, `backend/src/__tests__/pg/sessionMigration.test.ts`, `backend/src/__tests__/pg/sharingMigration.test.ts`, `backend/src/__tests__/pg/invitationMigration.test.ts`, `backend/src/__tests__/pg/attachmentPreflight.test.ts`, `backend/src/__tests__/pg/preflightB.test.ts`. No modificar 004 a 010 ni `baseline-manifest.json`.
+**Files:** crear `backend/migrations/011_retirada_tokens_heredados.sql`, `backend/src/scripts/legacyPreflightMetrics.ts`, `backend/src/__tests__/pg/retirementMigration.test.ts`; modificar `backend/src/scripts/preflightMetrics.ts`, `backend/src/scripts/preflightB.ts`, `backend/src/__tests__/pg/sessionMigration.test.ts`, `backend/src/__tests__/pg/sessions.test.ts`, `backend/src/__tests__/pg/sharingMigration.test.ts`, `backend/src/__tests__/pg/invitationMigration.test.ts`, `backend/src/__tests__/pg/attachmentPreflight.test.ts`, `backend/src/__tests__/pg/preflightB.test.ts`. No modificar 004 a 010 ni `baseline-manifest.json`.
 
 **Interfaces:** Consumes: vaciado de tokens por 006, runner A y contrato de inventario B9. Produces: retirada irreversible de tres tablas y una función, sin CASCADE; categoría `no_aplicable_retirado` solo para sus once métricas después de comprobar 011 en el ledger. Antes del corte, el código final sigue midiendo los once contadores, sin leer un token. El lector agregado es una excepción documentada a la retirada total de consumidores históricos: conserva la obligación del inventario de spec 5.9, no permite autenticación ni limpieza antigua.
 
@@ -20679,6 +20700,20 @@ if(retired && key in legacyMetricTables){report.metricas[key]='no_aplicable_reti
 
 El ledger/checksum sigue contrastándose con los ficheros, sin aceptar una ausencia moderna por esta excepción. `retiredObject` examina también la definición del índice porque sus nombres históricos no siempre empiezan por la tabla; no se omite ningún objeto ajeno a las tres tablas o a su función.
 
+PB-50: en `backend/src/__tests__/pg/sessions.test.ts`, el caso `login conserva contraseña literal, normaliza identidad y guarda solo digests` sustituye únicamente la aserción sobre refresh_tokens por:
+
+```ts
+expect((await db.pool.query("SELECT to_regclass('public.refresh_tokens') IS NULL AS retired")).rows[0].retired).toBe(true);
+```
+
+El caso `logout reconoce el digest consumido y el Bearer de otra sesión` sustituye únicamente la aserción sobre revoked_tokens por:
+
+```ts
+expect((await db.pool.query("SELECT to_regclass('public.revoked_tokens') IS NULL AS retired")).rows[0].retired).toBe(true);
+```
+
+Ambos siguen comprobando los digests y la revocación del esquema nuevo. No se renombra ningún caso y el delta es cero; una tabla retirada no se comprueba mediante SELECT sobre ella.
+
 Ajustes exactos de las suites existentes, sin renombres ni deltas: en `sessionMigration.test.ts`, en `invalida todos los secretos heredados sin crear sesiones`, comprobar `to_regclass($1) IS NULL` para las tres tablas y `count(*)=0` solo para `auth_sessions`; la invalidez ya no se acredita leyendo tablas retiradas. En los arrays de versiones finales de `sessionMigration.test.ts` y `sharingMigration.test.ts` añadir `'011'`. En `invitationMigration.test.ts`, junto a la retirada temporal de 010, retirar también 011 de esa copia para probar realmente un estado anterior a 010. En `attachmentPreflight.test.ts`, junto a las retiradas temporales de 008,009,010, retirar también 011. En el caso `después de 006 separa digests y legado y solo marca no aplicable la tabla ausente` de `pg/preflightB.test.ts`, crear una copia temporal con `migrationsWith({})`, eliminar solo 011, usarla en su primer `runMigrations`, y borrarla en finally; así el caso mantiene exactamente su objeto anterior a la retirada. Código del reemplazo de ese primer `await runMigrations(...)`:
 
 ```ts
@@ -20691,9 +20726,9 @@ try {
 
 Añadir `import path from 'path'` y `migrationsWith` a los imports de ese archivo. La prueba nueva compara además el esquema final vacío/antiguo, reejecución y checksum. El manifiesto de 000 a 003 no cambia.
 
-- [ ] **Step 4: Verde.** `npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/retirementMigration.test.ts src/__tests__/pg/sessionMigration.test.ts src/__tests__/pg/sharingMigration.test.ts src/__tests__/pg/invitationMigration.test.ts src/__tests__/pg/attachmentPreflight.test.ts src/__tests__/pg/preflightB.test.ts`; después `npm --prefix backend test -- --runInBand --runTestsByPath src/__tests__/preflightB.test.ts`; rc 0. Delta +1/+3 PG. `git diff 4c65de7466acfc292fb6ac75f7ef051e2d49ee47 -- backend/migrations/004_identidad_normalizada.sql backend/migrations/005_comparticion_privada.sql backend/migrations/006_sesiones_persistidas.sql backend/migrations/007_registro_adjuntos.sql backend/migrations/008_reservas_y_borrado_adjuntos.sql backend/migrations/009_propiedad_grupos.sql backend/migrations/010_invitaciones_grupos.sql backend/migrations/baseline-manifest.json`; rc 0, salida vacía.
-- [ ] **Step 5: Formato y tipos.** `backend/node_modules/.bin/prettier --write backend/src/scripts/legacyPreflightMetrics.ts backend/src/scripts/preflightMetrics.ts backend/src/scripts/preflightB.ts backend/src/__tests__/pg/retirementMigration.test.ts backend/src/__tests__/pg/sessionMigration.test.ts backend/src/__tests__/pg/sharingMigration.test.ts backend/src/__tests__/pg/invitationMigration.test.ts backend/src/__tests__/pg/attachmentPreflight.test.ts backend/src/__tests__/pg/preflightB.test.ts`; después `npm --prefix backend run typecheck`; rc 0. SQL se comprueba por el runner real, sin instalar un formateador nuevo.
-- [ ] **Step 6: Commit.** `git add backend/migrations/011_retirada_tokens_heredados.sql backend/src/scripts/legacyPreflightMetrics.ts backend/src/scripts/preflightMetrics.ts backend/src/scripts/preflightB.ts backend/src/__tests__/pg/retirementMigration.test.ts backend/src/__tests__/pg/sessionMigration.test.ts backend/src/__tests__/pg/sharingMigration.test.ts backend/src/__tests__/pg/invitationMigration.test.ts backend/src/__tests__/pg/attachmentPreflight.test.ts backend/src/__tests__/pg/preflightB.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(migración): retira almacenamiento de tokens heredados"`; rc 0.
+- [ ] **Step 4: Verde.** `npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/retirementMigration.test.ts src/__tests__/pg/sessionMigration.test.ts src/__tests__/pg/sessions.test.ts src/__tests__/pg/sharingMigration.test.ts src/__tests__/pg/invitationMigration.test.ts src/__tests__/pg/attachmentPreflight.test.ts src/__tests__/pg/preflightB.test.ts`; después `npm --prefix backend test -- --runInBand --runTestsByPath src/__tests__/preflightB.test.ts`; rc 0. Delta +1/+3 PG. `git diff 4c65de7466acfc292fb6ac75f7ef051e2d49ee47 -- backend/migrations/004_identidad_normalizada.sql backend/migrations/005_comparticion_privada.sql backend/migrations/006_sesiones_persistidas.sql backend/migrations/007_registro_adjuntos.sql backend/migrations/008_reservas_y_borrado_adjuntos.sql backend/migrations/009_propiedad_grupos.sql backend/migrations/010_invitaciones_grupos.sql backend/migrations/baseline-manifest.json`; rc 0, salida vacía.
+- [ ] **Step 5: Formato y tipos.** `backend/node_modules/.bin/prettier --write backend/src/scripts/legacyPreflightMetrics.ts backend/src/scripts/preflightMetrics.ts backend/src/scripts/preflightB.ts backend/src/__tests__/pg/retirementMigration.test.ts backend/src/__tests__/pg/sessionMigration.test.ts backend/src/__tests__/pg/sessions.test.ts backend/src/__tests__/pg/sharingMigration.test.ts backend/src/__tests__/pg/invitationMigration.test.ts backend/src/__tests__/pg/attachmentPreflight.test.ts backend/src/__tests__/pg/preflightB.test.ts`; después `npm --prefix backend run typecheck`; rc 0. SQL se comprueba por el runner real, sin instalar un formateador nuevo.
+- [ ] **Step 6: Commit.** `git add backend/migrations/011_retirada_tokens_heredados.sql backend/src/scripts/legacyPreflightMetrics.ts backend/src/scripts/preflightMetrics.ts backend/src/scripts/preflightB.ts backend/src/__tests__/pg/retirementMigration.test.ts backend/src/__tests__/pg/sessionMigration.test.ts backend/src/__tests__/pg/sessions.test.ts backend/src/__tests__/pg/sharingMigration.test.ts backend/src/__tests__/pg/invitationMigration.test.ts backend/src/__tests__/pg/attachmentPreflight.test.ts backend/src/__tests__/pg/preflightB.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(migración): retira almacenamiento de tokens heredados"`; rc 0.
 
 ### Task 15.7: Verificación posterior obligatoria y finalización bajo pausa
 
@@ -20903,7 +20938,7 @@ La llamada destructiva no se incorpora al arranque ni al runner: solo al procedi
 
 ### Task 15.8: Ensayar corte y recuperación aislados, documentar y cerrar 15b
 
-**Files:** `docs/despliegue.md`, `.gitignore`; crear `scripts/rehearse-b15.sh`, `scripts/b15-audit.cjs`, `scripts/scan-b15.sh`, `.gitleaks-b15.toml`, `e2e/cutover-check.cjs`, `e2e/tests/corte-final.spec.ts`, `backend/src/__tests__/pg/cutoverB.test.ts`. Consumir sin modificar `scripts/gate.sh`, `scripts/e2e.sh`, `docker-compose.e2e.yml`, `e2e/Caddyfile`, `testDb`, el apagado A y el escáner B9.
+**Files:** `docs/despliegue.md`, `.gitignore`; crear `scripts/rehearse-b15.sh`, `scripts/b15-audit.cjs`, `scripts/scan-b15.sh`, `.gitleaks-b15.toml`, `.gitleaksignore`, `e2e/cutover-check.cjs`, `e2e/tests/corte-final.spec.ts`, `backend/src/__tests__/pg/cutoverB.test.ts`. Consumir sin modificar `scripts/gate.sh`, `scripts/e2e.sh`, `docker-compose.e2e.yml`, `e2e/Caddyfile`, `testDb`, el apagado A y el escáner B9.
 
 **Interfaces:** Consumes: CLI anteriores, runner/Compose A, Mailpit y limpieza B13/B14. Produces: ensayo repetible de pausa, drenaje, copia conjunta, invalidación, comprobación sintética, limpieza terminada y recuperación en otro proyecto sin API pública. El ensayo no mide ni toca producción. Las duraciones registradas son del conjunto sintético; Nix fija el presupuesto de pausa productiva con el preflight local, no extrapolando el tamaño de estos fixtures.
 
@@ -21160,6 +21195,25 @@ printf 'pareja_restaurada=1 invalidacion=1 apertura_publica=0\n' > .artifacts/b1
 
 El trap se arma después de las cuatro comprobaciones de ausencia de recursos preexistentes. Así una colisión nunca ejecuta `down` contra una pila ajena. El ensayo usa solo dos nombres de proyecto cerrados y `.env.ci`; no acepta destino, credenciales o proyecto por parámetros. `UPLOADS_DIR=/app/uploads` es absoluto y sin componentes symlink. Las comprobaciones de filesystem B12 siguen siendo obligatorias. Todo `docker run` nuevo lleva `--network none`; los servicios que necesitan PostgreSQL usan Compose A. No se modifica la topología ni Caddy.
 
+PB-52, preparación y ejecución del coordinador, fuera del sandbox sin red de Codex: verificar el repositorio oficial `ghcr.io/gitleaks/gitleaks` contra la distribución del proyecto antes de descargar v8.21.2. Si no puede verificarlo, detener la aceptación; no sustituir una imagen por una etiqueta parecida. Una vez verificado, ejecutar estos comandos con red una sola vez:
+
+```bash
+docker pull ghcr.io/gitleaks/gitleaks:v8.21.2
+mkdir -p .artifacts/b15
+docker image inspect ghcr.io/gitleaks/gitleaks:v8.21.2 --format '{{range .RepoDigests}}{{println .}}{{end}}' | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{const a=s.trim().split(/\s+/).filter(x=>/^ghcr\.io\/gitleaks\/gitleaks@sha256:[0-9a-f]{64}$/.test(x));if(a.length!==1){process.stderr.write("imagen_escaneo_no_verificada\n");process.exitCode=1;}else process.stdout.write(a[0]+"\n");});' > .artifacts/b15/gitleaks-image.txt
+```
+
+Esperado rc 0 y exactamente una referencia repo@sha256 en el archivo privado de evidencia. No se inventa el digest en el plan: se obtiene de la imagen descargada y se registra con el hash del candidato. El coordinador conserva esa referencia y ejecuta el escaneo. Codex escribe y comprueba la sintaxis del script, pero no descarga la imagen ni ejecuta el escaneo. El resultado del coordinador es una condición de aceptación del gate 15b.
+
+Crear `.gitleaksignore` con este contenido inicial exacto:
+
+```text
+# Solo fingerprints exactos revisados de hallazgos sintéticos del repositorio.
+# No se permiten rutas, patrones ni exclusiones de credenciales reales.
+```
+
+Solo el coordinador puede añadir fingerprints concretos que gitleaks haya emitido para archivos sintéticos, por ejemplo `.env.ci`, tras confirmar que no contienen una credencial real. Registra la razón con el commit; nunca añade una exclusión de todo el archivo ni inventa fingerprints. El archivo, incluso sin hallazgos, forma parte de Files y del commit de 15.8.
+
 Crear `.gitleaks-b15.toml`:
 
 ```toml
@@ -21179,9 +21233,14 @@ cd "$(dirname "$0")/.."
 mkdir -p .artifacts/b15
 # Solo el repositorio y los artefactos generados dentro de él; ninguna raíz del host adicional.
 # --redact evita reproducir secretos incluso al fallar. No se escanea /home ni evidencia externa.
-if docker run --rm --network none --user "$(id -u):$(id -g)" \
+if ! SCANNER_IMAGE=$(node -e 'const fs=require("node:fs");try{const s=fs.readFileSync(".artifacts/b15/gitleaks-image.txt","utf8").trim();if(!/^ghcr\.io\/gitleaks\/gitleaks@sha256:[0-9a-f]{64}$/.test(s))throw Error();process.stdout.write(s);}catch{process.stderr.write("imagen_escaneo_no_verificada\n");process.exitCode=1;}'); then exit 1; fi
+if ! docker image inspect "$SCANNER_IMAGE" >/dev/null 2>&1; then
+ printf 'imagen_escaneo_ausente\n' >&2
+ exit 1
+fi
+if docker run --rm --pull never --network none --user "$(id -u):$(id -g)" \
  -v "$PWD":/repo:ro -v "$PWD/.artifacts/b15":/out \
- zricethezav/gitleaks:v8.21.2 detect --no-git --source /repo --config /repo/.gitleaks-b15.toml \
+ "$SCANNER_IMAGE" detect --no-git --source /repo --config /repo/.gitleaks-b15.toml --gitleaks-ignore-path /repo/.gitleaksignore \
  --redact --report-format json --report-path /out/secrets.private.json \
  > .artifacts/b15/scanner.private.log 2>&1; then RC=0; else RC=$?; fi
 node <<'JS'
@@ -21195,7 +21254,7 @@ node -e 'const r=require("./.artifacts/b15/secretos.json");if(r.hallazgos!==0)pr
 printf 'escaneo_secretos_completado\n'
 ```
 
-Un hallazgo no se silencia con una exclusión amplia. Si corresponde a una credencial sintética literal ya publicada en fixtures, registrar localmente la revisión y añadir únicamente su fingerprint concreto al mecanismo de exclusión de gitleaks, con justificación; cualquier ampliación necesita figurar en Files y en el resultado revisado. No subir informes detallados de secretos. `scripts/e2e.sh` ejecuta además el escáner B9, que inspecciona gzip, zip, HTML y logs buscando los digests sintéticos; gitleaks no sustituye esa inspección de contenedores comprimidos. La imagen del escáner se obtiene antes de las pruebas, sin darle red durante su ejecución. No ejecutar este escáner sobre producción o carpetas de evidencia externas.
+Un hallazgo no se silencia con una exclusión amplia. Si corresponde a una credencial sintética literal ya publicada en fixtures, registrar localmente la revisión y añadir únicamente su fingerprint concreto a `.gitleaksignore`, con justificación; cualquier ampliación necesita figurar en Files y en el resultado revisado. No subir informes detallados de secretos. `scripts/e2e.sh` ejecuta además el escáner B9, que inspecciona gzip, zip, HTML y logs buscando los digests sintéticos; gitleaks no sustituye esa inspección de contenedores comprimidos. La imagen verificada la prepara el coordinador antes de las pruebas; el escaneo lo ejecuta el coordinador por digest, con `--pull never --network none`, y falla con un literal si la imagen no está disponible. No ejecutar este escáner sobre producción o carpetas de evidencia externas.
 
 Añadir a `.gitignore` la línea `/.artifacts/b15/`, y ejecutar `chmod +x scripts/rehearse-b15.sh scripts/scan-b15.sh`. Esperado rc 0.
 
@@ -21212,9 +21271,9 @@ Añadir al final de `docs/despliegue.md` este apartado exacto:
 ```md
 ## Corte único de B y recuperación ensayada
 
-B se despliega solo al terminar B15, decisión a5_single_deployment_2026_12_16. La aprobación del plan b15_plan_tonight_ok_2026_12_17 no autoriza código ni producción. El código requiere el OK separado de Nix; la entrada en lavado exige gate, e2e y revisión de Claude. El cambio de dominio se realiza en otra ventana. Caddy productivo requiere su propia aprobación y B no lo modifica.
+B se despliega solo al terminar B15, decisión a5_single_deployment_2026_12_16. La aprobación del plan b15_plan_tonight_ok_2026_12_17 no autoriza código ni producción. Nix autorizó el código mediante b15_code_ok_2026_12_18, después de que el plan entre en lavado; la entrada del código en lavado exige otro OK de Nix, gate, e2e y revisión de Claude. El cambio de dominio se realiza en otra ventana. Caddy productivo requiere su propia aprobación y B no lo modifica.
 
-El ensayo local se ejecuta desde la raíz con Node 24, Docker Compose y las dependencias de la cadena A instaladas, una orden cada vez:
+El ensayo local se ejecuta desde la raíz con Node 24, Docker Compose y las dependencias de la cadena A instaladas, una orden cada vez. El ensayo y la pila e2e comparten los puertos 18443 y 18026: nunca se ejecutan a la vez; scripts/e2e.sh debe haber terminado y limpiado su pila antes de iniciar el ensayo. El último comando de esta lista lo ejecuta el coordinador:
 
     scripts/rehearse-b15.sh --check
     scripts/rehearse-b15.sh --run
@@ -21222,7 +21281,7 @@ El ensayo local se ejecuta desde la raíz con Node 24, Docker Compose y las depe
 
 El primer comando comprueba ejecutables, archivos y Compose sin crear datos. El segundo solo acepta los proyectos olympus-b15-cutover y olympus-b15-recovery, la configuración sintética .env.ci y volúmenes inicialmente ausentes. Si existen, se detiene sin borrarlos. No acepta un destino productivo. Ejecuta pausa y drenaje, copia PostgreSQL/uploads del mismo instante, runner, relleno, invalidación, verificación posterior, comprobación sintética por HTTP, reanudación del worker, limpieza completa y restauración en otro proyecto. Compara recuentos y hashes privados, vuelve a aplicar B e invalida credenciales otra vez sin abrir la API recuperada. Destruye únicamente sus propios volúmenes al terminar. Conserva recuentos, resultado y duración en .artifacts/b15; elimina dumps, archivos de volumen, listas de paths y material de autenticación del ensayo. La prueba testDb cutoverB confirma asimismo bajas y borrado físico, y los casos de migración comparan vacío con histórico, ledger y checksum.
 
-El tercer comando usa gitleaks v8.21.2, sin red, sobre el repositorio y artefactos generados exclusivamente dentro de él. Conserva solo el número de hallazgos. El e2e de A ya añade scan-reset-artifacts.cjs sobre logs, HTML y trazas comprimidas; ambos controles son obligatorios. Un fallo conserva la aplicación en mantenimiento. No se copian datos privados, dumps reales ni evidencias operativas a CI.
+El tercer comando lo ejecuta el coordinador con gitleaks v8.21.2 preparado y registrado por digest, con --pull never y sin red, sobre el repositorio y artefactos generados exclusivamente dentro de él. Conserva solo el número de hallazgos. El e2e de A ya añade scan-reset-artifacts.cjs sobre logs, HTML y trazas comprimidas; ambos controles son obligatorios. Un fallo conserva la aplicación en mantenimiento. No se copian datos privados, dumps reales ni evidencias operativas a CI.
 
 Antes de proponer el corte productivo, Nix autoriza por separado el preflight agregado; resuelve localmente colisiones, propietarios y referencias ambiguas; fija presupuesto global, reserva libre y espacio para originales, canónicos, temporales, cuarentena y copia; confirma retención y ventana de recuperación. No se inventan números a partir del clon. UPLOADS_DIR debe ser absoluto y no contener componentes symlink. Verificar Node 24, Alpine y aarch64 con el ensayo de sharp aceptado en B12. No se repite ese ensayo en un commit sin cambios nativos. Verificar correo sin volver a rotar Gmail: su rotación de 2026-12-07 ya está cerrada.
 
@@ -21244,6 +21303,7 @@ scripts/gate.sh
 scripts/e2e.sh
 scripts/rehearse-b15.sh --check
 scripts/rehearse-b15.sh --run
+# Ejecuta el coordinador, con la imagen verificada ya disponible:
 scripts/scan-b15.sh
 ```
 
@@ -21252,8 +21312,8 @@ Esperado: todos rc 0; backend 65 suites/693 casos, PG 42/439, Vitest 46/279, e2e
 Claude contrasta el archive, verifica 004 a 010 inmutables y la lista cerrada de archivos, revisa el único renombre declarado y registra resultado/hash. Sobre el merge final en lavado ejecutar una vez el gate completo y e2e, sin una segunda ejecución sobre el mismo merge. No repetir el ensayo de recuperación si su árbol no cambió; adjuntar su resultado registrado. Nix decide después sobre producción, nunca dentro de estos comandos.
 
 - [ ] **Step 5: Formato y tipos.** `backend/node_modules/.bin/prettier --write backend/src/__tests__/pg/cutoverB.test.ts e2e/cutover-check.cjs e2e/tests/corte-final.spec.ts scripts/b15-audit.cjs`; después `npm --prefix backend run typecheck`, `npm --prefix frontend run typecheck`, `frontend/node_modules/.bin/tsc --noEmit -p e2e/tsconfig.json`, `bash -n scripts/rehearse-b15.sh`, `bash -n scripts/scan-b15.sh` y `git diff --check`; rc 0. Markdown sigue excluido por A1. No instalar paquetes durante redacción ni ejecutar este bloque ahora.
-- [ ] **Step 6: Commit.** `git add docs/despliegue.md .gitignore scripts/rehearse-b15.sh scripts/b15-audit.cjs scripts/scan-b15.sh .gitleaks-b15.toml e2e/cutover-check.cjs e2e/tests/corte-final.spec.ts backend/src/__tests__/pg/cutoverB.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "docs(corte): ensaya recuperación y cierra la aceptación de B"`; rc 0. Adjuntar resultados agregados al commit sin confirmar artefactos, dumps ni credenciales.
+- [ ] **Step 6: Commit.** `git add docs/despliegue.md .gitignore scripts/rehearse-b15.sh scripts/b15-audit.cjs scripts/scan-b15.sh .gitleaks-b15.toml .gitleaksignore e2e/cutover-check.cjs e2e/tests/corte-final.spec.ts backend/src/__tests__/pg/cutoverB.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "docs(corte): ensaya recuperación y cierra la aceptación de B"`; rc 0. Adjuntar resultados agregados al commit sin confirmar artefactos, dumps ni credenciales.
 
-**Cierre de cada entrega anterior:** B5 (2917), búsqueda y selección: 15.1/15.2/15.4; B8 (8254), origen en sessionHttp: 15.3; B8 (8256,8444,9506), retirada de tablas/limpieza y recuperación: 15.6/15.8, la limpieza activa ya es la nueva en la base. B9 (9882,10697,10855), lector histórico: aislado y conservado solo para inventario previo por la razón de spec 5.9; tablas retiradas en 15.6. B9 (10480,11139), cubos/reset/429 real: 15.1/15.2/15.4. B10 (13233), postKeys obligatorias y cuarentenas: 15.7. B11 (13369,14834), límites/CSP/recursos y ensayo: 15.1 a 15.4 y 15.8. B12 (14846,15785,16107,16728,16927), contratos images, pipeline/worker, pausa, raíz absoluta, cuotas y limpieza: 15.2/15.5/15.7/15.8; eliminación física de columnas/originales limitada por ventana de recuperación y retención pendiente de Nix. B13 (16944,18558), 009, bajas, limpieza sintética e incoherencias: 15.7/15.8; resolución de datos privados y presupuesto/retención siguen decisiones operativas locales. B14 (18564,19183,19699), 010, cinco estados, modo posterior, invitación/aceptación y bajas: 15.5/15.7/15.8. No se interpreta una ausencia requerida como cero. No hay una funcionalidad de producto pendiente de A; quedan el OK de código y las autorizaciones/datos operativos que solo Nix puede dar.
+**Cierre de cada entrega anterior:** B5 (2917), búsqueda y selección: 15.1/15.2/15.4; B8 (8254), origen en sessionHttp: 15.3; B8 (8256,8444,9506), retirada de tablas/limpieza y recuperación: 15.6/15.8, la limpieza activa ya es la nueva en la base. B9 (9882,10697,10855), lector histórico: aislado y conservado solo para inventario previo por la razón de spec 5.9; tablas retiradas en 15.6. B9 (10480,11139), cubos/reset/429 real: 15.1/15.2/15.4. B10 (13233), postKeys obligatorias y cuarentenas: 15.7. B11 (13369,14834), límites/CSP/recursos y ensayo: 15.1 a 15.4 y 15.8. B12 (14846,15785,16107,16728,16927), contratos images, pipeline/worker, pausa, raíz absoluta, cuotas y limpieza: 15.2/15.5/15.7/15.8; eliminación física de columnas/originales limitada por ventana de recuperación y retención pendiente de Nix. B13 (16944,18558), 009, bajas, limpieza sintética e incoherencias: 15.7/15.8; resolución de datos privados y presupuesto/retención siguen decisiones operativas locales. B14 (18564,19183,19699), 010, cinco estados, modo posterior, invitación/aceptación y bajas: 15.5/15.7/15.8. No se interpreta una ausencia requerida como cero. No hay una funcionalidad de producto pendiente de A; el código ya está autorizado por b15_code_ok_2026_12_18; quedan otro OK para integrarlo y las autorizaciones/datos operativos que solo Nix puede dar.
 
 El apartado anterior, incremento 15, es el único contrato de espera y aceptación pendiente de detallar. Tendrá su plan ejecutable con código, pruebas y comandos sobre las interfaces efectivamente entregadas por A y los incrementos previos de B. El incremento 5 consume el runner y `testDb` de A2 y ocupa `004_identidad_normalizada.sql` para B-M1; el incremento 6 ocupa `005_comparticion_privada.sql` para B-M3. `006_sesiones_persistidas.sql` corresponde a B8 y `007_registro_adjuntos.sql` a B10. B11 no toma ningún archivo SQL: consume 006 y 007 y no necesita migración. B12 toma `008_reservas_y_borrado_adjuntos.sql`, que completa B-M6 con reservas, expiración materializada de pendientes y `file_deletion_jobs`. B13 toma `009_propiedad_grupos.sql` para B-M4, propietario restrictivo, autoría nullable, vistas e integridad diferida de la membresía owner. B14 toma `010_invitaciones_grupos.sql` para B-M5, ciclo de cinco estados, caducidad de siete días y unicidad de pendiente por grupo y destinatario, sin reclasificar membresías existentes. El incremento 7 consume los helpers y comandos existentes de `e2e/`. Los posibles números SQL de B15 los confirma el coordinador antes de implementar.
