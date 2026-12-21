@@ -20325,14 +20325,19 @@ test('B15 selección por teclado, edición y cambio de grupo descartan búsqueda
  await input.fill('NoExisteB15');await expect(dialog.getByRole('button',{name:'Enviar invitación'})).toBeDisabled();
  let arrived!:()=>void,release!:()=>void;const reached=new Promise<void>(r=>{arrived=r;}),held=new Promise<void>(r=>{release=r;});
  await page.route('**/search-users?*',async route=>{arrived();await held;await route.fulfill({status:200,json:{users:[{id:f.recipient.id,username:f.recipient.username}]}}).catch(()=>{});});
+ const otherGroup=await request.post('/api/user-groups',{headers:f.headers,data:{name:'Otro grupo sintético'}});
+ expect(otherGroup.status()).toBe(201);const otherId=(await otherGroup.json()).group.id;
+ const cancelled=page.waitForEvent('requestfailed',{predicate:r=>r.url().includes('/search-users?')});
  await input.fill('DemoradaB15');await reached;
- await page.goto('/notes');release();await page.unrouteAll({behavior:'wait'});
- await page.goto('/groups');await expect(page.getByRole('dialog',{name:'Invitar miembro'})).toHaveCount(0);
+ await page.goto('/groups?group='+otherId);release();await page.unrouteAll({behavior:'wait'});
+ expect((await cancelled).failure()?.errorText).toMatch(/ABORTED|CANCELLED/i);
+ await expect(page.locator('.group-header h1')).toHaveText('Otro grupo sintético');
+ await expect(page.getByRole('dialog',{name:'Invitar miembro'})).toHaveCount(0);
  await expect(page.getByText('Destinatario: '+f.recipient.username)).toHaveCount(0);
 });
 ```
 
-La cobertura de selección y envío por id en las dos mutaciones se completa con `e2e/tests/compartir.spec.ts` y `invitaciones.spec.ts`, guardas existentes, y con las pruebas de cancelación/desmontaje/cambio de ámbito del hook B5. El nuevo caso observa salida de página durante una búsqueda real retenida; no sustituye las pruebas SQL de autorización.
+La cobertura de selección y envío por id en las dos mutaciones se completa con `e2e/tests/compartir.spec.ts` y `invitaciones.spec.ts`, guardas existentes, y con las pruebas de cancelación/desmontaje/cambio de ámbito del hook B5. El nuevo caso observa navegación a otro grupo durante una búsqueda retenida y exige el evento de cancelación de red; no sustituye las pruebas SQL de autorización.
 
 En la función `seguridad` de `cabeceras.spec.ts` añadir:
 
@@ -20889,11 +20894,16 @@ import {historicalOrigins} from './backfillAttachments';import {loadMigrations} 
 import {runPreflight,inspectPreflight} from './preflightB';
 if(require.main===module)void runPreflight(async()=>{
  const dir=path.resolve(__dirname,'../../migrations');
+ const decisionsFile=decisionsArgument(process.argv.slice(2));
+ if(!decisionsFile)throw new Error('decisiones_requeridas');
+ const decisions=await readDecisions(decisionsFile);
  return inspectPreflight(new Client({...buildClientConfig(),connectionTimeoutMillis:2000,statement_timeout:3000,query_timeout:4000}),
  JSON.parse(fs.readFileSync(path.join(dir,'baseline-manifest.json'),'utf8')),loadMigrations(dir),historicalOrigins(process.env),
- {root:getUploadsDir(),budget:readBudget(process.env),decisions:await readDecisions(decisionsArgument(process.argv.slice(2)))},'posterior');
+ {root:getUploadsDir(),budget:readBudget(process.env),decisions},'posterior');
 }).then(code=>{process.exitCode=code;},()=>{process.stderr.write('verificacion_incompleta\n');process.exitCode=2;});
 ```
+
+El CLI posterior exige `--decisiones` con una ruta absoluta fuera del repositorio, incluso cuando el archivo declara explícitamente cero decisiones. Reutiliza el mismo archivo aprobado para el backfill y para la comprobación posterior; omitirlo nunca convierte decisiones previstas en cero. Sus permisos y tamaño siguen siendo validados por `readDecisions`.
 
 Crear `finalizeB.ts`:
 
@@ -20911,7 +20921,10 @@ export async function finalizeLegacy(pool:Pool):Promise<void> {
   LEFT JOIN attachment_inventory i ON i.id=r.inventory_id LEFT JOIN attachments a ON a.inventory_id=i.id
   WHERE r.inventory_id IS NULL OR NOT coalesce((
    (i.phase='quarantined' AND i.reason='decision_operador' AND a.state='quarantine'
-    AND EXISTS(SELECT 1 FROM attachment_quarantine_decisions d WHERE d.inventory_id=i.id AND d.reason='decision_operador'))
+    AND EXISTS(SELECT 1 FROM attachment_quarantine_decisions d WHERE d.inventory_id=i.id AND d.reason='decision_operador')
+    AND NOT EXISTS(SELECT 1 FROM note_attachments l WHERE l.attachment_id=a.id)
+    AND NOT EXISTS(SELECT 1 FROM group_note_attachments l WHERE l.attachment_id=a.id)
+    AND NOT EXISTS(SELECT 1 FROM profile_attachments l WHERE l.attachment_id=a.id))
    OR (i.phase='associated' AND a.canonical_ready AND a.state='active' AND
     CASE x.source WHEN 'notas' THEN EXISTS(SELECT 1 FROM note_attachments l WHERE l.note_id=x.target AND l.attachment_id=a.id)
     WHEN 'grupos' THEN EXISTS(SELECT 1 FROM group_note_attachments l WHERE l.note_id=x.target AND l.attachment_id=a.id)
@@ -21108,6 +21121,7 @@ umask 077
 mkdir -p .artifacts/b15
 PRIVATE=$(mktemp -d "$PWD/.artifacts/b15/private.XXXXXX")
 START=$SECONDS
+printf '{"version":1,"decisiones":[]}\n' > "$PRIVATE/decisiones.json"
 cleanup() {
  local rc=$?
  trap - EXIT
@@ -21163,9 +21177,9 @@ docker run --rm --network none -v olympus-b15-cutover_uploads_data:/data:ro alpi
 COUNTS='SELECT (SELECT count(*) FROM users),(SELECT count(*) FROM notes),(SELECT count(*) FROM auth_sessions),(SELECT count(*) FROM auth_reset_digests),(SELECT count(*) FROM schema_migrations)'
 "${DC[@]}" exec -T postgres psql -X -At -U e2e -d olympus_e2e -c "$COUNTS" > "$PRIVATE/before.counts"
 "${DC[@]}" run --rm --no-deps migrate >> "$PRIVATE/compose.log" 2>&1
-"${DC[@]}" run --rm --no-deps -e B_ATTACHMENTS_CUTOVER=writes-stopped backend node dist/scripts/backfillAttachments.js > .artifacts/b15/relleno.txt
+"${DC[@]}" run --rm --no-deps -v "$PRIVATE/decisiones.json:/run/b15/decisiones.json:ro" -e B_ATTACHMENTS_CUTOVER=writes-stopped backend node dist/scripts/backfillAttachments.js --decisiones /run/b15/decisiones.json > .artifacts/b15/relleno.txt
 "${DC[@]}" run --rm --no-deps -e B_ATTACHMENTS_CUTOVER=writes-stopped backend node dist/scripts/finalizeB.js > .artifacts/b15/finalizacion.txt
-"${DC[@]}" run --rm --no-deps backend node dist/scripts/verifyB.js > .artifacts/b15/posterior.json
+"${DC[@]}" run --rm --no-deps -v "$PRIVATE/decisiones.json:/run/b15/decisiones.json:ro" backend node dist/scripts/verifyB.js --decisiones /run/b15/decisiones.json > .artifacts/b15/posterior.json
 "${DC[@]}" -f "$PRIVATE/active.yml" up -d --wait backend frontend caddy-e2e >> "$PRIVATE/compose.log" 2>&1
 E2E_BASE_URL=https://localhost:18443 node e2e/cutover-check.cjs > .artifacts/b15/comprobacion.txt
 CLEAN=1
@@ -21185,15 +21199,15 @@ docker run --rm --network none -v olympus-b15-recovery_uploads_data:/data:ro alp
 cmp "$PRIVATE/before.counts" "$PRIVATE/after.counts"
 cmp "$PRIVATE/before.files" "$PRIVATE/after.files"
 "${DR[@]}" run --rm --no-deps migrate >> "$PRIVATE/compose.log" 2>&1
-"${DR[@]}" run --rm --no-deps -e B_ATTACHMENTS_CUTOVER=writes-stopped backend node dist/scripts/backfillAttachments.js > .artifacts/b15/relleno-recuperado.txt
+"${DR[@]}" run --rm --no-deps -v "$PRIVATE/decisiones.json:/run/b15/decisiones.json:ro" -e B_ATTACHMENTS_CUTOVER=writes-stopped backend node dist/scripts/backfillAttachments.js --decisiones /run/b15/decisiones.json > .artifacts/b15/relleno-recuperado.txt
 "${DR[@]}" run --rm --no-deps -e B_ATTACHMENTS_CUTOVER=writes-stopped backend node dist/scripts/finalizeB.js > .artifacts/b15/finalizacion-recuperada.txt
-"${DR[@]}" run --rm --no-deps backend node dist/scripts/verifyB.js > .artifacts/b15/posterior-recuperado.json
+"${DR[@]}" run --rm --no-deps -v "$PRIVATE/decisiones.json:/run/b15/decisiones.json:ro" backend node dist/scripts/verifyB.js --decisiones /run/b15/decisiones.json > .artifacts/b15/posterior-recuperado.json
 "${DR[@]}" exec -T postgres psql -X -At -U e2e -d olympus_e2e -c "SELECT (SELECT count(*) FROM auth_sessions WHERE revoked_at IS NULL),(SELECT count(*) FROM auth_reset_digests WHERE used_at IS NULL AND invalidated_at IS NULL)" > "$PRIVATE/invalidacion.txt"
 test "$(cat "$PRIVATE/invalidacion.txt")" = '0|0'
 printf 'pareja_restaurada=1 invalidacion=1 apertura_publica=0\n' > .artifacts/b15/recuperacion.txt
 ```
 
-El trap se arma después de las cuatro comprobaciones de ausencia de recursos preexistentes. Así una colisión nunca ejecuta `down` contra una pila ajena. El ensayo usa solo dos nombres de proyecto cerrados y `.env.ci`; no acepta destino, credenciales o proyecto por parámetros. `UPLOADS_DIR=/app/uploads` es absoluto y sin componentes symlink. Las comprobaciones de filesystem B12 siguen siendo obligatorias. Todo `docker run` nuevo lleva `--network none`; los servicios que necesitan PostgreSQL usan Compose A. No se modifica la topología ni Caddy.
+El ensayo declara cero decisiones en un archivo privado sintético; testDb acredita además decisiones de cuarentena previstas y efectivamente aplicadas. El trap se arma después de las cuatro comprobaciones de ausencia de recursos preexistentes. Así una colisión nunca ejecuta `down` contra una pila ajena. El ensayo usa solo dos nombres de proyecto cerrados y `.env.ci`; no acepta destino, credenciales o proyecto por parámetros. `UPLOADS_DIR=/app/uploads` es absoluto y sin componentes symlink. Las comprobaciones de filesystem B12 siguen siendo obligatorias. Todo `docker run` nuevo lleva `--network none`; los servicios que necesitan PostgreSQL usan Compose A. No se modifica la topología ni Caddy.
 
 PB-52, preparación y ejecución del coordinador, fuera del sandbox sin red de Codex: verificar el repositorio oficial `ghcr.io/gitleaks/gitleaks` contra la distribución del proyecto antes de descargar v8.21.2. Si no puede verificarlo, detener la aceptación; no sustituir una imagen por una etiqueta parecida. Una vez verificado, ejecutar estos comandos con red una sola vez:
 
@@ -21264,7 +21278,7 @@ Texto exacto de documentación: en `docs/despliegue.md`, sustituir el primer pá
 
 Sustituir el bloque SQL de invalidación B8 y su párrafo siguiente por este texto exacto:
 
-> Después de restaurar, con API y workers parados, ejecutar primero el runner de B corregido. Ejecutar después `node dist/scripts/backfillAttachments.js` y `node dist/scripts/finalizeB.js` con `B_ATTACHMENTS_CUTOVER=writes-stopped`, y `node dist/scripts/verifyB.js`. Estos ejecutables existen en la imagen backend; el ensayo local comprueba su ejecución real. El finalizador incrementa auth_version, revoca auth_sessions e invalida auth_reset_digests, sin consultar tablas retiradas por 011. Nunca usar la reejecución del ledger como sustituto de esa invalidación. Si una copia anterior a 006 bloquea en identidad, propiedad o adjuntos, mantener mantenimiento y resolver localmente antes de continuar. Esta guía no autoriza consultar ni modificar producción.
+> Después de restaurar, con API y workers parados, ejecutar primero el runner de B corregido. Ejecutar después `node dist/scripts/backfillAttachments.js --decisiones /run/b15/decisiones.json` y `node dist/scripts/finalizeB.js` con `B_ATTACHMENTS_CUTOVER=writes-stopped`, y `node dist/scripts/verifyB.js --decisiones /run/b15/decisiones.json`. El archivo privado aprobado se monta en /run/b15/decisiones.json fuera del repositorio, sin symlinks, con permisos 0600; es el mismo en ambos comandos y declara explícitamente un array vacío si no hay decisiones. Estos ejecutables existen en la imagen backend; el ensayo local comprueba su ejecución real. El finalizador incrementa auth_version, revoca auth_sessions e invalida auth_reset_digests, sin consultar tablas retiradas por 011. Nunca usar la reejecución del ledger como sustituto de esa invalidación. Si una copia anterior a 006 bloquea en identidad, propiedad o adjuntos, mantener mantenimiento y resolver localmente antes de continuar. Esta guía no autoriza consultar ni modificar producción.
 
 Añadir al final de `docs/despliegue.md` este apartado exacto:
 
@@ -21287,7 +21301,7 @@ Antes de proponer el corte productivo, Nix autoriza por separado el preflight ag
 
 Para el corte, anunciar nuevo login para todos, enlaces pendientes anulados y pausa. Detener también login, refresh, reset, cargas, papelera, recordatorios y worker; drenar operaciones iniciadas y detener la API anterior antes de cambios de esquema. No llamar solo lectura a dejar el código viejo conectado. Con todos los escritores parados, tomar la pareja consistente de PostgreSQL y uploads por el procedimiento A y verificar catálogo, archivo y espacio. La comprobación sintética aún no existe en esa copia. Mantener el commit anterior y configuración en el circuito privado, nunca en fixtures.
 
-Ejecutar el runner de A, completar el delta de backfill y aplicar decisiones locales de cuarentena. Ejecutar el finalizador solo después de reconciliar. El modo posterior debe ser apto: ninguna tabla requerida ausente; sin colisiones, escapes, asociaciones incorrectas, archivos activos ausentes, objetos publicables sin recodificación, diferencias de cuota, referencias históricas pendientes, reservas vencidas ni jobs sin avance. Confirmar que cada decisión prevista tiene reason=decision_operador, estado no publicable y ninguna asociación servible. Solo se publican recuentos. Los excesos de cuota no borran datos ni bloquean lectura, pero impiden nuevas subidas. Conservar originales y metadatos privados hasta cerrar la ventana de recuperación; no eliminar huérfanos por edad.
+Ejecutar el runner de A, completar el delta de backfill y aplicar decisiones locales de cuarentena. Backfill y verificación posterior consumen el mismo archivo privado aprobado mediante --decisiones /run/b15/decisiones.json; nunca se omite para presentar como cero lo que no se comprobó. Ejecutar el finalizador solo después de reconciliar. El modo posterior debe ser apto: ninguna tabla requerida ausente; sin colisiones, escapes, asociaciones incorrectas, archivos activos ausentes, objetos publicables sin recodificación, diferencias de cuota, referencias históricas pendientes, reservas vencidas ni jobs sin avance. Confirmar que cada decisión prevista tiene reason=decision_operador, estado no publicable y ninguna asociación servible. Solo se publican recuentos. Los excesos de cuota no borran datos ni bloquean lectura, pero impiden nuevas subidas. Conservar originales y metadatos privados hasta cerrar la ventana de recuperación; no eliminar huérfanos por edad.
 
 Con tráfico público en mantenimiento, Nix debe autorizar específicamente crear las cuentas de comprobación y sus buzones controlados. Tras la copia, comprobar salud, login nuevo, nota con imagen, compartir/revocar, medio denegado a otro usuario, grupo/invitación aceptada, reset por el transporte previsto y cabeceras reales. El ensayo local usa Mailpit; no afirma haber comprobado SMTP productivo. Reanudar el worker solo después de verificar registro y asociaciones. Borrar primero grupos de comprobación, después sus cuentas por las rutas reautenticadas y esperar a que terminen sus trabajos. Comprobar cero cuentas, contenido, bytes o reservas pendientes de esas pruebas; encolar no es limpiar. Los tombstones técnicos sin identidad pueden permanecer y siguen contados. Nix da conformidad antes de reabrir. Si falta autorización, limpieza o reconciliación, o se supera la pausa aprobada, no reabrir.
 
@@ -21314,6 +21328,6 @@ Claude contrasta el archive, verifica 004 a 010 inmutables y la lista cerrada de
 - [ ] **Step 5: Formato y tipos.** `backend/node_modules/.bin/prettier --write backend/src/__tests__/pg/cutoverB.test.ts e2e/cutover-check.cjs e2e/tests/corte-final.spec.ts scripts/b15-audit.cjs`; después `npm --prefix backend run typecheck`, `npm --prefix frontend run typecheck`, `frontend/node_modules/.bin/tsc --noEmit -p e2e/tsconfig.json`, `bash -n scripts/rehearse-b15.sh`, `bash -n scripts/scan-b15.sh` y `git diff --check`; rc 0. Markdown sigue excluido por A1. No instalar paquetes durante redacción ni ejecutar este bloque ahora.
 - [ ] **Step 6: Commit.** `git add docs/despliegue.md .gitignore scripts/rehearse-b15.sh scripts/b15-audit.cjs scripts/scan-b15.sh .gitleaks-b15.toml .gitleaksignore e2e/cutover-check.cjs e2e/tests/corte-final.spec.ts backend/src/__tests__/pg/cutoverB.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "docs(corte): ensaya recuperación y cierra la aceptación de B"`; rc 0. Adjuntar resultados agregados al commit sin confirmar artefactos, dumps ni credenciales.
 
-**Cierre de cada entrega anterior:** B5 (2917), búsqueda y selección: 15.1/15.2/15.4; B8 (8254), origen en sessionHttp: 15.3; B8 (8256,8444,9506), retirada de tablas/limpieza y recuperación: 15.6/15.8, la limpieza activa ya es la nueva en la base. B9 (9882,10697,10855), lector histórico: aislado y conservado solo para inventario previo por la razón de spec 5.9; tablas retiradas en 15.6. B9 (10480,11139), cubos/reset/429 real: 15.1/15.2/15.4. B10 (13233), postKeys obligatorias y cuarentenas: 15.7. B11 (13369,14834), límites/CSP/recursos y ensayo: 15.1 a 15.4 y 15.8. B12 (14846,15785,16107,16728,16927), contratos images, pipeline/worker, pausa, raíz absoluta, cuotas y limpieza: 15.2/15.5/15.7/15.8; eliminación física de columnas/originales limitada por ventana de recuperación y retención pendiente de Nix. B13 (16944,18558), 009, bajas, limpieza sintética e incoherencias: 15.7/15.8; resolución de datos privados y presupuesto/retención siguen decisiones operativas locales. B14 (18564,19183,19699), 010, cinco estados, modo posterior, invitación/aceptación y bajas: 15.5/15.7/15.8. No se interpreta una ausencia requerida como cero. No hay una funcionalidad de producto pendiente de A; el código ya está autorizado por b15_code_ok_2026_12_18; quedan otro OK para integrarlo y las autorizaciones/datos operativos que solo Nix puede dar.
+**Cierre de cada entrega anterior:** B5, búsqueda y selección: 15.1/15.2/15.4; B8, origen en sessionHttp: 15.3; B8, retirada de tablas/limpieza y recuperación: 15.6/15.8, la limpieza activa ya es la nueva en la base. B9, lector histórico: aislado y conservado solo para inventario previo por la razón de spec 5.9; tablas retiradas en 15.6. B9, cubos/reset/429 real: 15.1/15.2/15.4. B10, postKeys obligatorias y cuarentenas: 15.7. B11, límites/CSP/recursos y ensayo: 15.1 a 15.4 y 15.8. B12, contratos images, pipeline/worker, pausa, raíz absoluta, cuotas y limpieza: 15.2/15.5/15.7/15.8; eliminación física de columnas/originales limitada por ventana de recuperación y retención pendiente de Nix. B13, 009, bajas, limpieza sintética e incoherencias: 15.7/15.8; resolución de datos privados y presupuesto/retención siguen decisiones operativas locales. B14, 010, cinco estados, modo posterior, invitación/aceptación y bajas: 15.5/15.7/15.8. No se interpreta una ausencia requerida como cero. No hay una funcionalidad de producto pendiente de A; el código ya está autorizado por b15_code_ok_2026_12_18; quedan otro OK para integrarlo y las autorizaciones/datos operativos que solo Nix puede dar.
 
 El apartado anterior, incremento 15, es el único contrato de espera y aceptación pendiente de detallar. Tendrá su plan ejecutable con código, pruebas y comandos sobre las interfaces efectivamente entregadas por A y los incrementos previos de B. El incremento 5 consume el runner y `testDb` de A2 y ocupa `004_identidad_normalizada.sql` para B-M1; el incremento 6 ocupa `005_comparticion_privada.sql` para B-M3. `006_sesiones_persistidas.sql` corresponde a B8 y `007_registro_adjuntos.sql` a B10. B11 no toma ningún archivo SQL: consume 006 y 007 y no necesita migración. B12 toma `008_reservas_y_borrado_adjuntos.sql`, que completa B-M6 con reservas, expiración materializada de pendientes y `file_deletion_jobs`. B13 toma `009_propiedad_grupos.sql` para B-M4, propietario restrictivo, autoría nullable, vistas e integridad diferida de la membresía owner. B14 toma `010_invitaciones_grupos.sql` para B-M5, ciclo de cinco estados, caducidad de siete días y unicidad de pendiente por grupo y destinatario, sin reclasificar membresías existentes. El incremento 7 consume los helpers y comandos existentes de `e2e/`. Los posibles números SQL de B15 los confirma el coordinador antes de implementar.
