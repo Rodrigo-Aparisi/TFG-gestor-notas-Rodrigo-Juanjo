@@ -7,14 +7,14 @@ import request from 'supertest';
 import { validateEnv } from '../config/env';
 
 const LIMITERS: ReadonlyArray<[string, string, number]> = [
-  ['loginLimiter', 'RATE_LIMIT_LOGIN_MAX', 5],
+  ['loginLimiter', 'RATE_LIMIT_LOGIN_MAX', 10],
   ['passwordResetLimiter', 'RATE_LIMIT_PASSWORD_RESET_MAX', 3],
-  ['passwordResetConfirmLimiter', 'RATE_LIMIT_PASSWORD_RESET_CONFIRM_MAX', 3],
-  ['generalApiLimiter', 'RATE_LIMIT_GENERAL_MAX', 100],
-  ['strictApiLimiter', 'RATE_LIMIT_STRICT_MAX', 10],
+  ['passwordResetConfirmLimiter', 'RATE_LIMIT_PASSWORD_RESET_CONFIRM_MAX', 30],
+  ['generalApiLimiter', 'RATE_LIMIT_GENERAL_MAX', 300],
+  ['strictApiLimiter', 'RATE_LIMIT_STRICT_MAX', 30],
   ['contactLimiter', 'RATE_LIMIT_CONTACT_MAX', 5],
-  ['registerLimiter', 'RATE_LIMIT_REGISTER_MAX', 3],
-  ['uploadsLimiter', 'RATE_LIMIT_UPLOADS_MAX', 300],
+  ['registerLimiter', 'RATE_LIMIT_REGISTER_MAX', 30],
+  ['uploadsLimiter', 'RATE_LIMIT_UPLOADS_MAX', 120],
 ];
 
 const base = {
@@ -61,6 +61,11 @@ describe('rateLimiter: the maximum of each limiter', () => {
 
   /** Carga los limitadores de nuevo con el entorno de ahora y cuenta las respuestas 200 hasta el 429. */
   async function allowed(limiter: string, env: Record<string, string>, tries: number) {
+    for (const key of Object.keys(process.env)) {
+      if (key.startsWith('RATE_LIMIT_')) {
+        delete process.env[key];
+      }
+    }
     Object.assign(process.env, env, { NODE_ENV: 'production' });
     jest.resetModules();
     const limiters: Record<string, RequestHandler> = jest.requireActual(
@@ -68,13 +73,15 @@ describe('rateLimiter: the maximum of each limiter', () => {
     );
     const app = express();
     app.use(limiters[limiter], (_req, res) => {
-      res.sendStatus(200);
+      // El 401 representa un fallo de login que consume el cupo.
+      res.sendStatus(limiter === 'loginLimiter' ? 401 : 200);
     });
     const server = app.listen(0);
     const statuses: number[] = [];
     try {
       for (let i = 0; i < tries; i++) {
-        statuses.push((await request(server).get('/x')).status);
+        const response = await request(server).get('/x');
+        statuses.push(response.status === 401 ? 200 : response.status);
       }
     } finally {
       server.close();

@@ -73,16 +73,26 @@ const mailShape = {
 const maxVar = (def: number) =>
   optionalText(z.coerce.number().int().positive()).transform(value => value ?? def);
 
-/** Máximos de los limitadores (rateLimiter.ts); las ventanas no cambian. */
+/** Máximos y ventanas de los limitadores (rateLimiter.ts). */
 const rateLimitShape = {
-  RATE_LIMIT_LOGIN_MAX: maxVar(5),
+  RATE_LIMIT_LOGIN_MAX: maxVar(10),
+  RATE_LIMIT_LOGIN_IP_MAX: maxVar(100),
   RATE_LIMIT_PASSWORD_RESET_MAX: maxVar(3),
-  RATE_LIMIT_PASSWORD_RESET_CONFIRM_MAX: maxVar(3),
-  RATE_LIMIT_GENERAL_MAX: maxVar(100),
-  RATE_LIMIT_STRICT_MAX: maxVar(10),
+  RATE_LIMIT_RESET_IP_MAX: maxVar(100),
+  RATE_LIMIT_PASSWORD_VALIDATE_MAX: maxVar(30),
+  RATE_LIMIT_PASSWORD_RESET_CONFIRM_MAX: maxVar(30),
+  RATE_LIMIT_GENERAL_MAX: maxVar(300),
+  RATE_LIMIT_STRICT_MAX: maxVar(30),
   RATE_LIMIT_CONTACT_MAX: maxVar(5),
-  RATE_LIMIT_REGISTER_MAX: maxVar(3),
-  RATE_LIMIT_UPLOADS_MAX: maxVar(300),
+  RATE_LIMIT_REGISTER_MAX: maxVar(30),
+  RATE_LIMIT_UPLOADS_MAX: maxVar(120),
+  RATE_LIMIT_ATTACHMENT_MAX: maxVar(20),
+  RATE_LIMIT_IP_MAX: maxVar(6000),
+  RATE_LIMIT_MINUTE_MS: intVar('RATE_LIMIT_MINUTE_MS', 1, 3600000, 60000),
+  RATE_LIMIT_LOGIN_MS: intVar('RATE_LIMIT_LOGIN_MS', 1, 3600000, 900000),
+  RATE_LIMIT_RESET_MS: intVar('RATE_LIMIT_RESET_MS', 1, 86400000, 3600000),
+  RATE_LIMIT_UPLOAD_MS: intVar('RATE_LIMIT_UPLOAD_MS', 1, 86400000, 600000),
+  RATE_LIMIT_HOUR_MS: intVar('RATE_LIMIT_HOUR_MS', 1, 86400000, 3600000),
 };
 
 const envShape = {
@@ -193,7 +203,6 @@ export function startupWarnings(env: Pick<AppEnv, 'NODE_ENV'>): string[] {
     return [];
   }
   return [
-    'NODE_ENV=development: los límites de peticiones, las cookies Secure, HSTS y trust proxy ' +
-      'están desactivados; en un despliegue tiene que ser production',
+    'NODE_ENV=development: cookies Secure, HSTS y trust proxy requieren production; los límites permanecen activos',
   ];
 }

@@ -1,153 +1,174 @@
-import { rateLimit } from 'express-rate-limit';
-import { Request } from 'express';
+import { createHmac, randomBytes } from 'crypto';
+import { Request, RequestHandler, Response } from 'express';
 import { validateRateLimitEnv } from '../config/env';
-
-// Máximos validados (RATE_LIMIT_*_MAX; sin ellos, los de abajo en los comentarios). El arranque ya ha
-// validado el entorno entero antes de cargar las rutas (index.ts).
-const limits = validateRateLimitEnv();
-
-// En desarrollo se salta el rate limiting para no interferir con las pruebas
-const skipInDevelopment = () => process.env.NODE_ENV !== 'production';
-
-/**
- * Rate limiter for login endpoint
- * Prevents brute force attacks
- * 5 attempts per 15 minutes per IP
- */
-export const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: limits.RATE_LIMIT_LOGIN_MAX,
-  message: {
-    error:
-      'Demasiados intentos de login desde esta IP, por favor intente de nuevo después de 15 minutos',
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: skipInDevelopment,
-});
-
-/**
- * Rate limiter for password reset request endpoint
- * Prevents spam and DoS attacks
- * 3 attempts per 15 minutes per IP
- */
-export const passwordResetLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: limits.RATE_LIMIT_PASSWORD_RESET_MAX,
-  message: {
-    error:
-      'Demasiadas solicitudes de recuperación de contraseña desde esta IP, por favor intente de nuevo más tarde',
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: skipInDevelopment,
-});
-
-/**
- * Rate limiter for password reset confirmation endpoint
- * 3 attempts per 15 minutes per IP
- */
-export const passwordResetConfirmLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: limits.RATE_LIMIT_PASSWORD_RESET_CONFIRM_MAX,
-  message: {
-    error:
-      'Demasiados intentos de cambio de contraseña desde esta IP, por favor intente de nuevo más tarde',
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: skipInDevelopment,
-});
-
-/**
- * General API rate limiter
- * Applied to all API routes
- * 100 requests per 15 minutes per IP
- */
-export const generalApiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: limits.RATE_LIMIT_GENERAL_MAX,
-  message: {
-    error: 'Demasiadas solicitudes desde esta IP, por favor intente de nuevo más tarde',
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: (req: Request) => {
-    if (process.env.NODE_ENV !== 'production') {
-      return true;
-    }
-    return req.path.startsWith('/uploads/');
-  },
-});
-
-/**
- * Strict rate limiter for sensitive operations
- * 10 requests per 15 minutes per IP
- */
-export const strictApiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: limits.RATE_LIMIT_STRICT_MAX,
-  message: {
-    error: 'Demasiadas solicitudes para esta operación, por favor intente de nuevo más tarde',
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: skipInDevelopment,
-});
-
-/**
- * Rate limiter for contact form endpoint
- * Prevents email service abuse
- * 5 submissions per hour per IP
- */
-export const contactLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000,
-  max: limits.RATE_LIMIT_CONTACT_MAX,
-  message: {
-    error: 'Demasiados mensajes enviados desde esta IP, por favor intente de nuevo más tarde',
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: skipInDevelopment,
-});
-
-/**
- * Rate limiter for registration endpoint
- * Prevents automated account creation
- * 3 registrations per hour per IP
- */
-export const registerLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000,
-  max: limits.RATE_LIMIT_REGISTER_MAX,
-  message: {
-    error: 'Demasiados registros desde esta IP, por favor intente de nuevo más tarde',
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: skipInDevelopment,
-});
-
-/**
- * Rate limiter for static uploads directory — prevents DoS via mass download.
- * 300 requests per 15 minutes per IP. Skipped in development.
- */
-export const uploadsLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: limits.RATE_LIMIT_UPLOADS_MAX,
-  message: { error: 'Demasiadas solicitudes de archivos desde esta IP' },
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: (req: Request) => process.env.NODE_ENV !== 'production',
-});
-
-// Export all limiters
+type Cell = { count: number; until: number };
+export class LimitError extends Error {
+  readonly code = 'RATE_LIMITED';
+}
+export function createLimiters(
+  source: NodeJS.ProcessEnv = process.env,
+  now: () => number = Date.now
+) {
+  const c = validateRateLimitEnv(source),
+    salt = randomBytes(32),
+    running = new Set<string>();
+  const digest = (v: string) => createHmac('sha256', salt).update(v).digest('hex');
+  const ip = (req: Request) => digest(req.ip || req.socket.remoteAddress || 'unknown');
+  const actor = (req: Request) => digest(req.user?.id || req.ip || 'anonymous');
+  const account = (req: Request) =>
+    digest(typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : 'invalid');
+  const deny = (res: Response, seconds: number) => {
+    res
+      .set('Retry-After', String(Math.max(1, seconds)))
+      .status(429)
+      .json({ code: 'RATE_LIMITED', error: 'Demasiadas solicitudes. Inténtalo más tarde.' });
+  };
+  const bucket = (
+    max: number,
+    ms: number,
+    key: (req: Request, res: Response) => string,
+    failures = false
+  ): RequestHandler => {
+    const cells = new Map<string, Cell>();
+    return (req, res, next) => {
+      const at = now();
+      for (const [k, v] of cells) {
+        if (v.until <= at) {
+          cells.delete(k);
+        }
+      }
+      const k = key(req, res);
+      let cell = cells.get(k);
+      if (!cell) {
+        if (cells.size >= 100000) {
+          deny(res, 1);
+          return;
+        }
+        cell = { count: 0, until: at + ms };
+        cells.set(k, cell);
+      }
+      if (cell.count >= max) {
+        deny(res, Math.ceil((cell.until - at) / 1000));
+        return;
+      }
+      cell.count++;
+      if (failures) {
+        const held = cell;
+        let settled = false;
+        const finish = () => {
+          if (settled) {
+            return;
+          }
+          settled = true;
+          // Un aborto se conserva como intento; un resultado distinto de 401 no es fallo de clave.
+          if (res.writableFinished && res.statusCode !== 401) {
+            held.count = Math.max(0, held.count - 1);
+          }
+        };
+        res.once('finish', finish);
+        res.once('close', finish);
+      }
+      next();
+    };
+  };
+  const chain =
+    (...all: RequestHandler[]): RequestHandler =>
+    (req, res, next) => {
+      let i = 0;
+      const step = () => {
+        const fn = all[i++];
+        if (fn) {
+          fn(req, res, step);
+        } else {
+          next();
+        }
+      };
+      step();
+    };
+  const handlers = {
+    ipLimiter: bucket(c.RATE_LIMIT_IP_MAX, c.RATE_LIMIT_MINUTE_MS, ip),
+    generalApiLimiter: bucket(c.RATE_LIMIT_GENERAL_MAX, c.RATE_LIMIT_MINUTE_MS, actor),
+    strictApiLimiter: bucket(c.RATE_LIMIT_STRICT_MAX, c.RATE_LIMIT_MINUTE_MS, actor),
+    uploadsLimiter: bucket(c.RATE_LIMIT_UPLOADS_MAX, c.RATE_LIMIT_MINUTE_MS, (_req, res) =>
+      digest(String(res.locals.media?.id || 'anonymous'))
+    ),
+    attachmentLimiter: bucket(c.RATE_LIMIT_ATTACHMENT_MAX, c.RATE_LIMIT_UPLOAD_MS, actor),
+    loginLimiter: chain(
+      bucket(c.RATE_LIMIT_LOGIN_IP_MAX, c.RATE_LIMIT_LOGIN_MS, ip, true),
+      bucket(c.RATE_LIMIT_LOGIN_MAX, c.RATE_LIMIT_LOGIN_MS, account, true)
+    ),
+    registerLimiter: bucket(c.RATE_LIMIT_REGISTER_MAX, c.RATE_LIMIT_HOUR_MS, ip),
+    contactLimiter: bucket(c.RATE_LIMIT_CONTACT_MAX, c.RATE_LIMIT_HOUR_MS, ip),
+    passwordResetLimiter: chain(
+      bucket(c.RATE_LIMIT_RESET_IP_MAX, c.RATE_LIMIT_RESET_MS, ip),
+      bucket(c.RATE_LIMIT_PASSWORD_RESET_MAX, c.RATE_LIMIT_RESET_MS, account)
+    ),
+    passwordResetValidateLimiter: bucket(
+      c.RATE_LIMIT_PASSWORD_VALIDATE_MAX,
+      c.RATE_LIMIT_LOGIN_MS,
+      ip
+    ),
+    passwordResetConfirmLimiter: bucket(
+      c.RATE_LIMIT_PASSWORD_RESET_CONFIRM_MAX,
+      c.RATE_LIMIT_LOGIN_MS,
+      ip
+    ),
+  };
+  return {
+    handlers,
+    async decode<T>(user: string, work: () => Promise<T>): Promise<T> {
+      const key = digest(user);
+      if (running.has(key)) {
+        throw new LimitError();
+      }
+      running.add(key);
+      try {
+        return await work();
+      } finally {
+        running.delete(key);
+      }
+    },
+  };
+}
+export type Limiters = ReturnType<typeof createLimiters>;
+const fallback = createLimiters();
+export const limitsFor = (res: Response): Limiters => res.locals.rateLimits || fallback;
+const use =
+  (name: keyof Limiters['handlers']): RequestHandler =>
+  (req, res, next) =>
+    limitsFor(res).handlers[name](req, res, next);
+export const loginLimiter = use('loginLimiter'),
+  registerLimiter = use('registerLimiter'),
+  passwordResetLimiter = use('passwordResetLimiter'),
+  passwordResetValidateLimiter = use('passwordResetValidateLimiter'),
+  passwordResetConfirmLimiter = use('passwordResetConfirmLimiter'),
+  generalApiLimiter = use('generalApiLimiter'),
+  strictApiLimiter = use('strictApiLimiter'),
+  contactLimiter = use('contactLimiter'),
+  uploadsLimiter = use('uploadsLimiter'),
+  attachmentLimiter = use('attachmentLimiter'),
+  ipLimiter = use('ipLimiter');
+export const authenticatedLimits: RequestHandler = (req, res, next) => {
+  if (res.locals.apiCounted) {
+    next();
+    return;
+  }
+  res.locals.apiCounted = true;
+  const route = req.originalUrl.split('?')[0];
+  const operation = /\/upload-(?:profile-)?image$/.test(route)
+    ? attachmentLimiter
+    : /\/(?:users|search-users)$/.test(route)
+      ? strictApiLimiter
+      : undefined;
+  generalApiLimiter(req, res, () => (operation ? operation(req, res, next) : next()));
+};
 export default {
   loginLimiter,
+  registerLimiter,
   passwordResetLimiter,
   passwordResetConfirmLimiter,
   generalApiLimiter,
   strictApiLimiter,
-  registerLimiter,
   contactLimiter,
   uploadsLimiter,
 };

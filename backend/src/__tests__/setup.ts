@@ -7,6 +7,24 @@
 
 // Set test environment variables
 process.env.NODE_ENV = 'test';
+for (const key of [
+  'LOGIN',
+  'LOGIN_IP',
+  'PASSWORD_RESET',
+  'RESET_IP',
+  'PASSWORD_VALIDATE',
+  'PASSWORD_RESET_CONFIRM',
+  'GENERAL',
+  'STRICT',
+  'CONTACT',
+  'REGISTER',
+  'UPLOADS',
+  'ATTACHMENT',
+  'IP',
+]) {
+  process.env['RATE_LIMIT_' + key + '_MAX'] = '10000';
+}
+
 process.env.JWT_SECRET = 'test-jwt-secret-key-for-testing-only';
 process.env.JWT_REFRESH_SECRET = 'test-jwt-refresh-secret-key-for-testing-only';
 process.env.APP_URL = 'http://localhost:3000';
