@@ -19700,14 +19700,1560 @@ Además ejecutar `git diff a03a54d8b25d83d56a6f446e1ac364bf6bc0173d -- backend/m
 
 ## Incremento 15. Límites, CSP, recursos locales y corte final
 
-**Goal:** Completar límites separados y CSRF/origen, CSP efectiva en la SPA, fuentes e iconos locales, retirada de almacenamiento/contratos antiguos y procedimiento de corte y recuperación de la spec 8.
+**Base, rama y aceptación:** `lavado-b/15-limites-y-corte` nace de lavado después de B14, base comprobada `4c65de7466acfc292fb6ac75f7ef051e2d49ee47`. Preparación de implementación: `git switch -c lavado-b/15-limites-y-corte lavado` y `git merge-base --is-ancestor 4c65de7466acfc292fb6ac75f7ef051e2d49ee47 HEAD`; ambos rc 0. La decisión `b15_plan_tonight_ok_2026_12_17` autoriza este documento, no su código. Construir requiere el OK separado de Nix. Integrar requiere gate, e2e y revisión favorable de Claude, además de ese OK. Incorporar avances mediante merge, sin rebase. No hacer push ni desplegar. La decisión `a5_single_deployment_2026_12_16` mantiene un único corte productivo después de B completo. Los ensayos descritos usan datos sintéticos locales; nunca el servidor, `.env`, volúmenes o copias reales.
 
-**Files:** `rateLimiter.ts`, `csrf.ts`, configuración de proxy del backend, `frontend/security-headers.conf` en el punto de inclusión que entregue A, `frontend/public/index.html`, estilos y recursos locales, limpieza/migraciones finales, `e2e/` de seguridad y documentación operativa del repositorio.
+**Goal y división:** 15a comprende las tareas 15.1 a 15.4: límites, CSRF, recursos locales, CSP y navegador. 15b comprende 15.5 a 15.8: contratos pendientes, retirada de tokens históricos, verificación posterior y ensayo/documentación del corte. Cada parte tiene su propio gate completo y e2e. 15a puede revisarse antes, pero no es un despliegue. Ambas forman el incremento 15 y conservan sus commits de tarea.
 
-**Interfaz de A que espera:** A4, `security-headers.conf`, Caddy de prueba HTTPS, `e2e/`, Mailpit y límites configurables; A2, `testDb`, runner, ledger y `UPLOADS_DIR`; gate completo de A desde su incremento 9, Compose y procedimiento de copia/restauración. No modificar Caddy ni desplegar sin el OK separado de Nix.
+**Interfaces disponibles:** A1 a A11 ya entregan Node 24, runner con lock y ledger, CHECK, `testDb`, Compose, `UPLOADS_DIR`, apagado drenable, `scripts/gate.sh`, `scripts/e2e.sh`, Mailpit, nginx y su include. No queda una interfaz de A por inventar. No modificar `scripts/gate.sh`, `scripts/e2e.sh`, `e2e/Caddyfile`, `frontend/nginx.conf` ni Caddy productivo. La entrada real de Vite es `frontend/index.html`, no `frontend/public/index.html`. B14 entrega 010, `listIncoming`, `createInvitation`, `answerInvitation`, sus cinco estados y sus contadores; B13 entrega bajas reautenticadas y bloqueos; B12 entrega reservas, recodificación, cola y worker; B10 entrega inventario y decisiones; B7 a B9 entregan coordinación, sesiones y reset. No reconstruir estos servicios.
 
-**Cierre operativo:** `docs/despliegue.md` debe nombrar 006 y 007 junto a 004 y 005 en «no hay vuelta atrás», con restauración de la pareja consistente previa de PostgreSQL y uploads. El modo de verificación posterior de B15 debe cerrar las postKeys que B10 informa como `no_aplicable_tabla_ausente`; ninguna tabla requerida ausente queda aceptada en ese modo. La verificación posterior confirma además que las decisiones de cuarentena previstas se aplicaron, con razón `decision_operador`, estado no publicable y sin asociaciones servibles; una proyección previa de decisiones no sustituye esa comprobación.
+**Ejecución y evidencia:** los resultados de abajo son esperados, no obtenidos en este turno. No instalar ni ejecutar pruebas para escribir el plan. Durante implementación, un comando cada vez, 3 GiB, Jest `--runInBand`, Vitest `--maxWorkers=1`. Formatear antes del verde y registrar ese resultado con el commit; Step 5 verifica formato y tipos, no vuelve a ejecutar tests. El gate de cada unidad sustituye los verdes dirigidos de su última tarea. No repetir pruebas sobre el mismo árbol/commit sin cambios; Claude utiliza los resultados registrados y solo ejecuta las necesarias para una objeción. En el merge final ejecutar una vez gate y e2e completos. Se conservan las regresiones logout/refresh de 2026-12-07, sin cambiar sus nombres. Ninguna tarea añade llamadas a console, logger o clientLogger: los CLI usan stdout para un informe cerrado y stderr para un literal. `logSinks.test.ts` y su mapa `safe` permanecen intactos.
 
-**Pruebas que lo bloquean:** 26 cuentas tras una IP, diez fallos de login por cuenta y cien por IP/15 min sin contar éxitos; registro 30/h/IP; API 300/min/usuario, medios 120, búsqueda 30, subidas 20/10 min y una decodificación por usuario; techo IP 6000/min. Reset 3/h/cuenta y 100/h/IP, validación y confirmación 30/15 min/IP en cubos separados. 429 con Retry-After, origen exacto y X-Requested-With, forwarded headers falsos y salud fuera del limitador. Cabeceras del documento real, sin scripts inline/eval, sin Google Fonts/cdnjs; impresión funciona con CSP y sandbox, sin solicitudes externas ni acceso al padre por payloads. Escaneo y artefactos sin secretos. Migración vacía/antigua, checksums, relleno interrumpido y restauración real de PostgreSQL y archivos de la misma copia. Ensayo de pausa, drenaje, invalidación de sesiones/resets, verificación sintética autorizada y limpieza completa antes de reabrir. Recuperación en aislamiento, nunca reabrir estáticos públicos ni tokens antiguos; documentar pérdida de cambios posteriores a la copia, retención confirmada e IONOS pendiente.
+**Alcance de retirada y límites documentados:** 011 retira `refresh_tokens`, `revoked_tokens`, `password_reset_tokens` y `cleanup_expired_tokens()`. Se conserva el lector agregado previo al corte, aislado en su módulo y sin escritores, porque el código final debe poder inventariar una base anterior a 006. No se inventa una excepción de ausencia para tablas nuevas. Las columnas `notes.images`, `group_notes.images` y `users.profile_image` se conservan como metadatos privados del inventario hasta cerrar la ventana de recuperación. Tras reconciliar se vacían; ningún alta/edición acepta escribirlas y ninguna respuesta publica sus valores. Su eliminación física posterior requiere una migración nueva y la retención acordada con Nix; no se afirma que 011 las elimine. También se conservan `attachment_inventory`, `attachment_legacy_refs` y las decisiones aplicadas, porque permiten demostrar reconciliación y retener originales privados. No se borran originales o huérfanos por edad. Esta es la limitación explícita de la entrega de retirada de columnas de B12; no impide cerrar sus contratos de red ni comprobar cero filas históricas vivas.
+
+**Recuentos previstos:** los cambios a pruebas existentes conservan el número de casos. No se elimina ninguna suite: no existe una suite propia del hook muerto `hooks/useAuth.ts` en esta base. Las pruebas nuevas de 15.5 prueban que no reaparece. La tabla cuenta los `it`/`test` nuevos y sus parametrizaciones, no aserciones dentro de bucles.
+
+| Fin | test:ci suites/casos | test:pg suites/casos | Vitest archivos/casos | e2e pasan + omitidos |
+| --- | --- | --- | --- | --- |
+| Base 4c65de7 | 63/685 | 37/420 | 45/276 | 52 + 1 |
+| 15.1: +1/+6 unitarias | 64/691 | 37/420 | 45/276 | 52 + 1 |
+| 15.2: +1/+7 PG | 64/691 | 38/427 | 45/276 | 52 + 1 |
+| 15.3: +1/+2 PG | 64/691 | 39/429 | 45/276 | 52 + 1 |
+| 15.4: +1/+2 Vitest, +5 e2e | 64/691 | 39/429 | 46/278 | 57 + 1 |
+| 15.5: +1/+2 unitarias, +1 PG, +1 Vitest | 65/693 | 39/430 | 46/279 | 57 + 1 |
+| 15.6: +1/+3 PG | 65/693 | 40/433 | 46/279 | 57 + 1 |
+| 15.7: +1/+4 PG | 65/693 | 41/437 | 46/279 | 57 + 1 |
+| 15.8: +1/+2 PG, +1 e2e | 65/693 | 42/439 | 46/279 | 58 + 1 |
+
+**Nombres:** no renombrar casos salvo el de B14 que cambia necesariamente de cuatro a cinco conflictos: `frontend/src/pages/__tests__/Groups.invitations.test.tsx`, nombre completo anterior `los cuatro conflictos tienen mensajes españoles cerrados`, nuevo `los cinco conflictos tienen mensajes españoles cerrados`. Delta cero. Claude contrasta esta sustitución antes de permitir exclusivamente `--allow-missing-tests "frontend: npm run test:ci"`; no permite otra pérdida. Los ocho nombres históricos de limitadores siguen siendo exports internos para no romper las pruebas y configuración de A; sus significados se explican en 15.1. No son rutas ni compatibilidad de credenciales.
+
+### Task 15.1: Límites configurables, reloj y memoria acotada
+
+**Files:** modificar `backend/src/config/env.ts`, `backend/src/middleware/rateLimiter.ts`, `backend/src/__tests__/rateLimiter.test.ts`, `backend/src/__tests__/setup.ts`, `backend/.env.example`, `.env.docker.example`, `.env.ci`, `docker-compose.yml`; crear `backend/src/__tests__/limitPolicy.test.ts`. `config.env.test.ts` y `config.envExamples.test.ts` se ejecutan sin modificaciones.
+
+**Interfaces:** Consumes: configuración validada A, Express 4 y `req.user` validado. Produces: fábrica por app con reloj inyectable, cubos independientes, 429 `RATE_LIMITED` con `Retry-After`, reserva temporal de intentos de login y devolución de los éxitos. `generalApiLimiter` significa API por usuario, `uploadsLimiter` lecturas de medios y `strictApiLimiter` búsqueda exacta; se conservan estos nombres internos por los contratos de A. La memoria se reinicia al reiniciar el proceso, no sirve para varias réplicas y no interviene en las cuotas SQL.
+
+- [ ] **Step 1: Prueba roja.** Crear `backend/src/__tests__/limitPolicy.test.ts`:
+
+```ts
+import express from 'express';
+import request from 'supertest';
+import { createLimiters } from '../middleware/rateLimiter';
+import { validateRateLimitEnv } from '../config/env';
+const config = {
+  RATE_LIMIT_LOGIN_MAX: '2', RATE_LIMIT_LOGIN_IP_MAX: '3',
+  RATE_LIMIT_PASSWORD_RESET_MAX: '2', RATE_LIMIT_RESET_IP_MAX: '3',
+  RATE_LIMIT_PASSWORD_VALIDATE_MAX: '2', RATE_LIMIT_PASSWORD_RESET_CONFIRM_MAX: '2',
+  RATE_LIMIT_GENERAL_MAX: '2', RATE_LIMIT_STRICT_MAX: '2',
+  RATE_LIMIT_UPLOADS_MAX: '2', RATE_LIMIT_ATTACHMENT_MAX: '2',
+  RATE_LIMIT_REGISTER_MAX: '2', RATE_LIMIT_CONTACT_MAX: '2', RATE_LIMIT_IP_MAX: '2',
+};
+function fixture(env: NodeJS.ProcessEnv = config) {
+  let now = 0;
+  const limits = createLimiters(env, () => now);
+  const app = express();
+  app.use(express.json(), (req, res, next) => {
+    res.locals.media = { id: req.get('actor') || 'a' };
+    req.user = { id: req.get('actor') || 'a' } as NonNullable<express.Request['user']>;
+    next();
+  });
+  for (const [name, middleware] of Object.entries(limits.handlers)) {
+    app.post('/' + name, middleware, (req, res) => res.sendStatus(Number(req.get('result') || 200)));
+  }
+  return { app, limits, tick: (ms: number) => { now += ms; } };
+}
+it('todos los cubos aplican configuración en desarrollo y devuelven Retry-After', async () => {
+  for (const name of ['generalApiLimiter','strictApiLimiter','uploadsLimiter','attachmentLimiter',
+    'registerLimiter','contactLimiter','passwordResetLimiter','passwordResetValidateLimiter',
+    'passwordResetConfirmLimiter','ipLimiter','loginLimiter']) {
+    const f = fixture();
+    const send = () => request(f.app).post('/' + name).set('result', name === 'loginLimiter' ? '401' : '200')
+      .send({email:' A@EXAMPLE.TEST '});
+    expect((await send()).status).not.toBe(429);
+    expect((await send()).status).not.toBe(429);
+    const r = await send();
+    expect(r.status).toBe(429); expect(r.body.code).toBe('RATE_LIMITED');
+    expect(Number(r.headers['retry-after'])).toBeGreaterThan(0);
+  }
+});
+it('los éxitos no consumen fallos y normaliza la clave de cuenta', async () => {
+  const f = fixture();
+  for (let i=0;i<5;i++) expect((await request(f.app).post('/loginLimiter').send({email:'a@x.test'})).status).toBe(200);
+  for (const email of [' A@X.TEST ','a@x.test']) expect((await request(f.app).post('/loginLimiter')
+    .set('result','401').send({email})).status).toBe(401);
+  expect((await request(f.app).post('/loginLimiter').send({email:'a@x.test'})).status).toBe(429);
+});
+it('el reloj vence cada ventana sin dormir', async () => {
+  const f = fixture({...config, RATE_LIMIT_MINUTE_MS:'1000'});
+  for(let i=0;i<2;i++) await request(f.app).post('/generalApiLimiter');
+  expect((await request(f.app).post('/generalApiLimiter')).status).toBe(429);
+  f.tick(1000); expect((await request(f.app).post('/generalApiLimiter')).status).toBe(200);
+});
+it('medios, búsqueda, API y actores no comparten contador', async () => {
+  const f=fixture();
+  for(let i=0;i<2;i++) await request(f.app).post('/uploadsLimiter');
+  expect((await request(f.app).post('/uploadsLimiter')).status).toBe(429);
+  for(const name of ['generalApiLimiter','strictApiLimiter']) expect((await request(f.app).post('/'+name)).status).toBe(200);
+  expect((await request(f.app).post('/uploadsLimiter').set('actor','b')).status).toBe(200);
+});
+it('una decodificación por usuario mantiene el puesto hasta terminar incluso si el cliente cierra', async () => {
+  const f=fixture(); let finish!:()=>void;
+  const first=f.limits.decode('a',()=>new Promise<void>(resolve=>{finish=resolve;}));
+  await expect(f.limits.decode('a',async()=>{})).rejects.toMatchObject({code:'RATE_LIMITED'});
+  await f.limits.decode('b',async()=>{}); finish(); await first;
+  await f.limits.decode('a',async()=>{});
+});
+it('los valores por defecto son los de la spec y rechaza una ventana inválida', () => {
+  expect(validateRateLimitEnv({})).toMatchObject({RATE_LIMIT_GENERAL_MAX:300,RATE_LIMIT_UPLOADS_MAX:120,
+    RATE_LIMIT_STRICT_MAX:30,RATE_LIMIT_ATTACHMENT_MAX:20,RATE_LIMIT_IP_MAX:6000,
+    RATE_LIMIT_LOGIN_MAX:10,RATE_LIMIT_LOGIN_IP_MAX:100,RATE_LIMIT_REGISTER_MAX:30,
+    RATE_LIMIT_PASSWORD_RESET_MAX:3,RATE_LIMIT_RESET_IP_MAX:100,
+    RATE_LIMIT_PASSWORD_VALIDATE_MAX:30,RATE_LIMIT_PASSWORD_RESET_CONFIRM_MAX:30});
+  expect(()=>validateRateLimitEnv({RATE_LIMIT_MINUTE_MS:'0'})).toThrow();
+});
+```
+
+- [ ] **Step 2: Ejecutar rojo.** `npm --prefix backend test -- --runInBand --runTestsByPath src/__tests__/limitPolicy.test.ts`; rc 1, falta el export `createLimiters`. Las pruebas de configuración existentes son guardas verdes en la base.
+- [ ] **Step 3: Implementación mínima.** Sustituir `rateLimitShape` por:
+
+```ts
+const rateLimitShape = {
+  RATE_LIMIT_LOGIN_MAX: maxVar(10), RATE_LIMIT_LOGIN_IP_MAX: maxVar(100),
+  RATE_LIMIT_PASSWORD_RESET_MAX: maxVar(3), RATE_LIMIT_RESET_IP_MAX: maxVar(100),
+  RATE_LIMIT_PASSWORD_VALIDATE_MAX: maxVar(30), RATE_LIMIT_PASSWORD_RESET_CONFIRM_MAX: maxVar(30),
+  RATE_LIMIT_GENERAL_MAX: maxVar(300), RATE_LIMIT_STRICT_MAX: maxVar(30),
+  RATE_LIMIT_CONTACT_MAX: maxVar(5), RATE_LIMIT_REGISTER_MAX: maxVar(30),
+  RATE_LIMIT_UPLOADS_MAX: maxVar(120), RATE_LIMIT_ATTACHMENT_MAX: maxVar(20), RATE_LIMIT_IP_MAX: maxVar(6000),
+  RATE_LIMIT_MINUTE_MS: intVar('RATE_LIMIT_MINUTE_MS',1,3600000,60000),
+  RATE_LIMIT_LOGIN_MS: intVar('RATE_LIMIT_LOGIN_MS',1,3600000,900000),
+  RATE_LIMIT_RESET_MS: intVar('RATE_LIMIT_RESET_MS',1,86400000,3600000),
+  RATE_LIMIT_UPLOAD_MS: intVar('RATE_LIMIT_UPLOAD_MS',1,86400000,600000),
+  RATE_LIMIT_HOUR_MS: intVar('RATE_LIMIT_HOUR_MS',1,86400000,3600000),
+};
+```
+
+En `startupWarnings` sustituir el único texto devuelto por `'NODE_ENV=development: cookies Secure, HSTS y trust proxy requieren production; los límites permanecen activos'`. Reemplazar `rateLimiter.ts` completo:
+
+```ts
+import { createHmac, randomBytes } from 'crypto';
+import { Request, RequestHandler, Response } from 'express';
+import { validateRateLimitEnv } from '../config/env';
+type Cell = { count:number; until:number };
+export class LimitError extends Error { readonly code='RATE_LIMITED'; }
+export function createLimiters(source:NodeJS.ProcessEnv=process.env, now:()=>number=Date.now) {
+  const c=validateRateLimitEnv(source), salt=randomBytes(32), running=new Set<string>();
+  const digest=(v:string)=>createHmac('sha256',salt).update(v).digest('hex');
+  const ip=(req:Request)=>digest(req.ip || req.socket.remoteAddress || 'unknown');
+  const actor=(req:Request)=>digest(req.user?.id || req.ip || 'anonymous');
+  const account=(req:Request)=>digest(typeof req.body?.email==='string' ? req.body.email.trim().toLowerCase() : 'invalid');
+  const deny=(res:Response,seconds:number)=>{
+    res.set('Retry-After',String(Math.max(1,seconds))).status(429)
+      .json({code:'RATE_LIMITED',error:'Demasiadas solicitudes. Inténtalo más tarde.'});
+  };
+  const bucket=(max:number,ms:number,key:(req:Request,res:Response)=>string,failures=false):RequestHandler=>{
+    const cells=new Map<string,Cell>();
+    return (req,res,next)=>{
+      const at=now();
+      for(const [k,v] of cells) if(v.until<=at) cells.delete(k);
+      const k=key(req,res); let cell=cells.get(k);
+      if(!cell) {
+        if(cells.size>=100000) { deny(res,1); return; }
+        cell={count:0,until:at+ms}; cells.set(k,cell);
+      }
+      if(cell.count>=max) {deny(res,Math.ceil((cell.until-at)/1000));return;}
+      cell.count++;
+      if(failures) {
+        const held=cell; let settled=false;
+        const finish=()=>{
+          if(settled)return; settled=true;
+          // Un aborto se conserva como intento; un resultado distinto de 401 no es fallo de clave.
+          if(res.writableFinished && res.statusCode!==401) held.count=Math.max(0,held.count-1);
+        };
+        res.once('finish',finish);res.once('close',finish);
+      }
+      next();
+    };
+  };
+  const chain=(...all:RequestHandler[]):RequestHandler=>(req,res,next)=>{
+    let i=0; const step=()=>{const fn=all[i++];if(fn)fn(req,res,step);else next();};step();
+  };
+  const handlers={
+    ipLimiter:bucket(c.RATE_LIMIT_IP_MAX,c.RATE_LIMIT_MINUTE_MS,ip),
+    generalApiLimiter:bucket(c.RATE_LIMIT_GENERAL_MAX,c.RATE_LIMIT_MINUTE_MS,actor),
+    strictApiLimiter:bucket(c.RATE_LIMIT_STRICT_MAX,c.RATE_LIMIT_MINUTE_MS,actor),
+    uploadsLimiter:bucket(c.RATE_LIMIT_UPLOADS_MAX,c.RATE_LIMIT_MINUTE_MS,(_req,res)=>digest(String(res.locals.media?.id || 'anonymous'))),
+    attachmentLimiter:bucket(c.RATE_LIMIT_ATTACHMENT_MAX,c.RATE_LIMIT_UPLOAD_MS,actor),
+    loginLimiter:chain(bucket(c.RATE_LIMIT_LOGIN_IP_MAX,c.RATE_LIMIT_LOGIN_MS,ip,true),bucket(c.RATE_LIMIT_LOGIN_MAX,c.RATE_LIMIT_LOGIN_MS,account,true)),
+    registerLimiter:bucket(c.RATE_LIMIT_REGISTER_MAX,c.RATE_LIMIT_HOUR_MS,ip),
+    contactLimiter:bucket(c.RATE_LIMIT_CONTACT_MAX,c.RATE_LIMIT_HOUR_MS,ip),
+    passwordResetLimiter:chain(bucket(c.RATE_LIMIT_RESET_IP_MAX,c.RATE_LIMIT_RESET_MS,ip),bucket(c.RATE_LIMIT_PASSWORD_RESET_MAX,c.RATE_LIMIT_RESET_MS,account)),
+    passwordResetValidateLimiter:bucket(c.RATE_LIMIT_PASSWORD_VALIDATE_MAX,c.RATE_LIMIT_LOGIN_MS,ip),
+    passwordResetConfirmLimiter:bucket(c.RATE_LIMIT_PASSWORD_RESET_CONFIRM_MAX,c.RATE_LIMIT_LOGIN_MS,ip),
+  };
+  return {handlers,async decode<T>(user:string,work:()=>Promise<T>):Promise<T>{
+    const key=digest(user);if(running.has(key))throw new LimitError();
+    running.add(key);try{return await work();}finally{running.delete(key);}
+  }};
+}
+export type Limiters=ReturnType<typeof createLimiters>;
+const fallback=createLimiters();
+export const limitsFor=(res:Response):Limiters=>res.locals.rateLimits || fallback;
+const use=(name:keyof Limiters['handlers']):RequestHandler=>(req,res,next)=>limitsFor(res).handlers[name](req,res,next);
+export const loginLimiter=use('loginLimiter'), registerLimiter=use('registerLimiter'),
+  passwordResetLimiter=use('passwordResetLimiter'), passwordResetValidateLimiter=use('passwordResetValidateLimiter'),
+  passwordResetConfirmLimiter=use('passwordResetConfirmLimiter'), generalApiLimiter=use('generalApiLimiter'),
+  strictApiLimiter=use('strictApiLimiter'), contactLimiter=use('contactLimiter'), uploadsLimiter=use('uploadsLimiter'),
+  attachmentLimiter=use('attachmentLimiter'), ipLimiter=use('ipLimiter');
+export const authenticatedLimits:RequestHandler=(req,res,next)=>{
+  if(res.locals.apiCounted){next();return;}res.locals.apiCounted=true;
+  const route=req.originalUrl.split('?')[0];
+  const operation=/\/upload-(?:profile-)?image$/.test(route) ? attachmentLimiter
+    : /\/(?:users|search-users)$/.test(route) ? strictApiLimiter : undefined;
+  generalApiLimiter(req,res,()=>operation ? operation(req,res,next) : next());
+};
+export default {loginLimiter,registerLimiter,passwordResetLimiter,passwordResetConfirmLimiter,
+  generalApiLimiter,strictApiLimiter,contactLimiter,uploadsLimiter};
+```
+
+En `rateLimiter.test.ts` cambiar exclusivamente los defaults de las ocho tuplas a `10,3,30,300,30,5,30,120`. En `allowed`, el handler terminal pasa a `res.sendStatus(limiter === 'loginLimiter' ? 401 : 200)` y el push a `statuses.push(response.status === 401 ? 200 : response.status)`, obteniendo `response` con el mismo `await request(server).get('/x')`. El fixture deja constancia de que ese 401 representa un fallo de login, no éxito. Antes de `jest.resetModules()`, eliminar del entorno las claves cuyo nombre empieza por `RATE_LIMIT_`, después asignar `env` y `NODE_ENV` como hasta ahora. No alterar nombres ni número de pruebas.
+
+Para que las suites funcionales prueben sus carreras sin agotar accidentalmente cupos, añadir a `setup.ts` después de NODE_ENV el siguiente código; las suites de límites inyectan sus propios valores bajos y no usan esos máximos:
+
+```ts
+for(const key of ['LOGIN','LOGIN_IP','PASSWORD_RESET','RESET_IP','PASSWORD_VALIDATE',
+  'PASSWORD_RESET_CONFIRM','GENERAL','STRICT','CONTACT','REGISTER','UPLOADS','ATTACHMENT','IP']) {
+  process.env['RATE_LIMIT_'+key+'_MAX']='10000';
+}
+```
+
+Actualizar ejemplos y Compose con este bloque de preparación, ejecutado con Node 24 desde raíz. Conserva claves existentes y añade exactamente las nuevas; no lee `.env` real:
+
+```bash
+node <<'JS'
+const fs=require('node:fs');
+const defaults={LOGIN:10,LOGIN_IP:100,PASSWORD_RESET:3,RESET_IP:100,PASSWORD_VALIDATE:30,
+ PASSWORD_RESET_CONFIRM:30,GENERAL:300,STRICT:30,CONTACT:5,REGISTER:30,UPLOADS:120,ATTACHMENT:20,IP:6000};
+const values=Object.fromEntries(Object.entries(defaults).map(([k,v])=>['RATE_LIMIT_'+k+'_MAX',String(v)]));
+Object.assign(values,{RATE_LIMIT_MINUTE_MS:'60000',RATE_LIMIT_LOGIN_MS:'900000',RATE_LIMIT_RESET_MS:'3600000',RATE_LIMIT_UPLOAD_MS:'600000',RATE_LIMIT_HOUR_MS:'3600000'});
+for(const file of ['backend/.env.example','.env.docker.example','.env.ci']) {
+ let s=fs.readFileSync(file,'utf8');
+ for(const [k,v] of Object.entries(values)) {
+  const value=file==='.env.ci' && k.endsWith('_MAX') ? (k==='RATE_LIMIT_STRICT_MAX'?'4':'10000') : v;
+  const line=k+'='+value, re=new RegExp('^'+k+'=.*$','m');
+  s=re.test(s)?s.replace(re,line):s.trimEnd()+'\n'+line+'\n';
+ }
+ fs.writeFileSync(file,s);
+}
+let s=fs.readFileSync('docker-compose.yml','utf8');
+const anchor='      # La raíz de los ficheros subidos';
+for(const [k,v] of Object.entries(values)) if(!s.includes(k+':'))
+ s=s.replace(anchor,'      '+k+': ${'+k+':-'+v+'}\n'+anchor);
+fs.writeFileSync('docker-compose.yml',s);
+JS
+```
+
+Esperado rc 0. Las ventanas vacías de las cinco variables nuevas no son válidas; Compose usa los defaults numéricos. El límite de búsqueda 4 en `.env.ci` permite un 429 real aislado por usuario en 15.4; no hay sleeps de minutos.
+
+- [ ] **Step 4: Verde.** `npm --prefix backend test -- --runInBand --runTestsByPath src/__tests__/limitPolicy.test.ts src/__tests__/rateLimiter.test.ts src/__tests__/config.env.test.ts src/__tests__/config.envExamples.test.ts`; rc 0, seis casos nuevos y los anteriores conservados. Delta base: +1 suite/+6 test:ci.
+- [ ] **Step 5: Formato y tipos.** `backend/node_modules/.bin/prettier --write backend/src/config/env.ts backend/src/middleware/rateLimiter.ts backend/src/__tests__/limitPolicy.test.ts backend/src/__tests__/rateLimiter.test.ts backend/src/__tests__/setup.ts docker-compose.yml`; después `npm --prefix backend run typecheck`; rc 0. Ejecutar el formateo antes del verde, y aquí `--check` sobre esos mismos archivos si el árbol no cambió.
+- [ ] **Step 6: Commit.** `git add backend/src/config/env.ts backend/src/middleware/rateLimiter.ts backend/src/__tests__/limitPolicy.test.ts backend/src/__tests__/rateLimiter.test.ts backend/src/__tests__/setup.ts backend/.env.example .env.docker.example .env.ci docker-compose.yml` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(seguridad): separa límites configurables por operación"`; esperado un commit y su resultado dirigido registrado.
+
+### Task 15.2: Aplicar los cubos en HTTP y hacer indistinguibles los fallos de login
+
+**Files:** `backend/src/app.ts`, `backend/src/middleware/auth.ts`, `backend/src/routes/media.ts`, `backend/src/routes/attachments.ts`, `backend/src/routes/passwordRoutes.ts`, `backend/src/services/sessions.ts`, `backend/src/controllers/auth.controller.ts`, `backend/src/__tests__/auth.controller.test.ts`; crear `backend/src/__tests__/pg/limitHttp.test.ts`. No cambiar las suites de cuotas ni el worker.
+
+**Interfaces:** Consumes: fábrica 15.1, autenticación de sesión B8, cookie de medios B11 y pipeline B12. Produces: límite IP antes de autenticación, salud fuera, API después de autenticar, medios sin gastar edición, búsqueda y subida además de su techo API, una sola pipeline en curso por usuario. El puesto de decodificación se conserva hasta que termine el trabajo, incluso si se cierra el socket; la cancelación y el proceso hijo siguen siendo responsabilidad de B12. Login desconocido hace bcrypt ficticio y devuelve exactamente el mismo 401/código/mensaje que una contraseña errónea. No se recorta una contraseña.
+
+- [ ] **Step 1: Prueba roja.** Crear `backend/src/__tests__/pg/limitHttp.test.ts`:
+
+```ts
+import request from 'supertest';
+import { openSharingFixture, SharingFixture } from '../helpers/sharingFixture';
+import { mediaFixture } from '../helpers/mediaFixture';
+import { storageEnv } from '../helpers/storageFixture';
+const H={'X-Requested-With':'XMLHttpRequest',Origin:'http://localhost:3000'};
+const saved={...process.env};
+let close:undefined|(()=>Promise<void>);
+afterEach(async()=>{await close?.();close=undefined;jest.restoreAllMocks();
+  for(const k of Object.keys(process.env))if(!(k in saved))delete process.env[k];Object.assign(process.env,saved);});
+async function plain(env:NodeJS.ProcessEnv={}) {
+  Object.assign(process.env,env);const f=await openSharingFixture();close=f.close;return f;
+}
+async function user(f:SharingFixture,n:string) {
+  const bcrypt=await import('bcrypt');
+  await f.db.pool.query('INSERT INTO users(username,email,password) VALUES($1,$2,$3)',[n,n+'@example.test',await bcrypt.hash('Clave123',4)]);
+  return {email:n+'@example.test',password:'Clave123'};
+}
+const login=(f:SharingFixture,data:object)=>request(f.app).post('/api/auth/login').set(H).send(data);
+it('26 cuentas tras una IP hacen login y uso ordinario sin bloqueo colectivo',async()=>{
+  const f=await plain({RATE_LIMIT_LOGIN_MAX:'10',RATE_LIMIT_LOGIN_IP_MAX:'100',RATE_LIMIT_GENERAL_MAX:'300',RATE_LIMIT_IP_MAX:'6000'});
+  for(let i=0;i<26;i++) {
+    const credentials=await user(f,'Nat'+i),r=await login(f,credentials);expect(r.status).toBe(200);
+    expect((await request(f.app).get('/api/account/profile').set('Authorization','Bearer '+r.body.token)).status).toBe(200);
+  }
+});
+it('desconocido y clave errónea ejecutan bcrypt y tienen respuesta idéntica',async()=>{
+  const f=await plain(),u=await user(f,'Conocido');
+  const bcrypt=jest.requireActual('bcrypt') as typeof import('bcrypt');
+  const spy=jest.spyOn(bcrypt,'compare');
+  const unknown=await login(f,{email:'ausente@example.test',password:'Clave123'});
+  const wrong=await login(f,{...u,password:'Erronea123'});
+  expect(unknown.status).toBe(401);expect(wrong.status).toBe(401);expect(unknown.body).toEqual(wrong.body);
+  expect(JSON.stringify(unknown.body)).toContain('INVALID_CREDENTIALS');expect(spy).toHaveBeenCalledTimes(2);
+});
+it('diez fallos por cuenta sin contar éxitos y techo IP independiente',async()=>{
+  const f=await plain({RATE_LIMIT_LOGIN_MAX:'10',RATE_LIMIT_LOGIN_IP_MAX:'12'}),u=await user(f,'Fallos');
+  for(let i=0;i<12;i++)expect((await login(f,u)).status).toBe(200);
+  for(let i=0;i<10;i++)expect((await login(f,{...u,password:'Incorrecta123'})).status).toBe(401);
+  const blocked=await login(f,{...u,email:u.email.toUpperCase()});expect(blocked.status).toBe(429);
+  expect(blocked.headers['retry-after']).toBeTruthy();
+  for(let i=0;i<2;i++)expect((await login(f,{email:'otra'+i+'@example.test',password:'Incorrecta123'})).status).toBe(401);
+  expect((await login(f,{email:'tercera@example.test',password:'Incorrecta123'})).status).toBe(429);
+});
+it('registro, emisión, validación y confirmación usan cubos diferentes',async()=>{
+  const f=await plain({RATE_LIMIT_REGISTER_MAX:'2',RATE_LIMIT_PASSWORD_RESET_MAX:'2',RATE_LIMIT_RESET_IP_MAX:'3',
+    RATE_LIMIT_PASSWORD_VALIDATE_MAX:'2',RATE_LIMIT_PASSWORD_RESET_CONFIRM_MAX:'2'});
+  const post=(route:string,data:object)=>request(f.app).post('/api/'+route).set(H).send(data);
+  for(let i=0;i<2;i++)expect((await post('auth/register',{})).status).toBe(400);
+  expect((await post('auth/register',{})).status).toBe(429);
+  for(let i=0;i<2;i++)expect((await post('password/request-reset',{email:'ausente@example.test'})).status).toBe(200);
+  expect((await post('password/request-reset',{email:'ausente@example.test'})).status).toBe(429);
+  expect((await post('password/request-reset',{email:'otra@example.test'})).status).toBe(429);
+  for(const route of ['password/validate-token','password/reset']) {
+    for(let i=0;i<2;i++)expect((await post(route,{})).status).toBe(400);
+    const r=await post(route,{});expect(r.status).toBe(429);expect(r.headers['retry-after']).toBeTruthy();
+  }
+});
+it('búsqueda y medios respetan usuario y medios no gastan edición',async()=>{
+  Object.assign(process.env,{RATE_LIMIT_UPLOADS_MAX:'2',RATE_LIMIT_STRICT_MAX:'2',RATE_LIMIT_GENERAL_MAX:'5'});
+  const f=await mediaFixture();close=f.close;
+  for(let i=0;i<2;i++)expect((await request(f.app).get(f.urls.note).set('Cookie',f.cookies.Owner)).status).toBe(200);
+  expect((await request(f.app).get(f.urls.note).set('Cookie',f.cookies.Owner)).status).toBe(429);
+  for(let i=0;i<2;i++)expect((await request(f.app).get('/api/notes/users?query=Reader').set(f.headers.Owner)).status).toBe(200);
+  expect((await request(f.app).get('/api/notes/users?query=Reader').set(f.headers.Owner)).status).toBe(429);
+  expect((await request(f.app).get('/api/account/profile').set(f.headers.Owner)).status).toBe(200);
+  expect((await request(f.app).get('/api/notes/users?query=Owner').set(f.headers.Reader)).status).toBe(200);
+});
+it('subida aplica cupo antes del multipart y una sola pipeline por usuario',async()=>{
+  Object.assign(process.env,storageEnv,{RATE_LIMIT_ATTACHMENT_MAX:'2'});
+  const f=await mediaFixture();close=f.close;
+  const pipeline=await import('../../attachments/pipeline');
+  let release!:()=>void,entered!:()=>void;
+  const started=new Promise<void>(resolve=>{entered=resolve;}),held=new Promise<void>(resolve=>{release=resolve;});
+  const original=pipeline.uploadPipeline;
+  jest.spyOn(pipeline,'uploadPipeline').mockImplementation(async(...args)=>{entered();await held;return original(...args);});
+  const send=()=>request(f.app).post('/api/notes/upload-image').set(H).set(f.headers.Owner)
+    .attach('image',Buffer.from('no-es-imagen'),'x.png').then(r=>r);
+  const first=send();await started;
+  try {const r=await send();expect(r.status).toBe(429);expect(r.headers['retry-after']).toBeTruthy();}
+  finally{release();await first;}
+  expect((await send()).status).toBe(429);
+});
+it('salud queda fuera y cabeceras reenviadas no eluden el techo directo no confiable',async()=>{
+  const f=await plain({RATE_LIMIT_IP_MAX:'2'});
+  for(let i=0;i<2;i++)await request(f.app).get('/api/no-existe').set('X-Forwarded-For','198.51.100.'+i);
+  const r=await request(f.app).get('/api/no-existe').set('Forwarded','for=203.0.113.8').set('X-Forwarded-For','203.0.113.8');
+  expect(r.status).toBe(429);expect((await request(f.app).get('/api/health')).status).toBe(200);
+});
+```
+
+La búsqueda real de notas recibe `query`; la de grupos recibe `q`, conforme a los schemas construidos en B5.
+
+- [ ] **Step 2: Ejecutar rojo.** `npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/limitHttp.test.ts`; rc 1, falta 429 en los puntos aún no conectados y el desconocido devuelve 404. La comprobación de salud es guarda ya verde. No contar errores de fixtures como rojo de producto.
+- [ ] **Step 3: Implementación mínima.** En `app.ts`, importar `createLimiters, ipLimiter` en lugar de `generalApiLimiter`. Cambiar la firma y añadir inmediatamente después de `const app = express()`:
+
+La firma completa pasa a `export function createApp(options: {limitEnv?:NodeJS.ProcessEnv; limitClock?:()=>number} = {}): express.Express`. Insertar este código dentro de esa función:
+
+```ts
+const rateLimits=createLimiters(options.limitEnv || process.env,options.limitClock || Date.now);
+app.use((_req,res,next)=>{res.locals.rateLimits=rateLimits;next();});
+```
+
+Retirar el montaje original de media y el limitador general global. Después de json/cookies montar, en este orden:
+
+```ts
+app.use('/api/health',healthRoutes);
+app.use('/api',ipLimiter);
+app.use('/api',requireXRequestedWith);
+app.use('/api/media',mediaRoutes);
+app.use('/api',attachmentRoutes);
+app.use('/api',mediaResponses);
+```
+
+Las rutas de producto y los handlers finales permanecen después. Conservar `trust proxy = 1` exclusivamente en producción, corrigiendo su comentario: «Un único salto de Caddy entregado por A; backend sin acceso público directo. Caddy sustituye X-Forwarded-For del cliente; Express toma el salto derecho, nunca Forwarded». No confiar en cadenas enteras, `true`, ni en cabeceras para decidir el entorno. En desarrollo/test `trust proxy=false`. 15.4 demuestra el contrato productivo a través del Caddy real y que Compose no publica backend en e2e; la comprobación directa anterior usa el modo no confiable. No se amplía la superficie de escucha de A.
+
+En `middleware/auth.ts` importar `authenticatedLimits` y sustituir únicamente el `next()` posterior a `sessions.authorize` por `authenticatedLimits(req,res,next)`. En `routes/media.ts` importar `uploadsLimiter` y añadir `router.use(uploadsLimiter)` inmediatamente después de `router.use(checkMediaSession())`. Los 429 conservan las cabeceras privadas que establece la sesión de medios. En `passwordRoutes.ts` importar `passwordResetValidateLimiter` y usarlo solo en `/validate-token`; emisión y confirmación conservan sus propios nombres.
+
+En `attachments.ts` importar `limitsFor, LimitError`. Dentro del catch de `wrap`, antes de Zod, insertar:
+
+```ts
+if(e instanceof LimitError){res.set('Retry-After','1').status(429).json({code:'RATE_LIMITED'});return;}
+```
+
+En el handler de `router.post(urls,...)`, envolver todo el cuerpo existente, desde parsear query hasta `res.status(201).json(...)`, con:
+
+La transformación siguiente mueve literalmente el cuerpo existente dentro del cierre y conserva su código completo; ejecutarla desde raíz:
+
+```bash
+node <<'JS'
+const fs=require('node:fs'),p='backend/src/routes/attachments.ts';let s=fs.readFileSync(p,'utf8');
+const start='    const query = z.object({ noteId: id.optional() }).strict().parse(req.query);';
+const end="    res.status(201).json({ attachment: descriptor('pending', row.id, row) });";
+if(!s.includes(start)||!s.includes(end))throw Error('ancla_no_encontrada');
+s=s.replace(start,'    await limitsFor(res).decode(req.user!.id, async () => {\n'+start)
+ .replace(end,end+'\n    });');fs.writeFileSync(p,s);
+JS
+```
+
+En `sessions.ts`, junto a los tipos de módulo, añadir `const dummyPasswordHash = bcrypt.hash('b15-cuenta-inexistente', 10);`. Sustituir los dos if de usuario ausente y contraseña errónea por:
+
+```ts
+const matches=await bcrypt.compare(password,u ? u.password : await dummyPasswordHash);
+if(!u || !matches) throw new UnauthorizedError('Credenciales no válidas','INVALID_CREDENTIALS');
+```
+
+En el catch de login del controlador, cambiar `INVALID_PASSWORD` por `INVALID_CREDENTIALS` y la categoría literal `password_incorrect` por `credentials_invalid`. Ningún dato variable nuevo entra en logs. En `auth.controller.test.ts` retirar `NotFoundError` del import, que queda sin usos. En sus dos casos mostrados en la base, construir el mismo `new UnauthorizedError('Credenciales no válidas','INVALID_CREDENTIALS')`; conservar sus títulos y todas las comprobaciones de delegación.
+
+- [ ] **Step 4: Verde.** `npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/limitHttp.test.ts`; después `npm --prefix backend test -- --runInBand --runTestsByPath src/__tests__/auth.controller.test.ts src/__tests__/logSinks.test.ts`; ambos rc 0. Delta +1 suite/+7 PG; acumulado frente a base +1/+6 unitarias, +1/+7 PG.
+- [ ] **Step 5: Formato y tipos.** `backend/node_modules/.bin/prettier --write backend/src/app.ts backend/src/middleware/auth.ts backend/src/routes/media.ts backend/src/routes/attachments.ts backend/src/routes/passwordRoutes.ts backend/src/services/sessions.ts backend/src/controllers/auth.controller.ts backend/src/__tests__/auth.controller.test.ts backend/src/__tests__/pg/limitHttp.test.ts`; después `npm --prefix backend run typecheck`; rc 0, formatear antes del verde y comprobar después sin repetirlo.
+- [ ] **Step 6: Commit.** `git add backend/src/app.ts backend/src/middleware/auth.ts backend/src/routes/media.ts backend/src/routes/attachments.ts backend/src/routes/passwordRoutes.ts backend/src/services/sessions.ts backend/src/controllers/auth.controller.ts backend/src/__tests__/auth.controller.test.ts backend/src/__tests__/pg/limitHttp.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(seguridad): aplica límites y unifica fallos de acceso"`; rc 0, siete casos PG nuevos registrados.
+
+### Task 15.3: Origen exacto y cabecera en todas las mutaciones
+
+**Files:** `backend/src/middleware/csrf.ts`, `backend/src/app.ts`, `backend/src/__tests__/csrf.middleware.test.ts`, `backend/src/__tests__/helpers/sharingFixture.ts`, `backend/src/__tests__/app.uploads.test.ts`, `backend/src/__tests__/mediaBoundary.test.ts`, `backend/src/__tests__/pg/app.test.ts`, `backend/src/__tests__/pg/identityApi.test.ts`, `backend/src/__tests__/pg/sessionHttp.test.ts`, `backend/src/__tests__/pg/resetHttp.test.ts`, `backend/src/__tests__/pg/sharingApi.test.ts`, `backend/src/__tests__/pg/attachmentUploads.test.ts`, `e2e/helpers/users.ts`; crear `backend/src/__tests__/pg/csrfRoutes.test.ts`. `auth.routes.test.ts` monta el router sin middleware global y se conserva como prueba del logout por cookie. Sus casos se complementan con sessionHttp y esta matriz, no se reinterpretan como prueba de CSRF.
+
+**Interfaces:** Consumes: `requireXRequestedWith` global y origen configurado A. Produces: 403 para Origin ausente, `null`, vecino o con path, y para XRW ausente o incorrecto, antes de cualquier autenticación, escritura o multipart. Métodos seguros no cambian estado. El contrato de origen de este incremento es más estricto que la frase de 3.8 limitada a cookie: se aplica a todas las mutaciones, conforme al encargo del coordinador.
+
+- [ ] **Step 1: Prueba roja.** Crear `backend/src/__tests__/pg/csrfRoutes.test.ts`; la tabla es también el inventario de rutas cubiertas. Un UUID sintético reemplaza cada parámetro al enviar:
+
+```ts
+import request from 'supertest';
+import { openSharingFixture, SharingFixture } from '../helpers/sharingFixture';
+const rows:Record<string,string[]>={
+ post:['auth/register','auth/login','auth/refresh','auth/logout','password/request-reset','password/validate-token','password/reset','contact',
+ 'notes','notes/bulk-delete','notes/:id/permissions','notes/share','notes/unmark-all','notes/trash/:id/restore','notes/sort-preferences',
+ 'groups','groups/add-note','user-groups','user-groups/invitations/:invitationId/accept','user-groups/invitations/:invitationId/reject',
+ 'user-groups/:id/invitations/:invitationId/revoke','user-groups/:id/members','user-groups/:id/notes','user-groups/:id/leave','user-groups/:id/transfer-ownership',
+ 'account/deletion-preview','reminders','notes/upload-image','account/upload-profile-image','user-groups/:groupId/notes/upload-image',
+ 'notes/:noteId/attachments','user-groups/:groupId/notes/:noteId/attachments','account/attachments'],
+ put:['notes/:id','notes/:id/share-permissions','notes/shared-notes/:id','groups/reorder','groups/:id',
+ 'user-groups/:id','user-groups/:id/rename','user-groups/:id/description','user-groups/:id/members/:userId/role','user-groups/:id/notes/:noteId',
+ 'account/update','account/settings','reminders/:id'],
+ patch:['notes/:id/permissions/:recipientUserId','notes/:id/pin','notes/:id/mark','user-groups/:id/notes/:noteId/pin','reminders/:id/status'],
+ delete:['notes/:id/permissions/:recipientUserId','notes/shared-notes/:id/permission','notes/:id','notes/trash/empty',
+ 'groups/:id','groups/:groupId/notes/:noteId','user-groups/:id','user-groups/:id/members/:userId','user-groups/:id/notes/:noteId',
+ 'account/delete','reminders/:id','notes/:noteId/attachments/:attachmentId','user-groups/:groupId/notes/:noteId/attachments/:attachmentId',
+ 'account/attachments/:attachmentId','attachments/pending/:attachmentId'],
+};
+let f:SharingFixture;
+beforeAll(async()=>{f=await openSharingFixture();});afterAll(async()=>{await f.close();});
+const url=(p:string)=>'/api/'+p.replace(/:[A-Za-z]+/g,'11111111-1111-4111-8111-111111111111');
+it('cada mutación inventariada exige Origin exacto y X-Requested-With',async()=>{
+ for(const [method,paths] of Object.entries(rows))for(const p of paths) {
+  for(const headers of [
+   {'X-Requested-With':'XMLHttpRequest'},
+   {Origin:'null','X-Requested-With':'XMLHttpRequest'},
+   {Origin:'http://localhost:3000.evil.test','X-Requested-With':'XMLHttpRequest'},
+   {Origin:'http://localhost:3000/path','X-Requested-With':'XMLHttpRequest'},
+   {Origin:'http://localhost:3000'},
+   {Origin:'http://localhost:3000','X-Requested-With':'fetch'},
+  ]) {
+   const call=request(f.app)[method as 'post'|'put'|'patch'|'delete'](url(p));
+   const r=await call.set(headers as Record<string,string>).send({});expect(r.status).toBe(403);
+  }
+  const r=await request(f.app)[method as 'post'|'put'|'patch'|'delete'](url(p))
+   .set({Origin:'http://localhost:3000','X-Requested-With':'XMLHttpRequest'}).send({});
+  expect(JSON.stringify(r.body)).not.toMatch(/CSRF_|ORIGIN_DENIED/);
+ }
+});
+it('el inventario coincide con todos los métodos mutantes de los routers montados',async()=>{
+ const paths:Record<string,string>={auth:'auth',passwordRoutes:'password',contact:'contact',noteRoutes:'notes',noteGroupRoutes:'groups',
+  userGroupsRoutes:'user-groups',accountRoutes:'account',reminderRoutes:'reminders',attachments:''};
+ const actual:string[]=[];
+ for(const [file,prefix] of Object.entries(paths)) {
+  const router=(await import('../../routes/'+file)).default;
+  for(const layer of router.stack)if(layer.route) {
+   for(const method of Object.keys(layer.route.methods))if(['post','put','patch','delete'].includes(method))
+    for(const route of [layer.route.path].flat())actual.push(method+' '+[prefix,String(route).replace(/^\//,'')].filter(Boolean).join('/').replace(/\/$/,''));
+  }
+ }
+ const expected=Object.entries(rows).flatMap(([method,paths])=>paths.map(p=>method+' '+p));
+ expect(actual.sort()).toEqual(expected.sort());
+});
+```
+
+La prueba de inventario no presume que una respuesta 403 pruebe la existencia de una ruta: contrasta los routers reales. Si un path de la tabla no coincide, corregir la tabla con la ruta construida, no crear un alias para satisfacerla.
+
+- [ ] **Step 2: Ejecutar rojo.** `npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/csrfRoutes.test.ts`; rc 1, mutaciones sin Origin alcanzan los handlers. El inventario debe pasar desde la base; no aceptar como rojo funcional un fallo de la tabla.
+- [ ] **Step 3: Implementación mínima.** Reemplazar `csrf.ts`:
+
+```ts
+import { Request,Response,NextFunction } from 'express';
+const SAFE_METHODS=new Set(['GET','HEAD','OPTIONS']);
+export function csrfOrigins():string[] {
+ const raw=process.env.ALLOWED_ORIGINS || process.env.FRONTEND_URL || process.env.APP_URL || 'http://localhost:3000';
+ return raw.split(',').map(s=>s.trim()).filter(Boolean).map(s=>{
+  const u=new URL(s);
+  if(!['http:','https:'].includes(u.protocol)||u.origin!==s)throw new Error('origen_invalido');
+  return s;
+ });
+}
+export function requireXRequestedWith(req:Request,res:Response,next:NextFunction):void {
+ if(SAFE_METHODS.has(req.method)){next();return;}
+ if(req.headers['x-requested-with']!=='XMLHttpRequest'){
+  res.status(403).json({error:'CSRF: cabecera X-Requested-With requerida',code:'CSRF_HEADER_MISSING'});return;
+ }
+ const origin=req.headers.origin;
+ if(typeof origin!=='string'||!csrfOrigins().includes(origin)){
+  res.status(403).json({error:'Origen no permitido',code:'CSRF_ORIGIN_DENIED'});return;
+ }
+ next();
+}
+```
+
+En `app.ts` importar también `csrfOrigins` y reemplazar desde `const rawOrigins =` hasta `.filter(Boolean);` por `const allowedOrigins = csrfOrigins();`. CORS y CSRF comparten igualdad exacta, sin comodines ni inferencia por Host/Referer/Forwarded. En el caso unitario `permite POST con la cabecera correcta`, añadir `origin: 'http://localhost:3000'` al objeto headers; los otros tres casos mantienen sus títulos y contenido.
+
+Actualizar exclusivamente los fixtures enumerados en Files con esta transformación, para que las pruebas ajenas a CSRF sigan enviando una mutación válida. No modificar casos que omiten XRW para probar su rechazo:
+
+```bash
+node <<'JS'
+const fs=require('node:fs');
+const files=['helpers/sharingFixture.ts','app.uploads.test.ts','mediaBoundary.test.ts','pg/app.test.ts',
+ 'pg/identityApi.test.ts','pg/sessionHttp.test.ts','pg/resetHttp.test.ts','pg/sharingApi.test.ts','pg/attachmentUploads.test.ts'];
+for(const name of files){const p='backend/src/__tests__/'+name;let s=fs.readFileSync(p,'utf8');
+ s=s.replaceAll("'X-Requested-With': 'XMLHttpRequest'","Origin: 'http://localhost:3000', 'X-Requested-With': 'XMLHttpRequest'")
+  .replaceAll(".set('X-Requested-With', 'XMLHttpRequest')",".set('Origin', 'http://localhost:3000').set('X-Requested-With', 'XMLHttpRequest')");
+ fs.writeFileSync(p,s);
+}
+const p='e2e/helpers/users.ts';let s=fs.readFileSync(p,'utf8');
+s=s.replace("export const XRW = { 'X-Requested-With': 'XMLHttpRequest' };",
+ "export const XRW = { 'X-Requested-With': 'XMLHttpRequest', Origin: new URL(process.env.E2E_BASE_URL || 'https://localhost:18443').origin };");
+fs.writeFileSync(p,s);
+JS
+```
+
+En `sessionHttp.test.ts`, en `logout rechaza CSRF/origen %s`, reemplazar la preparación de `r` y su if por:
+
+```ts
+let r=request(f.app).post('/api/auth/logout').set(H).set('Cookie',refreshCookie(a));
+if(origin==='missing')r=r.unset('Origin');else r=r.set('Origin',origin);
+```
+
+Ahora el caso missing prueba específicamente falta de origen con XRW presente. La matriz nueva prueba además falta de XRW. El cliente navegador envía Origin por sí mismo; no intentar escribir la cabecera prohibida desde Axios. `sesiones-persistidas.spec.ts` construye XRW dentro de `page.evaluate`, donde el navegador aporta Origin; `sesion-medios.spec.ts` consume los helpers comunes. Ambos permanecen sin cambios. No ampliar un mock para saltarse la defensa.
+
+- [ ] **Step 4: Verde.** `npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/csrfRoutes.test.ts src/__tests__/pg/sessionHttp.test.ts src/__tests__/pg/resetHttp.test.ts src/__tests__/pg/app.test.ts src/__tests__/pg/identityApi.test.ts src/__tests__/pg/sharingApi.test.ts src/__tests__/pg/attachmentUploads.test.ts`; después `npm --prefix backend test -- --runInBand --runTestsByPath src/__tests__/csrf.middleware.test.ts src/__tests__/app.uploads.test.ts src/__tests__/mediaBoundary.test.ts src/__tests__/auth.routes.test.ts`; rc 0. Delta +1/+2 PG, ningún caso existente perdido. Frente a base: +1/+6 unitarias, +2/+9 PG.
+- [ ] **Step 5: Formato y tipos.** `backend/node_modules/.bin/prettier --write backend/src/middleware/csrf.ts backend/src/app.ts backend/src/__tests__/csrf.middleware.test.ts backend/src/__tests__/helpers/sharingFixture.ts backend/src/__tests__/app.uploads.test.ts backend/src/__tests__/mediaBoundary.test.ts backend/src/__tests__/pg/csrfRoutes.test.ts backend/src/__tests__/pg/app.test.ts backend/src/__tests__/pg/identityApi.test.ts backend/src/__tests__/pg/sessionHttp.test.ts backend/src/__tests__/pg/resetHttp.test.ts backend/src/__tests__/pg/sharingApi.test.ts backend/src/__tests__/pg/attachmentUploads.test.ts e2e/helpers/users.ts`; después `npm --prefix backend run typecheck` y `frontend/node_modules/.bin/tsc --noEmit -p e2e/tsconfig.json`; rc 0.
+- [ ] **Step 6: Commit.** `git add backend/src/middleware/csrf.ts backend/src/app.ts backend/src/__tests__/csrf.middleware.test.ts backend/src/__tests__/helpers/sharingFixture.ts backend/src/__tests__/app.uploads.test.ts backend/src/__tests__/mediaBoundary.test.ts backend/src/__tests__/pg/app.test.ts backend/src/__tests__/pg/identityApi.test.ts backend/src/__tests__/pg/sessionHttp.test.ts backend/src/__tests__/pg/resetHttp.test.ts backend/src/__tests__/pg/sharingApi.test.ts backend/src/__tests__/pg/attachmentUploads.test.ts backend/src/__tests__/pg/csrfRoutes.test.ts e2e/helpers/users.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "fix(seguridad): exige origen exacto en todas las mutaciones"`; rc 0, matriz y regresiones registradas.
+
+### Task 15.4: Recursos locales, CSP del documento y gate de 15a
+
+**Files:** `frontend/index.html`, `frontend/security-headers.conf`, `frontend/package.json`, `frontend/package-lock.json`, `frontend/src/index.tsx`, `frontend/src/styles/login.css`, `frontend/src/pages/Home.tsx`, `frontend/src/components/UserGroups/GroupNotes.tsx`, `frontend/src/components/Reminders/WeekViewPopup.tsx`, `frontend/src/components/Reminders/ReminderDashboard.tsx`, `frontend/src/components/Notes/SharedNoteCard.tsx`, `frontend/src/components/Notes/NoteSort.tsx`, `frontend/src/components/Notes/NoteImage.tsx`, `frontend/src/components/Notes/NoteCard.tsx`, `frontend/src/components/Notes/NoteActionsMenuBase.tsx`, `frontend/src/components/Notes/DateFilter.tsx`, `frontend/src/components/Notes/BulkActionsMenu.tsx`, `.env.ci`, `e2e/tests/cabeceras.spec.ts`, `e2e/tests/medios-autorizados.spec.ts`; crear `frontend/src/components/LocalIcon.tsx`, `frontend/src/components/__tests__/LocalIcon.test.tsx`, `frontend/public/licenses/poppins.txt`, `frontend/public/licenses/react-icons.txt`, `frontend/public/licenses/font-awesome.txt`, `e2e/tests/seguridad-final.spec.ts`. No modificar `printDocument.ts`, los exports seguros ni el sandbox de B11.
+
+**Interfaces:** Consumes: include de nginx A, Vite, `react-icons` ya fijado, impresión DOM B3/B11 y helpers B14. Produces: ninguna fuente/icono de CDN, Poppins latin local, SVG locales, licencias en el build, CSP restrictiva sobre SPA y errores. Se permite `unsafe-inline` solo en estilos por los estilos React existentes; scripts y atributos de script no reciben esa excepción. `blob:` queda restringido a imágenes de previsualización, nunca scripts o conexiones. El entorno de desarrollo de Vite no acredita CSP: se exige nginx servido por `scripts/e2e.sh`.
+
+- [ ] **Step 1: Pruebas rojas.** Crear `frontend/src/components/__tests__/LocalIcon.test.tsx`:
+
+```tsx
+import React from 'react';
+import { render,cleanup } from '@testing-library/react';
+import { afterEach,it,expect } from 'vitest';
+import { LocalIcon } from '../LocalIcon';
+afterEach(cleanup);
+it('los iconos de todos los menús son SVG locales y decorativos',()=>{
+ for(const name of ['sticky-note','tasks','calendar','lock','sync','palette','share-alt','star','user-circle','envelope','phone','map-marker-alt',
+ 'check-circle','thumbtack','download','list-ul','list-ol','image','chevron-left','chevron-right','times','plus','calendar-alt','edit',
+ 'arrow-up','arrow-down','search','list','file-export','file-pdf','file-alt','layer-group','folder-plus','folder-minus','trash']){
+  const view=render(<LocalIcon className={'fas fa-'+name}/>);
+  expect(view.container.querySelector('svg')).not.toBeNull();
+  expect(view.container.querySelector('i')?.getAttribute('aria-hidden')).toBe('true');
+  expect(view.container.querySelector('img,link,script,use')).toBeNull();view.unmount();
+ }
+});
+it('el sentido de ordenación cambia sin depender de una fuente de iconos',()=>{
+ const view=render(<LocalIcon className="fas fa-arrow-up"/>);const before=view.container.innerHTML;
+ view.rerender(<LocalIcon className="fas fa-arrow-down"/>);expect(view.container.innerHTML).not.toBe(before);
+});
+```
+
+Crear `e2e/tests/seguridad-final.spec.ts`:
+
+```ts
+import { test,expect } from '@playwright/test';
+import { setup } from '../helpers/invitations';
+import { loginUI,XRW } from '../helpers/users';
+test('B15 CSP real carga fuentes e iconos locales y bloquea script inline y eval',async({page,request})=>{
+ const external:string[]=[];page.on('request',r=>{if(new URL(r.url()).origin!==new URL(test.info().project.use.baseURL as string).origin)external.push(r.resourceType());});
+ let localFonts=0;page.on('response',r=>{if(/\.woff2?(?:\?|$)/.test(r.url())&&r.status()===200)localFonts++;});
+ const r=await page.goto('/login');expect(r!.headers()['content-security-policy']).toContain("script-src 'self'");
+ await page.evaluate(()=>document.fonts.ready);expect(localFonts).toBeGreaterThan(0);expect(await page.evaluate(()=>document.fonts.check('400 16px Poppins'))).toBe(true);
+ expect(await page.locator('script:not([src])').count()).toBe(0);
+ const executed=await page.evaluate(()=>{
+  const w=window as Window & {b15Executed?:boolean};
+  const s=document.createElement('script');s.textContent='window.b15Executed=true';document.head.appendChild(s);
+  let evaluated=false;try{evaluated=Boolean(window.eval('true'));}catch{}
+  return {inline:!!w.b15Executed,evaluated};
+ });expect(executed).toEqual({inline:false,evaluated:false});
+ await page.goto('/');expect(await page.locator('i.fas svg').count()).toBeGreaterThan(0);
+ for(const name of ['poppins','react-icons','font-awesome'])expect((await request.get('/licenses/'+name+'.txt')).status()).toBe(200);
+ expect(external).toEqual([]);
+});
+test('B15 muestra 429 real y Caddy descarta forwarded falsificado sin limitar salud',async({page,request})=>{
+ const f=await setup(request);await loginUI(page,f.owner);await page.goto('/groups?group='+f.group);
+ await page.getByRole('button',{name:'Invitar miembro',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Invitar miembro'}),input=dialog.getByLabel('Nombre de usuario');
+ for(let i=0;i<5;i++){
+  const done=page.waitForResponse(r=>r.url().includes('/search-users?'));
+  await input.fill('NoExiste'+i);const r=await done;expect(r.status()).toBe(i===4?429:200);
+  if(i===4)expect(r.headers()['retry-after']).toBeTruthy();
+ }
+ await expect(dialog.getByText('No se pudo buscar. Inténtalo más tarde.')).toBeVisible();
+ await expect(dialog.getByRole('button',{name:'Enviar invitación'})).toBeDisabled();
+ for(let i=0;i<3;i++){
+  const r=await request.post('/api/contact',{headers:{...XRW,'X-Forwarded-For':'198.51.100.'+i,Forwarded:'for=203.0.113.'+i},data:{}});
+  expect(r.status()).toBe(i===2?429:400);if(i===2)expect(r.headers()['retry-after']).toBeTruthy();
+ }
+ expect((await request.get('/api/health')).status()).toBe(200);
+});
+test('B15 selección por teclado, edición y cambio de grupo descartan búsquedas tardías',async({page,request})=>{
+ const f=await setup(request);await loginUI(page,f.owner);await page.goto('/groups?group='+f.group);
+ await page.getByRole('button',{name:'Invitar miembro',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Invitar miembro'}),input=dialog.getByLabel('Nombre de usuario');
+ await input.fill(f.recipient.username);
+ const select=dialog.getByRole('button',{name:'Seleccionar '+f.recipient.username});await select.focus();await select.press('Enter');
+ await expect(dialog.getByRole('status')).toHaveText('Destinatario: '+f.recipient.username);
+ await input.fill('NoExisteB15');await expect(dialog.getByRole('button',{name:'Enviar invitación'})).toBeDisabled();
+ let arrived!:()=>void,release!:()=>void;const reached=new Promise<void>(r=>{arrived=r;}),held=new Promise<void>(r=>{release=r;});
+ await page.route('**/search-users?*',async route=>{arrived();await held;await route.fulfill({status:200,json:{users:[{id:f.recipient.id,username:f.recipient.username}]}}).catch(()=>{});});
+ await input.fill('DemoradaB15');await reached;
+ await page.goto('/notes');release();await page.unrouteAll({behavior:'wait'});
+ await page.goto('/groups');await expect(page.getByRole('dialog',{name:'Invitar miembro'})).toHaveCount(0);
+ await expect(page.getByText('Destinatario: '+f.recipient.username)).toHaveCount(0);
+});
+```
+
+La cobertura de selección y envío por id en las dos mutaciones se completa con `e2e/tests/compartir.spec.ts` y `invitaciones.spec.ts`, guardas existentes, y con las pruebas de cancelación/desmontaje/cambio de ámbito del hook B5. El nuevo caso observa salida de página durante una búsqueda real retenida; no sustituye las pruebas SQL de autorización.
+
+En la función `seguridad` de `cabeceras.spec.ts` añadir:
+
+```ts
+expect(h['content-security-policy']).toContain("default-src 'none'");
+expect(h['content-security-policy']).toContain("frame-ancestors 'none'");
+expect(h['content-security-policy']).toContain("script-src-attr 'none'");
+expect(h['content-security-policy']).not.toContain('unsafe-eval');
+expect(h['x-frame-options']).toBe('DENY');
+```
+
+En el caso existente de impresión de `medios-autorizados.spec.ts`, sustituir el contador `external` para contar cualquier petición HTTP cuyo origen difiera del `baseURL`, no solo `blocked.invalid`. Añadir después de `loginUI` una petición al documento `/notes` y exigir `content-security-policy` con `script-src 'self'`. Se conservan las comprobaciones existentes de print invocado, payload literal, padre sin `__ran`, CSP interna, imagen lenta y sandbox `allow-same-origin allow-modals`. No permitir `allow-scripts` para hacer pasar la prueba. Añadir a ese mismo archivo estos dos casos: los recorridos compartido y de grupo no estaban acreditados por el caso personal de B11.
+
+```ts
+for(const kind of ['compartida','grupo'] as const)test('B15 imprime '+kind+' desde su menú con CSP y payload literal',async({page,context,request})=>{
+ const f=mediaFixture('print'),ownerHeaders=auth(await apiToken(request,f.owner));
+ const payload='<script>parent.__ran=true</script><img src="https://blocked.invalid/a" onerror="parent.__ran=true">';
+ if(kind==='compartida')expect((await request.patch('/api/notes/'+f.note+'/permissions/'+f.reader.id,
+  {headers:ownerHeaders,data:{canEdit:true,includeImages:true}})).status()).toBe(200);
+ else expect((await request.put('/api/user-groups/'+f.group+'/notes/'+f.groupNote,
+  {headers:ownerHeaders,data:{title:payload,content:payload}})).status()).toBe(200);
+ let external=0;page.on('request',r=>{if(new URL(r.url()).origin!==new URL(test.info().project.use.baseURL as string).origin)external++;});
+ await loginUI(page,kind==='compartida'?f.reader:f.owner);
+ if(kind==='compartida')await page.getByRole('tab',{name:'Notas Compartidas'}).click();
+ else await page.goto('/groups?group='+f.group);
+ const id=kind==='compartida'?f.note:f.groupNote,url=kind==='compartida'?f.url:f.groupUrl;
+ const card=page.locator('.note-card[data-note-id="'+id+'"]');await expect(card.locator('img')).toHaveClass(/loaded/);
+ let release!:()=>void;const held=new Promise<void>(r=>{release=r;});
+ await context.route('**'+url,async route=>{await held;await route.continue();});
+ try{
+  if(kind==='compartida')await openPrint(page,id);
+  else{await card.locator('.focus-indicator').click();await card.getByTitle('Exportar nota',{exact:true}).click();await card.getByRole('button',{name:'PDF',exact:true}).click();}
+  await expect(page.locator('#pdf-print-frame')).toHaveAttribute('sandbox','allow-same-origin allow-modals');
+  const state=await page.evaluate(()=>{
+   const w=window as Window & {b15Printed?:boolean};w.b15Printed=false;
+   const f=document.querySelector<HTMLIFrameElement>('#pdf-print-frame')!,d=f.contentDocument!;
+   f.contentWindow!.print=()=>{w.b15Printed=true;};
+   return {text:d.body.textContent,scripts:d.querySelectorAll('script').length,csp:d.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content')};
+  });
+  expect(state.text).toContain('<script>');expect(state.scripts).toBe(0);expect(state.csp).toContain("script-src 'none'");
+  release();await expect.poll(()=>page.evaluate(()=>(window as Window & {b15Printed?:boolean}).b15Printed)).toBe(true);
+  expect(await page.evaluate(()=>(window as Window & {__ran?:boolean}).__ran)).toBeUndefined();expect(external).toBe(0);
+ }finally{release();await context.unrouteAll({behavior:'wait'});}
+});
+```
+
+
+- [ ] **Step 2: Ejecutar rojo.** `npm --prefix frontend test -- --run --maxWorkers=1 src/components/__tests__/LocalIcon.test.tsx`; rc 1, falta LocalIcon. `scripts/e2e.sh` registra rojo por CSP ausente, recursos externos o búsqueda sin el valor de fixture adecuado. Si el rojo de navegador ya está registrado en el mismo árbol, no repetirlo. La impresión segura es guarda verde de B11 y debe seguir pasando con la CSP final.
+- [ ] **Step 3: Implementación mínima.** En implementación instalar y fijar `npm --prefix frontend install --save-exact @fontsource/poppins@5.2.5`; esperado rc 0 y lock con integridad del paquete. Este turno no descarga el paquete. No aceptar una fuente sin licencia si falla esa resolución; el build debe detenerse. Añadir a `src/index.tsx`:
+
+```ts
+import '@fontsource/poppins/latin-300.css';
+import '@fontsource/poppins/latin-400.css';
+import '@fontsource/poppins/latin-500.css';
+import '@fontsource/poppins/latin-600.css';
+import '@fontsource/poppins/latin-700.css';
+import '@fontsource/poppins/latin-800.css';
+```
+
+Eliminar el único `@import` externo de `login.css` y el link de cdnjs completo en `frontend/index.html`; conservar el script externo de Vite. Sustituir `security-headers.conf` completo:
+
+```nginx
+# nginx incluye este archivo también en locations con add_header propio.
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header X-Frame-Options "DENY" always;
+add_header Content-Security-Policy "default-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; font-src 'self'; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; manifest-src 'self'" always;
+```
+
+Crear `LocalIcon.tsx`:
+
+```tsx
+import React from 'react';
+import { IconType } from 'react-icons';
+import { FaStickyNote,FaTasks,FaCalendar,FaLock,FaSync,FaPalette,FaShareAlt,FaStar,FaUserCircle,
+ FaEnvelope,FaPhone,FaMapMarkerAlt,FaCheckCircle,FaThumbtack,FaDownload,FaListUl,FaListOl,FaImage,
+ FaChevronLeft,FaChevronRight,FaTimes,FaPlus,FaCalendarAlt,FaEdit,FaArrowUp,FaArrowDown,FaSearch,
+ FaList,FaFileExport,FaFilePdf,FaFileAlt,FaLayerGroup,FaFolderPlus,FaFolderMinus,FaTrash } from 'react-icons/fa';
+const icons:Record<string,IconType>={
+ 'sticky-note':FaStickyNote,tasks:FaTasks,calendar:FaCalendar,lock:FaLock,sync:FaSync,palette:FaPalette,
+ 'share-alt':FaShareAlt,star:FaStar,'user-circle':FaUserCircle,envelope:FaEnvelope,phone:FaPhone,'map-marker-alt':FaMapMarkerAlt,
+ 'check-circle':FaCheckCircle,thumbtack:FaThumbtack,download:FaDownload,'list-ul':FaListUl,'list-ol':FaListOl,image:FaImage,
+ 'chevron-left':FaChevronLeft,'chevron-right':FaChevronRight,times:FaTimes,plus:FaPlus,'calendar-alt':FaCalendarAlt,
+ edit:FaEdit,'arrow-up':FaArrowUp,'arrow-down':FaArrowDown,search:FaSearch,list:FaList,'file-export':FaFileExport,
+ 'file-pdf':FaFilePdf,'file-alt':FaFileAlt,'layer-group':FaLayerGroup,'folder-plus':FaFolderPlus,'folder-minus':FaFolderMinus,trash:FaTrash,
+};
+export function LocalIcon(props:React.HTMLAttributes<HTMLElement>) {
+ const name=(props.className||'').split(/\s+/).find(s=>s.startsWith('fa-'))?.slice(3),Icon=name?icons[name]:undefined;
+ if(!Icon)throw new Error('Icono local desconocido');
+ return <i {...props} aria-hidden="true"><Icon focusable="false" style={{verticalAlign:'-0.125em'}}/></i>;
+}
+```
+
+Transformación exacta de consumidores y licencias, desde raíz:
+
+```bash
+node <<'JS'
+const fs=require('node:fs'),path=require('node:path');
+const files=['pages/Home.tsx','components/UserGroups/GroupNotes.tsx','components/Reminders/WeekViewPopup.tsx',
+'components/Reminders/ReminderDashboard.tsx','components/Notes/SharedNoteCard.tsx','components/Notes/NoteSort.tsx',
+'components/Notes/NoteImage.tsx','components/Notes/NoteCard.tsx','components/Notes/NoteActionsMenuBase.tsx',
+'components/Notes/DateFilter.tsx','components/Notes/BulkActionsMenu.tsx'];
+for(const f of files){const p='frontend/src/'+f;let s=fs.readFileSync(p,'utf8');
+ s=s.replace(/<i\b([\s\S]*?)>\s*<\/i>/g,'<LocalIcon$1 />').replace(/<i\b([^>]*?)\/>/g,'<LocalIcon$1 />');
+ let rel=path.relative(path.dirname(p),'frontend/src/components/LocalIcon').split(path.sep).join('/');
+ if(!rel.startsWith('.'))rel='./'+rel;s="import { LocalIcon } from '"+rel+"';\n"+s;fs.writeFileSync(p,s);
+}
+fs.mkdirSync('frontend/public/licenses',{recursive:true});
+fs.copyFileSync('frontend/node_modules/@fontsource/poppins/LICENSE','frontend/public/licenses/poppins.txt');
+fs.copyFileSync('frontend/node_modules/react-icons/LICENSE','frontend/public/licenses/react-icons.txt');
+fs.writeFileSync('frontend/public/licenses/font-awesome.txt',
+ 'Font Awesome Free, SVG icons distributed by react-icons/fa.\nCopyright Fonticons, Inc.\nIcons licensed under Creative Commons Attribution 4.0 International.\nhttps://creativecommons.org/licenses/by/4.0/legalcode\nSource: https://fontawesome.com/\nThe application changes their size and color; it does not change their paths.\n');
+const p='.env.ci';fs.writeFileSync(p,fs.readFileSync(p,'utf8').replace(/^RATE_LIMIT_CONTACT_MAX=.*$/m,'RATE_LIMIT_CONTACT_MAX=2'));
+JS
+```
+
+No se añade fuente de iconos: `react-icons/fa` genera SVG dentro del bundle. Los textos completos de Poppins y react-icons proceden de sus paquetes fijados; la atribución de los SVG identifica CC BY 4.0 y enlaza su texto legal. Licencias y dependencias se sirven como archivos del build, sin petición externa al abrir la aplicación.
+
+- [ ] **Step 4: Verde y puerta 15a.** Formatear, confirmar y ejecutar secuencialmente `scripts/gate.sh`, después `scripts/e2e.sh`. Esperado rc 0; 64/691 backend, 39/429 PG, 46/278 Vitest, 57 passing y 1 skipped. El gate incluye las dos pruebas Vitest nuevas y todas las guardas previas; no ejecutarlas otra vez aparte en este árbol. Claude revisa el archive y registra el hash. 15b no sustituye este gate, y 15a no se despliega. El e2e existente escanea trazas y salida con `scan-reset-artifacts.cjs`, incluyendo los `docker run --network none` ya construidos; esta tarea no añade contenedores de navegador.
+- [ ] **Step 5: Formato y tipos.** `frontend/node_modules/.bin/prettier --write frontend/index.html frontend/src/index.tsx frontend/src/pages/Home.tsx frontend/src/components/UserGroups/GroupNotes.tsx frontend/src/components/Reminders/WeekViewPopup.tsx frontend/src/components/Reminders/ReminderDashboard.tsx frontend/src/components/Notes/SharedNoteCard.tsx frontend/src/components/Notes/NoteSort.tsx frontend/src/components/Notes/NoteImage.tsx frontend/src/components/Notes/NoteCard.tsx frontend/src/components/Notes/NoteActionsMenuBase.tsx frontend/src/components/Notes/DateFilter.tsx frontend/src/components/Notes/BulkActionsMenu.tsx frontend/src/components/LocalIcon.tsx frontend/src/components/__tests__/LocalIcon.test.tsx e2e/tests/cabeceras.spec.ts e2e/tests/medios-autorizados.spec.ts e2e/tests/seguridad-final.spec.ts`; después `npm --prefix frontend run typecheck`, `npm --prefix backend run typecheck` y `frontend/node_modules/.bin/tsc --noEmit -p e2e/tsconfig.json`; rc 0. Prettier solo debe producir diff en Files; cualquier otro diff se investiga antes de confirmar. nginx se valida con el `nginx -t` que ya ejecuta e2e.
+- [ ] **Step 6: Commit.** `git add frontend/index.html frontend/security-headers.conf frontend/package.json frontend/package-lock.json frontend/src/index.tsx frontend/src/styles/login.css frontend/src/pages/Home.tsx frontend/src/components/UserGroups/GroupNotes.tsx frontend/src/components/Reminders/WeekViewPopup.tsx frontend/src/components/Reminders/ReminderDashboard.tsx frontend/src/components/Notes/SharedNoteCard.tsx frontend/src/components/Notes/NoteSort.tsx frontend/src/components/Notes/NoteImage.tsx frontend/src/components/Notes/NoteCard.tsx frontend/src/components/Notes/NoteActionsMenuBase.tsx frontend/src/components/Notes/DateFilter.tsx frontend/src/components/Notes/BulkActionsMenu.tsx frontend/src/components/LocalIcon.tsx frontend/src/components/__tests__/LocalIcon.test.tsx frontend/public/licenses/poppins.txt frontend/public/licenses/react-icons.txt frontend/public/licenses/font-awesome.txt .env.ci e2e/tests/cabeceras.spec.ts e2e/tests/medios-autorizados.spec.ts e2e/tests/seguridad-final.spec.ts` y ejecutar `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(frontend): sirve recursos locales con CSP verificada"`; esperado commit de cierre de 15a y resultados asociados. No hay autorización productiva implícita.
+
+### Task 15.5: Cerrar contratos antiguos y los tres pendientes de B14
+
+**Files:** borrar `frontend/src/hooks/useAuth.ts`; modificar `frontend/src/services/auth.ts`, `frontend/src/utils/printDocument.ts`, `frontend/src/pages/__tests__/Groups.invitations.test.tsx`, `backend/src/services/groupInvitations.ts`, `backend/src/validation/schemas/note.schema.ts`, `backend/src/validation/schemas/operations.schema.ts`, `backend/src/__tests__/pg/groupInvitations.test.ts`; crear `backend/src/__tests__/legacyContracts.test.ts`.
+
+**Interfaces:** Consumes: AuthContext B14, schemas strict B4/B12 y bandeja B14. Produces: ninguna escritura `images`, ni siquiera `[]`; hook muerto y métodos sin consumidores retirados; pendientes primero y como máximo cien entradas, con historial de treinta días; mensaje `INVITATION_PENDING` probado en la región visible. El límite de bandeja no borra filas: al responder pendientes, las siguientes aparecen al recargar.
+
+- [ ] **Step 1: Pruebas rojas.** Crear `backend/src/__tests__/legacyContracts.test.ts`:
+
+```ts
+import fs from 'fs';
+import path from 'path';
+import {createNoteSchema,updateNoteSchema} from '../validation/schemas/note.schema';
+import {groupNoteCreateBody,groupNoteUpdateBody} from '../validation/schemas/operations.schema';
+it('los cuatro contratos de nota rechazan incluso images vacío',()=>{
+ for(const schema of [createNoteSchema,updateNoteSchema,groupNoteCreateBody,groupNoteUpdateBody])
+  expect(schema.safeParse({title:'Nota',images:[]}).success).toBe(false);
+ expect(createNoteSchema.safeParse({title:'Nota',attachmentIds:[]}).success).toBe(true);
+ expect(groupNoteCreateBody.safeParse({title:'Nota',attachmentIds:[]}).success).toBe(true);
+});
+it('no queda un segundo hook de identidad ni métodos de credenciales históricas',()=>{
+ const root=path.resolve(__dirname,'../../../frontend/src');
+ expect(fs.existsSync(path.join(root,'hooks/useAuth.ts'))).toBe(false);
+ const auth=fs.readFileSync(path.join(root,'services/auth.ts'),'utf8');
+ expect(auth).not.toMatch(/getCurrentUser:|getRefreshToken:|initializeAuth:|updateUserProfile:|updateUser:/);
+ expect(fs.readFileSync(path.join(root,'utils/printDocument.ts'),'utf8')).not.toContain('imageBaseUrl');
+});
+```
+
+Añadir a `pg/groupInvitations.test.ts`:
+
+```ts
+it('la bandeja prioriza pendientes y acota el historial reciente a cien entradas',async()=>{
+ const pending=await invite();
+ await f.db.pool.query(`INSERT INTO group_invitations(group_id,inviter_id,recipient_id,state,created_at,expires_at,answered_at)
+ SELECT $1,$2,$3,'rechazada',$4::timestamptz-interval '1 day',$4::timestamptz+interval '6 days',$4
+ FROM generate_series(1,150)`,[f.group,f.ids.Owner,f.ids.Stranger,f.now()]);
+ await f.db.pool.query(`INSERT INTO group_invitations(group_id,inviter_id,recipient_id,state,created_at,expires_at,answered_at)
+ VALUES($1,$2,$3,'revocada',$4::timestamptz-interval '40 days',$4::timestamptz-interval '33 days',$4::timestamptz-interval '39 days')`,
+ [f.group,f.ids.Owner,f.ids.Stranger,f.now()]);
+ const items=await invitations.listIncoming(f.ids.Stranger);expect(items).toHaveLength(100);
+ expect(items[0].id).toBe(pending.id);expect(items.some(i=>i.state==='revocada')).toBe(false);
+ expect(await invitations.listIncoming(f.ids.Reader)).toEqual([]);
+});
+```
+
+En `Groups.invitations.test.tsx` añadir al mapa de conflictos `INVITATION_PENDING: 'Ya hay una invitación pendiente'`, cambiar únicamente el título declarado en la tabla de nombres, e incorporar este caso:
+
+```tsx
+it('la bandeja presenta INVITATION_PENDING sin copiar el mensaje del servidor',()=>{
+ vi.mocked(useGroupInvitations).mockReturnValue({incoming:[item],managed:[],busy:false,answer,revoke,reload:vi.fn(),error:invitationMessage({isAxiosError:true,
+  response:{data:{code:'INVITATION_PENDING',message:'SEÑUELO_PRIVADO'}}})});
+ render(<MemoryRouter><Groups/></MemoryRouter>);
+ expect(screen.getByRole('alert').textContent).toBe('Ya hay una invitación pendiente');
+ expect(screen.queryByText('SEÑUELO_PRIVADO')).toBeNull();
+});
+```
+
+El mock se configura dentro del caso; no usar `vi.fn(impl)` a nivel de módulo con `mockReset: true`.
+
+- [ ] **Step 2: Ejecutar rojo/guarda.** `npm --prefix backend test -- --runInBand --runTestsByPath src/__tests__/legacyContracts.test.ts`; rc 1, se aceptan arrays vacíos y sigue el hook. `npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/groupInvitations.test.ts`; rc 1, 152 entradas en lugar de 100. `npm --prefix frontend test -- --run --maxWorkers=1 src/pages/__tests__/Groups.invitations.test.tsx`; el caso de mensaje es guarda verde: B14 ya tiene el código cerrado, faltaba su cobertura.
+- [ ] **Step 3: Implementación mínima.** Sustituir `listIncoming` completo:
+
+```ts
+export async function listIncoming(actor:string) {
+ return (await pool.query(`SELECT i.id,i.group_id,g.name AS group_name,i.created_at,i.expires_at,
+ CASE WHEN i.state='pendiente' AND i.expires_at<=$2 THEN 'vencida' ELSE i.state END AS state
+ FROM group_invitations i JOIN user_groups g ON g.id=i.group_id
+ WHERE i.recipient_id=$1 AND ((i.state='pendiente' AND i.expires_at>$2) OR i.created_at>=$2::timestamptz-interval '30 days')
+ ORDER BY (i.state='pendiente' AND i.expires_at>$2) DESC,i.created_at DESC,i.id LIMIT 100`,[actor,sessionClock.now()])).rows;
+}
+```
+
+Ejecutar la transformación exacta de contratos y código muerto:
+
+```bash
+node <<'JS'
+const fs=require('node:fs'),ts=require('./frontend/node_modules/typescript');
+fs.unlinkSync('frontend/src/hooks/useAuth.ts');
+const p='frontend/src/services/auth.ts';let s=fs.readFileSync(p,'utf8');
+const tree=ts.createSourceFile(p,s,ts.ScriptTarget.Latest,true),edits=[];
+const names=new Set(['getCurrentUser','getRefreshToken','initializeAuth','updateUser','updateUserProfile']);
+function visit(n){if(ts.isVariableDeclaration(n)&&n.name.getText(tree)==='authService'&&n.initializer&&ts.isObjectLiteralExpression(n.initializer))
+ for(const m of n.initializer.properties)if(m.name&&names.has(m.name.getText(tree))){let end=m.end;while(/\s/.test(s[end]||'')&&end<s.length)end++;if(s[end]===',')end++;edits.push([m.getFullStart(),end]);}
+ ts.forEachChild(n,visit);}
+visit(tree);if(edits.length!==5)throw Error('contrato_inesperado');
+for(const [a,b] of edits.sort((a,b)=>b[0]-a[0]))s=s.slice(0,a)+s.slice(b);
+// UpdateUserData y UpdateResponse solo pertenecían a updateUser.
+s=s.replace(/interface UpdateUserData \{[\s\S]*?\n\}/,'').replace(/interface UpdateResponse \{[\s\S]*?\n\}/,'');fs.writeFileSync(p,s);
+const print='frontend/src/utils/printDocument.ts';fs.writeFileSync(print,fs.readFileSync(print,'utf8').replace('  imageBaseUrl?: string;\n',''));
+for(const file of ['note.schema.ts','operations.schema.ts']){const p='backend/src/validation/schemas/'+file;let s=fs.readFileSync(p,'utf8');
+ s=s.replace(/^const imagesSchema = .*\n/m,'').replace(/^const images = .*\n/m,'')
+  .replace(/^    images: imagesSchema,\n/gm,'').replace(/^    images: images.optional\(\),\n/gm,'')
+  .replace('images: images.default([]), ','');fs.writeFileSync(p,s);}
+JS
+```
+
+Inventario de retirada completo: `/api/user-groups/:id/invite`, `inviteByEmailSchema` y `inviteUserByEmail` ya no existen desde B14; las subidas sin contexto `/api/groups/notes/upload-image` y `/api/user-groups/notes/upload-image` están retiradas desde B1/B11; `/uploads`, `/note-images`, `/profile-images`, `/group-note-images` y sus variantes `/api/` siguen siendo denegaciones 404 de Express/nginx para impedir el fallback SPA, nunca servidores de ficheros. El reset antiguo con token en path no tiene handler; solo fragmento, memoria y POST. `images:[]` y `imageBaseUrl` se retiran aquí. `images` y `profile_image` de presentación permanecen como proyecciones verificadas de descriptores por `acceptMedia`, no como rutas de entrada; eliminarlas del modelo visual exigiría cambiar consumidores correctos sin mejorar autorización. Los aliases `/api/notes/share` y `/api/notes/:id/share-permissions` permanecen porque `noteService` todavía los consume y delegan en la única implementación B6 con id, autorización y validación strict; ninguna entrada por nombre/email queda admitida.
+
+LocalStorage: `user` permanece como caché de presentación y señal de bootstrap del hotfix, nunca como autoridad de servidor; B14 consume AuthContext. `userTheme`, `userSettings`, `notesSortType`, `notesSortDirection` y `notesShowSearch` son preferencias locales de C y permanecen. `olympus.session.version`, `olympus.session.logout.*` y `olympus.session.media-revision` permanecen: son épocas/plazos, no credenciales, y retirarlas rompería logout/refresh. Access, refresh y reset no se escriben en localStorage ni sessionStorage. Se retiran el segundo lector de identidad y los cinco métodos sin consumidores indicados, sin deshacer la caché exigida por el hotfix. No hay archivo de tests de `hooks/useAuth` que borrar en esta base.
+
+- [ ] **Step 4: Verde.** `npm --prefix backend test -- --runInBand --runTestsByPath src/__tests__/legacyContracts.test.ts`, después `npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/groupInvitations.test.ts` y `npm --prefix frontend test -- --run --maxWorkers=1 src/pages/__tests__/Groups.invitations.test.tsx`; rc 0. No repetir el caso frontend si el único cambio de producto fue backend y su guarda verde ya está registrada con el mismo contenido. Delta +1/+2 test:ci, +1 PG, +1 Vitest. Las suites `validation`, `operations.schema` y `mediaDescriptors` conservan títulos y expectativas: las imágenes no vacías ya eran rechazadas y los descriptores de salida no cambian.
+- [ ] **Step 5: Formato y tipos.** `backend/node_modules/.bin/prettier --write backend/src/services/groupInvitations.ts backend/src/validation/schemas/note.schema.ts backend/src/validation/schemas/operations.schema.ts backend/src/__tests__/legacyContracts.test.ts backend/src/__tests__/pg/groupInvitations.test.ts frontend/src/services/auth.ts frontend/src/utils/printDocument.ts frontend/src/pages/__tests__/Groups.invitations.test.tsx`; después `npm --prefix backend run typecheck` y `npm --prefix frontend run typecheck`; rc 0.
+- [ ] **Step 6: Commit.** `git add frontend/src/hooks/useAuth.ts frontend/src/services/auth.ts frontend/src/utils/printDocument.ts frontend/src/pages/__tests__/Groups.invitations.test.tsx backend/src/services/groupInvitations.ts backend/src/validation/schemas/note.schema.ts backend/src/validation/schemas/operations.schema.ts backend/src/__tests__/pg/groupInvitations.test.ts backend/src/__tests__/legacyContracts.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "refactor(seguridad): cierra contratos históricos y acota invitaciones"`; rc 0.
+
+### Task 15.6: Migración 011 y lector histórico exclusivamente previo
+
+**Files:** crear `backend/migrations/011_retirada_tokens_heredados.sql`, `backend/src/scripts/legacyPreflightMetrics.ts`, `backend/src/__tests__/pg/retirementMigration.test.ts`; modificar `backend/src/scripts/preflightMetrics.ts`, `backend/src/scripts/preflightB.ts`, `backend/src/__tests__/pg/sessionMigration.test.ts`, `backend/src/__tests__/pg/sharingMigration.test.ts`, `backend/src/__tests__/pg/invitationMigration.test.ts`, `backend/src/__tests__/pg/attachmentPreflight.test.ts`, `backend/src/__tests__/pg/preflightB.test.ts`. No modificar 004 a 010 ni `baseline-manifest.json`.
+
+**Interfaces:** Consumes: vaciado de tokens por 006, runner A y contrato de inventario B9. Produces: retirada irreversible de tres tablas y una función, sin CASCADE; categoría `no_aplicable_retirado` solo para sus once métricas después de comprobar 011 en el ledger. Antes del corte, el código final sigue midiendo los once contadores, sin leer un token. El lector agregado es una excepción documentada a la retirada total de consumidores históricos: conserva la obligación del inventario de spec 5.9, no permite autenticación ni limpieza antigua.
+
+- [ ] **Step 1: Pruebas rojas.** Crear `pg/retirementMigration.test.ts`:
+
+```ts
+import fs from 'fs';import path from 'path';
+import {Client,ClientConfig} from 'pg';
+import {createEmptyDb,applyHistorically,withClient,migrationsWith,MIGRATIONS_DIR,MANIFEST_PATH} from '../helpers/testDb';
+import {runMigrations,loadMigrations} from '../../migrator/runner';
+import {readManifest,diffManifests} from '../../migrator/manifest';
+import {inspectPreflight,encodeReport} from '../../scripts/preflightB';
+const options=(connection:ClientConfig,dir=MIGRATIONS_DIR)=>({connection,migrationsDir:dir,manifestPath:MANIFEST_PATH});
+it('011 converge desde vacío e histórico, repite el ledger y retira solo almacenamiento de tokens',async()=>{
+ const a=await createEmptyDb(),b=await createEmptyDb();try{
+  await applyHistorically(b.connection);
+  for(const db of [a,b]){await runMigrations(options(db.connection));await runMigrations(options(db.connection));
+   await withClient(db.connection,async c=>{
+    expect((await c.query("SELECT count(*)::int n FROM schema_migrations WHERE version='011'")).rows[0].n).toBe(1);
+    for(const t of ['refresh_tokens','revoked_tokens','password_reset_tokens'])expect((await c.query('SELECT to_regclass($1) t',[t])).rows[0].t).toBeNull();
+    expect((await c.query("SELECT to_regprocedure('cleanup_expired_tokens()') t")).rows[0].t).toBeNull();
+    expect((await c.query("SELECT count(*)::int n FROM information_schema.columns WHERE (table_name,column_name) IN (('notes','images'),('group_notes','images'),('users','profile_image'))")).rows[0].n).toBe(3);
+   });}
+  expect(diffManifests(await withClient(a.connection,readManifest),await withClient(b.connection,readManifest))).toEqual([]);
+ }finally{await a.drop();await b.drop();}
+});
+it('011 aborta si reaparecieron tokens y rechaza checksum alterado',async()=>{
+ const db=await createEmptyDb(),dir=migrationsWith({});try{
+  fs.unlinkSync(path.join(dir,'011_retirada_tokens_heredados.sql'));await runMigrations(options(db.connection,dir));
+  await withClient(db.connection,async c=>{const u=(await c.query("INSERT INTO users(username,email,password) VALUES('Antes','antes@example.test','x') RETURNING id")).rows[0].id;
+   await c.query("INSERT INTO refresh_tokens(user_id,token,expires_at) VALUES($1,'sintetico',now()+interval '1 hour')",[u]);});
+  await expect(runMigrations(options(db.connection))).rejects.toThrow();
+  await withClient(db.connection,async c=>{expect((await c.query("SELECT count(*)::int n FROM schema_migrations WHERE version='011'")).rows[0].n).toBe(0);await c.query('DELETE FROM refresh_tokens');});
+  await runMigrations(options(db.connection));
+  fs.copyFileSync(path.join(MIGRATIONS_DIR,'011_retirada_tokens_heredados.sql'),path.join(dir,'011_retirada_tokens_heredados.sql'));
+  fs.appendFileSync(path.join(dir,'011_retirada_tokens_heredados.sql'),'\n-- checksum diferente\n');
+  await expect(runMigrations(options(db.connection,dir))).rejects.toThrow();
+ }finally{fs.rmSync(dir,{recursive:true,force:true});await db.drop();}
+});
+it('el código final conserva inventario previo y distingue retirada de tabla ausente',async()=>{
+ const db=await createEmptyDb();try{
+  await applyHistorically(db.connection);
+  const inspect=()=>inspectPreflight(new Client(db.connection),JSON.parse(fs.readFileSync(MANIFEST_PATH,'utf8')),loadMigrations(MIGRATIONS_DIR),[]);
+  expect((await inspect()).metricas.reset_vigentes).toBe(0);
+  await runMigrations(options(db.connection));const r=await inspect();
+  expect(r.metricas.reset_vigentes).toBe('no_aplicable_retirado');expect(r.metricas.refresh_vigentes).toBe('no_aplicable_retirado');
+  expect(r.metricas.objetos_ausentes).toBe(0);expect(r.metricas.errores_bd).toBe(0);
+  expect(encodeReport(r)).not.toMatch(/sintetico|example\.test/);
+ }finally{await db.drop();}
+});
+```
+
+- [ ] **Step 2: Ejecutar rojo.** `npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/retirementMigration.test.ts`; rc 1, no existe 011, las tablas continúan y no se distingue retirada. No cambiar una migración aplicada para producir el rojo.
+- [ ] **Step 3: Implementación mínima.** Crear 011 con este SQL completo:
+
+```sql
+LOCK TABLE users, refresh_tokens, revoked_tokens, password_reset_tokens IN SHARE ROW EXCLUSIVE MODE;
+DO $$ BEGIN
+ IF EXISTS(SELECT 1 FROM refresh_tokens) OR EXISTS(SELECT 1 FROM revoked_tokens)
+ OR EXISTS(SELECT 1 FROM password_reset_tokens) THEN
+  RAISE EXCEPTION 'tokens_heredados_no_vacios' USING ERRCODE='23514';
+ END IF;
+END $$;
+DROP FUNCTION cleanup_expired_tokens();
+DROP TABLE refresh_tokens;
+DROP TABLE revoked_tokens;
+DROP TABLE password_reset_tokens;
+```
+
+Crear `legacyPreflightMetrics.ts`:
+
+```ts
+const count=(table:string,where:string)=>`SELECT count(*)::text n FROM ${table} WHERE ${where}`;
+export const legacyMetricSql:Record<string,string>={
+ reset_vigentes:count('password_reset_tokens','used IS FALSE AND expires_at>now()'),
+ reset_vencidos:count('password_reset_tokens','used IS FALSE AND expires_at<=now()'),
+ reset_usados:count('password_reset_tokens','used IS TRUE'),
+ reset_ambiguos:count('password_reset_tokens','used IS NULL OR expires_at IS NULL'),
+ reset_usuario_invalido:count('password_reset_tokens t','NOT EXISTS(SELECT 1 FROM users u WHERE u.id=t.user_id)'),
+ refresh_vigentes:count('refresh_tokens','expires_at>now()'),refresh_vencidos:count('refresh_tokens','expires_at<=now()'),
+ refresh_usuario_invalido:count('refresh_tokens t','NOT EXISTS(SELECT 1 FROM users u WHERE u.id=t.user_id)'),
+ blacklist_vigentes:count('revoked_tokens','expires_at>now()'),blacklist_vencidos:count('revoked_tokens','expires_at<=now()'),
+ blacklist_usuario_invalido:count('revoked_tokens t','NOT EXISTS(SELECT 1 FROM users u WHERE u.id=t.user_id)'),
+};
+export const legacyMetricTables:Record<string,string>=Object.fromEntries(Object.keys(legacyMetricSql).map(k=>[
+ k,k.startsWith('reset_')?'password_reset_tokens':k.startsWith('refresh_')?'refresh_tokens':'revoked_tokens']));
+export const retiredObject=(key:string,value:unknown)=>
+ /\b(?:password_reset_tokens|refresh_tokens|revoked_tokens|cleanup_expired_tokens)\b/.test(key+' '+String(value));
+```
+
+En `preflightMetrics.ts` importar `legacyMetricSql, legacyMetricTables`, sustituir las cuatro propiedades `reset_vigentes`, `reset_vencidos`, `reset_usados`, `reset_ambiguos` del literal `metricSql` por un único `...legacyMetricSql,`; eliminar el bucle completo `for (const [prefix, table] of [['refresh',...` que construye esas mismas métricas. En `resetMetricTables` sustituir sus cinco propiedades con tabla `password_reset_tokens` por `...legacyMetricTables,`; conservar todas las de `auth_reset_digests`. Estas son eliminaciones completas de símbolos duplicados; el módulo nuevo contiene las once consultas literales.
+
+En `preflightB.ts` importar `legacyMetricTables, retiredObject`. Añadir `'no_aplicable_retirado'` a `Value`. En `encodeReport`, el guard de valores acepta exclusivamente `value === 'no_aplicable_retirado' && key in legacyMetricTables`, junto a las categorías ya existentes. Después de leer `actual` y antes de contar ausentes insertar:
+
+```ts
+const hasLedger=Boolean((await q("SELECT to_regclass('schema_migrations') t")).rows[0].t);
+const retired=hasLedger && (await q("SELECT 1 FROM schema_migrations WHERE version='011'")).rowCount===1;
+```
+
+En el bucle de objetos de `expected[section]`, insertar antes del `if (!(key in actual[section]))`:
+
+```ts
+if(retired && retiredObject(key,expected[section][key]))continue;
+```
+
+En el bucle de tablas `expected.tables`, insertar antes de contar tabla/columnas:
+
+```ts
+if(retired && ['refresh_tokens','revoked_tokens','password_reset_tokens'].includes(table))continue;
+```
+
+En el bucle de `metricSql`, antes de consultar la tabla, insertar:
+
+```ts
+if(retired && key in legacyMetricTables){report.metricas[key]='no_aplicable_retirado';continue;}
+```
+
+El ledger/checksum sigue contrastándose con los ficheros, sin aceptar una ausencia moderna por esta excepción. `retiredObject` examina también la definición del índice porque sus nombres históricos no siempre empiezan por la tabla; no se omite ningún objeto ajeno a las tres tablas o a su función.
+
+Ajustes exactos de las suites existentes, sin renombres ni deltas: en `sessionMigration.test.ts`, en `invalida todos los secretos heredados sin crear sesiones`, comprobar `to_regclass($1) IS NULL` para las tres tablas y `count(*)=0` solo para `auth_sessions`; la invalidez ya no se acredita leyendo tablas retiradas. En los arrays de versiones finales de `sessionMigration.test.ts` y `sharingMigration.test.ts` añadir `'011'`. En `invitationMigration.test.ts`, junto a la retirada temporal de 010, retirar también 011 de esa copia para probar realmente un estado anterior a 010. En `attachmentPreflight.test.ts`, junto a las retiradas temporales de 008,009,010, retirar también 011. En el caso `después de 006 separa digests y legado y solo marca no aplicable la tabla ausente` de `pg/preflightB.test.ts`, crear una copia temporal con `migrationsWith({})`, eliminar solo 011, usarla en su primer `runMigrations`, y borrarla en finally; así el caso mantiene exactamente su objeto anterior a la retirada. Código del reemplazo de ese primer `await runMigrations(...)`:
+
+```ts
+const prior=migrationsWith({});
+try {
+ fs.unlinkSync(path.join(prior,'011_retirada_tokens_heredados.sql'));
+ await runMigrations({connection:db.connection,migrationsDir:prior,manifestPath:MANIFEST_PATH});
+} finally {fs.rmSync(prior,{recursive:true,force:true});}
+```
+
+Añadir `import path from 'path'` y `migrationsWith` a los imports de ese archivo. La prueba nueva compara además el esquema final vacío/antiguo, reejecución y checksum. El manifiesto de 000 a 003 no cambia.
+
+- [ ] **Step 4: Verde.** `npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/retirementMigration.test.ts src/__tests__/pg/sessionMigration.test.ts src/__tests__/pg/sharingMigration.test.ts src/__tests__/pg/invitationMigration.test.ts src/__tests__/pg/attachmentPreflight.test.ts src/__tests__/pg/preflightB.test.ts`; después `npm --prefix backend test -- --runInBand --runTestsByPath src/__tests__/preflightB.test.ts`; rc 0. Delta +1/+3 PG. `git diff 4c65de7466acfc292fb6ac75f7ef051e2d49ee47 -- backend/migrations/004_identidad_normalizada.sql backend/migrations/005_comparticion_privada.sql backend/migrations/006_sesiones_persistidas.sql backend/migrations/007_registro_adjuntos.sql backend/migrations/008_reservas_y_borrado_adjuntos.sql backend/migrations/009_propiedad_grupos.sql backend/migrations/010_invitaciones_grupos.sql backend/migrations/baseline-manifest.json`; rc 0, salida vacía.
+- [ ] **Step 5: Formato y tipos.** `backend/node_modules/.bin/prettier --write backend/src/scripts/legacyPreflightMetrics.ts backend/src/scripts/preflightMetrics.ts backend/src/scripts/preflightB.ts backend/src/__tests__/pg/retirementMigration.test.ts backend/src/__tests__/pg/sessionMigration.test.ts backend/src/__tests__/pg/sharingMigration.test.ts backend/src/__tests__/pg/invitationMigration.test.ts backend/src/__tests__/pg/attachmentPreflight.test.ts backend/src/__tests__/pg/preflightB.test.ts`; después `npm --prefix backend run typecheck`; rc 0. SQL se comprueba por el runner real, sin instalar un formateador nuevo.
+- [ ] **Step 6: Commit.** `git add backend/migrations/011_retirada_tokens_heredados.sql backend/src/scripts/legacyPreflightMetrics.ts backend/src/scripts/preflightMetrics.ts backend/src/scripts/preflightB.ts backend/src/__tests__/pg/retirementMigration.test.ts backend/src/__tests__/pg/sessionMigration.test.ts backend/src/__tests__/pg/sharingMigration.test.ts backend/src/__tests__/pg/invitationMigration.test.ts backend/src/__tests__/pg/attachmentPreflight.test.ts backend/src/__tests__/pg/preflightB.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(migración): retira almacenamiento de tokens heredados"`; rc 0.
+
+### Task 15.7: Verificación posterior obligatoria y finalización bajo pausa
+
+**Files:** crear `backend/src/scripts/postflightMetrics.ts`, `backend/src/scripts/verifyB.ts`, `backend/src/scripts/finalizeB.ts`, `backend/src/__tests__/pg/postflightB.test.ts`; modificar `backend/src/scripts/preflightB.ts`, `backend/src/attachments/metrics.ts`. El CLI previo `preflightB` conserva su finalidad y su transacción de solo lectura.
+
+**Interfaces:** Consumes: 004 a 011, `registryMetrics`, inventario/decisiones B10, reservas/jobs B12 y estados efectivos B14. Produces: `modo: posterior`, todas las tablas B obligatorias, recuentos de sesiones/refresh/reset/invitaciones/adjuntos, comprobación de decisiones aplicadas y cero referencias sin reconciliar. Una excepción SQL, ausencia requerida o un contador sin medir implica informe incompleto. El cierre de columnas históricas vacía sus valores solo después de comprobar reconciliación; conserva el inventario privado para la ventana de recuperación. El postflight no escribe ni vacía nada.
+
+- [ ] **Step 1: Pruebas rojas.** Crear `pg/postflightB.test.ts`:
+
+```ts
+import fs from 'fs';import fsp from 'fs/promises';import os from 'os';import path from 'path';
+import {Client} from 'pg';
+import {createTestDb,TestDb,MANIFEST_PATH,MIGRATIONS_DIR} from '../helpers/testDb';
+import {loadMigrations} from '../../migrator/runner';
+import {inspectPreflight,encodeReport} from '../../scripts/preflightB';
+import {postKeys} from '../../attachments/metrics';
+import {postflightKeys,requiredPostTables} from '../../scripts/postflightMetrics';
+import {runBackfill} from '../../attachments/backfill';
+import {scanInventory} from '../../attachments/inventory';
+import {Decision,objectDecisionId} from '../../attachments/decisions';
+import {finalizeLegacy} from '../../scripts/finalizeB';
+let db:TestDb,root:string;
+const budget={maxBytes:1000000000,reserveBytes:0,backupSameDevice:false,backupDbBytes:0};
+const inspect=(decisions:Decision[]=[])=>inspectPreflight(new Client(db.connection),JSON.parse(fs.readFileSync(MANIFEST_PATH,'utf8')),
+ loadMigrations(MIGRATIONS_DIR),[],{root,budget,decisions},'posterior');
+beforeEach(async()=>{db=await createTestDb();root=await fsp.mkdtemp(path.join(os.tmpdir(),'b15-post-'));await fsp.mkdir(path.join(root,'note-images'));});
+afterEach(async()=>{await db.drop();await fsp.rm(root,{recursive:true,force:true});});
+it('posterior mide todas las postKeys y es apto en una instalación vacía completa',async()=>{
+ const r=await inspect();expect(r.modo).toBe('posterior');expect(r.resultado).toBe('apto');
+ for(const k of [...postKeys,...postflightKeys])expect(typeof r.metricas[k]).toBe('number');
+ for(const state of ['pendiente','aceptada','rechazada','revocada','vencida'])expect(r.metricas['invitaciones_'+state]).toBe(0);
+ expect(r.metricas.reset_digests_vigentes).toBe(0);expect(r.metricas.reset_vigentes).toBe('no_aplicable_retirado');
+});
+it('ninguna tabla requerida ausente se acepta como no aplicable',async()=>{
+ for(const table of requiredPostTables){await db.pool.query('ALTER TABLE '+table+' RENAME TO b15_missing');
+  try{const r=await inspect();expect(r.resultado).toBe('incompleto');expect(r.metricas.post_tablas_ausentes).toBe(1);}
+  finally{await db.pool.query('ALTER TABLE b15_missing RENAME TO '+table);}}
+});
+it('cuarentena proyectada no basta y la aplicada exige razón, estado y ausencia de asociaciones',async()=>{
+ await fsp.writeFile(path.join(root,'note-images','SENUELO.png'),'corrupto');
+ const d:Decision[]=[{tipo:'objeto',id:objectDecisionId((await scanInventory(root,[],[])).objects[0]),accion:'cuarentena'}];
+ const before=await inspect(d);expect(before.resultado).not.toBe('apto');expect(before.metricas.post_decisiones_no_aplicadas).toBe(1);
+ await runBackfill(db.pool,root,[],budget,()=>new Date(),async()=>{},d);
+ const good=await inspect(d);expect(good.resultado).toBe('apto');expect(good.metricas.post_cuarentenas_inconsistentes).toBe(0);
+ await db.pool.query("UPDATE attachment_inventory SET reason='datos_no_admitidos'");
+ const bad=await inspect(d);expect(bad.resultado).toBe('bloqueado_datos');expect(bad.metricas.post_cuarentenas_inconsistentes).toBe(1);
+ expect(encodeReport(bad)).not.toMatch(/SENUELO|\.png|corrupto/);expect(encodeReport(bad)).not.toContain(d[0].id);
+});
+it('finalizar exige reconciliación, invalida credenciales y vacía solo referencias históricas resueltas',async()=>{
+ const u=(await db.pool.query("INSERT INTO users(username,email,password) VALUES('Cuenta','cuenta@example.test','x') RETURNING id")).rows[0].id;
+ const n=(await db.pool.query("INSERT INTO notes(user_id,title,images) VALUES($1,'SENUELO',ARRAY['/note-images/missing.png']) RETURNING id",[u])).rows[0].id;
+ await expect(finalizeLegacy(db.pool)).rejects.toThrow();
+ const d:Decision[]=[{tipo:'referencia',id:'notas:'+n+':0',accion:'cuarentena'}];
+ await runBackfill(db.pool,root,[],budget,()=>new Date(),async()=>{},d);
+ expect((await inspect(d)).resultado).toBe('bloqueado_datos');
+ await finalizeLegacy(db.pool);const r=await inspect(d);expect(r.resultado).toBe('apto');
+ expect(r.metricas.adjuntos_filas_almacenamiento_antiguo).toBe(0);
+ expect((await db.pool.query('SELECT images FROM notes')).rows[0].images).toEqual([]);
+ expect((await db.pool.query('SELECT auth_version FROM users')).rows[0].auth_version).toBe(2);
+ expect((await db.pool.query('SELECT count(*)::int n FROM attachment_legacy_refs')).rows[0].n).toBe(1);
+ expect(encodeReport(r)).not.toContain(n);expect(encodeReport(r)).not.toContain(u);
+});
+```
+
+- [ ] **Step 2: Ejecutar rojo.** `npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/postflightB.test.ts`; rc 1, todavía no existen modo posterior ni finalizador. Los casos existentes de relleno interrumpido, reservas y jobs siguen siendo guardas de `attachmentBackfill`, `attachmentUploads`, `attachmentDeletion`, `attachmentCrashes` y `attachmentPreflight`; no se repiten con mocks.
+- [ ] **Step 3: Implementación mínima.** Crear `postflightMetrics.ts` completo:
+
+```ts
+import {ClientBase} from 'pg';
+import {Decision} from '../attachments/decisions';
+import {LegacyRef} from '../attachments/inventory';
+export const requiredPostTables=['users','notes','group_notes','user_groups','group_members','shared_notes',
+ 'auth_sessions','auth_refresh_digests','auth_reset_digests','group_invitations','attachment_scopes','attachment_budget',
+ 'attachment_inventory','attachments','note_attachments','group_note_attachments','profile_attachments',
+ 'attachment_legacy_refs','attachment_quarantine_decisions','attachment_reservations','file_deletion_jobs'];
+export const postflightKeys=['post_tablas_ausentes','post_decisiones_no_aplicadas','post_cuarentenas_inconsistentes',
+ 'sesiones_activas','sesiones_revocadas','refresh_digests_vigentes','refresh_digests_consumidos'];
+export async function storedReferences(c:ClientBase):Promise<LegacyRef[]> {
+ const r=await c.query<LegacyRef>('SELECT source,target_id::text AS target,owner_id::text AS owner,position,raw_ref AS raw FROM attachment_legacy_refs ORDER BY source,target_id,position LIMIT 100001');
+ if(r.rows.length>100000)throw new Error('limite');return r.rows;
+}
+export async function postflightMetrics(c:ClientBase,planned:Decision[]) {
+ const m:Record<string,number|'no_medido'>=Object.fromEntries(postflightKeys.map(k=>[k,'no_medido']));
+ let absent=0;for(const t of requiredPostTables)if(!(await c.query('SELECT to_regclass($1) t',[t])).rows[0].t)absent++;
+ m.post_tablas_ausentes=absent;if(absent)return m;
+ const queries:Record<string,string>={
+ sesiones_activas:"SELECT count(*)::text n FROM auth_sessions s JOIN users u ON u.id=s.user_id WHERE s.revoked_at IS NULL AND s.expires_at>now() AND s.auth_version=u.auth_version",
+ sesiones_revocadas:"SELECT count(*)::text n FROM auth_sessions s JOIN users u ON u.id=s.user_id WHERE s.revoked_at IS NOT NULL OR s.auth_version<>u.auth_version",
+ refresh_digests_vigentes:"SELECT count(*)::text n FROM auth_refresh_digests r JOIN auth_sessions s ON s.id=r.session_id JOIN users u ON u.id=s.user_id WHERE r.consumed_at IS NULL AND r.expires_at>now() AND s.revoked_at IS NULL AND s.expires_at>now() AND s.auth_version=u.auth_version",
+ refresh_digests_consumidos:"SELECT count(*)::text n FROM auth_refresh_digests WHERE consumed_at IS NOT NULL",
+ post_cuarentenas_inconsistentes:`SELECT count(*)::text n FROM attachment_quarantine_decisions d
+ LEFT JOIN attachment_inventory i ON i.id=d.inventory_id LEFT JOIN attachments a ON a.inventory_id=i.id
+ WHERE d.reason IS DISTINCT FROM 'decision_operador' OR i.phase IS DISTINCT FROM 'quarantined'
+ OR i.reason IS DISTINCT FROM 'decision_operador' OR a.state IS DISTINCT FROM 'quarantine'
+ OR EXISTS(SELECT 1 FROM note_attachments l WHERE l.attachment_id=a.id)
+ OR EXISTS(SELECT 1 FROM group_note_attachments l WHERE l.attachment_id=a.id)
+ OR EXISTS(SELECT 1 FROM profile_attachments l WHERE l.attachment_id=a.id)`,
+ };
+ for(const [key,sql] of Object.entries(queries))m[key]=Number((await c.query(sql)).rows[0].n);
+ m.post_decisiones_no_aplicadas=Number((await c.query(`SELECT count(*)::text n FROM jsonb_to_recordset($1::jsonb) AS p(tipo text,id text,accion text)
+ WHERE NOT EXISTS(SELECT 1 FROM attachment_quarantine_decisions d WHERE d.target_kind=p.tipo AND d.target_key=p.id
+ AND d.action=p.accion AND d.reason='decision_operador' AND d.applied_at IS NOT NULL)`,[JSON.stringify(planned)])).rows[0].n);
+ return m;
+}
+```
+
+En `preflightB.ts`, importar los tres exports anteriores. Cambiar `emptyReport` a `emptyReport(mode:'previo'|'posterior'='previo')`, incluir `postflightKeys` en la lista de claves y devolver `modo:mode`. Para las siete claves nuevas, el valor inicial es `mode==='previo' ? 'no_aplicable_modo_previo' : 'no_medido'`; para las anteriores no cambia. Añadir `'no_aplicable_modo_previo'` a `Value`. `encodeReport` usa `emptyReport(report.modo as 'previo'|'posterior')`, admite solo esos dos modos y permite esa nueva categoría únicamente si `report.modo==='previo' && postflightKeys.includes(key)`. No permitirla para postKeys de adjuntos, invitaciones o resets.
+
+Añadir el sexto argumento `mode:'previo'|'posterior'='previo'` a `inspectPreflight` y construir `emptyReport(mode)`. Después de establecer `retired` y antes de las consultas de métricas insertar:
+
+```ts
+if(mode==='posterior') {
+ if(!attachments)throw new Error('disco_requerido');
+ Object.assign(report.metricas,await postflightMetrics({query:q} as unknown as ClientBase,attachments.decisions||[]));
+ if(report.metricas.post_tablas_ausentes!==0 || !retired)throw new Error('esquema_posterior_incompleto');
+}
+```
+
+En el bloque de inventario, sustituir la inicialización de `references` por:
+
+```ts
+const references=mode==='posterior'
+ ? await storedReferences({query:q} as unknown as ClientBase)
+ : await readLegacyRefs({query:q} as unknown as ClientBase);
+```
+
+Así el postflight conserva trazabilidad después de vaciar los arrays históricos. `persistedDecisions`, la inspección de disco y la comparación de huellas siguen ejecutándose dentro del snapshot de solo lectura; el informe jamás serializa esas referencias. Añadir al final del array `dataBlock`:
+
+```ts
+...(mode==='posterior' ? ['post_tablas_ausentes','post_decisiones_no_aplicadas','post_cuarentenas_inconsistentes',
+ 'adjuntos_filas_almacenamiento_antiguo','adjuntos_reservas_vencidas','adjuntos_trabajos_sin_avance'] : []),
+```
+
+Y añadir a la expresión de `incomplete`, mediante `||`, después de su comprobación de no_medido:
+
+```ts
+(mode==='posterior' && Object.entries(m).some(([key,value])=>
+ value==='no_aplicable_tabla_ausente' || (value==='no_aplicable_retirado' && !(key in legacyMetricTables))))
+```
+
+En `attachments/metrics.ts`, sustituir solo la consulta de `adjuntos_historicos_pendientes` por:
+
+```sql
+SELECT count(*) n FROM attachment_legacy_refs r LEFT JOIN attachment_inventory i ON i.id=r.inventory_id
+WHERE i.id IS NULL OR (i.phase<>'associated' AND NOT(i.physical_id=ANY($1::text[])))
+```
+
+Los estados, asociaciones, cuotas, reservas y jobs ya tienen consultas reales en B12. No se reescriben ni vuelven a marcar ausentes; `requiredPostTables` cierra la excepción de B10. Se mantiene la comprobación de contabilidad que incluye reservas, ya construida en B12. No confundir cuota excedida con error: sigue permitiendo leer y borrar.
+
+Crear `verifyB.ts`:
+
+```ts
+import './preflightB';
+import fs from 'fs';import path from 'path';import {Client} from 'pg';
+import {buildClientConfig} from '../config/dbConfig';import {getUploadsDir} from '../config/uploads';
+import {readBudget} from '../attachments/budget';import {readDecisions,decisionsArgument} from '../attachments/decisions';
+import {historicalOrigins} from './backfillAttachments';import {loadMigrations} from '../migrator/runner';
+import {runPreflight,inspectPreflight} from './preflightB';
+if(require.main===module)void runPreflight(async()=>{
+ const dir=path.resolve(__dirname,'../../migrations');
+ return inspectPreflight(new Client({...buildClientConfig(),connectionTimeoutMillis:2000,statement_timeout:3000,query_timeout:4000}),
+ JSON.parse(fs.readFileSync(path.join(dir,'baseline-manifest.json'),'utf8')),loadMigrations(dir),historicalOrigins(process.env),
+ {root:getUploadsDir(),budget:readBudget(process.env),decisions:await readDecisions(decisionsArgument(process.argv.slice(2)))},'posterior');
+}).then(code=>{process.exitCode=code;},()=>{process.stderr.write('verificacion_incompleta\n');process.exitCode=2;});
+```
+
+Crear `finalizeB.ts`:
+
+```ts
+import {Pool} from 'pg';import {buildClientConfig} from '../config/dbConfig';
+export async function finalizeLegacy(pool:Pool):Promise<void> {
+ const c=await pool.connect();try{
+  await c.query('BEGIN');await c.query("SET LOCAL lock_timeout='3s'");await c.query("SET LOCAL statement_timeout='30s'");
+  await c.query('LOCK TABLE users,notes,group_notes,attachment_legacy_refs,attachment_inventory,attachments,auth_sessions,auth_reset_digests IN SHARE ROW EXCLUSIVE MODE');
+  const bad=Number((await c.query(`WITH current_refs AS (
+  SELECT 'notas' source,n.id target,(x.ord-1)::int position,x.raw FROM notes n CROSS JOIN LATERAL unnest(n.images) WITH ORDINALITY x(raw,ord)
+  UNION ALL SELECT 'grupos',n.id,(x.ord-1)::int,x.raw FROM group_notes n CROSS JOIN LATERAL unnest(n.images) WITH ORDINALITY x(raw,ord)
+  UNION ALL SELECT 'perfiles',id,0,profile_image FROM users WHERE profile_image IS NOT NULL AND profile_image<>'')
+  SELECT count(*)::text n FROM current_refs x LEFT JOIN attachment_legacy_refs r ON r.source=x.source AND r.target_id=x.target AND r.position=x.position AND r.raw_ref IS NOT DISTINCT FROM x.raw
+  LEFT JOIN attachment_inventory i ON i.id=r.inventory_id LEFT JOIN attachments a ON a.inventory_id=i.id
+  WHERE r.inventory_id IS NULL OR NOT coalesce((
+   (i.phase='quarantined' AND i.reason='decision_operador' AND a.state='quarantine'
+    AND EXISTS(SELECT 1 FROM attachment_quarantine_decisions d WHERE d.inventory_id=i.id AND d.reason='decision_operador'))
+   OR (i.phase='associated' AND a.canonical_ready AND a.state='active' AND
+    CASE x.source WHEN 'notas' THEN EXISTS(SELECT 1 FROM note_attachments l WHERE l.note_id=x.target AND l.attachment_id=a.id)
+    WHEN 'grupos' THEN EXISTS(SELECT 1 FROM group_note_attachments l WHERE l.note_id=x.target AND l.attachment_id=a.id)
+    ELSE EXISTS(SELECT 1 FROM profile_attachments l WHERE l.user_id=x.target AND l.attachment_id=a.id) END)),false)`)).rows[0].n);
+  if(bad)throw new Error('reconciliacion_pendiente');
+  await c.query("UPDATE notes SET images=ARRAY[]::text[] WHERE cardinality(images)>0; UPDATE group_notes SET images=ARRAY[]::text[] WHERE cardinality(images)>0; UPDATE users SET profile_image=NULL WHERE profile_image IS NOT NULL");
+  await c.query('UPDATE users SET auth_version=auth_version+1; UPDATE auth_sessions SET revoked_at=coalesce(revoked_at,now()); UPDATE auth_reset_digests SET invalidated_at=coalesce(invalidated_at,now())');
+  await c.query('COMMIT');
+ }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+}
+if(require.main===module)void(async()=>{
+ let pool:Pool|undefined;try{
+  if(process.env.B_ATTACHMENTS_CUTOVER!=='writes-stopped')throw new Error('pausa_requerida');
+  pool=new Pool(buildClientConfig());await finalizeLegacy(pool);process.stdout.write('finalizacion_completada\n');
+ }catch{process.stderr.write('finalizacion_bloqueada\n');process.exitCode=2;}finally{await pool?.end();}
+})();
+```
+
+La llamada destructiva no se incorpora al arranque ni al runner: solo al procedimiento de corte bajo pausa después del backfill. Se ejecuta después de comprobar la pareja de recuperación. Si falla, rollback conserva arrays y credenciales. La segunda ejecución puede incrementar de nuevo la época, lo cual es deliberado para recuperación; no restaura credenciales ni elimina el archivo original. La verificación posterior completa sigue siendo obligatoria después.
+
+- [ ] **Step 4: Verde.** `npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/postflightB.test.ts src/__tests__/pg/attachmentPreflight.test.ts src/__tests__/pg/invitationPreflight.test.ts`; después `npm --prefix backend test -- --runInBand --runTestsByPath src/__tests__/preflightB.test.ts src/__tests__/logSinks.test.ts`; rc 0. Delta +1/+4 PG. Se comprueba cada tabla requerida ausente y cuarentena realmente aplicada, no solo el contador previsto.
+- [ ] **Step 5: Formato y tipos.** `backend/node_modules/.bin/prettier --write backend/src/scripts/postflightMetrics.ts backend/src/scripts/verifyB.ts backend/src/scripts/finalizeB.ts backend/src/scripts/preflightB.ts backend/src/attachments/metrics.ts backend/src/__tests__/pg/postflightB.test.ts`; después `npm --prefix backend run typecheck`; rc 0.
+- [ ] **Step 6: Commit.** `git add backend/src/scripts/postflightMetrics.ts backend/src/scripts/verifyB.ts backend/src/scripts/finalizeB.ts backend/src/scripts/preflightB.ts backend/src/attachments/metrics.ts backend/src/__tests__/pg/postflightB.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(corte): exige verificación posterior completa"`; rc 0.
+
+### Task 15.8: Ensayar corte y recuperación aislados, documentar y cerrar 15b
+
+**Files:** `docs/despliegue.md`, `.gitignore`; crear `scripts/rehearse-b15.sh`, `scripts/b15-audit.cjs`, `scripts/scan-b15.sh`, `.gitleaks-b15.toml`, `e2e/cutover-check.cjs`, `e2e/tests/corte-final.spec.ts`, `backend/src/__tests__/pg/cutoverB.test.ts`. Consumir sin modificar `scripts/gate.sh`, `scripts/e2e.sh`, `docker-compose.e2e.yml`, `e2e/Caddyfile`, `testDb`, el apagado A y el escáner B9.
+
+**Interfaces:** Consumes: CLI anteriores, runner/Compose A, Mailpit y limpieza B13/B14. Produces: ensayo repetible de pausa, drenaje, copia conjunta, invalidación, comprobación sintética, limpieza terminada y recuperación en otro proyecto sin API pública. El ensayo no mide ni toca producción. Las duraciones registradas son del conjunto sintético; Nix fija el presupuesto de pausa productiva con el preflight local, no extrapolando el tamaño de estos fixtures.
+
+- [ ] **Step 1: Pruebas rojas.** Crear `backend/src/__tests__/pg/cutoverB.test.ts`:
+
+```ts
+import fs from 'fs';import path from 'path';import {execFileSync} from 'child_process';
+import request from 'supertest';
+import {ownershipFixture,ownershipPassword as password} from '../helpers/ownershipFixture';
+import {storageEnv} from '../helpers/storageFixture';
+import {runDeletionBatch} from '../../attachments/worker';
+it('el ensayo testDb acepta invitación y elimina grupo, cuentas, reservas y bytes antes de abrir',async()=>{
+ const previous={...process.env};Object.assign(process.env,storageEnv);const f=await ownershipFixture();
+ try{
+  const invitations=await import('../../services/groupInvitations');const i=await invitations.createInvitation(f.ids.Owner,f.group,f.ids.Stranger);
+  await invitations.answerInvitation(f.ids.Stranger,i.id,'accept');
+  for(const a of [f.pending,f.groupPending])expect((await request(f.app).delete('/api/attachments/pending/'+a.id).set(f.headers.Owner).send({})).status).toBe(204);
+  expect((await request(f.app).delete('/api/user-groups/'+f.group).set(f.headers.Owner).send({password,confirmAllContent:true})).status).toBe(200);
+  for(const who of Object.keys(f.ids))expect((await request(f.app).delete('/api/account/delete').set(f.headers[who]).send({password})).status).toBe(200);
+  for(let n=0;n<20;n++){await runDeletionBatch(f.repo,f.root);if(Number((await f.db.pool.query("SELECT count(*) n FROM file_deletion_jobs WHERE state<>'done'")).rows[0].n)===0)break;}
+  for(const t of ['users','notes','group_notes','user_groups','group_invitations','note_attachments','group_note_attachments','profile_attachments'])
+   expect(Number((await f.db.pool.query('SELECT count(*) n FROM '+t)).rows[0].n)).toBe(0);
+  expect(Number((await f.db.pool.query("SELECT count(*) n FROM attachment_reservations WHERE state IN ('held','reclaiming')")).rows[0].n)).toBe(0);
+  expect(Number((await f.db.pool.query("SELECT count(*) n FROM file_deletion_jobs WHERE state<>'done'")).rows[0].n)).toBe(0);
+  expect(fs.readdirSync(path.join(f.root,'objects'))).toEqual([]);
+ }finally{await f.close();process.env=previous;}
+});
+it('cada comando nuevo del procedimiento existe y los guiones no aceptan destino productivo',()=>{
+ const root=path.resolve(__dirname,'../../../..'),doc=fs.readFileSync(path.join(root,'docs/despliegue.md'),'utf8');
+ for(const name of ['scripts/rehearse-b15.sh','scripts/scan-b15.sh','scripts/b15-audit.cjs','e2e/cutover-check.cjs',
+ 'backend/src/scripts/preflightB.ts','backend/src/scripts/backfillAttachments.ts','backend/src/scripts/finalizeB.ts',
+ 'backend/src/scripts/verifyB.ts','backend/src/migrate.ts'])expect(fs.existsSync(path.join(root,name))).toBe(true);
+ for(const command of ['scripts/rehearse-b15.sh --check','scripts/rehearse-b15.sh --run','scripts/scan-b15.sh'])expect(doc).toContain(command);
+ for(const file of ['scripts/rehearse-b15.sh','scripts/scan-b15.sh'])execFileSync('bash',['-n',path.join(root,file)]);
+ const script=fs.readFileSync(path.join(root,'scripts/rehearse-b15.sh'),'utf8');
+ expect(script).toContain('olympus-b15-cutover');expect(script).toContain('olympus-b15-recovery');
+ expect(script).toContain('--env-file .env.ci');expect(script).not.toContain('olympus-scribe exec');
+});
+```
+
+Crear `e2e/tests/corte-final.spec.ts`:
+
+```ts
+import {test,expect,APIRequestContext} from '@playwright/test';
+const {syntheticCheck}=require('../cutover-check.cjs') as {syntheticCheck:(request:APIRequestContext)=>Promise<void>};
+test.use({trace:'off',screenshot:'off',video:'off'});
+test('B15 comprueba el corte con cuentas nuevas y las elimina por los flujos previstos',async({page,request})=>{
+ const document=await page.goto('/');expect(document!.headers()['content-security-policy']).toContain("default-src 'none'");
+ await syntheticCheck(request);expect((await request.get('/api/health')).status()).toBe(200);
+});
+```
+
+La prueba no registra cuerpos ni tokens como pasos de Playwright; igual que B9, desactiva capturas para el recorrido de reset y registra solo el digest del señuelo para el escáner. La prueba SQL verifica borrado físico; un 404 de medios solo demuestra denegación, no limpieza de bytes.
+
+- [ ] **Step 2: Ejecutar rojo/guarda.** `npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/cutoverB.test.ts`; el caso de comandos falla porque faltan archivos; la baja completa es guarda verde de B12 a B14. `scripts/rehearse-b15.sh --check` falla con rc 127 antes de crear el script. No ejecutar el ensayo productivo para acreditar esta tarea.
+- [ ] **Step 3: Implementación mínima.** Crear `e2e/cutover-check.cjs` completo:
+
+```js
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {randomUUID,createHash}=require('node:crypto');
+const {request}=require('@playwright/test');
+const origin=process.env.E2E_BASE_URL||'https://localhost:18443';
+const XRW={Origin:new URL(origin).origin,'X-Requested-With':'XMLHttpRequest'};
+const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR42mM4ISeHFTEMLQkAkL9BAc9woTwAAAAASUVORK5CYII=','base64');
+async function syntheticCheck(ownerApi){
+ const other=await request.newContext({baseURL:origin,ignoreHTTPSErrors:true});
+ let owner,recipient,group,pending;
+ const headers=t=>({...XRW,Authorization:'Bearer '+t});
+ async function actor(api){
+  const username='e2e_'+randomUUID().replaceAll('-','').slice(0,16),password='Clave-corte-1A',email=username+'@example.test';
+  const r=await api.post('/api/auth/register',{headers:XRW,data:{username,email,password}});assert.equal(r.status(),201);
+  const u={...(await r.json()).user,email,password};await enter(api,u);return u;
+ }
+ async function enter(api,u){const r=await api.post('/api/auth/login',{headers:XRW,data:{email:u.email,password:u.password}});
+  assert.equal(r.status(),200);u.token=(await r.json()).token;}
+ try{
+  owner=await actor(ownerApi);recipient=await actor(other);
+  let r=await ownerApi.post('/api/notes/upload-image',{headers:headers(owner.token),multipart:{image:{name:'sintetica.png',mimeType:'image/png',buffer:png}}});
+  assert.equal(r.status(),201);pending=(await r.json()).attachment.id;
+  r=await ownerApi.post('/api/notes',{headers:headers(owner.token),data:{title:'Comprobación sintética',content:'Contenido sintético',attachmentIds:[pending]}});
+  assert.equal(r.status(),201);const note=(await r.json()).note;pending=undefined;
+  const media=note.attachments[0].url;assert.equal((await ownerApi.get(media)).status(),200);assert.equal((await other.get(media)).status(),404);
+  assert.equal((await ownerApi.post('/api/notes/'+note.id+'/permissions',{headers:headers(owner.token),data:{recipientUserId:recipient.id,canEdit:false,includeImages:true}})).status(),200);
+  assert.equal((await other.get(media)).status(),200);
+  assert.equal((await ownerApi.delete('/api/notes/'+note.id+'/permissions/'+recipient.id,{headers:headers(owner.token),data:{}})).status(),204);
+  assert.equal((await other.get(media)).status(),404);
+  r=await ownerApi.post('/api/user-groups',{headers:headers(owner.token),data:{name:'Comprobación de grupo'}});assert.equal(r.status(),201);group=(await r.json()).group.id;
+  r=await ownerApi.post('/api/user-groups/'+group+'/members',{headers:headers(owner.token),data:{recipientUserId:recipient.id}});assert.equal(r.status(),201);
+  const invitation=(await r.json()).invitation.id;
+  assert.equal((await other.post('/api/user-groups/invitations/'+invitation+'/accept',{headers:headers(recipient.token),data:{}})).status(),200);
+  assert.equal((await other.get('/api/user-groups/'+group,{headers:headers(recipient.token)})).status(),200);
+  assert.equal((await other.post('/api/password/request-reset',{headers:XRW,data:{email:recipient.email}})).status(),200);
+  const mail=await request.newContext({baseURL:(process.env.MAILPIT_API||'http://127.0.0.1:18026/api/v1')+'/'});
+  let token;try{
+   const deadline=Date.now()+30000;
+   while(Date.now()<deadline&&!token){
+    const found=await (await mail.get('search',{params:{query:'to:"'+recipient.email+'"'}})).json();
+    if(found.messages?.[0]){const message=await (await mail.get('message/'+found.messages[0].ID)).json();
+     token=(message.Text||message.HTML).match(/#token=([A-Za-z0-9_-]{43})/)?.[1];}
+    if(!token)await new Promise(r=>setTimeout(r,50));
+   }
+  }finally{await mail.dispose();}
+  assert.equal(typeof token,'string');fs.appendFileSync(path.join(__dirname,'.reset-digests'),createHash('sha256').update(token).digest('hex')+'\n',{mode:0o600});
+  const old=recipient.token,newPassword='Nueva-corte-2B';
+  assert.equal((await other.post('/api/password/reset',{headers:XRW,data:{token,newPassword}})).status(),200);
+  recipient.password=newPassword;
+  assert.equal((await other.get('/api/account/profile',{headers:headers(old)})).status(),401);await enter(other,recipient);
+ }finally{
+  try{
+   if(group&&owner)assert.equal((await ownerApi.delete('/api/user-groups/'+group,{headers:headers(owner.token),data:{password:owner.password,confirmAllContent:true}})).status(),200);
+   if(pending&&owner)assert.equal((await ownerApi.delete('/api/attachments/pending/'+pending,{headers:headers(owner.token),data:{}})).status(),204);
+   for(const [api,u] of [[ownerApi,owner],[other,recipient]])if(u)assert.equal((await api.delete('/api/account/delete',{headers:headers(u.token),data:{password:u.password}})).status(),200);
+  }finally{await other.dispose();}
+ }
+}
+module.exports={syntheticCheck};
+if(require.main===module)void(async()=>{let api;try{
+ if(origin!=='https://localhost:18443')throw Error('destino_no_sintetico');
+ api=await request.newContext({baseURL:origin,ignoreHTTPSErrors:true});await syntheticCheck(api);process.stdout.write('comprobacion_sintetica_completada\n');
+}catch{process.stderr.write('comprobacion_sintetica_bloqueada\n');process.exitCode=1;}finally{await api?.dispose();}})();
+```
+
+Crear `scripts/b15-audit.cjs`, ejecutado por stdin dentro del backend de ensayo:
+
+```js
+'use strict';
+const fs=require('node:fs/promises'),{pool}=require('./dist/database');
+(async()=>{try{
+ if(process.env.DB_NAME!=='olympus_e2e')throw Error('destino_no_sintetico');
+ const row=(await pool.query(`SELECT
+ (SELECT count(*) FROM users WHERE username LIKE 'e2e_%')::int cuentas,
+ (SELECT count(*) FROM attachment_reservations WHERE state IN ('held','reclaiming'))::int reservas,
+ (SELECT count(*) FROM file_deletion_jobs WHERE state<>'done')::int trabajos,
+ (SELECT count(*) FROM attachments a JOIN attachment_scopes s ON s.id=a.scope_id WHERE s.user_id IS NULL AND s.group_id IS NULL AND a.state<>'deleted')::int adjuntos`)).rows[0];
+ let bytes=0;const rows=(await pool.query("SELECT object_key FROM attachments WHERE state='deleted'")).rows;
+ for(const a of rows)for(const p of ['objects/'+a.object_key,'tmp/'+a.object_key+'.input','tmp/'+a.object_key+'.output']){
+  try{const s=await fs.stat(process.env.UPLOADS_DIR+'/'+p);bytes+=s.size;}catch(e){if(e.code!=='ENOENT')throw e;}
+ }
+ process.stdout.write(JSON.stringify({...row,bytes})+'\n');
+ if(Object.values(row).some(n=>n!==0)||bytes!==0)process.exitCode=1;
+}catch{process.stderr.write('limpieza_incompleta\n');process.exitCode=1;}finally{await pool.end();}})();
+```
+
+Los sufijos comprobados de `attachments/storage.ts` son `tmp/<object_key>.input`, `tmp/<object_key>.output` y `objects/<object_key>`. La auditoría nunca imprime esas claves. Los tombstones `deleted` y reservas `cleaned` son metadatos técnicos sin usuario; no son archivos o reservas de capacidad pendientes.
+
+Crear `scripts/rehearse-b15.sh` completo y darle modo ejecutable:
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+case "${1:-}" in --check|--run) ;; *) echo 'uso: scripts/rehearse-b15.sh --check|--run' >&2; exit 2;; esac
+for tool in docker node tar sha256sum cmp seq sleep mktemp cat printf bash; do command -v "$tool" >/dev/null; done
+node -e 'if(process.versions.node.split(".")[0]!=="24")process.exit(1)'
+test -f .env.ci
+test -f backend/src/scripts/verifyB.ts
+test -f backend/src/scripts/finalizeB.ts
+test -f e2e/cutover-check.cjs
+node -e 'const fs=require("node:fs");if(!/^DB_NAME=olympus_e2e$/m.test(fs.readFileSync(".env.ci","utf8")))process.exit(1)'
+DC=(docker compose -p olympus-b15-cutover --env-file .env.ci -f docker-compose.yml -f docker-compose.e2e.yml)
+DR=(docker compose -p olympus-b15-recovery --env-file .env.ci -f docker-compose.yml -f docker-compose.e2e.yml)
+"${DC[@]}" config --quiet
+"${DR[@]}" config --quiet
+if [ "$1" = --check ]; then echo 'comandos_disponibles'; exit 0; fi
+umask 077
+mkdir -p .artifacts/b15
+PRIVATE=$(mktemp -d "$PWD/.artifacts/b15/private.XXXXXX")
+START=$SECONDS
+cleanup() {
+ local rc=$?
+ trap - EXIT
+ "${DC[@]}" down -v --remove-orphans >/dev/null 2>&1 || rc=1
+ "${DR[@]}" down -v --remove-orphans >/dev/null 2>&1 || rc=1
+ rm -rf "$PRIVATE"
+ rm -f e2e/.reset-digests
+ printf 'ensayo_resultado=%s duracion_segundos=%s\n' "$rc" "$((SECONDS-START))" > .artifacts/b15/ensayo.txt
+ exit "$rc"
+}
+cat > "$PRIVATE/paused.yml" <<'YAML'
+services:
+  backend:
+    environment:
+      ATTACHMENTS_WORKER_PAUSED: 'true'
+YAML
+cat > "$PRIVATE/active.yml" <<'YAML'
+services:
+  backend:
+    environment:
+      ATTACHMENTS_WORKER_PAUSED: 'false'
+YAML
+# Ninguna pila preexistente se reutiliza o destruye.
+test -z "$(docker ps -aq --filter label=com.docker.compose.project=olympus-b15-cutover)"
+test -z "$(docker ps -aq --filter label=com.docker.compose.project=olympus-b15-recovery)"
+test -z "$(docker volume ls -q --filter label=com.docker.compose.project=olympus-b15-cutover)"
+test -z "$(docker volume ls -q --filter label=com.docker.compose.project=olympus-b15-recovery)"
+trap cleanup EXIT
+"${DC[@]}" -f "$PRIVATE/paused.yml" up -d --build --wait > "$PRIVATE/compose.log" 2>&1
+"${DC[@]}" exec -T postgres pg_dump --version > "$PRIVATE/pg-version.txt"
+"${DC[@]}" exec -T postgres pg_restore --version >> "$PRIVATE/pg-version.txt"
+"${DC[@]}" exec -T backend node <<'JS'
+const fs=require('node:fs/promises'),bcrypt=require('bcrypt'),{pool}=require('./dist/database');
+const {createSessionService}=require('./dist/services/sessions'),{createPasswordResetService}=require('./dist/services/passwordReset');
+(async()=>{try{
+ if(process.env.DB_NAME!=='olympus_e2e')throw Error('destino_no_sintetico');
+ const u=(await pool.query('INSERT INTO users(username,email,password) VALUES($1,$2,$3) RETURNING id',['Antes','antes@example.test',await bcrypt.hash('Clave-ensayo-1A',4)])).rows[0].id;
+ await fs.mkdir('/app/uploads/note-images',{recursive:true});
+ await fs.writeFile('/app/uploads/note-images/original.png',Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR42mM4ISeHFTEMLQkAkL9BAc9woTwAAAAASUVORK5CYII=','base64'));
+ await pool.query("INSERT INTO notes(user_id,title,images) VALUES($1,'Anterior',ARRAY['/note-images/original.png'])",[u]);
+ await createSessionService(pool).login('antes@example.test','Clave-ensayo-1A');await createPasswordResetService(pool).issue('antes@example.test');
+}catch{process.stderr.write('preparacion_bloqueada\n');process.exitCode=1;}finally{await pool.end();}})();
+JS
+# Pausa total: no login, refresh, reset, mutaciones ni trabajos mientras se copia.
+"${DC[@]}" stop -t 15 caddy-e2e frontend backend >> "$PRIVATE/compose.log" 2>&1
+BACKEND_ID=$("${DC[@]}" ps -aq backend)
+test "$(docker inspect -f '{{.State.ExitCode}}' "$BACKEND_ID")" = 0
+"${DC[@]}" exec -T postgres sh -c 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' > "$PRIVATE/db.dump"
+"${DC[@]}" exec -T postgres pg_restore -l < "$PRIVATE/db.dump" > "$PRIVATE/db.list"
+docker run --rm --network none -v olympus-b15-cutover_uploads_data:/data:ro alpine:3.25 tar -C /data -cf - . > "$PRIVATE/uploads.tar"
+tar -tf "$PRIVATE/uploads.tar" > "$PRIVATE/uploads.list"
+docker run --rm --network none -v olympus-b15-cutover_uploads_data:/data:ro alpine:3.25 sh -c 'cd /data && find . -type f -exec sha256sum {} + | sort' > "$PRIVATE/before.files"
+COUNTS='SELECT (SELECT count(*) FROM users),(SELECT count(*) FROM notes),(SELECT count(*) FROM auth_sessions),(SELECT count(*) FROM auth_reset_digests),(SELECT count(*) FROM schema_migrations)'
+"${DC[@]}" exec -T postgres psql -X -At -U e2e -d olympus_e2e -c "$COUNTS" > "$PRIVATE/before.counts"
+"${DC[@]}" run --rm --no-deps migrate >> "$PRIVATE/compose.log" 2>&1
+"${DC[@]}" run --rm --no-deps -e B_ATTACHMENTS_CUTOVER=writes-stopped backend node dist/scripts/backfillAttachments.js > .artifacts/b15/relleno.txt
+"${DC[@]}" run --rm --no-deps -e B_ATTACHMENTS_CUTOVER=writes-stopped backend node dist/scripts/finalizeB.js > .artifacts/b15/finalizacion.txt
+"${DC[@]}" run --rm --no-deps backend node dist/scripts/verifyB.js > .artifacts/b15/posterior.json
+"${DC[@]}" -f "$PRIVATE/active.yml" up -d --wait backend frontend caddy-e2e >> "$PRIVATE/compose.log" 2>&1
+E2E_BASE_URL=https://localhost:18443 node e2e/cutover-check.cjs > .artifacts/b15/comprobacion.txt
+CLEAN=1
+for attempt in $(seq 1 30); do
+ if "${DC[@]}" exec -T backend node < scripts/b15-audit.cjs > .artifacts/b15/limpieza.json; then CLEAN=0; break; fi
+ sleep 1
+done
+test "$CLEAN" = 0
+"${DC[@]}" stop -t 15 caddy-e2e frontend backend >> "$PRIVATE/compose.log" 2>&1
+# Recuperación en volúmenes limpios de otro proyecto, sin arrancar API ni Caddy.
+"${DR[@]}" up -d --wait postgres >> "$PRIVATE/compose.log" 2>&1
+"${DR[@]}" run --rm --no-deps uploads-perms >> "$PRIVATE/compose.log" 2>&1
+"${DR[@]}" exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error' < "$PRIVATE/db.dump"
+docker run --rm -i --network none -v olympus-b15-recovery_uploads_data:/data alpine:3.25 tar -C /data -xf - < "$PRIVATE/uploads.tar"
+"${DR[@]}" exec -T postgres psql -X -At -U e2e -d olympus_e2e -c "$COUNTS" > "$PRIVATE/after.counts"
+docker run --rm --network none -v olympus-b15-recovery_uploads_data:/data:ro alpine:3.25 sh -c 'cd /data && find . -type f -exec sha256sum {} + | sort' > "$PRIVATE/after.files"
+cmp "$PRIVATE/before.counts" "$PRIVATE/after.counts"
+cmp "$PRIVATE/before.files" "$PRIVATE/after.files"
+"${DR[@]}" run --rm --no-deps migrate >> "$PRIVATE/compose.log" 2>&1
+"${DR[@]}" run --rm --no-deps -e B_ATTACHMENTS_CUTOVER=writes-stopped backend node dist/scripts/backfillAttachments.js > .artifacts/b15/relleno-recuperado.txt
+"${DR[@]}" run --rm --no-deps -e B_ATTACHMENTS_CUTOVER=writes-stopped backend node dist/scripts/finalizeB.js > .artifacts/b15/finalizacion-recuperada.txt
+"${DR[@]}" run --rm --no-deps backend node dist/scripts/verifyB.js > .artifacts/b15/posterior-recuperado.json
+"${DR[@]}" exec -T postgres psql -X -At -U e2e -d olympus_e2e -c "SELECT (SELECT count(*) FROM auth_sessions WHERE revoked_at IS NULL),(SELECT count(*) FROM auth_reset_digests WHERE used_at IS NULL AND invalidated_at IS NULL)" > "$PRIVATE/invalidacion.txt"
+test "$(cat "$PRIVATE/invalidacion.txt")" = '0|0'
+printf 'pareja_restaurada=1 invalidacion=1 apertura_publica=0\n' > .artifacts/b15/recuperacion.txt
+```
+
+El trap se arma después de las cuatro comprobaciones de ausencia de recursos preexistentes. Así una colisión nunca ejecuta `down` contra una pila ajena. El ensayo usa solo dos nombres de proyecto cerrados y `.env.ci`; no acepta destino, credenciales o proyecto por parámetros. `UPLOADS_DIR=/app/uploads` es absoluto y sin componentes symlink. Las comprobaciones de filesystem B12 siguen siendo obligatorias. Todo `docker run` nuevo lleva `--network none`; los servicios que necesitan PostgreSQL usan Compose A. No se modifica la topología ni Caddy.
+
+Crear `.gitleaks-b15.toml`:
+
+```toml
+[extend]
+useDefault = true
+[allowlist]
+description = "Dependencias y metadatos de Git no son código ni evidencia de esta ejecución"
+paths = ['''(^|/)node_modules/''', '''(^|/)\.git/''']
+```
+
+Crear `scripts/scan-b15.sh`:
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p .artifacts/b15
+# Solo el repositorio y los artefactos generados dentro de él; ninguna raíz del host adicional.
+# --redact evita reproducir secretos incluso al fallar. No se escanea /home ni evidencia externa.
+if docker run --rm --network none --user "$(id -u):$(id -g)" \
+ -v "$PWD":/repo:ro -v "$PWD/.artifacts/b15":/out \
+ zricethezav/gitleaks:v8.21.2 detect --no-git --source /repo --config /repo/.gitleaks-b15.toml \
+ --redact --report-format json --report-path /out/secrets.private.json \
+ > .artifacts/b15/scanner.private.log 2>&1; then RC=0; else RC=$?; fi
+node <<'JS'
+const fs=require('node:fs');let n=-1;
+try{const r=JSON.parse(fs.readFileSync('.artifacts/b15/secrets.private.json','utf8'));if(Array.isArray(r))n=r.length;}catch{}
+fs.writeFileSync('.artifacts/b15/secretos.json',JSON.stringify({hallazgos:n})+'\n');
+JS
+rm -f .artifacts/b15/secrets.private.json .artifacts/b15/scanner.private.log
+test "$RC" = 0
+node -e 'const r=require("./.artifacts/b15/secretos.json");if(r.hallazgos!==0)process.exit(1)'
+printf 'escaneo_secretos_completado\n'
+```
+
+Un hallazgo no se silencia con una exclusión amplia. Si corresponde a una credencial sintética literal ya publicada en fixtures, registrar localmente la revisión y añadir únicamente su fingerprint concreto al mecanismo de exclusión de gitleaks, con justificación; cualquier ampliación necesita figurar en Files y en el resultado revisado. No subir informes detallados de secretos. `scripts/e2e.sh` ejecuta además el escáner B9, que inspecciona gzip, zip, HTML y logs buscando los digests sintéticos; gitleaks no sustituye esa inspección de contenedores comprimidos. La imagen del escáner se obtiene antes de las pruebas, sin darle red durante su ejecución. No ejecutar este escáner sobre producción o carpetas de evidencia externas.
+
+Añadir a `.gitignore` la línea `/.artifacts/b15/`, y ejecutar `chmod +x scripts/rehearse-b15.sh scripts/scan-b15.sh`. Esperado rc 0.
+
+Texto exacto de documentación: en `docs/despliegue.md`, sustituir el primer párrafo bajo «Lo primero: no hay vuelta atrás a imágenes viejas» por:
+
+> Las migraciones 004_identidad_normalizada.sql, 005_comparticion_privada.sql, 006_sesiones_persistidas.sql, 007_registro_adjuntos.sql, 008_reservas_y_borrado_adjuntos.sql, 009_propiedad_grupos.sql, 010_invitaciones_grupos.sql y 011_retirada_tokens_heredados.sql cambian datos y contratos de B. No hay vuelta atrás arrancando imágenes viejas sobre esos volúmenes. 006 invalida credenciales, 005 revoca concesiones de papelera y 011 retira las tablas de tokens y su función. Recuperar requiere restaurar conjuntamente PostgreSQL y uploads de la pareja consistente previa al corte, en volúmenes limpios y aislados, y repetir B corregido. No se ofrece down ni se reabren estáticos o tokens históricos.
+
+Sustituir el bloque SQL de invalidación B8 y su párrafo siguiente por este texto exacto:
+
+> Después de restaurar, con API y workers parados, ejecutar primero el runner de B corregido. Ejecutar después `node dist/scripts/backfillAttachments.js` y `node dist/scripts/finalizeB.js` con `B_ATTACHMENTS_CUTOVER=writes-stopped`, y `node dist/scripts/verifyB.js`. Estos ejecutables existen en la imagen backend; el ensayo local comprueba su ejecución real. El finalizador incrementa auth_version, revoca auth_sessions e invalida auth_reset_digests, sin consultar tablas retiradas por 011. Nunca usar la reejecución del ledger como sustituto de esa invalidación. Si una copia anterior a 006 bloquea en identidad, propiedad o adjuntos, mantener mantenimiento y resolver localmente antes de continuar. Esta guía no autoriza consultar ni modificar producción.
+
+Añadir al final de `docs/despliegue.md` este apartado exacto:
+
+```md
+## Corte único de B y recuperación ensayada
+
+B se despliega solo al terminar B15, decisión a5_single_deployment_2026_12_16. La aprobación del plan b15_plan_tonight_ok_2026_12_17 no autoriza código ni producción. El código requiere el OK separado de Nix; la entrada en lavado exige gate, e2e y revisión de Claude. El cambio de dominio se realiza en otra ventana. Caddy productivo requiere su propia aprobación y B no lo modifica.
+
+El ensayo local se ejecuta desde la raíz con Node 24, Docker Compose y las dependencias de la cadena A instaladas, una orden cada vez:
+
+    scripts/rehearse-b15.sh --check
+    scripts/rehearse-b15.sh --run
+    scripts/scan-b15.sh
+
+El primer comando comprueba ejecutables, archivos y Compose sin crear datos. El segundo solo acepta los proyectos olympus-b15-cutover y olympus-b15-recovery, la configuración sintética .env.ci y volúmenes inicialmente ausentes. Si existen, se detiene sin borrarlos. No acepta un destino productivo. Ejecuta pausa y drenaje, copia PostgreSQL/uploads del mismo instante, runner, relleno, invalidación, verificación posterior, comprobación sintética por HTTP, reanudación del worker, limpieza completa y restauración en otro proyecto. Compara recuentos y hashes privados, vuelve a aplicar B e invalida credenciales otra vez sin abrir la API recuperada. Destruye únicamente sus propios volúmenes al terminar. Conserva recuentos, resultado y duración en .artifacts/b15; elimina dumps, archivos de volumen, listas de paths y material de autenticación del ensayo. La prueba testDb cutoverB confirma asimismo bajas y borrado físico, y los casos de migración comparan vacío con histórico, ledger y checksum.
+
+El tercer comando usa gitleaks v8.21.2, sin red, sobre el repositorio y artefactos generados exclusivamente dentro de él. Conserva solo el número de hallazgos. El e2e de A ya añade scan-reset-artifacts.cjs sobre logs, HTML y trazas comprimidas; ambos controles son obligatorios. Un fallo conserva la aplicación en mantenimiento. No se copian datos privados, dumps reales ni evidencias operativas a CI.
+
+Antes de proponer el corte productivo, Nix autoriza por separado el preflight agregado; resuelve localmente colisiones, propietarios y referencias ambiguas; fija presupuesto global, reserva libre y espacio para originales, canónicos, temporales, cuarentena y copia; confirma retención y ventana de recuperación. No se inventan números a partir del clon. UPLOADS_DIR debe ser absoluto y no contener componentes symlink. Verificar Node 24, Alpine y aarch64 con el ensayo de sharp aceptado en B12. No se repite ese ensayo en un commit sin cambios nativos. Verificar correo sin volver a rotar Gmail: su rotación de 2026-12-07 ya está cerrada.
+
+Para el corte, anunciar nuevo login para todos, enlaces pendientes anulados y pausa. Detener también login, refresh, reset, cargas, papelera, recordatorios y worker; drenar operaciones iniciadas y detener la API anterior antes de cambios de esquema. No llamar solo lectura a dejar el código viejo conectado. Con todos los escritores parados, tomar la pareja consistente de PostgreSQL y uploads por el procedimiento A y verificar catálogo, archivo y espacio. La comprobación sintética aún no existe en esa copia. Mantener el commit anterior y configuración en el circuito privado, nunca en fixtures.
+
+Ejecutar el runner de A, completar el delta de backfill y aplicar decisiones locales de cuarentena. Ejecutar el finalizador solo después de reconciliar. El modo posterior debe ser apto: ninguna tabla requerida ausente; sin colisiones, escapes, asociaciones incorrectas, archivos activos ausentes, objetos publicables sin recodificación, diferencias de cuota, referencias históricas pendientes, reservas vencidas ni jobs sin avance. Confirmar que cada decisión prevista tiene reason=decision_operador, estado no publicable y ninguna asociación servible. Solo se publican recuentos. Los excesos de cuota no borran datos ni bloquean lectura, pero impiden nuevas subidas. Conservar originales y metadatos privados hasta cerrar la ventana de recuperación; no eliminar huérfanos por edad.
+
+Con tráfico público en mantenimiento, Nix debe autorizar específicamente crear las cuentas de comprobación y sus buzones controlados. Tras la copia, comprobar salud, login nuevo, nota con imagen, compartir/revocar, medio denegado a otro usuario, grupo/invitación aceptada, reset por el transporte previsto y cabeceras reales. El ensayo local usa Mailpit; no afirma haber comprobado SMTP productivo. Reanudar el worker solo después de verificar registro y asociaciones. Borrar primero grupos de comprobación, después sus cuentas por las rutas reautenticadas y esperar a que terminen sus trabajos. Comprobar cero cuentas, contenido, bytes o reservas pendientes de esas pruebas; encolar no es limpiar. Los tombstones técnicos sin identidad pueden permanecer y siguen contados. Nix da conformidad antes de reabrir. Si falta autorización, limpieza o reconciliación, o se supera la pausa aprobada, no reabrir.
+
+Ante fallo, detener API y workers, conservar el estado fallido en el circuito privado y restaurar PostgreSQL/uploads de la misma pareja en volúmenes limpios aislados. No arrancar el código antiguo públicamente, no restaurar solo una mitad y no reutilizar la copia nocturna como si fuera la del corte. Volver a aplicar B corregido, invalidar sesiones y resets y repetir verificaciones. Antes de reabrir escrituras no se pierden cambios nuevos de usuarios porque no se aceptaron; sí se pierde trabajo de migración o comprobación posterior a la copia. Después de reabrir se pierden altas, notas, adjuntos, claves, permisos, membresías y bajas posteriores. Correo, descargas y copias externas no se deshacen. Preferir reparar hacia delante cuando sea viable. Nix reconcilia revocaciones, bajas y transferencias antes de abrir una restauración; si no puede establecer el estado seguro, mantener mantenimiento.
+
+La retención real de backups y de la copia previa queda pendiente de confirmación de Nix y bloquea la propuesta productiva. No se promete borrado instantáneo en copias ni revocación de contenido descargado. Los límites de abuso en memoria se reinician y una segunda réplica exige almacén compartido; cuotas y autorizaciones siguen persistidas. La copia de IONOS sigue siendo una acción externa pendiente de Nix: aceptar B para Oracle no certifica su retirada.
+```
+
+- [ ] **Step 4: Verde, ensayo y puerta 15b.** Ejecutar, en este orden y una orden cada vez, después de formatear y confirmar:
+
+```bash
+scripts/gate.sh
+scripts/e2e.sh
+scripts/rehearse-b15.sh --check
+scripts/rehearse-b15.sh --run
+scripts/scan-b15.sh
+```
+
+Esperado: todos rc 0; backend 65 suites/693 casos, PG 42/439, Vitest 46/279, e2e 58 passing y 1 skipped. El check escribe `comandos_disponibles`; el ensayo deja `ensayo_resultado=0`, pareja_restaurada=1, invalidacion=1, apertura_publica=0, limpieza con cinco ceros e informes posteriores aptos; el escáner deja `hallazgos:0`. Cualquier diferencia debe explicarse por caso y archivo, sin ajustar cifras a ciegas. El gate incluye una sola ejecución de `test:pg`, logSinks y las regresiones hotfix, no ejecutar nuevamente las suites dirigidas en este commit. El e2e ejecuta toda su cadena A y ninguna prueba añade `docker run` con red. La recuperación de Compose es adicional a testDb y no se presenta un mock como restauración.
+
+Claude contrasta el archive, verifica 004 a 010 inmutables y la lista cerrada de archivos, revisa el único renombre declarado y registra resultado/hash. Sobre el merge final en lavado ejecutar una vez el gate completo y e2e, sin una segunda ejecución sobre el mismo merge. No repetir el ensayo de recuperación si su árbol no cambió; adjuntar su resultado registrado. Nix decide después sobre producción, nunca dentro de estos comandos.
+
+- [ ] **Step 5: Formato y tipos.** `backend/node_modules/.bin/prettier --write backend/src/__tests__/pg/cutoverB.test.ts e2e/cutover-check.cjs e2e/tests/corte-final.spec.ts scripts/b15-audit.cjs`; después `npm --prefix backend run typecheck`, `npm --prefix frontend run typecheck`, `frontend/node_modules/.bin/tsc --noEmit -p e2e/tsconfig.json`, `bash -n scripts/rehearse-b15.sh`, `bash -n scripts/scan-b15.sh` y `git diff --check`; rc 0. Markdown sigue excluido por A1. No instalar paquetes durante redacción ni ejecutar este bloque ahora.
+- [ ] **Step 6: Commit.** `git add docs/despliegue.md .gitignore scripts/rehearse-b15.sh scripts/b15-audit.cjs scripts/scan-b15.sh .gitleaks-b15.toml e2e/cutover-check.cjs e2e/tests/corte-final.spec.ts backend/src/__tests__/pg/cutoverB.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "docs(corte): ensaya recuperación y cierra la aceptación de B"`; rc 0. Adjuntar resultados agregados al commit sin confirmar artefactos, dumps ni credenciales.
+
+**Cierre de cada entrega anterior:** B5 (2917), búsqueda y selección: 15.1/15.2/15.4; B8 (8254), origen en sessionHttp: 15.3; B8 (8256,8444,9506), retirada de tablas/limpieza y recuperación: 15.6/15.8, la limpieza activa ya es la nueva en la base. B9 (9882,10697,10855), lector histórico: aislado y conservado solo para inventario previo por la razón de spec 5.9; tablas retiradas en 15.6. B9 (10480,11139), cubos/reset/429 real: 15.1/15.2/15.4. B10 (13233), postKeys obligatorias y cuarentenas: 15.7. B11 (13369,14834), límites/CSP/recursos y ensayo: 15.1 a 15.4 y 15.8. B12 (14846,15785,16107,16728,16927), contratos images, pipeline/worker, pausa, raíz absoluta, cuotas y limpieza: 15.2/15.5/15.7/15.8; eliminación física de columnas/originales limitada por ventana de recuperación y retención pendiente de Nix. B13 (16944,18558), 009, bajas, limpieza sintética e incoherencias: 15.7/15.8; resolución de datos privados y presupuesto/retención siguen decisiones operativas locales. B14 (18564,19183,19699), 010, cinco estados, modo posterior, invitación/aceptación y bajas: 15.5/15.7/15.8. No se interpreta una ausencia requerida como cero. No hay una funcionalidad de producto pendiente de A; quedan el OK de código y las autorizaciones/datos operativos que solo Nix puede dar.
 
 El apartado anterior, incremento 15, es el único contrato de espera y aceptación pendiente de detallar. Tendrá su plan ejecutable con código, pruebas y comandos sobre las interfaces efectivamente entregadas por A y los incrementos previos de B. El incremento 5 consume el runner y `testDb` de A2 y ocupa `004_identidad_normalizada.sql` para B-M1; el incremento 6 ocupa `005_comparticion_privada.sql` para B-M3. `006_sesiones_persistidas.sql` corresponde a B8 y `007_registro_adjuntos.sql` a B10. B11 no toma ningún archivo SQL: consume 006 y 007 y no necesita migración. B12 toma `008_reservas_y_borrado_adjuntos.sql`, que completa B-M6 con reservas, expiración materializada de pendientes y `file_deletion_jobs`. B13 toma `009_propiedad_grupos.sql` para B-M4, propietario restrictivo, autoría nullable, vistas e integridad diferida de la membresía owner. B14 toma `010_invitaciones_grupos.sql` para B-M5, ciclo de cinco estados, caducidad de siete días y unicidad de pendiente por grupo y destinatario, sin reclasificar membresías existentes. El incremento 7 consume los helpers y comandos existentes de `e2e/`. Los posibles números SQL de B15 los confirma el coordinador antes de implementar.
