@@ -20681,7 +20681,7 @@ En `preflightMetrics.ts` importar `legacyMetricSql, legacyMetricTables`, sustitu
 En `preflightB.ts` importar `legacyMetricTables, retiredObject`. Añadir `'no_aplicable_retirado'` a `Value`. En `encodeReport`, el guard de valores acepta exclusivamente `value === 'no_aplicable_retirado' && key in legacyMetricTables`, junto a las categorías ya existentes. Después de leer `actual` y antes de contar ausentes insertar:
 
 ```ts
-const hasLedger=Boolean((await q("SELECT to_regclass('schema_migrations') t")).rows[0].t);
+const hasLedger=Boolean((await q("SELECT to_regclass('public.schema_migrations') AS t")).rows[0]?.t);
 const retired=hasLedger && (await q("SELECT 1 FROM schema_migrations WHERE version='011'")).rowCount===1;
 ```
 
@@ -20737,7 +20737,7 @@ Añadir `import path from 'path'` y `migrationsWith` a los imports de ese archiv
 
 ### Task 15.7: Verificación posterior obligatoria y finalización bajo pausa
 
-**Files:** crear `backend/src/scripts/postflightMetrics.ts`, `backend/src/scripts/verifyB.ts`, `backend/src/scripts/finalizeB.ts`, `backend/src/__tests__/pg/postflightB.test.ts`; modificar `backend/src/scripts/preflightB.ts`, `backend/src/attachments/metrics.ts`. El CLI previo `preflightB` conserva su finalidad y su transacción de solo lectura.
+**Files:** crear `backend/src/scripts/postflightMetrics.ts`, `backend/src/scripts/verifyB.ts`, `backend/src/scripts/finalizeB.ts`, `backend/src/__tests__/pg/postflightB.test.ts backend/src/__tests__/preflightB.test.ts`; modificar `backend/src/scripts/preflightB.ts`, `backend/src/attachments/metrics.ts`, `backend/src/__tests__/preflightB.test.ts`. El CLI previo `preflightB` conserva su finalidad y su transacción de solo lectura.
 
 **Interfaces:** Consumes: 004 a 011, `registryMetrics`, inventario/decisiones B10, reservas/jobs B12 y estados efectivos B14. Produces: `modo: posterior`, todas las tablas B obligatorias, recuentos de sesiones/refresh/reset/invitaciones/adjuntos, comprobación de decisiones aplicadas y cero referencias sin reconciliar. Una excepción SQL, ausencia requerida o un contador sin medir implica informe incompleto. El cierre de columnas históricas vacía sus valores solo después de comprobar reconciliación; conserva el inventario privado para la ventana de recuperación. El postflight no escribe ni vacía nada.
 
@@ -20842,6 +20842,19 @@ export async function postflightMetrics(c:ClientBase,planned:Decision[]) {
 
 En `preflightB.ts`, importar los tres exports anteriores. Cambiar `emptyReport` a `emptyReport(mode:'previo'|'posterior'='previo')`, incluir `postflightKeys` en la lista de claves y devolver `modo:mode`. Para las siete claves nuevas, el valor inicial es `mode==='previo' ? 'no_aplicable_modo_previo' : 'no_medido'`; para las anteriores no cambia. Añadir `'no_aplicable_modo_previo'` a `Value`. `encodeReport` usa `emptyReport(report.modo as 'previo'|'posterior')`, admite solo esos dos modos y permite esa nueva categoría únicamente si `report.modo==='previo' && postflightKeys.includes(key)`. No permitirla para postKeys de adjuntos, invitaciones o resets.
 
+En `backend/src/__tests__/preflightB.test.ts`, añadir `import {postflightKeys} from '../scripts/postflightMetrics';`. El caso existente `el codificador solo emite las claves y categorías cerradas` sustituye únicamente la aserción de claves y su comprobación de valores iniciales por:
+
+```ts
+expect(Object.keys(report.metricas)).toEqual([
+ ...Object.keys(metricSql),...attachmentMetricKeys,...postKeys,...postflightKeys,
+]);
+for(const [key,value] of Object.entries(report.metricas))
+ expect(value).toBe(postflightKeys.includes(key)?'no_aplicable_modo_previo':'no_medido');
+expect(Object.values(emptyReport('posterior').metricas).every(v=>v==='no_medido')).toBe(true);
+```
+
+Conservar sus comprobaciones de rechazo de claves/valores abiertos, nombres y número de casos. La consulta nueva del ledger usa `public.schema_migrations`, igual que el fake existente; no ampliar el mock para disimular un fallo SQL. Delta cero.
+
 Añadir el sexto argumento `mode:'previo'|'posterior'='previo'` a `inspectPreflight` y construir `emptyReport(mode)`. Después de establecer `retired` y antes de las consultas de métricas insertar:
 
 ```ts
@@ -20903,7 +20916,7 @@ if(require.main===module)void runPreflight(async()=>{
 }).then(code=>{process.exitCode=code;},()=>{process.stderr.write('verificacion_incompleta\n');process.exitCode=2;});
 ```
 
-El CLI posterior exige `--decisiones` con una ruta absoluta fuera del repositorio, incluso cuando el archivo declara explícitamente cero decisiones. Reutiliza el mismo archivo aprobado para el backfill y para la comprobación posterior; omitirlo nunca convierte decisiones previstas en cero. Sus permisos y tamaño siguen siendo validados por `readDecisions`.
+El CLI posterior exige `--decisiones` con una ruta absoluta fuera del repositorio, incluso cuando el archivo declara explícitamente cero decisiones. Reutiliza el mismo archivo aprobado para el backfill y para la comprobación posterior; omitirlo nunca convierte decisiones previstas en cero. El operador conserva permisos 0600; `readDecisions` valida ubicación fuera del repositorio, archivo regular, tamaño y formato, y rechaza el symlink final.
 
 Crear `finalizeB.ts`:
 
@@ -20946,8 +20959,8 @@ if(require.main===module)void(async()=>{
 La llamada destructiva no se incorpora al arranque ni al runner: solo al procedimiento de corte bajo pausa después del backfill. Se ejecuta después de comprobar la pareja de recuperación. Si falla, rollback conserva arrays y credenciales. La segunda ejecución puede incrementar de nuevo la época, lo cual es deliberado para recuperación; no restaura credenciales ni elimina el archivo original. La verificación posterior completa sigue siendo obligatoria después.
 
 - [ ] **Step 4: Verde.** `npm --prefix backend run test:pg -- --runTestsByPath src/__tests__/pg/postflightB.test.ts src/__tests__/pg/attachmentPreflight.test.ts src/__tests__/pg/invitationPreflight.test.ts`; después `npm --prefix backend test -- --runInBand --runTestsByPath src/__tests__/preflightB.test.ts src/__tests__/logSinks.test.ts`; rc 0. Delta +1/+4 PG. Se comprueba cada tabla requerida ausente y cuarentena realmente aplicada, no solo el contador previsto.
-- [ ] **Step 5: Formato y tipos.** `backend/node_modules/.bin/prettier --write backend/src/scripts/postflightMetrics.ts backend/src/scripts/verifyB.ts backend/src/scripts/finalizeB.ts backend/src/scripts/preflightB.ts backend/src/attachments/metrics.ts backend/src/__tests__/pg/postflightB.test.ts`; después `npm --prefix backend run typecheck`; rc 0.
-- [ ] **Step 6: Commit.** `git add backend/src/scripts/postflightMetrics.ts backend/src/scripts/verifyB.ts backend/src/scripts/finalizeB.ts backend/src/scripts/preflightB.ts backend/src/attachments/metrics.ts backend/src/__tests__/pg/postflightB.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(corte): exige verificación posterior completa"`; rc 0.
+- [ ] **Step 5: Formato y tipos.** `backend/node_modules/.bin/prettier --write backend/src/scripts/postflightMetrics.ts backend/src/scripts/verifyB.ts backend/src/scripts/finalizeB.ts backend/src/scripts/preflightB.ts backend/src/attachments/metrics.ts backend/src/__tests__/pg/postflightB.test.ts backend/src/__tests__/preflightB.test.ts`; después `npm --prefix backend run typecheck`; rc 0.
+- [ ] **Step 6: Commit.** `git add backend/src/scripts/postflightMetrics.ts backend/src/scripts/verifyB.ts backend/src/scripts/finalizeB.ts backend/src/scripts/preflightB.ts backend/src/attachments/metrics.ts backend/src/__tests__/pg/postflightB.test.ts backend/src/__tests__/preflightB.test.ts` y `git -c user.name=Codex -c user.email=codex@localhost commit -m "feat(corte): exige verificación posterior completa"`; rc 0.
 
 ### Task 15.8: Ensayar corte y recuperación aislados, documentar y cerrar 15b
 
