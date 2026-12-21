@@ -148,7 +148,11 @@ describe('validateEnv: variables del arranque (K-11, K-20, K-88)', () => {
   });
 
   it('refuses to start in production without API_URL, also when it is empty', () => {
-    const production = { ...base, NODE_ENV: 'production' };
+    const production = {
+      ...base,
+      NODE_ENV: 'production',
+      ALLOWED_ORIGINS: 'https://notas.example.test',
+    };
     expect(() => validateEnv(production)).toThrow('API_URL is required in production');
     expect(() => validateEnv({ ...production, API_URL: '' })).toThrow(
       'API_URL is required in production'
@@ -156,6 +160,54 @@ describe('validateEnv: variables del arranque (K-11, K-20, K-88)', () => {
     expect(validateEnv({ ...production, API_URL: 'https://notas.example.test/api' }).NODE_ENV).toBe(
       'production'
     );
+  });
+
+  describe.each(['ALLOWED_ORIGINS', 'FRONTEND_URL', 'APP_URL'])('%s', name => {
+    it('accepts http(s) origins, trimming entries and ignoring empty entries', () => {
+      const value = ' , https://notas.example.test, , http://localhost:3000, ';
+      expect(validateEnv({ ...base, [name]: value })).toHaveProperty(name, value);
+    });
+
+    it('takes an empty value as absent outside production', () => {
+      expect(validateEnv({ ...base, [name]: '' })).toHaveProperty(name, undefined);
+    });
+
+    it.each([
+      'https://private.example.test/',
+      'https://private.example.test/path',
+      'ftp://private.example.test',
+      'invalid-origin',
+      'https://notas.example.test, https://private.example.test/path',
+    ])('rejects %p with the key and format, without echoing the value', value => {
+      const parse = () =>
+        validateEnv({ ...base, ALLOWED_ORIGINS: 'https://notas.example.test', [name]: value });
+      expect(parse).toThrow(
+        `${name} must be a list of http(s) origins such as https://example.com without a path or trailing slash`
+      );
+      expect(parse).not.toThrow(value);
+    });
+  });
+
+  it.each([undefined, ''])('refuses to start in production with ALLOWED_ORIGINS=%p', value => {
+    expect(() =>
+      validateEnv({
+        ...base,
+        NODE_ENV: 'production',
+        API_URL: 'https://notas.example.test/api',
+        ALLOWED_ORIGINS: value,
+      })
+    ).toThrow('ALLOWED_ORIGINS is required in production');
+  });
+
+  it('accepts the local https origin used by compose in production', () => {
+    expect(
+      validateEnv({
+        ...base,
+        NODE_ENV: 'production',
+        API_URL: 'https://localhost:18443',
+        ALLOWED_ORIGINS: 'https://localhost:18443',
+      }).ALLOWED_ORIGINS
+    ).toBe('https://localhost:18443');
   });
 });
 

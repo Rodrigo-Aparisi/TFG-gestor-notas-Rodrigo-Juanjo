@@ -37,6 +37,27 @@ const isAbsoluteHttpUrl = (value: string): boolean => {
   }
 };
 
+/** Mismas entradas y orígenes que csrfOrigins, sin incluir valores en los errores. */
+const originList = (name: string) =>
+  optionalText(
+    z.string().refine(
+      value =>
+        value
+          .split(',')
+          .map(s => s.trim())
+          .filter(Boolean)
+          .every(s => {
+            try {
+              const url = new URL(s);
+              return (url.protocol === 'http:' || url.protocol === 'https:') && url.origin === s;
+            } catch {
+              return false;
+            }
+          }),
+      `${name} must be a list of http(s) origins such as https://example.com without a path or trailing slash`
+    )
+  );
+
 /** Variables de la base de datos: las usan el pool de la app y el ejecutor de migraciones. */
 const dbShape = {
   DB_HOST: z.string().min(1, 'DB_HOST is required'),
@@ -106,9 +127,9 @@ const envShape = {
   ),
   APP_URL_2: optionalText(z.string()),
   UPLOADS_DIR: optionalText(z.string()),
-  ALLOWED_ORIGINS: optionalText(z.string()),
-  FRONTEND_URL: optionalText(z.string()),
-  APP_URL: optionalText(z.string()),
+  ALLOWED_ORIGINS: originList('ALLOWED_ORIGINS'),
+  FRONTEND_URL: originList('FRONTEND_URL'),
+  APP_URL: originList('APP_URL'),
   ...mailShape,
   ...rateLimitShape,
 };
@@ -159,6 +180,13 @@ const envSchema = z.object(envShape).superRefine((env, ctx) => {
       code: z.ZodIssueCode.custom,
       path: ['API_URL'],
       message: 'API_URL is required in production',
+    });
+  }
+  if (env.NODE_ENV === 'production' && env.ALLOWED_ORIGINS === undefined) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['ALLOWED_ORIGINS'],
+      message: 'ALLOWED_ORIGINS is required in production',
     });
   }
 });

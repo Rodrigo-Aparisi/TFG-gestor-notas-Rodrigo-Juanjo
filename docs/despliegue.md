@@ -291,6 +291,24 @@ El tercer comando lo ejecuta el coordinador con gitleaks v8.21.2 preparado y reg
 
 Antes de proponer el corte productivo, Nix autoriza por separado el preflight agregado; resuelve localmente colisiones, propietarios y referencias ambiguas; fija presupuesto global, reserva libre y espacio para originales, canónicos, temporales, cuarentena y copia; confirma retención y ventana de recuperación. No se inventan números a partir del clon. UPLOADS_DIR debe ser absoluto y no contener componentes symlink. Verificar Node 24, Alpine y aarch64 con el ensayo de sharp aceptado en B12. No se repite ese ensayo en un commit sin cambios nativos. Verificar correo sin volver a rotar Gmail: su rotación de 2026-12-07 ya está cerrada.
 
+Antes del corte, listar por nombre las claves RATE_LIMIT_* del .env del servidor y comprobar los orígenes, sin imprimir valores:
+
+```bash
+for k in $(grep -oE '^RATE_LIMIT_[A-Z0-9_]+=' .env); do echo "${k%=}"; done
+for k in ALLOWED_ORIGINS APP_URL API_URL; do if grep -q "^$k=." .env; then echo "$k: presente"; else echo "$k: falta o vacía"; fi; done
+```
+
+Retirar o revisar cada RATE_LIMIT_* configurada frente a B15; ya actúan en todos los entornos. Estos son los máximos y ventanas predeterminados, no valores del servidor. Los máximos vacíos usan el predeterminado; las ventanas son milisegundos positivos y no admiten vacío:
+
+- RATE_LIMIT_LOGIN_MAX (10 por cuenta normalizada) y RATE_LIMIT_LOGIN_IP_MAX (100 por IP): fallos de login (401 o abortos), con RATE_LIMIT_LOGIN_MS (15 min).
+- RATE_LIMIT_PASSWORD_RESET_MAX (3 por cuenta normalizada) y RATE_LIMIT_RESET_IP_MAX (100 por IP): solicitudes de recuperación, con RATE_LIMIT_RESET_MS (1 h).
+- RATE_LIMIT_PASSWORD_VALIDATE_MAX y RATE_LIMIT_PASSWORD_RESET_CONFIRM_MAX (30 cada uno por IP): validaciones del enlace y confirmaciones de contraseña, contadas por separado con RATE_LIMIT_LOGIN_MS (15 min).
+- RATE_LIMIT_GENERAL_MAX (300 peticiones API por usuario), RATE_LIMIT_STRICT_MAX (30 operaciones sensibles en users/search-users por usuario), RATE_LIMIT_UPLOADS_MAX (120 peticiones de medios por usuario) y RATE_LIMIT_IP_MAX (6000 peticiones API por IP, salvo salud): con RATE_LIMIT_MINUTE_MS (1 min).
+- RATE_LIMIT_ATTACHMENT_MAX (20 subidas de imágenes por usuario): con RATE_LIMIT_UPLOAD_MS (10 min).
+- RATE_LIMIT_CONTACT_MAX (5 mensajes de contacto por IP) y RATE_LIMIT_REGISTER_MAX (30 intentos de registro por IP), contados por separado: con RATE_LIMIT_HOUR_MS (1 h).
+
+Si falta ALLOWED_ORIGINS, APP_URL o API_URL, completar antes de seguir. Nix debe confirmar que corresponden a los orígenes públicos https previstos, sin ruta ni barra final. Un origen bien formado pero equivocado, como el http://localhost predeterminado de Compose, permite arrancar el backend y rechaza todas las peticiones del navegador desde el dominio público.
+
 Para el corte, anunciar nuevo login para todos, enlaces pendientes anulados y pausa. Detener también login, refresh, reset, cargas, papelera, recordatorios y worker; drenar operaciones iniciadas y detener la API anterior antes de cambios de esquema. No llamar solo lectura a dejar el código viejo conectado. Con todos los escritores parados, tomar la pareja consistente de PostgreSQL y uploads por el procedimiento A y verificar catálogo, archivo y espacio. La comprobación sintética aún no existe en esa copia. Mantener el commit anterior y configuración en el circuito privado, nunca en fixtures.
 
 Ejecutar el runner de A, completar el delta de backfill y aplicar decisiones locales de cuarentena. Backfill y verificación posterior consumen el mismo archivo privado aprobado mediante --decisiones /run/b15/decisiones.json; nunca se omite para presentar como cero lo que no se comprobó. Ejecutar el finalizador solo después de reconciliar. El modo posterior debe ser apto: ninguna tabla requerida ausente; sin colisiones, escapes, asociaciones incorrectas, archivos activos ausentes, objetos publicables sin recodificación, diferencias de cuota, referencias históricas pendientes, reservas vencidas ni jobs sin avance. Confirmar que cada decisión prevista tiene reason=decision_operador, estado no publicable y ninguna asociación servible. Solo se publican recuentos. Los excesos de cuota no borran datos ni bloquean lectura, pero impiden nuevas subidas. Conservar originales y metadatos privados hasta cerrar la ventana de recuperación; no eliminar huérfanos por edad.
