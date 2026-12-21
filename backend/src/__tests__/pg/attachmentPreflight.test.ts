@@ -105,6 +105,7 @@ it('cuenta estados y asociaciones sin marcar publicable un original', async () =
     await fsp.unlink(path.join(migrationsDir, '008_reservas_y_borrado_adjuntos.sql'));
     await fsp.unlink(path.join(migrationsDir, '009_propiedad_grupos.sql'));
     await fsp.unlink(path.join(migrationsDir, '010_invitaciones_grupos.sql'));
+    await fsp.unlink(path.join(migrationsDir, '011_retirada_tokens_heredados.sql'));
     await runMigrations({
       connection: previous.connection,
       migrationsDir,

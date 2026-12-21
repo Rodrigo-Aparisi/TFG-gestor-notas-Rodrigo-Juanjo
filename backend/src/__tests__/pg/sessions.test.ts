@@ -64,7 +64,10 @@ it('login conserva contraseña literal, normaliza identidad y guarda solo digest
   expect(rows).toHaveLength(2);
   expect(rows.map(r => r.digest)).toContain(digest(a.refresh));
   expect(JSON.stringify(rows)).not.toContain(a.refresh);
-  expect((await db.pool.query('SELECT count(*)::int n FROM refresh_tokens')).rows[0].n).toBe(0);
+  expect(
+    (await db.pool.query("SELECT to_regclass('public.refresh_tokens') IS NULL AS retired")).rows[0]
+      .retired
+  ).toBe(true);
   await expect(svc.login('ana@example.test', password.trim())).rejects.toMatchObject({
     statusCode: 401,
   });
@@ -166,7 +169,10 @@ it('logout reconoce el digest consumido y el Bearer de otra sesión', async () =
   await svc.logout(a.refresh, c.token);
   await expect(svc.rotate(b.refresh)).rejects.toMatchObject({ statusCode: 401 });
   await expect(svc.authorize(readAccess(c.token, now))).rejects.toMatchObject({ statusCode: 401 });
-  expect((await db.pool.query('SELECT count(*)::int n FROM revoked_tokens')).rows[0].n).toBe(0);
+  expect(
+    (await db.pool.query("SELECT to_regclass('public.revoked_tokens') IS NULL AS retired")).rows[0]
+      .retired
+  ).toBe(true);
 });
 it('un Bearer inválido no impide logout con cookie', async () => {
   const a = await login();

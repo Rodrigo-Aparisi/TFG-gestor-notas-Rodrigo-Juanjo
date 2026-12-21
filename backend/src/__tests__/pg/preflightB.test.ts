@@ -1,7 +1,9 @@
+import path from 'path';
 import fs from 'fs';
 import { Client } from 'pg';
 import {
   createEmptyDb,
+  migrationsWith,
   applyHistorically,
   withClient,
   EmptyDb,
@@ -189,11 +191,18 @@ it('antes de 006 cuenta todos los estados heredados y distingue la tabla de dige
   ).toBe(5);
 });
 it('después de 006 separa digests y legado y solo marca no aplicable la tabla ausente', async () => {
-  await runMigrations({
-    connection: db.connection,
-    migrationsDir: MIGRATIONS_DIR,
-    manifestPath: MANIFEST_PATH,
-  });
+  const prior = migrationsWith({});
+  try {
+    fs.unlinkSync(path.join(prior, '011_retirada_tokens_heredados.sql'));
+    await runMigrations({
+      connection: db.connection,
+      migrationsDir: prior,
+      manifestPath: MANIFEST_PATH,
+    });
+  } finally {
+    fs.rmSync(prior, { recursive: true, force: true });
+  }
+
   await withClient(db.connection, async c => {
     const id = (
       await c.query(

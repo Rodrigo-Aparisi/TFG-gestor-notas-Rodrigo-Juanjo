@@ -1,3 +1,4 @@
+import { legacyMetricTables, retiredObject } from './legacyPreflightMetrics';
 import { getUploadsDir } from '../config/uploads';
 import { readLegacyRefs, scanInventory, managedStoragePaths } from '../attachments/inventory';
 import {
@@ -30,7 +31,7 @@ import {
   emailPattern,
 } from './preflightMetrics';
 
-type Value = number | 'no_medido' | 'no_aplicable_tabla_ausente';
+type Value = number | 'no_medido' | 'no_aplicable_tabla_ausente' | 'no_aplicable_retirado';
 export function emptyReport() {
   const metricas: Record<string, Value> = {};
   for (const key of Object.keys(metricSql)) {
@@ -60,6 +61,7 @@ export function encodeReport(report: Report): string {
       postKeys.includes(key as (typeof postKeys)[number]);
     if (
       value !== 'no_medido' &&
+      !(value === 'no_aplicable_retirado' && key in legacyMetricTables) &&
       !(absent && value === 'no_aplicable_tabla_ausente') &&
       !(typeof value === 'number' && Number.isSafeInteger(value) && value >= 0)
     ) {
@@ -127,6 +129,11 @@ export async function inspectPreflight(
     report.metricas.errores_disco = 0;
     report.metricas.errores_decodificador = 0;
     const actual = await readManifest({ query: q } as unknown as ClientBase);
+    const hasLedger = Boolean(
+      (await q("SELECT to_regclass('public.schema_migrations') AS t")).rows[0]?.t
+    );
+    const retired =
+      hasLedger && (await q("SELECT 1 FROM schema_migrations WHERE version='011'")).rowCount === 1;
     let absent = 0;
     for (const section of [
       'extensions',
@@ -137,12 +144,22 @@ export async function inspectPreflight(
       'triggers',
     ] as const) {
       for (const key of Object.keys(expected[section])) {
+        if (retired && retiredObject(key, expected[section][key])) {
+          continue;
+        }
         if (!(key in actual[section])) {
           absent++;
         }
       }
     }
     for (const [table, columns] of Object.entries(expected.tables)) {
+      if (
+        retired &&
+        ['refresh_tokens', 'revoked_tokens', 'password_reset_tokens'].includes(table)
+      ) {
+        continue;
+      }
+
       if (!(table in actual.tables)) {
         absent++;
       }
@@ -166,6 +183,11 @@ export async function inspectPreflight(
       ).length;
     }
     for (const [key, sql] of Object.entries(metricSql)) {
+      if (retired && key in legacyMetricTables) {
+        report.metricas[key] = 'no_aplicable_retirado';
+        continue;
+      }
+
       const resetTable = resetMetricTables[key] ?? invitationMetricTables[key];
       if (resetTable && !actual.tables[resetTable]) {
         report.metricas[key] = 'no_aplicable_tabla_ausente';

@@ -1,3 +1,4 @@
+import { legacyMetricSql, legacyMetricTables } from './legacyPreflightMetrics';
 import { resolveLegacy } from '../attachments/inventory';
 import { z } from 'zod';
 const count = (from: string, where = 'true') =>
@@ -158,10 +159,7 @@ export const metricSql: Record<string, string> = {
     'users u',
     'EXISTS (SELECT 1 FROM user_groups g WHERE g.owner_id=u.id)'
   ),
-  reset_vigentes: count('password_reset_tokens', 'used IS FALSE AND expires_at>now()'),
-  reset_vencidos: count('password_reset_tokens', 'used IS FALSE AND expires_at<=now()'),
-  reset_usados: count('password_reset_tokens', 'used IS TRUE'),
-  reset_ambiguos: count('password_reset_tokens', 'used IS NULL OR expires_at IS NULL'),
+  ...legacyMetricSql,
   reset_digests_vigentes: count(
     'auth_reset_digests',
     'used_at IS NULL AND invalidated_at IS NULL AND expires_at>now()'
@@ -183,26 +181,8 @@ export const metricSql: Record<string, string> = {
   notas_mas_diez_referencias: count('notes', 'cardinality(images)>10'),
   grupos_mas_diez_referencias: count('group_notes', 'cardinality(images)>10'),
 };
-for (const [prefix, table] of [
-  ['refresh', 'refresh_tokens'],
-  ['blacklist', 'revoked_tokens'],
-  ['reset', 'password_reset_tokens'],
-]) {
-  metricSql[prefix + '_usuario_invalido'] = count(
-    table + ' t',
-    'NOT EXISTS (SELECT 1 FROM users u WHERE u.id=t.user_id)'
-  );
-  if (prefix !== 'reset') {
-    metricSql[prefix + '_vigentes'] = count(table, 'expires_at>now()');
-    metricSql[prefix + '_vencidos'] = count(table, 'expires_at<=now()');
-  }
-}
 export const resetMetricTables: Record<string, string> = {
-  reset_vigentes: 'password_reset_tokens',
-  reset_vencidos: 'password_reset_tokens',
-  reset_usados: 'password_reset_tokens',
-  reset_ambiguos: 'password_reset_tokens',
-  reset_usuario_invalido: 'password_reset_tokens',
+  ...legacyMetricTables,
   reset_digests_vigentes: 'auth_reset_digests',
   reset_digests_vencidos: 'auth_reset_digests',
   reset_digests_usados: 'auth_reset_digests',

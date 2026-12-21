@@ -32,6 +32,7 @@ it('010 migra membresías activas sin reclasificarlas y se registra una sola vez
     dir = migrationsWith({});
   try {
     fs.unlinkSync(path.join(dir, '010_invitaciones_grupos.sql'));
+    fs.unlinkSync(path.join(dir, '011_retirada_tokens_heredados.sql'));
     await runMigrations({
       connection: old.connection,
       migrationsDir: dir,

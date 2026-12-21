@@ -56,14 +56,12 @@ it('adopta el histórico y anota 006 una sola vez', async () => {
 });
 it('invalida todos los secretos heredados sin crear sesiones', async () => {
   await runMigrations(options());
-  for (const table of [
-    'refresh_tokens',
-    'revoked_tokens',
-    'password_reset_tokens',
-    'auth_sessions',
-  ]) {
-    expect((await pool.query(`SELECT count(*)::int n FROM ${table}`)).rows[0].n).toBe(0);
+  for (const table of ['refresh_tokens', 'revoked_tokens', 'password_reset_tokens']) {
+    expect(
+      (await pool.query('SELECT to_regclass($1) IS NULL AS retired', [table])).rows[0].retired
+    ).toBe(true);
   }
+  expect((await pool.query('SELECT count(*)::int n FROM auth_sessions')).rows[0].n).toBe(0);
 });
 it('un fallo antes de confirmar conserva datos y no anota 006', async () => {
   await expect(
@@ -109,7 +107,20 @@ it('instala 006 también en una base vacía', async () => {
         (await p.query('SELECT version FROM schema_migrations ORDER BY version')).rows.map(
           r => r.version
         )
-      ).toEqual(['000', '001', '002', '003', '004', '005', '006', '007', '008', '009', '010']);
+      ).toEqual([
+        '000',
+        '001',
+        '002',
+        '003',
+        '004',
+        '005',
+        '006',
+        '007',
+        '008',
+        '009',
+        '010',
+        '011',
+      ]);
     } finally {
       await p.end();
     }
