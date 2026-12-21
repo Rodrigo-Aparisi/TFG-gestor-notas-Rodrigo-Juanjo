@@ -25,11 +25,15 @@ test('B15 CSP real carga fuentes e iconos locales y bloquea script inline y eval
     const s = document.createElement('script');
     s.textContent = 'window.b15Executed=true';
     document.head.appendChild(s);
-    let evaluated = false;
-    try {
-      evaluated = Boolean(window.eval('true'));
-    } catch {}
-    return { inline: !!w.b15Executed, evaluated };
+    return new Promise<{ inline: boolean; evaluated: boolean }>(resolve =>
+      setTimeout(() => {
+        let evaluated = false;
+        try {
+          evaluated = Boolean(window.eval('true'));
+        } catch {}
+        resolve({ inline: !!w.b15Executed, evaluated });
+      }, 0)
+    );
   });
   expect(executed).toEqual({ inline: false, evaluated: false });
   await page.goto('/');

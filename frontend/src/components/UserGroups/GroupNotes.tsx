@@ -2,6 +2,7 @@ import { LocalIcon } from '../LocalIcon';
 import { PrivateImage } from '../PrivateImage';
 import React, { useEffect, useState, useRef } from 'react';
 import { GroupNote } from '../../types';
+import '../../styles/notes.css';
 
 interface GroupNoteProps {
   note: GroupNote;
