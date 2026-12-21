@@ -29,8 +29,6 @@ const colorSchema = z
   .regex(/^#[0-9A-Fa-f]{6}$/, 'Formato de color inválido (debe ser hex: #RRGGBB)')
   .optional();
 
-// B12 sustituirá esta entrada por asociaciones explícitas.
-
 /**
  * CREAR NOTA
  */

@@ -154,7 +154,7 @@ export const authenticatedLimits: RequestHandler = (req, res, next) => {
     return;
   }
   res.locals.apiCounted = true;
-  const route = req.originalUrl.split('?')[0];
+  const route = req.originalUrl.split('?')[0].toLowerCase().replace(/\/+$/, '');
   const operation = /\/upload-(?:profile-)?image$/.test(route)
     ? attachmentLimiter
     : /\/(?:users|search-users)$/.test(route)

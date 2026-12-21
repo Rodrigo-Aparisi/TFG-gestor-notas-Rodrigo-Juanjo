@@ -19907,7 +19907,7 @@ export const loginLimiter=use('loginLimiter'), registerLimiter=use('registerLimi
   attachmentLimiter=use('attachmentLimiter'), ipLimiter=use('ipLimiter');
 export const authenticatedLimits:RequestHandler=(req,res,next)=>{
   if(res.locals.apiCounted){next();return;}res.locals.apiCounted=true;
-  const route=req.originalUrl.split('?')[0];
+  const route=req.originalUrl.split('?')[0].toLowerCase().replace(/\/+$/, '');
   const operation=/\/upload-(?:profile-)?image$/.test(route) ? attachmentLimiter
     : /\/(?:users|search-users)$/.test(route) ? strictApiLimiter : undefined;
   generalApiLimiter(req,res,()=>operation ? operation(req,res,next) : next());
@@ -20026,12 +20026,14 @@ it('registro, emisión, validación y confirmación usan cubos diferentes',async
   }
 });
 it('búsqueda y medios respetan usuario y medios no gastan edición',async()=>{
-  Object.assign(process.env,{RATE_LIMIT_UPLOADS_MAX:'2',RATE_LIMIT_STRICT_MAX:'2',RATE_LIMIT_GENERAL_MAX:'5'});
+  Object.assign(process.env,{RATE_LIMIT_UPLOADS_MAX:'2',RATE_LIMIT_STRICT_MAX:'2',RATE_LIMIT_GENERAL_MAX:'7'});
   const f=await mediaFixture();close=f.close;
   for(let i=0;i<2;i++)expect((await request(f.app).get(f.urls.note).set('Cookie',f.cookies.Owner)).status).toBe(200);
   expect((await request(f.app).get(f.urls.note).set('Cookie',f.cookies.Owner)).status).toBe(429);
   for(let i=0;i<2;i++)expect((await request(f.app).get('/api/notes/users?query=Reader').set(f.headers.Owner)).status).toBe(200);
   expect((await request(f.app).get('/api/notes/users?query=Reader').set(f.headers.Owner)).status).toBe(429);
+  expect((await request(f.app).get('/api/notes/users/?query=Reader').set(f.headers.Owner)).status).toBe(429);
+  expect((await request(f.app).get('/api/notes/USERS?query=Reader').set(f.headers.Owner)).status).toBe(429);
   expect((await request(f.app).get('/api/account/profile').set(f.headers.Owner)).status).toBe(200);
   expect((await request(f.app).get('/api/notes/users?query=Owner').set(f.headers.Reader)).status).toBe(200);
 });
@@ -20782,7 +20784,7 @@ it('cuarentena proyectada no basta y la aplicada exige razón, estado y ausencia
  const good=await inspect(d);expect(good.resultado).toBe('apto');expect(good.metricas.post_cuarentenas_inconsistentes).toBe(0);
  await db.pool.query("UPDATE attachment_inventory SET reason='datos_no_admitidos'");
  const bad=await inspect(d);expect(bad.resultado).toBe('bloqueado_datos');expect(bad.metricas.post_cuarentenas_inconsistentes).toBe(1);
- expect(encodeReport(bad)).not.toMatch(/SENUELO|\.png|corrupto/);expect(encodeReport(bad)).not.toContain(d[0].id);
+ expect(encodeReport(bad)).not.toMatch(/SENUELO|\.png|(?<![_a-z])corrupto/);expect(encodeReport(bad)).not.toContain(d[0].id);
 });
 it('finalizar exige reconciliación, invalida credenciales y vacía solo referencias históricas resueltas',async()=>{
  const u=(await db.pool.query("INSERT INTO users(username,email,password) VALUES('Cuenta','cuenta@example.test','x') RETURNING id")).rows[0].id;

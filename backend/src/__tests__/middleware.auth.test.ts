@@ -58,12 +58,14 @@ const makeExpiredToken = (): string => {
 const mockReq = (overrides: Partial<Request> = {}): Partial<Request> => ({
   headers: {},
   body: {},
+  originalUrl: '/api/notes',
   ...overrides,
 });
 
 const mockRes = (): Partial<Response> => ({
   status: jest.fn().mockReturnThis(),
   json: jest.fn().mockReturnThis(),
+  locals: {},
 });
 
 describe('authenticateToken middleware', () => {

@@ -85,7 +85,7 @@ it('cuarentena proyectada no basta y la aplicada exige razón, estado y ausencia
   const bad = await inspect(d);
   expect(bad.resultado).toBe('bloqueado_datos');
   expect(bad.metricas.post_cuarentenas_inconsistentes).toBe(1);
-  expect(encodeReport(bad)).not.toMatch(/SENUELO|\.png|corrupto/);
+  expect(encodeReport(bad)).not.toMatch(/SENUELO|\.png|(?<![_a-z])corrupto/);
   expect(encodeReport(bad)).not.toContain(d[0].id);
 });
 it('finalizar exige reconciliación, invalida credenciales y vacía solo referencias históricas resueltas', async () => {

@@ -126,7 +126,7 @@ it('búsqueda y medios respetan usuario y medios no gastan edición', async () =
   Object.assign(process.env, {
     RATE_LIMIT_UPLOADS_MAX: '2',
     RATE_LIMIT_STRICT_MAX: '2',
-    RATE_LIMIT_GENERAL_MAX: '5',
+    RATE_LIMIT_GENERAL_MAX: '7',
   });
   const f = await mediaFixture();
   close = f.close;
@@ -141,6 +141,12 @@ it('búsqueda y medios respetan usuario y medios no gastan edición', async () =
   }
   expect(
     (await request(f.app).get('/api/notes/users?query=Reader').set(f.headers.Owner)).status
+  ).toBe(429);
+  expect(
+    (await request(f.app).get('/api/notes/users/?query=Reader').set(f.headers.Owner)).status
+  ).toBe(429);
+  expect(
+    (await request(f.app).get('/api/notes/USERS?query=Reader').set(f.headers.Owner)).status
   ).toBe(429);
   expect((await request(f.app).get('/api/account/profile').set(f.headers.Owner)).status).toBe(200);
   expect(
