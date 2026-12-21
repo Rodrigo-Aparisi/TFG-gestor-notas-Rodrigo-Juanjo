@@ -16,7 +16,7 @@ import contactRoutes from './routes/contact';
 import passwordRoutes from './routes/passwordRoutes';
 import healthRoutes from './routes/healthRoutes';
 import { createLimiters, ipLimiter } from './middleware/rateLimiter';
-import { requireXRequestedWith } from './middleware/csrf';
+import { requireXRequestedWith, csrfOrigins } from './middleware/csrf';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { logger } from './config/logger';
 
@@ -78,12 +78,7 @@ export function createApp(
   );
 
   // CORS: always active; allowed origins controlled via ALLOWED_ORIGINS env var
-  const rawOrigins =
-    process.env.ALLOWED_ORIGINS || process.env.FRONTEND_URL || 'http://localhost:3000';
-  const allowedOrigins = rawOrigins
-    .split(',')
-    .map((o: string) => o.trim())
-    .filter(Boolean);
+  const allowedOrigins = csrfOrigins();
 
   app.use(
     cors({

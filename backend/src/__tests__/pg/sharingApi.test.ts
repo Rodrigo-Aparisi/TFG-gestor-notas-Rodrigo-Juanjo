@@ -195,6 +195,7 @@ it('el anónimo no lista ni abandona permisos', async () => {
     (
       await request(f.app)
         .delete('/api/notes/shared-notes/' + s.note + '/permission')
+        .set('Origin', 'http://localhost:3000')
         .set('X-Requested-With', 'XMLHttpRequest')
     ).status
   ).toBe(401);

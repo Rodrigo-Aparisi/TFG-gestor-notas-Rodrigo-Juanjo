@@ -4,7 +4,7 @@ import { openSharingFixture, SharingFixture } from '../helpers/sharingFixture';
 import type { emailService } from '../../services/emailService';
 let f: SharingFixture, now: Date, clock: { now(): Date }, id: string;
 let mail: jest.SpyInstance, sent: string[];
-const H = { 'X-Requested-With': 'XMLHttpRequest' },
+const H = { Origin: 'http://localhost:3000', 'X-Requested-With': 'XMLHttpRequest' },
   email = 'ana@example.test';
 const post = (path: string, body: object) =>
   request(f.app)

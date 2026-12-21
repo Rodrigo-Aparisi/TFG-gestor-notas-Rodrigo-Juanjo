@@ -2,7 +2,7 @@ import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { openSharingFixture, SharingFixture } from '../helpers/sharingFixture';
 let f: SharingFixture, now: Date, clock: { now(): Date };
-const H = { 'X-Requested-With': 'XMLHttpRequest' };
+const H = { Origin: 'http://localhost:3000', 'X-Requested-With': 'XMLHttpRequest' };
 const cookies = (r: request.Response): string[] =>
   ([] as string[]).concat(r.headers['set-cookie'] || []);
 const refreshCookie = (r: request.Response): string =>
@@ -131,9 +131,11 @@ it.each(['missing', 'null', 'https://ajeno.example.test'])(
   'logout rechaza CSRF/origen %s',
   async origin => {
     const a = await actor();
-    let r = request(f.app).post('/api/auth/logout').set('Cookie', refreshCookie(a));
-    if (origin !== 'missing') {
-      r = r.set(H).set('Origin', origin);
+    let r = request(f.app).post('/api/auth/logout').set(H).set('Cookie', refreshCookie(a));
+    if (origin === 'missing') {
+      r = r.unset('Origin');
+    } else {
+      r = r.set('Origin', origin);
     }
     expect((await r).status).toBe(403);
     expect((await profile(a.body.token)).status).toBe(200);

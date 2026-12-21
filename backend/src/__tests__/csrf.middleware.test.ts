@@ -25,7 +25,7 @@ describe('requireXRequestedWith', () => {
   it('permite POST con la cabecera correcta', () => {
     const req = {
       method: 'POST',
-      headers: { 'x-requested-with': 'XMLHttpRequest' },
+      headers: { 'x-requested-with': 'XMLHttpRequest', origin: 'http://localhost:3000' },
     } as unknown as Request;
     const next = jest.fn();
     requireXRequestedWith(req, mockRes() as Response, next as NextFunction);

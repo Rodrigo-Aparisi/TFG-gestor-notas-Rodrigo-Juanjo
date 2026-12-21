@@ -34,6 +34,7 @@ it.each(['/api/notes/upload-image', '/api/account/upload-profile-image', 'group'
 it('rechaza anónimo antes de reservar o parsear', async () => {
   const r = await request(f.app)
     .post('/api/notes/upload-image')
+    .set('Origin', 'http://localhost:3000')
     .set('X-Requested-With', 'XMLHttpRequest')
     .attach('image', Buffer.from('x'), 'x');
   expect(r.status).toBe(401);

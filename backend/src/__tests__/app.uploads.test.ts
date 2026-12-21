@@ -17,7 +17,7 @@ const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
   'base64'
 );
-const H = { 'X-Requested-With': 'XMLHttpRequest' };
+const H = { Origin: 'http://localhost:3000', 'X-Requested-With': 'XMLHttpRequest' };
 const saved = {
   UPLOADS_DIR: process.env.UPLOADS_DIR,
   API_URL: process.env.API_URL,

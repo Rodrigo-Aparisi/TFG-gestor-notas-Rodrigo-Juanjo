@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 import { TestDb, createTestDb } from '../helpers/testDb';
 let db: TestDb, app: Express, appPool: Pool;
 const previousDb = process.env.DB_NAME;
-const H = { 'X-Requested-With': 'XMLHttpRequest' };
+const H = { Origin: 'http://localhost:3000', 'X-Requested-With': 'XMLHttpRequest' };
 beforeAll(async () => {
   db = await createTestDb();
   process.env.DB_NAME = db.name;

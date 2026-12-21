@@ -64,6 +64,7 @@ export async function seedSharing(f: SharingFixture) {
       )
     ).rows[0];
     headers[name] = {
+      Origin: 'http://localhost:3000',
       'X-Requested-With': 'XMLHttpRequest',
       Authorization: 'Bearer ' + mint(session, now, 'access'),
     };

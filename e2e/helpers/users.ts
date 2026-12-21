@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { APIRequestContext, Page, expect } from '@playwright/test';
 
 // Cabecera que pide el middleware CSRF del backend en las peticiones que cambian algo
-export const XRW = { 'X-Requested-With': 'XMLHttpRequest' };
+export const XRW = {
+  'X-Requested-With': 'XMLHttpRequest',
+  Origin: new URL(process.env.E2E_BASE_URL || 'https://localhost:18443').origin,
+};
 
 export interface TestUser {
   id: string;

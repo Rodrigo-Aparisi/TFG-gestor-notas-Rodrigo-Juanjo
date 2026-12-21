@@ -1,30 +1,38 @@
 import { Request, Response, NextFunction } from 'express';
-
-/**
- * Defensa CSRF por cabecera personalizada.
- *
- * Para métodos mutantes (POST/PUT/PATCH/DELETE) exige la cabecera
- * `X-Requested-With: XMLHttpRequest`. Las cabeceras personalizadas no pueden
- * ser enviadas por un formulario HTML cross-site sin un preflight CORS, así
- * que su presencia confirma que la petición viene de nuestro SPA (mismo origen).
- * Complementa al `SameSite=Strict` del refresh token.
- *
- * Los métodos seguros (GET/HEAD/OPTIONS) se dejan pasar.
- */
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
-
+export function csrfOrigins(): string[] {
+  const raw =
+    process.env.ALLOWED_ORIGINS ||
+    process.env.FRONTEND_URL ||
+    process.env.APP_URL ||
+    'http://localhost:3000';
+  return raw
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean)
+    .map(s => {
+      const u = new URL(s);
+      if (!['http:', 'https:'].includes(u.protocol) || u.origin !== s) {
+        throw new Error('origen_invalido');
+      }
+      return s;
+    });
+}
 export function requireXRequestedWith(req: Request, res: Response, next: NextFunction): void {
   if (SAFE_METHODS.has(req.method)) {
     next();
     return;
   }
-
-  if (req.headers['x-requested-with'] === 'XMLHttpRequest') {
-    next();
+  if (req.headers['x-requested-with'] !== 'XMLHttpRequest') {
+    res
+      .status(403)
+      .json({ error: 'CSRF: cabecera X-Requested-With requerida', code: 'CSRF_HEADER_MISSING' });
     return;
   }
-
-  res
-    .status(403)
-    .json({ error: 'CSRF: cabecera X-Requested-With requerida', code: 'CSRF_HEADER_MISSING' });
+  const origin = req.headers.origin;
+  if (typeof origin !== 'string' || !csrfOrigins().includes(origin)) {
+    res.status(403).json({ error: 'Origen no permitido', code: 'CSRF_ORIGIN_DENIED' });
+    return;
+  }
+  next();
 }

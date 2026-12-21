@@ -44,7 +44,10 @@ it('monta medios y no habilita subidas anteriores al pipeline', async () => {
     '/api/account/upload-profile-image',
     '/api/user-groups/11111111-1111-4111-8111-111111111111/notes/upload-image',
   ]) {
-    const r = await request(app).post(url).set('X-Requested-With', 'XMLHttpRequest');
+    const r = await request(app)
+      .post(url)
+      .set('Origin', 'http://localhost:3000')
+      .set('X-Requested-With', 'XMLHttpRequest');
     expect(r.status).toBe(401);
     expect(r.body.code).not.toBe('MEDIA_PIPELINE_PENDING');
   }

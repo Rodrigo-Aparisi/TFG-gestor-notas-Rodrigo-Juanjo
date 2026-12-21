@@ -58,7 +58,7 @@ afterAll(async () => {
   await db.drop();
 });
 
-const H = { 'X-Requested-With': 'XMLHttpRequest' };
+const H = { Origin: 'http://localhost:3000', 'X-Requested-With': 'XMLHttpRequest' };
 
 /** Registra y entra; devuelve la cabecera de autorización y el id del usuario. */
 async function signUp(name: string): Promise<{ auth: { Authorization: string }; id: string }> {
