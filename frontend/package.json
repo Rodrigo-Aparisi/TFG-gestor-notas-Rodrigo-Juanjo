@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "dependencies": {
+    "@fontsource/poppins": "5.2.5",
     "@types/dompurify": "^3.0.5",
     "axios": "^1.7.9",
     "dompurify": "^3.3.1",
