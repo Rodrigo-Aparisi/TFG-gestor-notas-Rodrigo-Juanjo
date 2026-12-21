@@ -20322,7 +20322,9 @@ test('B15 selección por teclado, edición y cambio de grupo descartan búsqueda
  await input.fill(f.recipient.username);
  const select=dialog.getByRole('button',{name:'Seleccionar '+f.recipient.username});await select.focus();await select.press('Enter');
  await expect(dialog.getByRole('status')).toHaveText('Destinatario: '+f.recipient.username);
+ const edited=page.waitForResponse(r=>r.url().includes('/search-users?'));
  await input.fill('NoExisteB15');await expect(dialog.getByRole('button',{name:'Enviar invitación'})).toBeDisabled();
+ expect((await edited).status()).toBe(200);
  let arrived!:()=>void,release!:()=>void;const reached=new Promise<void>(r=>{arrived=r;}),held=new Promise<void>(r=>{release=r;});
  await page.route('**/search-users?*',async route=>{arrived();await held;await route.fulfill({status:200,json:{users:[{id:f.recipient.id,username:f.recipient.username}]}}).catch(()=>{});});
  const otherGroup=await request.post('/api/user-groups',{headers:f.headers,data:{name:'Otro grupo sintético'}});
@@ -20737,7 +20739,7 @@ Añadir `import path from 'path'` y `migrationsWith` a los imports de ese archiv
 
 ### Task 15.7: Verificación posterior obligatoria y finalización bajo pausa
 
-**Files:** crear `backend/src/scripts/postflightMetrics.ts`, `backend/src/scripts/verifyB.ts`, `backend/src/scripts/finalizeB.ts`, `backend/src/__tests__/pg/postflightB.test.ts backend/src/__tests__/preflightB.test.ts`; modificar `backend/src/scripts/preflightB.ts`, `backend/src/attachments/metrics.ts`, `backend/src/__tests__/preflightB.test.ts`. El CLI previo `preflightB` conserva su finalidad y su transacción de solo lectura.
+**Files:** crear `backend/src/scripts/postflightMetrics.ts`, `backend/src/scripts/verifyB.ts`, `backend/src/scripts/finalizeB.ts`, `backend/src/__tests__/pg/postflightB.test.ts`; modificar `backend/src/scripts/preflightB.ts`, `backend/src/attachments/metrics.ts`, `backend/src/__tests__/preflightB.test.ts`. El CLI previo `preflightB` conserva su finalidad y su transacción de solo lectura.
 
 **Interfaces:** Consumes: 004 a 011, `registryMetrics`, inventario/decisiones B10, reservas/jobs B12 y estados efectivos B14. Produces: `modo: posterior`, todas las tablas B obligatorias, recuentos de sesiones/refresh/reset/invitaciones/adjuntos, comprobación de decisiones aplicadas y cero referencias sin reconciliar. Una excepción SQL, ausencia requerida o un contador sin medir implica informe incompleto. El cierre de columnas históricas vacía sus valores solo después de comprobar reconciliación; conserva el inventario privado para la ventana de recuperación. El postflight no escribe ni vacía nada.
 
@@ -20840,7 +20842,37 @@ export async function postflightMetrics(c:ClientBase,planned:Decision[]) {
 }
 ```
 
-En `preflightB.ts`, importar los tres exports anteriores. Cambiar `emptyReport` a `emptyReport(mode:'previo'|'posterior'='previo')`, incluir `postflightKeys` en la lista de claves y devolver `modo:mode`. Para las siete claves nuevas, el valor inicial es `mode==='previo' ? 'no_aplicable_modo_previo' : 'no_medido'`; para las anteriores no cambia. Añadir `'no_aplicable_modo_previo'` a `Value`. `encodeReport` usa `emptyReport(report.modo as 'previo'|'posterior')`, admite solo esos dos modos y permite esa nueva categoría únicamente si `report.modo==='previo' && postflightKeys.includes(key)`. No permitirla para postKeys de adjuntos, invitaciones o resets.
+En `preflightB.ts`, importar `postflightKeys, postflightMetrics, storedReferences` de `./postflightMetrics`. Sustituir `Value`, `emptyReport`, `Report` y `encodeReport` por este bloque completo. El resto de funciones se mantiene, con los cambios de modo indicados después:
+
+```ts
+type Value=number|'no_medido'|'no_aplicable_tabla_ausente'|'no_aplicable_retirado'|'no_aplicable_modo_previo';
+export function emptyReport(mode:'previo'|'posterior'='previo') {
+ const metricas:Record<string,Value>={};
+ for(const key of [...Object.keys(metricSql),...attachmentMetricKeys,...postKeys])metricas[key]='no_medido';
+ for(const key of postflightKeys)metricas[key]=mode==='previo'?'no_aplicable_modo_previo':'no_medido';
+ return {version:1,modo:mode,resultado:'incompleto',metricas};
+}
+type Report=ReturnType<typeof emptyReport>;
+export function encodeReport(report:Report):string {
+ const template=emptyReport(report.modo);
+ if(Object.keys(report).sort().join()!=='metricas,modo,resultado,version'||report.version!==1||
+  !['previo','posterior'].includes(report.modo)||
+  !['apto','bloqueado_datos','bloqueado_capacidad','incompleto'].includes(report.resultado)||
+  Object.keys(report.metricas).join()!==Object.keys(template.metricas).join())throw new Error('informe_invalido');
+ for(const [key,value] of Object.entries(report.metricas)) {
+  const absent=Object.prototype.hasOwnProperty.call(resetMetricTables,key)||
+   Object.prototype.hasOwnProperty.call(invitationMetricTables,key)||postKeys.includes(key as (typeof postKeys)[number]);
+  const valid=value==='no_medido'||(absent&&value==='no_aplicable_tabla_ausente')||
+   (key in legacyMetricTables&&value==='no_aplicable_retirado')||
+   (report.modo==='previo'&&postflightKeys.includes(key)&&value==='no_aplicable_modo_previo')||
+   (typeof value==='number'&&Number.isSafeInteger(value)&&value>=0);
+  if(!valid)throw new Error('informe_invalido');
+ }
+ return JSON.stringify(report);
+}
+```
+
+La categoría nueva solo se aplica a las siete claves propias del modo posterior. No permite ocultar postKeys de adjuntos, invitaciones o resets, ni convertir una tabla ausente en cero.
 
 En `backend/src/__tests__/preflightB.test.ts`, añadir `import {postflightKeys} from '../scripts/postflightMetrics';`. El caso existente `el codificador solo emite las claves y categorías cerradas` sustituye únicamente la aserción de claves y su comprobación de valores iniciales por:
 
