@@ -1,3 +1,4 @@
+import { postflightKeys, postflightMetrics, storedReferences } from './postflightMetrics';
 import { legacyMetricTables, retiredObject } from './legacyPreflightMetrics';
 import { getUploadsDir } from '../config/uploads';
 import { readLegacyRefs, scanInventory, managedStoragePaths } from '../attachments/inventory';
@@ -31,24 +32,29 @@ import {
   emailPattern,
 } from './preflightMetrics';
 
-type Value = number | 'no_medido' | 'no_aplicable_tabla_ausente' | 'no_aplicable_retirado';
-export function emptyReport() {
+type Value =
+  | number
+  | 'no_medido'
+  | 'no_aplicable_tabla_ausente'
+  | 'no_aplicable_retirado'
+  | 'no_aplicable_modo_previo';
+export function emptyReport(mode: 'previo' | 'posterior' = 'previo') {
   const metricas: Record<string, Value> = {};
-  for (const key of Object.keys(metricSql)) {
+  for (const key of [...Object.keys(metricSql), ...attachmentMetricKeys, ...postKeys]) {
     metricas[key] = 'no_medido';
   }
-  for (const key of [...attachmentMetricKeys, ...postKeys]) {
-    metricas[key] = 'no_medido';
+  for (const key of postflightKeys) {
+    metricas[key] = mode === 'previo' ? 'no_aplicable_modo_previo' : 'no_medido';
   }
-  return { version: 1, modo: 'previo', resultado: 'incompleto', metricas };
+  return { version: 1, modo: mode, resultado: 'incompleto', metricas };
 }
 type Report = ReturnType<typeof emptyReport>;
 export function encodeReport(report: Report): string {
-  const template = emptyReport();
+  const template = emptyReport(report.modo);
   if (
     Object.keys(report).sort().join() !== 'metricas,modo,resultado,version' ||
     report.version !== 1 ||
-    report.modo !== 'previo' ||
+    !['previo', 'posterior'].includes(report.modo) ||
     !['apto', 'bloqueado_datos', 'bloqueado_capacidad', 'incompleto'].includes(report.resultado) ||
     Object.keys(report.metricas).join() !== Object.keys(template.metricas).join()
   ) {
@@ -59,17 +65,21 @@ export function encodeReport(report: Report): string {
       Object.prototype.hasOwnProperty.call(resetMetricTables, key) ||
       Object.prototype.hasOwnProperty.call(invitationMetricTables, key) ||
       postKeys.includes(key as (typeof postKeys)[number]);
-    if (
-      value !== 'no_medido' &&
-      !(value === 'no_aplicable_retirado' && key in legacyMetricTables) &&
-      !(absent && value === 'no_aplicable_tabla_ausente') &&
-      !(typeof value === 'number' && Number.isSafeInteger(value) && value >= 0)
-    ) {
+    const valid =
+      value === 'no_medido' ||
+      (absent && value === 'no_aplicable_tabla_ausente') ||
+      (key in legacyMetricTables && value === 'no_aplicable_retirado') ||
+      (report.modo === 'previo' &&
+        postflightKeys.includes(key) &&
+        value === 'no_aplicable_modo_previo') ||
+      (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0);
+    if (!valid) {
       throw new Error('informe_invalido');
     }
   }
   return JSON.stringify(report);
 }
+
 function integer(value: unknown): number {
   if (typeof value !== 'string' || !/^[0-9]+$/.test(value)) {
     throw new Error('contador_invalido');
@@ -91,9 +101,10 @@ export async function inspectPreflight(
     timeoutMs?: number;
     clock?: () => number;
     decisions?: Decision[];
-  }
+  },
+  mode: 'previo' | 'posterior' = 'previo'
 ): Promise<Report> {
-  const report = emptyReport();
+  const report = emptyReport(mode);
   let failed = false;
   const now = attachments?.clock ?? Date.now;
   const timeout = attachments?.timeoutMs ?? 30000;
@@ -134,6 +145,18 @@ export async function inspectPreflight(
     );
     const retired =
       hasLedger && (await q("SELECT 1 FROM schema_migrations WHERE version='011'")).rowCount === 1;
+    if (mode === 'posterior') {
+      if (!attachments) {
+        throw new Error('disco_requerido');
+      }
+      Object.assign(
+        report.metricas,
+        await postflightMetrics({ query: q } as unknown as ClientBase, attachments.decisions || [])
+      );
+      if (report.metricas.post_tablas_ausentes !== 0 || !retired) {
+        throw new Error('esquema_posterior_incompleto');
+      }
+    }
     let absent = 0;
     for (const section of [
       'extensions',
@@ -245,7 +268,11 @@ export async function inspectPreflight(
       let keepalive: ReturnType<typeof setInterval> | undefined;
       let phase: 'db' | 'disk' = 'db';
       try {
-        const references = await readLegacyRefs({ query: q } as unknown as ClientBase);
+        const references =
+          mode === 'posterior'
+            ? await storedReferences({ query: q } as unknown as ClientBase)
+            : await readLegacyRefs({ query: q } as unknown as ClientBase);
+
         const decisions = mergeDecisions(
           await persistedDecisions({ query: q } as unknown as ClientBase),
           attachments.decisions || []
@@ -353,6 +380,16 @@ export async function inspectPreflight(
       'adjuntos_publicables_sin_recodificar',
       'adjuntos_diferencias_cuota',
       'adjuntos_historicos_pendientes',
+      ...(mode === 'posterior'
+        ? [
+            'post_tablas_ausentes',
+            'post_decisiones_no_aplicadas',
+            'post_cuarentenas_inconsistentes',
+            'adjuntos_filas_almacenamiento_antiguo',
+            'adjuntos_reservas_vencidas',
+            'adjuntos_trabajos_sin_avance',
+          ]
+        : []),
     ];
     const budgetKeys = new Set([
       'presupuesto_bytes',
@@ -370,7 +407,13 @@ export async function inspectPreflight(
       Object.entries(m).some(
         ([key, value]) =>
           value === 'no_medido' && !(m.presupuesto_configurado === 0 && budgetKeys.has(key))
-      );
+      ) ||
+      (mode === 'posterior' &&
+        Object.entries(m).some(
+          ([key, value]) =>
+            value === 'no_aplicable_tabla_ausente' ||
+            (value === 'no_aplicable_retirado' && !(key in legacyMetricTables))
+        ));
     report.resultado = incomplete
       ? 'incompleto'
       : positive(dataBlock)

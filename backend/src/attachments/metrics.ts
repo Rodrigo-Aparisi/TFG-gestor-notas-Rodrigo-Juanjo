@@ -322,7 +322,7 @@ export async function registryMetrics(
   m.adjuntos_historicos_pendientes = Number(
     (
       await c.query(
-        "SELECT count(*) n FROM attachment_legacy_refs r JOIN attachment_inventory i ON i.id=r.inventory_id WHERE i.phase<>'associated' AND NOT(i.physical_id=ANY($1::text[]))",
+        "SELECT count(*) n FROM attachment_legacy_refs r LEFT JOIN attachment_inventory i ON i.id=r.inventory_id WHERE i.id IS NULL OR (i.phase<>'associated' AND NOT(i.physical_id=ANY($1::text[])))",
         [[...approved]]
       )
     ).rows[0].n

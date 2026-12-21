@@ -1,3 +1,4 @@
+import { postflightKeys } from '../scripts/postflightMetrics';
 import { attachmentMetricKeys, postKeys } from '../attachments/metrics';
 import { Client } from 'pg';
 import { emptyReport, encodeReport, inspectPreflight, runPreflight } from '../scripts/preflightB';
@@ -52,8 +53,13 @@ it('el codificador solo emite las claves y categorías cerradas', () => {
     ...Object.keys(metricSql),
     ...attachmentMetricKeys,
     ...postKeys,
+    ...postflightKeys,
   ]);
-  expect(Object.values(report.metricas).every(v => v === 'no_medido')).toBe(true);
+  for (const [key, value] of Object.entries(report.metricas)) {
+    expect(value).toBe(postflightKeys.includes(key) ? 'no_aplicable_modo_previo' : 'no_medido');
+  }
+  expect(Object.values(emptyReport('posterior').metricas).every(v => v === 'no_medido')).toBe(true);
+
   expect(JSON.parse(encodeReport(report)).resultado).toBe('incompleto');
   expect(() => encodeReport({ ...report, intruso: decoy } as typeof report)).toThrow(
     'informe_invalido'
