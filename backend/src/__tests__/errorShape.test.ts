@@ -55,20 +55,30 @@ it.each(['registro', 'validación', 'csrf', 'origen', 'auth', 'límite', 'medios
       next = jest.fn();
     const req = { body: {}, headers: {}, method: 'POST', ip: '127.0.0.1' } as Request;
     const out = res as unknown as Response;
-    if (kind === 'registro') validateRegister(req, out, next);
-    if (kind === 'validación') await validate(z.object({ name: z.string() }))(req, out, next);
-    if (kind === 'csrf') requireXRequestedWith(req, out, next);
+    if (kind === 'registro') {
+      validateRegister(req, out, next);
+    }
+    if (kind === 'validación') {
+      await validate(z.object({ name: z.string() }))(req, out, next);
+    }
+    if (kind === 'csrf') {
+      requireXRequestedWith(req, out, next);
+    }
     if (kind === 'origen') {
       req.headers['x-requested-with'] = 'XMLHttpRequest';
       requireXRequestedWith(req, out, next);
     }
-    if (kind === 'auth') await authenticateToken(req, out, next);
+    if (kind === 'auth') {
+      await authenticateToken(req, out, next);
+    }
     if (kind === 'límite') {
       const limiter = createLimiters({ ...process.env, RATE_LIMIT_IP_MAX: '1' }).handlers.ipLimiter;
       limiter(req, out, next);
       limiter(req, out, next);
     }
-    if (kind === 'medios') mediaFailure(out, 401, 'MEDIA_RENEW');
+    if (kind === 'medios') {
+      mediaFailure(out, 401, 'MEDIA_RENEW');
+    }
     const body =
       kind === 'medios' ? JSON.parse(res.end.mock.calls[0][0]) : res.json.mock.calls[0][0];
     expect(body.error).toEqual({ message: expect.any(String), code: expect.any(String) });
@@ -78,6 +88,8 @@ it.each(['registro', 'validación', 'csrf', 'origen', 'auth', 'límite', 'medios
       límite: 'RATE_LIMITED',
       medios: 'MEDIA_RENEW',
     };
-    if (legacy[kind]) expect(body.code).toBe(legacy[kind]);
+    if (legacy[kind]) {
+      expect(body.code).toBe(legacy[kind]);
+    }
   }
 );

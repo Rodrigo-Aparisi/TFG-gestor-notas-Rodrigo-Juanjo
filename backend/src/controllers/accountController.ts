@@ -80,6 +80,10 @@ export const accountController = {
     } catch (e) {
       if (e instanceof OwnedGroupsError) {
         res.status(409).json({
+          error: {
+            code: 'OWNED_GROUPS_PENDING',
+            message: 'Transfiere o elimina tus grupos antes de dar de baja la cuenta',
+          },
           code: 'OWNED_GROUPS_PENDING',
           message: 'Transfiere o elimina tus grupos antes de dar de baja la cuenta',
           pendingGroups: e.groups,

@@ -15,7 +15,12 @@ declare global {
 export const authenticateToken = async (req: Request, res: Response, next: NextFunction) => {
   const token = req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
   if (!token) {
-    return res.status(401).json({ success: false, error: 'Access denied - No token' });
+    return res
+      .status(401)
+      .json({
+        success: false,
+        error: { message: 'Es necesario iniciar sesión', code: 'AUTH_REQUIRED' },
+      });
   }
   try {
     req.user = await sessions.authorize(readAccess(token));
@@ -24,18 +29,31 @@ export const authenticateToken = async (req: Request, res: Response, next: NextF
     if (error instanceof jwt.TokenExpiredError) {
       return res
         .status(401)
-        .json({ success: false, error: 'Token expired', code: 'TOKEN_EXPIRED' });
+        .json({
+          success: false,
+          error: { message: 'La sesión ha caducado', code: 'TOKEN_EXPIRED' },
+          code: 'TOKEN_EXPIRED',
+        });
     }
     if (error instanceof AppError) {
       return res.status(error.statusCode).json({
         success: false,
-        error:
-          error.code === 'AUTH_UNAVAILABLE'
-            ? 'Servicio temporalmente no disponible'
-            : 'Sesión no válida',
+        error: {
+          code: error.code || 'AUTH_ERROR',
+          message:
+            error.code === 'AUTH_UNAVAILABLE'
+              ? 'Servicio temporalmente no disponible'
+              : 'Sesión no válida',
+        },
         code: error.code,
       });
     }
-    return res.status(403).json({ success: false, error: 'Invalid token', code: 'INVALID_TOKEN' });
+    return res
+      .status(403)
+      .json({
+        success: false,
+        error: { message: 'Sesión no válida', code: 'INVALID_TOKEN' },
+        code: 'INVALID_TOKEN',
+      });
   }
 };

@@ -1,6 +1,7 @@
 import { BodyRequest } from '../../middleware/validate';
 import * as schema_operations from '../../validation/schemas/operations.schema';
 import { Request, Response, NextFunction } from 'express';
+import { PoolClient } from 'pg';
 import { pool } from '../../database';
 import { NotFoundError, BadRequestError } from '../../errors/AppError';
 import { assertOwnedNotes } from '../../utils/ownedNotes';
@@ -16,8 +17,9 @@ export class NoteGroupController {
     res: Response,
     next: NextFunction
   ): Promise<void> {
-    const client = await pool.connect();
+    let client: PoolClient | undefined;
     try {
+      client = await pool.connect();
       const { name, color, noteIds } = req.body;
       const userId = req.user!.id;
 
@@ -63,10 +65,10 @@ export class NoteGroupController {
         group: completeGroup,
       });
     } catch (error) {
-      await client.query('ROLLBACK');
+      await client?.query('ROLLBACK');
       next(error);
     } finally {
-      client.release();
+      client?.release();
     }
   }
 
@@ -206,8 +208,9 @@ export class NoteGroupController {
     res: Response,
     next: NextFunction
   ): Promise<void> {
-    const client = await pool.connect();
+    let client: PoolClient | undefined;
     try {
+      client = await pool.connect();
       const { groupIds } = req.body;
       const userId = req.user!.id;
 
@@ -240,10 +243,10 @@ export class NoteGroupController {
       await client.query('COMMIT');
       res.json({ message: 'Orden de grupos actualizado exitosamente' });
     } catch (error) {
-      await client.query('ROLLBACK');
+      await client?.query('ROLLBACK');
       next(error);
     } finally {
-      client.release();
+      client?.release();
     }
   }
 

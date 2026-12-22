@@ -1,3 +1,4 @@
+import { codedError } from '../middleware/errorHandler';
 import { limitsFor, LimitError } from '../middleware/rateLimiter';
 import { Router, Request, Response } from 'express';
 import multer from 'multer';
@@ -35,32 +36,32 @@ const wrap =
         return;
       }
       if (e instanceof LimitError) {
-        res.set('Retry-After', '1').status(429).json({ code: 'RATE_LIMITED' });
+        res.set('Retry-After', '1').status(429).json(codedError('RATE_LIMITED'));
         return;
       }
       if (e instanceof z.ZodError) {
-        res.status(400).json({ code: 'ATTACHMENT_INVALID' });
+        res.status(400).json(codedError('ATTACHMENT_INVALID'));
         return;
       }
       if (e instanceof AttachmentError) {
-        res.status(e.status).json({ code: e.code });
+        res.status(e.status).json(codedError(e.code));
         return;
       }
       if (e instanceof AttachmentImageError) {
         res
           .status(e.code === 'ATTACHMENT_FORMAT' ? 400 : e.code === 'ATTACHMENT_LIMIT' ? 413 : 503)
-          .json({ code: e.code });
+          .json(codedError(e.code));
         return;
       }
       if (e instanceof multer.MulterError) {
-        res.status(413).json({ code: 'ATTACHMENT_LIMIT' });
+        res.status(413).json(codedError('ATTACHMENT_LIMIT'));
         return;
       }
       if (e instanceof StorageError) {
-        res.status(503).json({ code: 'ATTACHMENT_TEMPORARY' });
+        res.status(503).json(codedError('ATTACHMENT_TEMPORARY'));
         return;
       }
-      res.status(503).json({ code: 'ATTACHMENT_TEMPORARY' });
+      res.status(503).json(codedError('ATTACHMENT_TEMPORARY'));
     });
   };
 const urls = [

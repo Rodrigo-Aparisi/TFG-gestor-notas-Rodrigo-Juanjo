@@ -9,11 +9,18 @@ import logger from '../config/logger';
 const generic = {
   message: 'Si tu correo está registrado, recibirás un enlace para restablecer tu contraseña',
 };
-const unavailable = { error: 'Servicio temporalmente no disponible', code: 'RESET_UNAVAILABLE' };
+const unavailable = {
+  error: { message: 'Servicio temporalmente no disponible', code: 'RESET_UNAVAILABLE' },
+  code: 'RESET_UNAVAILABLE',
+};
 export const passwordController = {
   async requestReset(req: BodyRequest<typeof schemas.requestResetSchema>, res: Response) {
     if (!req.body.email) {
-      return res.status(400).json({ error: 'El correo electrónico es requerido' });
+      return res
+        .status(400)
+        .json({
+          error: { message: 'El correo electrónico es requerido', code: 'VALIDATION_ERROR' },
+        });
     }
     try {
       const issued = await passwordResets.issue(req.body.email);
@@ -48,7 +55,11 @@ export const passwordController = {
   async resetPassword(req: BodyRequest<typeof schemas.resetPasswordSchema>, res: Response) {
     const { token, newPassword } = req.body;
     if (!token || !newPassword) {
-      return res.status(400).json({ error: 'Token y nueva contraseña son requeridos' });
+      return res
+        .status(400)
+        .json({
+          error: { message: 'Token y nueva contraseña son requeridos', code: 'VALIDATION_ERROR' },
+        });
     }
     try {
       await passwordResets.confirm(token, newPassword);
@@ -58,7 +69,12 @@ export const passwordController = {
         .json({ message: 'Contraseña actualizada correctamente', reloginRequired: true });
     } catch (error) {
       if (error instanceof AppError && error.code === 'RESET_INVALID') {
-        return res.status(400).json({ error: 'Enlace inválido o expirado', code: 'RESET_INVALID' });
+        return res
+          .status(400)
+          .json({
+            error: { message: 'Enlace inválido o expirado', code: 'RESET_INVALID' },
+            code: 'RESET_INVALID',
+          });
       }
       logger.error('reset_confirmacion_no_disponible');
       return res.status(503).json(unavailable);

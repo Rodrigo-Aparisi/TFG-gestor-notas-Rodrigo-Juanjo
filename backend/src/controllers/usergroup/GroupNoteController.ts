@@ -1,3 +1,4 @@
+import { codedError } from '../../middleware/errorHandler';
 import { purgeTargets } from '../../attachments/purge';
 import { writeGroupNote } from '../../services/groupOperations';
 import { attachmentRepository } from '../../attachments/runtime';
@@ -101,7 +102,7 @@ export class GroupNoteController {
       });
     } catch (error) {
       if (error instanceof AttachmentError) {
-        res.status(error.status).json({ code: error.code });
+        res.status(error.status).json(codedError(error.code));
         return;
       }
       next(error);
@@ -167,7 +168,7 @@ export class GroupNoteController {
       res.json({ message: 'Nota actualizada correctamente', note });
     } catch (e) {
       if (e instanceof AttachmentError) {
-        res.status(e.status).json({ code: e.code });
+        res.status(e.status).json(codedError(e.code));
         return;
       }
       next(e);
@@ -187,7 +188,7 @@ export class GroupNoteController {
       res.json({ message: 'Nota eliminada correctamente' });
     } catch (e) {
       if (e instanceof AttachmentError) {
-        res.status(e.status).json({ code: e.code });
+        res.status(e.status).json(codedError(e.code));
         return;
       }
       next(e);
@@ -207,7 +208,7 @@ export class GroupNoteController {
       res.json({ message: 'Estado de fijado actualizado', note });
     } catch (e) {
       if (e instanceof AttachmentError) {
-        res.status(e.status).json({ code: e.code });
+        res.status(e.status).json(codedError(e.code));
         return;
       }
       next(e);

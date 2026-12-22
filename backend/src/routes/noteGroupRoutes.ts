@@ -1,3 +1,4 @@
+import { asyncHandler } from '../middleware/errorHandler';
 import * as op from '../validation/schemas/operations.schema';
 import { validate as checkBody, validateParams as checkParams } from '../middleware/validate';
 import express from 'express';
@@ -10,23 +11,31 @@ const noteController = new NoteController();
 router.use(authenticateToken);
 
 // Rutas específicas primero
-router.put('/reorder', checkBody(op.personalReorderBody), noteController.reorderGroups);
-router.post('/add-note', checkBody(op.personalAddBody), noteController.addNoteToGroup);
+router.put(
+  '/reorder',
+  checkBody(op.personalReorderBody),
+  asyncHandler(noteController.reorderGroups)
+);
+router.post(
+  '/add-note',
+  checkBody(op.personalAddBody),
+  asyncHandler(noteController.addNoteToGroup)
+);
 
 // Rutas básicas de grupos después
-router.get('/', noteController.getGroups);
-router.post('/', checkBody(op.personalCreateBody), noteController.createGroup);
+router.get('/', asyncHandler(noteController.getGroups));
+router.post('/', checkBody(op.personalCreateBody), asyncHandler(noteController.createGroup));
 router.put(
   '/:id',
   checkParams(op.personalIdParams),
   checkBody(op.personalUpdateBody),
-  noteController.updateGroup
+  asyncHandler(noteController.updateGroup)
 );
 router.delete(
   '/:id',
   checkParams(op.personalIdParams),
   checkBody(op.emptyBody),
-  noteController.deleteGroup
+  asyncHandler(noteController.deleteGroup)
 );
 
 // Rutas para gestionar notas dentro de grupos
@@ -34,7 +43,7 @@ router.delete(
   '/:groupId/notes/:noteId',
   checkParams(op.personalNoteParams),
   checkBody(op.emptyBody),
-  noteController.removeNoteFromGroup
+  asyncHandler(noteController.removeNoteFromGroup)
 );
 
 export default router;

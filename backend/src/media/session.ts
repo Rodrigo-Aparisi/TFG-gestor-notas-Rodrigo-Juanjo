@@ -1,3 +1,4 @@
+import { codedError } from '../middleware/errorHandler';
 import { RequestHandler, Response } from 'express';
 import { Pool } from 'pg';
 import { pool } from '../database';
@@ -13,7 +14,10 @@ export function mediaHeaders(res: Response): void {
   res.removeHeader('Last-Modified');
 }
 export function mediaFailure(res: Response, status: number, code: string): void {
-  res.status(status).type('application/json').end(JSON.stringify({ code }));
+  res
+    .status(status)
+    .type('application/json')
+    .end(JSON.stringify(codedError(code)));
 }
 export function checkMediaSession(
   db: Pool = pool,

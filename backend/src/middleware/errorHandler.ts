@@ -6,6 +6,7 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
+import multer from 'multer';
 import { AppError, isAppError, ValidationError, TooManyRequestsError } from '../errors';
 import { logger } from '../config/logger';
 
@@ -64,6 +65,20 @@ export function errorHandler(err: Error, req: Request, res: Response, _next: Nex
   // Convert known error types to AppError
   if (isAppError(err)) {
     error = err;
+  } else if ((err as Error & { type?: string }).type === 'entity.parse.failed') {
+    error = new AppError('JSON inválido', 400, true, 'INVALID_JSON');
+  } else if ((err as Error & { type?: string }).type === 'entity.too.large') {
+    error = new AppError(
+      'El cuerpo de la petición es demasiado grande',
+      413,
+      true,
+      'PAYLOAD_TOO_LARGE'
+    );
+  } else if (err instanceof multer.MulterError) {
+    error =
+      err.code === 'LIMIT_FILE_SIZE'
+        ? new AppError('El archivo es demasiado grande. Máximo 25MB', 413, true, 'UPLOAD_TOO_LARGE')
+        : new AppError('Error al subir el archivo', 400, true, 'UPLOAD_INVALID');
   } else if (err.name === 'JsonWebTokenError' || err.name === 'TokenExpiredError') {
     error = handleJWTError(err);
   } else if ((err as Error & { code?: string }).code?.startsWith('2')) {
@@ -86,7 +101,7 @@ export function errorHandler(err: Error, req: Request, res: Response, _next: Nex
     success: false,
     error: {
       message: error.message,
-      code: error.code,
+      code: error.code || `HTTP_${error.statusCode}`,
     },
   };
 
@@ -121,4 +136,21 @@ export function asyncHandler(
  */
 export function notFoundHandler(_req: Request, _res: Response, next: NextFunction): void {
   next(new AppError('Ruta no encontrada', 404, true, 'ROUTE_NOT_FOUND'));
+}
+
+/** Mantiene el código de raíz que consumen las pestañas anteriores al despliegue. */
+export function codedError(code: string) {
+  const messages: Record<string, string> = {
+    RATE_LIMITED: 'Demasiadas solicitudes. Inténtalo más tarde.',
+    ATTACHMENT_INVALID: 'Adjunto inválido',
+    ATTACHMENT_FORMAT: 'Formato de imagen no permitido',
+    ATTACHMENT_LIMIT: 'La imagen supera el límite permitido',
+    ATTACHMENT_TEMPORARY: 'No se pudo procesar la imagen. Inténtalo más tarde.',
+    MEDIA_RENEW: 'Es necesario renovar el acceso a la imagen',
+    MEDIA_CLOSED: 'La sesión de imágenes ha terminado',
+    MEDIA_UNAVAILABLE: 'Imágenes temporalmente no disponibles',
+    NOT_FOUND: 'Recurso no encontrado',
+    FORBIDDEN: 'Acceso denegado',
+  };
+  return { error: { message: messages[code] || 'No se pudo completar la operación', code }, code };
 }

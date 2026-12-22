@@ -228,6 +228,10 @@ describe('accountController.deleteAccount', () => {
     );
     expect(res.status).toHaveBeenCalledWith(409);
     expect(res.json).toHaveBeenCalledWith({
+      error: {
+        code: 'OWNED_GROUPS_PENDING',
+        message: 'Transfiere o elimina tus grupos antes de dar de baja la cuenta',
+      },
       code: 'OWNED_GROUPS_PENDING',
       message: 'Transfiere o elimina tus grupos antes de dar de baja la cuenta',
       pendingGroups: [{ id: 'g-1', name: 'Grupo', actions: ['transferir', 'eliminar'] }],

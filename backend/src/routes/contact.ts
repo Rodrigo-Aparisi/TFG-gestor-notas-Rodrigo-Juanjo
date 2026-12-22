@@ -18,7 +18,7 @@ router.post(
 
       if (!name || !email || !message) {
         return res.status(400).json({
-          error: 'Datos incompletos',
+          error: { message: 'Datos incompletos', code: 'CONTACT_ERROR' },
           message: 'Todos los campos son requeridos',
         });
       }
@@ -37,7 +37,7 @@ router.post(
     } catch (error) {
       console.error('Error en ruta de contacto:');
       res.status(500).json({
-        error: 'Error interno del servidor',
+        error: { message: 'Error interno del servidor', code: 'INTERNAL_ERROR' },
         message: 'No se pudo enviar el mensaje',
       });
     }

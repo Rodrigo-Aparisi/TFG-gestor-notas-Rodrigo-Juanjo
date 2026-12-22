@@ -27,12 +27,14 @@ function middleware<S extends z.ZodType>(schema: S, source: Source) {
           message: issue.message,
         }));
         res.status(400).json({
-          error: labels[source],
+          error: { message: labels[source], code: 'VALIDATION_ERROR' },
           details: errors.map(item => `${item.field}: ${item.message}`).join('\n'),
           errors,
         });
       } else {
-        res.status(500).json({ error: 'Error al validar datos' });
+        res
+          .status(500)
+          .json({ error: { message: 'Error al validar datos', code: 'INTERNAL_ERROR' } });
       }
     }
   };

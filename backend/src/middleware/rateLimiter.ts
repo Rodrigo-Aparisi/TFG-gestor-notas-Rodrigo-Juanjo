@@ -21,7 +21,10 @@ export function createLimiters(
     res
       .set('Retry-After', String(Math.max(1, seconds)))
       .status(429)
-      .json({ code: 'RATE_LIMITED', error: 'Demasiadas solicitudes. Inténtalo más tarde.' });
+      .json({
+        code: 'RATE_LIMITED',
+        error: { message: 'Demasiadas solicitudes. Inténtalo más tarde.', code: 'RATE_LIMITED' },
+      });
   };
   const bucket = (
     max: number,

@@ -1,4 +1,5 @@
 import multer from 'multer';
+import { BadRequestError } from '../errors';
 import path from 'path';
 import fs from 'fs';
 import { Request, Response, NextFunction } from 'express';
@@ -30,7 +31,7 @@ const imageFileFilter: multer.Options['fileFilter'] = (_req, file, cb) => {
   if (Object.keys(ALLOWED_MIME_TO_EXT).includes(file.mimetype)) {
     cb(null, true);
   } else {
-    cb(new Error('Solo se permiten imágenes JPEG, PNG, GIF y WEBP'));
+    cb(new BadRequestError('Solo se permiten imágenes JPEG, PNG, GIF y WEBP', 'UPLOAD_INVALID'));
   }
 };
 
@@ -96,14 +97,23 @@ export const handleMulterError = (
 ): void => {
   if (err instanceof multer.MulterError) {
     if (err.code === 'LIMIT_FILE_SIZE') {
-      res.status(400).json({ error: 'El archivo es demasiado grande. Máximo 25MB' });
+      res
+        .status(413)
+        .json({
+          error: {
+            message: 'El archivo es demasiado grande. Máximo 25MB',
+            code: 'UPLOAD_TOO_LARGE',
+          },
+        });
       return;
     }
-    res.status(400).json({ error: 'Error al subir el archivo' });
+    res
+      .status(400)
+      .json({ error: { message: 'Error al subir el archivo', code: 'UPLOAD_INVALID' } });
     return;
   }
   if (err) {
-    res.status(400).json({ error: err.message });
+    res.status(400).json({ error: { message: err.message, code: 'UPLOAD_INVALID' } });
     return;
   }
   next();

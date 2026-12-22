@@ -1,3 +1,4 @@
+import { codedError } from '../../middleware/errorHandler';
 import { attachmentRepository } from '../../attachments/runtime';
 import { AttachmentError } from '../../attachments/repository';
 import { notesQuery } from '../../validation/schemas/operations.schema';
@@ -67,7 +68,7 @@ export class NoteCrudController {
       res.status(201).json({ message: 'Nota creada exitosamente', note });
     } catch (e) {
       if (e instanceof AttachmentError) {
-        res.status(e.status).json({ code: e.code });
+        res.status(e.status).json(codedError(e.code));
         return;
       }
       next(e);

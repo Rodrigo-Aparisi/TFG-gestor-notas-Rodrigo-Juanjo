@@ -26,12 +26,23 @@ export function requireXRequestedWith(req: Request, res: Response, next: NextFun
   if (req.headers['x-requested-with'] !== 'XMLHttpRequest') {
     res
       .status(403)
-      .json({ error: 'CSRF: cabecera X-Requested-With requerida', code: 'CSRF_HEADER_MISSING' });
+      .json({
+        error: {
+          message: 'CSRF: cabecera X-Requested-With requerida',
+          code: 'CSRF_HEADER_MISSING',
+        },
+        code: 'CSRF_HEADER_MISSING',
+      });
     return;
   }
   const origin = req.headers.origin;
   if (typeof origin !== 'string' || !csrfOrigins().includes(origin)) {
-    res.status(403).json({ error: 'Origen no permitido', code: 'CSRF_ORIGIN_DENIED' });
+    res
+      .status(403)
+      .json({
+        error: { message: 'Origen no permitido', code: 'CSRF_ORIGIN_DENIED' },
+        code: 'CSRF_ORIGIN_DENIED',
+      });
     return;
   }
   next();
