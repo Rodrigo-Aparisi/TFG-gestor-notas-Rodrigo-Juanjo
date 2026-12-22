@@ -22,6 +22,33 @@ Están en [lavado B](superpowers/specs/2026-12-07-lavado-b-privacidad-y-segurida
 esos pasos; B los completará aquí. Lo que sigue son las piezas de A que ese corte usa: árbol nuevo, imágenes
 etiquetadas, copia y restauración.
 
+## Corte C: fiabilidad
+
+Antes de cualquier cambio de C, ejecutar esta consulta de solo lectura en la base en uso y comunicar a Nix el
+resultado por usuario y el total de filas repetidas, antes de producción:
+
+```sql
+SELECT user_id, count(*) AS filas, count(*) - 1 AS repetidas
+FROM settings
+GROUP BY user_id
+HAVING count(*) > 1
+ORDER BY user_id;
+```
+
+La 012 conserva el ajuste con `updated_at` más reciente y, a igualdad, el `id` mayor. Un resultado vacío significa
+que no hay ajustes repetidos; también se comunica. No se aplica la migración para obtener este recuento.
+
+En el corte, detener el backend viejo **antes de migrar** y mantenerlo parado: de otro modo podría crear un
+recordatorio sin su fila de correo. Con él parado, tomar la copia consistente de PostgreSQL y uploads descrita
+abajo. Desde el árbol nuevo, ejecutar `docker compose -p olympus-scribe run --rm migrate` y comprobar que termina
+con código 0 antes de arrancar el backend nuevo. Se aplican, en orden, `012_ajustes_unicos.sql`,
+`013_version_notas.sql`, `014_cola_correo.sql` y `015_fecha_modificacion.sql`. La 014 crea la cola de correo y marca
+los avisos ya vencidos como enviados; la 015 impide que fijar o marcar una nota cambie su fecha de modificación.
+
+La vuelta atrás se hace con la copia consistente previa, restaurada en volúmenes limpios y aislados, como en B.
+No se arrancan imágenes viejas sobre la base migrada ni se deshacen migraciones a mano; se repite el corte con C
+corregido antes de reabrir el tráfico.
+
 ## Arranque en local
 
 1. Copia la plantilla de variables a `.env`, junto a `docker-compose.yml`, y rellena al menos `DB_PASSWORD`,

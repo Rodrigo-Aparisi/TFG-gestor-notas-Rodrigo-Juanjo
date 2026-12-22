@@ -35,7 +35,7 @@ fichero y fecha).
 
 ## Cómo escribir una migración nueva
 
-- Un fichero `NNN_nombre.sql` con el número siguiente (`004_...`), nombre en minúsculas con `_`.
+- Un fichero `NNN_nombre.sql` con el número siguiente al mayor existente, nombre en minúsculas con `_`.
 - Sin `BEGIN`, `COMMIT`, `ROLLBACK`, `SAVEPOINT` ni ningún otro control de transacción: el
   ejecutor envuelve el fichero en su transacción y rechaza, antes de ejecutar nada, cualquier
   fichero que traiga uno en una sentencia de primer nivel, también con comentarios en medio
