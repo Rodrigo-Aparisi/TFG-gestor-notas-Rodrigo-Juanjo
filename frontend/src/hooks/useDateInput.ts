@@ -1,8 +1,9 @@
 import { useCallback, useState } from 'react';
 import { formatDateForInput } from '../utils/dateFormatter';
 
-// Con el año a medias el navegador ya entrega una fecha: 0002, 0020 y 0202 antes de 2026
-const isComplete = (day: string) => Number(day.split('-')[0]) >= 1000;
+// Con el año a medias el navegador ya entrega una fecha: 0002, 0020 y 0202 antes de 2026. También
+// admite años de hasta seis cifras, que Date no sabe leer
+const isComplete = (day: string) => /^[1-9]\d{3}-/.test(day);
 
 /**
  * Campo de fecha que se puede escribir con el teclado: lo que aún no es una fecha completa se queda

@@ -118,6 +118,15 @@ it('G1 al editar, un año a medio escribir se queda en el campo y no se puede gu
   expect(date).toHaveValue('2026-12-24');
   expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled();
 });
+it('G1 al crear, un año con una cifra de más se queda en el campo y no cambia de semana', () => {
+  const select = vi.fn();
+  render(<FormView date={reminder.dateTime} select={select} />);
+  const date = screen.getByLabelText('Fecha del recordatorio');
+  fireEvent.change(date, { target: { value: '20266-12-24' } });
+  expect(date).toHaveValue('20266-12-24');
+  expect(select).not.toHaveBeenCalled();
+  expect(screen.getByRole('alert')).toHaveTextContent('Elige una fecha válida');
+});
 it('G1 elegir un día en el calendario quita el error de la fecha', () => {
   const { rerender } = render(<FormView date={reminder.dateTime} select={vi.fn()} />);
   const date = screen.getByLabelText('Fecha del recordatorio');

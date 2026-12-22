@@ -83,13 +83,24 @@ test('recordatorio: la fecha se puede escribir con el teclado al crear y al edit
   await loginUI(page, user);
   await page.goto('/reminders');
 
-  // Escribe la fecha como una persona: día, mes y año, cifra a cifra, desde la parte del día
+  // El año se teclea cifra a cifra. Es la última parte del campo en español y en inglés, y el
+  // Chromium de las pruebas pinta mes/día/año aunque el contexto esté en español
   const type = async (field: Locator, day: string) => {
     const [y, m, d] = day.split('-');
-    const box = (await field.boundingBox())!;
-    await field.click({ position: { x: 14, y: box.height / 2 } });
-    await page.keyboard.type(`${d}${m}${y}`, { delay: 60 });
+    await field.fill(`${Number(y) + 1}-${m}-${d}`);
+    const typeYear = async (year: string) => {
+      await field.blur();
+      await field.focus();
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.type(year, { delay: 60 });
+    };
+    // Con una cifra de más no se rompe la página: lo dice y deja corregirlo
+    await typeYear(`${y}6`);
+    await expect(page.getByText('Elige una fecha válida')).toBeVisible();
+    await typeYear(y);
     await expect(field).toHaveValue(day);
+    await expect(page.getByText('Elige una fecha válida')).toHaveCount(0);
   };
 
   const title = `Fecha a mano ${Date.now() % 100000}`;
