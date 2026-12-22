@@ -195,6 +195,7 @@ describe('correos en castellano firmados por Olympus Scribe', () => {
           `href="${link.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}"`
         );
         if (kind === 'recordatorio') {
+          expect(mail.html).toContain('<h1>Olympus Scribe</h1>');
           expect(mail.html).not.toContain(`href="${link}"`);
           expect(mail.html).toContain('&lt;Dentista&gt; &amp; revisión');
           expect(mail.html).toContain('&lt;Detalles&gt; &amp; cuidados');
