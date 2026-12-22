@@ -204,7 +204,7 @@ Los códigos G, M y U son de `06-impl-d/prueba-a-fondo.md`. Orden: 1.0, 1.5, 1.6
 - [x] Prueba en rojo: "Nuevo recordatorio" abre el formulario con el día elegido; crear lo cierra; si falla, sigue abierto
       con lo escrito; cancelar no crea nada.
 - [x] Semana arriba, lista completa y mes al lado; la columna de estado y el campo de fecha, enteros; meses en minúsculas.
-- [ ] Suites y e2e una vez, revisión de Codex, capturas y OK de Nix.
+- [x] Suites y e2e una vez, revisión de Codex, capturas y OK de Nix.
 
 ## Entrega 3: accesibilidad y textos (Codex)
 
