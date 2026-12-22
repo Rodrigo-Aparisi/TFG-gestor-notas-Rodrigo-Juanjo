@@ -8,6 +8,8 @@
 
 .home-container section {
   margin-bottom: 3rem;
+  /* Al bajar con "Saber más": la cabecera fija más los 30px que la sección sube al aparecer */
+  scroll-margin-top: calc(var(--header-total) + 30px + 1rem);
   opacity: 0;
   transform: translateY(30px);
 }

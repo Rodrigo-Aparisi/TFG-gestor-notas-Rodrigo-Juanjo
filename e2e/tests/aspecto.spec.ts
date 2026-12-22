@@ -558,6 +558,26 @@ test('registro: con todos los errores a la vista no se corta nada', async ({ pag
   await expectInsideOf(page, '.form-box.login *', '.wrapper');
 });
 
+test('portada: "Saber más" deja a la vista el título y la última sección aparece', async ({
+  page,
+}) => {
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Más información sobre la aplicación' }).click();
+    const title = page.getByRole('heading', { name: 'Características principales' });
+    await expect(title).toBeInViewport({ ratio: 1 });
+    await settled(page);
+    const header = (await page.locator('header').first().boundingBox())!;
+    await expect
+      .poll(async () => (await title.boundingBox())!.y, { message: `título a ${width}` })
+      .toBeGreaterThanOrEqual(header.y + header.height);
+    const last = page.locator('.get-started-section');
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toHaveCSS('opacity', '1');
+  }
+});
+
 // Los estilos de la portada se quedan cargados: solo se ve el fallo si no se recarga la página
 test('portada: después de pasar por ella, permisos y propiedad se ven', async ({
   page,
