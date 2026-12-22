@@ -18,7 +18,8 @@ const safe: Record<string, string[]> = {
   'backend/src/migrate.ts': ['line', 'describeMigrationFailure(error)'],
   'backend/src/routes/healthRoutes.ts': ['reason'],
   'backend/src/controllers/auth.controller.ts': ['userResponse.id', 'user.id', 'userId'],
-  'backend/src/services/emailSchedulerService.ts': ['reminders[index]?.id'],
+  // Tipo limitado a reminder/password_reset, intentos numéricos y reintento booleano o null; sin datos privados.
+  'backend/src/email/jobs.ts': ['job.kind', 'job.attempts', 'willRetry'],
   'backend/src/middleware/errorHandler.ts': ['error.statusCode'],
   'frontend/src/components/Notes/SharedNoteCard.tsx': ['apiError.response?.status'],
   'frontend/src/hooks/useTextEditor.ts': ['noteId'],

@@ -81,7 +81,7 @@ export function createEmailJobs(db: Pool, clock: () => Date = () => sessionClock
     async finishEmailJob(job: EmailJob, ok: boolean): Promise<void> {
       const now = clock();
       const minutes = [1, 5, 15, 30][job.attempts - 1] ?? 60;
-      let retryPending: boolean | null = null;
+      let willRetry: boolean | null = null;
       try {
         const result = await db.query<{ next_attempt_at: Date | null }>(
           `UPDATE email_jobs SET sent_at=CASE WHEN $3 THEN $4 ELSE sent_at END,
@@ -90,14 +90,14 @@ export function createEmailJobs(db: Pool, clock: () => Date = () => sessionClock
           RETURNING next_attempt_at`,
           [job.id, job.lease_token, ok, now, new Date(+now + minutes * 60000)]
         );
-        retryPending = Boolean(result.rows[0]?.next_attempt_at);
+        willRetry = Boolean(result.rows[0]?.next_attempt_at);
       } finally {
         if (!ok) {
           // Estado confirmado por la cola; null si no se pudo guardar. Nunca el error SMTP.
           logger.error('Fallo al enviar correo', {
             kind: job.kind,
             attempt: job.attempts,
-            retryPending,
+            retryPending: willRetry,
           });
         }
       }
