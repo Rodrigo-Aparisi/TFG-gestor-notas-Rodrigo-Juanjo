@@ -97,14 +97,12 @@ export const handleMulterError = (
 ): void => {
   if (err instanceof multer.MulterError) {
     if (err.code === 'LIMIT_FILE_SIZE') {
-      res
-        .status(413)
-        .json({
-          error: {
-            message: 'El archivo es demasiado grande. Máximo 25MB',
-            code: 'UPLOAD_TOO_LARGE',
-          },
-        });
+      res.status(413).json({
+        error: {
+          message: 'El archivo es demasiado grande. Máximo 25MB',
+          code: 'UPLOAD_TOO_LARGE',
+        },
+      });
       return;
     }
     res

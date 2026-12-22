@@ -1,3 +1,5 @@
+jest.mock('../email/jobs', () => ({ enqueuePasswordReset: jest.fn() }));
+jest.mock('../email/worker', () => ({ wakeEmailWorker: jest.fn() }));
 import express from 'express';
 import request from 'supertest';
 import passwordRoutes from '../routes/passwordRoutes';

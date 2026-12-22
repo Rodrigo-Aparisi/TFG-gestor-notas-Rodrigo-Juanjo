@@ -1,11 +1,9 @@
 const enqueue = jest.fn(),
   wake = jest.fn();
-jest.mock(
-  '../email/jobs',
-  () => ({ enqueuePasswordReset: (...args: unknown[]) => enqueue(...args) }),
-  { virtual: true }
-);
-jest.mock('../email/worker', () => ({ wakeEmailWorker: () => wake() }), { virtual: true });
+jest.mock('../email/jobs', () => ({
+  enqueuePasswordReset: (...args: unknown[]) => enqueue(...args),
+}));
+jest.mock('../email/worker', () => ({ wakeEmailWorker: () => wake() }));
 import { Request, Response } from 'express';
 import { passwordController } from '../controllers/passwordController';
 import { passwordResets } from '../services/passwordReset';

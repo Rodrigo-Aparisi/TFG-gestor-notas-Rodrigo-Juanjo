@@ -93,3 +93,33 @@ it.each(['registro', 'validación', 'csrf', 'origen', 'auth', 'límite', 'medios
     }
   }
 );
+
+it('adjuntos conserva el código de raíz y añade mensaje y código en error', async () => {
+  const router = (await import('../routes/attachments')).default;
+  const layer = router.stack.find(
+    item => item.route?.path === '/user-groups/:groupId/notes/:noteId/attachments'
+  );
+  const handlers = layer!.route!.stack;
+  const res = response();
+  const result = new Promise<Record<string, unknown>>(resolve => {
+    res.json.mockImplementation(body => {
+      resolve(body);
+      return res;
+    });
+    handlers[handlers.length - 1].handle(
+      {
+        path: '/user-groups/invalido/notes/invalido/attachments',
+        params: { groupId: 'invalido', noteId: 'invalido' },
+        body: {},
+        user: { id: 'u' },
+      } as unknown as Request,
+      res as unknown as Response,
+      jest.fn()
+    );
+  });
+  expect(await result).toEqual({
+    code: 'ATTACHMENT_INVALID',
+    error: { code: 'ATTACHMENT_INVALID', message: expect.any(String) },
+  });
+  expect(res.status).toHaveBeenCalledWith(400);
+});

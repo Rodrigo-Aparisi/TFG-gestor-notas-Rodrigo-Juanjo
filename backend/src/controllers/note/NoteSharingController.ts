@@ -171,6 +171,9 @@ export class NoteSharingController {
         if (result.rows.length) {
           return { conflict: false, note: projectSharedNote(result.rows[0]) };
         }
+        if (req.body.version === undefined) {
+          throw new NotFoundError('Nota no encontrada');
+        }
         const current = await client.query(
           `SELECT ${sharedNoteColumns} FROM notes n JOIN shared_notes sn ON sn.note_id=n.id
            JOIN users u ON u.id=sn.owner_id WHERE n.id=$1 AND sn.shared_with_id=$2

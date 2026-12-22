@@ -162,15 +162,13 @@ it('fallo al sincronizar cola revierte también el recordatorio', async () => {
     const connect = jest.spyOn(appPool, 'connect').mockResolvedValueOnce(client);
     try {
       await expect(
-        jest
-          .requireActual('../../models/reminder')
-          .Reminder.create({
-            title: 'Atómica',
-            userId: user,
-            dateTime: '2026-01-15T11:20:00Z',
-            hasTime: true,
-            sendEmail: true,
-          })
+        jest.requireActual('../../models/reminder').Reminder.create({
+          title: 'Atómica',
+          userId: user,
+          dateTime: '2026-01-15T11:20:00Z',
+          hasTime: true,
+          sendEmail: true,
+        })
       ).rejects.toThrow();
     } finally {
       connect.mockRestore();

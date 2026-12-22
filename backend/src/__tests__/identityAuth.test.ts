@@ -6,6 +6,9 @@ import { pool } from '../database';
 import { register } from '../controllers/auth.controller';
 import { accountController } from '../controllers/accountController';
 import { passwordController } from '../controllers/passwordController';
+import { passwordResets } from '../services/passwordReset';
+import { runEmailJob } from '../email/worker';
+import { emailJobs } from '../email/jobs';
 import { emailService } from '../services/emailService';
 import {
   registerSchema,
@@ -131,19 +134,34 @@ it('login consulta la clave SQL y no transforma la contraseña', async () => {
   expect(bcrypt.compare).toHaveBeenCalledWith(' vieja ', 'hash');
 });
 it('reset usa la clave y el destino almacenado', async () => {
-  q.mockResolvedValueOnce({
-    rows: [{ id: 'u', username: 'Ana', email: 'ana@example.test' }],
-  }).mockResolvedValueOnce({ rows: [] });
+  q.mockResolvedValueOnce({ rows: [] });
   await passwordController.requestReset(req({ email: ' ANA@example.test ' }), res());
   expect(q.mock.calls[0]).toEqual([
-    expect.stringContaining('email_key = lower(btrim($1))'),
-    [' ANA@example.test '],
+    expect.stringContaining('email_key=lower(btrim($1))'),
+    [' ANA@example.test ', expect.any(Date)],
   ]);
-  expect(emailService.sendPasswordResetEmail).toHaveBeenCalledWith(
-    'ana@example.test',
-    expect.any(String),
-    'Ana'
-  );
+  expect(q).toHaveBeenCalledTimes(1);
+  expect(emailService.sendPasswordResetEmail).not.toHaveBeenCalled();
+  q.mockResolvedValueOnce({
+    rows: [{ id: 'u', username: 'Ana', email: 'ana@example.test' }],
+  }).mockResolvedValue({ rows: [] });
+  const job = { kind: 'password_reset' as const, id: 'j', user_id: 'u' };
+  const claim = jest.spyOn(emailJobs, 'claimEmailJob').mockResolvedValueOnce(job as never);
+  const current = jest.spyOn(emailJobs, 'isCurrent').mockResolvedValue(true);
+  const finish = jest.spyOn(emailJobs, 'finishEmailJob').mockResolvedValue(undefined);
+  try {
+    await runEmailJob(emailJobs, emailService, passwordResets);
+    expect(q).toHaveBeenCalledWith(expect.stringContaining('WHERE id = $1 FOR UPDATE'), ['u']);
+    expect(emailService.sendPasswordResetEmail).toHaveBeenCalledWith(
+      'ana@example.test',
+      expect.any(String),
+      'Ana'
+    );
+  } finally {
+    claim.mockRestore();
+    current.mockRestore();
+    finish.mockRestore();
+  }
 });
 it('edición parcial conserva identidad y compara contraseña literal', async () => {
   q.mockResolvedValueOnce({ rows: [oldUser] })
