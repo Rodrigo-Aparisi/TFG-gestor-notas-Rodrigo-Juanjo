@@ -1,3 +1,8 @@
+jest.mock('../email/jobs', () => ({ syncReminderJob: jest.fn().mockResolvedValue(undefined) }));
+jest.mock('../utils/db', () => ({
+  withTransaction: (work: (client: unknown) => unknown) =>
+    work(jest.requireMock('../database').pool),
+}));
 /**
  * Reminder Model Tests
  *

@@ -6,9 +6,9 @@ Te recordamos que tienes un recordatorio próximamente:
 
 RECORDATORIO: <%- reminder.title %>
 
-FECHA: <%- new Date(reminder.dateTime).toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) %>
+FECHA: <%- new Date(reminder.dateTime).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) %>
 <% if (reminder.hasTime) { %>
-HORA: <%- new Date(reminder.dateTime).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) %>
+HORA: <%- new Date(reminder.dateTime).toLocaleTimeString('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit' }) %>
 <% } %>
 
 <% if (reminder.description && reminder.description.trim()) { %>

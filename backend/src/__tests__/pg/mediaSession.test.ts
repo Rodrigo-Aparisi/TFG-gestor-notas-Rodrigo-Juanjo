@@ -76,7 +76,10 @@ it('la caída SQL cierra con categoría y sin cookies', async () => {
   try {
     const r = await request(f.app).get('/api/media/session').set('Cookie', cookie);
     expect(r.status).toBe(503);
-    expect(r.body).toEqual({ code: 'MEDIA_UNAVAILABLE' });
+    expect(r.body).toEqual({
+      code: 'MEDIA_UNAVAILABLE',
+      error: { code: 'MEDIA_UNAVAILABLE', message: expect.any(String) },
+    });
     expect(r.headers['set-cookie']).toBeUndefined();
   } finally {
     await f.db.pool.query('ALTER TABLE media_sessions_offline RENAME TO auth_sessions');

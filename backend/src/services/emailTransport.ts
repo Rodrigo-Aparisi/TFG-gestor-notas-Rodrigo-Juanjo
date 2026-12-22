@@ -10,15 +10,26 @@ export function buildTransportOptions(
   source: NodeJS.ProcessEnv = process.env
 ): SMTPTransport.Options {
   const env = validateMailEnv(source);
+  const timeouts = {
+    connectionTimeout: 30000,
+    greetingTimeout: 30000,
+    socketTimeout: 45000,
+    dnsTimeout: 15000,
+  };
   if (env.SMTP_HOST) {
     return {
+      ...timeouts,
       host: env.SMTP_HOST,
       port: env.SMTP_PORT,
       secure: env.SMTP_SECURE,
       ...(env.SMTP_USER ? { auth: { user: env.SMTP_USER, pass: env.SMTP_PASS } } : {}),
     };
   }
-  return { service: 'gmail', auth: { user: env.EMAIL_USER, pass: env.EMAIL_APP_PASSWORD } };
+  return {
+    ...timeouts,
+    service: 'gmail',
+    auth: { user: env.EMAIL_USER, pass: env.EMAIL_APP_PASSWORD },
+  };
 }
 
 /** Remitente de los correos: MAIL_FROM o, si falta, EMAIL_USER. El contacto llega a EMAIL_USER. */

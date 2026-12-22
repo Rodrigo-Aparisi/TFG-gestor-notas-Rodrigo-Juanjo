@@ -5,7 +5,7 @@ let db: TestDb, now: Date, user: string;
 let jobs: any;
 beforeAll(async () => {
   db = await createTestDb();
-  jobs = require('../../email/jobs').createEmailJobs(db.pool, () => now);
+  jobs = jest.requireActual('../../email/jobs').createEmailJobs(db.pool, () => now);
 });
 beforeEach(async () => {
   await db.pool.query('TRUNCATE users CASCADE');
@@ -129,7 +129,7 @@ it('si SMTP acepta y pierde respuesta se reintenta; borrar en el envío no rompe
     .fn()
     .mockRejectedValueOnce(new Error('respuesta perdida'))
     .mockResolvedValue(true);
-  const worker = require('../../email/worker');
+  const worker = jest.requireActual('../../email/worker');
   const sender = { sendReminderEmail: send, sendPasswordResetEmail: jest.fn() };
   await worker.runEmailJob(jobs, sender);
   expect(send).toHaveBeenCalledTimes(1);
@@ -157,9 +157,55 @@ it('fallo al sincronizar cola revierte también el recordatorio', async () => {
     "CREATE FUNCTION c_queue_fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'sintético'; END $$; CREATE TRIGGER c_queue_fail BEFORE INSERT ON email_jobs FOR EACH ROW EXECUTE FUNCTION c_queue_fail()"
   );
   try {
-    await expect(reminder()).rejects.toThrow();
+    const appPool = jest.requireActual('../../database').pool;
+    const client = await db.pool.connect();
+    const connect = jest.spyOn(appPool, 'connect').mockResolvedValueOnce(client);
+    try {
+      await expect(
+        jest
+          .requireActual('../../models/reminder')
+          .Reminder.create({
+            title: 'Atómica',
+            userId: user,
+            dateTime: '2026-01-15T11:20:00Z',
+            hasTime: true,
+            sendEmail: true,
+          })
+      ).rejects.toThrow();
+    } finally {
+      connect.mockRestore();
+    }
     expect((await db.pool.query('SELECT * FROM reminders')).rowCount).toBe(0);
   } finally {
     await db.pool.query('DROP TRIGGER c_queue_fail ON email_jobs; DROP FUNCTION c_queue_fail()');
   }
+});
+
+it('cada reintento de reset emite un enlace nuevo y anula el anterior', async () => {
+  const resets = jest
+    .requireActual('../../services/passwordReset')
+    .createPasswordResetService(db.pool, () => now);
+  const tokens: string[] = [];
+  const sender = {
+    sendPasswordResetEmail: jest.fn(async (_email: string, token: string) => {
+      tokens.push(token);
+      if (tokens.length === 1) {
+        throw new Error('sin respuesta');
+      }
+      return true;
+    }),
+  };
+  await jobs.enqueuePasswordReset('correo@example.test');
+  const run = jest.requireActual('../../email/worker').runEmailJob;
+  await run(jobs, sender, resets);
+  expect(await resets.validate(tokens[0])).toBe(true);
+  now = new Date(+now + 60000);
+  await run(jobs, sender, resets);
+  expect(tokens).toHaveLength(2);
+  expect(tokens[0]).not.toBe(tokens[1]);
+  expect(await resets.validate(tokens[0])).toBe(false);
+  expect(await resets.validate(tokens[1])).toBe(true);
+  expect(JSON.stringify((await db.pool.query('SELECT * FROM email_jobs')).rows)).not.toContain(
+    tokens[1]
+  );
 });

@@ -12,7 +12,7 @@ const post = (path: string, body: object) =>
     .set(H)
     .send(body)
     .then(r => r);
-const advanceWorker = () => require('../../email/worker').runEmailJob();
+const advanceWorker = () => jest.requireActual('../../email/worker').runEmailJob();
 const issue = async () => {
   const response = await post('request-reset', { email });
   await advanceWorker();

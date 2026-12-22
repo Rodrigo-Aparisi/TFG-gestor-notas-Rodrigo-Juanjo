@@ -1,4 +1,6 @@
 import { pool } from '../database';
+import { withTransaction } from '../utils/db';
+import { syncReminderJob } from '../email/jobs';
 
 interface ReminderData {
   id?: string;
@@ -97,7 +99,11 @@ export class Reminder {
         data.sendEmail || false, // Nuevo valor
       ];
 
-      const result = await pool.query(query, values);
+      const result = await withTransaction(async client => {
+        const inserted = await client.query(query, values);
+        await syncReminderJob(client, inserted.rows[0].id);
+        return inserted;
+      });
 
       const reminder = {
         ...result.rows[0],
@@ -143,16 +149,22 @@ export class Reminder {
           : data.dateTime
         : null;
 
-      const result = await pool.query(query, [
-        data.title,
-        data.description,
-        dateTimeValue,
-        data.statusId,
-        data.hasTime,
-        data.sendEmail,
-        conditions.id,
-        conditions.userId,
-      ]);
+      const result = await withTransaction(async client => {
+        const updated = await client.query(query, [
+          data.title,
+          data.description,
+          dateTimeValue,
+          data.statusId,
+          data.hasTime,
+          data.sendEmail,
+          conditions.id,
+          conditions.userId,
+        ]);
+        if (updated.rows.length) {
+          await syncReminderJob(client, updated.rows[0].id);
+        }
+        return updated;
+      });
 
       if (result.rows.length === 0) {
         return null;
@@ -187,7 +199,10 @@ export class Reminder {
     `;
 
     try {
-      const result = await pool.query(query, [conditions.id, conditions.userId]);
+      const result = await withTransaction(async client => {
+        // La FK elimina el trabajo en la misma transacción.
+        return client.query(query, [conditions.id, conditions.userId]);
+      });
 
       return result.rows[0];
     } catch (error) {
@@ -306,47 +321,6 @@ export class Reminder {
       }));
     } catch (error) {
       console.error('Error en Reminder.search:');
-      throw error;
-    }
-  }
-
-  static async findRemindersForEmailNotification(): Promise<any[]> {
-    try {
-      const query = `
-        SELECT 
-          r.id,
-          r.title,
-          r.description,
-          r.date_time as "dateTime",
-          r.has_time as "hasTime",
-          r.user_id as "userId",
-          u.email as "userEmail",
-          u.username
-        FROM reminders r
-        JOIN users u ON r.user_id = u.id
-        WHERE r.send_email = true
-          AND r.status_id = 1
-          AND (
-            -- Para recordatorios sin hora específica (enviar a las 00:00 del día anterior)
-            (r.has_time = false AND 
-            r.date_time::date - INTERVAL '1 day' = CURRENT_DATE AND 
-            EXTRACT(HOUR FROM CURRENT_TIME) = 0 AND
-            EXTRACT(MINUTE FROM CURRENT_TIME) BETWEEN 0 AND 59)
-            OR
-            -- Para recordatorios con hora específica (enviar una hora antes)
-            (r.has_time = true AND 
-            r.date_time BETWEEN NOW() + INTERVAL '1 hour' AND NOW() + INTERVAL '2 hours')
-          )
-      `;
-
-      const result = await pool.query(query);
-
-      return result.rows.map(row => ({
-        ...row,
-        dateTime: new Date(row.dateTime),
-      }));
-    } catch (error) {
-      console.error('Error al buscar recordatorios para notificación por correo:');
       throw error;
     }
   }

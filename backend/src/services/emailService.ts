@@ -45,7 +45,8 @@ export const emailService = {
     userId: string,
     reminderTitle: string,
     reminderDescription: string,
-    reminderDateTime: Date
+    reminderDateTime: Date,
+    hasTime = true
   ): Promise<boolean> {
     try {
       // Obtener información del usuario
@@ -55,7 +56,7 @@ export const emailService = {
 
       if (userResult.rows.length === 0 || !userResult.rows[0].email) {
         logger.error('Usuario no encontrado o sin correo electrónico');
-        return false;
+        throw new Error('Usuario no disponible para correo');
       }
 
       const user = userResult.rows[0];
@@ -65,7 +66,7 @@ export const emailService = {
         title: reminderTitle,
         description: reminderDescription,
         dateTime: reminderDateTime,
-        hasTime: reminderDateTime.getHours() !== 0 || reminderDateTime.getMinutes() !== 0,
+        hasTime,
         username: user.username,
       };
 
@@ -99,8 +100,7 @@ export const emailService = {
       await getTransporter().sendMail(mailOptions);
       return true;
     } catch (error) {
-      console.error('Error al enviar correo de recordatorio:');
-      return false;
+      throw new Error('No se pudo enviar el recordatorio');
     }
   },
 
@@ -188,8 +188,7 @@ export const emailService = {
       await getTransporter().sendMail(mailOptions);
       return true;
     } catch (error) {
-      console.error('Error al enviar correo de recuperación:');
-      return false;
+      throw new Error('No se pudo enviar la recuperación');
     }
   },
 };

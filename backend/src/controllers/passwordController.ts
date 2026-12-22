@@ -2,7 +2,8 @@ import { Response } from 'express';
 import { BodyRequest } from '../middleware/validate';
 import * as schemas from '../validation/schemas/user.schema';
 import { passwordResets } from '../services/passwordReset';
-import { emailService } from '../services/emailService';
+import { enqueuePasswordReset } from '../email/jobs';
+import { wakeEmailWorker } from '../email/worker';
 import { clearSessionCookies } from '../services/sessionCredentials';
 import { AppError } from '../errors/AppError';
 import logger from '../config/logger';
@@ -16,30 +17,16 @@ const unavailable = {
 export const passwordController = {
   async requestReset(req: BodyRequest<typeof schemas.requestResetSchema>, res: Response) {
     if (!req.body.email) {
-      return res
-        .status(400)
-        .json({
-          error: { message: 'El correo electrónico es requerido', code: 'VALIDATION_ERROR' },
-        });
+      return res.status(400).json({
+        error: { message: 'El correo electrónico es requerido', code: 'VALIDATION_ERROR' },
+      });
     }
     try {
-      const issued = await passwordResets.issue(req.body.email);
-      if (issued) {
-        try {
-          const sent = await emailService.sendPasswordResetEmail(
-            issued.email,
-            issued.token,
-            issued.username
-          );
-          if (!sent) {
-            logger.error('reset_correo_no_enviado');
-          }
-        } catch {
-          logger.error('reset_correo_no_enviado');
-        }
-      }
+      await enqueuePasswordReset(req.body.email);
     } catch {
       logger.error('reset_emision_no_disponible');
+    } finally {
+      wakeEmailWorker();
     }
     return res.status(200).json(generic);
   },
@@ -55,11 +42,9 @@ export const passwordController = {
   async resetPassword(req: BodyRequest<typeof schemas.resetPasswordSchema>, res: Response) {
     const { token, newPassword } = req.body;
     if (!token || !newPassword) {
-      return res
-        .status(400)
-        .json({
-          error: { message: 'Token y nueva contraseña son requeridos', code: 'VALIDATION_ERROR' },
-        });
+      return res.status(400).json({
+        error: { message: 'Token y nueva contraseña son requeridos', code: 'VALIDATION_ERROR' },
+      });
     }
     try {
       await passwordResets.confirm(token, newPassword);
@@ -69,12 +54,10 @@ export const passwordController = {
         .json({ message: 'Contraseña actualizada correctamente', reloginRequired: true });
     } catch (error) {
       if (error instanceof AppError && error.code === 'RESET_INVALID') {
-        return res
-          .status(400)
-          .json({
-            error: { message: 'Enlace inválido o expirado', code: 'RESET_INVALID' },
-            code: 'RESET_INVALID',
-          });
+        return res.status(400).json({
+          error: { message: 'Enlace inválido o expirado', code: 'RESET_INVALID' },
+          code: 'RESET_INVALID',
+        });
       }
       logger.error('reset_confirmacion_no_disponible');
       return res.status(503).json(unavailable);

@@ -59,7 +59,7 @@ async function main(): Promise<void> {
   const { cleanupSessions, cleanupResets } = await import('./services/sessionCleanup');
   const { createApp } = await import('./app');
   const { setupTrashCleanup } = await import('./utils/cleanupTasks');
-  const { setupEmailScheduler } = await import('./utils/emailTasks');
+  const { startEmailWorker } = await import('./email/worker');
   const { createShutdown, trackRuns } = await import('./utils/shutdown');
   const app = createApp();
 
@@ -97,7 +97,7 @@ async function main(): Promise<void> {
     logger.info(`Entorno: ${env.NODE_ENV}`);
 
     // Iniciar tareas programadas
-    tasks.push(setupTrashCleanup(), setupEmailScheduler());
+    tasks.push(setupTrashCleanup(), startEmailWorker({ intervalMs: 60000 }));
     tasks.push(startAttachmentWorker(attachmentRepository(), uploadsDir));
   });
 

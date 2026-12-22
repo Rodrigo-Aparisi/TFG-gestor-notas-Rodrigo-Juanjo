@@ -64,12 +64,10 @@ it('rechaza parámetros y query repetida antes de SQL', async () => {
   expect(pool.query).not.toHaveBeenCalled();
 });
 it('false llega a la inserción de ajustes', async () => {
-  (pool.query as jest.Mock)
-    .mockResolvedValueOnce({ rows: [] })
-    .mockResolvedValueOnce({ rows: [{ notifications_enabled: false }] });
+  (pool.query as jest.Mock).mockResolvedValueOnce({ rows: [{ notifications_enabled: false }] });
   const result = await request(app).put('/account/settings').send({ notifications_enabled: false });
   expect(result.status).toBe(200);
-  expect((pool.query as jest.Mock).mock.calls[1][1]).toEqual([id, 'dark', false, 'es']);
+  expect((pool.query as jest.Mock).mock.calls[0][1]).toEqual([id, undefined, false, undefined]);
 });
 it('rechaza rutas históricas y encola el último adjunto al borrar la nota', async () => {
   const noteId = '550e8400-e29b-41d4-a716-446655440001';

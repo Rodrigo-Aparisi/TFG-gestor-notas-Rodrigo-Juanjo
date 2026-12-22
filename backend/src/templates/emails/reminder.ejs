@@ -82,10 +82,10 @@
       </div>
       
       <div class="reminder-date">
-        <strong>Fecha:</strong> <%= new Date(reminder.dateTime).toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) %>
+        <strong>Fecha:</strong> <%= new Date(reminder.dateTime).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) %>
         <% if (reminder.hasTime) { %>
           <br>
-          <strong>Hora:</strong> <%= new Date(reminder.dateTime).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) %>
+          <strong>Hora:</strong> <%= new Date(reminder.dateTime).toLocaleTimeString('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit' }) %>
         <% } %>
       </div>
       

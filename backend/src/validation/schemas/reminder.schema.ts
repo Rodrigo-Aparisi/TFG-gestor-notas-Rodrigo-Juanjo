@@ -23,15 +23,6 @@ const dateTimeFormatSchema = z
   .datetime({ message: 'Formato de fecha inválido (debe ser ISO 8601)' })
   .or(z.date());
 
-// Al crear, la fecha además debe ser futura
-const dateTimeSchema = dateTimeFormatSchema.refine(
-  val => {
-    const date = typeof val === 'string' ? new Date(val) : val;
-    return date > new Date(); // Debe ser fecha futura
-  },
-  { message: 'La fecha del recordatorio debe ser en el futuro' }
-);
-
 /**
  * CREAR RECORDATORIO
  */
@@ -39,12 +30,31 @@ export const createReminderSchema = z
   .object({
     title: titleSchema,
     description: descriptionSchema,
-    dateTime: dateTimeSchema,
+    dateTime: dateTimeFormatSchema,
     hasTime: z.boolean().default(true),
     sendEmail: z.boolean().default(false),
     statusId: z.number().int().min(1).max(3).optional(), // los formularios de creación lo envían
   })
-  .strict();
+  .strict()
+  .superRefine((data, ctx) => {
+    const date = new Date(data.dateTime),
+      now = new Date();
+    const day = (value: Date) =>
+      new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'Europe/Madrid',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(value);
+    if (data.hasTime ? date <= now : day(date) < day(now)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['dateTime'],
+        message: 'Esa hora ya ha pasado',
+        params: { code: 'REMINDER_IN_PAST' },
+      });
+    }
+  });
 
 /**
  * ACTUALIZAR RECORDATORIO

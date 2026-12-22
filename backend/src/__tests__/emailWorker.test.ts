@@ -3,7 +3,7 @@ jest.mock('../database', () => ({ pool: { query: jest.fn() } }));
 jest.mock('../services/emailService', () => ({ emailService: {} }));
 type Worker = ScheduledTask & { wake(): void };
 const start = (run: () => Promise<boolean>): Worker =>
-  require('../email/worker').startEmailWorker({ intervalMs: 60000, run });
+  jest.requireActual('../email/worker').startEmailWorker({ intervalMs: 60000, run });
 beforeEach(() => {
   jest.useFakeTimers();
 });

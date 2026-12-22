@@ -26,8 +26,13 @@ function middleware<S extends z.ZodType>(schema: S, source: Source) {
           field: issue.path.join('.'),
           message: issue.message,
         }));
+        const past = error.issues.some(
+          issue => issue.code === 'custom' && issue.params?.code === 'REMINDER_IN_PAST'
+        );
         res.status(400).json({
-          error: { message: labels[source], code: 'VALIDATION_ERROR' },
+          error: past
+            ? { message: 'Esa hora ya ha pasado', code: 'REMINDER_IN_PAST' }
+            : { message: labels[source], code: 'VALIDATION_ERROR' },
           details: errors.map(item => `${item.field}: ${item.message}`).join('\n'),
           errors,
         });

@@ -37,35 +37,38 @@ export function createPasswordResetService(db: Pool, clock: () => Date = () => s
       }
     });
   }
+  async function issue(value: string, byId: boolean) {
+    return tx(async c => {
+      const u = (
+        await c.query<{ id: string; email: string; username: string }>(
+          `SELECT id,email_key AS email,username FROM users WHERE ${byId ? 'id = $1' : 'email_key = lower(btrim($1))'} FOR UPDATE`,
+          [value]
+        )
+      ).rows[0];
+      if (!u) {
+        return undefined;
+      }
+      await c.query(
+        'SELECT digest FROM auth_reset_digests WHERE user_id=$1 ORDER BY digest FOR UPDATE',
+        [u.id]
+      );
+      const now = clock(),
+        expiresAt = new Date(now.getTime() + 3600000),
+        token = opaque();
+      await c.query(
+        'UPDATE auth_reset_digests SET invalidated_at=COALESCE(invalidated_at,$2) WHERE user_id=$1',
+        [u.id, now]
+      );
+      await c.query(
+        'INSERT INTO auth_reset_digests(digest,user_id,created_at,expires_at) VALUES($1,$2,$3,$4)',
+        [digest(token), u.id, now, expiresAt]
+      );
+      return { email: u.email, username: u.username, token, expiresAt };
+    });
+  }
   return {
-    issue: (email: string) =>
-      tx(async c => {
-        const u = (
-          await c.query<{ id: string; email: string; username: string }>(
-            'SELECT id,email_key AS email,username FROM users WHERE email_key = lower(btrim($1)) FOR UPDATE',
-            [email]
-          )
-        ).rows[0];
-        if (!u) {
-          return undefined;
-        }
-        await c.query(
-          'SELECT digest FROM auth_reset_digests WHERE user_id=$1 ORDER BY digest FOR UPDATE',
-          [u.id]
-        );
-        const now = clock(),
-          expiresAt = new Date(now.getTime() + 3600000),
-          token = opaque();
-        await c.query(
-          'UPDATE auth_reset_digests SET invalidated_at=COALESCE(invalidated_at,$2) WHERE user_id=$1',
-          [u.id, now]
-        );
-        await c.query(
-          'INSERT INTO auth_reset_digests(digest,user_id,created_at,expires_at) VALUES($1,$2,$3,$4)',
-          [digest(token), u.id, now, expiresAt]
-        );
-        return { email: u.email, username: u.username, token, expiresAt };
-      }),
+    issue: (email: string) => issue(email, false),
+    issueForUser: (userId: string) => issue(userId, true),
     validate: (raw: string) =>
       database(async () => {
         if (!usable(raw)) {
