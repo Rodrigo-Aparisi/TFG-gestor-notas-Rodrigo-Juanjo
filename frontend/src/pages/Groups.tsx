@@ -68,6 +68,7 @@ const Groups: React.FC = () => {
     if (id && userGroups.some(g => g.id === id)) void selectGroup(id);
   }, [location.search, userGroups, selectGroup, groupsLoading]);
 
+  const [transferRequest, setTransferRequest] = useState(0);
   const [transferTarget, setTransferTarget] = useState<string | null>(null);
   useEffect(() => setTransferTarget(null), [selectedGroup?.id]);
 
@@ -460,9 +461,10 @@ const Groups: React.FC = () => {
               groupId={selectedGroup.id}
               isOwner={selectedGroup.is_owner === true}
               members={selectedGroup.members || []}
+              transferRequest={transferRequest}
               target={transferTarget}
               onTarget={setTransferTarget}
-              afterChange={() => refreshGroupState(selectedGroup.id)}
+              afterChange={ownExit => refreshGroupState(selectedGroup.id, ownExit)}
             />
 
             <GroupTabs activeTab={activeTab} onTabChange={setActiveTab} />
@@ -512,7 +514,7 @@ const Groups: React.FC = () => {
                 members={selectedGroup.members || []}
                 currentUserId={user?.id || ''}
                 isOwnerOrAdmin={isOwnerOrAdmin}
-                onTransferOwnership={setTransferTarget}
+                onTransferOwnership={id => { setTransferTarget(id); setTransferRequest(n => n + 1); }}
                 onRemoveMember={handleRemoveMember}
                 onEditPermissions={handleEditPermissions}
               />

@@ -10,7 +10,8 @@ type Props = {
   members: GroupMember[];
   target: string | null;
   onTarget: (id: string | null) => void;
-  afterChange: () => Promise<void>;
+  afterChange: (ownExit?: boolean) => Promise<void>;
+  transferRequest?: number;
 };
 export function GroupOwnershipControls({
   groupId,
@@ -19,6 +20,7 @@ export function GroupOwnershipControls({
   target,
   onTarget,
   afterChange,
+  transferRequest = 0,
 }: Props) {
   const [leaving, setLeaving] = useState(false);
   const [deleting, setDeleting] = useState(false),
@@ -33,6 +35,13 @@ export function GroupOwnershipControls({
       live.current = false;
     };
   }, []);
+  useEffect(() => {
+    setLeaving(false);
+    setDeleting(false);
+    setPassword('');
+    setError('');
+    setConfirmed(false);
+  }, [transferRequest]);
   const candidates = members.filter(m => m.role !== 'owner');
 
   const submit = async () => {
@@ -51,7 +60,7 @@ export function GroupOwnershipControls({
         await api.post(`/user-groups/${groupId}/leave`, { successorId: target, password });
       else await groupOwnership.transfer(groupId, target ?? '', password);
       if (!live.current) return;
-      await afterChange();
+      await afterChange(deleting || leaving);
       if (live.current) {
         setDeleting(false);
         setLeaving(false);
@@ -80,7 +89,7 @@ export function GroupOwnershipControls({
             try {
               await api.post(`/user-groups/${groupId}/leave`, {});
               if (live.current) {
-                await afterChange();
+                await afterChange(true);
                 toast.success('Has salido del grupo');
               }
             } catch (e) {
@@ -187,6 +196,7 @@ export function GroupOwnershipControls({
                 disabled={busy}
                 onClick={() => {
                   setDeleting(false);
+                  setLeaving(false);
                   onTarget(null);
                   setPassword('');
                   setError('');

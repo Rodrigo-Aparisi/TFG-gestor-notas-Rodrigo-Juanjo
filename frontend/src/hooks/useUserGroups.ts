@@ -80,7 +80,18 @@ export const useUserGroups = () => {
   }, []);
 
   const refreshGroupState = useCallback(
-    async (_groupId: string) => {
+    async (groupId: string, ownExit = false) => {
+      if (ownExit) {
+        setUserGroups(previous => previous.filter(group => group.id !== groupId));
+        if (selectedId.current === groupId) {
+          selectedId.current = null;
+          notesRequest.current++;
+          setSelectedGroup(null);
+          setGroupNotes([]);
+          setNotesLoading(false);
+          setNotesError('');
+        }
+      }
       await fetchUserGroups();
     },
     [fetchUserGroups]
