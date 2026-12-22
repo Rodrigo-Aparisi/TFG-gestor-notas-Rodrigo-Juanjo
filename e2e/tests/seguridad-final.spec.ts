@@ -59,7 +59,7 @@ test('B15 muestra 429 real y Caddy descarta forwarded falsificado sin limitar sa
     expect(r.status()).toBe(i === 4 ? 429 : 200);
     if (i === 4) expect(r.headers()['retry-after']).toBeTruthy();
   }
-  await expect(dialog.getByText('No se pudo buscar. Inténtalo más tarde.')).toBeVisible();
+  await expect(dialog.getByText('Demasiadas solicitudes. Inténtalo más tarde.')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Enviar invitación' })).toBeDisabled();
   for (let i = 0; i < 3; i++) {
     const r = await request.post('/api/contact', {
