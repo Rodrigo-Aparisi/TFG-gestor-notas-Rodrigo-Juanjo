@@ -116,7 +116,13 @@ const DateFilter: React.FC<DateFilterProps> = ({
       const isInRange = startDate && endDate && date >= startDate && date <= endDate;
 
       days.push(
-        <div
+        <button
+          type="button"
+          aria-label={date.toLocaleDateString('es-ES', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          })}
           key={`day-${day}`}
           className={`mini-day 
             ${isToday ? 'today' : ''} 
@@ -127,7 +133,7 @@ const DateFilter: React.FC<DateFilterProps> = ({
           onClick={() => handleDateSelect(date)}
         >
           {day}
-        </div>
+        </button>
       );
     }
 
@@ -160,7 +166,18 @@ const DateFilter: React.FC<DateFilterProps> = ({
   };
 
   return (
-    <div className="date-filter-container" ref={calendarRef}>
+    <div
+      className="date-filter-container"
+      ref={calendarRef}
+      onKeyDown={event => {
+        if (event.key === 'Escape' && showCalendar) {
+          event.preventDefault();
+          event.stopPropagation();
+          closeCalendar();
+          calendarRef.current?.querySelector('button')?.focus();
+        }
+      }}
+    >
       <button
         className={`date-filter-button ${isFiltering ? 'active' : ''}`}
         onClick={() => setShowCalendar(!showCalendar)}
@@ -175,6 +192,7 @@ const DateFilter: React.FC<DateFilterProps> = ({
           <div className="mini-calendar-header">
             <button
               className="nav-button"
+              aria-label="Mes anterior"
               onClick={() => {
                 const newDate = new Date(currentMonth);
                 newDate.setDate(1);
@@ -189,6 +207,7 @@ const DateFilter: React.FC<DateFilterProps> = ({
             </span>
             <button
               className="nav-button"
+              aria-label="Mes siguiente"
               onClick={() => {
                 const newDate = new Date(currentMonth);
                 newDate.setDate(1);

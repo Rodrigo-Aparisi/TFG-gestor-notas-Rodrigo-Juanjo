@@ -165,7 +165,8 @@
   font-weight: bold;
 }
 
-.groups-layout .member-info div h4 {
+.groups-layout .member-info .member-name {
+  display: block;
   margin: 0 0 5px 0;
   font-size: 1rem;
   color: var(--color-ink);
@@ -361,16 +362,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-}
-
-.groups-layout .export-menu-container {
-  position: relative;
-}
-
-.groups-layout .export-menu {
-  top: 100%;
-  right: 0;
-  min-width: 100px;
 }
 
 .groups-layout .list-actions {

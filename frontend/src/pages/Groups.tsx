@@ -1,3 +1,4 @@
+import { useLayerFocus } from '../hooks/useUIEffects';
 import { getFriendlyErrorMessage } from '../utils/errorMessages';
 import { useGroupInvitations } from '../hooks/useGroupInvitations';
 import { IncomingInvitations } from '../components/UserGroups/IncomingInvitations';
@@ -402,6 +403,12 @@ const Groups: React.FC = () => {
   const handleFocusIndicatorClick = (event: React.MouseEvent, id: string) => {
     event.stopPropagation();
 
+    if (focusedNoteId !== id) {
+      setFocusedNoteId(id);
+      setEditingNoteId(id);
+      return;
+    }
+
     // Guardar cambios si hay una nota en edición
     if (editingNoteId === id) {
       handleUpdateNoteSubmit();
@@ -411,8 +418,50 @@ const Groups: React.FC = () => {
     setEditingNoteId(null);
   };
 
+  const renameRef = useRef<HTMLDivElement>(null);
+  const renameDraft = useRef({
+    name: newGroupName,
+    description: newGroupDescription,
+    id: editingGroupId,
+  });
+  renameDraft.current = {
+    name: newGroupName,
+    description: newGroupDescription,
+    id: editingGroupId,
+  };
+  const closeRename = async () => {
+    const epoch = tokenStore.epoch();
+    const asked = renameDraft.current;
+    const original = userGroups.find(group => group.id === asked.id);
+    if (
+      original &&
+      (asked.name !== original.name || asked.description !== (original.description ?? ''))
+    ) {
+      if (
+        !(await confirmDialog({
+          title: 'Descartar cambios',
+          message: '¿Descartar los cambios del grupo? Se perderá lo que has escrito.',
+          confirmText: 'Descartar',
+          danger: true,
+        }))
+      )
+        return;
+    }
+    if (
+      !current.current.live ||
+      epoch !== tokenStore.epoch() ||
+      renameDraft.current.name !== asked.name ||
+      renameDraft.current.description !== asked.description ||
+      renameDraft.current.id !== asked.id
+    )
+      return;
+    setShowRenameModal(false);
+  };
+  useLayerFocus(renameRef, showRenameModal, () => void closeRename());
+
   return (
     <div className="groups-layout">
+      {!selectedGroup && <h1 className="sr-only">Grupos</h1>}
       <UserGroupSidebar
         groups={userGroups || []}
         activeGroup={selectedGroup?.id || ''}
@@ -591,8 +640,15 @@ const Groups: React.FC = () => {
       {/* Modal para editar el grupo (nombre y descripción) */}
       {showRenameModal && (
         <div className="modal-overlay">
-          <div className="modal-content" role="dialog" aria-label="Editar grupo">
-            <h2>Editar grupo</h2>
+          <div
+            ref={renameRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="rename-group-title"
+            tabIndex={-1}
+            className="modal-content"
+          >
+            <h2 id="rename-group-title">Editar grupo</h2>
             <div className="form-group">
               <label htmlFor="group-name-edit">Nombre del grupo</label>
               <input
@@ -620,9 +676,7 @@ const Groups: React.FC = () => {
               <button
                 className="cancel-btn"
                 disabled={savingGroup}
-                onClick={() => {
-                  setShowRenameModal(false);
-                }}
+                onClick={() => void closeRename()}
               >
                 Cancelar
               </button>

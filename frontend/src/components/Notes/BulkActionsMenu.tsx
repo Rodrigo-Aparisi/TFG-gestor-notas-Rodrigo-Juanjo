@@ -1,7 +1,7 @@
 import { LocalIcon } from '../LocalIcon';
-import React, { useState, useRef, useEffect } from 'react';
+import React from 'react';
+import { ActionMenu } from '../ActionMenu';
 import { Group } from '../../types';
-import ReactDOM from 'react-dom';
 
 interface BulkActionsMenuProps {
   markedNotes: string[];
@@ -22,55 +22,6 @@ const BulkActionsMenu: React.FC<BulkActionsMenuProps> = ({
   onAddToGroup,
   onRemoveFromGroup,
 }) => {
-  const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0 });
-  const [isHovering, setIsHovering] = useState(false);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Función para actualizar la posición del dropdown
-  const updateDropdownPosition = () => {
-    if (buttonRef.current) {
-      const rect = buttonRef.current.getBoundingClientRect();
-      setDropdownPosition({
-        top: rect.bottom + window.scrollY,
-        left: rect.left + window.scrollX,
-      });
-    }
-  };
-
-  // Función para manejar el inicio del hover
-  const handleMouseEnter = () => {
-    // Limpiar cualquier temporizador existente
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-      timeoutRef.current = null;
-    }
-
-    // Actualizar posición y mostrar el menú
-    updateDropdownPosition();
-    setIsHovering(true);
-  };
-
-  // Función para manejar el fin del hover
-  const handleMouseLeave = () => {
-    // Añadir un retraso de 0.5 segundos antes de cerrar
-    timeoutRef.current = setTimeout(() => {
-      setIsHovering(false);
-    }, 500); // 500ms = 0.5 segundos
-  };
-
-  // Actualizar posición cuando cambian las dimensiones
-  useEffect(() => {
-    window.addEventListener('resize', updateDropdownPosition);
-    return () => {
-      window.removeEventListener('resize', updateDropdownPosition);
-      // Limpiar cualquier temporizador pendiente
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
-    };
-  }, []);
-
   if (markedNotes.length === 0) return null;
 
   // Filtrar grupos que no sean el grupo activo ni especiales
@@ -96,60 +47,19 @@ const BulkActionsMenu: React.FC<BulkActionsMenuProps> = ({
 
         {/* Menú desplegable para añadir a grupos existentes */}
         {otherGroups.length > 0 && (
-          <div
-            className="bulk-dropdown"
-            onMouseEnter={handleMouseEnter}
-            onMouseLeave={handleMouseLeave}
-          >
-            <button
-              ref={buttonRef}
-              className="dropdown-button"
-              type="button"
-              aria-haspopup="menu"
-              aria-expanded={isHovering}
-              onClick={() => {
-                if (isHovering) {
-                  setIsHovering(false);
-                } else {
-                  updateDropdownPosition();
-                  setIsHovering(true);
-                }
-              }}
-            >
-              <LocalIcon className="fas fa-folder-plus" />
-              Añadir a grupo
-            </button>
-
-            {isHovering &&
-              ReactDOM.createPortal(
-                <div
-                  className="portal-dropdown floating-menu"
-                  role="menu"
-                  aria-label="Seleccionar grupo"
-                  onMouseEnter={handleMouseEnter}
-                  onMouseLeave={handleMouseLeave}
-                  style={{
-                    top: `${dropdownPosition.top}px`,
-                    left: `${dropdownPosition.left}px`,
-                  }}
-                >
-                  {otherGroups.map(group => (
-                    <button
-                      key={group.id}
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        onAddToGroup(group.id);
-                        setIsHovering(false);
-                      }}
-                      style={{ borderLeft: `4px solid ${group.color}` }}
-                    >
-                      {group.name}
-                    </button>
-                  ))}
-                </div>,
-                document.body
-              )}
+          <div className="bulk-dropdown">
+            <ActionMenu
+              label="Añadir a grupo"
+              icon={
+                <>
+                  <LocalIcon className="fas fa-folder-plus" /> Añadir a grupo
+                </>
+              }
+              items={otherGroups.map(group => ({
+                label: group.name,
+                onSelect: () => onAddToGroup(group.id),
+              }))}
+            />
           </div>
         )}
 

@@ -8,18 +8,22 @@ interface GroupTabsProps {
 const GroupTabs: React.FC<GroupTabsProps> = ({ activeTab, onTabChange }) => {
   return (
     <div className="group-tabs">
-      <div
+      <button
+        type="button"
+        aria-pressed={activeTab === 'notes'}
         className={`tab ${activeTab === 'notes' ? 'active' : ''}`}
         onClick={() => onTabChange('notes')}
       >
         Notas
-      </div>
-      <div
+      </button>
+      <button
+        type="button"
+        aria-pressed={activeTab === 'members'}
         className={`tab ${activeTab === 'members' ? 'active' : ''}`}
         onClick={() => onTabChange('members')}
       >
         Miembros
-      </div>
+      </button>
     </div>
   );
 };

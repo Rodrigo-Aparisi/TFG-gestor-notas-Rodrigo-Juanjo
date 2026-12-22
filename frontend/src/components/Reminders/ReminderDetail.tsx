@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useLayerFocus } from '../../hooks/useUIEffects';
+import React, { useRef, useState } from 'react';
 import { Reminder, EditingReminder } from '../../types';
 import { useDateInput } from '../../hooks/useDateInput';
 import StatusSelector from './StatusSelector';
@@ -12,6 +13,7 @@ interface ReminderDetailProps {
   handleSaveReminder: () => Promise<void>;
   handleDeleteReminder: (id: string) => Promise<void>;
   handleCloseReminder: () => void;
+  handleCancelEdit?: () => void;
   isFromPopup: boolean;
   setIsFromPopup: React.Dispatch<React.SetStateAction<boolean>>;
 }
@@ -25,6 +27,7 @@ const ReminderDetail: React.FC<ReminderDetailProps> = ({
   handleSaveReminder,
   handleDeleteReminder,
   handleCloseReminder,
+  handleCancelEdit,
   isFromPopup,
   setIsFromPopup,
 }) => {
@@ -44,21 +47,7 @@ const ReminderDetail: React.FC<ReminderDetailProps> = ({
   const [busy, setBusy] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Mover foco al contenedor al abrir
-  useEffect(() => {
-    containerRef.current?.focus();
-  }, []);
-
-  // Cerrar con Escape
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        handleCloseReminder();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [handleCloseReminder]);
+  useLayerFocus(containerRef, true, handleCloseReminder);
 
   return (
     <div className="reminder-popup-overlay" onClick={handleCloseReminder}>
@@ -153,6 +142,7 @@ const ReminderDetail: React.FC<ReminderDetailProps> = ({
                 setEditingReminder(prev => (prev ? { ...prev, title: e.target.value } : null))
               }
               placeholder="Título del recordatorio"
+              aria-label="Título del recordatorio"
             />
             <textarea
               value={editingReminder.description}
@@ -160,6 +150,7 @@ const ReminderDetail: React.FC<ReminderDetailProps> = ({
                 setEditingReminder(prev => (prev ? { ...prev, description: e.target.value } : null))
               }
               placeholder="Descripción del recordatorio"
+              aria-label="Descripción del recordatorio"
             />
             <div className="date-time-container">
               <input
@@ -236,7 +227,9 @@ const ReminderDetail: React.FC<ReminderDetailProps> = ({
               </button>
               <button
                 onClick={() => {
-                  if (isFromPopup) {
+                  if (handleCancelEdit) {
+                    handleCancelEdit();
+                  } else if (isFromPopup) {
                     handleCloseReminder();
                     setIsFromPopup(false);
                   } else {

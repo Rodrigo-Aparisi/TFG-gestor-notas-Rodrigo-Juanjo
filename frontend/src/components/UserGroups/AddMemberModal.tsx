@@ -1,52 +1,19 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { useLayerFocus } from '../../hooks/useUIEffects';
+import React, { useState, useRef } from 'react';
 import { useRecipientSelection } from '../../hooks/useRecipientSelection';
 interface AddMemberModalProps {
   onClose: () => void;
   onAddMember: (recipientUserId: string) => void | boolean | Promise<void | boolean>;
   groupId?: string;
 }
-const getFocusableElements = (container: HTMLElement) =>
-  Array.from(
-    container.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-    )
-  );
 const AddMemberModal: React.FC<AddMemberModalProps> = ({ onClose, onAddMember, groupId }) => {
   const recipient = useRecipientSelection(groupId);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const modalRef = useRef<HTMLDivElement>(null);
   const firstInputRef = useRef<HTMLInputElement>(null);
-  const previousFocusRef = useRef<Element | null>(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    previousFocusRef.current = document.activeElement;
-    firstInputRef.current?.focus();
-    const keydown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        closeRef.current();
-        return;
-      }
-      if (e.key !== 'Tab' || !modalRef.current) return;
-      const focusable = getFocusableElements(modalRef.current);
-      if (!focusable.length) return;
-      const first = focusable[0],
-        last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener('keydown', keydown);
-    return () => {
-      document.removeEventListener('keydown', keydown);
-      (previousFocusRef.current as HTMLElement | null)?.focus();
-    };
-  }, []);
+  useLayerFocus(modalRef, true, onClose);
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!recipient.selected || isSubmitting) return;
@@ -71,6 +38,7 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({ onClose, onAddMember, g
         aria-modal="true"
         aria-labelledby="add-member-modal-title"
         ref={modalRef}
+        tabIndex={-1}
       >
         <div className="modal-header">
           <h2 id="add-member-modal-title">Invitar miembro</h2>
@@ -84,6 +52,7 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({ onClose, onAddMember, g
             <div className="autocomplete-container">
               <input
                 ref={firstInputRef}
+                data-autofocus
                 id="member-username"
                 value={recipient.text}
                 onChange={e => {

@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { FaEllipsisV } from 'react-icons/fa';
-import { useClickOutside } from '../hooks/useClickOutside';
 
 export interface ActionMenuItem {
   label: string;
@@ -25,6 +25,7 @@ export function ActionMenu({ label, items, icon = <FaEllipsisV /> }: ActionMenuP
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
+  const menuId = useId();
 
   const options = () =>
     Array.from(menu.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []);
@@ -33,7 +34,18 @@ export function ActionMenu({ label, items, icon = <FaEllipsisV /> }: ActionMenuP
     setOpen(false);
     button.current?.focus({ preventScroll: true });
   }, []);
-  useClickOutside(root, close, open);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: MouseEvent) => {
+      if (
+        !root.current?.contains(event.target as Node) &&
+        !menu.current?.contains(event.target as Node)
+      )
+        close();
+    };
+    document.addEventListener('mousedown', outside);
+    return () => document.removeEventListener('mousedown', outside);
+  }, [open, close]);
 
   // El menú se coloca respecto a la pantalla: así no lo corta una lista que se desliza.
   useLayoutEffect(() => {
@@ -62,8 +74,9 @@ export function ActionMenu({ label, items, icon = <FaEllipsisV /> }: ActionMenuP
   }, [open, close]);
 
   const onKeyDown = (event: React.KeyboardEvent) => {
-    event.stopPropagation();
     if (!open) return;
+    event.stopPropagation();
+    if (event.key === 'Escape') event.preventDefault();
     if (event.key === 'Escape' || event.key === 'Tab') return close();
     const all = options();
     const now = all.indexOf(document.activeElement as HTMLButtonElement);
@@ -91,32 +104,42 @@ export function ActionMenu({ label, items, icon = <FaEllipsisV /> }: ActionMenuP
         className="action-menu-button"
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
         aria-label={label}
         title={label}
         onClick={() => setOpen(value => !value)}
       >
         {icon}
       </button>
-      {open && (
-        <div ref={menu} role="menu" aria-label={label} className="floating-menu" style={place}>
-          {items.map(item => (
-            <button
-              key={item.label}
-              type="button"
-              role="menuitem"
-              tabIndex={-1}
-              className={item.danger ? 'danger' : undefined}
-              disabled={item.disabled}
-              onClick={() => {
-                close();
-                item.onSelect();
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      )}
+      {open &&
+        createPortal(
+          <div
+            id={menuId}
+            ref={menu}
+            role="menu"
+            aria-label={label}
+            className="floating-menu action-menu-popup"
+            style={place}
+          >
+            {items.map(item => (
+              <button
+                key={item.label}
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                className={item.danger ? 'danger' : undefined}
+                disabled={item.disabled}
+                onClick={() => {
+                  close();
+                  item.onSelect();
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

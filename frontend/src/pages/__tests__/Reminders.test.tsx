@@ -190,6 +190,25 @@ it('Escape cancela la confirmación y mantiene el detalle del recordatorio', asy
   expect(calendarService.deleteReminder).not.toHaveBeenCalled();
 });
 
+it('Escape no descarta los cambios del recordatorio al cancelar la pregunta', async () => {
+  vi.mocked(confirmDialogs.confirmDialog).mockRestore();
+  render(<ConfirmHost />);
+  mount();
+  fireEvent.click(await screen.findByText('Abrir detalle'));
+  fireEvent.click(screen.getByRole('button', { name: 'Editar recordatorio' }));
+  const field = screen.getByRole('textbox', { name: 'Título del recordatorio' });
+  fireEvent.change(field, { target: { value: 'Cambios pendientes' } });
+  field.focus();
+  fireEvent.keyDown(field, { key: 'Escape' });
+  const question = await screen.findByRole('dialog', { name: 'Descartar cambios' });
+  fireEvent.keyDown(within(question).getByRole('button', { name: 'Cancelar' }), { key: 'Escape' });
+  expect(screen.getByRole('textbox', { name: 'Título del recordatorio' })).toHaveValue(
+    'Cambios pendientes'
+  );
+  expect(field).toHaveFocus();
+  expect(calendarService.updateReminder).not.toHaveBeenCalled();
+});
+
 it('no elimina si cambia la sesión durante la pregunta', async () => {
   let answer!: (value: boolean) => void;
   vi.mocked(confirmDialogs.confirmDialog).mockImplementation(

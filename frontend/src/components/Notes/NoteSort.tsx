@@ -1,8 +1,8 @@
 import { LocalIcon } from '../LocalIcon';
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Note, SortType, SortDirection } from '../../types';
 import { noteService } from '../../services/api';
-import { useClickOutside } from '../../hooks/useClickOutside';
+import { ActionMenu } from '../ActionMenu';
 import '../../styles/noteSort.css';
 import DateFilter from './DateFilter';
 export type NoteFilters = {
@@ -65,16 +65,12 @@ const NoteSort: React.FC<NoteSortProps> = ({
   const [showSearch, setShowSearch] = useState(
     () => Boolean(searchText) || localStorage.getItem('notesShowSearch') === 'true'
   );
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   // Solo la lupa lleva el cursor a la casilla: si ya estaba abierta al cargar, no lo roba
   const openedByButton = useRef(false);
   useEffect(() => {
     if (showSearch && openedByButton.current) searchRef.current?.focus();
   }, [showSearch]);
-  const closeMenu = useCallback(() => setIsMenuOpen(false), []);
-  useClickOutside(dropdownRef, closeMenu, isMenuOpen);
   useEffect(() => {
     let live = true;
     void noteService
@@ -102,7 +98,6 @@ const NoteSort: React.FC<NoteSortProps> = ({
     const other = sortDirection === 'desc' ? 'asc' : 'desc';
     const direction = type === sortType ? other : first;
     update({ sortType: type, sortDirection: direction });
-    setIsMenuOpen(false);
     try {
       await noteService.saveUserSortPreferences(type, direction);
     } catch {
@@ -131,6 +126,7 @@ const NoteSort: React.FC<NoteSortProps> = ({
             ref={searchRef}
             type="text"
             placeholder="Buscar en notas..."
+            aria-label="Buscar en notas"
             value={searchText}
             onChange={e => update({ searchText: e.target.value })}
             className="search-input"
@@ -151,54 +147,23 @@ const NoteSort: React.FC<NoteSortProps> = ({
 
       <div className="filter-section">
         <div className="sort-buttons">
-          <div
-            className="sort-dropdown"
-            ref={dropdownRef}
-            onKeyDown={e => e.key === 'Escape' && closeMenu()}
-          >
-            <button
-              className="sort-button"
-              onClick={() => setIsMenuOpen(!isMenuOpen)}
-              title={`Ordenar por ${sortType === 'title' ? 'título' : sortType === 'date' ? 'fecha' : 'fijadas'}`}
-            >
-              {getSortTypeText()}
-              <LocalIcon className={`fas fa-arrow-${sortDirection === 'asc' ? 'up' : 'down'}`} />
-            </button>
-            <div className={`sort-dropdown-content ${isMenuOpen ? 'show' : ''}`}>
-              <div
-                className={`sort-item ${sortType === 'title' ? 'active' : ''}`}
-                onClick={() => handleSort('title')}
-              >
-                Por título
-                {sortType === 'title' && (
+          <div className="sort-dropdown">
+            <ActionMenu
+              label="Ordenar notas"
+              icon={
+                <>
+                  {getSortTypeText()}
                   <LocalIcon
                     className={`fas fa-arrow-${sortDirection === 'asc' ? 'up' : 'down'}`}
                   />
-                )}
-              </div>
-              <div
-                className={`sort-item ${sortType === 'date' ? 'active' : ''}`}
-                onClick={() => handleSort('date')}
-              >
-                Por modificación
-                {sortType === 'date' && (
-                  <LocalIcon
-                    className={`fas fa-arrow-${sortDirection === 'asc' ? 'up' : 'down'}`}
-                  />
-                )}
-              </div>
-              <div
-                className={`sort-item ${sortType === 'pinned' ? 'active' : ''}`}
-                onClick={() => handleSort('pinned')}
-              >
-                Por fijadas
-                {sortType === 'pinned' && (
-                  <LocalIcon
-                    className={`fas fa-arrow-${sortDirection === 'asc' ? 'up' : 'down'}`}
-                  />
-                )}
-              </div>
-            </div>
+                </>
+              }
+              items={[
+                { label: 'Por título', onSelect: () => handleSort('title') },
+                { label: 'Por modificación', onSelect: () => handleSort('date') },
+                { label: 'Por fijadas', onSelect: () => handleSort('pinned') },
+              ]}
+            />
           </div>
 
           {/* Componente DateFilter */}

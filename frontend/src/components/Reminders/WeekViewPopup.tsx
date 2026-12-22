@@ -1,3 +1,7 @@
+import { createPortal } from 'react-dom';
+import { useLayerFocus } from '../../hooks/useUIEffects';
+import { confirmDialog } from '../../utils/confirmDialog';
+import { tokenStore } from '../../services/tokenStore';
 import { useNavigate } from 'react-router-dom';
 import { getFriendlyErrorMessage } from '../../utils/errorMessages';
 import { LocalIcon } from '../LocalIcon';
@@ -41,6 +45,59 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
     hasTime: false,
     sendEmail: false,
   });
+
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const formButton = useRef<HTMLButtonElement>(null);
+  const current = useRef({ live: true, newReminder, selectedStatus });
+  current.current.newReminder = newReminder;
+  current.current.selectedStatus = selectedStatus;
+  useEffect(() => {
+    const state = current.current;
+    state.live = true;
+    return () => {
+      state.live = false;
+    };
+  }, []);
+  const leave = async (action: () => void) => {
+    const epoch = tokenStore.epoch();
+    const asked = current.current.newReminder;
+    const status = current.current.selectedStatus;
+    if (showCreateForm && (asked.title.trim() || asked.description.trim())) {
+      if (
+        !(await confirmDialog({
+          title: 'Descartar recordatorio',
+          message: '¿Descartar el recordatorio? Se perderá lo que has escrito.',
+          confirmText: 'Descartar',
+          danger: true,
+        }))
+      )
+        return;
+    }
+    if (
+      !current.current.live ||
+      epoch !== tokenStore.epoch() ||
+      asked !== current.current.newReminder ||
+      status !== current.current.selectedStatus
+    )
+      return;
+    action();
+  };
+  const cancelForm = () =>
+    void leave(() => {
+      setShowCreateForm(false);
+      setNewReminder({
+        title: '',
+        description: '',
+        date: selectedDate,
+        time: '',
+        hasTime: false,
+        sendEmail: false,
+      });
+      setSelectedStatus(1);
+      formButton.current?.focus();
+    });
+  const close = () => void leave(onClose);
+  useLayerFocus(dialogRef, true, close);
 
   // Solo la última petición puede cambiar lo que se ve: una anterior puede acabar más tarde
   const lastRequest = useRef(0);
@@ -123,8 +180,10 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
   };
 
   const handleShowMore = (date: Date) => {
-    navigate(`/reminders?date=${formatDateForInput(date)}`);
-    onClose();
+    void leave(() => {
+      navigate(`/reminders?date=${formatDateForInput(date)}`);
+      onClose();
+    });
   };
 
   const handlePrevWeek = () => {
@@ -213,9 +272,17 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
     return dateStr;
   };
 
-  return (
-    <div className="week-view-popup-container">
-      <div className="week-view-popup" onClick={e => e.stopPropagation()}>
+  return createPortal(
+    <div className="week-view-popup-container" onClick={close}>
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Vista Semanal"
+        tabIndex={-1}
+        className="week-view-popup"
+        onClick={e => e.stopPropagation()}
+      >
         <div className="week-view-popup-header">
           <button
             className="week-nav-button prev-week-button"
@@ -238,7 +305,7 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
             <LocalIcon className="fas fa-chevron-right" />
           </button>
 
-          <button className="close-button" onClick={onClose} aria-label="Cerrar">
+          <button className="close-button" onClick={close} aria-label="Cerrar">
             <LocalIcon className="fas fa-times" />
           </button>
         </div>
@@ -276,7 +343,7 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
                 <div className="reminder-quick-view">
                   <div className={`reminder-quick-view-card status-${reminderDetails.statusId}`}>
                     <div className="reminder-quick-view-header">
-                      <h4>{reminderDetails.title}</h4>
+                      <h3>{reminderDetails.title}</h3>
                       <span className="reminder-date">
                         {formatReminderDateTime(reminderDetails.dateTime)}
                         {reminderDetails.sendEmail && (
@@ -317,7 +384,7 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
               setSelectedStatus={setSelectedStatus}
               handleCreateReminder={handleCreateReminder}
               handleDateSelect={handleDateSelect}
-              onCancel={() => setShowCreateForm(false)}
+              onCancel={cancelForm}
             />
           )}
         </div>
@@ -327,8 +394,10 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
             <button
               className="view-full-calendar-button"
               onClick={() => {
-                navigate('/reminders');
-                onClose();
+                void leave(() => {
+                  navigate('/reminders');
+                  onClose();
+                });
               }}
             >
               Ver recordatorios
@@ -336,7 +405,8 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
 
             <button
               className="create-reminder-button btn-primary"
-              onClick={() => setShowCreateForm(!showCreateForm)}
+              ref={formButton}
+              onClick={() => (showCreateForm ? cancelForm() : setShowCreateForm(true))}
             >
               <LocalIcon className="fas fa-plus" />{' '}
               {showCreateForm ? 'Ocultar formulario' : 'Nuevo recordatorio'}
@@ -344,7 +414,8 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

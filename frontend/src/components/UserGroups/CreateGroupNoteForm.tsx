@@ -26,6 +26,19 @@ const CreateGroupNoteForm: React.FC<CreateGroupNoteFormProps> = ({
   const [isExpanded, setIsExpanded] = useState(false);
   const draft = useRef<CreateGroupNoteData | null>(newNote);
   draft.current = newNote;
+  const titleRef = useRef<HTMLInputElement>(null);
+  const cancel = async () => {
+    const epoch = tokenStore.epoch();
+    if (
+      !(await confirmDiscard(newNote)) ||
+      epoch !== tokenStore.epoch() ||
+      draft.current !== newNote
+    )
+      return;
+    setIsExpanded(false);
+    setNewNote({ title: '', content: '', images: [] });
+    titleRef.current?.focus();
+  };
   useEffect(() => {
     draft.current = newNote;
     return () => {
@@ -34,13 +47,25 @@ const CreateGroupNoteForm: React.FC<CreateGroupNoteFormProps> = ({
   }, [newNote]);
 
   return (
-    <div className="create-note">
+    <div
+      className="create-note"
+      onKeyDown={event => {
+        if (event.key === 'Escape' && isExpanded) {
+          event.preventDefault();
+          event.stopPropagation();
+          void cancel();
+        }
+      }}
+    >
       <input
         type="text"
+        ref={titleRef}
+        aria-label="Título de la nueva nota"
         placeholder="Añade una nota..."
         value={newNote.title}
         onChange={e => setNewNote(prev => ({ ...prev, title: e.target.value }))}
-        onClick={() => {
+        onClick={() => setIsExpanded(true)}
+        onFocus={() => {
           if (!isExpanded) {
             setIsExpanded(true);
           }
@@ -51,6 +76,7 @@ const CreateGroupNoteForm: React.FC<CreateGroupNoteFormProps> = ({
         <>
           <textarea
             placeholder="Contenido de la nota..."
+            aria-label="Contenido de la nueva nota"
             value={newNote.content}
             onChange={e => {
               setNewNote(prev => ({ ...prev, content: e.target.value }));
@@ -94,20 +120,7 @@ const CreateGroupNoteForm: React.FC<CreateGroupNoteFormProps> = ({
 
           <div className="button-container">
             <div className="right-actions">
-              <button
-                className="cancel-button"
-                onClick={async () => {
-                  const epoch = tokenStore.epoch();
-                  if (
-                    !(await confirmDiscard(newNote)) ||
-                    epoch !== tokenStore.epoch() ||
-                    draft.current !== newNote
-                  )
-                    return;
-                  setIsExpanded(false);
-                  setNewNote({ title: '', content: '', images: [] });
-                }}
-              >
+              <button className="cancel-button" onClick={() => void cancel()}>
                 Cancelar
               </button>
               <button

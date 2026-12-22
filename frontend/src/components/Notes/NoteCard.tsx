@@ -1,3 +1,6 @@
+import { FaExpand, FaTimes } from 'react-icons/fa';
+import { useLayerFocus } from '../../hooks/useUIEffects';
+import { useNoteTitle } from '../../hooks/useTextareaResize';
 import { useNoteDrafts } from '../../hooks/useNoteDrafts';
 import { noteService } from '../../services/api';
 import SaveStatus from './SaveStatus';
@@ -56,6 +59,15 @@ const NoteCard: React.FC<NoteCardProps> = ({ note }) => {
 
   // Aplicar resize cuando el componente se monta o cuando cambia el contenido o el estado de foco
   const isFocused = focusedNoteId === note.id;
+  const cardRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLTextAreaElement>(null);
+  useNoteTitle(titleRef, drafts.valueOf(note, 'title'), isFocused);
+  useLayerFocus(
+    cardRef,
+    isFocused,
+    () => cardRef.current?.querySelector<HTMLButtonElement>('.focus-indicator')?.click(),
+    0
+  );
   useEffect(() => {
     if (textareaRef.current && autoResizeTextarea) {
       autoResizeTextarea(textareaRef.current);
@@ -70,6 +82,11 @@ const NoteCard: React.FC<NoteCardProps> = ({ note }) => {
       onClick={e => !focusedNoteId && handleFocus(note.id, e)}
       style={activeGroupColor ? { borderColor: activeGroupColor, borderWidth: '2px' } : undefined}
       data-note-id={note.id}
+      ref={cardRef}
+      role={isFocused ? 'dialog' : undefined}
+      aria-modal={isFocused ? true : undefined}
+      aria-label={isFocused ? 'Nota ampliada' : undefined}
+      tabIndex={isFocused ? -1 : undefined}
     >
       <div className="note-actions">
         <button
@@ -102,11 +119,21 @@ const NoteCard: React.FC<NoteCardProps> = ({ note }) => {
           <LocalIcon className="fas fa-share-alt" />
         </button>
       </div>
-      <div className="focus-indicator" onClick={e => handleFocusIndicatorClick(e, note.id)} />
+      <button
+        type="button"
+        className="focus-indicator"
+        aria-label={isFocused ? 'Cerrar' : 'Abrir en grande'}
+        onClick={e => handleFocusIndicatorClick(e, note.id)}
+      >
+        {isFocused ? <FaTimes aria-hidden="true" /> : <FaExpand aria-hidden="true" />}
+      </button>
 
       <div className="note-content">
-        <input
-          type="text"
+        <textarea
+          ref={titleRef}
+          rows={1}
+          aria-label="Título de la nota"
+          className="note-title-input"
           value={drafts.valueOf(note, 'title')}
           onChange={e => drafts.setField(note, 'title', e.target.value)}
           onBlur={() => void drafts.commit(note)}
@@ -131,6 +158,8 @@ const NoteCard: React.FC<NoteCardProps> = ({ note }) => {
         )}
 
         <textarea
+          aria-label="Contenido de la nota"
+          data-note-content
           ref={textareaRef}
           value={drafts.valueOf(note, 'content')}
           onChange={e => {

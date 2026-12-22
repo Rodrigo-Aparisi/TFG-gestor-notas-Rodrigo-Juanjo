@@ -1,3 +1,7 @@
+import { ActionMenu } from '../ActionMenu';
+import { FaExpand, FaTimes } from 'react-icons/fa';
+import { useLayerFocus } from '../../hooks/useUIEffects';
+import { useNoteTitle } from '../../hooks/useTextareaResize';
 import { useNoteDrafts } from '../../hooks/useNoteDrafts';
 import { useTextEditor } from '../../hooks/useTextEditor';
 import { useResizeOnWidthChange } from '../../hooks/useTextareaResize';
@@ -55,6 +59,15 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
   const [isSaving, setIsSaving] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const isFocused = focusedNoteId === note.id;
+  const cardRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLTextAreaElement>(null);
+  useNoteTitle(titleRef, editedTitle, isFocused);
+  useLayerFocus(
+    cardRef,
+    isFocused,
+    () => cardRef.current?.querySelector<HTMLButtonElement>('.focus-indicator')?.click(),
+    0
+  );
   useEffect(() => {
     if (textareaRef.current) autoResizeTextarea(textareaRef.current);
   }, [editedContent, isFocused, autoResizeTextarea]);
@@ -154,6 +167,11 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
       onClick={e => !focusedNoteId && handleFocus(note.id, e)}
       style={{ backgroundColor: note.color || undefined }}
       data-note-id={note.id}
+      ref={cardRef}
+      role={isFocused ? 'dialog' : undefined}
+      aria-modal={isFocused ? true : undefined}
+      aria-label={isFocused ? 'Nota ampliada' : undefined}
+      tabIndex={isFocused ? -1 : undefined}
     >
       {/* Indicador de edición */}
       {isEditable && (
@@ -162,11 +180,21 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
         </div>
       )}
 
-      <div className="focus-indicator" onClick={e => handleFocusIndicatorClick(e, note.id)} />
+      <button
+        type="button"
+        className="focus-indicator"
+        aria-label={isFocused ? 'Cerrar' : 'Abrir en grande'}
+        onClick={e => handleFocusIndicatorClick(e, note.id)}
+      >
+        {isFocused ? <FaTimes aria-hidden="true" /> : <FaExpand aria-hidden="true" />}
+      </button>
 
       <div className="note-content">
-        <input
-          type="text"
+        <textarea
+          ref={titleRef}
+          rows={1}
+          aria-label="Título de la nota"
+          className="note-title-input"
           value={isEditable ? editedTitle : note.title || ''}
           onChange={isEditable ? e => setEditedTitle(e.target.value) : undefined}
           readOnly={!isEditable}
@@ -186,6 +214,8 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
         )}
 
         <textarea
+          aria-label="Contenido de la nota"
+          data-note-content
           data-note-id={note.id}
           value={isEditable ? editedContent : note.content || ''}
           onChange={
@@ -205,12 +235,14 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
 
         {!isEditable && (
           <div className="note-actions-bottom">
-            <button type="button" className="share-secondary" onClick={() => handleExport('txt')}>
-              Exportar TXT
-            </button>
-            <button type="button" className="share-secondary" onClick={() => handleExport('pdf')}>
-              Imprimir / PDF
-            </button>
+            <ActionMenu
+              label="Exportar"
+              icon={<LocalIcon className="fas fa-file-export" />}
+              items={[
+                { label: 'TXT', onSelect: () => handleExport('txt') },
+                { label: 'Imprimir / PDF', onSelect: () => handleExport('pdf') },
+              ]}
+            />
           </div>
         )}
         {/* Opciones de edición solo para notas editables */}

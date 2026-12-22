@@ -101,14 +101,16 @@ export const useTextEditor = ({
       } else {
         // Try to find by data-note-id
         textarea = document.querySelector(
-          `textarea[data-note-id="${noteId}"]`
+          `textarea[data-note-id="${noteId}"]:not(.note-title-input)`
         ) as HTMLTextAreaElement;
 
         // If not found, search in container with data-note-id
         if (!textarea) {
           const noteContainer = document.querySelector(`[data-note-id="${noteId}"]`);
           if (noteContainer) {
-            textarea = noteContainer.querySelector('textarea') as HTMLTextAreaElement;
+            textarea = noteContainer.querySelector(
+              'textarea:not(.note-title-input)'
+            ) as HTMLTextAreaElement;
           }
         }
 
@@ -116,14 +118,16 @@ export const useTextEditor = ({
         if (!textarea) {
           const focusedNote = document.querySelector('.note-card.focused');
           if (focusedNote) {
-            textarea = focusedNote.querySelector('textarea') as HTMLTextAreaElement;
+            textarea = focusedNote.querySelector(
+              'textarea:not(.note-title-input)'
+            ) as HTMLTextAreaElement;
           }
         }
 
         // Last resort: single visible textarea
         if (!textarea) {
           const visibleTextareas = document.querySelectorAll(
-            'textarea:not([style*="display: none"])'
+            'textarea:not(.note-title-input):not([style*="display: none"])'
           );
           if (visibleTextareas.length === 1) {
             textarea = visibleTextareas[0] as HTMLTextAreaElement;

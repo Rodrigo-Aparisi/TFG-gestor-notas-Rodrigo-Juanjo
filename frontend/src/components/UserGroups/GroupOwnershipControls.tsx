@@ -1,3 +1,4 @@
+import { useLayerFocus } from '../../hooks/useUIEffects';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
 import React, { useEffect, useRef, useState } from 'react';
@@ -136,6 +137,16 @@ export function GroupOwnershipControls({
     setDeleting(true);
     setConfirmed(false);
   };
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const close = () => {
+    if (busy) return;
+    setDeleting(false);
+    setLeaving(false);
+    onTarget(null);
+    setPassword('');
+    setError('');
+  };
+  useLayerFocus(dialogRef, isOwner && Boolean(target || deleting), close);
   return (
     <section aria-label="Propiedad del grupo">
       <ActionMenu
@@ -158,7 +169,12 @@ export function GroupOwnershipControls({
       />
       {!isOwner && error && <p role="alert">{error}</p>}
       {isOwner && (target || deleting) && (
-        <div role="dialog" aria-label={deleting ? 'Eliminar grupo' : 'Transferir propiedad'}>
+        <div
+          ref={dialogRef}
+          tabIndex={-1}
+          role="dialog"
+          aria-label={deleting ? 'Eliminar grupo' : 'Transferir propiedad'}
+        >
           {deleting ? (
             <p>
               Se eliminarán todas las notas e imágenes de todos los miembros. Esta acción no se
@@ -214,17 +230,7 @@ export function GroupOwnershipControls({
                 ? 'Ceder y salir'
                 : 'Confirmar transferencia'}
           </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              setDeleting(false);
-              setLeaving(false);
-              onTarget(null);
-              setPassword('');
-              setError('');
-            }}
-          >
+          <button type="button" disabled={busy} onClick={close}>
             Cancelar
           </button>
         </div>

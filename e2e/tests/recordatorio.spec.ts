@@ -33,11 +33,11 @@ test('recordatorio: crear, editar y completar; la hora mostrada es la guardada',
   const title = `Recordatorio e2e ${Date.now() % 100000}`;
   const day = madridDate(new Date(Date.now() + 86400000)); // mañana
   await page.getByRole('button', { name: 'Nuevo recordatorio' }).click();
-  await page.locator('#reminder-title').fill(title);
-  await page.locator('#reminder-description').fill('Creado por Playwright');
-  await page.locator('#reminder-date').fill(day);
+  await page.getByLabel('Título del recordatorio', { exact: true }).fill(title);
+  await page.getByLabel('Descripción', { exact: true }).fill('Creado por Playwright');
+  await page.getByLabel('Fecha del recordatorio', { exact: true }).fill(day);
   await page.getByLabel('Incluir hora').check();
-  await page.locator('#reminder-time').fill('10:30');
+  await page.getByLabel('Hora del recordatorio', { exact: true }).fill('10:30');
   const created = page.waitForResponse(
     r => r.url().endsWith('/api/reminders') && r.request().method() === 'POST'
   );
@@ -71,7 +71,7 @@ test('recordatorio: crear, editar y completar; la hora mostrada es la guardada',
 
   await page.reload();
   await page.getByRole('button', { name: 'Nuevo recordatorio' }).click();
-  await page.locator('#reminder-date').fill(day);
+  await page.getByLabel('Fecha del recordatorio', { exact: true }).fill(day);
   await expect(pill.locator('.reminder-time')).toHaveText('11:45');
   await expect(pill).toHaveClass(/status-2/);
 });
@@ -107,16 +107,16 @@ test('recordatorio: la fecha se puede escribir con el teclado al crear y al edit
 
   const title = `Fecha a mano ${Date.now() % 100000}`;
   await page.getByRole('button', { name: 'Nuevo recordatorio' }).click();
-  await page.locator('#reminder-title').fill(title);
+  await page.getByLabel('Título del recordatorio', { exact: true }).fill(title);
 
   // Un error anterior se va al elegir un día en el calendario pequeño
-  await page.locator('#reminder-date').fill('');
+  await page.getByLabel('Fecha del recordatorio', { exact: true }).fill('');
   await expect(page.getByText('Elige una fecha válida')).toBeVisible();
   await page.locator('.mini-day:not(.other-month)').filter({ hasText: /^15$/ }).click();
   await expect(page.getByText('Elige una fecha válida')).toHaveCount(0);
 
   const day = madridDate(new Date(Date.now() + 2 * 86400000));
-  await typeDate(page, page.locator('#reminder-date'), day);
+  await typeDate(page, page.getByLabel('Fecha del recordatorio', { exact: true }), day);
   const created = page.waitForResponse(
     r => r.url().endsWith('/api/reminders') && r.request().method() === 'POST'
   );
@@ -149,10 +149,10 @@ test('recordatorio: en la ventana semanal la fecha también se escribe con el te
   await page.locator('.week-view-button').click();
   const popup = page.locator('.week-view-popup');
   await popup.getByRole('button', { name: 'Nuevo recordatorio' }).click();
-  await popup.locator('#reminder-title').fill('Desde la ventana');
+  await popup.getByLabel('Título del recordatorio', { exact: true }).fill('Desde la ventana');
 
   // Al cambiar el día se carga su semana; el campo sigue ahí y no pierde el foco
-  const field = popup.locator('#reminder-date');
+  const field = popup.getByLabel('Fecha del recordatorio', { exact: true });
   const day = madridDate(new Date(Date.now() + 9 * 86400000));
   await typeDate(page, field, day);
   await expect(field).toBeFocused();

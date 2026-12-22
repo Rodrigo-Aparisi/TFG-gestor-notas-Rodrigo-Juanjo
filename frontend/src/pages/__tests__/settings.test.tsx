@@ -73,9 +73,7 @@ const renderSettings = () =>
 // fallar en la aserción del número de llamadas.
 const settle = () => new Promise(resolve => setTimeout(resolve, 200));
 
-// Los campos de contraseña no tienen rol ni <label> asociada: se localizan por su name
-// (el habilitado: al eliminar la cuenta hay dos currentPassword y el del formulario está
-// deshabilitado).
+// El habilitado: al eliminar la cuenta hay dos currentPassword y el del formulario está deshabilitado.
 const passwordField = (name: string) => {
   const field = screen
     .getAllByDisplayValue('')
@@ -85,6 +83,24 @@ const passwordField = (name: string) => {
 };
 
 describe('Settings page', () => {
+  it('las etiquetas identifican los campos de los datos de cuenta', async () => {
+    renderSettings();
+    await waitFor(() => expect(mockGetUserSettings).toHaveBeenCalled());
+    expect(screen.getByLabelText('Nombre de usuario')).toHaveValue(baseUser.username);
+    expect(screen.getByLabelText('Email', { exact: true })).toHaveValue(baseUser.email);
+    expect(screen.getByLabelText('Contraseña actual', { exact: true })).toHaveAttribute(
+      'name',
+      'currentPassword'
+    );
+    expect(screen.getByLabelText('Nueva contraseña (opcional)')).toHaveAttribute(
+      'name',
+      'newPassword'
+    );
+    expect(screen.getByLabelText('Confirmar nueva contraseña')).toHaveAttribute(
+      'name',
+      'confirmNewPassword'
+    );
+  });
   it('V5 aviso sin menciones a IA conserva seguridad y almacenamiento', async () => {
     const { container } = renderSettings();
     await waitFor(() => expect(mockGetUserSettings).toHaveBeenCalled());

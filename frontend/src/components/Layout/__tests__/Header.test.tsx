@@ -40,12 +40,12 @@ vi.mock('../../../services/api', () => ({
 }));
 
 it('abre la vista semanal dentro de una sola caja', async () => {
-  const { container } = render(<Header />);
+  const { baseElement } = render(<Header />);
 
   await userEvent.click(screen.getByRole('button', { name: 'Vista semanal' }));
 
   expect(await screen.findByRole('heading', { name: 'Vista Semanal' })).toBeInTheDocument();
-  expect(container.querySelectorAll('.week-view-popup-container')).toHaveLength(1);
+  expect(baseElement.querySelectorAll('.week-view-popup-container')).toHaveLength(1);
 });
 
 describe('Header: dónde estás', () => {
@@ -97,6 +97,7 @@ describe('Header logout', () => {
     const user = userEvent.setup();
     render(<Header />);
 
+    await user.click(screen.getByRole('button', { name: 'Menú de usuario' }));
     await user.click(screen.getByRole('menuitem', { name: 'Cerrar Sesión' }));
 
     expect(mockLogout).toHaveBeenCalledTimes(1);
@@ -116,6 +117,7 @@ describe('Header logout', () => {
       })
     );
     render(<Header />);
+    await userEvent.click(screen.getByRole('button', { name: 'Menú de usuario' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Cerrar Sesión' }));
     await act(async () => {
       draftStore.clear();

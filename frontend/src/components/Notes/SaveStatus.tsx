@@ -35,7 +35,7 @@ export default function SaveStatus<T extends DraftNote>({
           </button>
           {showOther && other && (
             <div>
-              <h4>{other.title}</h4>
+              <p>{other.title}</p>
               <pre>{other.content}</pre>
               <button type="button" onClick={() => drafts.takeOther(note)}>
                 Quedarme con la otra

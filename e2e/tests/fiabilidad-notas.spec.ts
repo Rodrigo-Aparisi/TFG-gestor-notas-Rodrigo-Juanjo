@@ -33,22 +33,30 @@ for (const choice of ['Usar la mía', 'Quedarme con la otra']) {
       await readerPage.getByRole('tab', { name: 'Notas Compartidas' }).click();
       const ownerCard = cardOf(page, note.id);
       const readerCard = cardOf(readerPage, note.id);
-      await expect(readerCard.locator('textarea')).toHaveValue('Texto inicial');
-      await ownerCard.locator('textarea').fill('Texto de la propietaria');
+      await expect(
+        readerCard.getByRole('textbox', { name: 'Contenido de la nota', exact: true })
+      ).toHaveValue('Texto inicial');
+      await ownerCard
+        .getByRole('textbox', { name: 'Contenido de la nota', exact: true })
+        .fill('Texto de la propietaria');
       const saved = saving(page, `/api/notes/${note.id}`);
-      await ownerCard.locator('textarea').blur();
+      await ownerCard.getByRole('textbox', { name: 'Contenido de la nota', exact: true }).blur();
       expect((await saved).status()).toBe(200);
 
-      await readerCard.locator('textarea').fill('Mi texto conservado');
+      await readerCard
+        .getByRole('textbox', { name: 'Contenido de la nota', exact: true })
+        .fill('Mi texto conservado');
       const conflict = saving(readerPage, `/api/notes/shared-notes/${note.id}`);
-      await readerCard.locator('textarea').blur();
+      await readerCard.getByRole('textbox', { name: 'Contenido de la nota', exact: true }).blur();
       expect((await conflict).status()).toBe(409);
       await expect(readerCard.getByRole('alert')).toHaveText(
         'La nota ha cambiado. Tu texto sigue aquí.'
       );
       await readerCard.getByRole('button', { name: 'Ver la otra' }).click();
       await expect(readerCard.locator('pre')).toHaveText('Texto de la propietaria');
-      await expect(readerCard.locator('textarea')).toHaveValue('Mi texto conservado');
+      await expect(
+        readerCard.getByRole('textbox', { name: 'Contenido de la nota', exact: true })
+      ).toHaveValue('Mi texto conservado');
       if (choice === 'Usar la mía') {
         const retried = saving(readerPage, `/api/notes/shared-notes/${note.id}`);
         await readerCard.getByRole('button', { name: choice }).click();
@@ -57,13 +65,19 @@ for (const choice of ['Usar la mía', 'Quedarme con la otra']) {
         await readerCard.getByRole('button', { name: choice }).click();
       }
       const expected = choice === 'Usar la mía' ? 'Mi texto conservado' : 'Texto de la propietaria';
-      await expect(readerCard.locator('textarea')).toHaveValue(expected);
+      await expect(
+        readerCard.getByRole('textbox', { name: 'Contenido de la nota', exact: true })
+      ).toHaveValue(expected);
       await expect(readerCard.getByRole('alert')).toHaveCount(0);
       await page.reload();
-      await expect(ownerCard.locator('textarea')).toHaveValue(expected);
+      await expect(
+        ownerCard.getByRole('textbox', { name: 'Contenido de la nota', exact: true })
+      ).toHaveValue(expected);
       await readerPage.reload();
       await readerPage.getByRole('tab', { name: 'Notas Compartidas' }).click();
-      await expect(readerCard.locator('textarea')).toHaveValue(expected);
+      await expect(
+        readerCard.getByRole('textbox', { name: 'Contenido de la nota', exact: true })
+      ).toHaveValue(expected);
     } finally {
       await other.close();
     }
@@ -83,15 +97,19 @@ for (const expired of [false, true]) {
     await page.route(route, r =>
       r.request().method() === 'PUT' ? r.abort('failed') : r.continue()
     );
-    await card.locator('textarea').fill('Texto que no se debe perder');
+    await card
+      .getByRole('textbox', { name: 'Contenido de la nota', exact: true })
+      .fill('Texto que no se debe perder');
     const failed = page.waitForEvent(
       'requestfailed',
       r => new URL(r.url()).pathname === path && r.method() === 'PUT'
     );
-    await card.locator('textarea').blur();
+    await card.getByRole('textbox', { name: 'Contenido de la nota', exact: true }).blur();
     await failed;
     await expect(card.getByRole('button', { name: 'Reintentar' })).toBeVisible();
-    await expect(card.locator('textarea')).toHaveValue('Texto que no se debe perder');
+    await expect(
+      card.getByRole('textbox', { name: 'Contenido de la nota', exact: true })
+    ).toHaveValue('Texto que no se debe perder');
     await page.unroute(route);
 
     if (expired) {
@@ -117,7 +135,9 @@ for (const expired of [false, true]) {
       await form.getByRole('button', { name: 'Iniciar Sesión' }).click();
       expect((await loggedIn).status()).toBe(200);
       await expect(page).toHaveURL(/\/notes$/);
-      await expect(card.locator('textarea')).toHaveValue('Texto que no se debe perder');
+      await expect(
+        card.getByRole('textbox', { name: 'Contenido de la nota', exact: true })
+      ).toHaveValue('Texto que no se debe perder');
     }
     const retried = saving(page, path);
     await card.getByRole('button', { name: 'Reintentar' }).click();
@@ -125,7 +145,9 @@ for (const expired of [false, true]) {
     await expect(card.getByText('Guardado', { exact: true })).toBeVisible();
     await expect(card.getByRole('button', { name: 'Reintentar' })).toHaveCount(0);
     await page.reload();
-    await expect(card.locator('textarea')).toHaveValue('Texto que no se debe perder');
+    await expect(
+      card.getByRole('textbox', { name: 'Contenido de la nota', exact: true })
+    ).toHaveValue('Texto que no se debe perder');
   });
 }
 
@@ -145,7 +167,7 @@ test('una cuenta con 55 notas puede verlas todas', async ({ page, request }) => 
   const cards = page.locator('.masonry-grid .note-card');
   await expect(cards).toHaveCount(55);
   const values = await cards
-    .locator('.note-content input[type="text"]')
+    .getByRole('textbox', { name: 'Título de la nota', exact: true })
     .evaluateAll(inputs => inputs.map(input => (input as HTMLInputElement).value).sort());
   expect(values).toEqual(titles);
   await cards.last().scrollIntoViewIfNeeded();

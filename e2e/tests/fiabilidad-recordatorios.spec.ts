@@ -88,11 +88,11 @@ test('un recordatorio a 45 minutos llega por correo una sola vez', async ({ page
     const day = madridDate(when);
     const time = madridTime(when);
     await page.getByRole('button', { name: 'Nuevo recordatorio' }).click();
-    await page.locator('#reminder-title').fill('Aviso de fiabilidad');
-    await page.locator('#reminder-description').fill('Entrega única');
-    await page.locator('#reminder-date').fill(day);
+    await page.getByLabel('Título del recordatorio', { exact: true }).fill('Aviso de fiabilidad');
+    await page.getByLabel('Descripción', { exact: true }).fill('Entrega única');
+    await page.getByLabel('Fecha del recordatorio', { exact: true }).fill(day);
     await page.getByLabel('Incluir hora').check();
-    await page.locator('#reminder-time').fill(time);
+    await page.getByLabel('Hora del recordatorio', { exact: true }).fill(time);
     await page.getByLabel('Recibir recordatorio por email').check();
     const created = page.waitForResponse(
       r => r.url().endsWith('/api/reminders') && r.request().method() === 'POST'

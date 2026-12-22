@@ -1,4 +1,4 @@
-import { RefObject, useCallback, useEffect } from 'react';
+import { RefObject, useCallback, useEffect, useLayoutEffect } from 'react';
 
 // La rejilla puede cambiar el ancho de la nota después de medir el texto: con otro ancho, otro alto
 export function useResizeOnWidthChange(
@@ -55,7 +55,7 @@ export function useTextareaResize() {
   }, []);
 
   const resizeAllTextareas = useCallback(() => {
-    const textareas = document.querySelectorAll('.note-card textarea');
+    const textareas = document.querySelectorAll('.note-card textarea:not(.note-title-input)');
     textareas.forEach(textarea => {
       autoResizeTextarea(textarea as HTMLTextAreaElement);
     });
@@ -73,4 +73,15 @@ export function useTextareaResize() {
     autoResizeTextarea,
     resizeAllTextareas,
   };
+}
+
+const resizeTitle = (element: HTMLTextAreaElement) => {
+  element.style.height = 'auto';
+  element.style.height = `${element.scrollHeight}px`;
+};
+export function useNoteTitle(ref: RefObject<HTMLTextAreaElement>, value: string, focused: boolean) {
+  useLayoutEffect(() => {
+    if (ref.current) resizeTitle(ref.current);
+  }, [ref, value, focused]);
+  useResizeOnWidthChange(ref, resizeTitle);
 }

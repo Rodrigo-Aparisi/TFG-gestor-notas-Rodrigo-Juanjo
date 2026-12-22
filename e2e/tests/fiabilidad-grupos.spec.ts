@@ -99,17 +99,21 @@ test('una persona expulsada mientras mira el grupo recibe el aviso', async ({ pa
   await loginUI(page, f.member);
   await openGroup(page, f.group);
   const card = page.locator(`.note-card[data-note-id="${id}"]`);
-  await expect(card.locator('textarea')).toHaveValue('Texto inicial');
+  await expect(
+    card.getByRole('textbox', { name: 'Contenido de la nota', exact: true })
+  ).toHaveValue('Texto inicial');
   const removed = await request.delete(`/api/user-groups/${f.group}/members/${f.member.id}`, {
     headers: f.ownerHeaders,
   });
   expect(removed.status()).toBe(200);
-  await card.locator('textarea').fill('Texto tras perder acceso');
+  await card
+    .getByRole('textbox', { name: 'Contenido de la nota', exact: true })
+    .fill('Texto tras perder acceso');
   const rejected = page.waitForResponse(
     r =>
       r.url().endsWith(`/api/user-groups/${f.group}/notes/${id}`) && r.request().method() === 'PUT'
   );
-  await card.locator('textarea').blur();
+  await card.getByRole('textbox', { name: 'Contenido de la nota', exact: true }).blur();
   expect((await rejected).status()).toBe(403);
   await expect(page.getByText('Ya no formas parte de este grupo', { exact: true })).toBeVisible();
   await expect(card).toHaveCount(0);
@@ -130,9 +134,15 @@ test('la nota ajena es de solo lectura y permite exportar sin eliminar', async (
   await loginUI(page, f.member);
   await openGroup(page, f.group);
   const card = page.locator(`.note-card[data-note-id="${id}"]`);
-  await expect(card.locator('input[type="text"]')).toHaveAttribute('readonly', '');
-  await expect(card.locator('textarea')).toHaveAttribute('readonly', '');
-  await expect(card.locator('textarea')).toHaveValue('Contenido ajeno');
+  await expect(
+    card.getByRole('textbox', { name: 'Título de la nota', exact: true })
+  ).toHaveAttribute('readonly', '');
+  await expect(
+    card.getByRole('textbox', { name: 'Contenido de la nota', exact: true })
+  ).toHaveAttribute('readonly', '');
+  await expect(
+    card.getByRole('textbox', { name: 'Contenido de la nota', exact: true })
+  ).toHaveValue('Contenido ajeno');
   await expect(card.getByRole('button', { name: 'Eliminar', exact: true })).toHaveCount(0);
   await expect(card.getByTitle('Fijar nota')).toHaveCount(0);
   await card.getByTitle('Exportar nota', { exact: true }).click();

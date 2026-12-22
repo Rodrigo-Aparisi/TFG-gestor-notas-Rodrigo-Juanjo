@@ -67,7 +67,9 @@ async function edit(search = false) {
     });
   }
   const title = screen.getByDisplayValue('needle b');
-  const textarea = title.closest('[data-note-id]')!.querySelector('textarea')!;
+  const textarea = title
+    .closest('[data-note-id]')!
+    .querySelector<HTMLTextAreaElement>('[data-note-content]')!;
   act(() => {
     title.focus();
   });
@@ -93,7 +95,7 @@ it.each([false, true])(
   async search => {
     const { container, textarea } = await edit(search);
     expect(textarea).toHaveFocus();
-    expect(container.querySelector('[data-note-id=b] textarea')).toBe(textarea);
+    expect(container.querySelector('[data-note-id=b] [data-note-content]')).toBe(textarea);
     expect(first(container)).toBe('a');
     act(() => {
       textarea.blur();
@@ -110,8 +112,10 @@ it.each(['orden', 'búsqueda', 'fecha', 'fijado'])(
     const { container } = await edit();
     if (action === 'orden') {
       // El primer clic ordena de la A a la Z y el segundo, al revés
-      const byTitle = () =>
-        screen.getByText('Por título', { selector: '.sort-item *, .sort-item' });
+      const byTitle = () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Ordenar notas' }));
+        return screen.getByRole('menuitem', { name: 'Por título' });
+      };
       fireEvent.click(byTitle());
       fireEvent.click(byTitle());
     }

@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import { useLayerFocus } from '../../hooks/useUIEffects';
+import React, { useRef } from 'react';
 import { Reminder } from '../../types';
 
 interface ReminderPopupProps {
@@ -19,26 +20,15 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
   setIsFromPopup,
 }) => {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
-  // Mover foco al botón de cierre al abrir
-  useEffect(() => {
-    closeButtonRef.current?.focus();
-  }, []);
-
-  // Cerrar con Escape
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  useLayerFocus(containerRef, true, onClose);
 
   return (
     <div className="reminder-popup-overlay" onClick={onClose}>
       <div
+        ref={containerRef}
+        tabIndex={-1}
         className="reminder-popup"
         role="dialog"
         aria-modal="true"

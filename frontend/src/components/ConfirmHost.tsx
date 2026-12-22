@@ -61,8 +61,19 @@ export function ConfirmHost() {
       inactive.forEach((wasInactive, node) => {
         if (!wasInactive) node.removeAttribute('inert');
       });
-      if (previous?.isConnected && !previous.closest('[inert]'))
-        previous.focus({ preventScroll: true });
+      const target =
+        previous?.isConnected &&
+        !previous.closest('[inert], [hidden]') &&
+        previous !== document.body
+          ? previous
+          : ([...document.querySelectorAll<HTMLElement>('[role="dialog"], .note-card.focused')]
+              .filter(node => !root.contains(node) && !node.closest('[inert]'))
+              .at(-1) ?? document.querySelector<HTMLElement>('main, h1'));
+      if (target) {
+        if (!target.matches('button, input, textarea, select, a[href], [tabindex]'))
+          target.tabIndex = -1;
+        target.focus({ preventScroll: true });
+      }
     };
   }, [question]);
 

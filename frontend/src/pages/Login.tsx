@@ -193,7 +193,7 @@ const Login: React.FC = () => {
 
       <div className={`wrapper auth-panel${formMode === 'register' ? ' active' : ''}`}>
         <div className="form-box login" hidden={formMode !== 'login'}>
-          <h1>Inicio de Sesión</h1>
+          {formMode === 'login' ? <h1>Inicio de Sesión</h1> : <h2>Inicio de Sesión</h2>}
           <form onSubmit={handleLogin}>
             <div className="input-box">
               <label htmlFor="login-email">Email</label>
@@ -241,7 +241,7 @@ const Login: React.FC = () => {
         </div>
 
         <div className="form-box register" hidden={formMode !== 'register'}>
-          <h1>Registro</h1>
+          {formMode === 'register' ? <h1>Registro</h1> : <h2>Registro</h2>}
           <form onSubmit={handleRegister}>
             <div className="input-box">
               <label htmlFor="register-username">Usuario</label>

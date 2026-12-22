@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useLayerFocus } from '../../hooks/useUIEffects';
+import React, { useState, useRef } from 'react';
 import { CreateGroupData } from '../../types';
 
 interface CreateGroupModalProps {
@@ -8,13 +9,6 @@ interface CreateGroupModalProps {
   onCreateGroup: () => Promise<boolean>;
 }
 
-const getFocusableElements = (container: HTMLElement) =>
-  Array.from(
-    container.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-    )
-  );
-
 const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
   newUserGroup,
   setUserNewGroup,
@@ -22,51 +16,10 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
   onCreateGroup,
 }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
   const modalRef = useRef<HTMLDivElement>(null);
   const firstInputRef = useRef<HTMLInputElement>(null);
-  const previousFocusRef = useRef<Element | null>(null);
 
-  useEffect(() => {
-    previousFocusRef.current = document.activeElement;
-    firstInputRef.current?.focus();
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        closeRef.current();
-        return;
-      }
-
-      if (e.key === 'Tab' && modalRef.current) {
-        const focusable = getFocusableElements(modalRef.current);
-        if (focusable.length === 0) return;
-
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-
-        if (e.shiftKey) {
-          if (document.activeElement === first) {
-            e.preventDefault();
-            last.focus();
-          }
-        } else {
-          if (document.activeElement === last) {
-            e.preventDefault();
-            first.focus();
-          }
-        }
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      if (previousFocusRef.current && (previousFocusRef.current as HTMLElement).focus) {
-        (previousFocusRef.current as HTMLElement).focus();
-      }
-    };
-  }, []);
+  useLayerFocus(modalRef, true, onClose);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,6 +44,7 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
         aria-modal="true"
         aria-labelledby="create-group-modal-title"
         ref={modalRef}
+        tabIndex={-1}
       >
         <div className="modal-header">
           <h2 id="create-group-modal-title">Crear Nuevo Grupo</h2>
@@ -109,6 +63,7 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
             <label htmlFor="group-name">Nombre del grupo</label>
             <input
               ref={firstInputRef}
+              data-autofocus
               id="group-name"
               type="text"
               value={newUserGroup.name}

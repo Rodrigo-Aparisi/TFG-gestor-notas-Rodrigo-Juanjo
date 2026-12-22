@@ -48,12 +48,11 @@
 
 :where(.notes-layout, .groups-layout) .note-card {
   position: relative;
-  padding: 36px 15px 15px;
+  padding: 56px 15px 15px;
   border: 1px solid var(--color-line);
   border-radius: 8px;
   background-color: var(--color-card);
   width: 100%;
-  outline: none;
   color: var(--color-muted);
 }
 :where(.notes-layout, .groups-layout) .note-actions {
@@ -81,37 +80,25 @@
   margin-top: -8px;
 }
 
-/* Focus Indicator */
+/* Abrir y cerrar la nota: el mismo botón permanece en su esquina. */
 :where(.notes-layout, .groups-layout) .focus-indicator {
   position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 30px;
-  height: 30px;
-  background-color: transparent;
-  cursor: pointer;
-  border-bottom-left-radius: 8px;
+  top: 8px;
+  left: 8px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-ink);
+  background: var(--color-card);
   z-index: 2;
 }
-
-:where(.notes-layout, .groups-layout) .note-card:hover .focus-indicator {
-  background-color: var(--color-field);
-}
-
 :where(.notes-layout, .groups-layout) .note-card.focused .focus-indicator {
-  background-color: var(--color-gold);
-  position: absolute;
-  top: 0px;
-  left: 0px;
-  width: 30px;
-  height: 30px;
-  z-index: 1001;
-  border-top-left-radius: 8px;
-  border-bottom-left-radius: 0px;
-}
-
-:where(.notes-layout, .groups-layout) .focus-indicator:hover {
-  background-color: var(--color-field);
+  color: var(--color-on-gold);
+  background: var(--color-gold);
+  border-color: var(--color-gold);
 }
 
 :where(.notes-layout, .groups-layout) .note-card .note-content {
@@ -152,7 +139,7 @@
 
 /* === INPUTS Y TEXTAREAS === */
 :where(.notes-layout, .groups-layout) .note-card input,
-:where(.notes-layout, .groups-layout) .note-card textarea {
+:where(.notes-layout, .groups-layout) .note-card textarea:not(.note-title-input) {
   width: 100%;
   padding: 8px;
   tab-size: 4;
@@ -160,18 +147,23 @@
   background: transparent;
 }
 
-:where(.notes-layout, .groups-layout) .note-card input {
+:where(.notes-layout, .groups-layout) .note-card .note-title-input {
+  background: transparent;
+  margin-top: 10px;
   width: 100%;
   margin-bottom: 15px;
   font-weight: 500;
   border: none;
   padding: 8px 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  resize: none;
+  min-height: 2.5rem;
+  flex-shrink: 0;
 }
 
-:where(.notes-layout, .groups-layout) .note-card textarea {
+:where(.notes-layout, .groups-layout) .note-card textarea:not(.note-title-input) {
   width: 100%;
   min-height: 10px;
   resize: none;
@@ -203,7 +195,7 @@
   transform: translate(-50%, -50%);
   opacity: 1;
   z-index: 1000;
-  padding: 40px;
+  padding: 56px 40px 40px;
   background: var(--color-card);
   pointer-events: auto;
   display: flex;
@@ -230,16 +222,16 @@
   padding-bottom: 20px;
 }
 
-:where(.notes-layout, .groups-layout) .note-card.focused input {
+:where(.notes-layout, .groups-layout) .note-card.focused .note-title-input {
   text-align: center;
   margin-bottom: 10px;
   width: 100%;
   white-space: normal;
   text-overflow: clip;
-  overflow: visible;
+  overflow: hidden;
 }
 
-:where(.notes-layout, .groups-layout) .note-card.focused textarea {
+:where(.notes-layout, .groups-layout) .note-card.focused textarea:not(.note-title-input) {
   max-height: 60vh;
   resize: none;
   overflow: auto;
@@ -988,23 +980,16 @@
   display: inline-block;
 }
 
-:where(.notes-layout, .groups-layout) .bulk-dropdown .dropdown-button {
+:where(.notes-layout, .groups-layout) .bulk-dropdown .action-menu-button {
+  width: auto;
+  height: auto;
+  border-color: var(--color-field);
   padding: 8px 16px;
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-/* Añadir un espacio para asegurar que el hover funcione */
-:where(.notes-layout, .groups-layout) .bulk-dropdown::after {
-  content: '';
-  position: absolute;
-  top: 100%;
-  left: 0;
-  width: 100%;
-  height: 10px;
-  background: transparent;
-}
 /* Mini calendario */
 :where(.notes-layout, .groups-layout) .mini-calendar-dropdown {
   position: absolute;
@@ -1261,7 +1246,7 @@
 :where(.notes-layout, .groups-layout) .edit-indicator {
   position: absolute;
   top: 8px;
-  left: 8px;
+  right: 8px;
   background-color: var(--color-card);
   color: var(--color-ink);
   font-size: 12px;
@@ -1272,7 +1257,6 @@
   gap: 4px;
   z-index: 3;
   opacity: 0;
-  margin-left: 30px;
 }
 
 /* Mostrar solo cuando la nota está enfocada */
@@ -1366,7 +1350,7 @@
 
   :where(.notes-layout, .groups-layout) .note-card.focused {
     width: 95vw;
-    padding: 20px;
+    padding: 56px 20px 20px;
   }
 }
 
@@ -1455,14 +1439,14 @@
   :where(.notes-layout, .groups-layout) .note-card.focused {
     width: 90vw;
     max-height: 80vh;
-    padding: 15px;
+    padding: 56px 15px 15px;
   }
 
-  :where(.notes-layout, .groups-layout) .note-card.focused input {
+  :where(.notes-layout, .groups-layout) .note-card.focused .note-title-input {
     background: transparent;
   }
 
-  :where(.notes-layout, .groups-layout) .note-card.focused textarea {
+  :where(.notes-layout, .groups-layout) .note-card.focused textarea:not(.note-title-input) {
     padding: 10px;
   }
 }
@@ -1474,7 +1458,7 @@
   }
 
   :where(.notes-layout, .groups-layout) .note-card {
-    padding: 36px 12px 12px;
+    padding: 56px 12px 12px;
   }
 
   :where(.notes-layout, .groups-layout) .note-date {

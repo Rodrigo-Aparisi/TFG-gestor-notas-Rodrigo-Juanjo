@@ -1,3 +1,6 @@
+import { confirmDialog } from '../../utils/confirmDialog';
+import { tokenStore } from '../../services/tokenStore';
+import { useLayerFocus } from '../../hooks/useUIEffects';
 import React, { useEffect, useRef } from 'react';
 
 interface GroupModalProps {
@@ -10,13 +13,6 @@ interface GroupModalProps {
   onUpdateGroup?: (groupId: string) => void;
 }
 
-const getFocusableElements = (container: HTMLElement) =>
-  Array.from(
-    container.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-    )
-  );
-
 const GroupModal: React.FC<GroupModalProps> = ({
   isEdit = false,
   group,
@@ -25,11 +21,8 @@ const GroupModal: React.FC<GroupModalProps> = ({
   onClose,
   onCreateGroup,
 }) => {
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
   const modalRef = useRef<HTMLDivElement>(null);
   const firstInputRef = useRef<HTMLInputElement>(null);
-  const previousFocusRef = useRef<Element | null>(null);
 
   // Asegurarnos de que los datos iniciales se establezcan correctamente
   useEffect(() => {
@@ -41,49 +34,33 @@ const GroupModal: React.FC<GroupModalProps> = ({
     }
   }, [isEdit, group, setNewGroup]);
 
+  const draft = useRef<typeof newGroup | null>(newGroup);
+  draft.current = newGroup;
   useEffect(() => {
-    // Guardar el elemento que tenía foco antes de abrir el modal
-    previousFocusRef.current = document.activeElement;
-
-    // Mover foco al primer campo interactivo
-    firstInputRef.current?.focus();
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        closeRef.current();
-        return;
-      }
-
-      if (e.key === 'Tab' && modalRef.current) {
-        const focusable = getFocusableElements(modalRef.current);
-        if (focusable.length === 0) return;
-
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-
-        if (e.shiftKey) {
-          if (document.activeElement === first) {
-            e.preventDefault();
-            last.focus();
-          }
-        } else {
-          if (document.activeElement === last) {
-            e.preventDefault();
-            first.focus();
-          }
-        }
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
+    draft.current = newGroup;
     return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      // Restaurar el foco al elemento previo al desmontar
-      if (previousFocusRef.current && (previousFocusRef.current as HTMLElement).focus) {
-        (previousFocusRef.current as HTMLElement).focus();
-      }
+      draft.current = null;
     };
-  }, []);
+  }, [newGroup]);
+  const close = async () => {
+    const epoch = tokenStore.epoch();
+    const changed = isEdit
+      ? newGroup.name !== group?.name || newGroup.color !== group?.color
+      : Boolean(newGroup.name.trim());
+    if (
+      changed &&
+      !(await confirmDialog({
+        title: 'Descartar cambios',
+        message: '¿Descartar los cambios del grupo? Se perderá lo que has escrito.',
+        confirmText: 'Descartar',
+        danger: true,
+      }))
+    )
+      return;
+    if (draft.current !== newGroup || epoch !== tokenStore.epoch()) return;
+    onClose();
+  };
+  useLayerFocus(modalRef, true, () => void close());
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,13 +68,14 @@ const GroupModal: React.FC<GroupModalProps> = ({
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-overlay" onClick={() => void close()}>
       <div
         className="modal-content"
         role="dialog"
         aria-modal="true"
         aria-labelledby="group-modal-title"
         ref={modalRef}
+        tabIndex={-1}
         onClick={e => e.stopPropagation()}
       >
         <h2 id="group-modal-title">{isEdit ? 'Editar grupo' : 'Crear nuevo grupo'}</h2>
@@ -107,6 +85,7 @@ const GroupModal: React.FC<GroupModalProps> = ({
             <input
               id="group-name"
               ref={firstInputRef}
+              data-autofocus
               type="text"
               value={newGroup.name}
               onChange={e => setNewGroup(prev => ({ ...prev, name: e.target.value }))}
@@ -123,7 +102,7 @@ const GroupModal: React.FC<GroupModalProps> = ({
             />
           </div>
           <div className="modal-actions">
-            <button type="button" onClick={onClose}>
+            <button type="button" onClick={() => void close()}>
               Cancelar
             </button>
             <button type="submit" className="btn-primary">

@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import MiniCalendar from '../MiniCalendar';
+import ReminderDashboard from '../ReminderDashboard';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { it, expect, vi } from 'vitest';
 import ReminderDetail from '../ReminderDetail';
 import ReminderForm from '../ReminderForm';
@@ -98,6 +101,60 @@ function FormView({ date, select }: { date: Date; select: (date: Date) => void }
     />
   );
 }
+it('dos formularios mantienen identificadores y etiquetas independientes', () => {
+  const { container } = render(
+    <>
+      <FormView date={reminder.dateTime} select={vi.fn()} />
+      <FormView date={reminder.dateTime} select={vi.fn()} />
+    </>
+  );
+  const ids = [...container.querySelectorAll('[id]')].map(element => element.id);
+  expect(new Set(ids).size).toBe(ids.length);
+  const titles = screen.getAllByRole('textbox', { name: 'Título del recordatorio' });
+  expect(titles).toHaveLength(2);
+  expect(screen.getAllByLabelText('Fecha del recordatorio')).toHaveLength(2);
+});
+it('el mes pequeño permite elegir un día con el teclado', async () => {
+  const select = vi.fn();
+  render(
+    <MiniCalendar
+      currentMonth={reminder.dateTime}
+      selectedDate={reminder.dateTime}
+      reminders={[]}
+      onDateSelect={select}
+      onMonthChange={vi.fn()}
+    />
+  );
+  screen.getByRole('button', { name: '15 de enero de 2026' }).focus();
+  await userEvent.keyboard(' ');
+  expect(select).toHaveBeenCalledWith(new Date(2026, 0, 15));
+});
+it('la lista anuncia el orden y se ordena con el teclado', async () => {
+  render(
+    <ReminderDashboard
+      reminders={[reminder, { ...reminder, id: 'a', title: 'Alfa' }]}
+      selectedDate={reminder.dateTime}
+      onReminderClick={vi.fn()}
+    />
+  );
+  within(screen.getByRole('columnheader', { name: /Título/ }))
+    .getByRole('button')
+    .focus();
+  await userEvent.keyboard('{Enter}');
+  expect(screen.getByRole('columnheader', { name: /Título/ })).toHaveAttribute(
+    'aria-sort',
+    'ascending'
+  );
+  expect(screen.getAllByRole('row')[1]).toHaveTextContent('Alfa');
+  await userEvent.keyboard('{Enter}');
+  expect(screen.getByRole('columnheader', { name: /Título/ })).toHaveAttribute(
+    'aria-sort',
+    'descending'
+  );
+  expect(screen.getAllByRole('row')[1]).toHaveTextContent('Título');
+  expect(screen.getByRole('combobox', { name: 'Filtrar por estado' })).toBeVisible();
+  expect(screen.getByRole('textbox', { name: 'Buscar recordatorios' })).toBeVisible();
+});
 it('G1 al crear, un año a medio escribir se queda en el campo y no cambia de semana', () => {
   const select = vi.fn();
   render(<FormView date={reminder.dateTime} select={select} />);

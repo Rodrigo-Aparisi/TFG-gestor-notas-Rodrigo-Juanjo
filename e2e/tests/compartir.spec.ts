@@ -37,8 +37,12 @@ test('compartir una nota con otro usuario en solo lectura', async ({ page, brows
     await readerPage.getByRole('tab', { name: 'Notas Compartidas' }).click();
     const sharedCard = readerPage.locator(`.note-card[data-note-id="${note.id}"]`);
     await expect(sharedCard).toContainText(`Compartida por: ${owner.username}`);
-    await expect(sharedCard.locator('input').first()).toHaveAttribute('readonly', '');
-    await expect(sharedCard.locator('textarea')).toHaveAttribute('readonly', '');
+    await expect(
+      sharedCard.getByRole('textbox', { name: 'Título de la nota', exact: true })
+    ).toHaveAttribute('readonly', '');
+    await expect(
+      sharedCard.getByRole('textbox', { name: 'Contenido de la nota', exact: true })
+    ).toHaveAttribute('readonly', '');
   } finally {
     await readerContext.close();
   }

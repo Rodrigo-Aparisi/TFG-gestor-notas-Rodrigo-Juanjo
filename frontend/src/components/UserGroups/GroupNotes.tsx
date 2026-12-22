@@ -1,3 +1,7 @@
+import { ActionMenu } from '../ActionMenu';
+import { FaExpand, FaTimes } from 'react-icons/fa';
+import { useLayerFocus } from '../../hooks/useUIEffects';
+import { useNoteTitle } from '../../hooks/useTextareaResize';
 import { useNoteDrafts } from '../../hooks/useNoteDrafts';
 import { useTextEditor } from '../../hooks/useTextEditor';
 import { useResizeOnWidthChange } from '../../hooks/useTextareaResize';
@@ -60,9 +64,17 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
   const localTitle = drafts.valueOf(note, 'title');
   const localContent = drafts.valueOf(note, 'content');
   const [error, setError] = useState<string | null>(null);
-  const [showExportMenu, setShowExportMenu] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const isFocused = focusedNoteId === note.id;
+  const cardRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLTextAreaElement>(null);
+  useNoteTitle(titleRef, localTitle, isFocused);
+  useLayerFocus(
+    cardRef,
+    isFocused,
+    () => cardRef.current?.querySelector<HTMLButtonElement>('.focus-indicator')?.click(),
+    0
+  );
   const { handleKeyDown, insertList } = useTextEditor({
     setNewNote: () => {},
     handleNoteChange: (_id, field, value) => {
@@ -73,7 +85,7 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
     if (textareaRef.current) autoResizeTextarea?.(textareaRef.current);
   }, [localContent, autoResizeTextarea]);
   useResizeOnWidthChange(textareaRef, autoResizeTextarea);
-  const onTitleChange = (e: React.ChangeEvent<HTMLInputElement>) =>
+  const onTitleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) =>
     drafts.setField(note, 'title', e.target.value);
   const onContentChange = (e: React.ChangeEvent<HTMLTextAreaElement>) =>
     drafts.setField(note, 'content', e.target.value);
@@ -103,6 +115,11 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
       className={`note-card${isFocused ? ' focused' : ''}${note.is_marked ? ' marked' : ''}`}
       onClick={e => !isFocused && handleFocus && handleFocus(note.id, e)}
       data-note-id={note.id}
+      ref={cardRef}
+      role={isFocused ? 'dialog' : undefined}
+      aria-modal={isFocused ? true : undefined}
+      aria-label={isFocused ? 'Nota ampliada' : undefined}
+      tabIndex={isFocused ? -1 : undefined}
     >
       {error && <div className="error-message">{error}</div>}
 
@@ -122,51 +139,34 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
         )}
 
         {handleExportNote && (
-          <div className="export-menu-container">
-            <button
-              className="action-button"
-              onClick={e => {
-                e.stopPropagation();
-                setShowExportMenu(prev => !prev);
-              }}
-              title="Exportar nota"
-            >
-              <LocalIcon className="fas fa-download" />
-            </button>
-            {showExportMenu && (
-              <div className="export-menu floating-menu">
-                <button
-                  onClick={e => {
-                    e.stopPropagation();
-                    handleExportNote('pdf', note.id);
-                    setShowExportMenu(false);
-                  }}
-                >
-                  Imprimir / PDF
-                </button>
-                <button
-                  onClick={e => {
-                    e.stopPropagation();
-                    handleExportNote('txt', note.id);
-                    setShowExportMenu(false);
-                  }}
-                >
-                  TXT
-                </button>
-              </div>
-            )}
-          </div>
+          <ActionMenu
+            label="Exportar nota"
+            icon={<LocalIcon className="fas fa-download" />}
+            items={[
+              { label: 'Imprimir / PDF', onSelect: () => handleExportNote('pdf', note.id) },
+              { label: 'TXT', onSelect: () => handleExportNote('txt', note.id) },
+            ]}
+          />
         )}
       </div>
 
       {/* Indicador de foco */}
       {handleFocusIndicatorClick && (
-        <div className="focus-indicator" onClick={e => handleFocusIndicatorClick(e, note.id)} />
+        <button
+          type="button"
+          className="focus-indicator"
+          aria-label={isFocused ? 'Cerrar' : 'Abrir en grande'}
+          onClick={e => handleFocusIndicatorClick(e, note.id)}
+        >
+          {isFocused ? <FaTimes aria-hidden="true" /> : <FaExpand aria-hidden="true" />}
+        </button>
       )}
 
       <div className="note-content">
-        <input
-          type="text"
+        <textarea
+          ref={titleRef}
+          rows={1}
+          aria-label="Título de la nota"
           value={localTitle}
           readOnly={!editable}
           onChange={editable ? onTitleChange : undefined}
@@ -178,6 +178,8 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
         />
 
         <textarea
+          aria-label="Contenido de la nota"
+          data-note-content
           ref={textareaRef}
           value={localContent}
           readOnly={!editable}

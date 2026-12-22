@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { NewReminder } from '../../types';
 import { useDateInput } from '../../hooks/useDateInput';
 import StatusSelector from './StatusSelector';
@@ -27,6 +27,7 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
   const { dateError, dateValue, handleDateChange, clearDraft } = useDateInput(selectedDate, day =>
     handleDateSelect(new Date(`${day}T12:00:00`))
   );
+  const id = useId();
   const [busy, setBusy] = useState(false);
   const titleField = useRef<HTMLInputElement>(null);
   const timeError = newReminder.hasTime && !newReminder.time ? 'Elige una hora válida' : '';
@@ -37,14 +38,23 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
   useEffect(() => clearDraft(), [selectedDate, clearDraft]);
 
   return (
-    <div className="reminder-form">
+    <div
+      className="reminder-form"
+      onKeyDown={event => {
+        if (event.key === 'Escape' && !event.currentTarget.closest('[role="dialog"]')) {
+          event.preventDefault();
+          event.stopPropagation();
+          onCancel();
+        }
+      }}
+    >
       <h2>Nuevo recordatorio</h2>
       {(dateError || timeError) && <p role="alert">{dateError || timeError}</p>}
-      <label htmlFor="reminder-title" className="sr-only">
+      <label htmlFor={`${id}-reminder-title`} className="sr-only">
         Título del recordatorio
       </label>
       <input
-        id="reminder-title"
+        id={`${id}-reminder-title`}
         type="text"
         ref={titleField}
         placeholder="Título del recordatorio"
@@ -52,11 +62,11 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
         onChange={e => setNewReminder(prev => ({ ...prev, title: e.target.value }))}
       />
 
-      <label htmlFor="reminder-description" className="sr-only">
+      <label htmlFor={`${id}-reminder-description`} className="sr-only">
         Descripción
       </label>
       <textarea
-        id="reminder-description"
+        id={`${id}-reminder-description`}
         placeholder="Descripción"
         value={newReminder.description}
         onChange={e => setNewReminder(prev => ({ ...prev, description: e.target.value }))}
@@ -64,10 +74,15 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
 
       <div className="date-time-container">
         <div className="date-input">
-          <label htmlFor="reminder-date" className="sr-only">
+          <label htmlFor={`${id}-reminder-date`} className="sr-only">
             Fecha del recordatorio
           </label>
-          <input id="reminder-date" type="date" value={dateValue} onChange={handleDateChange} />
+          <input
+            id={`${id}-reminder-date`}
+            type="date"
+            value={dateValue}
+            onChange={handleDateChange}
+          />
         </div>
 
         <div className="time-checkbox-container">
@@ -88,11 +103,11 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
 
           {newReminder.hasTime && (
             <>
-              <label htmlFor="reminder-time" className="sr-only">
+              <label htmlFor={`${id}-reminder-time`} className="sr-only">
                 Hora del recordatorio
               </label>
               <input
-                id="reminder-time"
+                id={`${id}-reminder-time`}
                 type="time"
                 value={newReminder.time}
                 onChange={e => setNewReminder(prev => ({ ...prev, time: e.target.value }))}
@@ -105,7 +120,7 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
       <div className="form-check email-notification-check">
         <input
           type="checkbox"
-          id="emailNotificationCheckbox"
+          id={`${id}-emailNotificationCheckbox`}
           checked={newReminder.sendEmail || false}
           onChange={e =>
             setNewReminder(prev => ({
@@ -114,7 +129,7 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
             }))
           }
         />
-        <label htmlFor="emailNotificationCheckbox">Recibir recordatorio por email</label>
+        <label htmlFor={`${id}-emailNotificationCheckbox`}>Recibir recordatorio por email</label>
       </div>
 
       <StatusSelector value={selectedStatus} onChange={setSelectedStatus} />

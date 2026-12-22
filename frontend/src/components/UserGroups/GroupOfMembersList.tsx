@@ -118,7 +118,7 @@ const GroupOfMembersList: React.FC<GroupOfMembersListProps> = ({
                   </div>
                 )}
                 <div>
-                  <h4>{member.username}</h4>
+                  <span className="member-name">{member.username}</span>
                   <span className={`member-role ${member.role}`}>
                     {member.role === 'owner'
                       ? 'Propietario'

@@ -29,6 +29,17 @@ function open(onRowClick = vi.fn()) {
 const item = (name: string) => screen.getByRole('menuitem', { name });
 const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
 
+it('Escape con el menú cerrado llega a la ventana que lo contiene', () => {
+  const closeWindow = vi.fn();
+  render(
+    <div onKeyDown={closeWindow}>
+      <ActionMenu label="Acciones" items={[]} />
+    </div>
+  );
+  fireEvent.keyDown(screen.getByRole('button'), { key: 'Escape' });
+  expect(closeWindow).toHaveBeenCalledOnce();
+});
+
 it('el botón dice si el menú está abierto y al abrir enfoca la primera opción', () => {
   const { button } = open();
   expect(button).toHaveAttribute('aria-haspopup', 'menu');

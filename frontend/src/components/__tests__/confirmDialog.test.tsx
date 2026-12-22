@@ -25,6 +25,25 @@ function ask() {
   return answer;
 }
 
+it('si desaparece el origen devuelve el foco al contenido de la página', async () => {
+  render(
+    <>
+      <main tabIndex={-1}>
+        <h1>Notas</h1>
+        <button>Origen</button>
+      </main>
+      <ConfirmHost />
+    </>
+  );
+  const origin = screen.getByRole('button', { name: 'Origen' });
+  origin.focus();
+  const pending = ask();
+  origin.remove();
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(await pending).toBe(false);
+  expect(screen.getByRole('main')).toHaveFocus();
+});
+
 it('aceptar resuelve una sola vez aunque se pulse dos veces', async () => {
   render(<ConfirmHost />);
   const done = vi.fn();

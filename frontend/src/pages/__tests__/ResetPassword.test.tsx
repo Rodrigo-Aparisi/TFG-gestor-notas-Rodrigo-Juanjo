@@ -42,6 +42,14 @@ beforeEach(() => {
   window.history.replaceState(null, '', '/reset-password#token=sintetico');
   captureResetToken();
 });
+it.each(['carga', 'fallo'])('mantiene un encabezado principal durante %s', async state => {
+  if (state === 'carga') mockPost.mockReturnValue(new Promise(() => {}));
+  else mockPost.mockRejectedValue({ response: { status: 503 } });
+  mount();
+  if (state === 'fallo') await screen.findByRole('alert');
+  expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+});
+
 it('valida por cuerpo y muestra formulario', async () => {
   mockPost.mockResolvedValue({ data: { valid: true } });
   render(

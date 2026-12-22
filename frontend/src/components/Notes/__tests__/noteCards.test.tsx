@@ -1,4 +1,5 @@
 import React from 'react';
+import userEvent from '@testing-library/user-event';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import NoteCard from '../NoteCard';
 import SharedNoteCard from '../SharedNoteCard';
@@ -32,6 +33,31 @@ const props = {
 beforeEach(() => {
   draftStore.clear();
   draftStore.activate('u');
+});
+
+it('abrir y cerrar una nota compartida tiene botones con nombre', async () => {
+  const toggle = vi.fn();
+  const view = render(
+    <SharedNoteCard note={shared} {...props} handleFocusIndicatorClick={toggle} />
+  );
+  screen.getByRole('button', { name: 'Abrir en grande' }).focus();
+  await userEvent.keyboard('{Enter}');
+  expect(toggle).toHaveBeenCalledOnce();
+  view.rerender(<SharedNoteCard note={shared} {...props} focusedNoteId={shared.id} />);
+  expect(screen.getByRole('button', { name: 'Cerrar' })).toBeVisible();
+  expect(screen.getByRole('textbox', { name: 'Título de la nota' }).tagName).toBe('TEXTAREA');
+});
+
+it('el formato se abre solo al activar y permite elegir con flechas', async () => {
+  render(<SharedNoteCard note={shared} {...props} />);
+  const button = screen.getByRole('button', { name: 'Listas' });
+  await userEvent.hover(button);
+  expect(screen.queryByRole('menu')).toBeNull();
+  button.focus();
+  await userEvent.keyboard('{Enter}{ArrowDown}');
+  expect(screen.getByRole('menuitem', { name: 'Lista numerada' })).toHaveFocus();
+  await userEvent.keyboard('{Enter}');
+  expect(screen.getByDisplayValue(/1\./)).toBeInTheDocument();
 });
 it('una nota con is_marked verdadero muestra Marcar nota al salir de markedNotes', () => {
   const note: Note = {
@@ -131,10 +157,11 @@ it('U11 el botón que abre la ventana de imprimir lo dice', () => {
     />
   );
   fireEvent.click(screen.getByTitle('Exportar nota'));
-  expect(screen.getByRole('button', { name: 'Imprimir / PDF' })).toBeInTheDocument();
+  expect(screen.getByRole('menuitem', { name: 'Imprimir / PDF' })).toBeInTheDocument();
   group.unmount();
   render(<SharedNoteCard note={{ ...shared, can_edit: false }} {...props} />);
-  expect(screen.getByRole('button', { name: 'Imprimir / PDF' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Exportar' }));
+  expect(screen.getByRole('menuitem', { name: 'Imprimir / PDF' })).toBeInTheDocument();
 });
 it('una nota de grupo envía solo el campo cambiado, sin versión', async () => {
   const note = { ...shared, id: 'g', group_id: 'grupo', can_edit: true } as unknown as GroupNote;

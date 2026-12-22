@@ -26,16 +26,35 @@ const Header: React.FC = () => {
   const closeDropdown = useCallback(() => setShowDropdown(false), []);
   useClickOutside(menuContainerRef, closeDropdown, showDropdown);
 
-  // Cerrar dropdown con Escape
+  const triggerRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    const handleKeyDown = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape' && showDropdown) {
-        setShowDropdown(false);
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
+    if (showDropdown)
+      menuContainerRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
   }, [showDropdown]);
+  const menuKeyDown = (event: React.KeyboardEvent) => {
+    if (!showDropdown) return;
+    event.stopPropagation();
+    if (event.key === 'Escape' || event.key === 'Tab') {
+      if (event.key === 'Escape') event.preventDefault();
+      setShowDropdown(false);
+      triggerRef.current?.focus();
+      return;
+    }
+    const items = [
+      ...(menuContainerRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []),
+    ];
+    const index = items.indexOf(document.activeElement as HTMLButtonElement);
+    const next = {
+      ArrowDown: (index + 1) % items.length,
+      ArrowUp: (index - 1 + items.length) % items.length,
+      Home: 0,
+      End: items.length - 1,
+    }[event.key];
+    if (next !== undefined) {
+      event.preventDefault();
+      items[next]?.focus();
+    }
+  };
 
   // Esperar al logout: si se navega antes, Login aún ve la sesión y vuelve a /notes
   const handleLogout = async () => {
@@ -49,7 +68,8 @@ const Header: React.FC = () => {
 
   const handleWeekViewClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    setShowWeekView(!showWeekView);
+    setShowDropdown(false);
+    setShowWeekView(true);
     // Si el menú móvil está abierto, cerrarlo al abrir la vista semanal
     if (mobileMenuOpen) {
       setMobileMenuOpen(false);
@@ -85,7 +105,17 @@ const Header: React.FC = () => {
             )}
 
             {isAuthenticated && (
-              <div className={`nav-icons ${mobileMenuOpen ? 'mobile-active' : ''}`}>
+              <div
+                className={`nav-icons ${mobileMenuOpen ? 'mobile-active' : ''}`}
+                onKeyDown={event => {
+                  if (event.key === 'Escape' && mobileMenuOpen) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setMobileMenuOpen(false);
+                    document.querySelector<HTMLButtonElement>('.mobile-menu-toggle')?.focus();
+                  }
+                }}
+              >
                 <button
                   className="icon-button"
                   onClick={() => {
@@ -141,11 +171,13 @@ const Header: React.FC = () => {
             {isAuthenticated && user ? (
               <div
                 ref={menuContainerRef}
+                onKeyDown={menuKeyDown}
                 className={`user-menu-container ${showDropdown ? 'active' : ''}`}
               >
                 <button
                   type="button"
                   className="user-menu-trigger"
+                  ref={triggerRef}
                   onClick={handleMenuClick}
                   aria-haspopup="menu"
                   aria-expanded={showDropdown}
@@ -169,12 +201,14 @@ const Header: React.FC = () => {
                 <div
                   className={`dropdown-menu ${showDropdown ? 'show' : ''}`}
                   id="user-dropdown"
+                  hidden={!showDropdown}
                   role="menu"
                   aria-label="Opciones de usuario"
                 >
                   <button
                     type="button"
                     role="menuitem"
+                    tabIndex={-1}
                     onClick={() => {
                       navigate('/settings');
                       setShowDropdown(false);
@@ -185,6 +219,7 @@ const Header: React.FC = () => {
                   <button
                     type="button"
                     role="menuitem"
+                    tabIndex={-1}
                     onClick={() => {
                       handleLogout();
                       setShowDropdown(false);

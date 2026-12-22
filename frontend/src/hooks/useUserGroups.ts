@@ -428,25 +428,6 @@ export const useUserGroups = () => {
   // Manejar teclas especiales
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>, noteId: string) => {
-      // Tab para indentación
-      if (e.key === 'Tab') {
-        e.preventDefault();
-
-        const target = e.currentTarget;
-        const start = target.selectionStart;
-        const end = target.selectionEnd;
-        const value = target.value;
-
-        // Insertar tabulación
-        target.value = value.substring(0, start) + '    ' + value.substring(end);
-
-        // Mover el cursor
-        target.selectionStart = target.selectionEnd = start + 4;
-
-        // Actualizar contenido
-        handleNoteChange(noteId, 'content', target.value);
-      }
-
       // Auto-listas
       if (e.key === 'Enter') {
         const target = e.currentTarget;

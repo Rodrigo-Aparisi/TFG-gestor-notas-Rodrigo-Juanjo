@@ -18,17 +18,23 @@ test('nota: crear, editar y borrar', async ({ page, request }) => {
   expect(createdResponse.status()).toBe(201);
   const note = (await createdResponse.json()).note;
   const card = page.locator(`.note-card[data-note-id="${note.id}"]`);
-  await expect(card.locator('input[type="text"]')).toHaveValue(title);
+  await expect(card.getByRole('textbox', { name: 'Título de la nota', exact: true })).toHaveValue(
+    title
+  );
 
   // Editar: se guarda al salir del campo
-  await card.locator('textarea').fill('Contenido editado');
+  await card
+    .getByRole('textbox', { name: 'Contenido de la nota', exact: true })
+    .fill('Contenido editado');
   const updated = page.waitForResponse(
     r => r.url().endsWith(`/api/notes/${note.id}`) && r.request().method() === 'PUT'
   );
-  await card.locator('textarea').blur();
+  await card.getByRole('textbox', { name: 'Contenido de la nota', exact: true }).blur();
   expect((await updated).status()).toBe(200);
   await page.reload();
-  await expect(card.locator('textarea')).toHaveValue('Contenido editado');
+  await expect(
+    card.getByRole('textbox', { name: 'Contenido de la nota', exact: true })
+  ).toHaveValue('Contenido editado');
 
   // Borrar (a la papelera), aceptando la confirmación
   const deleted = page.waitForResponse(

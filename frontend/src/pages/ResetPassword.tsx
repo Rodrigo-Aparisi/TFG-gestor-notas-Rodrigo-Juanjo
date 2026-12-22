@@ -107,6 +107,7 @@ const ResetPassword: React.FC = () => {
   if (isLoading) {
     return (
       <div className="password-recovery-container auth-panel">
+        <h1>Restablecer contraseña</h1>
         <div className="loading-indicator">Verificando enlace...</div>
       </div>
     );
@@ -115,6 +116,7 @@ const ResetPassword: React.FC = () => {
   if (validationFailure) {
     return (
       <div className="password-recovery-container auth-panel">
+        <h1>Restablecer contraseña</h1>
         <p role="alert">{validationFailure}</p>
         <button
           className="btn btn-primary"

@@ -230,7 +230,13 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({ reminders, onRemi
       const isInRange = startDate && endDate && date >= startDate && date <= endDate;
 
       days.push(
-        <div
+        <button
+          type="button"
+          aria-label={date.toLocaleDateString('es-ES', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          })}
           key={`day-${day}`}
           className={`rd-mini-day 
             ${isToday ? 'rd-today' : ''} 
@@ -241,7 +247,7 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({ reminders, onRemi
           onClick={() => handleDateSelect(date)}
         >
           {day}
-        </div>
+        </button>
       );
     }
 
@@ -272,6 +278,7 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({ reminders, onRemi
         {/* Contenedor de filtros - Primero el filtro de estado y luego el calendario */}
         <div className="dashboard-filter-container">
           <select
+            aria-label="Filtrar por estado"
             value={filterStatus === null ? '' : filterStatus}
             onChange={e => setFilterStatus(e.target.value === '' ? null : Number(e.target.value))}
             className="dashboard-filter"
@@ -283,7 +290,18 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({ reminders, onRemi
           </select>
 
           {/* Filtro de fecha */}
-          <div className="rd-date-filter-container" ref={calendarRef}>
+          <div
+            className="rd-date-filter-container"
+            ref={calendarRef}
+            onKeyDown={event => {
+              if (event.key === 'Escape' && showCalendar) {
+                event.preventDefault();
+                event.stopPropagation();
+                closeCalendar();
+                calendarRef.current?.querySelector('button')?.focus();
+              }
+            }}
+          >
             <button
               className={`rd-date-filter-button ${startDate ? 'rd-active' : ''}`}
               onClick={() => setShowCalendar(!showCalendar)}
@@ -298,6 +316,7 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({ reminders, onRemi
                 <div className="rd-mini-calendar-header">
                   <button
                     className="rd-nav-button"
+                    aria-label="Mes anterior"
                     onClick={() => {
                       const newDate = new Date(currentMonth);
                       newDate.setDate(1);
@@ -312,6 +331,7 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({ reminders, onRemi
                   </span>
                   <button
                     className="rd-nav-button"
+                    aria-label="Mes siguiente"
                     onClick={() => {
                       const newDate = new Date(currentMonth);
                       newDate.setDate(1);
@@ -369,6 +389,7 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({ reminders, onRemi
           <input
             type="text"
             placeholder="Buscar recordatorios..."
+            aria-label="Buscar recordatorios"
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
             className="dashboard-search"
@@ -380,26 +401,65 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({ reminders, onRemi
         <table className="dashboard-table">
           <thead className="sticky-header">
             <tr>
-              <th onClick={() => handleSort('date')}>Fecha {getSortIcon('date')}</th>
-              <th onClick={() => handleSort('title')}>Título {getSortIcon('title')}</th>
-              <th onClick={() => handleSort('status')}>Estado {getSortIcon('status')}</th>
+              <th
+                scope="col"
+                aria-sort={
+                  sortBy === 'date'
+                    ? sortDirection === 'asc'
+                      ? 'ascending'
+                      : 'descending'
+                    : undefined
+                }
+              >
+                <button type="button" onClick={() => handleSort('date')}>
+                  Fecha <span aria-hidden="true">{getSortIcon('date')}</span>
+                </button>
+              </th>
+              <th
+                scope="col"
+                aria-sort={
+                  sortBy === 'title'
+                    ? sortDirection === 'asc'
+                      ? 'ascending'
+                      : 'descending'
+                    : undefined
+                }
+              >
+                <button type="button" onClick={() => handleSort('title')}>
+                  Título <span aria-hidden="true">{getSortIcon('title')}</span>
+                </button>
+              </th>
+              <th
+                scope="col"
+                aria-sort={
+                  sortBy === 'status'
+                    ? sortDirection === 'asc'
+                      ? 'ascending'
+                      : 'descending'
+                    : undefined
+                }
+              >
+                <button type="button" onClick={() => handleSort('status')}>
+                  Estado <span aria-hidden="true">{getSortIcon('status')}</span>
+                </button>
+              </th>
             </tr>
           </thead>
           <tbody>
             {filteredAndSortedReminders.length > 0 ? (
               filteredAndSortedReminders.slice(0, visibleItems).map(reminder => (
-                <tr
-                  key={reminder.id}
-                  onClick={e => onReminderClick(reminder, e)}
-                  className={`dashboard-row status-${reminder.statusId}`}
-                >
+                <tr key={reminder.id} className={`dashboard-row status-${reminder.statusId}`}>
                   <td>
                     {formatDate(reminder.dateTime)}
                     {reminder.hasTime && (
                       <span className="dashboard-time">{formatTime(reminder.dateTime)}</span>
                     )}
                   </td>
-                  <td className="dashboard-title">{reminder.title}</td>
+                  <td className="dashboard-title">
+                    <button type="button" onClick={e => onReminderClick(reminder, e)}>
+                      {reminder.title}
+                    </button>
+                  </td>
                   <td>
                     <span className={`dashboard-status status-${reminder.statusId}`}>
                       {getStatusLabel(reminder.statusId)}

@@ -8,14 +8,14 @@
   align-items: flex-end;
 }
 
-:where(.notes-layout) .sort-buttons {
+:where(.notes-layout) .sort-dropdown .action-menu-buttons {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
 }
 
-:where(.notes-layout) .sort-button,
+:where(.notes-layout) .sort-dropdown .action-menu-button,
 :where(.notes-layout) .search-button {
   padding: 8px 15px;
   display: flex;
@@ -35,48 +35,11 @@
   display: inline-block;
 }
 
-:where(.notes-layout) .sort-dropdown-content {
-  position: absolute;
-  right: 0;
-  bottom: 100%;
-  margin-bottom: 8px;
-  background-color: var(--color-card);
-  min-width: 180px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-  z-index: 20;
-  border-radius: 4px;
-  overflow: hidden;
-  display: none;
-}
-
-/* Cambiar esta regla para usar la clase .show en lugar de :hover */
-:where(.notes-layout) .sort-dropdown-content.show {
-  display: block;
-}
-
-:where(.notes-layout) .sort-item {
-  padding: 12px 16px;
-  cursor: pointer;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-bottom: 1px solid var(--color-line);
-  color: var(--color-ink);
-  font-size: 14px;
-}
-
-:where(.notes-layout) .sort-item:last-child {
-  border-bottom: none;
-}
-
-:where(.notes-layout) .sort-item:hover {
-  background-color: var(--color-line);
-}
-
-:where(.notes-layout) .sort-item.active {
-  background-color: var(--color-chosen);
-  color: var(--color-gold);
-  font-weight: 500;
+:where(.notes-layout) .sort-dropdown .action-menu-button {
+  width: auto;
+  height: auto;
+  min-height: 40px;
+  border-color: var(--color-field);
 }
 
 :where(.notes-layout) .search-container {
@@ -112,7 +75,7 @@
     width: 100%;
   }
 
-  :where(.notes-layout) .sort-buttons {
+  :where(.notes-layout) .sort-dropdown .action-menu-buttons {
     width: 100%;
     justify-content: flex-end;
   }

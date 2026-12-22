@@ -1,4 +1,6 @@
 import React from 'react';
+import userEvent from '@testing-library/user-event';
+import { ConfirmHost } from '../../components/ConfirmHost';
 import WeekViewPopup from '../../components/Reminders/WeekViewPopup';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -35,6 +37,28 @@ beforeEach(() => {
   vi.mocked(noteService.getUserSortPreferences).mockResolvedValue({});
   vi.mocked(api.get).mockResolvedValue({ data: { groups: [] } });
   vi.mocked(calendarService.getReminders).mockResolvedValue({ reminders: [] });
+});
+
+it('Escape pregunta por el borrador y conserva la semana al cancelar', async () => {
+  const close = vi.fn();
+  render(
+    <MemoryRouter>
+      <WeekViewPopup onClose={close} />
+      <ConfirmHost />
+    </MemoryRouter>
+  );
+  expect(screen.getByRole('dialog', { name: 'Vista Semanal' })).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Nuevo recordatorio' }));
+  await userEvent.type(
+    screen.getByRole('textbox', { name: 'Título del recordatorio' }),
+    'Pendiente'
+  );
+  screen.getByRole('combobox', { name: 'Estado' }).focus();
+  await userEvent.keyboard('{Escape}');
+  expect(screen.getAllByRole('dialog', { hidden: true })).toHaveLength(2);
+  await userEvent.keyboard('{Escape}');
+  expect(close).not.toHaveBeenCalled();
+  expect(screen.getByRole('textbox', { name: 'Título del recordatorio' })).toHaveValue('Pendiente');
 });
 
 it.each(['notas', 'compartidas', 'grupos', 'recordatorios', 'grupos personales'])(
@@ -136,7 +160,7 @@ it('la ventana semanal conserva el formulario y el foco mientras carga otra sema
   );
   await waitFor(() => expect(screen.queryByText('Cargando calendario...')).toBeNull());
   fireEvent.click(screen.getByRole('button', { name: 'Nuevo recordatorio' }));
-  const date = document.querySelector<HTMLInputElement>('#reminder-date')!;
+  const date = screen.getByLabelText('Fecha del recordatorio') as HTMLInputElement;
   date.focus();
   vi.mocked(calendarService.getReminders).mockReturnValueOnce(new Promise(() => {}));
   fireEvent.change(date, { target: { value: '2027-03-01' } });
@@ -153,16 +177,16 @@ it('la ventana semanal no tapa la semana cargada con el fallo de la anterior', a
       failFirst = fail;
     })
   );
-  const { container } = render(
+  const { baseElement } = render(
     <MemoryRouter>
       <WeekViewPopup onClose={() => {}} />
     </MemoryRouter>
   );
   fireEvent.click(screen.getByRole('button', { name: 'Semana siguiente' }));
-  await waitFor(() => expect(container.querySelector('.weekdays-header')).not.toBeNull());
+  await waitFor(() => expect(baseElement.querySelector('.weekdays-header')).not.toBeNull());
   await act(async () => failFirst(new Error('Network Error')));
   expect(screen.queryByRole('alert')).toBeNull();
-  expect(container.querySelector('.weekdays-header')).not.toBeNull();
+  expect(baseElement.querySelector('.weekdays-header')).not.toBeNull();
 });
 
 const plainNote = {

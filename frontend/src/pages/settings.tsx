@@ -311,6 +311,7 @@ const Settings = () => {
 
   return (
     <div className="settings-page">
+      <h1 className="sr-only">Configuración</h1>
       <div className={`settings-container ${isLoaded ? 'loaded' : ''}`}>
         <div className="settings-sidebar">
           {[
@@ -395,10 +396,11 @@ const Settings = () => {
               <div id="cuenta-informacion" className="account-section">
                 <h3>Información de la cuenta</h3>
                 <div className="form-group">
-                  <label>Nombre de usuario</label>
+                  <label htmlFor="account-username">Nombre de usuario</label>
                   <div className="input-container">
                     <input
                       type="text"
+                      id="account-username"
                       name="username"
                       value={userData.username}
                       onChange={handleChange}
@@ -415,10 +417,11 @@ const Settings = () => {
               <div id="cuenta-email" className="account-section">
                 <h3>Email</h3>
                 <div className="form-group">
-                  <label>Email</label>
+                  <label htmlFor="account-email">Email</label>
                   <div className="input-container">
                     <input
                       type="email"
+                      id="account-email"
                       name="email"
                       value={userData.email}
                       onChange={handleChange}
@@ -443,10 +446,11 @@ const Settings = () => {
                 <div className="password-container">
                   {/* Contraseña actual – Ocupa toda la fila */}
                   <div className="form-group password-full">
-                    <label>Contraseña actual</label>
+                    <label htmlFor="account-currentPassword">Contraseña actual</label>
                     <div className="password-input-container">
                       <input
                         type={showPasswords.currentPassword ? 'text' : 'password'}
+                        id="account-currentPassword"
                         name="currentPassword"
                         value={userData.currentPassword}
                         onChange={handleChange}
@@ -480,10 +484,11 @@ const Settings = () => {
 
                   {/* Nueva contraseña – Columna izquierda */}
                   <div className="form-group password-left">
-                    <label>Nueva contraseña (opcional)</label>
+                    <label htmlFor="account-newPassword">Nueva contraseña (opcional)</label>
                     <div className="password-input-container">
                       <input
                         type={showPasswords.newPassword ? 'text' : 'password'}
+                        id="account-newPassword"
                         name="newPassword"
                         value={userData.newPassword}
                         onChange={handleChange}
@@ -514,10 +519,11 @@ const Settings = () => {
 
                   {/* Confirmar nueva contraseña – Columna derecha */}
                   <div className="form-group password-right">
-                    <label>Confirmar nueva contraseña</label>
+                    <label htmlFor="account-confirmNewPassword">Confirmar nueva contraseña</label>
                     <div className="password-input-container">
                       <input
                         type={showPasswords.confirmNewPassword ? 'text' : 'password'}
+                        id="account-confirmNewPassword"
                         name="confirmNewPassword"
                         value={userData.confirmNewPassword}
                         onChange={handleChange}

@@ -1,6 +1,6 @@
 import { LocalIcon } from '../LocalIcon';
-import React, { useState, useRef, useEffect } from 'react';
-import ReactDOM from 'react-dom';
+import { ActionMenu } from '../ActionMenu';
+import React from 'react';
 
 export interface NoteActionsMenuBaseProps {
   noteId?: string;
@@ -8,18 +8,7 @@ export interface NoteActionsMenuBaseProps {
   onExport: (format: string, noteId?: string) => void;
   onInsertList: (noteId: string, type: 'bullet' | 'number', isNewNote?: boolean) => void;
   onImageUpload?: () => void;
-  /** Called after each menu action to close the dropdown (optional) */
   closeAfterAction?: boolean;
-  /** Selector used to find the textarea when saving selection */
-  cssClass?: string;
-}
-
-// Shared module-level selection state per instance isn't possible with a single variable;
-// each consumer exports their own. This base component manages its own internal selection tracking.
-let _savedSelection: { start: number; end: number; textareaId: string } | null = null;
-
-export function getSavedSelection() {
-  return _savedSelection;
 }
 
 const NoteActionsMenuBase: React.FC<NoteActionsMenuBaseProps> = ({
@@ -28,225 +17,39 @@ const NoteActionsMenuBase: React.FC<NoteActionsMenuBaseProps> = ({
   onExport,
   onInsertList,
   onImageUpload,
-  closeAfterAction = false,
-}) => {
-  const [activeMenu, setActiveMenu] = useState<string | null>(null);
-  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const listButtonRef = useRef<HTMLButtonElement>(null);
-  const exportButtonRef = useRef<HTMLButtonElement>(null);
-
-  const saveSelection = () => {
-    let textarea: HTMLTextAreaElement | null = null;
-    if (isNewNote) {
-      textarea = document.querySelector('.create-note textarea');
-    } else {
-      const noteElement = document.querySelector(`[data-note-id="${noteId}"]`);
-      if (noteElement) {
-        textarea = noteElement.querySelector('textarea');
-      }
-    }
-    if (textarea && document.activeElement === textarea) {
-      _savedSelection = {
-        start: textarea.selectionStart,
-        end: textarea.selectionEnd,
-        textareaId: isNewNote ? 'new' : noteId,
-      };
-    }
-  };
-
-  const updateMenuPosition = (buttonRef: React.RefObject<HTMLButtonElement>) => {
-    if (buttonRef.current) {
-      const rect = buttonRef.current.getBoundingClientRect();
-      setMenuPosition({
-        top: rect.bottom + window.scrollY,
-        left: rect.left + window.scrollX,
-      });
-    }
-  };
-
-  const handleMouseEnter = (menuName: string, buttonRef: React.RefObject<HTMLButtonElement>) => {
-    saveSelection();
-    updateMenuPosition(buttonRef);
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-      timeoutRef.current = null;
-    }
-    setActiveMenu(menuName);
-  };
-
-  const handleMouseLeave = () => {
-    timeoutRef.current = setTimeout(() => {
-      setActiveMenu(null);
-    }, 500);
-  };
-
-  const handleDropdownMouseEnter = () => {
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-      timeoutRef.current = null;
-    }
-  };
-
-  const handleButtonClick = (menuName: string, buttonRef: React.RefObject<HTMLButtonElement>) => {
-    saveSelection();
-    updateMenuPosition(buttonRef);
-    if (activeMenu === menuName) {
-      setActiveMenu(null);
-    } else {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-        timeoutRef.current = null;
-      }
-      setActiveMenu(menuName);
-    }
-  };
-
-  const afterAction = () => {
-    if (closeAfterAction) setActiveMenu(null);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
-    };
-  }, []);
-
-  return (
-    // Los clics del menú (también los de sus desplegables) no llegan a la tarjeta, que se abriría.
-    <div className="note-actions-menu" ref={menuRef} onClick={e => e.stopPropagation()}>
-      <div className="menu-grid">
-        <div
-          className="menu-item-container"
-          onMouseEnter={() => handleMouseEnter('list', listButtonRef)}
-          onMouseLeave={handleMouseLeave}
+}) => (
+  <div className="note-actions-menu" onClick={event => event.stopPropagation()}>
+    <div className="menu-grid">
+      <ActionMenu
+        label="Listas"
+        icon={<LocalIcon className="fas fa-list" />}
+        items={[
+          { label: 'Lista con viñetas', onSelect: () => onInsertList(noteId, 'bullet', isNewNote) },
+          { label: 'Lista numerada', onSelect: () => onInsertList(noteId, 'number', isNewNote) },
+        ]}
+      />
+      {!isNewNote && (
+        <ActionMenu
+          label="Exportar"
+          icon={<LocalIcon className="fas fa-file-export" />}
+          items={[
+            { label: 'Imprimir / PDF', onSelect: () => onExport('pdf', noteId) },
+            { label: 'TXT', onSelect: () => onExport('txt', noteId) },
+          ]}
+        />
+      )}
+      {onImageUpload && (
+        <button
+          type="button"
+          className="list-button"
+          onClick={onImageUpload}
+          title="Insertar imagen"
+          aria-label="Insertar imagen"
         >
-          <button
-            ref={listButtonRef}
-            className="list-button"
-            title="Listas"
-            aria-haspopup="menu"
-            aria-expanded={activeMenu === 'list'}
-            onMouseEnter={saveSelection}
-            onClick={() => handleButtonClick('list', listButtonRef)}
-          >
-            <LocalIcon className="fas fa-list" />
-          </button>
-
-          {activeMenu === 'list' &&
-            ReactDOM.createPortal(
-              <div
-                role="menu"
-                className="portal-menu-dropdown floating-menu"
-                style={{
-                  top: `${menuPosition.top}px`,
-                  left: `${menuPosition.left}px`,
-                }}
-                onMouseEnter={handleDropdownMouseEnter}
-                onMouseLeave={handleMouseLeave}
-              >
-                <button
-                  role="menuitem"
-                  type="button"
-                  className="menu-item"
-                  onClick={() => {
-                    onInsertList(noteId, 'bullet', isNewNote);
-                    afterAction();
-                  }}
-                >
-                  <LocalIcon className="fas fa-list-ul" />
-                  Lista con viñetas
-                </button>
-                <button
-                  role="menuitem"
-                  type="button"
-                  className="menu-item"
-                  onClick={() => {
-                    onInsertList(noteId, 'number', isNewNote);
-                    afterAction();
-                  }}
-                >
-                  <LocalIcon className="fas fa-list-ol" />
-                  Lista numerada
-                </button>
-              </div>,
-              document.body
-            )}
-        </div>
-
-        {!isNewNote && (
-          <div
-            className="menu-item-container"
-            onMouseEnter={() => handleMouseEnter('export', exportButtonRef)}
-            onMouseLeave={handleMouseLeave}
-          >
-            <button
-              ref={exportButtonRef}
-              className="list-button"
-              title="Exportar"
-              aria-haspopup="menu"
-              aria-expanded={activeMenu === 'export'}
-              onMouseEnter={saveSelection}
-              onClick={() => handleButtonClick('export', exportButtonRef)}
-            >
-              <LocalIcon className="fas fa-file-export" />
-            </button>
-
-            {activeMenu === 'export' &&
-              ReactDOM.createPortal(
-                <div
-                  role="menu"
-                  className="portal-menu-dropdown floating-menu"
-                  style={{
-                    top: `${menuPosition.top}px`,
-                    left: `${menuPosition.left}px`,
-                  }}
-                  onMouseEnter={handleDropdownMouseEnter}
-                  onMouseLeave={handleMouseLeave}
-                >
-                  <button
-                    role="menuitem"
-                    type="button"
-                    className="menu-item"
-                    onClick={() => {
-                      onExport('pdf', noteId);
-                      afterAction();
-                    }}
-                  >
-                    <LocalIcon className="fas fa-file-pdf" />
-                    Imprimir / PDF
-                  </button>
-                  <button
-                    role="menuitem"
-                    type="button"
-                    className="menu-item"
-                    onClick={() => {
-                      onExport('txt', noteId);
-                      afterAction();
-                    }}
-                  >
-                    <LocalIcon className="fas fa-file-alt" />
-                    TXT
-                  </button>
-                </div>,
-                document.body
-              )}
-          </div>
-        )}
-
-        {onImageUpload && (
-          <div className="menu-item-container">
-            <button className="list-button" onClick={onImageUpload} title="Insertar imagen">
-              <LocalIcon className="fas fa-image" />
-            </button>
-          </div>
-        )}
-      </div>
+          <LocalIcon className="fas fa-image" />
+        </button>
+      )}
     </div>
-  );
-};
-
+  </div>
+);
 export default NoteActionsMenuBase;

@@ -42,7 +42,13 @@ const MiniCalendar: React.FC<MiniCalendarProps> = ({
       const hasRemindersForDay = hasReminders(reminders, date);
 
       days.push(
-        <div
+        <button
+          type="button"
+          aria-label={date.toLocaleDateString('es-ES', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          })}
           key={`day-${day}`}
           className={`mini-day 
             ${isToday ? 'today' : ''} 
@@ -52,7 +58,7 @@ const MiniCalendar: React.FC<MiniCalendarProps> = ({
           onClick={() => onDateSelect(date)}
         >
           {day}
-        </div>
+        </button>
       );
     }
 

@@ -88,8 +88,8 @@ test('nada tapa las opciones de ordenar', async ({ page, request }) => {
   const user = await createUser(request);
   await createNote(request, user, 'Una');
   await loginUI(page, user);
-  await page.locator('.sort-button').click();
-  const options = page.locator('.sort-item');
+  await page.getByRole('button', { name: 'Ordenar notas' }).click();
+  const options = page.getByRole('menu', { name: 'Ordenar notas' }).getByRole('menuitem');
   await expect(options).toHaveCount(3);
   for (const option of await options.all()) expect(await reachable(option)).toBe(true);
 });
@@ -129,11 +129,11 @@ test('la fecha y la hora de un recordatorio se leen enteras', async ({ page, req
   await loginUI(page, user);
   await page.goto('/reminders');
   await page.getByRole('button', { name: 'Nuevo recordatorio' }).click();
-  await page.locator('#reminder-date').fill('2030-12-22');
+  await page.getByLabel('Fecha del recordatorio', { exact: true }).fill('2030-12-22');
   await page.getByLabel('Incluir hora').check();
-  for (const id of ['#reminder-date', '#reminder-time']) {
+  for (const id of ['Fecha del recordatorio', 'Hora del recordatorio']) {
     // Lo que falta para el ancho que pide el propio campo con su letra y su relleno
-    const missing = await page.locator(id).evaluate((el: HTMLInputElement) => {
+    const missing = await page.getByLabel(id, { exact: true }).evaluate((el: HTMLInputElement) => {
       const copy = el.cloneNode(true) as HTMLInputElement;
       copy.removeAttribute('id');
       copy.style.cssText =

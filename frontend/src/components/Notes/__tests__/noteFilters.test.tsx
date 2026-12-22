@@ -1,6 +1,6 @@
 import * as confirmDialogs from '../../../utils/confirmDialog';
 import React from 'react';
-import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { beforeEach, afterEach, it, expect, vi } from 'vitest';
 import NoteSort, { initialNoteFilters } from '../NoteSort';
 import DateFilter from '../DateFilter';
@@ -52,7 +52,7 @@ it('N8 desde enero 31 avanza a febrero', () => {
   vi.setSystemTime(new Date(2026, 0, 31));
   render(<DateFilter notes={notes} onDateFilter={vi.fn()} onClearFilter={vi.fn()} />);
   fireEvent.click(screen.getByTitle('Filtrar por fecha'));
-  fireEvent.click(screen.getByRole('button', { name: '>' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Mes siguiente' }));
   expect(screen.getByText('febrero de 2026')).toBeVisible();
 });
 it('P1 no muestra lápiz ni flechas sin acciones', () => {
@@ -122,13 +122,11 @@ it('G5 un rango activo muestra indicador y permite limpiarlo tras montar', () =>
 
 it('el primer clic en Título ordena de la A a la Z y el segundo al revés', async () => {
   const filtered = vi.fn();
-  const { container } = render(
-    <NoteSort notes={[notes[1], notes[0]]} onNotesFiltered={filtered} />
-  );
-  const byTitle = () =>
-    within(container.querySelector('.sort-dropdown-content') as HTMLElement).getByText(
-      /Por título/
-    );
+  render(<NoteSort notes={[notes[1], notes[0]]} onNotesFiltered={filtered} />);
+  const byTitle = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Ordenar notas' }));
+    return screen.getByRole('menuitem', { name: 'Por título' });
+  };
   await waitFor(() => expect(filtered).toHaveBeenCalled());
   const ids = () => (filtered.mock.lastCall?.[0] as Note[]).map(n => n.id);
   fireEvent.click(byTitle());

@@ -41,6 +41,14 @@ const fill = () =>
   fireEvent.change(screen.getByLabelText('Contraseña actual'), {
     target: { value: 'Clave-B13-1A' },
   });
+it('Escape cierra la ventana de propiedad y devuelve el foco al menú', () => {
+  render(<View />);
+  openGroupMenu('Transferir propiedad');
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Más acciones del grupo' })).toHaveFocus();
+  expect(groupOwnership.transfer).not.toHaveBeenCalled();
+});
 it('transfiere con miembro y contraseña y recarga autoridad', async () => {
   render(<View />);
   openGroupMenu('Transferir propiedad');

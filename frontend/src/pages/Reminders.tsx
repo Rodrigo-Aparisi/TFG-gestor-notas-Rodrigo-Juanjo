@@ -38,6 +38,7 @@ const Reminders: React.FC = () => {
   const current = useRef({
     focusedReminder,
     editingReminder,
+    editingStatus,
     expandedDay,
     reminders,
     location,
@@ -46,6 +47,7 @@ const Reminders: React.FC = () => {
   current.current = {
     focusedReminder,
     editingReminder,
+    editingStatus,
     expandedDay,
     reminders,
     location,
@@ -308,11 +310,42 @@ const Reminders: React.FC = () => {
     }
   };
 
-  const handleCloseReminder = () => {
-    setFocusedReminder(null);
+  const handleCloseReminder = async (keepDetail = false) => {
+    const epoch = tokenStore.epoch();
+    const asked = current.current;
+    if (
+      focusedReminder &&
+      editingReminder &&
+      (editingReminder.title !== focusedReminder.title ||
+        editingReminder.description !== (focusedReminder.description ?? '') ||
+        editingReminder.dateTime.getTime() !== new Date(focusedReminder.dateTime).getTime() ||
+        editingReminder.hasTime !== focusedReminder.hasTime ||
+        editingReminder.sendEmail !== (focusedReminder.sendEmail ?? false) ||
+        editingStatus !== focusedReminder.statusId)
+    ) {
+      if (
+        !(await confirmDialog({
+          title: 'Descartar cambios',
+          message: '¿Descartar los cambios del recordatorio? Se perderá lo que has escrito.',
+          confirmText: 'Descartar',
+          danger: true,
+        }))
+      )
+        return;
+    }
+    if (
+      !current.current.live ||
+      epoch !== tokenStore.epoch() ||
+      current.current.location !== asked.location ||
+      current.current.focusedReminder !== asked.focusedReminder ||
+      current.current.editingReminder !== asked.editingReminder ||
+      current.current.editingStatus !== asked.editingStatus
+    )
+      return;
+    if (!keepDetail) setFocusedReminder(null);
     setEditingReminder(null);
     setIsFromPopup(false);
-    document.body.style.overflow = '';
+    if (!keepDetail) document.body.style.overflow = '';
   };
 
   const showReminders = (hasLoaded && !loadError) || reminders.length > 0;
@@ -326,7 +359,10 @@ const Reminders: React.FC = () => {
             type="button"
             className="btn-primary"
             ref={openButton}
-            onClick={() => setShowForm(true)}
+            onClick={() => {
+              setExpandedDay(null);
+              setShowForm(true);
+            }}
           >
             Nuevo recordatorio
           </button>
@@ -437,7 +473,8 @@ const Reminders: React.FC = () => {
           setEditingStatus={setEditingStatus}
           handleSaveReminder={handleSaveReminder}
           handleDeleteReminder={handleDeleteReminder}
-          handleCloseReminder={handleCloseReminder}
+          handleCloseReminder={() => void handleCloseReminder()}
+          handleCancelEdit={() => void handleCloseReminder(!isFromPopup)}
           isFromPopup={isFromPopup}
           setIsFromPopup={setIsFromPopup}
         />

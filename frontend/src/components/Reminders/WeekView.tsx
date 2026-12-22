@@ -64,11 +64,15 @@ const WeekView: React.FC<WeekViewProps> = ({
               } ${date.toDateString() === new Date().toDateString() ? 'today' : ''} ${
                 date.toDateString() === selectedDate?.toDateString() ? 'selected' : ''
               }`}
-              onClick={() => onDateSelect(date)}
             >
-              <div className="weekday-header-top">
+              <button
+                type="button"
+                className="weekday-header-top"
+                onClick={() => onDateSelect(date)}
+                aria-pressed={date.toDateString() === selectedDate.toDateString()}
+              >
                 {dayName} {date.getDate()} {monthShort}
-              </div>
+              </button>
 
               <div className="weekday-reminders-wrapper">
                 {dayReminders.length > 0 ? (

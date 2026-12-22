@@ -15,6 +15,71 @@ import { apiToken, auth, createUser, loginUI, TestUser } from '../helpers/users'
 // Una dirección pegada en el título: no tiene espacios por donde partirse
 const LONG = 'https://ejemplo.es/una-direccion-larga-que-no-cabe-en-una-sola-linea';
 
+test('una cabecera principal por página y controles de al menos 24 px, principales de 44 en móvil', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const route of ['/', '/login', '/forgot-password', '/reset-password']) {
+    await page.goto(route);
+    await expect(page.locator('h1')).toHaveCount(1);
+  }
+  const user = await createUser(request);
+  await createNotes(request, user, [LONG]);
+  await loginUI(page, user);
+  for (const route of ['/notes', '/groups', '/reminders', '/settings', '/trash']) {
+    await page.goto(route);
+    await expect(page.locator('h1')).toHaveCount(1);
+    const tooSmall = await page.locator('button').evaluateAll(buttons =>
+      buttons.flatMap(button => {
+        const box = button.getBoundingClientRect();
+        if (!box.width || !box.height || getComputedStyle(button).visibility === 'hidden')
+          return [];
+        const main = button.matches(
+          '.btn-primary, .btn-danger, .action-menu-button, .focus-indicator, .week-nav-button, .close-button, .icon-button, .tab'
+        );
+        const minimum = main ? 44 : 24;
+        return box.width < minimum - 0.5 || box.height < minimum - 0.5
+          ? [
+              `${button.getAttribute('aria-label') || button.textContent}: ${box.width} x ${box.height}, mínimo ${minimum}`,
+            ]
+          : [];
+      })
+    );
+    expect(tooSmall, route).toEqual([]);
+    expect(await offStyle(page), route).toEqual([]);
+    expect(await lowContrastTexts(page, 'main'), route).toEqual([]);
+  }
+});
+
+test('el título completo de la nota ampliada cabe en móvil y el foco es visible', async ({
+  page,
+  request,
+}) => {
+  const user = await createUser(request);
+  await createNotes(request, user, [LONG.repeat(3)]);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await loginUI(page, user);
+  await page.getByRole('button', { name: 'Abrir en grande' }).click();
+  const title = page.getByRole('textbox', { name: 'Título de la nota', exact: true });
+  await expect(title).toHaveValue(LONG.repeat(3));
+  await settled(page);
+  const clipped = await title.evaluate(element => ({
+    horizontal: element.scrollWidth - element.clientWidth,
+    vertical: element.scrollHeight - element.clientHeight,
+  }));
+  expect(clipped.horizontal).toBeLessThanOrEqual(1);
+  expect(clipped.vertical).toBeLessThanOrEqual(1);
+  await title.focus();
+  await page.keyboard.press('Tab');
+  const outline = await page.evaluate(() => {
+    const style = getComputedStyle(document.activeElement!);
+    return { width: style.outlineWidth, style: style.outlineStyle, color: style.outlineColor };
+  });
+  expect(outline).toEqual({ width: '2px', style: 'solid', color: 'rgb(255, 198, 0)' });
+  await expectInsideScreen(page, '.note-card.focused, .note-title-input');
+});
+
 async function createNotes(request: APIRequestContext, user: TestUser, titles: string[]) {
   const headers = auth(await apiToken(request, user));
   const ids: string[] = [];
@@ -61,7 +126,8 @@ test('notas: buscador, filtros y botones caben y no se pisan', async ({ page, re
   await page.getByRole('button', { name: 'Buscar en notas' }).click();
   await expect(page.locator('.search-input')).toBeVisible();
 
-  const tools = '.create-note, .search-input, .sort-button, .date-filter-button, .search-button';
+  const tools =
+    '.create-note, .search-input, .sort-dropdown .action-menu-button, .date-filter-button, .search-button';
   await atEveryWidth(page, async width => {
     await expect(async () => {
       await expectInsideScreen(page, `${tools}, .note-card, .note-card button`);
@@ -76,9 +142,9 @@ test('notas: buscador, filtros y botones caben y no se pisan', async ({ page, re
     await page.locator('.date-filter-button').click();
     await expect(page.locator('.mini-calendar-dropdown')).toBeVisible();
     await expectInsideScreen(page, '.mini-calendar-dropdown');
-    await page.locator('.sort-button').first().click();
-    await expect(page.locator('.sort-dropdown-content.show')).toBeVisible();
-    await expectInsideScreen(page, '.sort-dropdown-content.show');
+    await page.locator('.sort-dropdown .action-menu-button').first().click();
+    await expect(page.locator('.action-menu-popup[aria-label="Ordenar notas"]')).toBeVisible();
+    await expectInsideScreen(page, '.action-menu-popup[aria-label="Ordenar notas"]');
     await page.keyboard.press('Escape');
     await page.locator('.create-note input').first().click();
   });
@@ -100,16 +166,18 @@ test('notas: en el móvil el texto ocupa lo justo y los iconos van en una fila',
   await expect(card).toHaveCount(1);
   await settled(page);
   const spare = () =>
-    card.locator('textarea').evaluate((area: HTMLTextAreaElement) => {
-      const shown = area.clientHeight;
-      const copy = area.cloneNode() as HTMLTextAreaElement;
-      copy.value = area.value;
-      copy.style.height = 'auto';
-      area.after(copy);
-      const needed = Math.max(copy.scrollHeight, copy.clientHeight);
-      copy.remove();
-      return Math.abs(shown - needed);
-    });
+    card
+      .getByRole('textbox', { name: 'Contenido de la nota', exact: true })
+      .evaluate((area: HTMLTextAreaElement) => {
+        const shown = area.clientHeight;
+        const copy = area.cloneNode() as HTMLTextAreaElement;
+        copy.value = area.value;
+        copy.style.height = 'auto';
+        area.after(copy);
+        const needed = Math.max(copy.scrollHeight, copy.clientHeight);
+        copy.remove();
+        return Math.abs(shown - needed);
+      });
   await expect.poll(spare, { message: 'alto que sobra o falta en el texto' }).toBeLessThan(6);
   // Al girar el móvil el texto se vuelve a medir
   await page.setViewportSize({ width: 844, height: 390 });
@@ -153,7 +221,7 @@ test('compartir: el panel cabe en la nota y sus textos se leen', async ({ page, 
         .locator('.note-card')
         .evaluate(card => card.scrollWidth - card.clientWidth);
       expect(spare, 'la nota abierta no se desplaza hacia los lados').toBeLessThanOrEqual(0);
-      const text = await page.locator('.note-card textarea').boundingBox();
+      const text = await page.locator('.note-card [data-note-content]').boundingBox();
       expect(text?.height).toBeGreaterThanOrEqual(40);
       await expectNoOverlap(
         page,
@@ -251,7 +319,7 @@ test('grupo: los botones de cada miembro caben en su fila', async ({ page, reque
     const controls = '.member-item :is(button, select)';
     await expectInsideScreen(page, controls);
     await expectNoOverlap(page, controls);
-    await expectInsideOf(page, 'button, select, h4', '.member-item');
+    await expectInsideOf(page, 'button, select, .member-name', '.member-item');
   });
 });
 
@@ -386,7 +454,7 @@ test('semana: cambiar de semana en la ventana no mueve el formulario', async ({
   await page.locator('.week-view-button').click();
   const popup = page.locator('.week-view-popup');
   await popup.getByRole('button', { name: 'Nuevo recordatorio' }).click();
-  const field = popup.locator('#reminder-date');
+  const field = popup.getByLabel('Fecha del recordatorio', { exact: true });
   await expect(field).toBeVisible();
   await settled(page);
   const top = () => field.evaluate(el => el.getBoundingClientRect().top);
