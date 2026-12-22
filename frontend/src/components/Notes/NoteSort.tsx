@@ -66,6 +66,7 @@ const NoteSort: React.FC<NoteSortProps> = ({
     () => Boolean(searchText) || localStorage.getItem('notesShowSearch') === 'true'
   );
   const searchRef = useRef<HTMLInputElement>(null);
+  const searchButtonRef = useRef<HTMLButtonElement>(null);
   // Solo la lupa lleva el cursor a la casilla: si ya estaba abierta al cargar, no lo roba
   const openedByButton = useRef(false);
   useEffect(() => {
@@ -104,6 +105,12 @@ const NoteSort: React.FC<NoteSortProps> = ({
       /* La selección sigue activa en esta página. */
     }
   };
+  const toggleSearch = (open: boolean) => {
+    openedByButton.current = open;
+    setShowSearch(open);
+    localStorage.setItem('notesShowSearch', String(open));
+  };
+
   // Función para mostrar el texto del criterio de ordenación actual
   const getSortTypeText = () => {
     switch (sortType) {
@@ -129,6 +136,12 @@ const NoteSort: React.FC<NoteSortProps> = ({
             aria-label="Buscar en notas"
             value={searchText}
             onChange={e => update({ searchText: e.target.value })}
+            onKeyDown={e => {
+              if (e.key !== 'Escape') return;
+              update({ searchText: '' });
+              toggleSearch(false);
+              searchButtonRef.current?.focus();
+            }}
             className="search-input"
           />
           {searchText && (
@@ -177,13 +190,9 @@ const NoteSort: React.FC<NoteSortProps> = ({
           />
 
           <button
+            ref={searchButtonRef}
             className="search-button"
-            onClick={() => {
-              const newShowSearch = !showSearch;
-              openedByButton.current = newShowSearch;
-              setShowSearch(newShowSearch);
-              localStorage.setItem('notesShowSearch', newShowSearch.toString());
-            }}
+            onClick={() => toggleSearch(!showSearch)}
             title={showSearch ? 'Ocultar búsqueda' : 'Buscar en notas'}
           >
             <LocalIcon className="fas fa-search" />

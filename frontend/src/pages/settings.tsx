@@ -109,6 +109,8 @@ const Settings = () => {
   const [expandedMenu, setExpandedMenu] = useState<string | null>('cuenta');
 
   const [isEditing, setIsEditing] = useState<boolean>(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
   const [loading, setLoading] = useState<boolean>(false);
 
   const [showPasswords, setShowPasswords] = useState<{
@@ -247,6 +249,23 @@ const Settings = () => {
     setUserData({ ...userData, [name]: value });
   };
 
+  const startEditing = () => {
+    // El botón pulsado desaparece: el foco pasa al primer dato que se puede cambiar.
+    flushSync(() => setIsEditing(true));
+    document.getElementById('account-username')?.focus();
+  };
+
+  const stopEditing = () => {
+    // Si el foco se queda sin sitio, vuelve a "Editar datos" sin mover la página.
+    const active = document.activeElement;
+    const lost = active === document.body || Boolean(formRef.current?.contains(active));
+    flushSync(() => {
+      setIsEditing(false);
+      setShowPasswords({ currentPassword: false, newPassword: false, confirmNewPassword: false });
+    });
+    if (lost) editButtonRef.current?.focus({ preventScroll: true });
+  };
+
   const showMessage = (text: string, type: 'success' | 'error') => {
     if (type === 'success') {
       toast.success(text);
@@ -321,29 +340,27 @@ const Settings = () => {
           // recargar se ve el nombre antiguo y el siguiente guardado lo vuelve a escribir.
           updateUserProfile(response.user);
           showMessage('Datos actualizados correctamente', 'success');
-          setIsEditing(false);
           setUserData(prev => ({
             ...prev,
             currentPassword: '',
             newPassword: '',
             confirmNewPassword: '',
           }));
-          setShowPasswords({
-            currentPassword: false,
-            newPassword: false,
-            confirmNewPassword: false,
-          });
+          stopEditing();
         }
       }
     } catch (error: unknown) {
       if (!currentSave() || isSessionClosedError(error)) return;
       const errorMessage = error instanceof Error ? error.message : 'Error al actualizar los datos';
-      showMessage(errorMessage, 'error');
-      if (error instanceof FieldsError && savingRevision === formRevision.current) {
-        const { fields } = error;
+      const fields =
+        error instanceof FieldsError && savingRevision === formRevision.current ? error.fields : {};
+      const first = accountFields.find(field => fields[field]);
+      // El error se dice una vez: junto a su campo o, si no tiene, en un aviso.
+      if (first) {
         flushSync(() => setFieldErrors(fields));
-        const first = accountFields.find(field => fields[field]);
-        if (first) document.getElementById(`account-${first}`)?.focus();
+        document.getElementById(`account-${first}`)?.focus();
+      } else {
+        showMessage(errorMessage, 'error');
       }
     } finally {
       setLoading(false);
@@ -390,7 +407,19 @@ const Settings = () => {
         </div>
         <div className="settings-sections">
           <section id="cuenta-section">
-            <h2>Cuenta</h2>
+            <div className="section-header">
+              <h2>Cuenta</h2>
+              {!isEditing && (
+                <button
+                  ref={editButtonRef}
+                  type="button"
+                  onClick={startEditing}
+                  className="edit-button"
+                >
+                  Editar datos
+                </button>
+              )}
+            </div>
             <div className="profile-section">
               <label>Imagen de perfil</label>
               <div className="profile-image-container">
@@ -433,7 +462,7 @@ const Settings = () => {
               </div>
             </div>
 
-            <form onSubmit={handleSubmit} noValidate>
+            <form ref={formRef} onSubmit={handleSubmit} noValidate>
               <div id="cuenta-informacion" className="account-section">
                 <h3>Información de la cuenta</h3>
                 <div className="form-group">
@@ -614,51 +643,31 @@ const Settings = () => {
               </div>
               {/* Fin sección Contraseña */}
 
-              <div className="button-group">
-                {!isEditing ? (
+              {isEditing && (
+                <div className="button-group">
+                  <button type="submit" disabled={loading} className="save-button btn-primary">
+                    {loading ? 'Guardando...' : 'Guardar cambios'}
+                  </button>
                   <button
                     type="button"
-                    onClick={e => {
-                      // React reutiliza este botón como «Guardar cambios» antes de que acabe
-                      // el clic, y el navegador enviaría el formulario.
-                      e.preventDefault();
-                      setIsEditing(true);
+                    onClick={() => {
+                      formRevision.current += 1;
+                      setFieldErrors({});
+                      setUserData({
+                        username: user?.username || '',
+                        email: user?.email || '',
+                        currentPassword: '',
+                        newPassword: '',
+                        confirmNewPassword: '',
+                      });
+                      stopEditing();
                     }}
-                    className="edit-button"
+                    className="cancel-button"
                   >
-                    Editar datos
+                    Cancelar
                   </button>
-                ) : (
-                  <>
-                    <button type="submit" disabled={loading} className="save-button btn-primary">
-                      {loading ? 'Guardando...' : 'Guardar cambios'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsEditing(false);
-                        formRevision.current += 1;
-                        setFieldErrors({});
-                        setUserData({
-                          username: user?.username || '',
-                          email: user?.email || '',
-                          currentPassword: '',
-                          newPassword: '',
-                          confirmNewPassword: '',
-                        });
-                        setShowPasswords({
-                          currentPassword: false,
-                          newPassword: false,
-                          confirmNewPassword: false,
-                        });
-                      }}
-                      className="cancel-button"
-                    >
-                      Cancelar
-                    </button>
-                  </>
-                )}
-              </div>
+                </div>
+              )}
             </form>
 
             {/* Sección para eliminar la cuenta */}

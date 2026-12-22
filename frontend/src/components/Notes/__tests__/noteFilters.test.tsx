@@ -261,3 +261,25 @@ it('el botón de ordenar dice el orden que hay puesto', async () => {
   fireEvent.click(screen.getByRole('menuitem', { name: 'Por título' }));
   await waitFor(() => expect(button).toHaveAccessibleName('Ordenar notas: Por título, ascendente'));
 });
+it('Escape vacía la búsqueda, la cierra y devuelve el foco a la lupa', async () => {
+  function Harness() {
+    const [filters, setFilters] = React.useState(initialNoteFilters);
+    return (
+      <div>
+        <output>{filters.searchText}</output>
+        <NoteSort notes={notes} filters={filters} onFiltersChange={setFilters} />
+      </div>
+    );
+  }
+  render(<Harness />);
+  await act(async () => {});
+  fireEvent.click(screen.getByRole('button', { name: 'Buscar en notas' }));
+  const search = screen.getByRole('textbox', { name: 'Buscar en notas' });
+  fireEvent.change(search, { target: { value: 'alfa' } });
+  expect(screen.getByRole('status')).toHaveTextContent('alfa');
+  fireEvent.keyDown(search, { key: 'Escape' });
+  expect(screen.queryByRole('textbox', { name: 'Buscar en notas' })).toBeNull();
+  expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  expect(screen.getByRole('button', { name: 'Buscar en notas' })).toHaveFocus();
+  expect(localStorage.getItem('notesShowSearch')).toBe('false');
+});

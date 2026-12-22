@@ -95,6 +95,23 @@
   font-size: 1.5rem;
 }
 
+/* La fila mide lo mismo con y sin el botón: al editar no se mueve nada debajo */
+:where(.settings-page) .section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 3.5rem;
+  border-bottom: 1px solid var(--color-line);
+  margin-bottom: 1.5rem;
+}
+
+:where(.settings-page) .section-header h2 {
+  border-bottom: 0;
+  padding-bottom: 0;
+  margin-bottom: 0;
+}
+
 :where(.settings-page) section h3 {
   color: var(--color-ink);
   margin-bottom: 1rem;
@@ -254,6 +271,11 @@
   width: 100%;
 }
 
+/* Al llevar el foco a un campo, su etiqueta queda a la vista bajo la cabecera fija */
+:where(.settings-page) .form-group input {
+  scroll-margin: 7rem 0 4rem;
+}
+
 /* Button Groups */
 :where(.settings-page) .button-group {
   margin-top: 2rem;
@@ -263,7 +285,11 @@
   justify-content: flex-end;
 }
 
-:where(.settings-page) .edit-button,
+:where(.settings-page) .edit-button {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+}
+
 :where(.settings-page) .save-button,
 :where(.settings-page) .cancel-button {
   padding: 0.75rem 1.5rem;

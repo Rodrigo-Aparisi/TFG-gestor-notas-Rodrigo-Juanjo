@@ -233,7 +233,31 @@ describe('Settings page', () => {
       expect(field).toBeValid();
     });
 
+    it('un error sin campo propio se avisa aparte', async () => {
+      const error = vi.spyOn(toast, 'error').mockClear();
+      mockUpdateUser.mockRejectedValueOnce(new Error('Sin conexión'));
+      const user = userEvent.setup();
+      renderSettings();
+      await user.click(screen.getByRole('button', { name: 'Editar datos' }));
+      await user.type(passwordField('currentPassword'), 'Actual123');
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+      await waitFor(() => expect(error).toHaveBeenCalledWith('Sin conexión'));
+    });
+
+    it('"Editar datos" está en la cabecera, lleva al primer campo y recupera el foco al cancelar', async () => {
+      const user = userEvent.setup();
+      renderSettings();
+      const edit = screen.getByRole('button', { name: 'Editar datos' });
+      expect(edit.parentElement).toContainElement(screen.getByRole('heading', { name: 'Cuenta' }));
+      await user.click(edit);
+      expect(screen.getByLabelText('Nombre de usuario')).toHaveFocus();
+      expect(screen.queryByRole('button', { name: 'Editar datos' })).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+      expect(screen.getByRole('button', { name: 'Editar datos' })).toHaveFocus();
+    });
+
     it('señala el campo que rechaza el servidor', async () => {
+      const error = vi.spyOn(toast, 'error').mockClear();
       mockUpdateUser.mockRejectedValueOnce(
         new FieldsError('Contraseña actual incorrecta', {
           currentPassword: 'Contraseña actual incorrecta',
@@ -250,12 +274,13 @@ describe('Settings page', () => {
       await waitFor(() => expect(field).toBeInvalid());
       expect(field).toHaveAccessibleDescription('Contraseña actual incorrecta');
       expect(field).toHaveFocus();
+      expect(error).not.toHaveBeenCalled();
     });
 
     it.each(['corregir', 'cancelar y volver a editar', 'salir y volver a entrar'])(
       'una respuesta tardía no marca errores ni mueve el foco tras %s',
       async change => {
-        const error = vi.spyOn(toast, 'error');
+        const error = vi.spyOn(toast, 'error').mockClear();
         let reject!: (reason: Error) => void;
         mockUpdateUser.mockReturnValueOnce(new Promise((_, no) => (reject = no)));
         const user = userEvent.setup();
@@ -302,7 +327,7 @@ describe('Settings page', () => {
     });
 
     it('avisa si solo se rellena la confirmación, y no guarda nada', async () => {
-      const error = vi.spyOn(toast, 'error');
+      const error = vi.spyOn(toast, 'error').mockClear();
       const user = userEvent.setup();
       renderSettings();
 
@@ -312,14 +337,17 @@ describe('Settings page', () => {
       await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
       await waitFor(() =>
-        expect(error).toHaveBeenCalledWith('Escribe también la nueva contraseña')
+        expect(accountField('newPassword')).toHaveAccessibleDescription(
+          'Escribe también la nueva contraseña'
+        )
       );
+      expect(error).not.toHaveBeenCalled();
       expect(mockUpdateUser).not.toHaveBeenCalled();
     });
 
     // El aviso nativo del navegador también salía al pasar el ratón, sin guardar nada.
     it('pide la contraseña actual con el aviso de la web, no con el del navegador', async () => {
-      const error = vi.spyOn(toast, 'error');
+      const error = vi.spyOn(toast, 'error').mockClear();
       const user = userEvent.setup();
       renderSettings();
 
@@ -327,10 +355,11 @@ describe('Settings page', () => {
       await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
       await waitFor(() =>
-        expect(error).toHaveBeenCalledWith(
+        expect(accountField('currentPassword')).toHaveAccessibleDescription(
           'Debes introducir tu contraseña actual para realizar cambios'
         )
       );
+      expect(error).not.toHaveBeenCalled();
       expect(mockUpdateUser).not.toHaveBeenCalled();
     });
 
@@ -338,7 +367,7 @@ describe('Settings page', () => {
       ['username', 'Escribe tu nombre de usuario'],
       ['email', 'Escribe tu email'],
     ])('avisa si %s queda vacío', async (name, message) => {
-      const error = vi.spyOn(toast, 'error');
+      const error = vi.spyOn(toast, 'error').mockClear();
       const user = userEvent.setup();
       const { container } = renderSettings();
 
@@ -347,7 +376,9 @@ describe('Settings page', () => {
       await user.type(passwordField('currentPassword'), 'Actual123');
       await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
-      await waitFor(() => expect(error).toHaveBeenCalledWith(message));
+      const field = container.querySelector(`input[name="${name}"]`)!;
+      await waitFor(() => expect(field).toHaveAccessibleDescription(message));
+      expect(error).not.toHaveBeenCalled();
       expect(mockUpdateUser).not.toHaveBeenCalled();
     });
   });

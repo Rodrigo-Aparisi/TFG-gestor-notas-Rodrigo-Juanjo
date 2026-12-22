@@ -573,3 +573,62 @@ for (const [name, viewport] of [
     expect(await height()).toBe(before);
   });
 }
+
+for (const [name, viewport] of [
+  ['escritorio', DESKTOP],
+  ['móvil', MOBILE],
+] as const) {
+  test(`en Ajustes, editar y equivocarse no mueve nada (${name})`, async ({ page, request }) => {
+    const user = await createUser(request);
+    await loginUI(page, user);
+    await page.setViewportSize(viewport);
+    await page.goto('/settings');
+    const edit = page.getByRole('button', { name: 'Editar datos' });
+    await expect(edit).toBeInViewport();
+    // Posición dentro de la sección: enfocar un campo sí puede desplazar la página
+    const place = () =>
+      page.evaluate(() => {
+        const top = document.querySelector('#cuenta-section')!.getBoundingClientRect().top;
+        return ['.profile-image-container', '#account-username', '#account-currentPassword'].map(
+          selector =>
+            Math.round(document.querySelector(selector)!.getBoundingClientRect().top - top)
+        );
+      });
+    const before = await place();
+    await edit.click();
+    await expect(page.getByLabel('Nombre de usuario')).toBeFocused();
+    expect(await place()).toEqual(before);
+
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    const message = 'Debes introducir tu contraseña actual para realizar cambios';
+    await expect(page.locator('#account-currentPassword')).toBeFocused();
+    await expect(page.getByText(message)).toHaveCount(1);
+    // El campo señalado se ve entero, con su etiqueta, sin quedar bajo la cabecera
+    const seen = await page.evaluate(() => {
+      const box = document.querySelector('label[for="account-currentPassword"]')!;
+      const { left, top } = box.getBoundingClientRect();
+      return document.elementFromPoint(left + 2, top + 1) === box;
+    });
+    expect(seen).toBe(true);
+
+    await page.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(edit).toBeFocused();
+    expect(await place()).toEqual(before);
+  });
+}
+
+test('Escape cierra la búsqueda y vuelven todas las notas', async ({ page, request }) => {
+  const user = await createUser(request);
+  await createNotes(request, user, 3);
+  await loginUI(page, user);
+  const notes = page.locator('.note-card');
+  await expect(notes).toHaveCount(3);
+  const button = page.getByRole('button', { name: 'Buscar en notas' });
+  await button.click();
+  await page.keyboard.type('nada de esto');
+  await expect(notes).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(notes).toHaveCount(3);
+  await expect(page.getByRole('textbox', { name: 'Buscar en notas' })).toHaveCount(0);
+  await expect(button).toBeFocused();
+});
