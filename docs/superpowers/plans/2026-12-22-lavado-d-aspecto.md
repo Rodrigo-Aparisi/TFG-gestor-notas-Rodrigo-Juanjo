@@ -134,10 +134,10 @@ Los códigos G, M y U son de `06-impl-d/prueba-a-fondo.md`. Orden: 1.0, 1.5, 1.6
 **Ficheros:** `styles/login.css` (:447 y alrededores), `styles/home.css` (`:root`, `*`, `section`). **Pruebas:**
 `aspecto.spec.ts`.
 
-- [ ] Prueba en rojo: registro a 360 px con todos los errores a la vista, sin cortes. Desde la portada, sin recargar: entrar,
+- [x] Prueba en rojo: registro a 360 px con todos los errores a la vista, sin cortes. Desde la portada, sin recargar: entrar,
       abrir compartir en una nota y un grupo propio; permisos y propiedad se ven (opacidad 1).
-- [ ] Formularios en el flujo normal en móvil; reglas de la portada bajo `.home-container`.
-- [ ] Pruebas en verde y commit.
+- [x] Formularios en el flujo normal en móvil; reglas de la portada bajo `.home-container`.
+- [x] Pruebas en verde y commit.
 
 ### Tarea 1.5: mensajes que dicen la razón (G2, M1 a M11, U6)
 

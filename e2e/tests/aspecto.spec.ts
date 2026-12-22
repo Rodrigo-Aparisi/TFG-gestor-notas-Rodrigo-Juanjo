@@ -235,3 +235,62 @@ test('semana: la ventana enseña los siete días y todos sus botones', async ({ 
       });
   });
 });
+
+test('registro: con todos los errores a la vista no se corta nada', async ({ page, request }) => {
+  const taken = await createUser(request);
+  await page.goto('/login?mode=register');
+  const form = page.locator('.form-box.register');
+  await form.locator('input[name="username"]').fill(taken.username);
+  await form.locator('input[name="email"]').fill(taken.email);
+  await form.locator('input[name="password"]').fill(taken.password);
+  await form.getByRole('button', { name: 'Registrarse' }).click();
+  await expect(form.locator('.error-message')).toBeVisible();
+  await form.locator('input[name="password"]').fill('a');
+  await atEveryWidth(page, async () => {
+    await expectInsideOf(page, '.form-box.register *', '.wrapper');
+    await expectInsideScreen(page, '.wrapper');
+    await expectNoOverlap(
+      page,
+      '.form-box.register :is(h2, input, .error-message, .btn, .linkTxt)'
+    );
+    for (const part of [form.getByRole('heading'), form.locator('.login-link')]) {
+      await part.scrollIntoViewIfNeeded();
+      await expect(part).toBeInViewport({ ratio: 0.95 });
+    }
+  });
+  await form.locator('.login-link').click();
+  await page.setViewportSize({ width: 360, height: 900 });
+  await settled(page);
+  await expect(form).toBeHidden();
+  await expectInsideOf(page, '.form-box.login *', '.wrapper');
+});
+
+// Los estilos de la portada se quedan cargados: solo se ve el fallo si no se recarga la página
+test('portada: después de pasar por ella, permisos y propiedad se ven', async ({
+  page,
+  request,
+}) => {
+  const user = await createUser(request);
+  await createNotes(request, user, ['Para compartir']);
+  const created = await request.post('/api/user-groups', {
+    data: { name: 'Olimpo' },
+    headers: auth(await apiToken(request, user)),
+  });
+  expect(created.status(), await created.text()).toBe(201);
+
+  await page.goto('/');
+  await page.locator('.get-started-section .primary-button').click();
+  const form = page.locator('.form-box.login');
+  await form.locator('input[name="email"]').fill(user.email);
+  await form.locator('input[name="password"]').fill(user.password);
+  await form.getByRole('button', { name: 'Iniciar Sesión' }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+
+  await page.locator('.note-card').hover();
+  await page.getByTitle('Compartir nota').click();
+  await expect(page.getByRole('region', { name: 'Permisos de la nota' })).toHaveCSS('opacity', '1');
+
+  await page.getByRole('button', { name: 'Ir a grupos' }).click();
+  await page.getByText('Olimpo').first().click();
+  await expect(page.getByRole('region', { name: 'Propiedad del grupo' })).toHaveCSS('opacity', '1');
+});
