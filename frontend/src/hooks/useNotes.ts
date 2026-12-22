@@ -1,3 +1,5 @@
+import { useNoteDrafts } from './useNoteDrafts';
+import { draftStore, DraftFields } from '../services/draftStore';
 import { attachments, attachmentMessage } from '../services/attachments';
 import { isSessionClosedError } from '../services/tokenStore';
 import { useState, useEffect, useCallback } from 'react';
@@ -14,9 +16,6 @@ export function useNotes() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [trashNotes, setTrashNotes] = useState<Note[]>([]);
   const [newNote, setNewNote] = useState<DraftNote>({ title: '', content: '', images: [] });
-  const [editingNote, setEditingNote] = useState<{
-    [key: string]: { title: string; content: string };
-  }>({});
   const [markedNotes, setMarkedNotes] = useState<string[]>([]);
   const [filteredNotes, setFilteredNotes] = useState<Note[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -96,69 +95,40 @@ export function useNotes() {
     }
   };
 
-  const handleNoteChange = (id: string, field: 'title' | 'content', value: string) => {
-    setEditingNote(prev => {
-      const originalNote = notes.find(note => note.id === id);
-      const prevNoteState = prev[id] || {
-        title: originalNote?.title || '',
-        content: originalNote?.content || '',
-      };
-
-      return {
-        ...prev,
-        [id]: {
-          ...prevNoteState,
-          [field]: value,
-        },
-      };
+  const saveNote = async (id: string, fields: DraftFields, version?: number): Promise<Note> => {
+    const epoch = draftStore.epoch();
+    const response = await noteService.updateNote(id, {
+      ...fields,
+      ...(version === undefined ? {} : { version }),
     });
+    if (epoch === draftStore.epoch())
+      setNotes(previous =>
+        previous.map(note =>
+          note.id === id
+            ? {
+                ...note,
+                ...response.note,
+                attachments: response.note.attachments ?? note.attachments,
+              }
+            : note
+        )
+      );
+    return response.note;
   };
-
-  const handleUpdateNote = async (id: string, field: 'title' | 'content') => {
-    const editedNote = editingNote[id];
-    if (!editedNote) return;
-
-    const originalNote = notes.find(note => note.id === id);
-    if (!originalNote) return;
-
-    if (editedNote[field] === originalNote[field]) return;
-
-    if (field === 'title' && editedNote.title.trim() === '') {
-      toast.error('El título no puede estar vacío');
-      setEditingNote(prev => ({
-        ...prev,
-        [id]: {
-          ...prev[id],
-          title: originalNote.title,
-        },
-      }));
-      return;
-    }
-
-    try {
-      setIsLoading(true);
-      const updateData = { [field]: editedNote[field] };
-      const response = await noteService.updateNote(id, updateData);
-
-      if (response && response.note) {
-        setNotes(prevNotes => prevNotes.map(note => (note.id === id ? response.note : note)));
-
-        forceReorder();
-        toast.success('Nota actualizada');
-      }
-    } catch {
-      clientLogger.error('Error al actualizar nota');
-      toast.error('Error al actualizar la nota');
-      setEditingNote(prev => ({
-        ...prev,
-        [id]: {
-          ...prev[id],
-          [field]: originalNote[field],
-        },
-      }));
-    } finally {
-      setIsLoading(false);
-    }
+  const drafts = useNoteDrafts(saveNote);
+  const editingNote = Object.fromEntries(
+    notes.map(note => [
+      note.id,
+      { title: drafts.valueOf(note, 'title'), content: drafts.valueOf(note, 'content') },
+    ])
+  );
+  const handleNoteChange = (id: string, field: 'title' | 'content', value: string) => {
+    const note = notes.find(n => n.id === id);
+    if (note) drafts.setField(note, field, value);
+  };
+  const handleUpdateNote = async (id: string, _field: 'title' | 'content') => {
+    const note = notes.find(n => n.id === id);
+    if (note) await drafts.commit(note);
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, noteId: string) => {
@@ -398,6 +368,7 @@ export function useNotes() {
     loadTrashNotes,
     handleCreateNote,
     handleNoteChange,
+    saveNote,
     handleUpdateNote,
     handleImageUpload,
     handleDeleteImage,

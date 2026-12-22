@@ -1,3 +1,4 @@
+import { draftStore } from '../services/draftStore';
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { User } from '../types';
 import { authService } from '../services/auth';
@@ -12,13 +13,16 @@ interface AuthContextType {
   setUser: (user: User) => void;
   setToken: (token: string) => void;
   updateUserProfile: (updates: Partial<User>) => void;
-  logout: () => Promise<void>;
+  logout: (options?: { preserveDrafts?: boolean } | React.MouseEvent) => Promise<void>;
 }
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUserState] = useState<User | null>(() => {
     const saved = localStorage.getItem('user');
-    return saved ? JSON.parse(saved) : null;
+    const initial = saved ? JSON.parse(saved) : null;
+    if (initial?.id) draftStore.activate(initial.id);
+    else draftStore.suspend();
+    return initial;
   });
   const [token, setTokenState] = useState<string | null>(() => tokenStore.get());
   const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('user')));
@@ -26,6 +30,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const renderVersion = sessionVersion();
   useEffect(() => {
     const closed = () => {
+      draftStore.suspend();
       setUserState(null);
       setTokenState(null);
       setLoading(false);
@@ -38,7 +43,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       authEvents.removeEventListener(TOKEN_UPDATED_EVENT, changed);
     };
   }, []);
+  useEffect(() => {
+    if (user?.id) draftStore.activate(user.id);
+  }, [user?.id]);
   const setUser = (value: User) => {
+    draftStore.activate(value.id);
     setUserState(value);
     localStorage.setItem('user', JSON.stringify(value));
   };
@@ -51,7 +60,16 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (updates.id && updates.id !== user.id) return;
     setUser({ ...user, ...updates });
   };
-  const logout = (): Promise<void> => {
+  const logout = (options?: { preserveDrafts?: boolean } | React.MouseEvent): Promise<void> => {
+    const preserve = options && 'preserveDrafts' in options && options.preserveDrafts;
+    if (
+      !preserve &&
+      draftStore.hasPending() &&
+      !window.confirm('Hay texto sin guardar. ¿Quieres descartarlo y cerrar sesión?')
+    )
+      return Promise.resolve();
+    if (preserve) draftStore.suspend();
+    else draftStore.clear();
     const access = tokenStore.get();
     const finish = beginLogout();
     setUserState(null);

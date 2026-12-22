@@ -205,40 +205,8 @@ export const useTextEditor = ({
       const newContent =
         content.substring(0, selectionStart) + insertText + content.substring(selectionStart);
 
-      // Check if it's a shared note
-      const isSharedNote = document.querySelector('.note-card.focused.editable-note') !== null;
-
-      if (isSharedNote) {
-        // For shared notes, update textarea directly and dispatch events
-        textarea.value = newContent;
-
-        const inputEvent = new Event('input', { bubbles: true });
-        textarea.dispatchEvent(inputEvent);
-
-        const changeEvent = new Event('change', { bubbles: true });
-        textarea.dispatchEvent(changeEvent);
-
-        // Try to update React state for controlled components
-        const reactInstance = (
-          textarea as unknown as { _reactProps?: { onChange?: (e: unknown) => void } }
-        )._reactProps;
-        if (reactInstance && reactInstance.onChange) {
-          const syntheticEvent = {
-            target: textarea,
-            currentTarget: textarea,
-            preventDefault: () => {},
-            stopPropagation: () => {},
-          };
-          reactInstance.onChange(syntheticEvent);
-        }
-      } else {
-        // For normal or new notes, use normal flow
-        if (isNewNote) {
-          setNewNote(prev => ({ ...prev, content: newContent }));
-        } else {
-          handleNoteChange(noteId, 'content', newContent);
-        }
-      }
+      if (isNewNote) setNewNote(prev => ({ ...prev, content: newContent }));
+      else handleNoteChange(noteId, 'content', newContent);
 
       // Move cursor after inserted text
       const newPosition = selectionStart + insertText.length;

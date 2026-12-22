@@ -1,9 +1,11 @@
+import type { SaveNote } from '../../services/draftStore';
 import React from 'react';
 import { GroupNote } from '../../types';
 import GroupNoteComponent from './GroupNotes';
 
 interface GroupNotesGridProps {
   notes: GroupNote[];
+  saveGroupNote?: SaveNote<GroupNote>;
   currentUserId: string;
   isOwnerOrAdmin?: boolean;
   editingNote?: Record<string, GroupNote>;
@@ -30,6 +32,7 @@ interface GroupNotesGridProps {
 
 const GroupNotesGrid: React.FC<GroupNotesGridProps> = ({
   notes,
+  saveGroupNote,
   currentUserId,
   isOwnerOrAdmin,
   editingNote,
@@ -56,6 +59,7 @@ const GroupNotesGrid: React.FC<GroupNotesGridProps> = ({
         <GroupNoteComponent
           key={note.id}
           note={note}
+          saveGroupNote={saveGroupNote}
           currentUserId={currentUserId}
           isOwnerOrAdmin={isOwnerOrAdmin}
           editingNote={editingNote}

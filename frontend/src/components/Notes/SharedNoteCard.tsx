@@ -1,5 +1,8 @@
+import { useNoteDrafts } from '../../hooks/useNoteDrafts';
+import { useTextEditor } from '../../hooks/useTextEditor';
+import SaveStatus from './SaveStatus';
 import { LocalIcon } from '../LocalIcon';
-import React, { useState, useEffect, memo } from 'react';
+import React, { useState, memo } from 'react';
 import toast from 'react-hot-toast';
 import { noteService } from '../../services/api';
 import NoteImage from './NoteImage';
@@ -23,49 +26,31 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
   handleFocus,
   handleFocusIndicatorClick,
   autoResizeTextarea,
-  insertList,
   handleLeaveSharedNote,
   handleExportSharedNote,
 }) => {
-  const [editedTitle, setEditedTitle] = useState(note.title || '');
-  const [editedContent, setEditedContent] = useState(note.content || '');
+  const drafts = useNoteDrafts<SharedNote>(
+    async (id, fields, version) =>
+      (
+        await noteService.updateSharedNote(id, {
+          ...fields,
+          ...(version === undefined ? {} : { version }),
+        })
+      ).note
+  );
+  const editedTitle = drafts.valueOf(note, 'title');
+  const editedContent = drafts.valueOf(note, 'content');
+  const setEditedTitle = (value: string) => drafts.setField(note, 'title', value);
+  const setEditedContent = (value: string) => drafts.setField(note, 'content', value);
   const [isSaving, setIsSaving] = useState(false);
-
-  // Determinar si la nota es editable
   const isEditable = note.can_edit === true;
-
-  // Efecto para actualizar los estados cuando cambia la nota
-  useEffect(() => {
-    setEditedTitle(note.title || '');
-    setEditedContent(note.content || '');
-  }, [note]);
-
-  // Función para guardar cambios en la nota compartida
-  const handleUpdateNote = async () => {
-    if (!isEditable) return;
-
-    try {
-      setIsSaving(true);
-      await noteService.updateSharedNote(note.id, {
-        title: editedTitle,
-        content: editedContent,
-      });
-
-      toast.success('Cambios guardados correctamente');
-    } catch (error: unknown) {
-      console.error('Error al actualizar la nota compartida:');
-      const apiError = error as { response?: { data?: unknown; status?: number } };
-
-      if (error && typeof error === 'object' && 'response' in error) {
-        console.error('Error response:');
-        console.error('Error status:', apiError.response?.status);
-      }
-
-      toast.error('Error al guardar los cambios');
-    } finally {
-      setIsSaving(false);
-    }
+  const handleUpdateNote = () => {
+    if (isEditable) return drafts.commit(note);
   };
+  const { insertList } = useTextEditor({
+    setNewNote: () => {},
+    handleNoteChange: (_id, field, value) => drafts.setField(note, field, value),
+  });
 
   // Función para manejar teclas en el textarea
   const handleSharedKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -264,10 +249,7 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
           </button>
         )}
 
-        {/* Indicador de guardado */}
-        <div aria-live="polite" aria-atomic="true">
-          {isSaving && <div className="saving-indicator">Guardando...</div>}
-        </div>
+        <SaveStatus note={note} drafts={drafts} />
       </div>
     </div>
   );

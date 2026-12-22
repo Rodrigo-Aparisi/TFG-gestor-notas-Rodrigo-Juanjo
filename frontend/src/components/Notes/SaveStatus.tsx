@@ -1,0 +1,75 @@
+import React, { useState, useSyncExternalStore } from 'react';
+import { DraftNote, draftStore } from '../../services/draftStore';
+import { NoteDrafts } from '../../hooks/useNoteDrafts';
+
+export default function SaveStatus<T extends DraftNote>({
+  note,
+  drafts,
+}: {
+  note: T;
+  drafts: NoteDrafts<T>;
+}) {
+  const [showOther, setShowOther] = useState(false);
+  const state = drafts.state(note.id);
+  const other = drafts.other(note.id);
+  return (
+    <div aria-live="polite" aria-atomic="true" onClick={e => e.stopPropagation()}>
+      {state === 'saving' && <p className="saving-indicator">Guardando...</p>}
+      {state === 'saved' && <p className="saving-indicator">Guardado</p>}
+      {(state === 'error' || state === 'conflict') && <p role="alert">{drafts.message(note.id)}</p>}
+      {state === 'error' && (
+        <button type="button" onClick={() => void drafts.retry(note)}>
+          Reintentar
+        </button>
+      )}
+      {state === 'conflict' && (
+        <>
+          <button type="button" onClick={() => void drafts.useMine(note)}>
+            Usar la mía
+          </button>
+          <button type="button" onClick={() => setShowOther(true)}>
+            Ver la otra
+          </button>
+          {showOther && other && (
+            <div>
+              <h4>{other.title}</h4>
+              <pre>{other.content}</pre>
+              <button type="button" onClick={() => drafts.takeOther(note)}>
+                Quedarme con la otra
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+export function PendingDrafts() {
+  useSyncExternalStore(draftStore.subscribe, draftStore.snapshot);
+  const entries = draftStore.pending();
+  if (!entries.length) return null;
+  return (
+    <details className="pending-drafts">
+      <summary>Texto sin guardar</summary>
+      <p>Si la nota ya no aparece, puedes copiar aquí tu texto antes de descartarlo.</p>
+      {entries.map(entry => (
+        <section key={entry.key}>
+          <input
+            aria-label="Título del borrador"
+            readOnly
+            value={entry.fields.title ?? entry.base.title}
+          />
+          <textarea
+            aria-label="Contenido del borrador"
+            readOnly
+            value={entry.fields.content ?? entry.base.content ?? ''}
+          />
+          <button type="button" onClick={() => draftStore.discard(entry.key)}>
+            Descartar borrador
+          </button>
+        </section>
+      ))}
+    </details>
+  );
+}

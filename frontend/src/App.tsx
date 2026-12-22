@@ -1,3 +1,4 @@
+import { PendingDrafts } from './components/Notes/SaveStatus';
 import ErrorBoundary from './components/ErrorBoundary';
 import React, { useEffect, Suspense } from 'react';
 import {
@@ -51,7 +52,7 @@ export const SessionGuard: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     const handler = () => {
-      logout();
+      void logout({ preserveDrafts: true });
       navigate('/login', { replace: true });
     };
     authEvents.addEventListener(SESSION_EXPIRED_EVENT, handler);
@@ -140,6 +141,7 @@ function App() {
                 <div className="app">
                   <Header />
                   <main className="main-content">
+                    <PendingDrafts />
                     <Suspense fallback={<PageLoader />}>
                       <Routes>
                         {/* Ruta principal accesible sin autenticación */}

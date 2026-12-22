@@ -1,3 +1,8 @@
+import { useNoteDrafts } from '../../hooks/useNoteDrafts';
+import { useTextEditor } from '../../hooks/useTextEditor';
+import type { SaveNote } from '../../services/draftStore';
+import api from '../../services/api';
+import SaveStatus from '../Notes/SaveStatus';
 import { LocalIcon } from '../LocalIcon';
 import { PrivateImage } from '../PrivateImage';
 import React, { useEffect, useState, useRef } from 'react';
@@ -6,6 +11,7 @@ import '../../styles/notes.css';
 
 interface GroupNoteProps {
   note: GroupNote;
+  saveGroupNote?: SaveNote<GroupNote>;
   currentUserId: string;
   isOwnerOrAdmin?: boolean;
   editingNote?: Record<string, GroupNote>;
@@ -36,118 +42,44 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
   onDeleteNote,
   handleTogglePin,
   handleToggleMark,
-  handleNoteChange = () => {},
-  updateGroupNote = async () => false,
+  saveGroupNote,
   handleFocus,
   handleFocusIndicatorClick,
-  handleKeyDown,
-  insertList,
   autoResizeTextarea,
   handleImageUpload,
   handleDeleteImage,
   handleExportNote,
 }) => {
-  const [localTitle, setLocalTitle] = useState(note?.title || '');
-  const [localContent, setLocalContent] = useState(note?.content || '');
+  const drafts = useNoteDrafts<GroupNote>(
+    saveGroupNote ??
+      (async (id, fields) =>
+        (await api.put(`/user-groups/${note.group_id}/notes/${id}`, fields)).data.note),
+    `group:${note.group_id}`
+  );
+  const editable = note.can_edit === true;
+  const localTitle = drafts.valueOf(note, 'title');
+  const localContent = drafts.valueOf(note, 'content');
   const [error, setError] = useState<string | null>(null);
   const [showExportMenu, setShowExportMenu] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-
-  const isFocused = focusedNoteId === note?.id;
-
-  // Actualizar los estados locales cuando cambia la nota
+  const isFocused = focusedNoteId === note.id;
+  const { handleKeyDown, insertList } = useTextEditor({
+    setNewNote: () => {},
+    handleNoteChange: (_id, field, value) => {
+      if (editable) drafts.setField(note, field, value);
+    },
+  });
   useEffect(() => {
-    if (note) {
-      setLocalTitle(note.title || '');
-      setLocalContent(note.content || '');
-    }
-  }, [note]);
-
-  // Aplicar resize cuando el componente se monta o cuando cambia el contenido
-  useEffect(() => {
-    if (textareaRef.current && autoResizeTextarea) {
-      autoResizeTextarea(textareaRef.current);
-    }
+    if (textareaRef.current) autoResizeTextarea?.(textareaRef.current);
   }, [localContent, autoResizeTextarea]);
-
-  // Manejar cambio de título
-  const onTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newTitle = e.target.value;
-    setLocalTitle(newTitle);
-
-    if (handleNoteChange && note) {
-      handleNoteChange(note.id, 'title', newTitle);
-    }
+  const onTitleChange = (e: React.ChangeEvent<HTMLInputElement>) =>
+    drafts.setField(note, 'title', e.target.value);
+  const onContentChange = (e: React.ChangeEvent<HTMLTextAreaElement>) =>
+    drafts.setField(note, 'content', e.target.value);
+  const onTitleBlur = () => {
+    if (editable) return drafts.commit(note);
   };
-
-  // Manejar cambio de contenido
-  const onContentChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const newContent = e.target.value;
-    setLocalContent(newContent);
-
-    if (handleNoteChange && note) {
-      handleNoteChange(note.id, 'content', newContent);
-    }
-
-    // Ajustar la altura del textarea cuando cambia el contenido
-    if (autoResizeTextarea) {
-      autoResizeTextarea(e.target);
-    }
-  };
-
-  // Manejar actualización al perder el foco
-  const onTitleBlur = async () => {
-    if (!note) return;
-
-    // Solo actualizar si hay cambios
-    if (note.title !== localTitle) {
-      if (handleNoteChange) {
-        handleNoteChange(note.id, 'title', localTitle);
-      }
-
-      if (updateGroupNote) {
-        try {
-          const success = await updateGroupNote(note.id, 'title');
-          if (!success) {
-            setError('No se pudo actualizar el título');
-            setLocalTitle(note.title || '');
-          } else {
-            setError(null);
-          }
-        } catch {
-          console.error('Error al actualizar título:');
-          setError('Error al actualizar el título');
-          setLocalTitle(note.title || '');
-        }
-      }
-    }
-  };
-
-  const onContentBlur = async () => {
-    if (!note) return;
-
-    if (note.content !== localContent) {
-      if (handleNoteChange) {
-        handleNoteChange(note.id, 'content', localContent);
-      }
-
-      if (updateGroupNote) {
-        try {
-          const success = await updateGroupNote(note.id, 'content');
-          if (!success) {
-            setError('No se pudo actualizar el contenido');
-            setLocalContent(note.content || '');
-          } else {
-            setError(null);
-          }
-        } catch {
-          console.error('Error al actualizar contenido:');
-          setError('Error al actualizar el contenido');
-          setLocalContent(note.content || '');
-        }
-      }
-    }
-  };
+  const onContentBlur = onTitleBlur;
 
   // Manejar eliminación de nota
   const handleDeleteNote = async () => {
@@ -175,7 +107,7 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
 
       {/* Barra de acciones (pin, mark, exportar) — mismo patrón que NoteCard */}
       <div className="note-actions">
-        {handleToggleMark && (
+        {editable && handleToggleMark && (
           <button
             className={`action-button${note.is_marked ? ' marked' : ''}`}
             onClick={e => {
@@ -188,7 +120,7 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
           </button>
         )}
 
-        {handleTogglePin && (
+        {editable && handleTogglePin && (
           <button
             className={`action-button${note.is_pinned ? ' pinned' : ''}`}
             onClick={e => {
@@ -282,7 +214,8 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
         <input
           type="text"
           value={localTitle}
-          onChange={onTitleChange}
+          readOnly={!editable}
+          onChange={editable ? onTitleChange : undefined}
           onBlur={onTitleBlur}
           onClick={e => e.stopPropagation()}
           placeholder="Título"
@@ -293,9 +226,10 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
         <textarea
           ref={textareaRef}
           value={localContent}
-          onChange={onContentChange}
+          readOnly={!editable}
+          onChange={editable ? onContentChange : undefined}
           onBlur={onContentBlur}
-          onKeyDown={handleKeyDown ? e => handleKeyDown(e, note.id) : undefined}
+          onKeyDown={editable ? e => handleKeyDown(e, note.id) : undefined}
           placeholder="Escribe aquí tu nota..."
           onInput={e => autoResizeTextarea && autoResizeTextarea(e.target as HTMLTextAreaElement)}
           data-note-id={note.id}
@@ -309,7 +243,7 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
       )}
 
       {/* Acciones de lista (solo cuando la nota está enfocada) */}
-      {isFocused && insertList && (
+      {editable && isFocused && (
         <div className="list-actions" style={{ display: 'flex', gap: '6px', padding: '4px 8px' }}>
           <button
             className="action-button"
@@ -348,7 +282,7 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
                 alt={`Imagen ${index + 1}`}
                 style={{ maxWidth: '100%', maxHeight: '120px' }}
               />
-              {handleDeleteImage && (
+              {editable && handleDeleteImage && (
                 <button
                   onClick={e => {
                     e.stopPropagation();
@@ -380,7 +314,7 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
       )}
 
       {/* Subir imagen */}
-      {handleImageUpload && (
+      {editable && handleImageUpload && (
         <label
           style={{
             cursor: 'pointer',
@@ -400,11 +334,14 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
         </label>
       )}
 
-      <div className="note-actions-bottom">
-        <button onClick={handleDeleteNote} className="delete-button">
-          Eliminar
-        </button>
-      </div>
+      <SaveStatus note={note} drafts={drafts} />
+      {editable && (
+        <div className="note-actions-bottom">
+          <button onClick={handleDeleteNote} className="delete-button">
+            Eliminar
+          </button>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,7 +1,10 @@
+import type { SaveNote } from '../services/draftStore';
+import type { Note } from '../types';
 import React, { createContext, useContext, ReactNode } from 'react';
 import { Group } from '../types';
 
 interface NotesContextType {
+  saveNote?: SaveNote<Note>;
   // Shared state needed by NoteCard
   editingNote: { [key: string]: { title: string; content: string } };
   markedNotes: string[];

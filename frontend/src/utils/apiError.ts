@@ -23,3 +23,33 @@ export function toApiError(err: unknown): ApiError {
     errors: getFieldErrors(err),
   };
 }
+
+export class NoteConflictError extends Error {
+  readonly response: {
+    status: number;
+    data: {
+      error: { code: string; message: string };
+      note: import('../services/draftStore').DraftNote;
+    };
+  };
+  constructor(
+    public note: import('../services/draftStore').DraftNote,
+    message: string
+  ) {
+    super(message);
+    this.name = 'NoteConflictError';
+    this.response = { status: 409, data: { error: { code: 'NOTE_CONFLICT', message }, note } };
+  }
+}
+
+export function noteSaveError(error: unknown): Error {
+  const message = getFriendlyErrorMessage(error, 'No se ha guardado');
+  const response = (
+    error as {
+      response?: { status?: number; data?: { note?: import('../services/draftStore').DraftNote } };
+    }
+  )?.response;
+  if (getErrorCode(error) === 'NOTE_CONFLICT' && response?.data?.note)
+    return new NoteConflictError(response.data.note, message);
+  return Object.assign(new Error(message), { response });
+}

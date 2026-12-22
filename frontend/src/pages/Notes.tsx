@@ -27,6 +27,7 @@ const Notes: React.FC = () => {
     loadNotes,
     handleCreateNote,
     handleNoteChange,
+    saveNote,
     handleUpdateNote,
     handleImageUpload,
     handleDeleteImage,
@@ -164,6 +165,7 @@ const Notes: React.FC = () => {
       groups,
       // Note manipulation
       handleNoteChange,
+      saveNote,
       handleUpdateNote,
       handleDeleteNote,
       handleToggleMark,
@@ -191,6 +193,7 @@ const Notes: React.FC = () => {
       activeGroup,
       groups,
       handleNoteChange,
+      saveNote,
       handleUpdateNote,
       handleDeleteNote,
       handleToggleMark,

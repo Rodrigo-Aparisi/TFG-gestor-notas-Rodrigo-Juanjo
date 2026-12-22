@@ -48,6 +48,7 @@ const Groups: React.FC = () => {
     refreshGroupState,
     createGroupNote,
     updateGroupNote,
+    saveGroupNote,
     handleNoteChange,
     deleteGroupNote,
     selectGroup,
@@ -566,6 +567,7 @@ const Groups: React.FC = () => {
                     handleToggleMark={handleToggleMarkNote}
                     handleNoteChange={handleNoteChange}
                     updateGroupNote={updateGroupNote}
+                    saveGroupNote={saveGroupNote}
                     handleFocus={handleFocusNote}
                     handleFocusIndicatorClick={handleFocusIndicatorClick}
                     handleKeyDown={handleKeyDown}

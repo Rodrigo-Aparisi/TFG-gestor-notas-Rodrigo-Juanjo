@@ -1,3 +1,4 @@
+import { draftStore } from '../../services/draftStore';
 import { PrivateImage } from '../PrivateImage';
 import React from 'react';
 import { act, render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
@@ -19,7 +20,7 @@ const note: SharedNote = {
 };
 const mockGet = vi.fn<() => Promise<{ sharedNotes: SharedNote[] }>>();
 const mockLeave = vi.fn<(id: string) => Promise<void>>();
-const mockUpdate = vi.fn<(id: string, body: unknown) => Promise<{ success: boolean }>>();
+const mockUpdate = vi.fn<(id: string, body: unknown) => Promise<{ note: SharedNote }>>();
 vi.mock('../../services/api', () => ({
   noteService: {
     getSharedNotes: () => mockGet(),
@@ -35,10 +36,12 @@ const props = {
   autoResizeTextarea: () => {},
 };
 beforeEach(() => {
+  draftStore.clear();
+  draftStore.activate('cuenta');
   mockGet.mockReset().mockResolvedValue({ sharedNotes: [note] });
   vi.mocked(PrivateImage).mockImplementation(({ src, alt }) => <img src={src} alt={alt} />);
   mockLeave.mockReset().mockResolvedValue(undefined);
-  mockUpdate.mockReset().mockResolvedValue({ success: true });
+  mockUpdate.mockReset().mockResolvedValue({ note: { ...note, title: 'Nuevo', version: 2 } });
   vi.spyOn(window, 'confirm').mockReturnValue(true);
 });
 afterEach(() => {
@@ -72,7 +75,7 @@ it('el editor ve imágenes pero solo guarda título y contenido', async () => {
   await act(async () => {
     fireEvent.blur(screen.getByDisplayValue('Nuevo'));
   });
-  expect(mockUpdate).toHaveBeenCalledWith('n', { title: 'Nuevo', content: 'Texto' });
+  expect(mockUpdate).toHaveBeenCalledWith('n', { title: 'Nuevo' });
 });
 it('el lector sin imágenes no tiene edición ni descriptores renderizados', () => {
   render(<SharedNoteCard {...props} note={{ ...note, can_edit: false, include_images: false }} />);

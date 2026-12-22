@@ -1,3 +1,4 @@
+import { noteSaveError } from '../utils/apiError';
 import { getFriendlyErrorMessage } from '../utils/errorMessages';
 import { acceptMedia } from '../utils/mediaDescriptor';
 import axios, { InternalAxiosRequestConfig } from 'axios';
@@ -159,7 +160,7 @@ export const noteService = {
 
   getNotes: async () => {
     try {
-      const response = await api.get('notes');
+      const response = await api.get('notes', { params: { paginate: false } });
       return response.data;
     } catch (error) {
       console.error('Error fetching notes:');
@@ -251,7 +252,10 @@ export const noteService = {
     }
   },
 
-  updateNote: async (id: string, noteData: { title?: string; content?: string }) => {
+  updateNote: async (
+    id: string,
+    noteData: { title?: string; content?: string; version?: number }
+  ) => {
     try {
       const response = await api.put(`notes/${id}`, noteData);
       if (!response.data) {
@@ -259,19 +263,14 @@ export const noteService = {
       }
       return response.data;
     } catch (error) {
-      if (axios.isAxiosError(error)) {
-        if (error.response?.status === 404) {
-          throw new Error('Nota no encontrada');
-        } else if (error.response?.status === 500) {
-          throw new Error('Error del servidor al actualizar la nota');
-        }
-        throw new Error(getFriendlyErrorMessage(error, 'Error al actualizar la nota'));
-      }
-      throw new Error('Error inesperado al actualizar la nota');
+      throw noteSaveError(error);
     }
   },
 
-  updateSharedNote: async (id: string, noteData: { title?: string; content?: string }) => {
+  updateSharedNote: async (
+    id: string,
+    noteData: { title?: string; content?: string; version?: number }
+  ) => {
     try {
       const response = await api.put(`notes/shared-notes/${id}`, noteData);
       if (!response.data) {
@@ -279,15 +278,7 @@ export const noteService = {
       }
       return response.data;
     } catch (error) {
-      if (axios.isAxiosError(error)) {
-        if (error.response?.status === 404) {
-          throw new Error('Nota no encontrada');
-        } else if (error.response?.status === 500) {
-          throw new Error('Error del servidor al actualizar la nota');
-        }
-        throw new Error(getFriendlyErrorMessage(error, 'Error al actualizar la nota'));
-      }
-      throw new Error('Error inesperado al actualizar la nota');
+      throw noteSaveError(error);
     }
   },
 

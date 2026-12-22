@@ -1,3 +1,4 @@
+import { draftStore } from '../../services/draftStore';
 import { PrivateImage } from '../PrivateImage';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
@@ -37,7 +38,7 @@ const Header: React.FC = () => {
   // Esperar al logout: si se navega antes, Login aún ve la sesión y vuelve a /notes
   const handleLogout = async () => {
     await authLogout();
-    navigate('/login');
+    if (!draftStore.hasPending()) navigate('/login');
   };
 
   const handleMenuClick = (e: React.MouseEvent) => {

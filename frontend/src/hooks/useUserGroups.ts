@@ -1,3 +1,5 @@
+import { useNoteDrafts } from './useNoteDrafts';
+import { draftStore, DraftFields } from '../services/draftStore';
 import { groupInvitations, invitationMessage } from '../services/groupInvitations';
 import { isSessionClosedError } from '../services/tokenStore';
 import { useState, useEffect, useCallback } from 'react';
@@ -207,9 +209,37 @@ export const useUserGroups = () => {
     }
   }, [selectedGroup, newNote]);
 
+  const saveGroupNote = useCallback(
+    async (id: string, fields: DraftFields): Promise<GroupNote> => {
+      if (!selectedGroup) throw new Error('Selecciona un grupo');
+      const epoch = draftStore.epoch();
+      const response = await api.put(`/user-groups/${selectedGroup.id}/notes/${id}`, fields);
+      if (epoch === draftStore.epoch())
+        setGroupNotes(previous =>
+          previous.map(note =>
+            note.id === id
+              ? {
+                  ...note,
+                  ...response.data.note,
+                  attachments: response.data.note.attachments ?? note.attachments,
+                }
+              : note
+          )
+        );
+      return response.data.note;
+    },
+    [selectedGroup]
+  );
+  const drafts = useNoteDrafts(saveGroupNote, `group:${selectedGroup?.id ?? ''}`);
+
   // Manejar cambios en una nota
   const handleNoteChange = useCallback(
     (noteId: string, field: keyof GroupNote, value: string | boolean | string[] | null) => {
+      if ((field === 'title' || field === 'content') && typeof value === 'string') {
+        const original = groupNotes.find(n => n.id === noteId);
+        if (original) drafts.setField(original, field, value);
+        return;
+      }
       setEditingNote(prev => {
         const note = prev[noteId] || groupNotes.find(n => n.id === noteId);
         if (!note) return prev;
@@ -223,102 +253,15 @@ export const useUserGroups = () => {
         };
       });
     },
-    [groupNotes]
+    [groupNotes, drafts]
   );
 
-  // Actualizar una nota de grupo
-  const updateGroupNote = useCallback(
-    async (noteId: string, field?: keyof GroupNote) => {
-      if (!selectedGroup) return false;
-
-      // Obtener la nota editada y la original
-      const editedNote = editingNote[noteId];
-      const originalNote = groupNotes.find(note => note.id === noteId);
-
-      if (!originalNote) return false;
-
-      // Crear un objeto con los datos a actualizar
-      const updateData: Record<string, unknown> = {};
-
-      if (field === 'title' && editedNote) {
-        // Validar título vacío
-        if (!editedNote.title?.trim()) {
-          toast.error('El título no puede estar vacío');
-          return false;
-        }
-        updateData.title = editedNote.title;
-      } else if (field === 'content' && editedNote) {
-        updateData.content = editedNote.content || '';
-      } else if (field === 'images' && editedNote && editedNote.images) {
-        updateData.images = editedNote.images;
-      } else if (field === 'color' && editedNote && editedNote.color) {
-        updateData.color = editedNote.color;
-      } else if (!field && editedNote) {
-        // Actualización completa de la nota
-        if (!editedNote.title?.trim()) {
-          toast.error('El título no puede estar vacío');
-          return false;
-        }
-
-        updateData.title = editedNote.title;
-        updateData.content = editedNote.content || '';
-
-        if (editedNote.color) {
-          updateData.color = editedNote.color;
-        }
-
-        if (editedNote.images) {
-          updateData.images = editedNote.images;
-        }
-      } else {
-        // No hay datos para actualizar
-        return true;
-      }
-
-      // Verificar si hay cambios reales que guardar
-      let hasChanges = false;
-      if (field && field in updateData) {
-        hasChanges = JSON.stringify(originalNote[field]) !== JSON.stringify(updateData[field]);
-      } else {
-        hasChanges = Object.keys(updateData).some(
-          key =>
-            JSON.stringify(originalNote[key as keyof GroupNote]) !== JSON.stringify(updateData[key])
-        );
-      }
-
-      if (!hasChanges) {
-        return true; // No hay cambios, consideramos exitoso
-      }
-
-      setLoading(true);
-      setError(null);
-
-      try {
-        const response = await api.put(
-          `/user-groups/${selectedGroup.id}/notes/${noteId}`,
-          updateData
-        );
-
-        if (response.data && response.data.note) {
-          // Actualizar el estado local con la respuesta
-          setGroupNotes(prev => prev.map(note => (note.id === noteId ? response.data.note : note)));
-
-          toast.success('Nota actualizada correctamente');
-          return true;
-        }
-
-        return false;
-      } catch (err: unknown) {
-        console.error('Error al actualizar nota:');
-        setError(getErrorMessage(err));
-        toast.error('Error al actualizar la nota del grupo');
-        return false;
-      } finally {
-        setLoading(false);
-      }
-    },
-    [selectedGroup, editingNote, groupNotes]
-  );
+  const updateGroupNote = async (id: string, _field?: keyof GroupNote) => {
+    const note = groupNotes.find(n => n.id === id);
+    if (!note) return false;
+    await drafts.commit(note);
+    return drafts.state(id) === 'saved' || drafts.state(id) === 'idle';
+  };
 
   // Marcar/desmarcar una nota como importante
   const toggleMarkGroupNote = useCallback(async (groupId: string, noteId: string) => {
@@ -429,12 +372,11 @@ export const useUserGroups = () => {
   // Insertar lista en una nota
   const insertList = useCallback(
     (noteId: string, type: 'bullet' | 'number') => {
-      const editedNote = editingNote[noteId];
       const originalNote = groupNotes.find(note => note.id === noteId);
 
       if (!originalNote) return;
 
-      const content = (editedNote?.content || originalNote.content || '') + '\n';
+      const content = drafts.valueOf(originalNote, 'content') + '\n';
       let newContent = content;
 
       if (type === 'bullet') {
@@ -445,7 +387,7 @@ export const useUserGroups = () => {
 
       handleNoteChange(noteId, 'content', newContent);
     },
-    [editingNote, groupNotes, handleNoteChange]
+    [drafts, groupNotes, handleNoteChange]
   );
 
   // Manejar teclas especiales
@@ -560,6 +502,7 @@ export const useUserGroups = () => {
     removeGroupMember,
     createGroupNote,
     updateGroupNote,
+    saveGroupNote,
     handleNoteChange,
     deleteGroupNote,
     selectGroup,

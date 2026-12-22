@@ -12,6 +12,7 @@ export interface User {
 }
 
 export interface Note {
+  version?: number;
   attachments?: Attachment[];
   id: string;
   title: string;
@@ -28,6 +29,7 @@ export interface Note {
 }
 
 export interface SharedNote {
+  version?: number;
   id: string;
   title: string;
   content: string | null;
@@ -60,6 +62,7 @@ export interface GroupMember {
 }
 
 export interface GroupNote {
+  can_edit?: boolean;
   attachments?: Attachment[];
   id: string;
   title: string;
