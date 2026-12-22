@@ -148,7 +148,7 @@ test('notas: buscador, filtros y botones caben y no se pisan', async ({ page, re
     await expect(page.locator('.action-menu-popup[aria-label="Ordenar notas"]')).toBeVisible();
     await expectInsideScreen(page, '.action-menu-popup[aria-label="Ordenar notas"]');
     await page.keyboard.press('Escape');
-    await page.locator('.create-note input').first().click();
+    await page.locator('.active-group-header').click();
   });
 });
 

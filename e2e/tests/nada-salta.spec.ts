@@ -291,3 +291,85 @@ for (const [name, viewport] of [
     expect(await calendar.boundingBox()).toEqual(before);
   });
 }
+
+for (const [name, viewport] of [
+  ['escritorio', DESKTOP],
+  ['móvil', MOBILE],
+] as const) {
+  test(`abrir la caja de crear no mueve las notas (${name})`, async ({ page, request }) => {
+    const user = await createUser(request);
+    await createNotes(request, user, 4);
+    await page.setViewportSize(viewport);
+    await loginUI(page, user);
+    await expect(page.locator('.note-card')).toHaveCount(4);
+    const before = await places(page);
+    await page.getByLabel('Título de la nueva nota').click();
+    const content = page.getByLabel('Contenido de la nueva nota');
+    await content.fill('Una línea\n'.repeat(12));
+    expect(await places(page)).toEqual(before);
+    // La caja queda por encima de lo que tapa: sus botones reciben el clic
+    await page.getByRole('button', { name: 'Crear Nota' }).click();
+    await expect(page.getByText('Escribe un título para crear la nota')).toBeVisible();
+    expect(await places(page)).toEqual(before);
+  });
+}
+
+test('abrir la caja de crear de un grupo no mueve las notas', async ({ page, request }) => {
+  const user = await createUser(request);
+  const headers = auth(await apiToken(request, user));
+  const created = await request.post('/api/user-groups', { data: { name: 'Grupo' }, headers });
+  const group = (await created.json()).group.id as string;
+  await request.post(`/api/user-groups/${group}/notes`, {
+    data: { title: 'Nota', content: 'Texto de la nota' },
+    headers,
+  });
+  await loginUI(page, user);
+  await page.goto('/groups');
+  await page.getByText('Grupo', { exact: true }).first().click();
+  await expect(page.locator('.note-card')).toHaveCount(1);
+  const top = () => page.locator('.note-card').evaluate(el => el.getBoundingClientRect().top);
+  const before = await top();
+  await page.getByLabel('Título de la nueva nota').click();
+  await page.getByLabel('Contenido de la nueva nota').fill('Texto');
+  expect(await top()).toBe(before);
+  await page.getByLabel('Título de la nueva nota').fill('Otra');
+  await page.getByRole('button', { name: 'Crear Nota' }).click();
+  await expect(page.locator('.note-card')).toHaveCount(2);
+});
+
+test('la caja de crear vacía se cierra al pulsar fuera y deja usar el orden', async ({
+  page,
+  request,
+}) => {
+  const user = await createUser(request);
+  await createNotes(request, user, 2);
+  await page.setViewportSize(MOBILE);
+  await loginUI(page, user);
+  const title = page.getByLabel('Título de la nueva nota');
+  const content = page.getByLabel('Contenido de la nueva nota');
+  await title.click();
+  await expect(content).toBeVisible();
+  await page.locator('.active-group-header').click();
+  await expect(content).toBeHidden();
+  await page.locator('.sort-dropdown .action-menu-button').first().click();
+  await expect(page.locator('.action-menu-popup[aria-label="Ordenar notas"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  // Con algo escrito no se cierra sola
+  await title.fill('A medias');
+  await page.locator('.active-group-header').click();
+  await expect(content).toBeVisible();
+});
+
+test('en una pantalla baja la caja de crear cabe con sus botones', async ({ page, request }) => {
+  const user = await createUser(request);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await loginUI(page, user);
+  await page.getByLabel('Título de la nueva nota').click();
+  await page.getByLabel('Contenido de la nueva nota').fill('Una línea\n'.repeat(12));
+  const create = page.getByRole('button', { name: 'Crear Nota' });
+  await create.scrollIntoViewIfNeeded();
+  await expect(create).toBeInViewport({ ratio: 1 });
+  const box = (await page.locator('.create-note').boundingBox())!;
+  const button = (await create.boundingBox())!;
+  expect(button.y + button.height - box.y).toBeLessThanOrEqual(390);
+});

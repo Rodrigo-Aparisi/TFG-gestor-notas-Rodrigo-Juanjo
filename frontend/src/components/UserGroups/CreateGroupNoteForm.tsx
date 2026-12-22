@@ -1,6 +1,7 @@
 import { PrivateImage } from '../PrivateImage';
 import { attachments, attachmentMessage } from '../../services/attachments';
 import { confirmDiscard } from '../../utils/confirmDiscard';
+import { useCloseEmptyBox } from '../../hooks/useCreateBox';
 import { isSessionClosedError, tokenStore } from '../../services/tokenStore';
 import toast from 'react-hot-toast';
 import React, { useState, useRef, useEffect, useId } from 'react';
@@ -30,6 +31,13 @@ const CreateGroupNoteForm: React.FC<CreateGroupNoteFormProps> = ({
   const titleRef = useRef<HTMLInputElement>(null);
   const [titleError, setTitleError] = useState('');
   const titleErrorId = useId();
+  const boxRef = useRef<HTMLDivElement>(null);
+  // Una imagen que termina de subirse con la caja cerrada la vuelve a abrir
+  const open = isExpanded || !!newNote.attachments?.length;
+  useCloseEmptyBox(boxRef, open, newNote, () => {
+    setIsExpanded(false);
+    setTitleError('');
+  });
   const cancel = async () => {
     const epoch = tokenStore.epoch();
     if (
@@ -52,9 +60,10 @@ const CreateGroupNoteForm: React.FC<CreateGroupNoteFormProps> = ({
 
   return (
     <div
-      className="create-note"
+      ref={boxRef}
+      className={`create-note${open ? ' open' : ''}`}
       onKeyDown={event => {
-        if (event.key === 'Escape' && isExpanded) {
+        if (event.key === 'Escape' && open) {
           event.preventDefault();
           event.stopPropagation();
           void cancel();
@@ -81,8 +90,8 @@ const CreateGroupNoteForm: React.FC<CreateGroupNoteFormProps> = ({
         }}
       />
 
-      {isExpanded && (
-        <>
+      {open && (
+        <div className="create-note-more">
           <FieldError id={titleErrorId} text={titleError} />
           <textarea
             placeholder="Contenido de la nota..."
@@ -149,7 +158,7 @@ const CreateGroupNoteForm: React.FC<CreateGroupNoteFormProps> = ({
               </button>
             </div>
           </div>
-        </>
+        </div>
       )}
     </div>
   );
