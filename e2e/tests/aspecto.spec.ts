@@ -183,3 +183,55 @@ test('papelera: sus textos se leen', async ({ page, request }) => {
   await settled(page);
   expect(await lowContrastTexts(page, '.notes-main')).toEqual([]);
 });
+
+async function createReminders(request: APIRequestContext, user: TestUser, titles: string[]) {
+  const headers = auth(await apiToken(request, user));
+  for (const [index, title] of titles.entries()) {
+    const response = await request.post('/api/reminders', {
+      data: { title, dateTime: new Date(Date.now() + (index + 1) * 60000).toISOString() },
+      headers,
+    });
+    expect(response.status()).toBe(201);
+  }
+}
+
+// De lunes a domingo, enteros; en el móvil, cada día debajo del anterior
+async function expectWholeWeek(page: Page, container: string, width: number) {
+  const days = page.locator(`${container} .weekday-header-item`);
+  await expect(days).toHaveCount(7);
+  await expect(days.last()).toContainText('DOM');
+  await expectInsideScreen(page, `${container} .weekday-header-item`);
+  await expectInsideOf(page, '.weekday-header-item', container);
+  await expectNoOverlap(page, `${container} .weekday-header-item`);
+  await expectTextInsideOf(page, `${container} .weekday-header-item`);
+  const lefts = await days.evaluateAll(all => all.map(day => day.getBoundingClientRect().left));
+  expect(new Set(lefts.map(Math.round)).size).toBe(width <= 768 ? 1 : 7);
+}
+
+test('semana: se ven los siete días en la página de recordatorios', async ({ page, request }) => {
+  const user = await createUser(request);
+  await createReminders(request, user, ['Comprar entradas', LONG, 'Tercero']);
+  await loginUI(page, user);
+  await page.goto('/reminders');
+  await expect(page.locator('.week-view-container .reminder-pill').first()).toBeVisible();
+
+  await atEveryWidth(page, width => expectWholeWeek(page, '.week-view-container', width));
+});
+
+test('semana: la ventana enseña los siete días y todos sus botones', async ({ page, request }) => {
+  const user = await createUser(request);
+  await createReminders(request, user, ['Comprar entradas', LONG, 'Tercero']);
+  await loginUI(page, user);
+  await page.locator('.week-view-button').click();
+  await expect(page.locator('.week-view-popup .reminder-pill').first()).toBeVisible();
+
+  await atEveryWidth(page, async width => {
+    await expectWholeWeek(page, '.week-view-popup-content .week-view-container', width);
+    await expectNoOverlap(page, '.week-view-popup-header :is(button, h3)');
+    // Los botones de arriba y de abajo están siempre en pantalla, sin mover la página
+    for (const name of ['Cerrar', 'Semana siguiente', 'Ver recordatorios', 'Nuevo recordatorio'])
+      await expect(page.locator('.week-view-popup').getByRole('button', { name })).toBeInViewport({
+        ratio: 1,
+      });
+  });
+});

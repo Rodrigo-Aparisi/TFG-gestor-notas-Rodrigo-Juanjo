@@ -125,9 +125,9 @@ Los códigos G, M y U son de `06-impl-d/prueba-a-fondo.md`. Orden: 1.0, 1.5, 1.6
 (bloques de `.weekdays-header` y `.weekday-header-item`). **Pruebas:** `aspecto.spec.ts`, `Header.test.tsx`,
 `recordatorio.spec.ts`.
 
-- [ ] Prueba en rojo: siete días visibles, domingo incluido, en la ventana y en la página; en móvil, uno debajo de otro.
+- [x] Prueba en rojo: siete días visibles, domingo incluido, en la ventana y en la página; en móvil, uno debajo de otro.
       La X y la flecha no se pisan.
-- [ ] Decisión 3. Pruebas en verde y commit.
+- [x] Decisión 3. Pruebas en verde y commit.
 
 ### Tarea 1.4: entrar en móvil y portada
 

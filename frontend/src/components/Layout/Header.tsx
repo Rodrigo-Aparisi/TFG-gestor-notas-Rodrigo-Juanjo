@@ -208,11 +208,7 @@ const Header: React.FC = () => {
       </header>
 
       {/* Popup de vista semanal fuera del header pero justo debajo de él */}
-      {showWeekView && (
-        <div className="week-view-popup-container">
-          <WeekViewPopup onClose={() => setShowWeekView(false)} />
-        </div>
-      )}
+      {showWeekView && <WeekViewPopup onClose={() => setShowWeekView(false)} />}
     </>
   );
 };

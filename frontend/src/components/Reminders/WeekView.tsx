@@ -16,7 +16,6 @@ interface WeekViewProps {
   onDateSelect: (date: Date) => void;
   onReminderClick: (reminder: Reminder, e: React.MouseEvent) => void;
   onShowMore: (date: Date) => void;
-  isInPopup?: boolean;
 }
 
 const WeekView: React.FC<WeekViewProps> = ({
@@ -27,7 +26,6 @@ const WeekView: React.FC<WeekViewProps> = ({
   onDateSelect,
   onReminderClick,
   onShowMore,
-  isInPopup = false,
 }) => {
   // Genera la vista de cabeceras de los días de la semana
   const generateWeekDaysHeader = () => {
@@ -43,10 +41,9 @@ const WeekView: React.FC<WeekViewProps> = ({
     });
 
     return (
-      <div className={`weekdays-header ${isInPopup ? 'in-popup' : ''}`}>
+      <div className="weekdays-header">
         {weekDays.map((date, index) => {
           const dayName = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'][index];
-          const shortDayName = ['L', 'M', 'X', 'J', 'V', 'S', 'D'][index];
           // Obtener los recordatorios para este día
           const dayReminders = getDayReminders(reminders, date);
 
@@ -70,19 +67,7 @@ const WeekView: React.FC<WeekViewProps> = ({
               onClick={() => onDateSelect(date)}
             >
               <div className="weekday-header-top">
-                {/* Versión desktop: Todo en una línea */}
-                <div className="desktop-header-format">
-                  <span className="desktop-day-name">{dayName}</span>
-                  <span className="desktop-day-number">{date.getDate()}</span>
-                  <span className="desktop-month-name">{monthShort}</span>
-                </div>
-
-                {/* Versión móvil: Formato vertical */}
-                <div className="mobile-header-format">
-                  <span className="mobile-day-name">{shortDayName}</span>
-                  <span className="mobile-day-number">{date.getDate()}</span>
-                  <span className="mobile-month-name">{monthShort.substring(0, 3)}</span>
-                </div>
+                {dayName} {date.getDate()} {monthShort}
               </div>
 
               <div className="weekday-reminders-wrapper">

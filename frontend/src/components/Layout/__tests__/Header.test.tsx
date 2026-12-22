@@ -30,6 +30,20 @@ vi.mock('../../../contexts/AuthContext', () => ({
   }),
 }));
 
+// La ventana de la semana pide los recordatorios al abrirse
+vi.mock('../../../services/api', () => ({
+  calendarService: { getReminders: vi.fn().mockResolvedValue({ reminders: [] }) },
+}));
+
+it('abre la vista semanal dentro de una sola caja', async () => {
+  const { container } = render(<Header />);
+
+  await userEvent.click(screen.getByRole('button', { name: 'Vista semanal' }));
+
+  expect(await screen.findByRole('heading', { name: 'Vista Semanal' })).toBeInTheDocument();
+  expect(container.querySelectorAll('.week-view-popup-container')).toHaveLength(1);
+});
+
 describe('Header logout', () => {
   beforeEach(() => {
     mockNavigate.mockReset();

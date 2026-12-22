@@ -111,115 +111,134 @@
   opacity: 0.8;
 }
 
-.other-month .reminder-pill {
-  opacity: 1;
-}
-
 .other-month.selected {
   opacity: 1;
 }
 
-.other-month .show-more-reminders {
-  opacity: 1;
-}
-
-.weekday-header-item .reminders-container {
-  max-height: none;
-  overflow-y: auto;
-  padding-right: 4px;
-  position: relative;
-  margin-top: 4px;
-  padding-top: 4px;
-}
-
-.week-navigator {
-  background: #ffffff1a;
-  border-radius: 8px;
-  padding: 10px;
-}
-
-.weekday-cell {
-  background: var(--background-dark);
-  padding: 10px;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.weekday-name {
-  color: var(--dorado);
-  text-transform: uppercase;
-  font-size: 1em;
-  margin-bottom: 5px;
-  font-weight: bold;
-}
-
-.weekday-number {
-  color: var(--dorado);
-  font-size: 1.1em;
-  font-weight: bold;
+/* La semana: siete columnas iguales; en el móvil, un día debajo de otro */
+.week-view-container {
+  width: 100%;
 }
 
 .weekdays-header {
   display: grid;
-  width: 100%;
-  justify-content: space-between;
-  padding: 8px 0;
-  border-bottom: none;
-  margin-bottom: 5px;
-  padding-bottom: 5px;
-  grid-template-columns: repeat(7, 1fr);
-  background: #ffffff1a;
-  border-radius: 8px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 8px;
   min-height: 155px;
 }
 
 .weekday-header-item {
-  color: var(--dorado);
-  font-weight: bold;
-  flex: 1;
-  text-align: center;
-  padding: 4px;
-  border-bottom: none;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  border-right: 1px solid var(--dorado);
+  gap: 8px;
+  padding: 8px;
   background-color: #363636;
   border-radius: 4px;
-  font-size: 1.2em;
-  height: auto;
-  position: relative;
-  grid-template-rows: auto 1fr;
-  gap: 8px;
+  cursor: pointer;
 }
 
-.weekday-column {
-  flex: 1;
+.weekday-header-item.today {
+  background-color: #4a4320;
+}
+
+.weekday-header-top {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--dorado);
+  color: var(--dorado);
+  font-size: 1.1rem;
+  font-weight: bold;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.reminders-container {
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--dorado);
-  min-height: 200px;
+  gap: 6px;
 }
 
-.weekday-column:last-child {
-  border-right: none;
+.no-reminders-indicator {
+  display: none;
 }
 
-.weekday-header-item:last-child {
-  border-right: none;
+.reminder-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 1px solid rgba(255, 215, 0, 0.3);
+  border-radius: 4px;
+  color: #ffffff;
+  font-size: 0.9rem;
 }
 
-.weekday-header-item::after {
-  content: '';
-  position: absolute;
-  top: 27%;
-  left: 10%;
-  right: 10%;
-  height: 1px;
-  background-color: var(--dorado);
+.reminder-pill .reminder-time {
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+.reminder-pill .reminder-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.show-more-reminders {
+  padding: 4px 6px;
+  border: none;
+  border-radius: 4px;
+  background: var(--dorado);
+  color: var(--background-dark);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.show-more-reminders:hover {
+  background: #e6b000;
+}
+
+/* Columnas estrechas: la hora encima del título */
+@media screen and (min-width: 769px) and (max-width: 1280px) {
+  .reminder-pill {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+}
+
+@media screen and (max-width: 768px) {
+  .weekdays-header {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .weekday-header-item {
+    flex-direction: row;
+    align-items: baseline;
+  }
+
+  .weekday-header-top {
+    flex: 0 0 6.5rem;
+    padding-bottom: 0;
+    border-bottom: none;
+    font-size: 1rem;
+    text-align: left;
+  }
+
+  .weekday-reminders-wrapper {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .no-reminders-indicator {
+    display: block;
+    color: #cccccc;
+    font-size: 0.9rem;
+  }
 }
 
 .main {
@@ -392,43 +411,6 @@
   margin-top: 1px;
 }
 
-.reminders-container {
-  display: flex;
-  flex-direction: column;
-  padding: 3px;
-  overflow: hidden;
-  position: relative;
-  width: 100%;
-  height: auto;
-  overflow-y: auto;
-  max-height: 80px;
-}
-
-.reminder-pill {
-  background-color: rgba(74, 74, 74, 0.9);
-  border-radius: 4px;
-  padding: 2px 4px;
-  font-size: 0.9rem;
-  color: #ffffff;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 20px;
-  line-height: 1.4;
-  border: 1px solid rgba(255, 215, 0, 0.3);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-  max-height: 20px;
-  justify-content: flex-start;
-  width: 100%;
-  overflow: hidden;
-  margin: 2px;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.reminder-pill:hover {
-  transform: scale(1.02);
-}
-
 .reminder-time {
   color: var(--dorado);
   font-size: 0.9rem;
@@ -437,16 +419,6 @@
   background: rgba(54, 54, 54, 0.8);
   border: 1px solid var(--dorado);
   border-radius: 4px;
-}
-
-.reminder-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  flex: 1;
-  color: #ffffff;
-  font-weight: 500;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
 .reminder-pill.status-1 {
@@ -493,13 +465,6 @@
   width: 100%;
   padding: 4px;
   margin: 0 auto;
-}
-
-.weekdays-reminders {
-  min-height: 200px;
-  background: #ffffff1a;
-  border-radius: 8px;
-  padding: 15px;
 }
 
 .reminder-indicator {
@@ -634,14 +599,6 @@
   margin-top: 10px;
 }
 
-.weekdays-header-with-reminders {
-  display: flex;
-  flex-direction: column;
-  background: #ffffff1a;
-  border-radius: 8px;
-  margin-bottom: 20px;
-}
-
 .weekday-reminders {
   padding: 10px;
   display: flex;
@@ -691,26 +648,6 @@
 .day.today .weekday-label,
 .day.today .day-number {
   color: var(--background-dark); /* Este es el color negro/oscuro de fondo */
-}
-
-/* Botón de "mostrar más" */
-.show-more-reminders {
-  background: var(--dorado);
-  color: var(--background-dark);
-  border: none;
-  border-radius: 4px;
-  padding: 2px 6px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
-  margin-top: 3px;
-  width: 100%;
-  text-align: center;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-}
-
-.show-more-reminders:hover {
-  background: #e6b000;
 }
 
 /* Estilos para el popup */
@@ -1897,20 +1834,6 @@
     white-space: normal;
   }
 
-  /* Vista de semana */
-  .weekdays-header {
-    grid-template-columns: repeat(7, 1fr);
-    gap: 3px;
-    min-height: auto;
-    overflow-x: auto;
-  }
-
-  .weekday-header-item {
-    font-size: 0.9em;
-    padding: 3px;
-    min-width: 45px;
-  }
-
   /* Contenedor principal */
   .main {
     width: 100%;
@@ -1934,13 +1857,6 @@
     min-height: 80px;
     max-height: 80px;
     font-size: 1em;
-  }
-
-  .reminder-pill {
-    font-size: 0.7rem;
-    padding: 1px 2px;
-    min-height: 16px;
-    margin: 1px;
   }
 
   /* Popup de recordatorios */
@@ -2027,10 +1943,6 @@
     max-width: 100%;
   }
 
-  .weekday-header-item {
-    font-size: 1em;
-  }
-
   .day {
     min-height: 100px;
   }
@@ -2062,16 +1974,6 @@
     font-size: 0.9rem;
   }
 
-  /* Vista de semana más compacta */
-  .weekday-header-item {
-    font-size: 0.8em;
-    border-right: none;
-  }
-
-  .weekday-header-item::after {
-    display: none;
-  }
-
   /* Navegación de meses más compacta */
   .nav-button {
     width: auto;
@@ -2088,10 +1990,6 @@
 
 /* Mejoras para pantallas muy pequeñas */
 @media screen and (max-width: 360px) {
-  .weekdays-header {
-    grid-template-columns: repeat(7, minmax(40px, 1fr));
-  }
-
   .calendar-header h2 {
     font-size: 1.3rem;
   }
@@ -2102,19 +2000,7 @@
   }
 }
 
-.mobile-day-name {
-  display: none;
-}
-
 @media screen and (max-width: 480px) {
-  .mobile-day-name {
-    display: inline;
-  }
-
-  .desktop-day-name {
-    display: none;
-  }
-
   /* Ajustes para el dashboard en móvil */
   .dashboard-table {
     font-size: 0.9rem;
@@ -2129,733 +2015,6 @@
   .mini-day {
     min-height: 24px;
     font-size: 0.9em;
-  }
-}
-
-/* Estilos específicos para WeekView */
-.week-view-container {
-  width: 100%;
-  margin-bottom: 20px;
-}
-
-.weekday-header-top {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 5px 0;
-  border-bottom: 1px solid rgba(255, 215, 0, 0.3);
-  margin-bottom: 5px;
-}
-
-.weekday-name-container {
-  display: flex;
-  justify-content: center;
-  width: 100%;
-  margin-bottom: 2px;
-}
-
-.mobile-day-name,
-.mobile-month {
-  display: none;
-}
-
-.desktop-day-name,
-.desktop-month {
-  display: inline;
-}
-
-.weekday-number {
-  font-size: 1.2em;
-  font-weight: bold;
-  color: var(--dorado);
-}
-
-.weekday-reminders-wrapper {
-  flex: 1;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 0 2px;
-}
-
-.no-reminders-indicator {
-  color: rgba(255, 255, 255, 0.3);
-  font-size: 0.7em;
-  text-align: center;
-  padding: 5px 0;
-  font-style: italic;
-}
-
-.empty-day-text {
-  display: none;
-}
-
-/* Modificaciones para la visualización en móvil */
-@media screen and (max-width: 768px) {
-  .weekdays-header {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 4px;
-    min-height: auto;
-    padding: 10px 5px;
-  }
-
-  .weekday-header-item {
-    min-height: 100px;
-    padding: 5px 2px;
-    border-right: none;
-    font-size: 0.9em;
-  }
-
-  .weekday-header-item::after {
-    display: none;
-  }
-
-  .weekday-header-top {
-    padding: 2px 0;
-  }
-
-  .mobile-day-name {
-    display: inline;
-    font-size: 0.9em;
-  }
-
-  .desktop-day-name {
-    display: none;
-  }
-
-  .mobile-month {
-    display: inline;
-    font-size: 0.7em;
-    opacity: 0.8;
-  }
-
-  .desktop-month {
-    display: none;
-  }
-
-  .weekday-number {
-    font-size: 1em;
-  }
-
-  .reminder-pill {
-    font-size: 0.65rem;
-    padding: 1px 3px;
-    margin: 1px 0;
-  }
-}
-
-@media screen and (max-width: 480px) {
-  .weekdays-header {
-    gap: 2px;
-    padding: 5px 2px;
-  }
-
-  .weekday-header-item {
-    min-height: 80px;
-    padding: 2px 1px;
-  }
-
-  .weekday-header-top {
-    padding: 1px 0;
-    margin-bottom: 2px;
-  }
-
-  .mobile-day-name {
-    font-size: 0.8em;
-  }
-
-  .weekday-number {
-    font-size: 0.9em;
-  }
-
-  .mobile-month {
-    font-size: 0.6em;
-  }
-
-  .reminder-pill {
-    font-size: 0.6rem;
-    min-height: 14px;
-    padding: 0 2px;
-  }
-
-  /* Mostrar texto para días sin recordatorios */
-  .empty-day-text {
-    display: none;
-  }
-}
-
-@media screen and (max-width: 360px) {
-  .weekday-header-item {
-    min-height: 70px;
-  }
-
-  .mobile-day-name {
-    font-size: 0.7em;
-  }
-
-  .weekday-number {
-    font-size: 0.8em;
-  }
-
-  .reminder-pill {
-    font-size: 0.55rem;
-    margin: 1px 0;
-    padding: 0 1px;
-  }
-}
-
-/* Ajustes para ReminderList en dispositivos móviles */
-@media screen and (max-width: 768px) {
-  .reminders-container {
-    max-height: 60px;
-    padding: 2px;
-  }
-
-  .show-more-reminders {
-    font-size: 0.7rem;
-    padding: 1px 3px;
-    margin-top: 2px;
-  }
-}
-
-@media screen and (max-width: 480px) {
-  .reminders-container {
-    max-height: 45px;
-    padding: 1px;
-  }
-
-  .reminder-time {
-    font-size: 0.7rem;
-    padding: 1px 2px;
-  }
-
-  .reminder-title {
-    font-size: 0.7rem;
-  }
-
-  .show-more-reminders {
-    font-size: 0.65rem;
-    padding: 0 2px;
-    margin-top: 1px;
-  }
-}
-
-/* Estilos específicos para WeekView que respetan el formato original en desktop */
-.week-view-container {
-  width: 100%;
-  margin-bottom: 20px;
-}
-
-/* Mantener el estilo original para desktop */
-.weekday-header-top {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 5px 0;
-  position: relative;
-}
-
-/* Mantener el estilo original para desktop */
-.weekday-name-container {
-  text-align: center;
-  margin-bottom: 2px;
-}
-
-/* Los nombres cortos solo aparecen en móvil */
-.mobile-day-name,
-.mobile-month {
-  display: none;
-}
-
-.desktop-day-name,
-.desktop-month {
-  display: inline;
-}
-
-/* Mantener el estilo original para el número de día */
-.weekday-number {
-  font-size: 1.1em;
-  font-weight: bold;
-  color: var(--dorado);
-  margin: 0 5px;
-}
-
-/* Mantener el estilo original para el contenedor de recordatorios */
-.weekday-reminders-wrapper {
-  flex: 1;
-  overflow: hidden;
-  width: 100%;
-}
-
-/* Ocultar el indicador de "sin recordatorios" en desktop */
-.no-reminders-indicator {
-  display: none;
-}
-
-/* Mantener la línea divisoria en desktop */
-.weekday-header-item::after {
-  content: '';
-  position: absolute;
-  top: 27%;
-  left: 10%;
-  right: 10%;
-  height: 1px;
-  background-color: var(--dorado);
-}
-
-/* RESPONSIVE: Solo aplicar cambios en móvil */
-@media screen and (max-width: 768px) {
-  .weekdays-header {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 4px;
-    min-height: auto;
-    padding: 10px 5px;
-  }
-
-  .weekday-header-item {
-    min-height: 100px;
-    padding: 5px 2px;
-    border-right: none;
-    font-size: 0.9em;
-  }
-
-  /* Eliminar la línea divisoria en móvil */
-  .weekday-header-item::after {
-    display: none;
-  }
-
-  /* Cambiar a layout vertical en móvil */
-  .weekday-header-top {
-    flex-direction: column;
-    padding: 2px 0;
-    border-bottom: 1px solid rgba(255, 215, 0, 0.3);
-    margin-bottom: 5px;
-  }
-
-  /* Mostrar nombres cortos en móvil */
-  .mobile-day-name {
-    display: inline;
-    font-size: 0.9em;
-  }
-
-  .desktop-day-name {
-    display: none;
-  }
-
-  .mobile-month {
-    display: inline;
-    font-size: 0.7em;
-    opacity: 0.8;
-  }
-
-  .desktop-month {
-    display: none;
-  }
-
-  .weekday-number {
-    font-size: 1em;
-  }
-
-  /* Ajustes para los recordatorios en móvil */
-  .reminder-pill {
-    font-size: 0.65rem;
-    padding: 1px 3px;
-    margin: 1px 0;
-  }
-
-  /* Mostrar indicador de "sin recordatorios" solo en móvil */
-  .no-reminders-indicator {
-    display: block;
-    color: rgba(255, 255, 255, 0.3);
-    font-size: 0.7em;
-    text-align: center;
-    padding: 5px 0;
-    font-style: italic;
-  }
-}
-
-@media screen and (max-width: 480px) {
-  .weekdays-header {
-    gap: 2px;
-    padding: 5px 2px;
-  }
-
-  .weekday-header-item {
-    min-height: 80px;
-    padding: 2px 1px;
-  }
-
-  .weekday-header-top {
-    padding: 1px 0;
-    margin-bottom: 2px;
-  }
-
-  .mobile-day-name {
-    font-size: 0.8em;
-  }
-
-  .weekday-number {
-    font-size: 0.9em;
-  }
-
-  .mobile-month {
-    font-size: 0.6em;
-  }
-
-  .reminder-pill {
-    font-size: 0.6rem;
-    min-height: 14px;
-    padding: 0 2px;
-  }
-
-  /* Ocultar texto para días sin recordatorios en pantallas muy pequeñas */
-  .empty-day-text {
-    display: none;
-  }
-}
-
-@media screen and (max-width: 360px) {
-  .weekday-header-item {
-    min-height: 70px;
-  }
-
-  .mobile-day-name {
-    font-size: 0.7em;
-  }
-
-  .weekday-number {
-    font-size: 0.8em;
-  }
-
-  .reminder-pill {
-    font-size: 0.55rem;
-    margin: 1px 0;
-    padding: 0 1px;
-  }
-}
-
-/* Ajustes para ReminderList en dispositivos móviles */
-@media screen and (max-width: 768px) {
-  .reminders-container {
-    max-height: 60px;
-    padding: 2px;
-  }
-
-  .show-more-reminders {
-    font-size: 0.7rem;
-    padding: 1px 3px;
-    margin-top: 2px;
-  }
-}
-
-@media screen and (max-width: 480px) {
-  .reminders-container {
-    max-height: 45px;
-    padding: 1px;
-  }
-
-  .reminder-time {
-    font-size: 0.7rem;
-    padding: 1px 2px;
-  }
-
-  .reminder-title {
-    font-size: 0.7rem;
-  }
-
-  .show-more-reminders {
-    font-size: 0.65rem;
-    padding: 0 2px;
-    margin-top: 1px;
-  }
-}
-
-/* Estilos específicos para WeekView que respetan el formato original en desktop */
-.week-view-container {
-  width: 100%;
-  margin-bottom: 20px;
-}
-
-/* Configuración para la cabecera de día */
-.weekday-header-top {
-  position: relative;
-  padding: 5px 0;
-  text-align: center;
-}
-
-/* Formato para desktop: MIÉ 28 MAY en una línea */
-.desktop-header-format {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 5px;
-}
-
-.desktop-day-name {
-  color: var(--dorado);
-  font-weight: bold;
-}
-
-.desktop-day-number {
-  color: var(--dorado);
-  font-weight: bold;
-}
-
-.desktop-month-name {
-  color: var(--dorado);
-  font-weight: bold;
-  text-transform: uppercase;
-}
-
-/* Formato para móvil (oculto en desktop) */
-.mobile-header-format {
-  display: none;
-  flex-direction: column;
-  align-items: center;
-}
-
-.mobile-day-name,
-.mobile-day-number,
-.mobile-month-name {
-  display: block;
-}
-
-/* Mantener el estilo original para el contenedor de recordatorios */
-.weekday-reminders-wrapper {
-  flex: 1;
-  overflow: hidden;
-  width: 100%;
-  margin-top: 10px;
-}
-
-/* Ocultar el indicador de "sin recordatorios" en desktop */
-.no-reminders-indicator {
-  display: none;
-}
-
-/* Mantener la línea divisoria en desktop */
-.weekday-header-item::after {
-  content: '';
-  position: absolute;
-  top: 27%;
-  left: 10%;
-  right: 10%;
-  height: 1px;
-  background-color: var(--dorado);
-}
-
-/* RESPONSIVE: Solo aplicar cambios en móvil */
-@media screen and (max-width: 768px) {
-  .weekdays-header {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 4px;
-    min-height: auto;
-    padding: 10px 5px;
-  }
-
-  .weekday-header-item {
-    min-height: 100px;
-    padding: 5px 2px;
-    border-right: none;
-    font-size: 0.9em;
-  }
-
-  /* Eliminar la línea divisoria en móvil */
-  .weekday-header-item::after {
-    display: none;
-  }
-
-  /* Cambiar formatos de visualización */
-  .desktop-header-format {
-    display: none;
-  }
-
-  .mobile-header-format {
-    display: flex;
-  }
-
-  .weekday-header-top {
-    border-bottom: 1px solid rgba(255, 215, 0, 0.3);
-    margin-bottom: 5px;
-    padding: 3px 0;
-  }
-
-  .mobile-day-name {
-    font-size: 0.9em;
-    color: var(--dorado);
-    font-weight: bold;
-  }
-
-  .mobile-day-number {
-    font-size: 1em;
-    color: var(--dorado);
-    font-weight: bold;
-  }
-
-  .mobile-month-name {
-    font-size: 0.7em;
-    color: var(--dorado);
-    opacity: 0.8;
-  }
-
-  /* Ajustes para los recordatorios en móvil */
-  .reminder-pill {
-    font-size: 0.65rem;
-    padding: 1px 3px;
-    margin: 1px 0;
-  }
-
-  /* Mostrar indicador de "sin recordatorios" solo en móvil */
-  .no-reminders-indicator {
-    display: block;
-    color: rgba(255, 255, 255, 0.3);
-    font-size: 0.7em;
-    text-align: center;
-    padding: 5px 0;
-    font-style: italic;
-  }
-
-  .weekday-reminders-wrapper {
-    margin-top: 5px;
-  }
-}
-
-@media screen and (max-width: 480px) {
-  .weekdays-header {
-    gap: 2px;
-    padding: 5px 2px;
-  }
-
-  .weekday-header-item {
-    min-height: 80px;
-    padding: 2px 1px;
-  }
-
-  .weekday-header-top {
-    padding: 1px 0;
-    margin-bottom: 2px;
-  }
-
-  .mobile-day-name {
-    font-size: 0.8em;
-  }
-
-  .mobile-day-number {
-    font-size: 0.9em;
-  }
-
-  .mobile-month-name {
-    font-size: 0.6em;
-  }
-
-  .reminder-pill {
-    font-size: 0.6rem;
-    min-height: 14px;
-    padding: 0 2px;
-  }
-
-  /* Ocultar texto para días sin recordatorios en pantallas muy pequeñas */
-  .empty-day-text {
-    display: none;
-  }
-}
-
-@media screen and (max-width: 360px) {
-  .weekday-header-item {
-    min-height: 70px;
-  }
-
-  .mobile-day-name {
-    font-size: 0.7em;
-  }
-
-  .mobile-day-number {
-    font-size: 0.8em;
-  }
-
-  .reminder-pill {
-    font-size: 0.55rem;
-    margin: 1px 0;
-    padding: 0 1px;
-  }
-}
-
-/* Ajustes para ReminderList en dispositivos móviles */
-@media screen and (max-width: 768px) {
-  .reminders-container {
-    max-height: 60px;
-    padding: 2px;
-  }
-
-  .show-more-reminders {
-    font-size: 0.7rem;
-    padding: 1px 3px;
-    margin-top: 2px;
-  }
-}
-
-@media screen and (max-width: 480px) {
-  .reminders-container {
-    max-height: 45px;
-    padding: 1px;
-  }
-
-  .reminder-time {
-    font-size: 0.7rem;
-    padding: 1px 2px;
-  }
-
-  .reminder-title {
-    font-size: 0.7rem;
-  }
-
-  .show-more-reminders {
-    font-size: 0.65rem;
-    padding: 0 2px;
-    margin-top: 1px;
-  }
-}
-
-/* Estilos para mostrar las primeras letras del recordatorio en móvil en lugar de la hora */
-@media screen and (max-width: 768px) {
-  /* Ocultar la hora del recordatorio en móvil */
-  .reminder-time {
-    display: none;
-  }
-
-  /* Hacer que el título del recordatorio ocupe todo el espacio disponible */
-  .reminder-pill {
-    padding: 1px 4px;
-    justify-content: center;
-  }
-
-  .reminder-title {
-    max-width: 100%;
-    font-size: 0.7rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    overflow: hidden;
-    padding: 0 2px;
-  }
-}
-
-@media screen and (max-width: 480px) {
-  .reminder-pill {
-    padding: 1px 2px;
-    min-height: 14px;
-  }
-
-  .reminder-title {
-    font-size: 0.65rem;
-  }
-
-  /* Aumentar el número de caracteres visibles del título */
-  .weekday-reminders-wrapper {
-    width: 100%;
   }
 }
 
