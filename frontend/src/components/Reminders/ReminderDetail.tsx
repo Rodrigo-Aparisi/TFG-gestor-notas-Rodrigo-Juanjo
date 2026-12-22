@@ -126,9 +126,8 @@ const ReminderDetail: React.FC<ReminderDetailProps> = ({
               </button>
               <button
                 type="button"
-                className="edit-button"
+                className="edit-button btn-danger"
                 onClick={() => handleDeleteReminder(focusedReminder.id)}
-                style={{ backgroundColor: '#ff4757' }}
                 aria-label="Eliminar recordatorio"
               >
                 Eliminar

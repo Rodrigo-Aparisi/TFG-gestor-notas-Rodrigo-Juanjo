@@ -113,6 +113,7 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
 
       <StatusSelector value={selectedStatus} onChange={setSelectedStatus} />
       <button
+        className="btn-primary"
         disabled={busy || !!dateError || !!timeError}
         onClick={async () => {
           if (busy) return;

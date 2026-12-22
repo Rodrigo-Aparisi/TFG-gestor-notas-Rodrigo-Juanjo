@@ -338,7 +338,7 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
             </button>
 
             <button
-              className="create-reminder-button"
+              className="create-reminder-button btn-primary"
               onClick={() => setShowCreateForm(!showCreateForm)}
             >
               <LocalIcon className="fas fa-plus" />{' '}

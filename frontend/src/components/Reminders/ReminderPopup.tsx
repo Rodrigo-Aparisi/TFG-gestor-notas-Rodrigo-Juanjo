@@ -98,9 +98,8 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
                       Editar
                     </button>
                     <button
-                      className="edit-button"
+                      className="edit-button btn-danger"
                       onClick={() => onDeleteReminder(reminder.id)}
-                      style={{ backgroundColor: '#ff4757' }}
                     >
                       Eliminar
                     </button>
