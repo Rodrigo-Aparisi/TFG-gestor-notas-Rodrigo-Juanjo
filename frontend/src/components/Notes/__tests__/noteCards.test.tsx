@@ -1,0 +1,45 @@
+import React from 'react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import SharedNoteCard from '../SharedNoteCard';
+import GroupNotes from '../../UserGroups/GroupNotes';
+import { draftStore } from '../../../services/draftStore';
+import api, { noteService } from '../../../services/api';
+import type { GroupNote, SharedNote } from '../../../types';
+vi.mock('../../../services/api', () => ({ default: { put: vi.fn() }, noteService: { updateSharedNote: vi.fn() } }));
+const shared = { id: 's', title: 'Título', content: 'Texto', version: 1, can_edit: true, images: [], include_images: false, shared_by: 'Otro', created_at: '2026-01-01', color: null } as SharedNote;
+const props = { focusedNoteId: null, handleFocus: vi.fn(), handleFocusIndicatorClick: vi.fn(), autoResizeTextarea: vi.fn() };
+beforeEach(() => { draftStore.clear(); draftStore.activate('u'); });
+it('compartidas no guarda al salir sin cambios y conserva el fallo con reintento', async () => {
+  vi.mocked(noteService.updateSharedNote).mockRejectedValueOnce(new Error('Fallo')).mockResolvedValue({ note: { ...shared, title: 'Nueva', version: 2 } });
+  render(<SharedNoteCard note={shared} {...props} />);
+  await act(async () => { fireEvent.blur(screen.getByDisplayValue('Título')); });
+  expect(noteService.updateSharedNote).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByDisplayValue('Título'), { target: { value: 'Nueva' } });
+  await act(async () => { fireEvent.blur(screen.getByDisplayValue('Nueva')); });
+  expect(screen.getByDisplayValue('Nueva')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+  expect(await screen.findByText('Guardado')).toBeInTheDocument();
+  expect(noteService.updateSharedNote).toHaveBeenLastCalledWith('s', { title: 'Nueva', version: 1 });
+});
+it('las listas compartidas cambian el valor React sin enfocar la tarjeta', () => {
+  render(<SharedNoteCard note={shared} {...props} />);
+  fireEvent.click(screen.getByTitle('Opciones de nota'));
+  fireEvent.click(screen.getByText('Lista de viñetas'));
+  expect((screen.getByDisplayValue(/•/) as HTMLTextAreaElement).value).toContain('•');
+});
+it('can_edit falso deja Exportar y quita edición, imagen y Eliminar', () => {
+  const note = { ...shared, id: 'g', group_id: 'grupo', can_edit: false } as unknown as GroupNote;
+  const view = render(<GroupNotes note={note} currentUserId="u" onEditNote={vi.fn()} onDeleteNote={vi.fn()} handleImageUpload={vi.fn()} handleExportNote={vi.fn()} />);
+  expect((screen.getByDisplayValue('Título') as HTMLInputElement).readOnly).toBe(true);
+  expect(screen.queryByText('Eliminar')).toBeNull();
+  expect(view.container.querySelector('input[type="file"]')).toBeNull();
+  expect(screen.getByTitle('Exportar nota')).toBeInTheDocument();
+});
+it('una nota de grupo envía solo el campo cambiado, sin versión', async () => {
+  const note = { ...shared, id: 'g', group_id: 'grupo', can_edit: true } as unknown as GroupNote;
+  vi.mocked(api.put).mockResolvedValue({ data: { note: { ...note, title: 'Nueva' } } });
+  render(<GroupNotes note={note} currentUserId="u" onEditNote={vi.fn()} onDeleteNote={vi.fn()} />);
+  fireEvent.change(screen.getByDisplayValue('Título'), { target: { value: 'Nueva' } });
+  await act(async () => { fireEvent.blur(screen.getByDisplayValue('Nueva')); });
+  expect(api.put).toHaveBeenCalledWith('/user-groups/grupo/notes/g', { title: 'Nueva' });
+});
