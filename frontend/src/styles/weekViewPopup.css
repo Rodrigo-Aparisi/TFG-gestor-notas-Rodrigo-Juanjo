@@ -115,15 +115,16 @@
 
 :where(.week-view-popup-container) .footer-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 14px;
+  gap: 10px 14px;
 }
 
 :where(.week-view-popup-container) .view-full-calendar-button {
   background-color: transparent;
   padding: 10px 16px;
-  flex: 1;
-  max-width: 210px;
+  flex: 0 1 210px;
+  white-space: nowrap;
 }
 
 :where(.week-view-popup-container) .create-reminder-button {
@@ -238,6 +239,12 @@
 
   :where(.week-view-popup-container) .week-view-popup-footer {
     padding: 10px;
+  }
+
+  /* Llenan la fila; si no caben juntos, uno debajo de otro */
+  :where(.week-view-popup-container) .footer-actions > button {
+    flex: 1 1 auto;
+    justify-content: center;
   }
 }
 

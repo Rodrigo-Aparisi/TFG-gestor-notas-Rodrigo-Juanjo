@@ -439,6 +439,11 @@ test('semana: la ventana enseña los siete días y todos sus botones', async ({ 
   await atEveryWidth(page, async width => {
     await expectWholeWeek(page, '.week-view-popup-content .week-view-container', width);
     await expectNoOverlap(page, '.week-view-popup-header :is(button, h2)');
+    await expectTextInsideOf(page, '.week-view-popup-footer button');
+    await expect(page.locator('.week-view-popup .reminder-title').first()).toHaveCSS(
+      'text-align',
+      'left'
+    );
     // Los botones de arriba y de abajo están siempre en pantalla, sin mover la página
     for (const name of ['Cerrar', 'Semana siguiente', 'Ver recordatorios', 'Nuevo recordatorio'])
       await expect(page.locator('.week-view-popup').getByRole('button', { name })).toBeInViewport({
