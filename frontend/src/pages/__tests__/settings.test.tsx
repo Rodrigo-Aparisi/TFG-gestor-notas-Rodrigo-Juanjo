@@ -354,6 +354,24 @@ describe('Settings page', () => {
       await waitFor(() => expect(screen.getByLabelText('Nombre de usuario')).toHaveValue(username));
     });
 
+    it('volver a escribir el nombre antiguo mientras se guarda lo conserva', async () => {
+      const success = vi.spyOn(toast, 'success').mockClear();
+      let resolve!: (value: unknown) => void;
+      mockUpdateUser.mockReturnValueOnce(new Promise(yes => (resolve = yes)));
+      const user = userEvent.setup();
+      renderSettings();
+      await user.click(screen.getByRole('button', { name: 'Editar datos' }));
+      const field = screen.getByLabelText('Nombre de usuario');
+      await user.type(field, '2');
+      await user.type(accountField('currentPassword'), 'Actual123');
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+      await user.type(field, '{Backspace}');
+      const username = `${baseUser.username}2`;
+      await act(async () => resolve({ user: { ...baseUser, username } }));
+      await waitFor(() => expect(success).toHaveBeenCalled());
+      expect(field).toHaveValue(baseUser.username);
+    });
+
     it('corregir la contraseña nueva quita el aviso de que no coinciden', async () => {
       const user = userEvent.setup();
       renderSettings();

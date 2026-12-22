@@ -3,7 +3,7 @@ import { isRefreshConflict, waitRefreshConflict } from './refreshConflict';
 import axios from 'axios';
 import { User } from '../types';
 import { themeService } from './themeService';
-import { tokenStore, sessionClosedError, isSessionClosedError } from './tokenStore';
+import { tokenStore, sessionClosedError, isSessionClosedError, trackLogout } from './tokenStore';
 import { createSessionCoordinator } from './sessionCoordinator';
 import { createSessionBridge, ChannelPort } from './sessionBridge';
 import {
@@ -90,15 +90,33 @@ export const authService = {
     return refresh.refresh(tokenStore.get(), revision);
   },
 
-  // `signal` la cancela: quien se va de la pantalla no debe quedar dentro
+  // `signal` la cancela: quien se va de la pantalla no debe quedar dentro. La petición sigue
+  // hasta 3 s porque el servidor puede haberla aceptado ya: entonces se cierra esa sesión, y la
+  // siguiente entrada espera a que termine para que el cierre no caiga sobre ella.
   login: async (credentials: LoginCredentials, signal?: AbortSignal): Promise<AuthResponse> => {
     await waitForSessionLogouts();
     if (signal?.aborted) throw sessionClosedError();
     synchronizeSession();
     const epoch = tokenStore.epoch();
     const version = sessionVersion();
+    const request = new AbortController();
+    const sent = api.post<AuthResponse>('/auth/login', credentials, { signal: request.signal });
+    const onCancel = () => {
+      const limit = setTimeout(() => request.abort(), 3000);
+      trackLogout(
+        sent
+          .finally(() => clearTimeout(limit))
+          .then(({ data }) => {
+            // Otra pestaña ha cambiado la sesión: la cookie ya puede ser la suya
+            if (tokenStore.epoch() !== epoch || sessionVersion() !== version) return;
+            return data?.token ? authService.revokeSession(data.token) : undefined;
+          })
+          .catch(() => undefined)
+      );
+    };
+    signal?.addEventListener('abort', onCancel, { once: true });
     try {
-      const response = await api.post<AuthResponse>('/auth/login', credentials, { signal });
+      const response = await sent;
       if (signal?.aborted) throw sessionClosedError();
       if (tokenStore.epoch() !== epoch || sessionVersion() !== version) throw sessionClosedError();
       if (response.data?.token) {
@@ -112,6 +130,8 @@ export const authService = {
       if (isSessionClosedError(error)) throw error;
       if (signal?.aborted) throw sessionClosedError();
       throw new Error(getFriendlyErrorMessage(error, 'Error en el inicio de sesión'));
+    } finally {
+      signal?.removeEventListener('abort', onCancel);
     }
   },
 

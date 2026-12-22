@@ -46,6 +46,8 @@ const Settings = () => {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   // Cambia al editar, cancelar o salir: la respuesta de un guardado anterior ya no marca campos.
   const formRevision = useRef(0);
+  // Datos escritos desde el último envío o cancelación: un guardado anterior no los pisa.
+  const editedFields = useRef(new Set<string>());
   useEffect(
     () => () => {
       formRevision.current += 1;
@@ -240,6 +242,7 @@ const Settings = () => {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     formRevision.current += 1;
+    editedFields.current.add(name);
     setFieldErrors(prev => ({
       ...prev,
       [name]: '',
@@ -281,6 +284,7 @@ const Settings = () => {
     const currentSave = () =>
       savingEpoch === tokenStore.epoch() && savingVersion === sessionVersion();
     const savingRevision = formRevision.current;
+    editedFields.current.clear();
     setLoading(true);
     setFieldErrors({});
     try {
@@ -353,8 +357,8 @@ const Settings = () => {
             const { username, email } = response.user;
             setUserData(prev => ({
               ...prev,
-              username: prev.username === user?.username ? username : prev.username,
-              email: prev.email === user?.email ? email : prev.email,
+              username: editedFields.current.has('username') ? prev.username : username,
+              email: editedFields.current.has('email') ? prev.email : email,
             }));
           }
         }
@@ -662,6 +666,7 @@ const Settings = () => {
                     type="button"
                     onClick={() => {
                       formRevision.current += 1;
+                      editedFields.current.clear();
                       setFieldErrors({});
                       setUserData({
                         username: user?.username || '',
