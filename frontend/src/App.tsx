@@ -1,4 +1,5 @@
 import { PendingDrafts } from './components/Notes/SaveStatus';
+import { ConfirmHost } from './components/ConfirmHost';
 import ErrorBoundary from './components/ErrorBoundary';
 import React, { useEffect, Suspense } from 'react';
 import {
@@ -108,6 +109,7 @@ function App() {
   return (
     <ErrorBoundary>
       <AuthProvider>
+        <ConfirmHost />
         <SettingsProvider>
           <Router>
             <ResetTokenLifetime />

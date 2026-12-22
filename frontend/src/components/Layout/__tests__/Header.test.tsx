@@ -9,6 +9,7 @@ import React from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Header from '../Header';
+import { draftStore } from '../../../services/draftStore';
 
 // react-router-dom simulado.
 const mockNavigate = vi.fn();
@@ -89,8 +90,8 @@ describe('Header logout', () => {
   it('navigates to /login only after logout has finished', async () => {
     let finishLogout: () => void = () => {};
     mockLogout.mockReturnValue(
-      new Promise<void>(resolve => {
-        finishLogout = resolve;
+      new Promise<boolean>(resolve => {
+        finishLogout = () => resolve(true);
       })
     );
     const user = userEvent.setup();
@@ -105,5 +106,17 @@ describe('Header logout', () => {
       finishLogout();
     });
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/login'));
+  });
+
+  it('cancelar no navega aunque el guardado deje de estar pendiente', async () => {
+    let answer!: (closed: boolean) => void;
+    mockLogout.mockReturnValue(new Promise<boolean>(resolve => { answer = resolve; }));
+    render(<Header />);
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Cerrar Sesión' }));
+    await act(async () => {
+      draftStore.clear();
+      answer(false);
+    });
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 });

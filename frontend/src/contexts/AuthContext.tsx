@@ -1,5 +1,6 @@
 import { draftStore } from '../services/draftStore';
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
+import { cancelPendingConfirm, confirmDialog } from '../utils/confirmDialog';
 import { User } from '../types';
 import { authService } from '../services/auth';
 import { tokenStore, isSessionClosedError, trackLogout } from '../services/tokenStore';
@@ -15,7 +16,7 @@ interface AuthContextType {
   updateUserProfile: (updates: Partial<User>) => void;
   logout: (
     options?: { preserveDrafts?: boolean; discardDrafts?: boolean } | React.MouseEvent
-  ) => Promise<void>;
+  ) => Promise<boolean>;
 }
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
@@ -27,11 +28,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return initial;
   });
   const [token, setTokenState] = useState<string | null>(() => tokenStore.get());
+  const account = useRef(user?.id);
   const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('user')));
   const renderEpoch = tokenStore.epoch();
   const renderVersion = sessionVersion();
   useEffect(() => {
     const closed = () => {
+      account.current = undefined;
       draftStore.suspend();
       setUserState(null);
       setTokenState(null);
@@ -49,6 +52,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (user?.id) draftStore.activate(user.id);
   }, [user?.id]);
   const setUser = (value: User) => {
+    if (account.current !== value.id) cancelPendingConfirm();
+    account.current = value.id;
     draftStore.activate(value.id);
     setUserState(value);
     localStorage.setItem('user', JSON.stringify(value));
@@ -62,18 +67,44 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (updates.id && updates.id !== user.id) return;
     setUser({ ...user, ...updates });
   };
-  const logout = (
+  const logout = async (
     options?: { preserveDrafts?: boolean; discardDrafts?: boolean } | React.MouseEvent
-  ): Promise<void> => {
+  ): Promise<boolean> => {
+    const epoch = tokenStore.epoch();
+    const version = sessionVersion();
+    const owner = account.current;
     const preserve = options && 'preserveDrafts' in options && options.preserveDrafts;
     const discard = options && 'discardDrafts' in options && options.discardDrafts;
-    if (
-      !preserve &&
-      !discard &&
-      draftStore.hasPending() &&
-      !window.confirm('Hay texto sin guardar. ¿Quieres descartarlo y cerrar sesión?')
-    )
-      return Promise.resolve();
+    if (!preserve && !discard && draftStore.hasPending()) {
+      const asked = new Map(draftStore.pending().map(entry => [entry.key, { ...entry.fields }]));
+      const accepted = await confirmDialog({
+        title: 'Cerrar sesión',
+        message: 'Hay texto sin guardar. ¿Quieres descartarlo y cerrar sesión?',
+        confirmText: 'Descartar y cerrar sesión',
+        danger: true,
+      });
+      if (
+        !accepted ||
+        epoch !== tokenStore.epoch() ||
+        version !== sessionVersion() ||
+        owner !== account.current
+      )
+        return false;
+      // Un guardado puede acabar durante la pregunta. Solo descartamos el texto consultado.
+      if (
+        draftStore.pending().some(entry => {
+          const fields = asked.get(entry.key);
+          return (
+            !fields ||
+            (['title', 'content'] as const).some(
+              field => entry.fields[field] !== undefined && fields[field] !== entry.fields[field]
+            )
+          );
+        })
+      )
+        return false;
+    }
+    cancelPendingConfirm();
     if (preserve) draftStore.suspend();
     else draftStore.clear();
     const access = tokenStore.get();
@@ -102,7 +133,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       }
     })();
     trackLogout(ending);
-    return ending;
+    await ending;
+    return true;
   };
   useEffect(() => {
     let cancelled = false;

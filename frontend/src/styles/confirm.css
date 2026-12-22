@@ -1,0 +1,47 @@
+.confirm-host {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: color-mix(in srgb, var(--color-page) 80%, transparent);
+}
+
+.confirm-host .confirm-panel {
+  width: min(100%, 28rem);
+  max-height: 100%;
+  overflow: auto;
+  padding: 1.5rem;
+  border: 1px solid var(--color-field);
+  border-radius: 12px;
+  background: var(--color-panel);
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.confirm-host h2 {
+  margin: 0 0 1rem;
+  font-size: 1.25rem;
+}
+
+.confirm-host p {
+  margin: 0 0 1.5rem;
+  white-space: pre-line;
+}
+
+.confirm-host .confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.confirm-host button {
+  min-height: 44px;
+}
+
+.confirm-host button:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 3px;
+}
