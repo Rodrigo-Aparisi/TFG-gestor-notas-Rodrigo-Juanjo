@@ -163,3 +163,47 @@ export async function lowContrastTexts(page: Page, selector: string, minimum = 4
     [selector, minimum] as const
   );
 }
+
+// El aspecto de cada elemento de la página, para comparar la misma pantalla en dos momentos
+export async function looks(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const PROPS = [
+      'font-family font-size font-weight line-height letter-spacing text-align text-transform',
+      'color background-color background-image border-radius box-shadow opacity display position',
+      'border-top-width border-top-color border-left-width padding margin gap width height',
+      'flex-direction justify-content align-items overflow z-index cursor transform',
+    ]
+      .join(' ')
+      .split(' ');
+    // Los testimonios de la portada cambian solos cada pocos segundos
+    const all = [...document.querySelectorAll('.app *')].filter(
+      el => !el.closest('.testimonials-section')
+    );
+    return all.map(el => {
+      const style = getComputedStyle(el);
+      const name = `${el.tagName.toLowerCase()}.${(el.getAttribute('class') || '').trim().replace(/\s+/g, '.')}`;
+      return `${name} ${PROPS.map(prop => `${prop}:${style.getPropertyValue(prop)}`).join('; ')}`;
+    });
+  });
+}
+
+// Letras que no son Poppins y botones dorados con otro oro. Los iconos de fuente no cuentan.
+export async function offStyle(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const found = new Set<string>();
+    for (const el of document.querySelectorAll('body *')) {
+      const box = el.getBoundingClientRect();
+      if (!box.width || !box.height) continue;
+      const style = getComputedStyle(el);
+      const name = `${el.tagName.toLowerCase()}.${el.getAttribute('class') || ''}`;
+      const ownText = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent!.trim());
+      if ((ownText || el.matches('input,textarea,select')) && !/^"?Poppins/.test(style.fontFamily))
+        found.add(`${name}: letra ${style.fontFamily.slice(0, 40)}`);
+      const [r, g, b, a = 1] = (style.backgroundColor.match(/[\d.]+/g) || []).map(Number);
+      const gold = a > 0.9 && r > 200 && g > 150 && g < 230 && b < 90;
+      if (gold && el.matches('button, a') && style.backgroundColor !== 'rgb(255, 198, 0)')
+        found.add(`${name}: fondo ${style.backgroundColor}`);
+    }
+    return [...found];
+  });
+}

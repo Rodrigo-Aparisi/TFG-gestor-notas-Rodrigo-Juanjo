@@ -4,7 +4,9 @@ import {
   expectInsideScreen,
   expectNoOverlap,
   expectTextInsideOf,
+  looks,
   lowContrastTexts,
+  offStyle,
   WIDTHS,
 } from '../helpers/layout';
 import { apiToken, auth, createUser, loginUI, TestUser } from '../helpers/users';
@@ -81,6 +83,45 @@ test('notas: buscador, filtros y botones caben y no se pisan', async ({ page, re
   });
 });
 
+test('notas: en el móvil el texto ocupa lo justo y los iconos van en una fila', async ({
+  page,
+  request,
+}) => {
+  const user = await createUser(request);
+  const response = await request.post('/api/notes', {
+    data: { title: 'Compra', content: 'pan, leche, fruta y verdura para la semana. '.repeat(5) },
+    headers: auth(await apiToken(request, user)),
+  });
+  expect(response.status()).toBe(201);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loginUI(page, user);
+  const card = page.locator('.note-card');
+  await expect(card).toHaveCount(1);
+  await settled(page);
+  const spare = () =>
+    card.locator('textarea').evaluate((area: HTMLTextAreaElement) => {
+      const shown = area.clientHeight;
+      const copy = area.cloneNode() as HTMLTextAreaElement;
+      copy.value = area.value;
+      copy.style.height = 'auto';
+      area.after(copy);
+      const needed = Math.max(copy.scrollHeight, copy.clientHeight);
+      copy.remove();
+      return Math.abs(shown - needed);
+    });
+  await expect.poll(spare, { message: 'alto que sobra o falta en el texto' }).toBeLessThan(6);
+  // Al girar el móvil el texto se vuelve a medir
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect.poll(spare, { message: 'alto que sobra o falta al girar' }).toBeLessThan(6);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await settled(page);
+  const tops = await card
+    .locator('.note-actions-bottom button:visible')
+    .evaluateAll(buttons => buttons.map(b => Math.round(b.getBoundingClientRect().top)));
+  expect(tops.length).toBeGreaterThan(2);
+  expect(Math.max(...tops) - Math.min(...tops), `arriba de cada botón: ${tops}`).toBeLessThan(8);
+});
+
 test('compartir: el panel cabe en la nota y sus textos se leen', async ({ page, request }) => {
   const owner = await createUser(request);
   const friend = await createUser(request);
@@ -125,6 +166,24 @@ test('compartir: el panel cabe en la nota y sus textos se leen', async ({ page, 
   });
 });
 
+test('cabecera: el nombre de la web, el menú y la cuenta no se pisan', async ({
+  page,
+  request,
+}) => {
+  await loginUI(page, await createUser(request));
+  await page.goto('/notes');
+  const parts = '.logo-text, .nav-icons .icon-button, .mobile-menu-toggle, .user-menu-trigger';
+  const check = async () => {
+    await expectInsideScreen(page, parts);
+    await expectNoOverlap(page, parts);
+  };
+  await atEveryWidth(page, check);
+  // Entre móvil y tableta tampoco: ahí el menú se abre con el botón de las tres rayas
+  await page.setViewportSize({ width: 601, height: 900 });
+  await settled(page);
+  await check();
+});
+
 test('grupo: sus notas y sus botones caben', async ({ page, request }) => {
   const user = await createUser(request);
   const headers = auth(await apiToken(request, user));
@@ -144,7 +203,10 @@ test('grupo: sus notas y sus botones caben', async ({ page, request }) => {
   await page.goto('/groups');
   await page.getByText('Olimpo').first().click();
   await expect(page.locator('.note-card')).toHaveCount(3);
-  await atEveryWidth(page, async () => {
+  await atEveryWidth(page, async width => {
+    // Con sitio de sobra el contenido va al lado de la lista, no debajo de ella
+    if (width > 768)
+      expect((await page.locator('.groups-main').boundingBox())!.x).toBeGreaterThan(200);
     await expectInsideScreen(page, '.note-card, .note-card button');
     await expectNoOverlap(page, '.note-card');
     await expectNoOverlap(page, '.note-card button');
@@ -215,7 +277,10 @@ test('semana: se ven los siete días en la página de recordatorios', async ({ p
   await page.goto('/reminders');
   await expect(page.locator('.week-view-container .reminder-pill').first()).toBeVisible();
 
-  await atEveryWidth(page, width => expectWholeWeek(page, '.week-view-container', width));
+  await atEveryWidth(page, async width => {
+    await expectWholeWeek(page, '.week-view-container', width);
+    await expectTextInsideOf(page, '.nav-button');
+  });
 });
 
 test('semana: la ventana enseña los siete días y todos sus botones', async ({ page, request }) => {
@@ -251,7 +316,7 @@ test('registro: con todos los errores a la vista no se corta nada', async ({ pag
     await expectInsideScreen(page, '.wrapper');
     await expectNoOverlap(
       page,
-      '.form-box.register :is(h2, input, .error-message, .btn, .linkTxt)'
+      '.form-box.register :is(h1, input, .error-message, .btn, .linkTxt)'
     );
     for (const part of [form.getByRole('heading'), form.locator('.login-link')]) {
       await part.scrollIntoViewIfNeeded();
@@ -293,4 +358,61 @@ test('portada: después de pasar por ella, permisos y propiedad se ven', async (
   await page.getByRole('button', { name: 'Ir a grupos' }).click();
   await page.getByText('Olimpo').first().click();
   await expect(page.getByRole('region', { name: 'Propiedad del grupo' })).toHaveCSS('opacity', '1');
+});
+
+async function ready(page: Page) {
+  await expect(page.locator('.main-content > *').first()).toBeVisible();
+  await expect(page.locator('.page-loader')).toHaveCount(0);
+  await page.waitForLoadState('networkidle');
+  await settled(page);
+}
+
+// Sin recargar: los estilos de las páginas visitadas se quedan cargados
+async function goInside(page: Page, path: string) {
+  await page.evaluate(to => {
+    window.history.pushState({}, '', to);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, path);
+  await ready(page);
+}
+
+async function sameLooks(page: Page, paths: string[]) {
+  const direct: Record<string, string[]> = {};
+  for (const path of paths) {
+    await page.goto(path);
+    await ready(page);
+    direct[path] = await looks(page);
+    expect.soft(await offStyle(page), `letra y oro en ${path}`).toEqual([]);
+    await page.screenshot({
+      path: test.info().outputPath(`${path.slice(1) || 'portada'}.png`),
+      fullPage: true,
+    });
+  }
+  // Primera vuelta, para cargar todas las hojas; en la segunda se compara
+  for (const path of paths) await goInside(page, path);
+  for (const path of paths) {
+    await goInside(page, path);
+    const after = await looks(page);
+    const changed = after.filter((look, i) => look !== direct[path][i]);
+    expect.soft(after.length, `elementos en ${path}`).toBe(direct[path].length);
+    expect.soft(changed.slice(0, 8), `${path}: ${changed.length} cambian`).toEqual([]);
+  }
+}
+
+test('estilo: cada página pública se ve igual vengas de donde vengas', async ({ page }) => {
+  await sameLooks(page, ['/', '/login', '/forgot-password']);
+});
+
+test('estilo: cada página de la cuenta se ve igual vengas de donde vengas', async ({
+  page,
+  request,
+}) => {
+  const user = await createUser(request);
+  const headers = auth(await apiToken(request, user));
+  const [, deleted] = await createNotes(request, user, ['Primera', 'Borrada']);
+  expect((await request.delete(`/api/notes/${deleted}`, { headers })).ok()).toBe(true);
+  const group = await request.post('/api/user-groups', { data: { name: 'Olimpo' }, headers });
+  expect(group.status(), await group.text()).toBe(201);
+  await loginUI(page, user);
+  await sameLooks(page, ['/', '/notes', '/trash', '/groups', '/reminders', '/settings']);
 });
