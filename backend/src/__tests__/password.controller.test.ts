@@ -1,3 +1,11 @@
+const enqueue = jest.fn(),
+  wake = jest.fn();
+jest.mock(
+  '../email/jobs',
+  () => ({ enqueuePasswordReset: (...args: unknown[]) => enqueue(...args) }),
+  { virtual: true }
+);
+jest.mock('../email/worker', () => ({ wakeEmailWorker: () => wake() }), { virtual: true });
 import { Request, Response } from 'express';
 import { passwordController } from '../controllers/passwordController';
 import { passwordResets } from '../services/passwordReset';
@@ -46,16 +54,19 @@ describe('passwordController', () => {
       expect(r.status).toHaveBeenCalledWith(200);
       expect(r.json).toHaveBeenCalledWith(generic);
       expect(emailService.sendPasswordResetEmail).not.toHaveBeenCalled();
+      expect(wake).toHaveBeenCalledTimes(1);
     });
-    it('generates token, executes 2 queries and sends email when email exists', async () => {
+    it('encola y despierta sin emitir token ni esperar SMTP', async () => {
       const r = response();
       await passwordController.requestReset(req({ email }), r as unknown as Response);
-      expect(passwordResets.issue).toHaveBeenCalledWith(email);
-      expect(emailService.sendPasswordResetEmail).toHaveBeenCalledWith(email, token, 'Ana');
+      expect(enqueue).toHaveBeenCalledWith(email);
+      expect(wake).toHaveBeenCalledTimes(1);
+      expect(passwordResets.issue).not.toHaveBeenCalled();
+      expect(emailService.sendPasswordResetEmail).not.toHaveBeenCalled();
       expect(r.json).toHaveBeenCalledWith(generic);
     });
     it('returns 500 on database error', async () => {
-      jest.mocked(passwordResets.issue).mockRejectedValue(new Error(token));
+      enqueue.mockRejectedValue(new Error(token));
       const r = response();
       await passwordController.requestReset(req({ email }), r as unknown as Response);
       expect(r.status).toHaveBeenCalledWith(200);
@@ -136,7 +147,9 @@ describe('passwordController', () => {
     await passwordController.requestReset(req({ email }), r as unknown as Response);
     expect(r.status).toHaveBeenCalledWith(200);
     expect(r.json).toHaveBeenCalledWith(generic);
-    expect(logger.error).toHaveBeenCalled();
+    expect(enqueue).toHaveBeenCalledWith(email);
+    expect(wake).toHaveBeenCalledTimes(1);
+    expect(emailService.sendPasswordResetEmail).not.toHaveBeenCalled();
     expect(JSON.stringify(jest.mocked(logger.error).mock.calls).includes(token)).toBe(false);
   });
   it('fallo de validación es temporal', async () => {

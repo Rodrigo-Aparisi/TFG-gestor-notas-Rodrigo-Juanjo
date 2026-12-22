@@ -4,7 +4,7 @@ describe('buildTransportOptions (spec A 3.1)', () => {
   it('keeps the Gmail transport of today when SMTP_HOST is absent', () => {
     expect(
       buildTransportOptions({ EMAIL_USER: 'app@gmail.test', EMAIL_APP_PASSWORD: 'pw' })
-    ).toEqual({ service: 'gmail', auth: { user: 'app@gmail.test', pass: 'pw' } });
+    ).toMatchObject({ service: 'gmail', auth: { user: 'app@gmail.test', pass: 'pw' } });
   });
 
   it('takes an empty SMTP_HOST as absent', () => {
@@ -14,7 +14,7 @@ describe('buildTransportOptions (spec A 3.1)', () => {
   });
 
   it('uses SMTP_HOST with port 587, no TLS and no auth by default', () => {
-    expect(buildTransportOptions({ SMTP_HOST: 'mailpit' })).toEqual({
+    expect(buildTransportOptions({ SMTP_HOST: 'mailpit' })).toMatchObject({
       host: 'mailpit',
       port: 587,
       secure: false,
@@ -30,7 +30,7 @@ describe('buildTransportOptions (spec A 3.1)', () => {
         SMTP_USER: 'app',
         SMTP_PASS: 'secret',
       })
-    ).toEqual({
+    ).toMatchObject({
       host: 'smtp.example.test',
       port: 465,
       secure: true,
@@ -62,3 +62,19 @@ describe('mailFrom', () => {
     expect(() => mailFrom({ MAIL_FROM: 'olympus' })).toThrow('MAIL_FROM must be an email address');
   });
 });
+
+it.each([{ SMTP_HOST: 'mailpit' }, { EMAIL_USER: 'a@example.test' }])(
+  'limita SMTP por debajo de la reserva',
+  env => {
+    const options = buildTransportOptions(env);
+    for (const key of [
+      'connectionTimeout',
+      'greetingTimeout',
+      'socketTimeout',
+      'dnsTimeout',
+    ] as const) {
+      expect(options[key]).toBeGreaterThan(0);
+      expect(options[key]).toBeLessThan(60000);
+    }
+  }
+);

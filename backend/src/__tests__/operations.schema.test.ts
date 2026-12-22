@@ -103,3 +103,27 @@ it.each([0, -1, 1.5, '2'])('rechaza versión inválida %s', async version => {
     expect(schema.safeParse({ title: 'Nueva', version }).success).toBe(false);
   }
 });
+
+it('permite hoy sin hora y explica una hora pasada', () => {
+  jest.useFakeTimers().setSystemTime(new Date('2026-12-22T18:00:00Z'));
+  try {
+    expect(
+      createReminderSchema.safeParse({
+        title: 'Hoy',
+        dateTime: '2026-12-22T12:00:00Z',
+        hasTime: false,
+      }).success
+    ).toBe(true);
+    const result = createReminderSchema.safeParse({
+      title: 'Pasado',
+      dateTime: '2026-12-22T17:00:00Z',
+      hasTime: true,
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0].message).toBe('Esa hora ya ha pasado');
+    }
+  } finally {
+    jest.useRealTimers();
+  }
+});

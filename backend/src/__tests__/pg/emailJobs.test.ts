@@ -1,0 +1,165 @@
+import { PoolClient } from 'pg';
+import { createTestDb, TestDb } from '../helpers/testDb';
+let db: TestDb, now: Date, user: string;
+// require mantiene comprobable el commit rojo, anterior al módulo de la cola.
+let jobs: any;
+beforeAll(async () => {
+  db = await createTestDb();
+  jobs = require('../../email/jobs').createEmailJobs(db.pool, () => now);
+});
+beforeEach(async () => {
+  await db.pool.query('TRUNCATE users CASCADE');
+  now = new Date('2026-01-15T10:00:00Z');
+  user = (
+    await db.pool.query(
+      "INSERT INTO users(username,email,password) VALUES('Correo','correo@example.test','x') RETURNING id"
+    )
+  ).rows[0].id;
+});
+afterAll(async () => {
+  if (db) {
+    await db.drop();
+  }
+});
+async function tx(work: (c: PoolClient) => Promise<void>) {
+  const c = await db.pool.connect();
+  try {
+    await c.query('BEGIN');
+    await work(c);
+    await c.query('COMMIT');
+  } catch (e) {
+    await c.query('ROLLBACK');
+    throw e;
+  } finally {
+    c.release();
+  }
+}
+async function reminder(date = '2026-01-15 11:20:00', timed = true) {
+  let id = '';
+  await tx(async c => {
+    id = (
+      await c.query(
+        'INSERT INTO reminders(title,user_id,date_time,has_time,send_email) VALUES($1,$2,$3,$4,true) RETURNING id',
+        ['Sintética', user, date, timed]
+      )
+    ).rows[0].id;
+    await jobs.syncReminderJob(c, id);
+  });
+  return id;
+}
+const row = async (id: string) =>
+  (await db.pool.query('SELECT * FROM email_jobs WHERE reminder_id=$1', [id])).rows[0];
+async function change(id: string, sql: string) {
+  await tx(async c => {
+    await c.query('UPDATE reminders SET ' + sql + ' WHERE id=$1', [id]);
+    await jobs.syncReminderJob(c, id);
+  });
+}
+it.each([
+  ['2026-03-29 04:00:00', true, '2026-03-29T01:00:00.000Z', '2026-03-29T02:00:00.000Z'],
+  ['2026-10-25 04:00:00', true, '2026-10-25T02:00:00.000Z', '2026-10-25T03:00:00.000Z'],
+  ['2026-03-29 12:00:00', false, '2026-03-28T08:00:00.000Z', '2026-03-29T22:00:00.000Z'],
+  ['2026-10-25 12:00:00', false, '2026-10-24T07:00:00.000Z', '2026-10-25T23:00:00.000Z'],
+])('calcula Madrid y cambio horario: %s, con hora %s', async (date, timed, send, deadline) => {
+  const j = await row(await reminder(date as string, timed as boolean));
+  expect(j.send_at.toISOString()).toBe(send);
+  expect(j.deadline_at.toISOString()).toBe(deadline);
+});
+it('dentro de 20 minutos sale ahora; dos procesos solo reservan una vez', async () => {
+  const id = await reminder();
+  expect((await row(id)).next_attempt_at).toEqual(now);
+  const claimed = await Promise.all([jobs.claimEmailJob(), jobs.claimEmailJob()]);
+  expect(claimed.filter(Boolean)).toHaveLength(1);
+  expect(claimed.find(Boolean).attempts).toBe(1);
+});
+it('reintenta a 1, 5, 15, 30 minutos y cada hora, sin pasar el límite', async () => {
+  const id = await reminder('2026-01-16 12:00:00', false);
+  now = new Date('2026-01-15T10:00:00Z');
+  for (const delay of [1, 5, 15, 30, 60, 60]) {
+    const job = await jobs.claimEmailJob();
+    expect(job).not.toBeNull();
+    await jobs.finishEmailJob(job, false);
+    expect((await row(id)).next_attempt_at).toEqual(new Date(+now + delay * 60000));
+    expect(await jobs.claimEmailJob()).toBeNull();
+    now = new Date(+now + delay * 60000);
+  }
+  now = new Date(+(await row(id)).deadline_at - 1000);
+  const job = await jobs.claimEmailJob();
+  await jobs.finishEmailJob(job, false);
+  expect((await row(id)).next_attempt_at).toBeNull();
+  now = (await row(id)).deadline_at;
+  expect(await jobs.claimEmailJob()).toBeNull();
+});
+it('recupera reserva caducada y rechaza confirmación de la reserva anterior', async () => {
+  const id = await reminder(),
+    old = await jobs.claimEmailJob();
+  now = new Date(+now + 300000);
+  const replacement = await jobs.claimEmailJob();
+  expect(replacement.lease_token).not.toBe(old.lease_token);
+  await jobs.finishEmailJob(old, true);
+  expect((await row(id)).sent_at).toBeNull();
+  await jobs.finishEmailJob(replacement, true);
+  expect((await row(id)).sent_at).toEqual(now);
+});
+it('editar hora durante envío no confirma la hora nueva; título y completar/reabrir no repiten', async () => {
+  const id = await reminder(),
+    old = await jobs.claimEmailJob();
+  await change(id, "date_time='2026-01-15 11:30:00'");
+  await jobs.finishEmailJob(old, true);
+  expect((await row(id)).sent_at).toBeNull();
+  await jobs.finishEmailJob(await jobs.claimEmailJob(), true);
+  await change(id, "title='Otro'");
+  await change(id, 'status_id=2');
+  await change(id, 'status_id=1');
+  expect(await jobs.claimEmailJob()).toBeNull();
+  expect((await row(id)).sent_at).not.toBeNull();
+});
+it('completar antes de enviar se relee; borrar durante envío no deja fila', async () => {
+  const id = await reminder(),
+    job = await jobs.claimEmailJob();
+  await change(id, 'status_id=2');
+  expect(await jobs.readReminder(job)).toBeNull();
+  await db.pool.query('DELETE FROM reminders WHERE id=$1', [id]);
+  await expect(jobs.finishEmailJob(job, true)).resolves.toBeUndefined();
+  expect(await row(id)).toBeUndefined();
+});
+it('si SMTP acepta y pierde respuesta se reintenta; borrar en el envío no rompe el proceso', async () => {
+  const id = await reminder();
+  const send = jest
+    .fn()
+    .mockRejectedValueOnce(new Error('respuesta perdida'))
+    .mockResolvedValue(true);
+  const worker = require('../../email/worker');
+  const sender = { sendReminderEmail: send, sendPasswordResetEmail: jest.fn() };
+  await worker.runEmailJob(jobs, sender);
+  expect(send).toHaveBeenCalledTimes(1);
+  now = new Date(+now + 60000);
+  send.mockImplementationOnce(async () => {
+    await db.pool.query('DELETE FROM reminders WHERE id=$1', [id]);
+    return true;
+  });
+  await expect(worker.runEmailJob(jobs, sender)).resolves.toBe(true);
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(await row(id)).toBeUndefined();
+});
+it('encolar reset no emite tokens, coalesce pendientes y limpia los de más de un día', async () => {
+  await jobs.enqueuePasswordReset(' CORREO@example.test ');
+  await jobs.enqueuePasswordReset('correo@example.test');
+  await jobs.enqueuePasswordReset('ausente@example.test');
+  expect((await db.pool.query('SELECT * FROM email_jobs')).rowCount).toBe(1);
+  expect((await db.pool.query('SELECT * FROM auth_reset_digests')).rowCount).toBe(0);
+  now = new Date(+now + 86400001);
+  await jobs.claimEmailJob();
+  expect((await db.pool.query('SELECT * FROM email_jobs')).rowCount).toBe(0);
+});
+it('fallo al sincronizar cola revierte también el recordatorio', async () => {
+  await db.pool.query(
+    "CREATE FUNCTION c_queue_fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'sintético'; END $$; CREATE TRIGGER c_queue_fail BEFORE INSERT ON email_jobs FOR EACH ROW EXECUTE FUNCTION c_queue_fail()"
+  );
+  try {
+    await expect(reminder()).rejects.toThrow();
+    expect((await db.pool.query('SELECT * FROM reminders')).rowCount).toBe(0);
+  } finally {
+    await db.pool.query('DROP TRIGGER c_queue_fail ON email_jobs; DROP FUNCTION c_queue_fail()');
+  }
+});

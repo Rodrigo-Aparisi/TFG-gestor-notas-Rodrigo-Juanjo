@@ -12,7 +12,12 @@ const post = (path: string, body: object) =>
     .set(H)
     .send(body)
     .then(r => r);
-const issue = () => post('request-reset', { email });
+const advanceWorker = () => require('../../email/worker').runEmailJob();
+const issue = async () => {
+  const response = await post('request-reset', { email });
+  await advanceWorker();
+  return response;
+};
 const confirm = (token: string) => post('reset', { token, newPassword: 'Nueva123' });
 const validate = (token: string) => post('validate-token', { token });
 beforeAll(async () => {
@@ -275,11 +280,13 @@ it('el correo solo se intenta después del COMMIT visible en otra conexión', as
       return false;
     }
   );
-  const known = await issue(),
+  const known = await post('request-reset', { email }),
     absent = await post('request-reset', { email: 'ausente@example.test' });
   expect(known.status).toBe(200);
   expect(absent.status).toBe(200);
   expect(known.body).toEqual(absent.body);
+  expect(mail).not.toHaveBeenCalled();
+  await advanceWorker();
   expect(mail).toHaveBeenCalledTimes(1);
   expect(seen).toEqual([1]);
 });

@@ -57,7 +57,7 @@ describe('email templates', () => {
     const mod = freshModule();
     await expect(
       mod.emailService.sendReminderEmail('u-1', 'Dentista', '', new Date())
-    ).resolves.toBe(false);
+    ).rejects.toThrow();
     expect(sendMail).not.toHaveBeenCalled();
   });
 
@@ -124,4 +124,18 @@ describe('contact form', () => {
       }
     }
   });
+});
+
+it('sin hora no inventa una hora y SMTP fallido rechaza', async () => {
+  const mod = freshModule();
+  mod.loadEmailTemplates();
+  // El quinto argumento forma parte del contrato nuevo; compatible con el commit rojo.
+  const send = mod.emailService.sendReminderEmail as (...args: unknown[]) => Promise<unknown>;
+  await send('u-1', 'Día', '', new Date('2026-12-22T12:00:00Z'), false);
+  expect(sendMail.mock.calls[0][0].text).not.toContain('HORA:');
+  expect(sendMail.mock.calls[0][0].html).not.toContain('Hora:');
+  sendMail.mockRejectedValueOnce(new Error('smtp_sintético'));
+  await expect(
+    mod.emailService.sendPasswordResetEmail('a@example.test', 'token', 'Ana')
+  ).rejects.toThrow();
 });
