@@ -1,5 +1,5 @@
-import { filterNotes, initialNoteFilters } from '../components/Notes/NoteSort';
-import React, { useMemo, useState } from 'react';
+import { filterNotes, initialNoteFilters, NoteFilters } from '../components/Notes/NoteSort';
+import React, { useCallback, useMemo, useState } from 'react';
 import '../styles/notes.css';
 import { useNotes } from '../hooks/useNotes';
 import { useGroups } from '../hooks/useNoteGroups';
@@ -11,6 +11,10 @@ import { useGroupActions } from '../hooks/useGroupActions';
 import { NotesProvider } from '../contexts/NotesContext';
 import GroupSidebar from '../components/Notes/GroupSidebar';
 import NotesContent from '../components/Notes/NotesContent';
+
+// Only title/content fields inside the note list hold its current membership and order.
+const isListField = (target: EventTarget | null): target is HTMLElement =>
+  target instanceof HTMLElement && target.matches('.masonry-grid .note-content input[type="text"], .masonry-grid .note-content textarea');
 
 const Notes: React.FC = () => {
   // Hooks personalizados
@@ -32,7 +36,7 @@ const Notes: React.FC = () => {
     handleDeleteNote,
     handleDeleteMarkedNotes,
     handleToggleMark,
-    handleTogglePin,
+    handleTogglePin: togglePin,
     setNewNote,
     setMarkedNotes,
     handleExportNote,
@@ -132,7 +136,26 @@ const Notes: React.FC = () => {
         : notes.filter(note => groups.find(g => g.id === activeGroup)?.noteIds.includes(note.id)),
     [notes, groups, activeGroup]
   );
-  const filteredNotes = useMemo(() => filterNotes(groupNotes, filters), [groupNotes, filters]);
+  const sortedNotes = useMemo(() => filterNotes(groupNotes, filters), [groupNotes, filters]);
+  const [heldList, setHeldList] = useState<{ ids: string[]; filters: NoteFilters; group: string; tab: string } | null>(null);
+  const holding = heldList && heldList.filters === filters && heldList.group === activeGroup && heldList.tab === activeTab;
+  const filteredNotes = useMemo(() => {
+    if (!holding) return sortedNotes;
+    const current = new Map(notes.map(note => [note.id, note]));
+    // Deleted notes disappear immediately; edited notes stay in their original columns.
+    return heldList.ids.flatMap(id => { const note = current.get(id); return note ? [note] : []; });
+  }, [holding, heldList, sortedNotes, notes]);
+  const handleTogglePin = useCallback(async (id: string, event: React.MouseEvent) => {
+    setHeldList(null);
+    await togglePin(id, event);
+  }, [togglePin]);
+  const holdList = (event: React.FocusEvent<HTMLDivElement>) => {
+    if (!isListField(event.target) || holding) return;
+    setHeldList({ ids: sortedNotes.map(note => note.id), filters, group: activeGroup, tab: activeTab });
+  };
+  const releaseList = (event: React.FocusEvent<HTMLDivElement>) => {
+    if (isListField(event.target) && (!isListField(event.relatedTarget) || !event.currentTarget.contains(event.relatedTarget))) setHeldList(null);
+  };
 
   // Create context value for NotesProvider - eliminates prop drilling
   const notesContextValue = useMemo(
@@ -194,7 +217,7 @@ const Notes: React.FC = () => {
 
   return (
     <NotesProvider value={notesContextValue}>
-      <div className="notes-layout">
+      <div className="notes-layout" onFocusCapture={holdList} onBlurCapture={releaseList}>
         {/* Sidebar */}
         <GroupSidebar
           groups={groups}
