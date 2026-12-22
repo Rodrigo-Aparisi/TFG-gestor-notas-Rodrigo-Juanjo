@@ -1,5 +1,5 @@
 import { filterNotes, initialNoteFilters, NoteFilters } from '../components/Notes/NoteSort';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import '../styles/notes.css';
 import { useNotes } from '../hooks/useNotes';
 import { useGroups } from '../hooks/useNoteGroups';
@@ -12,12 +12,14 @@ import { NotesProvider } from '../contexts/NotesContext';
 import GroupSidebar from '../components/Notes/GroupSidebar';
 import NotesContent from '../components/Notes/NotesContent';
 
-// Only title/content fields inside the note list hold its current membership and order.
+// La edición inicia la retención; cualquier control de la lista la mantiene.
 const isListField = (target: EventTarget | null): target is HTMLElement =>
   target instanceof HTMLElement &&
   target.matches(
     '.masonry-grid .note-content input[type="text"], .masonry-grid .note-content textarea'
   );
+const listOf = (target: EventTarget | null) =>
+  target instanceof HTMLElement ? target.closest('.masonry-grid') : null;
 
 const Notes: React.FC = () => {
   // Hooks personalizados
@@ -146,6 +148,14 @@ const Notes: React.FC = () => {
     group: string;
     tab: string;
   } | null>(null);
+  useEffect(() => {
+    // Retirar un elemento enfocado puede no emitir blur. El siguiente foco exterior libera la lista.
+    const releaseOutside = (event: FocusEvent) => {
+      if (!listOf(event.target)) setHeldList(null);
+    };
+    document.addEventListener('focusin', releaseOutside);
+    return () => document.removeEventListener('focusin', releaseOutside);
+  }, []);
   const holding =
     heldList &&
     heldList.filters === filters &&
@@ -177,10 +187,7 @@ const Notes: React.FC = () => {
     });
   };
   const releaseList = (event: React.FocusEvent<HTMLDivElement>) => {
-    if (
-      isListField(event.target) &&
-      (!isListField(event.relatedTarget) || !event.currentTarget.contains(event.relatedTarget))
-    )
+    if (listOf(event.target) && listOf(event.target) !== listOf(event.relatedTarget))
       setHeldList(null);
   };
 

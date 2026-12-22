@@ -132,6 +132,34 @@ it.each(['orden', 'búsqueda', 'fecha', 'fijado'])(
     });
   }
 );
+it.each(['Fijar nota', 'Compartir nota', 'Eliminar'])(
+  'G7 mantiene el foco y el orden al pasar del texto al botón %s',
+  async label => {
+    const { container } = await edit();
+    const card = container.querySelector('[data-note-id=b]') as HTMLElement;
+    const button =
+      label === 'Eliminar' ? within(card).getByText(label) : within(card).getByTitle(label);
+    act(() => button.focus());
+    expect(button).toHaveFocus();
+    expect(container.querySelector('[data-note-id=b]')).toBe(card);
+    expect(first(container)).toBe('a');
+    act(() => screen.getByPlaceholderText('Añade una nota...').focus());
+    await waitFor(() => expect(first(container)).toBe('b'));
+  }
+);
+it('G7 libera la lista al recibir foco fuera aunque la tarjeta enfocada desaparezca sin blur', async () => {
+  const { container, textarea } = await edit();
+  // El navegador puede retirar el elemento enfocado sin emitir blur.
+  textarea.remove();
+  const outside = document.createElement('button');
+  document.body.append(outside);
+  try {
+    act(() => outside.focus());
+    await waitFor(() => expect(first(container)).toBe('b'));
+  } finally {
+    outside.remove();
+  }
+});
 it('G7 borrar elimina la tarjeta aunque haya una edición activa', async () => {
   const { container } = await edit();
   vi.spyOn(window, 'confirm').mockReturnValue(true);
