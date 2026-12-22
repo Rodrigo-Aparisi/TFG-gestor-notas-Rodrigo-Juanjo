@@ -1,11 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import toast from 'react-hot-toast';
 import { authService } from '../services/auth';
 import { useAuth } from '../contexts/AuthContext';
-import { AiOutlineEye, AiOutlineEyeInvisible, AiOutlineMail, AiOutlineUser } from 'react-icons/ai';
+import { AiOutlineEye, AiOutlineEyeInvisible } from 'react-icons/ai';
 import PasswordStrengthIndicator from '../components/Auth/PasswordStrengthIndicator';
-import '../styles/login.css';
+import '../styles/auth.css';
 
 interface LocationState {
   message?: string;
@@ -21,6 +20,9 @@ interface RegisterData {
   email: string;
   password: string;
 }
+
+const isValidPassword = (password: string) =>
+  password.length >= 8 && [/[A-Z]/, /[a-z]/, /[0-9]/].every(rule => rule.test(password));
 
 const Login: React.FC = () => {
   const navigate = useNavigate();
@@ -116,17 +118,11 @@ const Login: React.FC = () => {
         // Sincronizar AuthContext (fuente de verdad) tras el login.
         setToken(response.token);
         setUser(response.user);
-        toast.success(`¡Bienvenido ${response.user.username}!`, {
-          duration: 3000,
-        });
         navigate('/notes', { replace: true });
       }
     } catch (error: unknown) {
       console.error('Error en el login:');
       const errorMessage = error instanceof Error ? error.message : 'Error en el inicio de sesión';
-      toast.error(errorMessage, {
-        duration: 4000,
-      });
       setError(errorMessage);
     } finally {
       submitting.current = false;
@@ -134,35 +130,14 @@ const Login: React.FC = () => {
     }
   };
 
-  // Validar fortaleza de contraseña
-  const validatePasswordStrength = (password: string): boolean => {
-    const requirements = [
-      { test: password.length >= 8, message: 'Mínimo 8 caracteres' },
-      { test: /[A-Z]/.test(password), message: 'Al menos una mayúscula' },
-      { test: /[a-z]/.test(password), message: 'Al menos una minúscula' },
-      { test: /[0-9]/.test(password), message: 'Al menos un número' },
-    ];
-
-    const failedRequirements = requirements.filter(req => !req.test);
-
-    if (failedRequirements.length > 0) {
-      const errors = failedRequirements.map(req => req.message).join('\n');
-      toast.error(`Contraseña inválida:\n${errors}`, {
-        duration: 5000,
-      });
-      return false;
-    }
-
-    return true;
-  };
-
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting.current) return;
     setError('');
 
-    // Validar fortaleza de contraseña antes de enviar
-    if (!validatePasswordStrength(registerData.password)) {
+    // Lo que falta ya lo detalla la lista de requisitos, debajo del campo
+    if (!isValidPassword(registerData.password)) {
+      setError('La contraseña no cumple los requisitos');
       return;
     }
 
@@ -171,9 +146,6 @@ const Login: React.FC = () => {
     try {
       const response = await authService.register(registerData);
       if (response) {
-        toast.success('¡Registro exitoso! Ahora puedes iniciar sesión', {
-          duration: 4000,
-        });
         setSuccessMessage('Registro exitoso');
         setLoginData({ email: registerData.email, password: '' });
         setRegisterData({
@@ -186,10 +158,6 @@ const Login: React.FC = () => {
     } catch (error: unknown) {
       console.error('Error en el registro:');
       const errorMessage = error instanceof Error ? error.message : 'Error en el registro';
-      // Mostrar toast con el error
-      toast.error(errorMessage, {
-        duration: 5000,
-      });
       setError(errorMessage);
     } finally {
       submitting.current = false;
@@ -197,216 +165,136 @@ const Login: React.FC = () => {
     }
   };
 
+  const passwordToggle = (field: 'loginPassword' | 'registerPassword') => (
+    <button
+      type="button"
+      className="login-password-toggle"
+      onClick={() => setShowPasswords(prev => ({ ...prev, [field]: !prev[field] }))}
+      aria-label={showPasswords[field] ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+      aria-pressed={showPasswords[field]}
+    >
+      {showPasswords[field] ? <AiOutlineEyeInvisible /> : <AiOutlineEye />}
+    </button>
+  );
+
+  const errorMessage = error && (
+    <div role="alert" className="error-message">
+      {error}
+    </div>
+  );
+
   return (
     <div className="login-container">
-      {/* Mostrar mensaje de éxito si existe */}
       {successMessage && (
-        <div
-          role="status"
-          className="success-message animation"
-          style={{ '--i': 0, '--j': 21 } as React.CSSProperties}
-        >
+        <div role="status" className="success-message">
           {successMessage}
         </div>
       )}
 
-      <div className={`wrapper${formMode === 'register' ? ' active' : ''}`}>
-        <span className="rotate-bg"></span>
-        <span className="rotate-bg2"></span>
-
-        {/* Formulario de Login */}
-        <div className="form-box login">
-          <h2 className="title animation" style={{ '--i': 0, '--j': 21 } as React.CSSProperties}>
-            Inicio de Sesión
-          </h2>
-
+      <div className={`wrapper auth-panel${formMode === 'register' ? ' active' : ''}`}>
+        <div className="form-box login" hidden={formMode !== 'login'}>
+          <h1>Inicio de Sesión</h1>
           <form onSubmit={handleLogin}>
-            <div
-              className="input-box animation"
-              style={{ '--i': 1, '--j': 22 } as React.CSSProperties}
-            >
+            <div className="input-box">
+              <label htmlFor="login-email">Email</label>
               <input
+                id="login-email"
                 type="email"
                 name="email"
+                autoComplete="email"
                 value={loginData.email}
                 onChange={handleLoginChange}
                 required
               />
-              <label>Email</label>
-              <span className="input-icon">
-                <AiOutlineMail />
-              </span>
             </div>
 
-            <div
-              className="input-box animation password-field"
-              style={{ '--i': 2, '--j': 23 } as React.CSSProperties}
-            >
+            <div className="input-box password-field">
+              <label htmlFor="login-password">Contraseña</label>
               <input
+                id="login-password"
                 type={showPasswords.loginPassword ? 'text' : 'password'}
                 name="password"
+                autoComplete="current-password"
                 value={loginData.password}
                 onChange={handleLoginChange}
                 required
               />
-              <label>Contraseña</label>
-              <button
-                type="button"
-                className="login-password-toggle"
-                onClick={() =>
-                  setShowPasswords(prev => ({
-                    ...prev,
-                    loginPassword: !prev.loginPassword,
-                  }))
-                }
-                aria-label={
-                  showPasswords.loginPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
-                }
-                aria-pressed={showPasswords.loginPassword}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
-              >
-                {showPasswords.loginPassword ? <AiOutlineEyeInvisible /> : <AiOutlineEye />}
-              </button>
+              {passwordToggle('loginPassword')}
             </div>
 
-            {error && (
-              <div
-                className="error-message animation"
-                style={{ '--i': 3, '--j': 24 } as React.CSSProperties}
-              >
-                {error}
-              </div>
-            )}
+            {errorMessage}
 
-            <button
-              type="submit"
-              disabled={busy}
-              aria-busy={busy}
-              className="btn animation"
-              style={{ '--i': 4, '--j': 25 } as React.CSSProperties}
-            >
+            <button type="submit" disabled={busy} aria-busy={busy} className="btn btn-primary">
               Iniciar Sesión
             </button>
 
-            <div
-              className="linkTxt animation"
-              style={{ '--i': 5, '--j': 26 } as React.CSSProperties}
-            >
+            <div className="linkTxt">
               <p>
                 ¿No tienes cuenta?{' '}
                 <button type="button" className="register-link" onClick={switchToRegister}>
                   Regístrate
                 </button>
               </p>
-              <div className="forgot-password">
-                <Link to="/forgot-password">¿Olvidaste tu contraseña?</Link>
-              </div>
+              <Link to="/forgot-password">¿Olvidaste tu contraseña?</Link>
             </div>
           </form>
         </div>
 
-        {/* Formulario de Registro */}
-        <div className="form-box register">
-          <h2 className="title animation" style={{ '--i': 17, '--j': 0 } as React.CSSProperties}>
-            Registro
-          </h2>
+        <div className="form-box register" hidden={formMode !== 'register'}>
+          <h1>Registro</h1>
           <form onSubmit={handleRegister}>
-            <div
-              className="input-box animation"
-              style={{ '--i': 18, '--j': 1 } as React.CSSProperties}
-            >
+            <div className="input-box">
+              <label htmlFor="register-username">Usuario</label>
               <input
+                id="register-username"
                 type="text"
                 name="username"
+                autoComplete="username"
                 value={registerData.username}
                 onChange={handleRegisterChange}
                 required
               />
-              <label>Usuario</label>
-              <span className="input-icon">
-                <AiOutlineUser />
-              </span>
             </div>
 
-            <div
-              className="input-box animation"
-              style={{ '--i': 19, '--j': 2 } as React.CSSProperties}
-            >
+            <div className="input-box">
+              <label htmlFor="register-email">Email</label>
               <input
+                id="register-email"
                 type="email"
                 name="email"
+                autoComplete="email"
                 value={registerData.email}
                 onChange={handleRegisterChange}
                 required
               />
-              <label>Email</label>
-              <span className="input-icon">
-                <AiOutlineMail />
-              </span>
             </div>
 
-            <div
-              className="input-box animation password-field"
-              style={{ '--i': 20, '--j': 3 } as React.CSSProperties}
-            >
+            <div className="input-box password-field">
+              <label htmlFor="register-password">Contraseña</label>
               <input
+                id="register-password"
                 type={showPasswords.registerPassword ? 'text' : 'password'}
                 name="password"
+                autoComplete="new-password"
                 value={registerData.password}
                 onChange={handleRegisterChange}
                 required
               />
-              <label>Contraseña</label>
-              <button
-                type="button"
-                className="login-password-toggle"
-                onClick={() =>
-                  setShowPasswords(prev => ({
-                    ...prev,
-                    registerPassword: !prev.registerPassword,
-                  }))
-                }
-                aria-label={
-                  showPasswords.registerPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
-                }
-                aria-pressed={showPasswords.registerPassword}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
-              >
-                {showPasswords.registerPassword ? <AiOutlineEyeInvisible /> : <AiOutlineEye />}
-              </button>
+              {passwordToggle('registerPassword')}
             </div>
 
-            {/* Indicador de fortaleza de contraseña */}
-            <div className="animation" style={{ '--i': 21, '--j': 4 } as React.CSSProperties}>
-              <PasswordStrengthIndicator
-                password={registerData.password}
-                show={registerData.password.length > 0}
-              />
-            </div>
+            <PasswordStrengthIndicator
+              password={registerData.password}
+              show={registerData.password.length > 0}
+            />
 
-            {error && (
-              <div
-                className="error-message animation"
-                style={{ '--i': 21, '--j': 4 } as React.CSSProperties}
-              >
-                {error}
-              </div>
-            )}
+            {errorMessage}
 
-            <button
-              type="submit"
-              disabled={busy}
-              aria-busy={busy}
-              className="btn animation"
-              style={{ '--i': 22, '--j': 5 } as React.CSSProperties}
-            >
+            <button type="submit" disabled={busy} aria-busy={busy} className="btn btn-primary">
               Registrarse
             </button>
 
-            <div
-              className="linkTxt animation"
-              style={{ '--i': 23, '--j': 6 } as React.CSSProperties}
-            >
+            <div className="linkTxt">
               <p>
                 ¿Ya tienes cuenta?{' '}
                 <button type="button" className="login-link" onClick={switchToLogin}>
@@ -415,25 +303,6 @@ const Login: React.FC = () => {
               </p>
             </div>
           </form>
-        </div>
-
-        {/* Textos informativos */}
-        <div className="info-text login">
-          <h2 className="animation" style={{ '--i': 0, '--j': 20 } as React.CSSProperties}>
-            ¡Bienvenido de nuevo!
-          </h2>
-          <p className="animation" style={{ '--i': 1, '--j': 21 } as React.CSSProperties}>
-            Nos alegra verte otra vez.
-          </p>
-        </div>
-
-        <div className="info-text register">
-          <h2 className="animation" style={{ '--i': 17, '--j': 0 } as React.CSSProperties}>
-            ¡Bienvenido!
-          </h2>
-          <p className="animation" style={{ '--i': 18, '--j': 1 } as React.CSSProperties}>
-            Únete a nuestra comunidad.
-          </p>
         </div>
       </div>
     </div>

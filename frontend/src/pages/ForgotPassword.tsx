@@ -2,7 +2,7 @@ import { getFriendlyErrorMessage } from '../utils/errorMessages';
 import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import api from '../services/api';
-import '../styles/pwrecovery.css';
+import '../styles/auth.css';
 import { Link } from 'react-router-dom';
 
 type FormData = {
@@ -34,13 +34,14 @@ const ForgotPassword: React.FC = () => {
   };
 
   return (
-    <div className="password-recovery-container">
+    <div className="password-recovery-container auth-panel">
       <h1>Recuperar contraseña</h1>
 
       {message && (
-        <div className={`alert ${isSuccess ? 'alert-success' : 'alert-error'}`}>
-          {isSuccess && <span>✓</span>}
-          {!isSuccess && <span>⚠</span>}
+        <div
+          role={isSuccess ? 'status' : 'alert'}
+          className={`alert ${isSuccess ? 'alert-success' : 'alert-error'}`}
+        >
           {message}
         </div>
       )}
@@ -64,16 +65,14 @@ const ForgotPassword: React.FC = () => {
             {errors.email && <span className="error">{errors.email.message}</span>}
           </div>
 
-          <button type="submit" className="recovery-button" disabled={isSubmitting}>
+          <button type="submit" className="btn btn-primary recovery-button" disabled={isSubmitting}>
             {isSubmitting ? 'Enviando...' : 'Enviar enlace de recuperación'}
           </button>
         </form>
       )}
 
       <div className="back-to-login">
-        <Link to="/login">
-          <span>←</span> Volver al inicio de sesión
-        </Link>
+        <Link to="/login">Volver al inicio de sesión</Link>
       </div>
     </div>
   );

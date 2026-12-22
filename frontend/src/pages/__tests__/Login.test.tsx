@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, fireEvent, act, screen } from '@testing-library/react';
 import { MemoryRouter, useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { beforeEach, it, expect, vi } from 'vitest';
 import Login from '../Login';
 import { authService } from '../../services/auth';
@@ -10,7 +11,9 @@ vi.mock('../../contexts/AuthContext', () => ({
 vi.mock('../../services/auth', () => ({
   authService: { isAuthenticated: () => false, login: vi.fn(), register: vi.fn() },
 }));
+vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }));
 beforeEach(() => {
+  vi.clearAllMocks();
   vi.mocked(authService.login).mockReturnValue(new Promise(() => {}));
 });
 it('L1 bloquea el acceso mientras envía incluso ante doble submit', () => {
@@ -98,4 +101,42 @@ it('anuncia el mensaje que llega cuando el acceso ya está en pantalla', () => {
   expect(screen.queryByRole('status')).toBeNull();
   fireEvent.click(screen.getByText('avisar'));
   expect(screen.getByRole('status')).toHaveTextContent('Tu cuenta se ha eliminado.');
+});
+
+it('un fallo al entrar se dice una sola vez, dentro del formulario', async () => {
+  vi.mocked(authService.login).mockRejectedValue(new Error('Email o contraseña incorrectos'));
+  const { container } = render(
+    <MemoryRouter>
+      <Login />
+    </MemoryRouter>
+  );
+  fireEvent.submit(container.querySelector('.form-box.login form')!);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Email o contraseña incorrectos');
+  expect(toast.error).not.toHaveBeenCalled();
+});
+it('una contraseña que no cumple se avisa en el formulario y no se envía', () => {
+  const { container } = render(
+    <MemoryRouter initialEntries={['/login?mode=register']}>
+      <Login />
+    </MemoryRouter>
+  );
+  fireEvent.change(screen.getByLabelText('Contraseña', { selector: '.register input' }), {
+    target: { value: 'corta' },
+  });
+  fireEvent.submit(container.querySelector('.form-box.register form')!);
+  expect(screen.getByRole('alert')).toHaveTextContent('La contraseña no cumple los requisitos');
+  expect(authService.register).not.toHaveBeenCalled();
+  expect(toast.error).not.toHaveBeenCalled();
+});
+it('solo hay un formulario a la vista y sus campos tienen nombre', () => {
+  render(
+    <MemoryRouter>
+      <Login />
+    </MemoryRouter>
+  );
+  expect(screen.getByRole('textbox', { name: 'Email' })).toBeInTheDocument();
+  expect(screen.queryByRole('textbox', { name: 'Usuario' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Regístrate' }));
+  expect(screen.getByRole('textbox', { name: 'Usuario' })).toBeInTheDocument();
+  expect(screen.getAllByRole('textbox', { name: 'Email' })).toHaveLength(1);
 });

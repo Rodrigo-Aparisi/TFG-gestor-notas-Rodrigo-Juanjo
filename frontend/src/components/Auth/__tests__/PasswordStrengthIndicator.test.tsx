@@ -13,19 +13,19 @@ describe('PasswordStrengthIndicator', () => {
     it('should render when show is true', () => {
       render(<PasswordStrengthIndicator password="" show={true} />);
 
-      expect(screen.getByText('🔒 Requisitos de seguridad:')).toBeInTheDocument();
+      expect(screen.getByText('Requisitos de seguridad:')).toBeInTheDocument();
     });
 
     it('should not render when show is false', () => {
       render(<PasswordStrengthIndicator password="" show={false} />);
 
-      expect(screen.queryByText('🔒 Requisitos de seguridad:')).not.toBeInTheDocument();
+      expect(screen.queryByText('Requisitos de seguridad:')).not.toBeInTheDocument();
     });
 
     it('should render by default (show defaults to true)', () => {
       render(<PasswordStrengthIndicator password="" />);
 
-      expect(screen.getByText('🔒 Requisitos de seguridad:')).toBeInTheDocument();
+      expect(screen.getByText('Requisitos de seguridad:')).toBeInTheDocument();
     });
 
     it('should display all four requirements', () => {
@@ -106,7 +106,7 @@ describe('PasswordStrengthIndicator', () => {
     it('should show valid password message when all requirements are met', () => {
       render(<PasswordStrengthIndicator password="ValidPass1" />);
 
-      expect(screen.getByText('✅ Contraseña válida')).toBeInTheDocument();
+      expect(screen.getByText('Contraseña válida')).toBeInTheDocument();
     });
 
     it('should not show help message when all requirements are met', () => {
@@ -121,7 +121,7 @@ describe('PasswordStrengthIndicator', () => {
       render(<PasswordStrengthIndicator password="partial" />);
 
       expect(
-        screen.getByText('💡 Completa todos los requisitos para registrarte')
+        screen.getByText('Completa todos los requisitos para registrarte')
       ).toBeInTheDocument();
     });
 
@@ -134,7 +134,7 @@ describe('PasswordStrengthIndicator', () => {
     it('should show security requirements header when not all met', () => {
       render(<PasswordStrengthIndicator password="partial" />);
 
-      expect(screen.getByText('🔒 Requisitos de seguridad:')).toBeInTheDocument();
+      expect(screen.getByText('Requisitos de seguridad:')).toBeInTheDocument();
     });
   });
 
@@ -143,34 +143,34 @@ describe('PasswordStrengthIndicator', () => {
       render(<PasswordStrengthIndicator password="" />);
 
       // Should render without crashing
-      expect(screen.getByText('🔒 Requisitos de seguridad:')).toBeInTheDocument();
+      expect(screen.getByText('Requisitos de seguridad:')).toBeInTheDocument();
     });
 
     it('should handle password with special characters', () => {
       render(<PasswordStrengthIndicator password="P@ssw0rd!" />);
 
-      expect(screen.getByText('✅ Contraseña válida')).toBeInTheDocument();
+      expect(screen.getByText('Contraseña válida')).toBeInTheDocument();
     });
 
     it('should handle password with spaces', () => {
       render(<PasswordStrengthIndicator password="Pass word1" />);
 
       // Should meet length and other requirements
-      expect(screen.getByText('✅ Contraseña válida')).toBeInTheDocument();
+      expect(screen.getByText('Contraseña válida')).toBeInTheDocument();
     });
 
     it('should handle very long password', () => {
       const longPassword = 'A' + 'a'.repeat(100) + '1';
       render(<PasswordStrengthIndicator password={longPassword} />);
 
-      expect(screen.getByText('✅ Contraseña válida')).toBeInTheDocument();
+      expect(screen.getByText('Contraseña válida')).toBeInTheDocument();
     });
 
     it('should handle unicode characters', () => {
       render(<PasswordStrengthIndicator password="Pässwörd1" />);
 
       // Should meet requirements (has uppercase P, lowercase, and number)
-      expect(screen.getByText('✅ Contraseña válida')).toBeInTheDocument();
+      expect(screen.getByText('Contraseña válida')).toBeInTheDocument();
     });
   });
 });

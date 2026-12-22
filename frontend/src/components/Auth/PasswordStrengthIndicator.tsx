@@ -52,88 +52,25 @@ const PasswordStrengthIndicator: React.FC<PasswordStrengthIndicatorProps> = ({
   if (!show) return null;
 
   return (
-    <div style={{ marginTop: '12px' }}>
-      {/* Barra de progreso */}
-      <div
-        style={{
-          width: '100%',
-          height: '4px',
-          backgroundColor: '#333',
-          borderRadius: '2px',
-          overflow: 'hidden',
-          marginBottom: '12px',
-        }}
-      >
-        <div
-          style={{
-            width: `${percentMet}%`,
-            height: '100%',
-            backgroundColor: allMet ? '#4CAF50' : '#ffc600',
-            transition: 'width 0.3s ease, background-color 0.3s ease',
-          }}
-        />
+    <div className={`password-strength${allMet ? ' complete' : ''}`}>
+      <div className="password-strength-bar">
+        <div style={{ width: `${percentMet}%` }} />
       </div>
 
-      {/* Lista de requisitos */}
-      <div
-        style={{
-          fontSize: '0.875rem',
-          color: '#ccc',
-        }}
-      >
-        <p
-          style={{
-            marginBottom: '8px',
-            fontWeight: 500,
-            color: allMet ? '#4CAF50' : '#ffc600',
-          }}
-        >
-          {allMet ? '✅ Contraseña válida' : '🔒 Requisitos de seguridad:'}
-        </p>
-        {requirements.map((req, index) => (
-          <div
-            key={index}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              marginBottom: '6px',
-              padding: '4px 0',
-              transition: 'all 0.2s ease',
-            }}
-          >
-            <span
-              style={{
-                marginRight: '8px',
-                fontSize: '1rem',
-                minWidth: '20px',
-              }}
-            >
-              {req.met ? '✅' : '❌'}
-            </span>
-            <span
-              style={{
-                color: req.met ? '#4CAF50' : '#999',
-                textDecoration: req.met ? 'none' : 'none',
-              }}
-            >
-              {req.label}
-            </span>
-          </div>
-        ))}
-      </div>
+      <p className="password-strength-title">
+        {allMet ? 'Contraseña válida' : 'Requisitos de seguridad:'}
+      </p>
+      {requirements.map(req => (
+        <div key={req.label} className={`password-requirement${req.met ? ' met' : ''}`}>
+          <span role="img" aria-label={req.met ? 'Cumplido' : 'Falta'}>
+            {req.met ? '✓' : '○'}
+          </span>
+          <span>{req.label}</span>
+        </div>
+      ))}
 
-      {/* Mensaje adicional si falta algo */}
       {!allMet && password.length > 0 && (
-        <p
-          style={{
-            marginTop: '12px',
-            fontSize: '0.8rem',
-            color: '#ffc600',
-            fontStyle: 'italic',
-          }}
-        >
-          💡 Completa todos los requisitos para registrarte
-        </p>
+        <p className="password-strength-help">Completa todos los requisitos para registrarte</p>
       )}
     </div>
   );

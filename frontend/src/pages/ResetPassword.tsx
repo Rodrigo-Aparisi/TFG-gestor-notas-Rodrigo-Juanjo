@@ -5,7 +5,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import api from '../services/api';
 import { closeSession } from '../services/sessionLifecycle';
 import { getResetToken, clearResetToken } from '../services/resetToken';
-import '../styles/pwrecovery.css';
+import '../styles/auth.css';
 
 type FormData = {
   newPassword: string;
@@ -106,7 +106,7 @@ const ResetPassword: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="password-recovery-container">
+      <div className="password-recovery-container auth-panel">
         <div className="loading-indicator">Verificando enlace...</div>
       </div>
     );
@@ -114,41 +114,45 @@ const ResetPassword: React.FC = () => {
 
   if (validationFailure) {
     return (
-      <div className="password-recovery-container">
+      <div className="password-recovery-container auth-panel">
         <p role="alert">{validationFailure}</p>
-        <button onClick={() => setValidationAttempt(value => value + 1)}>Reintentar</button>
+        <button
+          className="btn btn-primary"
+          onClick={() => setValidationAttempt(value => value + 1)}
+        >
+          Reintentar
+        </button>
       </div>
     );
   }
 
   if (!isValidToken) {
     return (
-      <div className="password-recovery-container">
+      <div className="password-recovery-container auth-panel">
         <h1>Enlace inválido</h1>
-        <div className="alert alert-error">
-          <span>⚠</span>
+        <div role="alert" className="alert alert-error">
           El enlace es inválido o ha expirado. Por favor solicita un nuevo enlace.
         </div>
-        <button onClick={() => navigate('/forgot-password')} className="recovery-button">
+        <button
+          onClick={() => navigate('/forgot-password')}
+          className="btn btn-primary recovery-button"
+        >
           Solicitar nuevo enlace
         </button>
 
         <div className="back-to-login">
-          <Link to="/login">
-            <span>←</span> Volver al inicio de sesión
-          </Link>
+          <Link to="/login">Volver al inicio de sesión</Link>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="password-recovery-container">
+    <div className="password-recovery-container auth-panel">
       <h1>Crear nueva contraseña</h1>
 
       {message && (
-        <div className="alert alert-error">
-          <span>⚠</span>
+        <div role="alert" className="alert alert-error">
           {message}
         </div>
       )}
@@ -195,7 +199,7 @@ const ResetPassword: React.FC = () => {
           )}
         </div>
 
-        <button type="submit" className="recovery-button" disabled={isSubmitting}>
+        <button type="submit" className="btn btn-primary recovery-button" disabled={isSubmitting}>
           {isSubmitting ? 'Actualizando...' : 'Actualizar contraseña'}
         </button>
       </form>

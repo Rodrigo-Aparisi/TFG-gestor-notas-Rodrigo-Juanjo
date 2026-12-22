@@ -1,7 +1,7 @@
 import { draftStore } from '../../services/draftStore';
 import { PrivateImage } from '../PrivateImage';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { FaCalendar, FaUsers, FaBars } from 'react-icons/fa';
 import { AiOutlineUser } from 'react-icons/ai';
@@ -13,6 +13,9 @@ import { useProfileImage } from '../../hooks/useProfileImage';
 
 const Header: React.FC = () => {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  // La papelera es parte de las notas
+  const currentPage = (...paths: string[]) => (paths.includes(pathname) ? 'page' : undefined);
   const { user, isAuthenticated, logout: authLogout } = useAuth();
   const { profileImageUrl, imageLoaded, imageError } = useProfileImage();
   const [showDropdown, setShowDropdown] = useState(false);
@@ -77,6 +80,7 @@ const Header: React.FC = () => {
                 className="mobile-menu-toggle"
                 onClick={toggleMobileMenu}
                 aria-label="Abrir menú"
+                aria-expanded={mobileMenuOpen}
               >
                 <FaBars />
               </button>
@@ -91,9 +95,10 @@ const Header: React.FC = () => {
                     setMobileMenuOpen(false);
                   }}
                   aria-label="Ir a notas"
+                  aria-current={currentPage('/notes', '/trash')}
                 >
                   <BsStickyFill size={20} />
-                  <span className="icon-label">Notas</span>
+                  <span>Notas</span>
                 </button>
                 <button
                   className="icon-button"
@@ -102,20 +107,22 @@ const Header: React.FC = () => {
                     setMobileMenuOpen(false);
                   }}
                   aria-label="Ir a grupos"
+                  aria-current={currentPage('/groups')}
                 >
                   <FaUsers size={20} />
-                  <span className="icon-label">Grupos</span>
+                  <span>Grupos</span>
                 </button>
                 <button
-                  className={`icon-button week-view-button ${showWeekView ? 'active' : ''}`}
+                  className="icon-button week-view-button"
                   onClick={e => {
                     handleWeekViewClick(e);
                     setMobileMenuOpen(false);
                   }}
                   aria-label="Vista semanal"
+                  aria-expanded={showWeekView}
                 >
                   <IoCalendarOutline size={20} />
-                  <span className="icon-label">Vista Semanal</span>
+                  <span>Vista Semanal</span>
                 </button>
                 <button
                   className="icon-button"
@@ -124,9 +131,10 @@ const Header: React.FC = () => {
                     setMobileMenuOpen(false);
                   }}
                   aria-label="Ir a recordatorios"
+                  aria-current={currentPage('/reminders')}
                 >
                   <FaCalendar />
-                  <span className="icon-label">Recordatorios</span>
+                  <span>Recordatorios</span>
                 </button>
               </div>
             )}
@@ -145,15 +153,6 @@ const Header: React.FC = () => {
                   aria-expanded={showDropdown}
                   aria-label="Menú de usuario"
                   aria-controls="user-dropdown"
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    padding: 0,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                  }}
                 >
                   <div className="user-menu-icon">
                     {profileImageUrl && !imageError ? (
@@ -167,8 +166,7 @@ const Header: React.FC = () => {
                     )}
                   </div>
 
-                  {/* Cambiar la clase user-name para que se muestre en móvil */}
-                  <span className="user-name mobile-visible">{user.username}</span>
+                  <span className="user-name">{user.username}</span>
                 </button>
                 <div
                   className={`dropdown-menu ${showDropdown ? 'show' : ''}`}
@@ -199,9 +197,15 @@ const Header: React.FC = () => {
                 </div>
               </div>
             ) : (
-              <button onClick={() => navigate('/login')} className="login-button" type="button">
-                Iniciar Sesión
-              </button>
+              pathname !== '/login' && (
+                <button
+                  onClick={() => navigate('/login')}
+                  className="btn-primary login-button"
+                  type="button"
+                >
+                  Iniciar Sesión
+                </button>
+              )
             )}
           </div>
         </nav>

@@ -1,0 +1,144 @@
+/* Entrar, registro y recuperar contraseña: el mismo panel en las tres páginas */
+.login-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding: 2rem 0;
+}
+
+.auth-panel {
+  width: 100%;
+  max-width: 440px;
+  padding: 2rem;
+  background-color: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+}
+
+.auth-panel.password-recovery-container {
+  flex: none;
+  height: auto;
+  margin: 2rem auto;
+}
+
+.auth-panel h1 {
+  margin-bottom: 1.5rem;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.auth-panel form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.auth-panel :is(.input-box, .form-group) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.auth-panel label {
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.auth-panel input {
+  width: 100%;
+  min-height: 44px;
+}
+
+.auth-panel .password-field input {
+  padding-right: 3rem;
+}
+
+.auth-panel .login-password-toggle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-muted);
+  font-size: 1.25rem;
+}
+
+.auth-panel .btn-primary {
+  width: 100%;
+  min-height: 44px;
+}
+
+.auth-panel .linkTxt {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.auth-panel :is(.register-link, .login-link, a) {
+  min-height: 24px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.auth-panel .back-to-login {
+  margin-top: 1.25rem;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.auth-panel :is(.error, .error-message, .alert-error) {
+  color: var(--color-danger);
+  font-size: 0.9rem;
+}
+
+.auth-panel .alert {
+  margin-bottom: 1.25rem;
+}
+
+.auth-panel .alert-success,
+.login-container .success-message {
+  color: var(--color-ok);
+}
+
+.login-container .success-message {
+  width: 100%;
+  max-width: 440px;
+  padding: 0.75rem 1rem;
+  background-color: var(--color-panel);
+  border: 1px solid var(--color-ok);
+  border-radius: 6px;
+}
+
+.auth-panel .loading-indicator {
+  color: var(--color-muted);
+  text-align: center;
+}
+
+@media screen and (max-width: 480px) {
+  .login-container {
+    padding: 0.5rem 0;
+  }
+
+  .auth-panel {
+    padding: 1.25rem;
+  }
+
+  .auth-panel.password-recovery-container {
+    margin: 0.5rem auto;
+  }
+}

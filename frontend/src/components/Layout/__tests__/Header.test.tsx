@@ -12,20 +12,23 @@ import Header from '../Header';
 
 // react-router-dom simulado.
 const mockNavigate = vi.fn();
+let mockPath = '/notes';
 vi.mock('react-router-dom', async () => {
   const { createElement } = await import('react');
   return {
     useNavigate: () => mockNavigate,
+    useLocation: () => ({ pathname: mockPath }),
     Link: ({ to, children, ...rest }: { to: string; children?: React.ReactNode }) =>
       createElement('a', { href: to, ...rest }, children),
   };
 });
 
 const mockLogout = vi.fn();
+let mockIsAuthenticated = true;
 vi.mock('../../../contexts/AuthContext', () => ({
   useAuth: () => ({
     user: { id: 'user-1', username: 'ana_prueba', email: 'ana@example.test' },
-    isAuthenticated: true,
+    isAuthenticated: mockIsAuthenticated,
     logout: mockLogout,
   }),
 }));
@@ -42,6 +45,39 @@ it('abre la vista semanal dentro de una sola caja', async () => {
 
   expect(await screen.findByRole('heading', { name: 'Vista Semanal' })).toBeInTheDocument();
   expect(container.querySelectorAll('.week-view-popup-container')).toHaveLength(1);
+});
+
+describe('Header: dónde estás', () => {
+  afterEach(() => {
+    mockPath = '/notes';
+    mockIsAuthenticated = true;
+  });
+
+  it.each([
+    ['/notes', 'Ir a notas'],
+    ['/trash', 'Ir a notas'],
+    ['/groups', 'Ir a grupos'],
+    ['/reminders', 'Ir a recordatorios'],
+  ])('en %s marca solo «%s»', (path, name) => {
+    mockPath = path;
+    const { container } = render(<Header />);
+
+    const marked = container.querySelectorAll('[aria-current="page"]');
+    expect(marked).toHaveLength(1);
+    expect(marked[0]).toBe(screen.getByRole('button', { name }));
+  });
+
+  it('sin sesión ofrece entrar, menos en la propia página de entrar', () => {
+    mockIsAuthenticated = false;
+    mockPath = '/';
+    const { unmount } = render(<Header />);
+    expect(screen.getByRole('button', { name: 'Iniciar Sesión' })).toBeInTheDocument();
+    unmount();
+
+    mockPath = '/login';
+    render(<Header />);
+    expect(screen.queryByRole('button', { name: 'Iniciar Sesión' })).toBeNull();
+  });
 });
 
 describe('Header logout', () => {
