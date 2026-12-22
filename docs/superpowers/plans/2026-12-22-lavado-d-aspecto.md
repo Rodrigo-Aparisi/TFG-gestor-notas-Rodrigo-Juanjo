@@ -169,18 +169,18 @@ Los códigos G, M y U son de `06-impl-d/prueba-a-fondo.md`. Orden: 1.0, 1.5, 1.6
 **Ficheros:** `index.css`, `App.css` y las hojas de `styles/`; `App.tsx` (avisos); `themeService.ts`.
 **Pruebas:** `aspecto.spec.ts`.
 
-- [ ] Prueba en rojo: misma letra y mismo color de botón en cada página, entrando directo y pasando antes por portada,
+- [x] Prueba en rojo: misma letra y mismo color de botón en cada página, entrando directo y pasando antes por portada,
       entrar y Ajustes.
-- [ ] Decisiones 4 y 5; clases `.btn`, `.btn-primary` y `.btn-danger`; avisos por debajo del menú.
-- [ ] Capturas de todas las páginas antes y después, y commit por hoja.
+- [x] Decisiones 4 y 5; clases `.btn`, `.btn-primary` y `.btn-danger`; avisos por debajo del menú.
+- [x] Capturas de todas las páginas antes y después, y commit por hoja.
 
 ### Tarea 2.2: menú de arriba, entrar y recuperar clave
 
 **Ficheros:** `Header.tsx`, `Login.tsx`, `ForgotPassword.tsx`, `ResetPassword.tsx`, `login.css`, `pwrecovery.css`. **Pruebas:**
 `Header.test.tsx`.
 
-- [ ] Prueba en rojo: `aria-current="page"` en la página actual; sin "Iniciar Sesión" en `/login`.
-- [ ] Cambios, pruebas en verde y commit.
+- [x] Prueba en rojo: `aria-current="page"` en la página actual; sin "Iniciar Sesión" en `/login`.
+- [x] Cambios, pruebas en verde y commit.
 
 ### Tarea 2.3: `ActionMenu`, grupos de Notas y propiedad del grupo
 
@@ -189,11 +189,11 @@ Los códigos G, M y U son de `06-impl-d/prueba-a-fondo.md`. Orden: 1.0, 1.5, 1.6
 **Pruebas:** `ActionMenu.test.tsx` (nueva), `GroupOwnershipControls.test.tsx`,
 `Groups.leave.test.tsx`, `propiedad-y-baja.spec.ts`, `fiabilidad-grupos.spec.ts`.
 
-- [ ] Prueba en rojo del menú: teclado, Escape, pulsar fuera, vuelta del foco.
-- [ ] Grupos de Notas (decisión 10): fila que se desliza en móvil, lista en escritorio, acciones en el menú.
-- [ ] "Salir del grupo", "Transferir propiedad" y "Eliminar grupo" en el menú, con los mismos textos y las mismas ventanas
+- [x] Prueba en rojo del menú: teclado, Escape, pulsar fuera, vuelta del foco.
+- [x] Grupos de Notas (decisión 10): fila que se desliza en móvil, lista en escritorio, acciones en el menú.
+- [x] "Salir del grupo", "Transferir propiedad" y "Eliminar grupo" en el menú, con los mismos textos y las mismas ventanas
       con contraseña. Las pruebas abren antes el menú.
-- [ ] Pruebas en verde y commit.
+- [x] Pruebas en verde y commit.
 
 ### Tarea 2.4: Recordatorios
 
@@ -201,9 +201,9 @@ Los códigos G, M y U son de `06-impl-d/prueba-a-fondo.md`. Orden: 1.0, 1.5, 1.6
 `reminders.css`, `weekViewPopup.css:71`, `notes.css:1840`. **Pruebas:** `Reminders.test.tsx`, `recordatorio.spec.ts`,
 `fiabilidad-recordatorios.spec.ts`.
 
-- [ ] Prueba en rojo: "Nuevo recordatorio" abre el formulario con el día elegido; crear lo cierra; si falla, sigue abierto
+- [x] Prueba en rojo: "Nuevo recordatorio" abre el formulario con el día elegido; crear lo cierra; si falla, sigue abierto
       con lo escrito; cancelar no crea nada.
-- [ ] Semana arriba, lista completa y mes al lado; la columna de estado y el campo de fecha, enteros; meses en minúsculas.
+- [x] Semana arriba, lista completa y mes al lado; la columna de estado y el campo de fecha, enteros; meses en minúsculas.
 - [ ] Suites y e2e una vez, revisión de Codex, capturas y OK de Nix.
 
 ## Entrega 3: accesibilidad y textos (Codex)
