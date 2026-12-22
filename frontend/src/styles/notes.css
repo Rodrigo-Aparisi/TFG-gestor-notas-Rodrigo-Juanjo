@@ -772,11 +772,6 @@
   }
 }
 
-/* === ANIMACIONES === */
-/* Animaciones para la entrada */
-
-/* Animaciones para la salida */
-
 /* === RESPONSIVE === */
 @media (max-width: 1200px) {
   :where(.notes-layout, .groups-layout) .note-card {

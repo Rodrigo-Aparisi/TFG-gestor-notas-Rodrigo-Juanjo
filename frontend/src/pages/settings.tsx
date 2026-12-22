@@ -66,8 +66,6 @@ const Settings = () => {
     }
   };
 
-  const [isLoaded, setIsLoaded] = useState(false);
-
   // Menú lateral y tabs
   const subMenus: Record<string, { key: string; label: string }[]> = {
     cuenta: [
@@ -179,7 +177,6 @@ const Settings = () => {
             localStorage.setItem('userSettings', JSON.stringify(settingsToSave));
           }
         }
-        setIsLoaded(true);
       } catch {
         console.error('Error initializing settings:');
       }
@@ -312,7 +309,7 @@ const Settings = () => {
   return (
     <div className="settings-page">
       <h1 className="sr-only">Configuración</h1>
-      <div className={`settings-container ${isLoaded ? 'loaded' : ''}`}>
+      <div className="settings-container">
         <div className="settings-sidebar">
           {[
             { key: 'cuenta', label: 'Cuenta' },
