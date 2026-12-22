@@ -1,23 +1,21 @@
 @import 'tailwindcss';
 
-/* Custom theme variables */
-@theme {
-  --color-gold: #ffc600;
+/* Paleta única de la web. "static" escribe todas las variables aunque Tailwind no las vea
+   usadas: las hojas de cada página se procesan por separado. */
+@theme static {
+  --color-page: #161513;
+  --color-panel: #1d1c19;
+  --color-card: #25231f;
+  --color-line: #3a372f; /* adorno: separadores y bordes de tarjetas */
+  --color-field: #8a8371; /* borde de campos y botones: se tiene que ver */
+  --color-ink: #f3efe4;
+  --color-muted: #b3ac9b;
+  --color-gold: #ffc600; /* solo acción principal, lo elegido y el foco del teclado */
   --color-gold-hover: #e6b400;
-  --color-dark-bg: #282c34;
-  --color-dark-surface: #1a1a1a;
-  --color-dark-border: #3a3a3a;
-}
-
-body {
-  background-color: #282c34;
-  margin: 0;
-  padding: 0;
-  font-family:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell',
-    'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  --color-on-gold: #1a1600;
+  --color-chosen: #332d17;
+  --color-danger: #ff8a80;
+  --color-ok: #8fd6a4;
 }
 
 * {
@@ -26,8 +24,107 @@ body {
   padding: 0;
 }
 
+body {
+  background-color: var(--color-page);
+  color: var(--color-ink);
+  font-family: 'Poppins', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  scrollbar-color: var(--color-field) transparent;
+}
+
 code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
+}
+
+/* Botones: normal (cualquier button y .btn), principal y peligroso */
+button,
+.btn {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--color-field);
+  border-radius: 6px;
+  background-color: transparent;
+  color: var(--color-ink);
+  font-family: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+button:hover,
+.btn:hover {
+  background-color: var(--color-card);
+}
+
+.btn-primary {
+  border-color: var(--color-gold);
+  background-color: var(--color-gold);
+  color: var(--color-on-gold);
+  font-weight: 600;
+}
+
+.btn-primary:hover {
+  border-color: var(--color-gold-hover);
+  background-color: var(--color-gold-hover);
+}
+
+.btn-danger {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+/* Menús que flotan sobre la página: el sitio lo pone cada componente */
+.floating-menu {
+  position: absolute;
+  z-index: 9999;
+  min-width: 180px;
+  padding: 4px;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background-color: var(--color-panel);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.floating-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border-color: transparent;
+  text-align: left;
+}
+
+/* Campos: ":where" deja que cualquier clase de una página los cambie */
+:where(
+  input:not([type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='range']),
+  textarea,
+  select
+) {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-field);
+  border-radius: 6px;
+  background-color: var(--color-page);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
 }
 
 .pending-drafts {
@@ -39,8 +136,8 @@ code {
   max-height: 50vh;
   overflow: auto;
   padding: 0.75rem;
-  background: var(--color-dark-surface);
-  color: #fff;
+  background: var(--color-panel);
+  color: var(--color-ink);
   border: 1px solid var(--color-gold);
   border-radius: 0.5rem;
 }
@@ -51,6 +148,64 @@ code {
 .pending-drafts textarea {
   display: block;
   width: 100%;
-  box-sizing: border-box;
   margin: 0.5rem 0;
+}
+
+/* Requisitos de la contraseña: en el registro y en Ajustes */
+.password-strength {
+  font-size: 0.875rem;
+}
+
+.password-strength-bar {
+  height: 4px;
+  margin-bottom: 0.75rem;
+  border-radius: 2px;
+  background-color: var(--color-line);
+  overflow: hidden;
+}
+
+.password-strength-bar > div {
+  height: 100%;
+  background-color: var(--color-ink);
+  transition: width 0.3s ease;
+}
+
+.password-strength.complete .password-strength-bar > div {
+  background-color: var(--color-ok);
+}
+
+.password-strength-title {
+  margin-bottom: 0.5rem;
+  font-weight: 500;
+}
+
+.password-requirement {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.2rem 0;
+  color: var(--color-muted);
+}
+
+.password-requirement > :first-child {
+  min-width: 1rem;
+}
+
+.password-requirement.met,
+.password-strength.complete .password-strength-title {
+  color: var(--color-ok);
+}
+
+.password-strength-help {
+  margin-top: 0.5rem;
+  color: var(--color-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+  }
 }

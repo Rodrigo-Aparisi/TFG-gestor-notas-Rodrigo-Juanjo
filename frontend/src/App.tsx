@@ -115,26 +115,26 @@ function App() {
               <ThemeLoader>
                 <Toaster
                   position="top-center"
-                  containerStyle={{ top: 'calc(var(--header-height) + 2.5rem)' }}
+                  containerStyle={{ top: 'calc(var(--header-total) + 0.5rem)' }}
                   toastOptions={{
                     duration: 4000,
                     style: {
-                      background: '#1a1a1a',
-                      color: '#fff',
-                      border: '1px solid rgba(255, 198, 0, 0.3)',
+                      background: 'var(--color-panel)',
+                      color: 'var(--color-ink)',
+                      border: '1px solid var(--color-field)',
                       borderRadius: '8px',
-                      padding: '16px',
+                      padding: '0.5rem 1rem',
                     },
                     success: {
                       iconTheme: {
-                        primary: '#ffc600',
-                        secondary: '#000',
+                        primary: 'var(--color-gold)',
+                        secondary: 'var(--color-on-gold)',
                       },
                     },
                     error: {
                       iconTheme: {
-                        primary: '#ff4444',
-                        secondary: '#fff',
+                        primary: 'var(--color-danger)',
+                        secondary: 'var(--color-on-gold)',
                       },
                       duration: 5000,
                     },

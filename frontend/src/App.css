@@ -1,31 +1,9 @@
 :root {
-  /* Paleta de colores */
-  --dorado: #ffc600;
-  --background-dark: #282c34;
-  --background-darker: #1a1a1a;
-  --background-black: #221e19;
-  --shadow-color: rgba(0, 0, 0, 0.3);
-  --white: #fff;
-  --black: #000;
-  --lightBlue: #17a;
-  --header-height: 80px;
-
-  /* Theme colors para el modo oscuro por defecto */
-  --theme-background: var(--background-black);
-  --theme-border: var(--dorado);
-
-  /* Colores de tarjetas de notas */
-  --note-card-bg: #2d2926;
-  --note-textarea-bg: #3d3830;
-  --note-input-color: #e8e8e8;
-  --note-placeholder-color: #999;
-}
-
-/* Reset y estilos globales */
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+  /* Casillas, calendarios y barras del navegador en oscuro */
+  color-scheme: dark;
+  --header-height: 64px;
+  /* Lo que tapa la cabecera fija: su alto más la línea de abajo */
+  --header-total: calc(var(--header-height) + 1px);
 }
 
 html,
@@ -35,26 +13,16 @@ body {
   overflow-x: hidden;
 }
 
-body {
-  background-color: var(--theme-background);
-  font-family: 'Poppins', sans-serif;
-  color: var(--white);
-}
-
-/* Contenedor principal */
 #root {
   height: 100%;
   width: 100%;
-  background-color: var(--theme-background);
 }
 
-/* Layout principal */
 .app {
   min-height: 100vh;
   width: 100%;
   display: flex;
   flex-direction: column;
-  background-color: var(--theme-background);
 }
 
 .app > *:not(header) {
@@ -62,27 +30,99 @@ body {
   width: 100%;
 }
 
-/* Header y navegación */
+/* Cabecera */
 .header {
   position: fixed;
   top: 0;
   left: 0;
   width: 100%;
-  background-color: var(--background-darker);
+  background-color: var(--color-panel);
   z-index: 1000;
-  padding: 1rem 0;
-  border-bottom: 3px solid var(--theme-border);
+  border-bottom: 1px solid var(--color-line);
 }
 
 .header nav {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 1rem;
   padding: 0 2rem;
   max-width: 1350px;
   margin: 0 auto;
-  overflow: visible !important;
   height: var(--header-height);
+}
+
+.logo {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-gold);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.logo-image {
+  height: 40px;
+  width: auto;
+  object-fit: contain;
+}
+
+.logo-text {
+  font-weight: 700;
+  font-size: 18px;
+}
+
+.nav-left {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+}
+
+.nav-icons {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.icon-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-color: transparent;
+  font-size: 1rem;
+  white-space: nowrap;
+}
+
+.icon-button[aria-current='page'],
+.week-view-button[aria-expanded='true'] {
+  background-color: var(--color-chosen);
+  color: var(--color-gold);
+}
+
+/* Menú de la cuenta */
+.auth-container,
+.user-menu-container {
+  position: relative;
+}
+
+.user-menu-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-color: transparent;
+}
+
+.user-menu-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  overflow: hidden;
 }
 
 .header-profile-image {
@@ -90,221 +130,51 @@ body {
   height: 32px;
   border-radius: 50%;
   object-fit: cover;
-  border: 2px solid var(--dorado);
   opacity: 0;
-  transition: opacity 0.3s ease;
 }
 
 .header-profile-image.loaded {
   opacity: 1;
 }
 
-.user-menu-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background-color: var(--background-darker);
-  overflow: hidden;
-}
-
-/* Logo */
-.logo {
-  color: var(--dorado);
-  font-size: 1.5rem;
-  font-weight: bold;
-  text-decoration: none;
-  cursor: pointer;
-  transition: color 0.3s ease;
-  align-items: center;
-  gap: 8px;
-  display: flex;
-}
-
-.logo:hover,
-.logo:active,
-.logo:visited {
-  color: var(--dorado);
-  text-decoration: none;
-}
-
-.logo-image {
-  height: 44px;
-  width: auto;
-  object-fit: contain;
-  color: var(--dorado);
-}
-
-.logo-text {
-  font-weight: bold;
-  font-size: 18px;
-}
-
-/* Botones generales */
-button {
-  padding: 0.5rem 1rem;
-  border: none;
-  border-radius: 4px;
-  background-color: var(--dorado);
-  color: var(--background-dark);
-  cursor: pointer;
-  font-weight: bold;
-  transition: background-color 0.3s ease;
-}
-
-button:hover {
-  background-color: #e6b000;
-}
-
-/* Botón de login específico */
-.login-button {
-  padding: 0.5rem 1rem;
-  background-color: var(--dorado);
-  border: none;
-  border-radius: 4px;
-  color: var(--background-dark);
-  cursor: pointer;
-  font-weight: bold;
-  transition: background-color 0.3s ease;
-}
-
-.login-button:hover {
-  background-color: #e6b000;
-}
-
-/* Contenedor de navegación a la izquierda */
-.nav-left {
-  display: flex;
-  align-items: center;
-  gap: 2rem;
-}
-
-/* Iconos en el header */
-.nav-icons {
-  display: flex;
-  gap: 1rem;
-}
-
-.icon-button {
-  background: none;
-  border: none;
-  color: var(--dorado);
-  font-size: 1.2rem;
-  padding: 0.5rem;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.icon-button:hover {
-  color: #e6b000;
-  background-color: rgba(255, 198, 0, 0.1);
-  border-radius: 4px;
-}
-.icon-label {
-  color: var(--dorado);
-  font-size: 1rem;
-  margin-top: 0.2rem;
-  margin-left: 0.5rem;
-  text-align: center;
-}
-
-/* Contenedor de autenticación y menú de usuario */
-.auth-container {
-  position: relative;
-  z-index: 1000;
-  opacity: 1;
-  transition: opacity 0.3s ease;
-}
-
-.auth-container.loading {
-  opacity: 0;
-}
-
-/* User Menu */
-.user-menu-container {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  cursor: pointer;
-  padding: 4px 8px;
-  border-radius: 8px;
-  transition: background-color 0.3s ease;
-}
-
-.user-menu-container:hover {
-  background-color: rgba(255, 198, 0, 0.2);
-}
-
-.user-menu-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--dorado);
-  font-size: 24px;
-}
-
 .user-name {
-  color: var(--dorado);
-  font-weight: bold;
-  max-width: clamp(160px, 100vw - 1000px, 280px);
+  max-width: clamp(110px, 100vw - 1000px, 280px);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* Dropdown Menu */
 .dropdown-menu {
-  opacity: 0;
   visibility: hidden;
+  opacity: 0;
   position: absolute;
   top: calc(100% + 0.5rem);
   right: 0;
-  background-color: var(--background-darker);
-  border: 1px solid var(--dorado);
-  border-radius: 4px;
-  min-width: 200px;
+  min-width: 180px;
+  padding: 4px;
+  background-color: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
   z-index: 1001;
-  box-shadow: 0 4px 6px var(--shadow-color);
-  transition: all 0.3s ease;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
 }
 
-.user-menu-container:hover .dropdown-menu {
-  opacity: 1;
+.dropdown-menu.show {
   visibility: visible;
+  opacity: 1;
 }
 
 .dropdown-menu button {
   display: block;
   width: 100%;
-  padding: 0.8rem 1rem;
+  padding: 0.6rem 0.8rem;
+  border-color: transparent;
   text-align: left;
-  background: none;
-  border: none;
-  color: var(--white);
-  transition: all 0.3s ease;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.dropdown-menu button:last-child {
-  border-bottom: none;
-}
-
-.dropdown-menu button:hover {
-  background-color: var(--dorado);
-  color: var(--background-dark);
 }
 
 /* Contenido principal */
 .main-content {
-  /* El header fijo mide --header-height (nav) + 1rem*2 de padding + 3px de
-     borde. Sumamos esos ~35px para que el contenido no quede tapado. */
-  margin-top: calc(var(--header-height) + 35px);
+  margin-top: var(--header-total);
   padding: 20px;
   flex: 1;
   width: 100%;
@@ -319,23 +189,12 @@ button:hover {
   height: 100%;
 }
 
-/* Estilos para modo claro */
-body.light-theme,
-.light-theme #root,
-.light-theme .app {
-  --theme-background: #f5f5f5;
-  --theme-border: var(--dorado);
-  --note-card-bg: #ffffff;
-  --note-textarea-bg: #f8f9fa;
-  --note-input-color: #333;
-  --note-placeholder-color: #999;
-  background-color: #f5f5f5;
-  color: #333;
+.mobile-menu-toggle {
+  display: none;
 }
 
-/* Media Queries */
 /* Tableta: con el texto al lado de cada icono el menú no cabe; va debajo */
-@media screen and (min-width: 769px) and (max-width: 1200px) {
+@media screen and (max-width: 1200px) {
   .header nav {
     padding: 0 1rem;
   }
@@ -348,279 +207,122 @@ body.light-theme,
     gap: 0.25rem;
   }
 
-  .nav-icons .icon-button {
-    flex-direction: column;
-  }
-
-  .nav-icons .icon-label {
-    margin-left: 0;
-    font-size: 0.8rem;
-    white-space: nowrap;
-  }
-}
-
-@media screen and (max-width: 768px) {
-  .header nav {
-    padding: 0 1rem;
-  }
-
-  .logo {
-    font-size: 1.2rem;
-  }
-
-  .nav-left {
-    gap: 1rem;
-  }
-
-  .nav-icons {
-    gap: 0.5rem;
-  }
-
   .icon-button {
-    font-size: 1rem;
-    padding: 0.4rem;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0.4rem 0.6rem;
+    font-size: 0.8rem;
   }
 }
 
-@media screen and (max-width: 480px) {
-  .header nav {
-    padding: 0 0.5rem;
-  }
-
-  .logo {
-    font-size: 1rem;
-  }
-
-  .dropdown-menu button {
-    padding: 0.6rem 0.8rem;
-    font-size: 0.9rem;
-  }
-}
-
-/* Ajustes generales para el header */
 @media screen and (max-width: 768px) {
   :root {
-    --header-height: 60px; /* Reducir altura del header en móviles */
-  }
-
-  .header {
-    padding: 0.5rem 0;
-  }
-
-  .header nav {
-    height: var(--header-height);
-    padding: 0 0.5rem;
-    justify-content: space-between;
+    --header-height: 60px;
   }
 
   .nav-left {
-    gap: 1rem;
-    width: 100%;
+    flex: 1;
+    min-width: 0;
     justify-content: space-between;
   }
 
-  /* Mantener el texto del logo visible pero con tamaño reducido */
-  .logo-text {
-    font-size: 14px;
-    display: inline-block;
-  }
-
-  /* Ajustar tamaño del logo */
   .logo-image {
     height: 32px;
   }
 
-  /* Ajustar el icono y el texto */
-  .icon-button {
-    padding: 0.3rem;
-    font-size: 0.9rem;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-  }
-
-  /* Ocultar etiquetas de texto en los iconos */
-  .icon-label {
-    display: none;
-  }
-
-  /* Ajustar menú de usuario */
-  .user-name {
-    font-size: 0.8rem;
-    max-width: 120px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .auth-container {
-    margin-left: auto;
-  }
-
-  .user-menu-container {
-    padding: 2px 4px;
-  }
-
-  /* Ajustar dropdown */
-  .dropdown-menu {
-    right: -10px;
-    min-width: 150px;
-  }
-
-  /* Asegurar que el dropdown se muestre correctamente cuando está activo */
-  .dropdown-menu.show {
-    opacity: 1;
-    visibility: visible;
-  }
-}
-
-/* Ajustes específicos para pantallas muy pequeñas */
-@media screen and (max-width: 480px) {
-  :root {
-    --header-height: 50px;
-  }
-
-  .header nav {
-    padding: 0 0.3rem;
-  }
-
-  /* Hacer el menú más compacto */
-  .nav-icons {
-    gap: 0.2rem;
-  }
-
-  .icon-button {
-    padding: 0.2rem;
-    font-size: 0.8rem;
-  }
-
-  .logo-image {
-    height: 28px;
-  }
-
-  /* Logo text aún más pequeño en pantallas muy pequeñas */
   .logo-text {
-    font-size: 12px;
+    font-size: 14px;
   }
 
-  /* Ajustar tamaño de imagen de perfil */
-  .header-profile-image,
-  .user-menu-icon {
-    width: 28px;
-    height: 28px;
-  }
-
-  .dropdown-menu button {
-    padding: 0.6rem 0.8rem;
+  .user-name {
+    max-width: 120px;
     font-size: 0.8rem;
   }
 
-  .login-button {
-    padding: 0.3rem 0.8rem;
-    font-size: 0.8rem;
+  .main-content {
+    padding: 10px;
   }
 }
 
-/* Estilo para menú móvil desplegable */
-.mobile-menu-toggle {
-  display: none;
-}
-
-@media screen and (max-width: 600px) {
-  /* Botón de hamburguesa en pantallas pequeñas */
-  .mobile-menu-toggle {
-    display: block;
-    background: none;
-    border: none;
-    color: var(--dorado);
-    font-size: 1.5rem;
-    cursor: pointer;
-    padding: 0.3rem;
-  }
-
-  /* Ajustar estructura del header */
+/* Móvil: el menú se abre con el botón de las tres rayas */
+@media screen and (max-width: 767px) {
   .header nav {
     position: relative;
+    gap: 0.25rem;
+    padding: 0 0.5rem;
   }
 
-  /* Ocultar nav-icons por defecto */
+  .mobile-menu-toggle {
+    display: block;
+    padding: 0.5rem;
+    border-color: transparent;
+    font-size: 1.4rem;
+  }
+
   .nav-icons {
     display: none;
   }
 
-  /* Mostrar nav-icons cuando el menú móvil está activo */
   .nav-icons.mobile-active {
     display: flex;
     position: absolute;
     top: var(--header-height);
     left: 0;
     right: 0;
-    background-color: var(--background-darker);
-    padding: 0.5rem;
     justify-content: space-around;
-    border-bottom: 2px solid var(--dorado);
-    z-index: 1000;
+    padding: 0.5rem 0;
+    background-color: var(--color-panel);
+    border-bottom: 1px solid var(--color-line);
   }
 
-  /* Ajustar los iconos en el menú desplegable */
   .nav-icons.mobile-active .icon-button {
-    flex-direction: column;
+    padding: 0.4rem;
+    font-size: 0.75rem;
   }
 
-  /* Mostrar etiquetas de texto cuando el menú está desplegado */
-  .nav-icons.mobile-active .icon-label {
-    display: block;
-    font-size: 0.7rem;
-    margin-top: 3px;
-  }
-}
-
-.week-view-button {
-  position: relative;
-  padding-right: 28px; /* Espacio para la flecha */
-}
-
-.week-view-button::after {
-  content: '\f107'; /* Código del icono de flecha hacia abajo de Font Awesome */
-  font-family: 'Font Awesome 5 Free';
-  font-weight: 900;
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  transition: transform 0.3s ease;
-}
-
-/* Clase para cuando el popup está abierto */
-.week-view-button.active::after {
-  transform: translateY(-50%) rotate(180deg); /* Rota la flecha hacia arriba */
-}
-
-@media screen and (max-width: 768px) {
-  .main-content {
-    padding: 10px;
+  .login-button {
+    font-size: 0.85rem;
+    white-space: nowrap;
   }
 }
 
-/* Page Loader for lazy loading */
+@media screen and (max-width: 480px) {
+  :root {
+    --header-height: 52px;
+  }
+
+  .user-menu-trigger {
+    padding: 4px;
+  }
+
+  .user-name {
+    max-width: 84px;
+  }
+}
+
+/* Carga de una página */
 .page-loader {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   min-height: 50vh;
-  color: var(--dorado);
   gap: 1rem;
 }
 
 .loader-spinner {
   width: 40px;
   height: 40px;
-  border: 3px solid rgba(255, 198, 0, 0.2);
-  border-top-color: var(--dorado);
+  border: 3px solid var(--color-line);
+  border-top-color: var(--color-gold);
   border-radius: 50%;
-  animation: spin 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .loader-spinner,
+  .week-view-popup .loading-spinner {
+    animation: spin 1s linear infinite;
+  }
 }
 
 @keyframes spin {
