@@ -45,7 +45,10 @@ it('G4 rol fallido mantiene el anterior', async () => {
 });
 
 it('cancelar una nota de grupo escrita pregunta antes de borrarla', async () => {
-  const confirm = vi.spyOn(confirmDialogs, 'confirmDialog').mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  const confirm = vi
+    .spyOn(confirmDialogs, 'confirmDialog')
+    .mockResolvedValueOnce(false)
+    .mockResolvedValueOnce(true);
   const setNewNote = vi.fn();
   render(
     <CreateGroupNoteForm
@@ -57,25 +60,44 @@ it('cancelar una nota de grupo escrita pregunta antes de borrarla', async () => 
     />
   );
   fireEvent.click(screen.getByPlaceholderText('Añade una nota...'));
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Cancelar' })); });
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  });
   expect(setNewNote).not.toHaveBeenCalled();
   expect(screen.getByDisplayValue('Texto')).toBeVisible();
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Cancelar' })); });
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  });
   expect(setNewNote).toHaveBeenCalledOnce();
   confirm.mockRestore();
 });
 
 it('espera para cerrar y una respuesta de otra sesión conserva el texto', async () => {
   let answer!: (value: boolean) => void;
-  const confirm = vi.spyOn(confirmDialogs, 'confirmDialog').mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+  const confirm = vi.spyOn(confirmDialogs, 'confirmDialog').mockImplementation(
+    () =>
+      new Promise(resolve => {
+        answer = resolve;
+      })
+  );
   const setNewNote = vi.fn();
-  render(<CreateGroupNoteForm newNote={{ title: '', content: 'Texto' }} isLoading={false}
-    setNewNote={setNewNote} handleCreateNote={vi.fn()} autoResizeTextarea={vi.fn()} />);
+  render(
+    <CreateGroupNoteForm
+      newNote={{ title: '', content: 'Texto' }}
+      isLoading={false}
+      setNewNote={setNewNote}
+      handleCreateNote={vi.fn()}
+      autoResizeTextarea={vi.fn()}
+    />
+  );
   fireEvent.click(screen.getByPlaceholderText('Añade una nota...'));
   fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
   expect(screen.getByDisplayValue('Texto')).toBeVisible();
   expect(setNewNote).not.toHaveBeenCalled();
-  await act(async () => { tokenStore.clear(); answer(true); });
+  await act(async () => {
+    tokenStore.clear();
+    answer(true);
+  });
   expect(screen.getByDisplayValue('Texto')).toBeVisible();
   expect(setNewNote).not.toHaveBeenCalled();
   confirm.mockRestore();

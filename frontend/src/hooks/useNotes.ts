@@ -32,7 +32,9 @@ export function useNotes() {
   current.current = { notes, trashNotes, markedNotes, location, live: true };
   useEffect(() => {
     current.current.live = true;
-    return () => { current.current.live = false; };
+    return () => {
+      current.current.live = false;
+    };
   }, []);
 
   const loadNotes = useCallback(async () => {
@@ -200,13 +202,20 @@ export function useNotes() {
         ? '¿Eliminar permanentemente esta nota? Esta acción no se puede deshacer.'
         : 'Enviar a la papelera revoca los permisos. Al restaurar tendrás que compartir de nuevo. ¿Continuar?';
     const accepted = await confirmDialog({
-      title: 'Eliminar nota', message, confirmText: 'Eliminar', danger: true,
+      title: 'Eliminar nota',
+      message,
+      confirmText: 'Eliminar',
+      danger: true,
     });
     if (
-      !accepted || epoch !== tokenStore.epoch() || !current.current.live ||
+      !accepted ||
+      epoch !== tokenStore.epoch() ||
+      !current.current.live ||
       route !== current.current.location ||
-      (target && ![...current.current.notes, ...current.current.trashNotes].some(note => note.id === id))
-    ) return;
+      (target &&
+        ![...current.current.notes, ...current.current.trashNotes].some(note => note.id === id))
+    )
+      return;
 
     try {
       await noteService.deleteNote(id);
@@ -248,7 +257,10 @@ export function useNotes() {
   const handleEmptyTrash = async () => {
     const epoch = tokenStore.epoch();
     const route = current.current.location;
-    const ids = trashNotes.map(note => note.id).sort().join(',');
+    const ids = trashNotes
+      .map(note => note.id)
+      .sort()
+      .join(',');
     const accepted = await confirmDialog({
       title: 'Vaciar papelera',
       message: '¿Estás seguro de vaciar la papelera? Esta acción no se puede deshacer.',
@@ -256,10 +268,17 @@ export function useNotes() {
       danger: true,
     });
     if (
-      !accepted || epoch !== tokenStore.epoch() || !current.current.live ||
+      !accepted ||
+      epoch !== tokenStore.epoch() ||
+      !current.current.live ||
       route !== current.current.location ||
-      ids !== current.current.trashNotes.map(note => note.id).sort().join(',')
-    ) return;
+      ids !==
+        current.current.trashNotes
+          .map(note => note.id)
+          .sort()
+          .join(',')
+    )
+      return;
 
     try {
       await noteService.emptyTrash();
@@ -281,13 +300,20 @@ export function useNotes() {
     const epoch = tokenStore.epoch();
     const route = current.current.location;
     const accepted = await confirmDialog({
-      title: 'Eliminar notas marcadas', message, confirmText: 'Eliminar', danger: true,
+      title: 'Eliminar notas marcadas',
+      message,
+      confirmText: 'Eliminar',
+      danger: true,
     });
     if (
-      !accepted || epoch !== tokenStore.epoch() || !current.current.live ||
-      route !== current.current.location || ids.length !== current.current.markedNotes.length ||
+      !accepted ||
+      epoch !== tokenStore.epoch() ||
+      !current.current.live ||
+      route !== current.current.location ||
+      ids.length !== current.current.markedNotes.length ||
       !ids.every(id => current.current.markedNotes.includes(id))
-    ) return;
+    )
+      return;
     try {
       await noteService.deleteMultipleNotes(ids);
       if (permanent) setTrashNotes(rows => rows.filter(note => !ids.includes(note.id)));

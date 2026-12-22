@@ -182,7 +182,9 @@ it('Escape cancela la confirmación y mantiene el detalle del recordatorio', asy
   const detail = screen.getByRole('dialog', { name: 'Detalle del recordatorio' });
   fireEvent.click(within(detail).getByRole('button', { name: 'Eliminar recordatorio' }));
   fireEvent.keyDown(screen.getByRole('button', { name: 'Cancelar' }), { key: 'Escape' });
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Eliminar recordatorio' })).toBeNull());
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: 'Eliminar recordatorio' })).toBeNull()
+  );
   expect(detail).toBeVisible();
   expect(document.body.style.overflow).toBe('hidden');
   expect(calendarService.deleteReminder).not.toHaveBeenCalled();
@@ -190,11 +192,19 @@ it('Escape cancela la confirmación y mantiene el detalle del recordatorio', asy
 
 it('no elimina si cambia la sesión durante la pregunta', async () => {
   let answer!: (value: boolean) => void;
-  vi.mocked(confirmDialogs.confirmDialog).mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+  vi.mocked(confirmDialogs.confirmDialog).mockImplementation(
+    () =>
+      new Promise(resolve => {
+        answer = resolve;
+      })
+  );
   mount();
   fireEvent.click(await screen.findByText('Abrir detalle'));
   fireEvent.click(screen.getByRole('button', { name: 'Eliminar recordatorio' }));
-  await act(async () => { tokenStore.clear(); answer(true); });
+  await act(async () => {
+    tokenStore.clear();
+    answer(true);
+  });
   expect(calendarService.deleteReminder).not.toHaveBeenCalled();
 });
 it('R3 V3 crear con error estructurado muestra castellano', async () => {

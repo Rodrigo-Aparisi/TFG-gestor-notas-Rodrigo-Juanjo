@@ -39,7 +39,10 @@ test('cancelar el borrado de las notas marcadas las deja marcadas', async ({ pag
   await expect(bulk).toContainText('2 notas seleccionadas');
 
   await bulk.getByRole('button', { name: /eliminar/i }).click();
-  await page.getByRole('dialog', { name: 'Eliminar notas marcadas' }).getByRole('button', { name: 'Cancelar' }).click();
+  await page
+    .getByRole('dialog', { name: 'Eliminar notas marcadas' })
+    .getByRole('button', { name: 'Cancelar' })
+    .click();
   await expect(bulk).toContainText('2 notas seleccionadas');
   for (const { id } of notes) await expect(card(page, id)).toHaveClass(/marked/);
 });

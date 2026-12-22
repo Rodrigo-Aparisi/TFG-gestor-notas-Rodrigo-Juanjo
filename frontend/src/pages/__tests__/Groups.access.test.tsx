@@ -139,13 +139,20 @@ it('no retira un miembro si cambia el grupo mientras se confirma', async () => {
   }));
   let answer!: (value: boolean) => void;
   vi.spyOn(confirmDialogs, 'confirmDialog').mockImplementation(
-    () => new Promise(resolve => { answer = resolve; })
+    () =>
+      new Promise(resolve => {
+        answer = resolve;
+      })
   );
-  render(<MemoryRouter initialEntries={['/groups?group=A']}><Groups /></MemoryRouter>);
+  render(
+    <MemoryRouter initialEntries={['/groups?group=A']}>
+      <Groups />
+    </MemoryRouter>
+  );
   await screen.findByRole('heading', { name: 'A' });
   fireEvent.click(screen.getByText('Miembros'));
-  fireEvent.click(screen.getByRole('button', { name: 'Eliminar', exact: true }));
-  fireEvent.click(screen.getByRole('button', { name: 'B', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
+  fireEvent.click(screen.getByRole('button', { name: 'B' }));
   await screen.findByRole('heading', { name: 'B' });
   await act(async () => answer(true));
   expect(api.delete).not.toHaveBeenCalled();

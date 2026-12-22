@@ -28,7 +28,9 @@ export function useGroups() {
   current.current = { activeGroup, groups, live: true };
   useEffect(() => {
     current.current.live = true;
-    return () => { current.current.live = false; };
+    return () => {
+      current.current.live = false;
+    };
   }, []);
 
   // Determinar el grupo activo basado en la URL al cargar
@@ -265,13 +267,18 @@ export function useGroups() {
   const handleDeleteGroup = useCallback(
     async (groupId: string) => {
       const epoch = tokenStore.epoch();
-      if ((await confirmDialog({
-        title: 'Eliminar grupo',
-        message: '¿Eliminar este grupo? Sus notas no se borran: siguen en Notas.',
-        confirmText: 'Eliminar',
-        danger: true,
-      })) && epoch === tokenStore.epoch() && current.current.live &&
-        current.current.activeGroup === activeGroup && current.current.groups.some(group => group.id === groupId)) {
+      if (
+        (await confirmDialog({
+          title: 'Eliminar grupo',
+          message: '¿Eliminar este grupo? Sus notas no se borran: siguen en Notas.',
+          confirmText: 'Eliminar',
+          danger: true,
+        })) &&
+        epoch === tokenStore.epoch() &&
+        current.current.live &&
+        current.current.activeGroup === activeGroup &&
+        current.current.groups.some(group => group.id === groupId)
+      ) {
         try {
           await noteService.deleteGroup(groupId);
 

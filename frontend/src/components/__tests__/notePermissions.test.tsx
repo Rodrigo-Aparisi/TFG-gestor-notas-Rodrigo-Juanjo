@@ -80,19 +80,27 @@ it('confirmar revocación elimina el destinatario tras éxito', async () => {
   await screen.findByText('Sin destinatarios');
 });
 
-it.each(['nota', 'sesión', 'desmontaje'])('una confirmación pendiente no revoca después de cambiar %s', async change => {
-  let answer!: (value: boolean) => void;
-  vi.mocked(confirmDialogs.confirmDialog).mockImplementation(() => new Promise(resolve => { answer = resolve; }));
-  const view = render(<NotePermissions noteId="n" revision={0} />);
-  await screen.findByText('Reader');
-  fireEvent.click(screen.getByRole('button', { name: 'Revocar acceso de Reader' }));
-  expect(mockRevoke).not.toHaveBeenCalled();
-  if (change === 'nota') view.rerender(<NotePermissions noteId="otra" revision={0} />);
-  else if (change === 'sesión') act(() => tokenStore.clear());
-  else view.unmount();
-  await act(async () => answer(true));
-  expect(mockRevoke).not.toHaveBeenCalled();
-});
+it.each(['nota', 'sesión', 'desmontaje'])(
+  'una confirmación pendiente no revoca después de cambiar %s',
+  async change => {
+    let answer!: (value: boolean) => void;
+    vi.mocked(confirmDialogs.confirmDialog).mockImplementation(
+      () =>
+        new Promise(resolve => {
+          answer = resolve;
+        })
+    );
+    const view = render(<NotePermissions noteId="n" revision={0} />);
+    await screen.findByText('Reader');
+    fireEvent.click(screen.getByRole('button', { name: 'Revocar acceso de Reader' }));
+    expect(mockRevoke).not.toHaveBeenCalled();
+    if (change === 'nota') view.rerender(<NotePermissions noteId="otra" revision={0} />);
+    else if (change === 'sesión') act(() => tokenStore.clear());
+    else view.unmount();
+    await act(async () => answer(true));
+    expect(mockRevoke).not.toHaveBeenCalled();
+  }
+);
 it('un error conserva la lista y permite reintentar', async () => {
   await show();
   mockSet.mockRejectedValueOnce(new Error('señuelo privado'));

@@ -1,7 +1,15 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
+import { useLocation } from 'react-router-dom';
 import { answerConfirm, cancelPendingConfirm, confirmStore } from '../utils/confirmDialog';
 import '../styles/confirm.css';
+
+/** Ir atrás o adelante con la pregunta abierta la cancela: era de la página anterior. */
+export function CancelConfirmOnNavigation() {
+  const { key } = useLocation();
+  useEffect(() => cancelPendingConfirm(), [key]);
+  return null;
+}
 
 export function ConfirmHost() {
   const question = useSyncExternalStore(confirmStore.subscribe, confirmStore.snapshot);
@@ -15,8 +23,7 @@ export function ConfirmHost() {
   useLayoutEffect(() => {
     if (!question || !overlay.current) return;
     const root = overlay.current;
-    const previous =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const initial = question.danger ? cancel.current : accept.current;
     const inactive = new Map<Element, boolean>();
     const lock = () => {

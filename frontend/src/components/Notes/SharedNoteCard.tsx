@@ -35,7 +35,9 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
   currentNote.current = note.id;
   useEffect(() => {
     currentNote.current = note.id;
-    return () => { currentNote.current = null; };
+    return () => {
+      currentNote.current = null;
+    };
   }, [note.id]);
   const drafts = useNoteDrafts<SharedNote>(
     async (id, fields, version) =>
@@ -235,12 +237,17 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
             onClick={async e => {
               e.stopPropagation();
               const epoch = tokenStore.epoch();
-              if (!(await confirmDialog({
-                title: 'Dejar de recibir nota',
-                message: '¿Dejar de recibir esta nota?',
-                confirmText: 'Dejar de recibir',
-                danger: true,
-              })) || epoch !== tokenStore.epoch() || currentNote.current !== note.id) return;
+              if (
+                !(await confirmDialog({
+                  title: 'Dejar de recibir nota',
+                  message: '¿Dejar de recibir esta nota?',
+                  confirmText: 'Dejar de recibir',
+                  danger: true,
+                })) ||
+                epoch !== tokenStore.epoch() ||
+                currentNote.current !== note.id
+              )
+                return;
               setIsSaving(true);
               try {
                 await handleLeaveSharedNote(note.id);

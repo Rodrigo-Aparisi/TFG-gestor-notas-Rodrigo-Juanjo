@@ -31,7 +31,9 @@ it('una imagen denegada exige confirmación antes de imprimir', async () => {
   try {
     await exportAsPDF('Título', 'Texto', { images: ['https://otro.test/a.png'] });
     expect(confirm).toHaveBeenCalledWith(
-      expect.objectContaining({ message: 'No se pudieron cargar todas las imágenes. ¿Imprimir sin ellas?' })
+      expect.objectContaining({
+        message: 'No se pudieron cargar todas las imágenes. ¿Imprimir sin ellas?',
+      })
     );
     expect(document.querySelector('iframe')).toBeNull();
   } finally {
@@ -83,20 +85,23 @@ it('prepara el iframe antes de preguntar e imprime al aceptar', async () => {
   expect(document.querySelector('iframe')).toBeNull();
 });
 
-it.each(['sesión', 'exportación'])('no imprime una confirmación obsoleta por cambio de %s', async change => {
-  render(createElement(ConfirmHost));
-  const pending = exportAsPDF('Título', 'Texto', { images: ['https://otro.test/a.png'] });
-  const frame = document.querySelector('iframe')!;
-  const print = vi.spyOn(frame.contentWindow!, 'print').mockImplementation(() => {});
-  await screen.findByRole('dialog', { name: 'Imprimir nota' });
-  await act(async () => {
-    if (change === 'sesión') tokenStore.clear();
-    else {
-      cancelPrint();
-      fireEvent.click(screen.getByRole('button', { name: 'Imprimir sin imágenes' }));
-    }
-    await pending;
-  });
-  expect(print).not.toHaveBeenCalled();
-  expect(document.querySelector('iframe')).toBeNull();
-});
+it.each(['sesión', 'exportación'])(
+  'no imprime una confirmación obsoleta por cambio de %s',
+  async change => {
+    render(createElement(ConfirmHost));
+    const pending = exportAsPDF('Título', 'Texto', { images: ['https://otro.test/a.png'] });
+    const frame = document.querySelector('iframe')!;
+    const print = vi.spyOn(frame.contentWindow!, 'print').mockImplementation(() => {});
+    await screen.findByRole('dialog', { name: 'Imprimir nota' });
+    await act(async () => {
+      if (change === 'sesión') tokenStore.clear();
+      else {
+        cancelPrint();
+        fireEvent.click(screen.getByRole('button', { name: 'Imprimir sin imágenes' }));
+      }
+      await pending;
+    });
+    expect(print).not.toHaveBeenCalled();
+    expect(document.querySelector('iframe')).toBeNull();
+  }
+);

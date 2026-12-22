@@ -1,5 +1,5 @@
 import { PendingDrafts } from './components/Notes/SaveStatus';
-import { ConfirmHost } from './components/ConfirmHost';
+import { CancelConfirmOnNavigation, ConfirmHost } from './components/ConfirmHost';
 import ErrorBoundary from './components/ErrorBoundary';
 import React, { useEffect, Suspense } from 'react';
 import {
@@ -113,6 +113,7 @@ function App() {
         <SettingsProvider>
           <Router>
             <ResetTokenLifetime />
+            <CancelConfirmOnNavigation />
             <SessionGuard>
               <ThemeLoader>
                 <Toaster

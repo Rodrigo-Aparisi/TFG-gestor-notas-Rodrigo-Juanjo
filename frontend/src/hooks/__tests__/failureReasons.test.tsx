@@ -206,7 +206,9 @@ it('borrar un grupo personal avisa de que las notas se conservan', async () => {
     await result.current.handleDeleteGroup('1');
   });
   expect(confirmDialogs.confirmDialog).toHaveBeenLastCalledWith(
-    expect.objectContaining({ message: '¿Eliminar este grupo? Sus notas no se borran: siguen en Notas.' })
+    expect.objectContaining({
+      message: '¿Eliminar este grupo? Sus notas no se borran: siguen en Notas.',
+    })
   );
 });
 
@@ -214,11 +216,21 @@ it('no elimina un grupo si la selección cambia durante la pregunta', async () =
   const { result } = renderHook(() => useGroups(), { wrapper });
   await waitFor(() => expect(result.current.groups).toHaveLength(3));
   let answer!: (value: boolean) => void;
-  vi.mocked(confirmDialogs.confirmDialog).mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+  vi.mocked(confirmDialogs.confirmDialog).mockImplementation(
+    () =>
+      new Promise(resolve => {
+        answer = resolve;
+      })
+  );
   let pending!: Promise<void>;
-  act(() => { pending = result.current.handleDeleteGroup('1'); });
+  act(() => {
+    pending = result.current.handleDeleteGroup('1');
+  });
   act(() => result.current.handleGroupSelect('2'));
-  await act(async () => { answer(true); await pending; });
+  await act(async () => {
+    answer(true);
+    await pending;
+  });
   expect(noteService.deleteGroup).not.toHaveBeenCalled();
 });
 

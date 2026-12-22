@@ -35,11 +35,27 @@ const Reminders: React.FC = () => {
   const [editingReminder, setEditingReminder] = useState<EditingReminder | null>(null);
   const [editingStatus, setEditingStatus] = useState<number>(focusedReminder?.statusId || 1);
   const [isFromPopup, setIsFromPopup] = useState(false);
-  const current = useRef({ focusedReminder, editingReminder, expandedDay, reminders, location, live: true });
-  current.current = { focusedReminder, editingReminder, expandedDay, reminders, location, live: true };
+  const current = useRef({
+    focusedReminder,
+    editingReminder,
+    expandedDay,
+    reminders,
+    location,
+    live: true,
+  });
+  current.current = {
+    focusedReminder,
+    editingReminder,
+    expandedDay,
+    reminders,
+    location,
+    live: true,
+  };
   useEffect(() => {
     current.current.live = true;
-    return () => { current.current.live = false; };
+    return () => {
+      current.current.live = false;
+    };
   }, []);
   const [newReminder, setNewReminder] = useState<NewReminder>({
     title: '',
@@ -196,12 +212,17 @@ const Reminders: React.FC = () => {
       danger: true,
     });
     if (
-      !accepted || epoch !== tokenStore.epoch() || !current.current.live ||
+      !accepted ||
+      epoch !== tokenStore.epoch() ||
+      !current.current.live ||
       current.current.location !== asked.location ||
       current.current.focusedReminder?.id !== asked.focusedReminder?.id ||
       current.current.editingReminder !== asked.editingReminder ||
       current.current.expandedDay?.getTime() !== asked.expandedDay?.getTime() ||
-      !(current.current.reminders.some(reminder => reminder.id === id) || current.current.focusedReminder?.id === id)
+      !(
+        current.current.reminders.some(reminder => reminder.id === id) ||
+        current.current.focusedReminder?.id === id
+      )
     ) {
       return;
     }

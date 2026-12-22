@@ -118,21 +118,29 @@ it('cancelar salida no llama al servicio', async () => {
   expect(screen.getByDisplayValue('Título')).toBeTruthy();
 });
 
-it.each(['nota', 'sesión', 'desmontaje'])('no abandona una nota tras cambiar %s durante la pregunta', async change => {
-  let answer!: (value: boolean) => void;
-  vi.mocked(confirmDialogs.confirmDialog).mockImplementation(
-    () => new Promise(resolve => { answer = resolve; })
-  );
-  const leave = vi.fn().mockResolvedValue(true);
-  const card = (id: string) => <SharedNoteCard {...props} note={{ ...note, id }} handleLeaveSharedNote={leave} />;
-  const view = render(card('n'));
-  fireEvent.click(screen.getByRole('button', { name: 'Dejar de recibir esta nota' }));
-  if (change === 'nota') view.rerender(card('otra'));
-  else if (change === 'sesión') act(() => tokenStore.clear());
-  else view.unmount();
-  await act(async () => answer(true));
-  expect(leave).not.toHaveBeenCalled();
-});
+it.each(['nota', 'sesión', 'desmontaje'])(
+  'no abandona una nota tras cambiar %s durante la pregunta',
+  async change => {
+    let answer!: (value: boolean) => void;
+    vi.mocked(confirmDialogs.confirmDialog).mockImplementation(
+      () =>
+        new Promise(resolve => {
+          answer = resolve;
+        })
+    );
+    const leave = vi.fn().mockResolvedValue(true);
+    const card = (id: string) => (
+      <SharedNoteCard {...props} note={{ ...note, id }} handleLeaveSharedNote={leave} />
+    );
+    const view = render(card('n'));
+    fireEvent.click(screen.getByRole('button', { name: 'Dejar de recibir esta nota' }));
+    if (change === 'nota') view.rerender(card('otra'));
+    else if (change === 'sesión') act(() => tokenStore.clear());
+    else view.unmount();
+    await act(async () => answer(true));
+    expect(leave).not.toHaveBeenCalled();
+  }
+);
 it('un fallo de salida conserva la nota y vuelve a habilitar el botón', async () => {
   render(<Harness />);
   await screen.findByDisplayValue('Título');

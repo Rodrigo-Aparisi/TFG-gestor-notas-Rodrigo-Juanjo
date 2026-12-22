@@ -1,7 +1,8 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ConfirmHost } from '../ConfirmHost';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
+import { CancelConfirmOnNavigation, ConfirmHost } from '../ConfirmHost';
 import { cancelPendingConfirm, confirmDialog } from '../../utils/confirmDialog';
 import { tokenStore } from '../../services/tokenStore';
 
@@ -18,7 +19,9 @@ afterEach(() => {
 
 function ask() {
   let answer!: Promise<boolean>;
-  act(() => { answer = confirmDialog(options); });
+  act(() => {
+    answer = confirmDialog(options);
+  });
   return answer;
 }
 
@@ -35,11 +38,18 @@ it('aceptar resuelve una sola vez aunque se pulse dos veces', async () => {
 });
 
 it.each(['Cancelar', 'Escape'])('%s cancela y devuelve el foco', async action => {
-  render(<><button>Origen</button><ConfirmHost /></>);
+  render(
+    <>
+      <button>Origen</button>
+      <ConfirmHost />
+    </>
+  );
   const origin = screen.getByRole('button', { name: 'Origen' });
   origin.focus();
   const pending = ask();
-  expect(screen.getByRole('dialog', { name: options.title })).toHaveAccessibleDescription(options.message);
+  expect(screen.getByRole('dialog', { name: options.title })).toHaveAccessibleDescription(
+    options.message
+  );
   expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus();
   if (action === 'Escape') fireEvent.keyDown(window, { key: 'Escape' });
   else fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
@@ -49,7 +59,12 @@ it.each(['Cancelar', 'Escape'])('%s cancela y devuelve el foco', async action =>
 
 it('atrapa Tab y el foco, e inactiva el resto de la página', async () => {
   const user = userEvent.setup();
-  const { container } = render(<><button>Fuera</button><ConfirmHost /></>);
+  const { container } = render(
+    <>
+      <button>Fuera</button>
+      <ConfirmHost />
+    </>
+  );
   const outside = screen.getByRole('button', { name: 'Fuera' });
   const pending = ask();
   expect(container).toHaveAttribute('inert');
@@ -82,17 +97,49 @@ it('cerrar sesión cancela la pregunta pendiente', async () => {
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
+it('ir atrás en el navegador cancela la pregunta', async () => {
+  let back!: () => void;
+  function Back() {
+    const navigate = useNavigate();
+    back = () => navigate(-1);
+    return null;
+  }
+  render(
+    <MemoryRouter initialEntries={['/notes', '/trash']} initialIndex={1}>
+      <CancelConfirmOnNavigation />
+      <Back />
+      <ConfirmHost />
+    </MemoryRouter>
+  );
+  const answer = vi.fn();
+  void ask().then(answer);
+  await act(async () => back());
+  expect(answer).toHaveBeenCalledExactlyOnceWith(false);
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
 it('Escape no llega a la ventana que está debajo', async () => {
   function Detail() {
     const [open, setOpen] = React.useState(true);
     React.useEffect(() => {
-      const close = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+      const close = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') setOpen(false);
+      };
       document.addEventListener('keydown', close);
       return () => document.removeEventListener('keydown', close);
     }, []);
-    return open ? <div role="dialog" aria-label="Detalle del recordatorio">Reunión</div> : null;
+    return open ? (
+      <div role="dialog" aria-label="Detalle del recordatorio">
+        Reunión
+      </div>
+    ) : null;
   }
-  render(<><Detail /><ConfirmHost /></>);
+  render(
+    <>
+      <Detail />
+      <ConfirmHost />
+    </>
+  );
   const pending = ask();
   fireEvent.keyDown(screen.getByRole('button', { name: 'Cancelar' }), { key: 'Escape' });
   expect(await pending).toBe(false);
@@ -112,7 +159,11 @@ it('desmontar cancela y restaura el estado inactivo anterior', async () => {
 });
 
 it('el código de la aplicación no usa confirmaciones del navegador', () => {
-  const sources = import.meta.glob('../../**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true });
+  const sources = import.meta.glob('../../**/*.{ts,tsx}', {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  });
   for (const [path, source] of Object.entries(sources)) {
     if (/\.(test|spec)\./.test(path)) continue;
     expect(source, path).not.toMatch(/window\.confirm\s*\(/);

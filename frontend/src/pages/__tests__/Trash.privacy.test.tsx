@@ -35,7 +35,10 @@ const mockGroups = vi.fn(() => ({
 }));
 const mockSort = vi.fn(() => null);
 const mockNavigate = vi.fn();
-vi.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate, useLocation: () => window.location }));
+vi.mock('react-router-dom', () => ({
+  useNavigate: () => mockNavigate,
+  useLocation: () => window.location,
+}));
 vi.mock('../../services/api', () => ({
   noteService: {
     getNotes: () => mockGet(),
@@ -97,7 +100,10 @@ it('avisa antes de papelera y cancelar conserva la nota', async () => {
   vi.mocked(confirmDialogs.confirmDialog).mockResolvedValue(false);
   fireEvent.click(screen.getByText('Eliminar una'));
   expect(confirmDialogs.confirmDialog).toHaveBeenCalledWith(
-    expect.objectContaining({ message: 'Enviar a la papelera revoca los permisos. Al restaurar tendrás que compartir de nuevo. ¿Continuar?' })
+    expect.objectContaining({
+      message:
+        'Enviar a la papelera revoca los permisos. Al restaurar tendrás que compartir de nuevo. ¿Continuar?',
+    })
   );
   expect(mockDelete).not.toHaveBeenCalled();
   expect(screen.getByTestId('notes').textContent).toBe('1');
@@ -115,10 +121,18 @@ it('aceptar elimina una vez y actualiza la lista después del éxito', async () 
 it('una respuesta de otra sesión no elimina la nota', async () => {
   await show();
   let answer!: (value: boolean) => void;
-  vi.mocked(confirmDialogs.confirmDialog).mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+  vi.mocked(confirmDialogs.confirmDialog).mockImplementation(
+    () =>
+      new Promise(resolve => {
+        answer = resolve;
+      })
+  );
   fireEvent.click(screen.getByText('Eliminar una'));
   expect(mockDelete).not.toHaveBeenCalled();
-  await act(async () => { tokenStore.clear(); answer(true); });
+  await act(async () => {
+    tokenStore.clear();
+    answer(true);
+  });
   expect(mockDelete).not.toHaveBeenCalled();
   expect(screen.getByTestId('notes').textContent).toBe('1');
 });
@@ -126,7 +140,12 @@ it('una respuesta de otra sesión no elimina la nota', async () => {
 it('el lote no elimina si cambian las notas marcadas durante la pregunta', async () => {
   await show();
   let answer!: (value: boolean) => void;
-  vi.mocked(confirmDialogs.confirmDialog).mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+  vi.mocked(confirmDialogs.confirmDialog).mockImplementation(
+    () =>
+      new Promise(resolve => {
+        answer = resolve;
+      })
+  );
   fireEvent.click(screen.getByText('Marcar dos'));
   fireEvent.click(screen.getByText('Eliminar marcadas'));
   // Simula un cambio de selección externo mientras la respuesta está pendiente.
@@ -140,7 +159,9 @@ it('el lote usa una petición con todos los ids y aviso de revocación', async (
   await act(async () => {
     fireEvent.click(screen.getByText('Eliminar marcadas'));
   });
-  expect(confirmDialogs.confirmDialog).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('revoca los permisos') }));
+  expect(confirmDialogs.confirmDialog).toHaveBeenCalledWith(
+    expect.objectContaining({ message: expect.stringContaining('revoca los permisos') })
+  );
   expect(mockBulk).toHaveBeenCalledTimes(1);
   expect(mockBulk).toHaveBeenCalledWith(['n', 'm']);
   expect(mockDelete).not.toHaveBeenCalled();

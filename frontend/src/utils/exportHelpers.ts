@@ -36,7 +36,8 @@ export async function exportAsPDF(
     const loaded = await Promise.all(
       images.map(({ image, url }) => waitForImage(image, url, abort.signal))
     );
-    if (abort.signal.aborted || tokenStore.epoch() !== epoch || window.location.href !== source) return;
+    if (abort.signal.aborted || tokenStore.epoch() !== epoch || window.location.href !== source)
+      return;
     if (
       (rejected || loaded.some(value => !value)) &&
       !(await confirmDialog({
@@ -46,7 +47,8 @@ export async function exportAsPDF(
       }))
     )
       return;
-    if (abort.signal.aborted || tokenStore.epoch() !== epoch || window.location.href !== source) return;
+    if (abort.signal.aborted || tokenStore.epoch() !== epoch || window.location.href !== source)
+      return;
     frame.contentWindow?.focus();
     frame.contentWindow?.print();
   } catch {

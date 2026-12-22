@@ -42,7 +42,9 @@ const CreateNoteForm: React.FC<CreateNoteFormProps> = ({
   draft.current = newNote;
   useEffect(() => {
     draft.current = newNote;
-    return () => { draft.current = null; };
+    return () => {
+      draft.current = null;
+    };
   }, [newNote]);
   return (
     <div className="create-note">
@@ -121,7 +123,12 @@ const CreateNoteForm: React.FC<CreateNoteFormProps> = ({
                 className="cancel-button"
                 onClick={async () => {
                   const epoch = tokenStore.epoch();
-                  if (!(await confirmDiscard(newNote)) || epoch !== tokenStore.epoch() || draft.current !== newNote) return;
+                  if (
+                    !(await confirmDiscard(newNote)) ||
+                    epoch !== tokenStore.epoch() ||
+                    draft.current !== newNote
+                  )
+                    return;
                   setIsExpanded(false);
                   setNewNote({ title: '', content: '', images: [] });
                 }}

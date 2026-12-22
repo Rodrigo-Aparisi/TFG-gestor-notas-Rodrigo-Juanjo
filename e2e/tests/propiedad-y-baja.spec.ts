@@ -74,7 +74,10 @@ test('B13 abandonar desde miembros retira lectura e imágenes', async ({ page, c
   await page.locator('.group-tabs .tab').filter({ hasText: 'Miembros' }).click();
   const left = page.waitForResponse(r => r.url().endsWith(`/api/user-groups/${f.group}/leave`));
   await openGroupMenu(page, 'Salir del grupo');
-  await page.getByRole('dialog', { name: 'Salir del grupo' }).getByRole('button', { name: 'Salir del grupo', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Salir del grupo' })
+    .getByRole('button', { name: 'Salir del grupo', exact: true })
+    .click();
   expect((await left).status()).toBe(200);
   await expect(page.getByText('Selecciona un grupo o crea uno nuevo')).toBeVisible();
   expect((await context.request.get(f.groupUrl)).status()).toBe(404);

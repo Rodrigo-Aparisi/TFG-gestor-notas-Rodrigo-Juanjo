@@ -54,7 +54,10 @@ it('la sesión caducada lleva a login sin descartar y recupera el texto al entra
   expect(confirm).not.toHaveBeenCalled();
 });
 it('salir voluntariamente pregunta, permite cancelar y limpia tras aceptar', async () => {
-  const confirm = vi.spyOn(confirmDialogs, 'confirmDialog').mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  const confirm = vi
+    .spyOn(confirmDialogs, 'confirmDialog')
+    .mockResolvedValueOnce(false)
+    .mockResolvedValueOnce(true);
   render(
     <AuthProvider>
       <Harness />
@@ -79,14 +82,26 @@ function SessionProbe() {
   return <span>{currentAuth.user?.id ?? 'Sin cuenta'}</span>;
 }
 function pendingLogout() {
-  render(<AuthProvider><SessionProbe /><ConfirmHost /></AuthProvider>);
+  render(
+    <AuthProvider>
+      <SessionProbe />
+      <ConfirmHost />
+    </AuthProvider>
+  );
   act(() => {
     currentAuth.setUser({ id: 'primera' } as Parameters<typeof currentAuth.setUser>[0]);
     tokenStore.set('sesión de prueba');
-    draftStore.set({ id: 'n', title: 'Nota', content: 'Servidor' }, 'notes:n', 'content', 'Pendiente');
+    draftStore.set(
+      { id: 'n', title: 'Nota', content: 'Servidor' },
+      'notes:n',
+      'content',
+      'Pendiente'
+    );
   });
   let pending!: Promise<boolean>;
-  act(() => { pending = currentAuth.logout(); });
+  act(() => {
+    pending = currentAuth.logout();
+  });
   return pending;
 }
 
@@ -102,7 +117,9 @@ it('cambiar de cuenta cancela la pregunta sin cerrar la cuenta nueva', async () 
 it('caducar con la pregunta abierta responde no y conserva el borrador', async () => {
   const pending = pendingLogout();
   let closed!: boolean;
-  await act(async () => { closed = await currentAuth.logout({ preserveDrafts: true }); });
+  await act(async () => {
+    closed = await currentAuth.logout({ preserveDrafts: true });
+  });
   expect(closed).toBe(true);
   expect(await pending).toBe(false);
   act(() => draftStore.activate('primera'));
@@ -118,7 +135,9 @@ it('aceptar comprueba otra vez los borradores y devuelve true al cerrar', async 
       async () => ({ id: 'n', title: 'Nota', content: 'Pendiente' })
     );
   });
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Descartar y cerrar sesión' })); });
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar y cerrar sesión' }));
+  });
   expect(await pending).toBe(true);
   expect(currentAuth.isAuthenticated).toBe(false);
 });
@@ -139,7 +158,14 @@ it('cancelar después de terminar el guardado devuelve false', async () => {
 
 it('aceptar no descarta texto que cambió durante la pregunta', async () => {
   const pending = pendingLogout();
-  act(() => draftStore.set({ id: 'n', title: 'Nota', content: 'Servidor' }, 'notes:n', 'content', 'Texto posterior'));
+  act(() =>
+    draftStore.set(
+      { id: 'n', title: 'Nota', content: 'Servidor' },
+      'notes:n',
+      'content',
+      'Texto posterior'
+    )
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Descartar y cerrar sesión' }));
   expect(await pending).toBe(false);
   expect(draftStore.get('notes:n')?.fields.content).toBe('Texto posterior');

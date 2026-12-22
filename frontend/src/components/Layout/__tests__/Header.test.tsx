@@ -110,7 +110,11 @@ describe('Header logout', () => {
 
   it('cancelar no navega aunque el guardado deje de estar pendiente', async () => {
     let answer!: (closed: boolean) => void;
-    mockLogout.mockReturnValue(new Promise<boolean>(resolve => { answer = resolve; }));
+    mockLogout.mockReturnValue(
+      new Promise<boolean>(resolve => {
+        answer = resolve;
+      })
+    );
     render(<Header />);
     await userEvent.click(screen.getByRole('menuitem', { name: 'Cerrar Sesión' }));
     await act(async () => {

@@ -111,12 +111,16 @@ export default function NotePermissions({
             onClick={async () => {
               const session = tokenStore.epoch();
               const version = epoch.current;
-              if ((await confirmDialog({
-                title: 'Revocar acceso',
-                message: '¿Revocar el acceso a esta nota?',
-                confirmText: 'Revocar acceso',
-                danger: true,
-              })) && session === tokenStore.epoch() && version === epoch.current)
+              if (
+                (await confirmDialog({
+                  title: 'Revocar acceso',
+                  message: '¿Revocar el acceso a esta nota?',
+                  confirmText: 'Revocar acceso',
+                  danger: true,
+                })) &&
+                session === tokenStore.epoch() &&
+                version === epoch.current
+              )
                 void mutate(
                   () => noteService.revokeNotePermission(noteId, p.recipientUserId),
                   `${p.username} ya no tiene acceso a la nota`

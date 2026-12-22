@@ -49,14 +49,29 @@ it('G1 miembro sale con mensaje propio y sin contraseña', async () => {
   render(<View owner={false} />);
   openGroupMenu('Salir del grupo');
   await waitFor(() => expect(api.post).toHaveBeenCalledWith('/user-groups/g/leave', {}));
-  expect(confirmDialogs.confirmDialog).toHaveBeenCalledWith(expect.objectContaining({ message: '¿Quieres salir de este grupo?' }));
+  expect(confirmDialogs.confirmDialog).toHaveBeenCalledWith(
+    expect.objectContaining({ message: '¿Quieres salir de este grupo?' })
+  );
 });
 
 it.each(['grupo', 'sesión'])('no sale si cambia el %s antes de responder', async change => {
   let answer!: (value: boolean) => void;
-  vi.mocked(confirmDialogs.confirmDialog).mockImplementation(() => new Promise(resolve => { answer = resolve; }));
-  const control = (groupId: string) => <GroupOwnershipControls groupId={groupId} isOwner={false}
-    members={members} target={null} onTarget={vi.fn()} afterChange={after} />;
+  vi.mocked(confirmDialogs.confirmDialog).mockImplementation(
+    () =>
+      new Promise(resolve => {
+        answer = resolve;
+      })
+  );
+  const control = (groupId: string) => (
+    <GroupOwnershipControls
+      groupId={groupId}
+      isOwner={false}
+      members={members}
+      target={null}
+      onTarget={vi.fn()}
+      afterChange={after}
+    />
+  );
   const view = render(control('g'));
   openGroupMenu('Salir del grupo');
   if (change === 'grupo') view.rerender(control('otro'));

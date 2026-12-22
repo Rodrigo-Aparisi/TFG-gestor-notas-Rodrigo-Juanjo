@@ -74,7 +74,10 @@ test('un miembro sale y deja de tener acceso', async ({ page, request }) => {
     r => r.url().endsWith(`/api/user-groups/${f.group}/leave`) && r.request().method() === 'POST'
   );
   await openGroupMenu(page, 'Salir del grupo');
-  await page.getByRole('dialog', { name: 'Salir del grupo' }).getByRole('button', { name: 'Salir del grupo', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Salir del grupo' })
+    .getByRole('button', { name: 'Salir del grupo', exact: true })
+    .click();
   expect((await left).status()).toBe(200);
   await expect(page.getByText('Selecciona un grupo o crea uno nuevo')).toBeVisible();
   await expect(page.locator('.group-item').filter({ hasText: 'Grupo de fiabilidad' })).toHaveCount(

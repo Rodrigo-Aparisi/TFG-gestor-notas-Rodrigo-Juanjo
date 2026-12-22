@@ -92,13 +92,19 @@ export function GroupOwnershipControls({
     setError('');
     if (!isOwner) {
       const epoch = tokenStore.epoch();
-      if (!(await confirmDialog({
-        title: 'Salir del grupo',
-        message: '¿Quieres salir de este grupo?',
-        confirmText: 'Salir del grupo',
-        danger: true,
-      })) || epoch !== tokenStore.epoch() || !live.current ||
-        currentGroup.current.groupId !== groupId || currentGroup.current.isOwner !== isOwner) return;
+      if (
+        !(await confirmDialog({
+          title: 'Salir del grupo',
+          message: '¿Quieres salir de este grupo?',
+          confirmText: 'Salir del grupo',
+          danger: true,
+        })) ||
+        epoch !== tokenStore.epoch() ||
+        !live.current ||
+        currentGroup.current.groupId !== groupId ||
+        currentGroup.current.isOwner !== isOwner
+      )
+        return;
       setBusy(true);
       try {
         await api.post(`/user-groups/${groupId}/leave`, {});

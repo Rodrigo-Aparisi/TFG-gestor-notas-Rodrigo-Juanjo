@@ -156,12 +156,16 @@ it('cancelar una nota nueva pregunta solo si hay algo escrito', async () => {
     />
   );
   const view = render(form('Texto'));
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Cancelar' })); });
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  });
   expect(confirm).toHaveBeenCalledOnce();
   expect(setNewNote).not.toHaveBeenCalled();
   expect(setIsExpanded).not.toHaveBeenCalled();
   view.rerender(form(''));
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Cancelar' })); });
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  });
   expect(confirm).toHaveBeenCalledOnce();
   expect(setIsExpanded).toHaveBeenCalledWith(false);
   confirm.mockRestore();
@@ -169,15 +173,29 @@ it('cancelar una nota nueva pregunta solo si hay algo escrito', async () => {
 
 it('el formulario espera la respuesta y no descarta un borrador posterior', async () => {
   let answer!: (value: boolean) => void;
-  const confirm = vi.spyOn(confirmDialogs, 'confirmDialog').mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+  const confirm = vi.spyOn(confirmDialogs, 'confirmDialog').mockImplementation(
+    () =>
+      new Promise(resolve => {
+        answer = resolve;
+      })
+  );
   const setNewNote = vi.fn();
   const setIsExpanded = vi.fn();
-  const form = (content: string) => <CreateNoteForm
-    newNote={{ title: 'Título', content, images: [] }} isExpanded isLoading={false}
-    setNewNote={setNewNote} setIsExpanded={setIsExpanded} handleCreateNote={vi.fn()}
-    handleKeyDown={vi.fn()} insertList={vi.fn()} handleImageUpload={vi.fn()}
-    autoResizeTextarea={vi.fn()} handleExportNote={vi.fn()}
-  />;
+  const form = (content: string) => (
+    <CreateNoteForm
+      newNote={{ title: 'Título', content, images: [] }}
+      isExpanded
+      isLoading={false}
+      setNewNote={setNewNote}
+      setIsExpanded={setIsExpanded}
+      handleCreateNote={vi.fn()}
+      handleKeyDown={vi.fn()}
+      insertList={vi.fn()}
+      handleImageUpload={vi.fn()}
+      autoResizeTextarea={vi.fn()}
+      handleExportNote={vi.fn()}
+    />
+  );
   const view = render(form('Primero'));
   fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
   expect(screen.getByDisplayValue('Primero')).toBeVisible();

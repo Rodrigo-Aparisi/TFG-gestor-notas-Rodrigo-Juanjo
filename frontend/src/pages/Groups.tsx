@@ -64,7 +64,9 @@ const Groups: React.FC = () => {
   current.current = { group: selectedGroup, notes: groupNotes, live: true };
   useEffect(() => {
     current.current.live = true;
-    return () => { current.current.live = false; };
+    return () => {
+      current.current.live = false;
+    };
   }, []);
   useEffect(() => () => cancelPrint(), [selectedGroup?.id]);
 
@@ -151,10 +153,13 @@ const Groups: React.FC = () => {
       danger: true,
     });
     if (
-      !accepted || epoch !== tokenStore.epoch() || !current.current.live ||
+      !accepted ||
+      epoch !== tokenStore.epoch() ||
+      !current.current.live ||
       current.current.group?.id !== selectedGroup.id ||
       !current.current.group?.members?.some(member => member.user_id === userId)
-    ) return;
+    )
+      return;
     await removeGroupMember(selectedGroup.id, userId);
     await refreshGroupState(selectedGroup.id);
   };
@@ -168,7 +173,9 @@ const Groups: React.FC = () => {
       danger: true,
     });
     if (
-      accepted && epoch === tokenStore.epoch() && current.current.live &&
+      accepted &&
+      epoch === tokenStore.epoch() &&
+      current.current.live &&
       current.current.group?.id === selectedGroup?.id &&
       current.current.notes.some(note => note.id === noteId)
     ) {

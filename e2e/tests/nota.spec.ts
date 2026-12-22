@@ -35,7 +35,10 @@ test('nota: crear, editar y borrar', async ({ page, request }) => {
     r => r.url().endsWith(`/api/notes/${note.id}`) && r.request().method() === 'DELETE'
   );
   await card.locator('.delete-button').click();
-  await page.getByRole('dialog', { name: 'Eliminar nota' }).getByRole('button', { name: 'Eliminar', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Eliminar nota' })
+    .getByRole('button', { name: 'Eliminar', exact: true })
+    .click();
   expect((await deleted).status()).toBe(200);
   await expect(card).toHaveCount(0);
   await page.reload();
