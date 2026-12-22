@@ -1,6 +1,6 @@
 import { attachments, attachmentMessage } from '../services/attachments';
 import { PrivateImage } from '../components/PrivateImage';
-import React, { useState, useEffect, useCallback, startTransition } from 'react';
+import React, { useState, useEffect, useCallback, useRef, startTransition } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -44,6 +44,14 @@ const Settings = () => {
 
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  // Cambia al editar, cancelar o salir: la respuesta de un guardado anterior ya no marca campos.
+  const formRevision = useRef(0);
+  useEffect(
+    () => () => {
+      formRevision.current += 1;
+    },
+    []
+  );
   const errorProps = (field: AccountField) => ({
     'aria-invalid': !!fieldErrors[field],
     'aria-describedby': fieldErrors[field] ? `account-${field}-error` : undefined,
@@ -228,11 +236,15 @@ const Settings = () => {
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFieldErrors(prev => ({ ...prev, [e.target.name]: '' }));
-    setUserData({
-      ...userData,
-      [e.target.name]: e.target.value,
-    });
+    const { name, value } = e.target;
+    formRevision.current += 1;
+    setFieldErrors(prev => ({
+      ...prev,
+      [name]: '',
+      // "No coinciden" depende de las dos: al cambiar la nueva deja de ser cierto.
+      ...(name === 'newPassword' ? { confirmNewPassword: '' } : {}),
+    }));
+    setUserData({ ...userData, [name]: value });
   };
 
   const showMessage = (text: string, type: 'success' | 'error') => {
@@ -249,6 +261,7 @@ const Settings = () => {
     const savingVersion = sessionVersion();
     const currentSave = () =>
       savingEpoch === tokenStore.epoch() && savingVersion === sessionVersion();
+    const savingRevision = formRevision.current;
     setLoading(true);
     setFieldErrors({});
     try {
@@ -326,7 +339,7 @@ const Settings = () => {
       if (!currentSave() || isSessionClosedError(error)) return;
       const errorMessage = error instanceof Error ? error.message : 'Error al actualizar los datos';
       showMessage(errorMessage, 'error');
-      if (error instanceof FieldsError) {
+      if (error instanceof FieldsError && savingRevision === formRevision.current) {
         const { fields } = error;
         flushSync(() => setFieldErrors(fields));
         const first = accountFields.find(field => fields[field]);
@@ -624,6 +637,7 @@ const Settings = () => {
                       type="button"
                       onClick={() => {
                         setIsEditing(false);
+                        formRevision.current += 1;
                         setFieldErrors({});
                         setUserData({
                           username: user?.username || '',

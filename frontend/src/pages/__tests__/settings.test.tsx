@@ -83,6 +83,9 @@ const passwordField = (name: string) => {
   return field;
 };
 
+// A diferencia de passwordField, sirve también cuando el campo ya tiene texto.
+const accountField = (name: string) => document.getElementById(`account-${name}`)!;
+
 describe('Settings page', () => {
   it('las etiquetas identifican los campos de los datos de cuenta', async () => {
     renderSettings();
@@ -247,6 +250,55 @@ describe('Settings page', () => {
       await waitFor(() => expect(field).toBeInvalid());
       expect(field).toHaveAccessibleDescription('Contraseña actual incorrecta');
       expect(field).toHaveFocus();
+    });
+
+    it.each(['corregir', 'cancelar y volver a editar', 'salir y volver a entrar'])(
+      'una respuesta tardía no marca errores ni mueve el foco tras %s',
+      async change => {
+        const error = vi.spyOn(toast, 'error');
+        let reject!: (reason: Error) => void;
+        mockUpdateUser.mockReturnValueOnce(new Promise((_, no) => (reject = no)));
+        const user = userEvent.setup();
+        const { unmount } = renderSettings();
+        await user.click(screen.getByRole('button', { name: 'Editar datos' }));
+        await user.type(accountField('currentPassword'), 'Mala1234');
+        await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+        if (change === 'cancelar y volver a editar') {
+          await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+        } else if (change === 'salir y volver a entrar') {
+          unmount();
+          renderSettings();
+        }
+        if (change !== 'corregir') {
+          await user.click(screen.getByRole('button', { name: 'Editar datos' }));
+        }
+        const field = accountField('currentPassword');
+        if (change === 'corregir') await user.type(field, '5');
+        const username = screen.getByLabelText('Nombre de usuario');
+        await user.click(username);
+        await act(async () =>
+          reject(new FieldsError('Contraseña incorrecta', { currentPassword: 'Incorrecta' }))
+        );
+
+        await waitFor(() => expect(error).toHaveBeenCalledWith('Contraseña incorrecta'));
+        expect(field).toHaveAttribute('aria-invalid', 'false');
+        expect(username).toHaveFocus();
+      }
+    );
+
+    it('corregir la contraseña nueva quita el aviso de que no coinciden', async () => {
+      const user = userEvent.setup();
+      renderSettings();
+      await user.click(screen.getByRole('button', { name: 'Editar datos' }));
+      await user.type(accountField('currentPassword'), 'Actual123');
+      await user.type(accountField('newPassword'), 'Nueva123');
+      await user.type(accountField('confirmNewPassword'), 'Nueva1234');
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+      await waitFor(() => expect(accountField('confirmNewPassword')).toBeInvalid());
+
+      await user.type(accountField('newPassword'), '4');
+      expect(accountField('confirmNewPassword')).toBeValid();
     });
 
     it('avisa si solo se rellena la confirmación, y no guarda nada', async () => {

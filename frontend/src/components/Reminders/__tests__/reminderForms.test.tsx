@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import MiniCalendar from '../MiniCalendar';
 import ReminderDashboard from '../ReminderDashboard';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { it, expect, vi } from 'vitest';
+import api from '../../../services/api';
 import ReminderDetail from '../ReminderDetail';
 import ReminderForm from '../ReminderForm';
 import { EditingReminder, Reminder } from '../../../types';
@@ -212,10 +213,29 @@ it('en la lista, toda la fila abre el recordatorio y el título lo abre una sola
   expect(onReminderClick).toHaveBeenCalledTimes(2);
 });
 
-it('sin recordatorios no culpa a los filtros', () => {
+it('sin recordatorios en las fechas cargadas no culpa a los filtros', () => {
   render(
     <ReminderDashboard reminders={[]} selectedDate={reminder.dateTime} onReminderClick={vi.fn()} />
   );
   expect(screen.queryByText(/coincidan con los filtros/)).toBeNull();
-  expect(screen.getByText('Aquí verás tus recordatorios cuando crees alguno')).toBeInTheDocument();
+  expect(
+    screen.getByText('No hay recordatorios en estas fechas. Los que crees aparecerán aquí.')
+  ).toBeInTheDocument();
+});
+
+it('una búsqueda sin resultados habla de los filtros, y solo cuando ha terminado', async () => {
+  let resolve!: (value: unknown) => void;
+  vi.spyOn(api, 'get').mockReturnValueOnce(new Promise(yes => (resolve = yes)));
+  render(
+    <ReminderDashboard reminders={[]} selectedDate={reminder.dateTime} onReminderClick={vi.fn()} />
+  );
+  await userEvent.type(screen.getByLabelText('Buscar recordatorios'), 'x');
+  expect(screen.getByText('Buscando recordatorios...')).toBeInTheDocument();
+  expect(screen.queryByText(/No hay recordatorios/)).toBeNull();
+
+  await waitFor(() => expect(api.get).toHaveBeenCalled());
+  resolve({ data: { reminders: [] } });
+  expect(
+    await screen.findByText('No hay recordatorios que coincidan con los filtros')
+  ).toBeInTheDocument();
 });

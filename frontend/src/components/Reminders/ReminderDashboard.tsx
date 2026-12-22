@@ -446,39 +446,43 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({ reminders, onRemi
             </tr>
           </thead>
           <tbody>
-            {filteredAndSortedReminders.length > 0 ? (
-              filteredAndSortedReminders.slice(0, visibleItems).map(reminder => (
-                <tr
-                  key={reminder.id}
-                  onClick={e => onReminderClick(reminder, e)}
-                  className={`dashboard-row status-${reminder.statusId}`}
-                >
-                  <td>
-                    {formatDate(reminder.dateTime)}
-                    {reminder.hasTime && (
-                      <span className="dashboard-time">{formatTime(reminder.dateTime)}</span>
-                    )}
-                  </td>
-                  <td className="dashboard-title">
-                    {/* La pulsación llega a la fila, que es quien abre */}
-                    <button type="button">{reminder.title}</button>
-                  </td>
-                  <td>
-                    <span className={`dashboard-status status-${reminder.statusId}`}>
-                      {getStatusLabel(reminder.statusId)}
-                    </span>
-                  </td>
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td colSpan={3} className="no-reminders">
-                  {reminders.length > 0
-                    ? 'No hay recordatorios que coincidan con los filtros'
-                    : 'Aquí verás tus recordatorios cuando crees alguno'}
-                </td>
-              </tr>
-            )}
+            {filteredAndSortedReminders.length > 0
+              ? filteredAndSortedReminders.slice(0, visibleItems).map(reminder => (
+                  <tr
+                    key={reminder.id}
+                    onClick={e => onReminderClick(reminder, e)}
+                    className={`dashboard-row status-${reminder.statusId}`}
+                  >
+                    <td>
+                      {formatDate(reminder.dateTime)}
+                      {reminder.hasTime && (
+                        <span className="dashboard-time">{formatTime(reminder.dateTime)}</span>
+                      )}
+                    </td>
+                    <td className="dashboard-title">
+                      {/* La pulsación llega a la fila, que es quien abre */}
+                      <button type="button">{reminder.title}</button>
+                    </td>
+                    <td>
+                      <span className={`dashboard-status status-${reminder.statusId}`}>
+                        {getStatusLabel(reminder.statusId)}
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              : !searching &&
+                !searchError && (
+                  <tr>
+                    <td colSpan={3} className="no-reminders">
+                      {reminders.length > 0 ||
+                      searchTerm.trim() ||
+                      filterStatus !== null ||
+                      startDate
+                        ? 'No hay recordatorios que coincidan con los filtros'
+                        : 'No hay recordatorios en estas fechas. Los que crees aparecerán aquí.'}
+                    </td>
+                  </tr>
+                )}
           </tbody>
         </table>
       </div>
