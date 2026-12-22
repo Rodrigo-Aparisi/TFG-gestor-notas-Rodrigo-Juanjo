@@ -38,7 +38,6 @@ const UserGroupSidebar: React.FC<UserGroupSidebarProps> = ({
             onClick={() => onGroupSelect('')}
             tabIndex={0}
             onKeyDown={e => e.key === 'Enter' && onGroupSelect('')}
-            style={{ cursor: 'pointer' }}
           >
             Mis Grupos
           </h2>

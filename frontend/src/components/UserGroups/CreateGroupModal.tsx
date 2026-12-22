@@ -117,6 +117,8 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
               required
               disabled={isSubmitting}
             />
+          </div>
+          <div className="form-group">
             <label htmlFor="group-description">Descripción (opcional)</label>
             <input
               id="group-description"
@@ -133,7 +135,7 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
             </button>
             <button
               type="submit"
-              className="create-btn"
+              className="create-btn btn-primary"
               disabled={!newUserGroup.name.trim() || isSubmitting}
             >
               {isSubmitting ? 'Creando...' : 'Crear Grupo'}

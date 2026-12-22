@@ -388,7 +388,10 @@ const Groups: React.FC = () => {
       <div className="overlay"></div>
 
       <div className="groups-main">
-        <button className="create-group-btn" onClick={() => setShowCreateGroupModal(true)}>
+        <button
+          className="create-group-btn btn-primary"
+          onClick={() => setShowCreateGroupModal(true)}
+        >
           + Crear Nuevo Grupo
         </button>
         <IncomingInvitations
@@ -449,7 +452,7 @@ const Groups: React.FC = () => {
                 {selectedGroup.description && <p>{selectedGroup.description}</p>}
               </div>
 
-              <div className="group-actions" style={{ display: 'flex' }}>
+              <div className="group-actions">
                 {isOwnerOrAdmin && (
                   <button className="add-member-btn" onClick={() => setShowAddMemberModal(true)}>
                     Invitar miembro
@@ -473,7 +476,7 @@ const Groups: React.FC = () => {
 
             {activeTab === 'notes' ? (
               <>
-                <div style={{ marginBottom: '20px' }}>
+                <div className="create-note-area">
                   <CreateGroupNoteForm
                     newNote={newNote}
                     isLoading={loading}
@@ -588,7 +591,7 @@ const Groups: React.FC = () => {
                 Cancelar
               </button>
               <button
-                className="confirm-btn"
+                className="btn-primary"
                 onClick={() => void handleSaveGroup()}
                 disabled={!newGroupName.trim() || savingGroup}
               >

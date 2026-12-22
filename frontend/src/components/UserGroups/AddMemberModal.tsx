@@ -124,7 +124,7 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({ onClose, onAddMember, g
             </button>
             <button
               type="submit"
-              className="add-btn"
+              className="add-btn btn-primary"
               disabled={isSubmitting || !recipient.selected}
             >
               {isSubmitting ? 'Enviando...' : 'Enviar invitación'}

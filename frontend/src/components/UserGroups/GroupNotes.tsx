@@ -1,5 +1,6 @@
 import { useNoteDrafts } from '../../hooks/useNoteDrafts';
 import { useTextEditor } from '../../hooks/useTextEditor';
+import { useResizeOnWidthChange } from '../../hooks/useTextareaResize';
 import type { SaveNote } from '../../services/draftStore';
 import api from '../../services/api';
 import SaveStatus from '../Notes/SaveStatus';
@@ -71,6 +72,7 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
   useEffect(() => {
     if (textareaRef.current) autoResizeTextarea?.(textareaRef.current);
   }, [localContent, autoResizeTextarea]);
+  useResizeOnWidthChange(textareaRef, autoResizeTextarea);
   const onTitleChange = (e: React.ChangeEvent<HTMLInputElement>) =>
     drafts.setField(note, 'title', e.target.value);
   const onContentChange = (e: React.ChangeEvent<HTMLTextAreaElement>) =>
@@ -114,16 +116,13 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
               handleTogglePin(note.id, e);
             }}
             title={note.is_pinned ? 'Desfijar nota' : 'Fijar nota'}
-            style={
-              note.is_pinned ? { color: '#2ecc71', backgroundColor: 'rgba(46, 204, 113, 0.1)' } : {}
-            }
           >
             <LocalIcon className="fas fa-thumbtack" />
           </button>
         )}
 
         {handleExportNote && (
-          <div style={{ position: 'relative' }}>
+          <div className="export-menu-container">
             <button
               className="action-button"
               onClick={e => {
@@ -135,30 +134,8 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
               <LocalIcon className="fas fa-download" />
             </button>
             {showExportMenu && (
-              <div
-                className="export-menu"
-                style={{
-                  position: 'absolute',
-                  right: 0,
-                  top: '100%',
-                  background: '#fff',
-                  border: '1px solid #ddd',
-                  borderRadius: '4px',
-                  zIndex: 10,
-                  minWidth: '100px',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
-                }}
-              >
+              <div className="export-menu floating-menu">
                 <button
-                  style={{
-                    display: 'block',
-                    width: '100%',
-                    padding: '8px 12px',
-                    textAlign: 'left',
-                    border: 'none',
-                    background: 'none',
-                    cursor: 'pointer',
-                  }}
                   onClick={e => {
                     e.stopPropagation();
                     handleExportNote('pdf', note.id);
@@ -168,15 +145,6 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
                   PDF
                 </button>
                 <button
-                  style={{
-                    display: 'block',
-                    width: '100%',
-                    padding: '8px 12px',
-                    textAlign: 'left',
-                    border: 'none',
-                    background: 'none',
-                    cursor: 'pointer',
-                  }}
                   onClick={e => {
                     e.stopPropagation();
                     handleExportNote('txt', note.id);
@@ -230,7 +198,7 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
 
       {/* Acciones de lista (solo cuando la nota está enfocada) */}
       {editable && isFocused && (
-        <div className="list-actions" style={{ display: 'flex', gap: '6px', padding: '4px 8px' }}>
+        <div className="list-actions">
           <button
             className="action-button"
             onClick={e => {
@@ -258,16 +226,8 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
       {!!note.attachments?.length && (
         <div className="note-images">
           {(note.attachments || []).map((a, index) => (
-            <div
-              key={a.id}
-              className="note-image-wrapper"
-              style={{ position: 'relative', display: 'inline-block' }}
-            >
-              <PrivateImage
-                src={a.url}
-                alt={`Imagen ${index + 1}`}
-                style={{ maxWidth: '100%', maxHeight: '120px' }}
-              />
+            <div key={a.id} className="note-image-wrapper">
+              <PrivateImage src={a.url} alt={`Imagen ${index + 1}`} />
               {editable && handleDeleteImage && (
                 <button
                   onClick={e => {
@@ -275,21 +235,8 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
                     handleDeleteImage(note.id, a.id);
                   }}
                   title="Eliminar imagen"
-                  style={{
-                    position: 'absolute',
-                    top: 0,
-                    right: 0,
-                    background: '#f44336',
-                    color: '#fff',
-                    border: 'none',
-                    borderRadius: '50%',
-                    width: '20px',
-                    height: '20px',
-                    cursor: 'pointer',
-                    fontSize: '12px',
-                    lineHeight: '20px',
-                    padding: 0,
-                  }}
+                  aria-label="Eliminar imagen"
+                  className="delete-image-button"
                 >
                   ×
                 </button>
@@ -301,15 +248,7 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
 
       {/* Subir imagen */}
       {editable && handleImageUpload && (
-        <label
-          style={{
-            cursor: 'pointer',
-            fontSize: '12px',
-            color: '#888',
-            padding: '4px 8px',
-            display: 'block',
-          }}
-        >
+        <label className="add-image-label">
           <LocalIcon className="fas fa-image" /> Añadir imagen
           <input
             type="file"
@@ -323,7 +262,7 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
       <SaveStatus note={note} drafts={drafts} />
       {editable && (
         <div className="note-actions-bottom">
-          <button onClick={handleDeleteNote} className="delete-button">
+          <button onClick={handleDeleteNote} className="delete-button btn-danger">
             Eliminar
           </button>
         </div>

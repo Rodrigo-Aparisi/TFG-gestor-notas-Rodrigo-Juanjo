@@ -81,7 +81,7 @@ const CreateNoteModal: React.FC<CreateNoteModalProps> = ({
             </button>
             <button
               type="submit"
-              className="create-btn"
+              className="create-btn btn-primary"
               disabled={!newNote.title.trim() || !newNote.content.trim() || isSubmitting}
             >
               {isSubmitting ? 'Creando...' : 'Crear Nota'}

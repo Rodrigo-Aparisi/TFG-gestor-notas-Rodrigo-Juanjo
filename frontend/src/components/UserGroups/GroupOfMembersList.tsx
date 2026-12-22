@@ -129,7 +129,7 @@ const GroupOfMembersList: React.FC<GroupOfMembersListProps> = ({
                 </div>
               </div>
 
-              <div className="member-actions" style={{ display: 'flex', gap: '8px' }}>
+              <div className="member-actions">
                 {isCurrentUserOwner && member.role !== 'owner' && onTransferOwnership && (
                   <button type="button" onClick={() => onTransferOwnership(member.user_id)}>
                     Transferir a {member.username}
@@ -137,7 +137,7 @@ const GroupOfMembersList: React.FC<GroupOfMembersListProps> = ({
                 )}
                 {/* Mostrar el selector de roles solo si estamos editando este miembro */}
                 {editingMemberId === member.id && showEditButton && (
-                  <div className="role-selector" style={{ display: 'flex', gap: '8px' }}>
+                  <div className="role-selector">
                     <select
                       value={member.role}
                       onChange={e => handleRoleChange(member.id, e.target.value)}
@@ -146,11 +146,7 @@ const GroupOfMembersList: React.FC<GroupOfMembersListProps> = ({
                       <option value="member">Miembro</option>
                       <option value="admin">Administrador</option>
                     </select>
-                    <button
-                      className="cancel-edit-btn"
-                      onClick={() => setEditingMemberId(null)}
-                      style={{ padding: '6px 12px', backgroundColor: '#e0e0e0' }}
-                    >
+                    <button className="cancel-edit-btn" onClick={() => setEditingMemberId(null)}>
                       Cancelar
                     </button>
                   </div>
@@ -161,15 +157,6 @@ const GroupOfMembersList: React.FC<GroupOfMembersListProps> = ({
                   <button
                     className="edit-permissions-btn"
                     onClick={() => setEditingMemberId(member.id)}
-                    style={{
-                      backgroundColor: '#2196f3',
-                      color: 'white',
-                      padding: '6px 12px',
-                      borderRadius: '4px',
-                      border: 'none',
-                      cursor: 'pointer',
-                      display: 'block',
-                    }}
                   >
                     Editar Permisos
                   </button>
@@ -178,17 +165,8 @@ const GroupOfMembersList: React.FC<GroupOfMembersListProps> = ({
                 {/* Botón de Eliminar */}
                 {showRemoveButton && (
                   <button
-                    className="remove-member-btn"
+                    className="remove-member-btn btn-danger"
                     onClick={() => handleRemoveMember(member.user_id)}
-                    style={{
-                      backgroundColor: '#f44336',
-                      color: 'white',
-                      padding: '6px 12px',
-                      borderRadius: '4px',
-                      border: 'none',
-                      cursor: 'pointer',
-                      display: 'block',
-                    }}
                   >
                     Eliminar
                   </button>
