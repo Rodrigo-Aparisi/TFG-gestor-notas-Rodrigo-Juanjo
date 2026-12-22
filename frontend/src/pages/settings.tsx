@@ -612,10 +612,6 @@ const Settings = () => {
 
                 <ol className="privacy-list">
                   <li>
-                    <strong>Responsabilidad sobre el contenido:</strong> La Aplicación no se hace
-                    responsable por el contenido generado por la inteligencia artificial integrada.
-                  </li>
-                  <li>
                     <strong>Datos personales:</strong> Los datos personales y contenidos almacenados
                     (notas, recordatorios y otra información) son responsabilidad exclusiva del
                     usuario.
@@ -623,19 +619,16 @@ const Settings = () => {
                   <li>
                     <strong>Recopilación de información:</strong> La Aplicación recopila únicamente
                     la información necesaria para proporcionar sus servicios, incluyendo correo
-                    electrónico y credenciales de acceso. La información de sus notas podrá ser
-                    procesada por sistemas de IA como Ollama y Tesseract para ofrecer
-                    funcionalidades como búsqueda y organización.
+                    electrónico y credenciales de acceso.
                   </li>
                   <li>
                     <strong>Seguridad de la cuenta:</strong> El usuario es responsable de mantener
                     la confidencialidad de su contraseña y cuenta.
                   </li>
                   <li>
-                    <strong>Procesamiento de datos:</strong> Para ofrecer funcionalidades de IA, sus
-                    notas y consultas serán procesadas por nuestros sistemas. Estos datos se
-                    utilizan exclusivamente para mejorar su experiencia personal y no se comparten
-                    con otros usuarios ni se utilizan para entrenar modelos generales.
+                    <strong>Procesamiento de datos:</strong> Estos datos se utilizan exclusivamente
+                    para mejorar su experiencia personal y no se comparten con otros usuarios ni se
+                    utilizan para entrenar modelos generales.
                   </li>
                   <li>
                     <strong>Almacenamiento de datos:</strong> Sus notas se almacenan en servidores

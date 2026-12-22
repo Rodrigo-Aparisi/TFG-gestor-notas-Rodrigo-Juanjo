@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { NewReminder } from '../../types';
 import { formatDateForInput } from './ReminderUtils';
 import StatusSelector from './StatusSelector';
@@ -22,8 +22,12 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
   handleCreateReminder,
   handleDateSelect,
 }) => {
+  const [dateError, setDateError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const timeError = newReminder.hasTime && !newReminder.time ? 'Elige una hora válida' : '';
   return (
     <div className="reminder-form">
+      {(dateError || timeError) && <p role="alert">{dateError || timeError}</p>}
       <label htmlFor="reminder-title" className="sr-only">
         Título del recordatorio
       </label>
@@ -53,10 +57,14 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
           <input
             id="reminder-date"
             type="date"
-            value={formatDateForInput(selectedDate)}
+            value={dateError ? '' : formatDateForInput(selectedDate)}
             onChange={e => {
-              const newDate = new Date(e.target.value);
-              handleDateSelect(newDate);
+              if (!e.target.value) {
+                setDateError('Elige una fecha válida');
+                return;
+              }
+              setDateError('');
+              handleDateSelect(new Date(`${e.target.value}T12:00:00`));
             }}
           />
         </div>
@@ -110,7 +118,20 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
       </div>
 
       <StatusSelector value={selectedStatus} onChange={setSelectedStatus} />
-      <button onClick={handleCreateReminder}>Crear Recordatorio</button>
+      <button
+        disabled={busy || !!dateError || !!timeError}
+        onClick={async () => {
+          if (busy) return;
+          setBusy(true);
+          try {
+            await handleCreateReminder();
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        Crear Recordatorio
+      </button>
     </div>
   );
 };

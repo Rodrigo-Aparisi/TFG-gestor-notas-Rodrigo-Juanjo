@@ -20,12 +20,6 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
 }) => {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
-  const handleDelete = (id: string) => {
-    if (window.confirm('¿Eliminar este recordatorio? Esta acción no se puede deshacer.')) {
-      onDeleteReminder(id);
-    }
-  };
-
   // Mover foco al botón de cierre al abrir
   useEffect(() => {
     closeButtonRef.current?.focus();
@@ -105,7 +99,7 @@ const ReminderPopup: React.FC<ReminderPopupProps> = ({
                     </button>
                     <button
                       className="edit-button"
-                      onClick={() => handleDelete(reminder.id)}
+                      onClick={() => onDeleteReminder(reminder.id)}
                       style={{ backgroundColor: '#ff4757' }}
                     >
                       Eliminar

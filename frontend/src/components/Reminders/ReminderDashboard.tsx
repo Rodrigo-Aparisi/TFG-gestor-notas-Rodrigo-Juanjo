@@ -1,3 +1,5 @@
+import api from '../../services/api';
+import { getFriendlyErrorMessage } from '../../utils/errorMessages';
 import { LocalIcon } from '../LocalIcon';
 // src/components/Reminders/ReminderDashboard.tsx
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
@@ -13,6 +15,10 @@ interface ReminderDashboardProps {
 
 const ReminderDashboard: React.FC<ReminderDashboardProps> = ({ reminders, onReminderClick }) => {
   const [searchTerm, setSearchTerm] = useState('');
+  const [searchResults, setSearchResults] = useState<Reminder[]>([]);
+  const [searchError, setSearchError] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [searchAttempt, setSearchAttempt] = useState(0);
   const [filterStatus, setFilterStatus] = useState<number | null>(null);
   const [sortBy, setSortBy] = useState<'date' | 'title' | 'status'>('date');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
@@ -24,6 +30,43 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({ reminders, onRemi
 
   const tableRef = useRef<HTMLDivElement>(null);
   const calendarRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let live = true;
+    setSearchError('');
+    setSearchResults([]);
+    if (!searchTerm.trim()) {
+      setSearching(false);
+      return;
+    }
+    setSearching(true);
+    const timer = setTimeout(() => {
+      void api
+        .get('/reminders/search', { params: { query: searchTerm.trim() } })
+        .then(response => {
+          if (live)
+            setSearchResults(
+              response.data.reminders.map((r: Reminder) => ({
+                ...r,
+                dateTime: new Date(r.dateTime),
+              }))
+            );
+        })
+        .catch(error => {
+          if (live)
+            setSearchError(
+              getFriendlyErrorMessage(error, 'No se pudieron buscar los recordatorios')
+            );
+        })
+        .finally(() => {
+          if (live) setSearching(false);
+        });
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [searchTerm, reminders, searchAttempt]);
 
   // Efecto para detectar scroll y cargar más elementos
   useEffect(() => {
@@ -64,7 +107,7 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({ reminders, onRemi
 
   const filteredAndSortedReminders = useMemo(() => {
     // Filtrar por búsqueda, estado y fecha
-    const filtered = reminders.filter(reminder => {
+    const filtered = (searchTerm.trim() ? searchResults : reminders).filter(reminder => {
       const matchesSearch =
         searchTerm === '' ||
         reminder.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -106,7 +149,16 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({ reminders, onRemi
         return sortDirection === 'asc' ? a.statusId - b.statusId : b.statusId - a.statusId;
       }
     });
-  }, [reminders, searchTerm, filterStatus, sortBy, sortDirection, startDate, endDate]);
+  }, [
+    reminders,
+    searchResults,
+    searchTerm,
+    filterStatus,
+    sortBy,
+    sortDirection,
+    startDate,
+    endDate,
+  ]);
 
   const getSortIcon = (column: 'date' | 'title' | 'status') => {
     if (sortBy !== column) return null;
@@ -248,6 +300,7 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({ reminders, onRemi
                     className="rd-nav-button"
                     onClick={() => {
                       const newDate = new Date(currentMonth);
+                      newDate.setDate(1);
                       newDate.setMonth(newDate.getMonth() - 1);
                       setCurrentMonth(newDate);
                     }}
@@ -261,6 +314,7 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({ reminders, onRemi
                     className="rd-nav-button"
                     onClick={() => {
                       const newDate = new Date(currentMonth);
+                      newDate.setDate(1);
                       newDate.setMonth(newDate.getMonth() + 1);
                       setCurrentMonth(newDate);
                     }}
@@ -301,6 +355,13 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({ reminders, onRemi
         </div>
 
         {/* Campo de búsqueda separado a la derecha */}
+        {searching && <p role="status">Buscando recordatorios...</p>}
+        {searchError && (
+          <div role="alert">
+            {searchError}
+            <button onClick={() => setSearchAttempt(n => n + 1)}>Reintentar</button>
+          </div>
+        )}
         <div className="dashboard-search-container">
           <input
             type="text"

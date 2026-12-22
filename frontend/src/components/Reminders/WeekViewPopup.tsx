@@ -1,10 +1,18 @@
+import { useNavigate } from 'react-router-dom';
+import { getFriendlyErrorMessage } from '../../utils/errorMessages';
 import { LocalIcon } from '../LocalIcon';
 import React, { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { calendarService } from '../../services/api';
 import WeekView from './WeekView';
 import { Reminder, NewReminder } from '../../types';
-import { getWeekStart, formatDate, formatTime } from './ReminderUtils';
+import {
+  getWeekStart,
+  formatDate,
+  formatTime,
+  formatDateForInput,
+  reminderDateTime,
+} from './ReminderUtils';
 import ReminderForm from './ReminderForm';
 import '../../styles/weekViewPopup.css';
 
@@ -13,6 +21,7 @@ interface WeekViewPopupProps {
 }
 
 const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
+  const navigate = useNavigate();
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [currentWeekStart, setCurrentWeekStart] = useState(() => getWeekStart(new Date()));
@@ -102,7 +111,7 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
   };
 
   const handleShowMore = (date: Date) => {
-    window.location.href = `/reminders?date=${date.toISOString()}`;
+    navigate(`/reminders?date=${formatDateForInput(date)}`);
     onClose();
   };
 
@@ -125,15 +134,7 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
         return;
       }
 
-      const dateTime = new Date(newReminder.date);
-
-      if (newReminder.hasTime && newReminder.time) {
-        const [hours, minutes] = newReminder.time.split(':');
-        dateTime.setHours(parseInt(hours), parseInt(minutes));
-      } else {
-        // Si no hay hora, establecer a mediodía para evitar problemas de zona horaria
-        dateTime.setHours(12, 0, 0, 0);
-      }
+      const dateTime = reminderDateTime(newReminder);
 
       const reminderData = {
         title: newReminder.title,
@@ -147,6 +148,7 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
       const response = await calendarService.createReminder(reminderData);
 
       if (response.reminder) {
+        toast.success('Recordatorio creado');
         // Recargar recordatorios
         await loadReminders(selectedDate);
 
@@ -166,7 +168,7 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
       }
     } catch (error) {
       console.error('Error:');
-      toast.error(error instanceof Error ? error.message : 'Error al crear el recordatorio');
+      toast.error(getFriendlyErrorMessage(error, 'No se pudo crear el recordatorio'));
     }
   };
 
@@ -306,11 +308,11 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
             <button
               className="view-full-calendar-button"
               onClick={() => {
-                window.location.href = '/reminders';
+                navigate('/reminders');
                 onClose();
               }}
             >
-              Ver calendario completo
+              Ver recordatorios
             </button>
 
             <button

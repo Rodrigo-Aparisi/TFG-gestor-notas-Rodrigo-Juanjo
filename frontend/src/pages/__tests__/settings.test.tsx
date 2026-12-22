@@ -88,7 +88,9 @@ describe('Settings page', () => {
     const { container } = renderSettings();
     await waitFor(() => expect(mockGetUserSettings).toHaveBeenCalled());
     const notice = container.querySelector('.privacy-text')!;
-    expect(notice.textContent).not.toMatch(/inteligencia artificial|Ollama|Tesseract|funcionalidades de IA/);
+    expect(notice.textContent).not.toMatch(
+      /inteligencia artificial|Ollama|Tesseract|funcionalidades de IA/
+    );
     expect(notice.textContent).toContain('Seguridad de la cuenta:');
     expect(notice.textContent).toContain('Almacenamiento de datos:');
   });

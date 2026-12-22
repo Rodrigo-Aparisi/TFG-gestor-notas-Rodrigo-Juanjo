@@ -71,14 +71,18 @@ const Home: React.FC = () => {
 
   // Auto-rotación de testimonios con pausa al hover
   useEffect(() => {
-    const interval = setInterval(() => {
+    const rotate = () => {
       setActiveTestimonial(prev => (prev === testimonials.length - 1 ? 0 : prev + 1));
-    }, 5000);
+    };
+    let interval = setInterval(rotate, 5000);
 
     const testimonialCards = document.querySelectorAll('.testimonial-card');
 
     const pauseRotation = () => clearInterval(interval);
-    const resumeRotation = () => {}; // La rotación se reanudará cuando se cree un nuevo intervalo
+    const resumeRotation = () => {
+      clearInterval(interval);
+      interval = setInterval(rotate, 5000);
+    };
 
     testimonialCards.forEach(card => {
       card.addEventListener('mouseenter', pauseRotation);
@@ -355,7 +359,7 @@ const Home: React.FC = () => {
           </button>
           <button
             className="secondary-button"
-            onClick={() => navigate('/login')}
+            onClick={() => navigate('/login?mode=register')}
             aria-label="Registrarse en la aplicación"
           >
             Registrarse

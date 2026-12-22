@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Reminder, EditingReminder } from '../../types';
 import { formatDateForInput } from './ReminderUtils';
 import StatusSelector from './StatusSelector';
@@ -28,6 +28,9 @@ const ReminderDetail: React.FC<ReminderDetailProps> = ({
   isFromPopup,
   setIsFromPopup,
 }) => {
+  const [dateError, setDateError] = useState('');
+  const [timeError, setTimeError] = useState('');
+  const [busy, setBusy] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Mover foco al contenedor al abrir
@@ -130,6 +133,7 @@ const ReminderDetail: React.FC<ReminderDetailProps> = ({
         ) : (
           // Modo edición
           <div className="reminder-edit-content">
+            {(dateError || timeError) && <p role="alert">{dateError || timeError}</p>}
             <input
               type="text"
               value={editingReminder.title}
@@ -148,15 +152,19 @@ const ReminderDetail: React.FC<ReminderDetailProps> = ({
             <div className="date-time-container">
               <input
                 type="date"
-                value={formatDateForInput(editingReminder.dateTime)}
+                aria-label="Fecha del recordatorio"
+                value={dateError ? '' : formatDateForInput(editingReminder.dateTime)}
                 onChange={e => {
-                  const newDate = new Date(e.target.value);
+                  if (!e.target.value) {
+                    setDateError('Elige una fecha válida');
+                    return;
+                  }
+                  setDateError('');
+                  const [year, month, day] = e.target.value.split('-').map(Number);
                   setEditingReminder(prev => {
                     if (!prev) return null;
                     const updatedDateTime = new Date(prev.dateTime);
-                    updatedDateTime.setFullYear(newDate.getFullYear());
-                    updatedDateTime.setMonth(newDate.getMonth());
-                    updatedDateTime.setDate(newDate.getDate());
+                    updatedDateTime.setFullYear(year, month - 1, day);
                     return { ...prev, dateTime: updatedDateTime };
                   });
                 }}
@@ -177,8 +185,14 @@ const ReminderDetail: React.FC<ReminderDetailProps> = ({
                 {editingReminder.hasTime && (
                   <input
                     type="time"
-                    value={editingReminder.dateTime.toTimeString().slice(0, 5)}
+                    aria-label="Hora del recordatorio"
+                    value={timeError ? '' : editingReminder.dateTime.toTimeString().slice(0, 5)}
                     onChange={e => {
+                      if (!e.target.value) {
+                        setTimeError('Elige una hora válida');
+                        return;
+                      }
+                      setTimeError('');
                       const [hours, minutes] = e.target.value.split(':');
                       setEditingReminder(prev => {
                         if (!prev) return null;
@@ -207,7 +221,20 @@ const ReminderDetail: React.FC<ReminderDetailProps> = ({
             </div>
             <StatusSelector value={editingStatus} onChange={value => setEditingStatus(value)} />
             <div className="reminder-popup-actions">
-              <button onClick={handleSaveReminder}>Guardar</button>
+              <button
+                disabled={busy || !!dateError || (editingReminder.hasTime && !!timeError)}
+                onClick={async () => {
+                  if (busy) return;
+                  setBusy(true);
+                  try {
+                    await handleSaveReminder();
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                Guardar
+              </button>
               <button
                 onClick={() => {
                   if (isFromPopup) {

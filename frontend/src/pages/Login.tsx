@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { authService } from '../services/auth';
@@ -64,7 +64,11 @@ const Login: React.FC = () => {
   });
 
   const [error, setError] = useState<string>('');
-  const [formMode, setFormMode] = useState<'login' | 'register'>('login');
+  const [formMode, setFormMode] = useState<'login' | 'register'>(() =>
+    new URLSearchParams(location.search).get('mode') === 'register' ? 'register' : 'login'
+  );
+  const submitting = useRef(false);
+  const [busy, setBusy] = useState(false);
 
   const switchToRegister = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -96,8 +100,11 @@ const Login: React.FC = () => {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting.current) return;
     setError('');
 
+    submitting.current = true;
+    setBusy(true);
     try {
       const response = await authService.login(loginData);
       if (response && response.token && response.user) {
@@ -106,7 +113,6 @@ const Login: React.FC = () => {
         setUser(response.user);
         toast.success(`¡Bienvenido ${response.user.username}!`, {
           duration: 3000,
-          icon: '👋',
         });
         navigate('/notes', { replace: true });
       }
@@ -117,6 +123,9 @@ const Login: React.FC = () => {
         duration: 4000,
       });
       setError(errorMessage);
+    } finally {
+      submitting.current = false;
+      setBusy(false);
     }
   };
 
@@ -135,7 +144,6 @@ const Login: React.FC = () => {
       const errors = failedRequirements.map(req => req.message).join('\n');
       toast.error(`Contraseña inválida:\n${errors}`, {
         duration: 5000,
-        icon: '🔒',
       });
       return false;
     }
@@ -145,6 +153,7 @@ const Login: React.FC = () => {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting.current) return;
     setError('');
 
     // Validar fortaleza de contraseña antes de enviar
@@ -152,14 +161,16 @@ const Login: React.FC = () => {
       return;
     }
 
+    submitting.current = true;
+    setBusy(true);
     try {
       const response = await authService.register(registerData);
       if (response) {
         toast.success('¡Registro exitoso! Ahora puedes iniciar sesión', {
           duration: 4000,
-          icon: '✅',
         });
         setSuccessMessage('Registro exitoso');
+        setLoginData({ email: registerData.email, password: '' });
         setRegisterData({
           username: '',
           email: '',
@@ -175,6 +186,9 @@ const Login: React.FC = () => {
         duration: 5000,
       });
       setError(errorMessage);
+    } finally {
+      submitting.current = false;
+      setBusy(false);
     }
   };
 
@@ -260,6 +274,8 @@ const Login: React.FC = () => {
 
             <button
               type="submit"
+              disabled={busy}
+              aria-busy={busy}
               className="btn animation"
               style={{ '--i': 4, '--j': 25 } as React.CSSProperties}
             >
@@ -373,6 +389,8 @@ const Login: React.FC = () => {
 
             <button
               type="submit"
+              disabled={busy}
+              aria-busy={busy}
               className="btn animation"
               style={{ '--i': 22, '--j': 5 } as React.CSSProperties}
             >

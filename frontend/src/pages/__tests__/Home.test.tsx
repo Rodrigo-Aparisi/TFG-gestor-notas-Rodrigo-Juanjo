@@ -55,17 +55,22 @@ describe('Home contact form', () => {
 });
 
 it('H1 registrarse enlaza al registro', () => {
- render(<Home />);
- fireEvent.click(screen.getByRole('button', { name: 'Registrarse' }));
- expect(navigate).toHaveBeenCalledWith('/login?mode=register');
+  render(<Home />);
+  fireEvent.click(screen.getByRole('button', { name: 'Registrarse en la aplicación' }));
+  expect(navigate).toHaveBeenCalledWith('/login?mode=register');
 });
 it('H1 carrusel reanuda al salir el ratón', () => {
- vi.useFakeTimers();
- try {
-  const { container } = render(<Home />);
-  const card = container.querySelector('.testimonial-card')!;
-  fireEvent.mouseEnter(card); fireEvent.mouseLeave(card);
-  act(() => { vi.advanceTimersByTime(5000); });
-  expect(container.querySelectorAll('.testimonial-card')[1]).toHaveClass('active');
- } finally { vi.useRealTimers(); }
+  vi.useFakeTimers();
+  try {
+    const { container } = render(<Home />);
+    const card = container.querySelector('.testimonial-card')!;
+    fireEvent.mouseEnter(card);
+    fireEvent.mouseLeave(card);
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(container.querySelectorAll('.testimonial-card')[1]).toHaveClass('active');
+  } finally {
+    vi.useRealTimers();
+  }
 });
