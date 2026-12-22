@@ -88,7 +88,7 @@ describe('Settings account save and the auth session', () => {
     draftStore.clear();
     vi.mocked(authService.revokeSession).mockResolvedValue(undefined);
     vi.mocked(accountService.previewDeletion).mockResolvedValue({ pendingGroups: [] });
-    vi.mocked(accountService.deleteUserAccount).mockResolvedValue({ success: true });
+    vi.mocked(accountService.deleteUserAccount).mockResolvedValue({ message: 'Cuenta eliminada' });
     // Sesión previa, como tras iniciar sesión y recargar.
     localStorage.setItem('user', JSON.stringify(storedUser));
     // react-scripts usa resetMocks: las implementaciones se fijan en cada test.
