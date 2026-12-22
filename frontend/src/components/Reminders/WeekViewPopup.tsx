@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { getFriendlyErrorMessage } from '../../utils/errorMessages';
 import { LocalIcon } from '../LocalIcon';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { calendarService } from '../../services/api';
 import WeekView from './WeekView';
@@ -41,8 +41,12 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
     sendEmail: false,
   });
 
+  // Solo la última petición puede cambiar lo que se ve: una anterior puede acabar más tarde
+  const lastRequest = useRef(0);
+
   // Obtener recordatorios para la semana actual
   const loadReminders = useCallback(async (date: Date) => {
+    const request = ++lastRequest.current;
     try {
       setIsLoading(true);
       setLoadError('');
@@ -66,6 +70,8 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
         endDate,
       });
 
+      if (request !== lastRequest.current) return;
+
       if (response && response.reminders) {
         const transformedReminders = response.reminders.map((reminder: Reminder) => ({
           ...reminder,
@@ -75,9 +81,11 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
         setReminders(transformedReminders);
       }
     } catch {
-      setLoadError('No se pudieron cargar los recordatorios');
+      if (request === lastRequest.current) {
+        setLoadError('No se pudieron cargar los recordatorios');
+      }
     } finally {
-      setIsLoading(false);
+      if (request === lastRequest.current) setIsLoading(false);
     }
   }, []);
 
@@ -294,25 +302,26 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
                   </div>
                 </div>
               )}
-
-              {showCreateForm && (
-                <div className="create-reminder-form-container">
-                  <h3>Nuevo Recordatorio</h3>
-                  <ReminderForm
-                    newReminder={newReminder}
-                    selectedDate={selectedDate}
-                    selectedStatus={selectedStatus}
-                    setNewReminder={setNewReminder}
-                    setSelectedStatus={setSelectedStatus}
-                    handleCreateReminder={handleCreateReminder}
-                    handleDateSelect={handleDateSelect}
-                  />
-                  <button className="cancel-create-button" onClick={() => setShowCreateForm(false)}>
-                    Cancelar
-                  </button>
-                </div>
-              )}
             </>
+          )}
+
+          {/* Fuera de la carga: al escribir la fecha cambia la semana y el campo no puede desaparecer */}
+          {showCreateForm && (
+            <div className="create-reminder-form-container">
+              <h3>Nuevo Recordatorio</h3>
+              <ReminderForm
+                newReminder={newReminder}
+                selectedDate={selectedDate}
+                selectedStatus={selectedStatus}
+                setNewReminder={setNewReminder}
+                setSelectedStatus={setSelectedStatus}
+                handleCreateReminder={handleCreateReminder}
+                handleDateSelect={handleDateSelect}
+              />
+              <button className="cancel-create-button" onClick={() => setShowCreateForm(false)}>
+                Cancelar
+              </button>
+            </div>
           )}
         </div>
 

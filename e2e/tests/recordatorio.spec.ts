@@ -1,4 +1,4 @@
-import { APIRequestContext, expect, Locator, test } from '@playwright/test';
+import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 import { apiToken, auth, createUser, loginUI } from '../helpers/users';
 
 const TZ = 'Europe/Madrid';
@@ -74,6 +74,26 @@ test('recordatorio: crear, editar y completar; la hora mostrada es la guardada',
   await expect(pill).toHaveClass(/status-2/);
 });
 
+// El año se teclea cifra a cifra. Es la última parte del campo en español y en inglés, y el
+// Chromium de las pruebas pinta mes/día/año aunque el contexto esté en español
+async function typeDate(page: Page, field: Locator, day: string) {
+  const [y, m, d] = day.split('-');
+  await field.fill(`${Number(y) + 1}-${m}-${d}`);
+  const typeYear = async (year: string) => {
+    await field.blur();
+    await field.focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.type(year, { delay: 60 });
+  };
+  // Con una cifra de más no se rompe la página: lo dice y deja corregirlo
+  await typeYear(`${y}6`);
+  await expect(page.getByText('Elige una fecha válida')).toBeVisible();
+  await typeYear(y);
+  await expect(field).toHaveValue(day);
+  await expect(page.getByText('Elige una fecha válida')).toHaveCount(0);
+}
+
 test('recordatorio: la fecha se puede escribir con el teclado al crear y al editar', async ({
   page,
   request,
@@ -82,26 +102,6 @@ test('recordatorio: la fecha se puede escribir con el teclado al crear y al edit
   const token = await apiToken(request, user);
   await loginUI(page, user);
   await page.goto('/reminders');
-
-  // El año se teclea cifra a cifra. Es la última parte del campo en español y en inglés, y el
-  // Chromium de las pruebas pinta mes/día/año aunque el contexto esté en español
-  const type = async (field: Locator, day: string) => {
-    const [y, m, d] = day.split('-');
-    await field.fill(`${Number(y) + 1}-${m}-${d}`);
-    const typeYear = async (year: string) => {
-      await field.blur();
-      await field.focus();
-      await page.keyboard.press('ArrowRight');
-      await page.keyboard.press('ArrowRight');
-      await page.keyboard.type(year, { delay: 60 });
-    };
-    // Con una cifra de más no se rompe la página: lo dice y deja corregirlo
-    await typeYear(`${y}6`);
-    await expect(page.getByText('Elige una fecha válida')).toBeVisible();
-    await typeYear(y);
-    await expect(field).toHaveValue(day);
-    await expect(page.getByText('Elige una fecha válida')).toHaveCount(0);
-  };
 
   const title = `Fecha a mano ${Date.now() % 100000}`;
   await page.locator('#reminder-title').fill(title);
@@ -113,7 +113,7 @@ test('recordatorio: la fecha se puede escribir con el teclado al crear y al edit
   await expect(page.getByText('Elige una fecha válida')).toHaveCount(0);
 
   const day = madridDate(new Date(Date.now() + 2 * 86400000));
-  await type(page.locator('#reminder-date'), day);
+  await typeDate(page, page.locator('#reminder-date'), day);
   const created = page.waitForResponse(
     r => r.url().endsWith('/api/reminders') && r.request().method() === 'POST'
   );
@@ -127,11 +127,40 @@ test('recordatorio: la fecha se puede escribir con el teclado al crear y al edit
   await page.getByRole('button', { name: 'Editar recordatorio' }).click();
   const edit = page.locator('.reminder-edit-content');
   const nextDay = madridDate(new Date(Date.now() + 3 * 86400000));
-  await type(edit.locator('input[type="date"]'), nextDay);
+  await typeDate(page, edit.locator('input[type="date"]'), nextDay);
   const updated = page.waitForResponse(
     r => r.url().endsWith(`/api/reminders/${id}`) && r.request().method() === 'PUT'
   );
   await edit.getByRole('button', { name: 'Guardar' }).click();
   expect((await updated).status()).toBe(200);
   expect(madridDate(new Date((await storedReminder(request, token, id)).dateTime))).toBe(nextDay);
+});
+
+test('recordatorio: en la ventana semanal la fecha también se escribe con el teclado', async ({
+  page,
+  request,
+}) => {
+  const user = await createUser(request);
+  const token = await apiToken(request, user);
+  await loginUI(page, user);
+  await page.locator('.week-view-button').click();
+  const popup = page.locator('.week-view-popup');
+  await popup.getByRole('button', { name: 'Nuevo recordatorio' }).click();
+  await popup.locator('#reminder-title').fill('Desde la ventana');
+
+  // Al cambiar el día se carga su semana; el campo sigue ahí y no pierde el foco
+  const field = popup.locator('#reminder-date');
+  const day = madridDate(new Date(Date.now() + 9 * 86400000));
+  await typeDate(page, field, day);
+  await expect(field).toBeFocused();
+
+  const created = page.waitForResponse(
+    r => r.url().endsWith('/api/reminders') && r.request().method() === 'POST'
+  );
+  await popup.getByRole('button', { name: 'Crear Recordatorio' }).click();
+  const response = await created;
+  expect(response.status()).toBe(201);
+  const { id } = (await response.json()).reminder;
+  expect(madridDate(new Date((await storedReminder(request, token, id)).dateTime))).toBe(day);
+  await expect(popup.locator('.reminder-pill[title="Desde la ventana"]')).toBeVisible();
 });

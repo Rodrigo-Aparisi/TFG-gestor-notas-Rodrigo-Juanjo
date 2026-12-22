@@ -171,3 +171,15 @@ test('de tableta a escritorio nada se sale por la derecha y el nombre no se cort
     expect(cut, path).toBe(false);
   }
 });
+
+test('al borrar la cuenta se dice que se ha borrado', async ({ page, request }) => {
+  const user = await createUser(request);
+  await loginUI(page, user);
+  await page.goto('/settings');
+  await page.getByLabel('Contraseña actual para la baja').fill(user.password);
+  await page.getByRole('button', { name: 'Revisar baja de cuenta' }).click();
+  await page.getByLabel('Escribe ELIMINAR').fill('ELIMINAR');
+  await page.getByRole('button', { name: 'Confirmar baja de cuenta' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('status')).toContainText('Tu cuenta se ha eliminado.');
+});

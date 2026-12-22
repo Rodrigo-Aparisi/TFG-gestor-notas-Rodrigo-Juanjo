@@ -37,6 +37,11 @@ const Login: React.FC = () => {
     }
   }, [navigate]);
 
+  // Al cerrar la sesión se llega aquí antes de que la otra página mande su mensaje
+  useEffect(() => {
+    if (locationState?.message) setSuccessMessage(locationState.message);
+  }, [locationState?.message]);
+
   // Limpiar mensaje de éxito después de 10 segundos
   useEffect(() => {
     if (successMessage) {

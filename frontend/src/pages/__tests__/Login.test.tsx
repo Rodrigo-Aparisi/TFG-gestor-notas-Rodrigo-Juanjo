@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, fireEvent, act, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { beforeEach, it, expect, vi } from 'vitest';
 import Login from '../Login';
 import { authService } from '../../services/auth';
@@ -82,4 +82,20 @@ it('anuncia el mensaje con el que se llega desde otra página', () => {
   expect(screen.getByRole('status')).toHaveTextContent(
     'Contraseña actualizada. Inicia sesión de nuevo.'
   );
+});
+it('anuncia el mensaje que llega cuando el acceso ya está en pantalla', () => {
+  const LateMessage = () => {
+    const navigate = useNavigate();
+    const state = { message: 'Tu cuenta se ha eliminado.' };
+    return <button onClick={() => navigate('/login', { replace: true, state })}>avisar</button>;
+  };
+  render(
+    <MemoryRouter initialEntries={['/login']}>
+      <Login />
+      <LateMessage />
+    </MemoryRouter>
+  );
+  expect(screen.queryByRole('status')).toBeNull();
+  fireEvent.click(screen.getByText('avisar'));
+  expect(screen.getByRole('status')).toHaveTextContent('Tu cuenta se ha eliminado.');
 });

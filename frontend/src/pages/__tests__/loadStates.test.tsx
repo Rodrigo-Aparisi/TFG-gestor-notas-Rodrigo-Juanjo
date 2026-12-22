@@ -128,6 +128,41 @@ it('la vista semanal no enseña una semana vacía si no pudo cargarla', async ()
   expect(calendarService.getReminders).toHaveBeenCalledTimes(2);
 });
 
+it('la ventana semanal conserva el formulario y el foco mientras carga otra semana', async () => {
+  render(
+    <MemoryRouter>
+      <WeekViewPopup onClose={() => {}} />
+    </MemoryRouter>
+  );
+  await waitFor(() => expect(screen.queryByText('Cargando calendario...')).toBeNull());
+  fireEvent.click(screen.getByRole('button', { name: 'Nuevo recordatorio' }));
+  const date = document.querySelector<HTMLInputElement>('#reminder-date')!;
+  date.focus();
+  vi.mocked(calendarService.getReminders).mockReturnValueOnce(new Promise(() => {}));
+  fireEvent.change(date, { target: { value: '2027-03-01' } });
+  expect(screen.getByText('Cargando calendario...')).toBeInTheDocument();
+  expect(document.activeElement).toBe(date);
+  expect(date).toHaveValue('2027-03-01');
+});
+it('la ventana semanal no tapa la semana cargada con el fallo de la anterior', async () => {
+  let failFirst!: (reason: unknown) => void;
+  vi.mocked(calendarService.getReminders).mockReturnValueOnce(
+    new Promise<never>((_, fail) => {
+      failFirst = fail;
+    })
+  );
+  const { container } = render(
+    <MemoryRouter>
+      <WeekViewPopup onClose={() => {}} />
+    </MemoryRouter>
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Semana siguiente' }));
+  await waitFor(() => expect(container.querySelector('.weekdays-header')).not.toBeNull());
+  await act(async () => failFirst(new Error('Network Error')));
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(container.querySelector('.weekdays-header')).not.toBeNull();
+});
+
 const plainNote = {
   id: 'n',
   title: 'Lista de la compra',
