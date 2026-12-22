@@ -5,6 +5,7 @@ export function useNoteDrafts<T extends DraftNote>(save: SaveNote<T>, scope = 'n
   useSyncExternalStore(draftStore.subscribe, draftStore.snapshot);
   const key = (id: string) => `${scope}:${id}`;
   return {
+    keyOf: key,
     valueOf: (note: T, field: 'title' | 'content') => draftStore.value(note, key(note.id), field),
     setField: (note: T, field: 'title' | 'content', value: string) =>
       draftStore.set(note, key(note.id), field, value),

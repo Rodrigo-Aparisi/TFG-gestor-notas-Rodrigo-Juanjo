@@ -266,7 +266,7 @@ const Settings = () => {
             'Datos actualizados correctamente. Por seguridad, deberás iniciar sesión nuevamente.',
             'success'
           );
-          await authLogout(); // antes de navegar: si no, Login aún ve la sesión
+          await authLogout({ preserveDrafts: true }); // antes de navegar: si no, Login aún ve la sesión
           navigate('/login', { replace: true });
         } else {
           // Llevar el usuario guardado a la sesión (y su copia en localStorage): si no, al
@@ -594,7 +594,7 @@ const Settings = () => {
                     key={user.id}
                     userId={user.id}
                     onDeleted={async () => {
-                      await authLogout();
+                      await authLogout({ discardDrafts: true });
                       navigate('/login', { replace: true });
                     }}
                   />

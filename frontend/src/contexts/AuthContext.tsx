@@ -13,7 +13,7 @@ interface AuthContextType {
   setUser: (user: User) => void;
   setToken: (token: string) => void;
   updateUserProfile: (updates: Partial<User>) => void;
-  logout: (options?: { preserveDrafts?: boolean } | React.MouseEvent) => Promise<void>;
+  logout: (options?: { preserveDrafts?: boolean; discardDrafts?: boolean } | React.MouseEvent) => Promise<void>;
 }
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
@@ -60,10 +60,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (updates.id && updates.id !== user.id) return;
     setUser({ ...user, ...updates });
   };
-  const logout = (options?: { preserveDrafts?: boolean } | React.MouseEvent): Promise<void> => {
+  const logout = (options?: { preserveDrafts?: boolean; discardDrafts?: boolean } | React.MouseEvent): Promise<void> => {
     const preserve = options && 'preserveDrafts' in options && options.preserveDrafts;
+    const discard = options && 'discardDrafts' in options && options.discardDrafts;
     if (
       !preserve &&
+      !discard &&
       draftStore.hasPending() &&
       !window.confirm('Hay texto sin guardar. ¿Quieres descartarlo y cerrar sesión?')
     )

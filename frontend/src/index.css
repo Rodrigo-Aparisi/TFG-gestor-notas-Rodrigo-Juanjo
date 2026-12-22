@@ -29,3 +29,21 @@ body {
 code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
 }
+
+.pending-drafts {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 1100;
+  max-width: min(28rem, calc(100vw - 2rem));
+  max-height: 50vh;
+  overflow: auto;
+  padding: 0.75rem;
+  background: var(--color-dark-surface);
+  color: #fff;
+  border: 1px solid var(--color-gold);
+  border-radius: 0.5rem;
+}
+.pending-drafts summary { cursor: pointer; }
+.pending-drafts input,
+.pending-drafts textarea { display: block; width: 100%; box-sizing: border-box; margin: 0.5rem 0; }

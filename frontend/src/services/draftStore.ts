@@ -19,6 +19,7 @@ export interface DraftEntry {
   queue: Promise<void>;
 }
 const entries = new Map<string, DraftEntry>();
+const mountedCards = new Map<string, Set<symbol>>();
 const listeners = new Set<() => void>();
 let owner: string | null = null;
 let active = false;
@@ -62,6 +63,7 @@ export const draftStore = {
   activate(account: string) {
     if (owner !== account) {
       entries.clear();
+      mountedCards.clear();
       generation++;
     }
     owner = account;
@@ -69,6 +71,7 @@ export const draftStore = {
     emit();
   },
   suspend() {
+    mountedCards.clear();
     active = false;
     generation++;
     for (const entry of entries.values())
@@ -81,6 +84,7 @@ export const draftStore = {
   },
   clear() {
     entries.clear();
+    mountedCards.clear();
     owner = null;
     active = false;
     generation++;
@@ -88,6 +92,20 @@ export const draftStore = {
   },
   hasPending: () => Array.from(entries.values()).some(pending),
   pending: () => (active ? Array.from(entries.values()).filter(pending) : []),
+  mountCard(key: string) {
+    if (!active) return () => {};
+    const token = Symbol();
+    const cards = mountedCards.get(key) ?? new Set<symbol>();
+    cards.add(token);
+    mountedCards.set(key, cards);
+    emit();
+    return () => {
+      cards.delete(token);
+      if (!cards.size && mountedCards.get(key) === cards) mountedCards.delete(key);
+      emit();
+    };
+  },
+  isCardMounted: (key: string) => mountedCards.has(key),
   get: (key: string) => (active ? entries.get(key) : undefined),
   discard(key: string) {
     if (active) {

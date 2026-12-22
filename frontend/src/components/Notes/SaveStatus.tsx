@@ -1,4 +1,4 @@
-import React, { useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { DraftNote, draftStore } from '../../services/draftStore';
 import { NoteDrafts } from '../../hooks/useNoteDrafts';
 
@@ -9,6 +9,9 @@ export default function SaveStatus<T extends DraftNote>({
   note: T;
   drafts: NoteDrafts<T>;
 }) {
+  const key = drafts.keyOf(note.id);
+  const epoch = draftStore.epoch();
+  useEffect(() => draftStore.mountCard(key), [key, epoch]);
   const [showOther, setShowOther] = useState(false);
   const state = drafts.state(note.id);
   const other = drafts.other(note.id);
@@ -47,7 +50,7 @@ export default function SaveStatus<T extends DraftNote>({
 
 export function PendingDrafts() {
   useSyncExternalStore(draftStore.subscribe, draftStore.snapshot);
-  const entries = draftStore.pending();
+  const entries = draftStore.pending().filter(entry => !draftStore.isCardMounted(entry.key));
   if (!entries.length) return null;
   return (
     <details className="pending-drafts">
