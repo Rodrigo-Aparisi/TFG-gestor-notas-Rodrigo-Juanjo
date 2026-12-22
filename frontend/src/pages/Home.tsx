@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import '../styles/home.css';
 import config from '../config/config';
+import { authService } from '../services/auth';
 import { getFriendlyErrorMessage, NO_CONNECTION } from '../utils/errorMessages';
 
 const SEND_FAILED = 'No se pudo enviar el mensaje. Inténtalo de nuevo en unos minutos.';
@@ -172,7 +173,9 @@ const Home: React.FC = () => {
           <div className="hero-buttons">
             <button
               className="cta-button primary-button btn-primary"
-              onClick={() => navigate('/notes')}
+              onClick={() =>
+                navigate(authService.isAuthenticated() ? '/notes' : '/login?mode=register')
+              }
               aria-label="Comenzar a usar la aplicación"
             >
               Comenzar ahora

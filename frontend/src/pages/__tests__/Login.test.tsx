@@ -1,13 +1,13 @@
 import React from 'react';
 import { render, fireEvent, act, screen } from '@testing-library/react';
-import { MemoryRouter, useNavigate } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { beforeEach, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import Login from '../Login';
 import { authService } from '../../services/auth';
-vi.mock('../../contexts/AuthContext', () => ({
-  useAuth: () => ({ setToken: vi.fn(), setUser: vi.fn() }),
-}));
+import { beginSession } from '../../services/sessionLifecycle';
+const session = vi.hoisted(() => ({ setToken: vi.fn(), setUser: vi.fn() }));
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => session }));
 vi.mock('../../services/auth', () => ({
   authService: { isAuthenticated: () => false, login: vi.fn(), register: vi.fn() },
 }));
@@ -36,7 +36,8 @@ it('H1 el enlace de registro selecciona el formulario', () => {
   );
   expect(container.querySelector('.wrapper')).toHaveClass('active');
 });
-it('L1 registro bloqueado y correo conservado al volver a entrar', async () => {
+it('L1 registro bloqueado y correo conservado si después no se puede entrar', async () => {
+  vi.mocked(authService.login).mockRejectedValue(new Error('Sin conexión'));
   let finish!: (v: Awaited<ReturnType<typeof authService.register>>) => void;
   vi.mocked(authService.register).mockImplementation(
     () =>
@@ -68,6 +69,69 @@ it('L1 registro bloqueado y correo conservado al volver a entrar', async () => {
   expect(container.querySelector('.form-box.login input[name=email]')).toHaveValue(
     'ana@example.test'
   );
+  expect(screen.getByRole('status')).toHaveTextContent('Registro exitoso');
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+describe('entrar justo después de registrarse', () => {
+  const ana = {
+    token: 't',
+    user: { id: 'u', username: 'Ana', email: 'ana@example.test' },
+  } as Awaited<ReturnType<typeof authService.login>>;
+
+  const register = () => {
+    let created!: () => void;
+    vi.mocked(authService.register).mockReturnValue(
+      new Promise(resolve => {
+        created = () => resolve(ana);
+      })
+    );
+    const view = render(
+      <MemoryRouter initialEntries={['/login?mode=register']}>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/notes" element={<h1>Mis notas</h1>} />
+        </Routes>
+      </MemoryRouter>
+    );
+    const form = view.container.querySelector('.form-box.register form')!;
+    for (const [name, value] of Object.entries({
+      username: 'Ana',
+      email: 'ana@example.test',
+      password: 'Clave1234',
+    }))
+      fireEvent.change(form.querySelector(`[name=${name}]`)!, { target: { value } });
+    fireEvent.submit(form);
+    return { ...view, created: () => act(async () => created()) };
+  };
+
+  it('entra con los mismos datos, sin volver a pedirlos', async () => {
+    vi.mocked(authService.login).mockResolvedValue(ana);
+    const { created } = register();
+    await created();
+    expect(authService.login).toHaveBeenCalledExactlyOnceWith({
+      email: 'ana@example.test',
+      password: 'Clave1234',
+    });
+    expect(session.setToken).toHaveBeenCalledWith('t');
+    expect(session.setUser).toHaveBeenCalledWith(ana.user);
+    expect(screen.getByRole('heading', { name: 'Mis notas' })).toBeInTheDocument();
+  });
+
+  it('no entra si la persona ya se ha ido de la pantalla', async () => {
+    const { created, unmount } = register();
+    unmount();
+    await created();
+    expect(authService.login).not.toHaveBeenCalled();
+  });
+
+  it('no pisa la sesión iniciada mientras tanto en otra pestaña', async () => {
+    const { created } = register();
+    beginSession();
+    await created();
+    expect(authService.login).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent('Registro exitoso');
+  });
 });
 it('anuncia el mensaje con el que se llega desde otra página', () => {
   render(

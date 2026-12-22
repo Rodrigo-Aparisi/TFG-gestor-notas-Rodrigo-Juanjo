@@ -138,6 +138,19 @@ it('H1 registrarse enlaza al registro', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Registrarse en la aplicación' }));
   expect(navigate).toHaveBeenCalledWith('/login?mode=register');
 });
+it('"Comenzar ahora" lleva al registro, o a las notas si ya hay sesión', () => {
+  render(<Home />);
+  const start = screen.getByRole('button', { name: 'Comenzar a usar la aplicación' });
+  fireEvent.click(start);
+  expect(navigate).toHaveBeenLastCalledWith('/login?mode=register');
+  localStorage.setItem('user', JSON.stringify({ id: 'u', username: 'Ana' }));
+  try {
+    fireEvent.click(start);
+    expect(navigate).toHaveBeenLastCalledWith('/notes');
+  } finally {
+    localStorage.removeItem('user');
+  }
+});
 it('H1 carrusel reanuda al salir el ratón', () => {
   vi.useFakeTimers();
   try {

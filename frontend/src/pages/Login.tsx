@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { authService } from '../services/auth';
+import { sessionVersion } from '../services/sessionLifecycle';
 import { useAuth } from '../contexts/AuthContext';
 import { AiOutlineEye, AiOutlineEyeInvisible } from 'react-icons/ai';
 import PasswordStrengthIndicator from '../components/Auth/PasswordStrengthIndicator';
@@ -76,6 +77,13 @@ const Login: React.FC = () => {
   );
   const submitting = useRef(false);
   const [busy, setBusy] = useState(false);
+  const onScreen = useRef(false);
+  useEffect(() => {
+    onScreen.current = true;
+    return () => {
+      onScreen.current = false;
+    };
+  }, []);
 
   const switchToRegister = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -105,6 +113,16 @@ const Login: React.FC = () => {
     });
   };
 
+  const enter = async (credentials: LoginData) => {
+    const response = await authService.login(credentials);
+    if (response && response.token && response.user) {
+      // Sincronizar AuthContext (fuente de verdad) tras el login.
+      setToken(response.token);
+      setUser(response.user);
+      navigate('/notes', { replace: true });
+    }
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting.current) return;
@@ -113,13 +131,7 @@ const Login: React.FC = () => {
     submitting.current = true;
     setBusy(true);
     try {
-      const response = await authService.login(loginData);
-      if (response && response.token && response.user) {
-        // Sincronizar AuthContext (fuente de verdad) tras el login.
-        setToken(response.token);
-        setUser(response.user);
-        navigate('/notes', { replace: true });
-      }
+      await enter(loginData);
     } catch (error: unknown) {
       console.error('Error en el login:');
       const errorMessage = error instanceof Error ? error.message : 'Error en el inicio de sesión';
@@ -144,10 +156,22 @@ const Login: React.FC = () => {
     submitting.current = true;
     setBusy(true);
     try {
+      const session = sessionVersion();
+      const { email, password } = registerData;
       const response = await authService.register(registerData);
+      if (!onScreen.current) return;
       if (response) {
+        // Si otra pestaña ha iniciado sesión mientras tanto, no se pisa
+        if (sessionVersion() === session) {
+          try {
+            await enter({ email, password });
+            return;
+          } catch {
+            // La cuenta ya existe: se pide entrar a mano, con el correo puesto
+          }
+        }
         setSuccessMessage('Registro exitoso');
-        setLoginData({ email: registerData.email, password: '' });
+        setLoginData({ email, password: '' });
         setRegisterData({
           username: '',
           email: '',
