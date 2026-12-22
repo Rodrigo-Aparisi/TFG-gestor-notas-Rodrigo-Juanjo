@@ -114,13 +114,15 @@ export const emailService = {
 
       // Construir el asunto y cuerpo del correo
       const subject = `Mensaje de contacto de ${safeName}`;
-      const textBody = `
-        Nombre: ${safeName}
-        Email: ${safeEmail}
-
-        Mensaje:
-        ${safeMessage}
-      `;
+      const textBody = [
+        `Nombre: ${safeName}`,
+        `Email: ${safeEmail}`,
+        '',
+        'Mensaje:',
+        safeMessage,
+        '',
+        'Olympus Scribe',
+      ].join('\n');
 
       // Configurar el correo: sale de MAIL_FROM y llega, como hasta ahora, a EMAIL_USER
       const mailOptions = {
@@ -150,32 +152,43 @@ export const emailService = {
       const resetLink = getPasswordResetUrl(resetToken);
 
       const subject = 'Recuperación de contraseña - Olympus Scribe';
-      const htmlContent = `<div>
-  <h2>Recuperación de contraseña</h2>
+      const htmlContent = `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Recuperación de contraseña - Olympus Scribe</title>
+</head>
+<body style="margin: 0; background-color: #f9f9f9; color: #333; font-family: Arial, sans-serif; line-height: 1.6;">
+<div style="max-width: 600px; margin: 0 auto; padding: 20px; background-color: #ffffff;">
+  <h1 style="color: #6b5200; font-size: 24px;">Recuperación de contraseña</h1>
   <p>Hola ${escapeHtml(username)},</p>
   <p>Has solicitado restablecer tu contraseña.</p>
-  <p><a href="${escapeHtml(resetLink)}">Restablecer contraseña</a></p>
-  <p>${escapeHtml(resetLink)}</p>
+  <p><a href="${escapeHtml(resetLink)}" style="color: #6b5200;">Restablecer contraseña</a></p>
+  <p style="overflow-wrap: anywhere;">${escapeHtml(resetLink)}</p>
   <p>Este enlace expirará en 1 hora.</p>
   <p>Si no solicitaste este cambio, puedes ignorar este correo.</p>
-</div>`;
+  <p>Saludos,<br>Olympus Scribe</p>
+</div>
+</body>
+</html>`;
 
-      const textContent = `
-        Recuperación de contraseña
-        
-        Hola ${username},
-        
-        Has solicitado restablecer tu contraseña. Para crear una nueva contraseña, visita el siguiente enlace:
-        
-        ${resetLink}
-        
-        Este enlace expirará en 1 hora.
-        
-        Si no solicitaste este cambio, puedes ignorar este correo.
-        
-        Saludos,
-        Equipo de Olympus Scribe
-      `;
+      const textContent = [
+        'Recuperación de contraseña',
+        '',
+        `Hola ${username},`,
+        '',
+        'Has solicitado restablecer tu contraseña. Para crear una nueva contraseña, visita el siguiente enlace:',
+        '',
+        resetLink,
+        '',
+        'Este enlace expirará en 1 hora.',
+        '',
+        'Si no solicitaste este cambio, puedes ignorar este correo.',
+        '',
+        'Saludos,',
+        'Olympus Scribe',
+      ].join('\n');
 
       const mailOptions = {
         from: `"Olympus Scribe" <${mailFrom()}>`,

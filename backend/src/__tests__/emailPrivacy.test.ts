@@ -60,7 +60,7 @@ it('plantillas reciben únicamente reminder y appUrl', async () => {
     expect(mail.text).toContain(
       'Este es un mensaje automático, por favor no respondas a este correo.'
     );
-    expect(mail.text).toContain('Tu Aplicación de Recordatorios. Todos los derechos reservados.');
+    expect(mail.text).toContain('Olympus Scribe. Todos los derechos reservados.');
   } finally {
     spy.mockRestore();
   }
