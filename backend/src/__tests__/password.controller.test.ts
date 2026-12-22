@@ -145,7 +145,7 @@ describe('passwordController', () => {
     await passwordController.validateToken(req({ token }), r as unknown as Response);
     expect(r.status).toHaveBeenCalledWith(503);
     expect(r.json).toHaveBeenCalledWith({
-      error: 'Servicio temporalmente no disponible',
+      error: { message: 'Servicio temporalmente no disponible', code: 'RESET_UNAVAILABLE' },
       code: 'RESET_UNAVAILABLE',
     });
   });

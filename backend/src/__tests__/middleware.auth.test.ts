@@ -90,7 +90,11 @@ describe('authenticateToken middleware', () => {
       await authenticateToken(req, res, mockNext as unknown as NextFunction);
 
       expect(res.status).toHaveBeenCalledWith(401);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.any(String) }));
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          error: expect.objectContaining({ message: expect.any(String), code: expect.any(String) }),
+        })
+      );
       expect(mockNext).not.toHaveBeenCalled();
     });
   });

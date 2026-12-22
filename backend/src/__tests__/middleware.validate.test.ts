@@ -87,7 +87,9 @@ describe('validate middleware (body)', () => {
 
     expect(res.status).toHaveBeenCalledWith(500);
     expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({ error: expect.stringContaining('validar') })
+      expect.objectContaining({
+        error: expect.objectContaining({ message: expect.stringContaining('validar') }),
+      })
     );
     expect(mockNext).not.toHaveBeenCalled();
   });

@@ -32,13 +32,15 @@ describe('handleMulterError', () => {
     next = jest.fn();
   });
 
-  it('returns 400 with 25MB message on LIMIT_FILE_SIZE', () => {
+  it('returns 413 with 25MB message on LIMIT_FILE_SIZE', () => {
     const multer = jest.requireActual('multer');
     const err = new multer.MulterError('LIMIT_FILE_SIZE');
     handleMulterError(err, {} as Request, res as Response, next);
-    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.status).toHaveBeenCalledWith(413);
     expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({ error: expect.stringContaining('25MB') })
+      expect.objectContaining({
+        error: expect.objectContaining({ message: expect.stringContaining('25MB') }),
+      })
     );
     expect(next).not.toHaveBeenCalled();
   });
@@ -56,7 +58,7 @@ describe('handleMulterError', () => {
     handleMulterError(err, {} as Request, res as Response, next);
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith({
-      error: 'Solo se permiten imágenes JPEG, PNG, GIF y WEBP',
+      error: { message: 'Solo se permiten imágenes JPEG, PNG, GIF y WEBP', code: 'UPLOAD_INVALID' },
     });
   });
 

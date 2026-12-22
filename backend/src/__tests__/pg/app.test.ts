@@ -235,3 +235,20 @@ const drainUploads = () =>
     ),
     uploads
   );
+
+it.each([
+  ['json', 400, 'INVALID_JSON'],
+  ['tamaño', 413, 'PAYLOAD_TOO_LARGE'],
+  ['origen', 403, 'ORIGIN_DENIED'],
+])('rechaza %s con un error estructurado', async (kind, status, code) => {
+  const r = await request(app)
+    .post('/api/auth/login')
+    .set(H)
+    .set('Origin', kind === 'origen' ? 'https://otro.example' : H.Origin)
+    .set('Content-Type', 'application/json')
+    .send(
+      kind === 'json' ? '{' : JSON.stringify({ email: 'x'.repeat(kind === 'tamaño' ? 200000 : 1) })
+    );
+  expect(r.status).toBe(status);
+  expect(r.body.error).toEqual({ message: expect.any(String), code });
+});
