@@ -216,12 +216,12 @@ Los códigos G, M y U son de `06-impl-d/prueba-a-fondo.md`. Orden: 1.0, 1.5, 1.6
 **Pruebas:** `confirmDialog.test.tsx` (nueva) y las que hoy simulan `window.confirm` o el `dialog` de Playwright
 (`grep -rn "confirm\|'dialog'"`).
 
-- [ ] Prueba en rojo: aceptar, cancelar, Escape, foco dentro y de vuelta, doble pulsación, segunda pregunta, cierre de
+- [x] Prueba en rojo: aceptar, cancelar, Escape, foco dentro y de vuelta, doble pulsación, segunda pregunta, cierre de
       sesión con la ventana abierta y cambio de cuenta (decisiones 7 y 8). Cancelar con Escape encima del detalle de un
       recordatorio lo deja abierto; cancelar el cierre de sesión justo después de guardarse el texto no lleva a `/login`.
       El foco inicial va a "Cancelar" si es peligroso.
-- [ ] Cambiar los 13 usos, conservando cada texto. `logout` pasa a `Promise<boolean>`; se revisa quién la llama.
-- [ ] Prueba: ningún `window.confirm` en `src`. En verde y commit.
+- [x] Cambiar los 13 usos, conservando cada texto. `logout` pasa a `Promise<boolean>`; se revisa quién la llama.
+- [x] Prueba: ningún `window.confirm` en `src`. En verde y commit.
 
 ### Tarea 3.2: teclado, nombres y foco
 
@@ -231,14 +231,14 @@ Los códigos G, M y U son de `06-impl-d/prueba-a-fondo.md`. Orden: 1.0, 1.5, 1.6
 `UserGroupSidebar.tsx`, `NoteActionsMenuBase.tsx`, `Header.tsx`, `Login.tsx`, `settings.tsx`, `GroupModal.tsx`, las hojas con
 `outline: none`. **Pruebas:** `e2e/tests/teclado.spec.ts` (nueva) y las de unidad de cada componente.
 
-- [ ] Prueba en rojo: crear, compartir y borrar una nota, abrir la semana y ordenar la lista, solo con teclado.
-- [ ] Elementos que se pulsan: `button` de verdad. Un `h1` por página, nombre en cada campo y botón de icono, semana como
+- [x] Prueba en rojo: crear, compartir y borrar una nota, abrir la semana y ordenar la lista, solo con teclado.
+- [x] Elementos que se pulsan: `button` de verdad. Un `h1` por página, nombre en cada campo y botón de icono, semana como
       `role="dialog"` con Escape, días del mes pequeño como botones con la fecha entera de nombre, formato y exportar con
       `ActionMenu`, Escape cierra notas en grande, semana, compartir y menús.
-- [ ] `:focus-visible` común de 2 px en oro; `prefers-reduced-motion` sin animaciones.
-- [ ] Contrastes por debajo del mínimo en `06-impl-d/brainstorming/report.json`: se vuelven a medir y se corrigen. Botones de
+- [x] `:focus-visible` común de 2 px en oro; `prefers-reduced-motion` sin animaciones.
+- [x] Contrastes por debajo del mínimo en `06-impl-d/brainstorming/report.json`: se vuelven a medir y se corrigen. Botones de
       24 px como mínimo, y de 44 px los principales en móvil, con prueba en `aspecto.spec.ts`.
-- [ ] Pruebas en verde y commit.
+- [x] Pruebas en verde y commit.
 
 ### Tarea 3.3: portada, ficha y correos
 
@@ -246,10 +246,10 @@ Los códigos G, M y U son de `06-impl-d/prueba-a-fondo.md`. Orden: 1.0, 1.5, 1.6
 `backend/src/templates/emails/reminder.ejs` y `reminder.txt.ejs`. **Pruebas:** `Home.test.tsx`,
 `emailService.templates.test.ts`, `emailPrivacy`, `emailTransport`.
 
-- [ ] Prueba en rojo: los textos nuevos de la spec, "Saber más" lleva a las características; cada HTML con `lang="es"` y firma
+- [x] Prueba en rojo: los textos nuevos de la spec, "Saber más" lleva a las características; cada HTML con `lang="es"` y firma
       Olympus Scribe; textos sin sangría; nombres y enlaces siguen escapados.
-- [ ] Cambios. La ficha usa los dibujos que ya hay en `public/`. Asuntos, destinatarios y enlaces no cambian.
-- [ ] Suites y e2e una vez, revisión de Claude, capturas (correos incluidos, en Mailpit) y OK de Nix.
+- [x] Cambios. La ficha usa los dibujos que ya hay en `public/`. Asuntos, destinatarios y enlaces no cambian.
+- [x] Suites y e2e una vez, revisión de Claude, capturas (correos incluidos, en Mailpit) y OK de Nix.
 
 ## Riesgos
 
