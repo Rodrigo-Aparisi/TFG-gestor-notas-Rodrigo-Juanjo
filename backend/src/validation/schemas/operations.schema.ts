@@ -33,7 +33,11 @@ export const imageParams = z
   .strict();
 export const personalNoteParams = z.object({ groupId: positiveId, noteId: uuid }).strict();
 export const sharedEditBody = z
-  .object({ title: title.optional(), content: content.optional() })
+  .object({
+    title: title.optional(),
+    content: content.optional(),
+    version: z.number().int().positive().optional(),
+  })
   .strict()
   .refine(nonempty, 'No hay campos para actualizar');
 export const shareBody = z

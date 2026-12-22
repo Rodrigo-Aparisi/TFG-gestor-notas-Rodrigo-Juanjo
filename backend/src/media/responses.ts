@@ -44,7 +44,12 @@ export const mediaResponses: RequestHandler = (req, res, next) => {
   const send = res.json.bind(res);
   res.json = (body: unknown) => {
     res.json = send;
-    if (res.statusCode >= 400) {
+    const conflict =
+      res.statusCode === 409 &&
+      body &&
+      typeof body === 'object' &&
+      (body as { error?: { code?: string } }).error?.code === 'NOTE_CONFLICT';
+    if (res.statusCode >= 400 && !conflict) {
       return send(body);
     }
     let actor = req.user?.id;

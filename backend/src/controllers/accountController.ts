@@ -112,6 +112,7 @@ export const accountController = {
         const newSettingsResult: QueryResult = await pool.query(
           `INSERT INTO settings (user_id, theme, notifications_enabled, language)
                      VALUES ($1, $2, $3, $4)
+                     ON CONFLICT (user_id) DO UPDATE SET user_id = EXCLUDED.user_id
                      RETURNING *`,
           [
             userId,
@@ -139,33 +140,16 @@ export const accountController = {
       const userId = req.user!.id;
       const { theme, notifications_enabled, language } = req.body;
 
-      // Verificar si existe la configuración
-      const checkResult: QueryResult = await pool.query(
-        'SELECT * FROM settings WHERE user_id = $1',
-        [userId]
+      const result = await pool.query(
+        `INSERT INTO settings (user_id, theme, notifications_enabled, language)
+         VALUES ($1, COALESCE($2, 'dark'), COALESCE($3, true), COALESCE($4, 'es'))
+         ON CONFLICT (user_id) DO UPDATE SET
+           theme = COALESCE($2, settings.theme),
+           notifications_enabled = COALESCE($3, settings.notifications_enabled),
+           language = COALESCE($4, settings.language), updated_at = NOW()
+         RETURNING *`,
+        [userId, theme, notifications_enabled, language]
       );
-
-      let result: QueryResult;
-
-      if (checkResult.rows.length === 0) {
-        result = await pool.query(
-          `INSERT INTO settings (user_id, theme, notifications_enabled, language)
-                     VALUES ($1, $2, $3, $4)
-                     RETURNING *`,
-          [userId, theme ?? 'dark', notifications_enabled ?? true, language ?? 'es']
-        );
-      } else {
-        result = await pool.query(
-          `UPDATE settings
-                     SET theme = COALESCE($2, theme),
-                         notifications_enabled = COALESCE($3, notifications_enabled),
-                         language = COALESCE($4, language),
-                         updated_at = NOW()
-                     WHERE user_id = $1
-                     RETURNING *`,
-          [userId, theme, notifications_enabled, language]
-        );
-      }
 
       res.json(result.rows[0]);
     } catch (error) {

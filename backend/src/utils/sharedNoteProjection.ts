@@ -1,11 +1,12 @@
 export const sharedNoteColumns = `
-  n.id, n.title, n.content, n.color,
+  n.id, n.title, n.content, n.color, n.version,
   CASE WHEN sn.include_images IS TRUE THEN n.images ELSE ARRAY[]::text[] END AS images,
   u.username AS shared_by, sn.can_edit, sn.include_images, sn.created_at
 `;
 export function projectSharedNote(row: Record<string, unknown>) {
   return {
     id: row.id,
+    version: row.version,
     title: row.title,
     content: row.content,
     color: row.color,

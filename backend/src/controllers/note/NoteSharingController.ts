@@ -136,17 +136,13 @@ export class NoteSharingController {
     next: NextFunction
   ): Promise<void> {
     try {
-      if (Object.keys(req.body).some(k => !['title', 'content'].includes(k))) {
+      if (Object.keys(req.body).some(k => !['title', 'content', 'version'].includes(k))) {
         throw new BadRequestError('Solo puedes editar título y contenido');
       }
-      const { setClause, values, nextIndex } = buildPartialUpdate({
-        title: req.body.title,
-        content: req.body.content,
-      });
-      if (!setClause) {
+      if (req.body.title === undefined && req.body.content === undefined) {
         throw new BadRequestError('No hay campos para actualizar');
       }
-      const note = await withTransaction(async client => {
+      const outcome = await withTransaction(async client => {
         await lockNote(client, req.params.id);
         const permitted = await client.query(
           `SELECT sn.can_edit FROM shared_notes sn JOIN notes n ON n.id=sn.note_id
@@ -159,21 +155,44 @@ export class NoteSharingController {
         }
         const result = await client.query(
           `WITH edited AS (
-        UPDATE notes n SET ${setClause},updated_at=CURRENT_TIMESTAMP
-        WHERE n.id=$${nextIndex} AND n.is_deleted IS FALSE
-          AND EXISTS (SELECT 1 FROM shared_notes sn WHERE sn.note_id=n.id AND sn.owner_id=n.user_id
-            AND sn.shared_with_id=$${nextIndex + 1} AND sn.can_edit IS TRUE)
-        RETURNING n.id,n.title,n.content,n.color,n.images,n.user_id)
-        SELECT ${sharedNoteColumns} FROM edited n JOIN shared_notes sn ON sn.note_id=n.id
-        JOIN users u ON u.id=sn.owner_id WHERE sn.shared_with_id=$${nextIndex + 1} AND sn.owner_id=n.user_id`,
-          [...values, req.params.id, req.user!.id]
+            UPDATE notes n SET
+              version = version + CASE WHEN title IS DISTINCT FROM COALESCE($1, title)
+                OR content IS DISTINCT FROM COALESCE($2, content) THEN 1 ELSE 0 END,
+              title = COALESCE($1, title), content = COALESCE($2, content), updated_at = CURRENT_TIMESTAMP
+            WHERE n.id = $3 AND n.is_deleted IS FALSE
+              AND ($5::integer IS NULL OR n.version = $5)
+              AND EXISTS (SELECT 1 FROM shared_notes sn WHERE sn.note_id=n.id AND sn.owner_id=n.user_id
+                AND sn.shared_with_id=$4 AND sn.can_edit IS TRUE)
+            RETURNING n.id,n.title,n.content,n.color,n.images,n.user_id,n.version)
+          SELECT ${sharedNoteColumns} FROM edited n JOIN shared_notes sn ON sn.note_id=n.id
+          JOIN users u ON u.id=sn.owner_id WHERE sn.shared_with_id=$4 AND sn.owner_id=n.user_id`,
+          [req.body.title, req.body.content, req.params.id, req.user!.id, req.body.version]
         );
-        if (!result.rows.length) {
-          throw new NotFoundError('Nota no encontrada');
+        if (result.rows.length) {
+          return { conflict: false, note: projectSharedNote(result.rows[0]) };
         }
-        return projectSharedNote(result.rows[0]);
+        const current = await client.query(
+          `SELECT ${sharedNoteColumns} FROM notes n JOIN shared_notes sn ON sn.note_id=n.id
+           JOIN users u ON u.id=sn.owner_id WHERE n.id=$1 AND sn.shared_with_id=$2
+           AND sn.owner_id=n.user_id AND sn.can_edit IS TRUE AND n.is_deleted IS FALSE`,
+          [req.params.id, req.user!.id]
+        );
+        if (!current.rows.length) {
+          throw new ForbiddenError('No tienes permiso para editar esta nota');
+        }
+        return { conflict: true, note: projectSharedNote(current.rows[0]) };
       });
-      res.json({ success: true, note });
+      if (outcome.conflict) {
+        res.status(409).json({
+          error: {
+            message: 'La nota ha cambiado desde que empezaste a editar',
+            code: 'NOTE_CONFLICT',
+          },
+          note: outcome.note,
+        });
+      } else {
+        res.json({ success: true, note: outcome.note });
+      }
     } catch (error) {
       next(error);
     }

@@ -50,6 +50,7 @@ export const updateNoteSchema = z
     content: contentSchema,
     color: colorSchema,
     is_pinned: z.boolean().optional(),
+    version: z.number().int().positive().optional(),
   })
   .strict();
 

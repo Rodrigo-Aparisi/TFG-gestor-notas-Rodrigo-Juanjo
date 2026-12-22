@@ -7,7 +7,7 @@ import * as schema_note from '../../validation/schemas/note.schema';
 import * as schema_operations from '../../validation/schemas/operations.schema';
 import { Request, Response, NextFunction } from 'express';
 import { pool } from '../../database';
-import { buildOrderByClause, buildPartialUpdate } from '../../utils/queryHelpers';
+import { buildOrderByClause } from '../../utils/queryHelpers';
 import { mutateOwnedNotes, trashNotice } from '../../utils/noteLifecycle';
 import { AppError, NotFoundError, BadRequestError } from '../../errors/AppError';
 import logger from '../../config/logger';
@@ -172,20 +172,32 @@ export class NoteCrudController {
         return next(new NotFoundError('Nota no encontrada'));
       }
 
-      const { setClause, values, nextIndex } = buildPartialUpdate({ title, content });
-      const setWithTimestamp = setClause
-        ? `${setClause}, updated_at = NOW()`
-        : 'updated_at = NOW()';
-      values.push(id, userId);
-
-      const query = `
-        UPDATE notes
-        SET ${setWithTimestamp}
-        WHERE id = $${nextIndex} AND user_id = $${nextIndex + 1}
-        RETURNING *
-      `;
-
-      const result = await pool.query(query, values);
+      const result = await pool.query(
+        `UPDATE notes SET
+          version = version + CASE WHEN title IS DISTINCT FROM COALESCE($1, title)
+            OR content IS DISTINCT FROM COALESCE($2, content) THEN 1 ELSE 0 END,
+          title = COALESCE($1, title), content = COALESCE($2, content), updated_at = NOW()
+        WHERE id = $3 AND user_id = $4 AND ($5::integer IS NULL OR version = $5)
+        RETURNING *`,
+        [title, content, id, userId, req.body.version]
+      );
+      if (!result.rows.length) {
+        const current = await pool.query('SELECT * FROM notes WHERE id = $1 AND user_id = $2', [
+          id,
+          userId,
+        ]);
+        if (!current.rows.length) {
+          return next(new NotFoundError('Nota no encontrada'));
+        }
+        res.status(409).json({
+          error: {
+            message: 'La nota ha cambiado desde que empezaste a editar',
+            code: 'NOTE_CONFLICT',
+          },
+          note: current.rows[0],
+        });
+        return;
+      }
 
       res.status(200).json({
         message: 'Nota actualizada exitosamente',
@@ -354,7 +366,7 @@ export class NoteCrudController {
 
       if (result.rows.length === 0) {
         await pool.query(
-          'INSERT INTO settings (user_id, default_note_sort, default_note_sort_direction) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO NOTHING',
+          'INSERT INTO settings (user_id, default_note_sort, default_note_sort_direction) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET user_id = EXCLUDED.user_id',
           [userId, 'date', 'desc']
         );
 
@@ -396,19 +408,13 @@ export class NoteCrudController {
       const { sortType, sortDirection } = req.body;
       const userId = req.user!.id;
 
-      const checkResult = await pool.query('SELECT id FROM settings WHERE user_id = $1', [userId]);
-
-      if (checkResult.rows.length === 0) {
-        await pool.query(
-          'INSERT INTO settings (user_id, default_note_sort, default_note_sort_direction) VALUES ($1, $2, $3)',
-          [userId, sortType, sortDirection]
-        );
-      } else {
-        await pool.query(
-          'UPDATE settings SET default_note_sort = $1, default_note_sort_direction = $2 WHERE user_id = $3',
-          [sortType, sortDirection, userId]
-        );
-      }
+      await pool.query(
+        `INSERT INTO settings (user_id, default_note_sort, default_note_sort_direction)
+         VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE
+         SET default_note_sort = EXCLUDED.default_note_sort,
+             default_note_sort_direction = EXCLUDED.default_note_sort_direction, updated_at = NOW()`,
+        [userId, sortType, sortDirection]
+      );
 
       res.status(200).json({
         success: true,

@@ -194,11 +194,7 @@ describe('accountController.updateUserSettings', () => {
       language: 'en',
     };
 
-    // First query: existing settings found
-    (mockPool.query as jest.Mock)
-      .mockResolvedValueOnce({ rows: [{ user_id: 'u-1' }], rowCount: 1 })
-      // Second query: UPDATE returns the updated row
-      .mockResolvedValueOnce({ rows: [updatedSettings], rowCount: 1 });
+    (mockPool.query as jest.Mock).mockResolvedValueOnce({ rows: [updatedSettings], rowCount: 1 });
 
     await accountController.updateUserSettings(req as Request, res as Response, next);
 
