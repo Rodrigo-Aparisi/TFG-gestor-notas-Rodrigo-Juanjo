@@ -2,14 +2,16 @@ import React from 'react';
 import { render, renderHook, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, it, expect, vi } from 'vitest';
+import toast from 'react-hot-toast';
 import api from '../../services/api';
 import Groups from '../Groups';
 import { useUserGroups } from '../../hooks/useUserGroups';
-vi.mock('../../services/api', () => ({ default: { get: vi.fn(), put: vi.fn(), post: vi.fn() } }));
+vi.mock('../../services/api', () => ({ default: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'me' } }) }));
 vi.mock('../../hooks/useGroupInvitations', () => ({
   useGroupInvitations: () => ({ incoming: [], managed: [], reload: vi.fn() }),
 }));
+vi.mock('react-hot-toast', () => ({ default: { error: vi.fn(), success: vi.fn() } }));
 const group = (id: string, role = 'owner') => ({
   id,
   name: id,
@@ -108,4 +110,61 @@ it('V4 al volver a la ventana relee la pertenencia', async () => {
     fireEvent.focus(window);
   });
   expect(result.current.selectedGroup).toBeNull();
+});
+
+const managedGroup = () => ({ ...group('A'), members: [...group('A').members, { id: 'b', user_id: 'b', username: 'Bea', role: 'member' }] });
+async function openManaged(owner = true) {
+  const current = owner ? managedGroup() : group('A', 'member');
+  vi.mocked(api.get).mockImplementation(async url => ({ data: url === '/user-groups' ? { groups: [current] } : { notes: [] } }));
+  render(<MemoryRouter initialEntries={['/groups?group=A']}><Groups /></MemoryRouter>);
+  await screen.findByRole('heading', { name: 'A' });
+}
+it.each([true, false])('G1 transferir desde miembros reinicia salir (cancelar=%s)', async cancel => {
+  await openManaged();
+  fireEvent.click(screen.getByText('Miembros'));
+  fireEvent.click(screen.getByRole('button', { name: 'Salir del grupo' }));
+  if (cancel) fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Transferir a Bea' }));
+  expect(screen.queryByRole('button', { name: 'Ceder y salir' })).toBeNull();
+  fireEvent.change(screen.getByLabelText('Contraseña actual'), { target: { value: 'Clave123' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar transferencia' }));
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/user-groups/A/transfer-ownership', { newOwnerId: 'b', password: 'Clave123' }));
+  expect(vi.mocked(api.post).mock.calls.some(([url]) => url.endsWith('/leave'))).toBe(false);
+});
+it.each(['salir', 'ceder', 'eliminar'])('G2 %s voluntariamente no muestra expulsión', async action => {
+  await openManaged(action !== 'salir');
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  vi.mocked(api.post).mockResolvedValue({});
+  vi.mocked(api.delete).mockResolvedValue({});
+  vi.mocked(api.get).mockResolvedValue({ data: { groups: [] } });
+  fireEvent.click(screen.getByRole('button', { name: action === 'eliminar' ? 'Eliminar grupo' : 'Salir del grupo' }));
+  if (action !== 'salir') {
+    fireEvent.change(screen.getByLabelText('Contraseña actual'), { target: { value: 'Clave123' } });
+    if (action === 'eliminar') fireEvent.click(screen.getByLabelText('Confirmo que se elimina el contenido de todos los miembros'));
+    fireEvent.click(screen.getByRole('button', { name: action === 'eliminar' ? 'Confirmar eliminación del grupo' : 'Ceder y salir' }));
+  }
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'A' })).toBeNull());
+  expect(toast.error).not.toHaveBeenCalledWith('Ya no formas parte de este grupo');
+});
+it('G2 expulsión ajena mantiene el aviso', async () => {
+  await openManaged();
+  vi.mocked(api.get).mockResolvedValue({ data: { groups: [] } });
+  await act(async () => { fireEvent.focus(window); });
+  expect(toast.error).toHaveBeenCalledExactlyOnceWith('Ya no formas parte de este grupo');
+});
+it('G4 refresco de fondo no activa el indicador de carga', async () => {
+  await openManaged();
+  let finish!: (value: unknown) => void;
+  vi.mocked(api.get).mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  fireEvent.focus(window);
+  expect(screen.queryByRole('status', { name: 'Carga de grupos' })).toBeNull();
+  await act(async () => { finish({ data: { groups: [managedGroup()] } }); });
+});
+it('G3 cambiar un rol avisa del éxito tras refrescar', async () => {
+  await openManaged();
+  vi.mocked(api.put).mockResolvedValue({ status: 200, data: { success: true } });
+  fireEvent.click(screen.getByText('Miembros'));
+  fireEvent.click(screen.getByText('Editar Permisos'));
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'admin' } });
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Permisos actualizados correctamente'));
 });

@@ -39,3 +39,11 @@ it.each(['handleAddNotesToGroup', 'handleRemoveNotesFromGroup'] as const)(
     ).toContain('1 no se pudo');
   }
 );
+
+it('G9 un resultado completo no anuncia fallos inexistentes', async () => {
+  vi.mocked(noteService.toggleMark).mockResolvedValue({});
+  const { result } = renderHook(() => useGroupActions({ markedNotes: ['a', 'b', 'c'], setMarkedNotes: vi.fn(), loadNotes: vi.fn(), handleCreateGroup: vi.fn(), handleUpdateGroup: vi.fn(), handleAddNoteToGroup: vi.fn().mockResolvedValue(true), handleRemoveNoteFromGroup: vi.fn(), setShowGroupModal: vi.fn(), setNoteNewGroup: vi.fn(), newNoteGroup: { name: '', color: '' }, handleDeleteMarkedNotes: vi.fn() }));
+  await act(async () => { await result.current.handleAddNotesToGroup('g'); });
+  expect(toast.success).toHaveBeenCalledExactlyOnceWith('3 añadidas');
+  expect(toast.error).not.toHaveBeenCalled();
+});

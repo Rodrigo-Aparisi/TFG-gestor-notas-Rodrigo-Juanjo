@@ -60,3 +60,16 @@ it('el texto sigue disponible para copiar y descartar aunque la tarjeta desapare
   fireEvent.click(screen.getByRole('button', { name: 'Descartar borrador' }));
   expect(draftStore.hasPending()).toBe(false);
 });
+
+it('F2 solo ofrece el borrador cuando su tarjeta se desmonta', () => {
+  function Card() {
+    const drafts = useNoteDrafts(vi.fn());
+    return <><input aria-label="Editar texto" value={drafts.valueOf(note, 'content')} onChange={e => drafts.setField(note, 'content', e.target.value)} /><SaveStatus note={note} drafts={drafts} /></>;
+  }
+  const view = render(<><Card /><PendingDrafts /></>);
+  fireEvent.change(screen.getByLabelText('Editar texto'), { target: { value: 'Pendiente' } });
+  expect(screen.queryByText('Texto sin guardar')).toBeNull();
+  view.rerender(<PendingDrafts />);
+  expect(screen.getByText('Texto sin guardar')).toBeInTheDocument();
+  expect(screen.getByLabelText('Contenido del borrador')).toHaveValue('Pendiente');
+});

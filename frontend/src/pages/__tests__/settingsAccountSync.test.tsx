@@ -8,7 +8,7 @@
  */
 
 import React from 'react';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Settings from '../settings';
 import Header from '../../components/Layout/Header';
@@ -18,6 +18,7 @@ import { accountService } from '../../services/accountService';
 import { authService } from '../../services/auth';
 import api from '../../services/api';
 import { tokenStore } from '../../services/tokenStore';
+import { draftStore } from '../../services/draftStore';
 import type { Mock } from 'vitest';
 
 // react-router-dom simulado, con navigate estable.
@@ -33,7 +34,7 @@ vi.mock('react-router-dom', async () => {
 
 // Sin red: el silent refresh de arranque y las peticiones de la API se simulan.
 vi.mock('../../services/auth', () => ({
-  authService: { refreshAccessToken: vi.fn() },
+  authService: { refreshAccessToken: vi.fn(), revokeSession: vi.fn() },
 }));
 vi.mock('../../services/api', () => ({
   __esModule: true,
@@ -43,6 +44,8 @@ vi.mock('../../services/accountService', () => ({
   accountService: {
     getUserSettings: vi.fn(),
     updateUser: vi.fn(),
+    previewDeletion: vi.fn(),
+    deleteUserAccount: vi.fn(),
   },
 }));
 
@@ -82,6 +85,10 @@ const passwordField = (name: string) => {
 describe('Settings account save and the auth session', () => {
   beforeEach(() => {
     localStorage.clear();
+    draftStore.clear();
+    vi.mocked(authService.revokeSession).mockResolvedValue(undefined);
+    vi.mocked(accountService.previewDeletion).mockResolvedValue({ pendingGroups: [] });
+    vi.mocked(accountService.deleteUserAccount).mockResolvedValue({ success: true });
     // Sesión previa, como tras iniciar sesión y recargar.
     localStorage.setItem('user', JSON.stringify(storedUser));
     // react-scripts usa resetMocks: las implementaciones se fijan en cada test.
@@ -102,6 +109,41 @@ describe('Settings account save and the auth session', () => {
       message: 'Usuario actualizado exitosamente',
       user: { id: 'user-1', username: data.username, email: data.email, profile_image: null },
     }));
+  });
+
+
+  afterEach(() => vi.restoreAllMocks());
+  const writeDraft = () => act(() => { draftStore.set({ id: 'n', title: 'Nota', content: 'Servidor' }, 'notes:n', 'content', 'Pendiente'); });
+  it.each(['email', 'password'])('F3 cambiar %s cierra sin preguntar y conserva borradores', async field => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const { container } = renderApp();
+    await waitFor(() => expect(tokenStore.get()).toBe('access-token'));
+    writeDraft();
+    fireEvent.click(screen.getByRole('button', { name: 'Editar datos' }));
+    fireEvent.change(passwordField('currentPassword'), { target: { value: 'Actual123' } });
+    if (field === 'email') fireEvent.change(container.querySelector('input[name=email]')!, { target: { value: 'otra@example.test' } });
+    else for (const name of ['newPassword', 'confirmNewPassword']) fireEvent.change(passwordField(name), { target: { value: 'Nueva1234' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledOnce());
+    await waitFor(() => expect(tokenStore.get()).toBeNull());
+    expect(confirm).not.toHaveBeenCalled();
+    expect(localStorage.getItem('user')).toBeNull();
+    act(() => { draftStore.activate('user-1'); });
+    expect(draftStore.get('notes:n')?.fields.content).toBe('Pendiente');
+  });
+  it('F3 la baja cierra sin preguntar y descarta borradores', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    renderApp();
+    await waitFor(() => expect(tokenStore.get()).toBe('access-token'));
+    writeDraft();
+    fireEvent.change(screen.getByLabelText('Contraseña actual para la baja'), { target: { value: 'Actual123' } });
+    fireEvent.click(screen.getByText('Revisar baja de cuenta'));
+    fireEvent.change(await screen.findByLabelText('Escribe ELIMINAR'), { target: { value: 'ELIMINAR' } });
+    fireEvent.click(screen.getByText('Confirmar baja de cuenta'));
+    await waitFor(() => expect(accountService.deleteUserAccount).toHaveBeenCalledOnce());
+    await waitFor(() => expect(tokenStore.get()).toBeNull());
+    expect(confirm).not.toHaveBeenCalled();
+    expect(draftStore.hasPending()).toBe(false);
   });
 
   it.each([false, true])('obedece reloginRequired=%s de la respuesta', async required => {
