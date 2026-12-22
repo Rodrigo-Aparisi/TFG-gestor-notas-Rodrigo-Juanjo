@@ -259,9 +259,10 @@ const Notes: React.FC = () => {
           onDeleteGroup={handleDeleteGroup}
           onMoveGroup={handleMoveGroup}
           onEditGroup={handleEditGroup}
+          loaded={!groupsLoading && !groupsError}
         >
           {groupsLoading && (
-            <p role="status" aria-label="Carga de grupos personales">
+            <p role="status" className="sr-only" aria-label="Carga de grupos personales">
               Cargando grupos personales...
             </p>
           )}
@@ -276,9 +277,6 @@ const Notes: React.FC = () => {
                 Reintentar
               </button>
             </div>
-          )}
-          {!groupsLoading && !groupsError && groups.filter(g => !g.isDefault).length === 0 && (
-            <p className="quiet-text">No hay grupos personales</p>
           )}
         </GroupSidebar>
         {/* Overlay for focused notes */}

@@ -14,6 +14,7 @@ import { useUserGroups } from '../hooks/useUserGroups';
 import { GroupNote } from '../types';
 import UserGroupSidebar from '../components/UserGroups/UserGroupSidebar';
 import GroupNotesGrid from '../components/UserGroups/GroupNotesGrid';
+import NotesSkeleton from '../components/Notes/NotesSkeleton';
 import GroupOfMembersList from '../components/UserGroups/GroupOfMembersList';
 import CreateGroupModal from '../components/UserGroups/CreateGroupModal';
 import AddMemberModal from '../components/UserGroups/AddMemberModal';
@@ -468,6 +469,7 @@ const Groups: React.FC = () => {
         onGroupSelect={selectGroup}
         onEditGroup={handleEditGroup}
         canEditGroup={canEditGroup}
+        loaded={!groupsLoading && !groupsError}
       />
 
       <div className="overlay"></div>
@@ -490,7 +492,7 @@ const Groups: React.FC = () => {
         />
 
         {groupsLoading && (
-          <p role="status" aria-label="Carga de grupos">
+          <p role="status" className="sr-only" aria-label="Carga de grupos">
             Cargando grupos...
           </p>
         )}
@@ -506,11 +508,8 @@ const Groups: React.FC = () => {
             </button>
           </div>
         )}
-        {!groupsLoading && !groupsError && userGroups.length === 0 && (
-          <p className="quiet-text">No hay grupos para mostrar</p>
-        )}
         {notesLoading && (
-          <p role="status" aria-label="Carga de notas del grupo">
+          <p role="status" className="sr-only" aria-label="Carga de notas del grupo">
             Cargando notas del grupo...
           </p>
         )}
@@ -572,6 +571,7 @@ const Groups: React.FC = () => {
                   />
                 </div>
 
+                {notesLoading && groupNotes.length === 0 && <NotesSkeleton />}
                 {((!notesLoading && !notesError) || groupNotes.length > 0) && (
                   <GroupNotesGrid
                     notes={groupNotes || []}

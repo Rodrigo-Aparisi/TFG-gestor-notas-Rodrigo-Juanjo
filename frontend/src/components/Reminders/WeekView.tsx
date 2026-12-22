@@ -12,6 +12,8 @@ interface WeekViewProps {
   selectedDate: Date;
   currentMonth: Date;
   reminders: Reminder[];
+  /** Aún no se sabe si hay recordatorios: los días salen en blanco, sin decir que no los hay. */
+  pending?: boolean;
   focusedReminder: Reminder | null;
   onDateSelect: (date: Date) => void;
   onReminderClick: (reminder: Reminder, e: React.MouseEvent) => void;
@@ -22,6 +24,7 @@ const WeekView: React.FC<WeekViewProps> = ({
   selectedDate,
   currentMonth,
   reminders,
+  pending,
   focusedReminder,
   onDateSelect,
   onReminderClick,
@@ -86,7 +89,9 @@ const WeekView: React.FC<WeekViewProps> = ({
                   />
                 ) : (
                   <div className="no-reminders-indicator">
-                    <span className="empty-day-text">Sin recordatorios</span>
+                    <span className="empty-day-text">
+                      {pending ? '\u00a0' : 'Sin recordatorios'}
+                    </span>
                   </div>
                 )}
               </div>

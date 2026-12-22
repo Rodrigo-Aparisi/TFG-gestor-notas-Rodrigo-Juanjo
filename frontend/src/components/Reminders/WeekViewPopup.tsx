@@ -30,7 +30,6 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [currentWeekStart, setCurrentWeekStart] = useState(() => getWeekStart(new Date()));
   const [isLoading, setIsLoading] = useState(true);
-  const [hasLoaded, setHasLoaded] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [focusedReminder, setFocusedReminder] = useState<Reminder | null>(null);
   const [reminderDetails, setReminderDetails] = useState<Reminder | null>(null);
@@ -135,7 +134,6 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
         }));
 
         setReminders(transformedReminders);
-        setHasLoaded(true);
       }
     } catch {
       if (request === lastRequest.current) {
@@ -326,12 +324,13 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
               </button>
             </div>
           )}
-          {hasLoaded && !loadError && (
+          {!loadError && (
             <>
               <WeekView
                 selectedDate={selectedDate}
                 currentMonth={new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1)}
                 reminders={reminders}
+                pending={isLoading && reminders.length === 0}
                 focusedReminder={focusedReminder}
                 onDateSelect={handleDateSelect}
                 onReminderClick={handleReminderClick}

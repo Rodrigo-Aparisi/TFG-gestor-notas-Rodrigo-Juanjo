@@ -370,6 +370,8 @@ const Reminders: React.FC = () => {
 
   const showReminders = (hasLoaded && !loadError) || reminders.length > 0;
 
+  const pending = loading && reminders.length === 0;
+
   return (
     <div className="calendar-container">
       <div className="reminders-header">
@@ -423,11 +425,13 @@ const Reminders: React.FC = () => {
         </div>
       )}
 
-      {showReminders && (
+      {/* También mientras carga, vacía: si no, el mes bajaría al llegar la respuesta */}
+      {(!loadError || reminders.length > 0) && (
         <WeekView
           selectedDate={selectedDate}
           currentMonth={currentMonth}
           reminders={reminders}
+          pending={pending}
           focusedReminder={focusedReminder}
           onDateSelect={handleDateSelect}
           onReminderClick={handleReminderClick}
@@ -435,7 +439,7 @@ const Reminders: React.FC = () => {
         />
       )}
 
-      <div className="month-and-list">
+      <div className={`month-and-list${pending ? ' pending' : ''}`}>
         <MiniCalendar
           currentMonth={currentMonth}
           selectedDate={selectedDate}

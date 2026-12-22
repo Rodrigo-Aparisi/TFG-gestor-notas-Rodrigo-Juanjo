@@ -49,7 +49,8 @@
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 8px;
-  min-height: 155px;
+  /* Lo que mide el día más lleno (dos recordatorios y "+N más"): la semana mide siempre igual */
+  min-height: 209px;
 }
 
 :where(.calendar-container, .week-view-popup) .weekday-header-item {
@@ -141,6 +142,11 @@
   :where(.calendar-container, .week-view-popup) .weekdays-header {
     grid-template-columns: minmax(0, 1fr);
     min-height: 0;
+  }
+
+  /* Aquí cada día mide lo que tiene: el mes sale cuando la semana ya ocupa su sitio */
+  .month-and-list.pending {
+    visibility: hidden;
   }
 
   :where(.calendar-container, .week-view-popup) .weekday-header-item {

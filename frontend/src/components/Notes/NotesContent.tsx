@@ -5,6 +5,7 @@ import NoteTabs from './NoteTabs';
 import BulkActionsMenu from './BulkActionsMenu';
 import CreateNoteForm from './CreateNoteForm';
 import NotesGrid from './NotesGrid';
+import NotesSkeleton from './NotesSkeleton';
 import SharedNotesGrid from './SharedNotesGrid';
 import NoteSort, { NoteFilters } from './NoteSort';
 import GroupModal from './GroupModal';
@@ -146,6 +147,7 @@ const NotesContent: React.FC<NotesContentProps> = ({
       {listLoading && (
         <p
           role="status"
+          className="sr-only"
           aria-label={`Carga de ${activeTab === 'my-notes' ? 'notas' : 'notas compartidas'}`}
         >
           Cargando {activeTab === 'my-notes' ? 'notas' : 'notas compartidas'}...
@@ -207,6 +209,7 @@ const NotesContent: React.FC<NotesContentProps> = ({
       )}
 
       {/* Notes grid */}
+      {activeTab !== 'my-notes' && listLoading && sharedNotes.length === 0 && <NotesSkeleton />}
       {activeTab === 'my-notes'
         ? (!loadError || notes.length > 0) && (
             <NotesGrid

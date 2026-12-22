@@ -373,3 +373,164 @@ test('en una pantalla baja la caja de crear cabe con sus botones', async ({ page
   const button = (await create.boundingBox())!;
   expect(button.y + button.height - box.y).toBeLessThanOrEqual(390);
 });
+
+/** Retiene las respuestas de `api` hasta llamar a lo que devuelve. */
+async function hold(page: Page, api: RegExp) {
+  let release = () => {};
+  const waiting = new Promise<void>(resolve => (release = resolve));
+  await page.route(api, async route => {
+    await waiting;
+    await route.continue();
+  });
+  return release;
+}
+
+const boxes = (page: Page, selectors: string[]) =>
+  Promise.all(selectors.map(selector => page.locator(selector).boundingBox()));
+
+for (const [name, viewport] of [
+  ['escritorio', DESKTOP],
+  ['móvil', MOBILE],
+] as const) {
+  test(`al terminar de cargar las notas nada cambia de sitio (${name})`, async ({
+    page,
+    request,
+  }) => {
+    const user = await createUser(request);
+    await createNotes(request, user, 3);
+    await page.setViewportSize(viewport);
+    await loginUI(page, user);
+    await expect(page.locator('.note-card')).toHaveCount(3);
+
+    const release = await hold(page, /\/api\/(notes|groups)/);
+    await page.reload();
+    const gaps = page.locator('.note-card-skeleton');
+    await expect(gaps.first()).toBeVisible();
+    const fixed = ['.tabs', '.active-group-header', '.create-note', '.note-sort-container'];
+    const before = await boxes(page, fixed);
+    const gap = (await gaps.first().boundingBox())!;
+
+    release();
+    await expect(page.locator('.note-card')).toHaveCount(3);
+    await expect(page.getByRole('status', { name: 'Carga de grupos personales' })).toHaveCount(0);
+    expect(await boxes(page, fixed)).toEqual(before);
+    // El hueco gris estaba donde ahora hay una nota, con su mismo ancho
+    const first = (await page.locator('.note-card').first().boundingBox())!;
+    expect([gap.x, gap.y, gap.width]).toEqual([first.x, first.y, first.width]);
+  });
+
+  for (const groups of [0, 2])
+    test(`al terminar de cargar ${groups} grupos nada cambia de sitio (${name})`, async ({
+      page,
+      request,
+    }) => {
+      const user = await createUser(request);
+      const headers = auth(await apiToken(request, user));
+      for (let i = 1; i <= groups; i++) {
+        const created = await request.post('/api/user-groups', {
+          data: { name: `Equipo ${i}` },
+          headers,
+        });
+        expect(created.status()).toBe(201);
+      }
+      await page.setViewportSize(viewport);
+      await loginUI(page, user);
+
+      const release = await hold(page, /\/api\/user-groups/);
+      await page.goto('/groups');
+      const fixed = ['.create-group-btn', '.no-group-selected'];
+      await expect(page.getByRole('status', { name: 'Carga de grupos' })).toHaveCount(1);
+      const before = await boxes(page, fixed);
+
+      release();
+      await expect(page.getByRole('status', { name: 'Carga de grupos' })).toHaveCount(0);
+      await expect(
+        groups ? page.getByText('Equipo 2') : page.getByText('No hay grupos para mostrar')
+      ).toBeVisible();
+      expect(await boxes(page, fixed)).toEqual(before);
+    });
+
+  test(`al terminar de cargar los recordatorios el mes no cambia de sitio (${name})`, async ({
+    page,
+    request,
+  }) => {
+    const user = await createUser(request);
+    await page.setViewportSize(viewport);
+    await loginUI(page, user);
+
+    const release = await hold(page, /\/api\/reminders/);
+    await page.goto('/reminders');
+    await expect(page.getByRole('status', { name: 'Carga de recordatorios' })).toBeVisible();
+    const fixed = ['.reminders-status', '.mini-calendar-container'];
+    const before = await boxes(page, fixed);
+    // Un calendario vacío no debe pasar por la respuesta mientras todavía carga
+    await expect(page.getByText(/(No hay|Sin) recordatorios/)).toHaveCount(0);
+
+    release();
+    await expect(page.getByText('No hay recordatorios para mostrar')).toBeVisible();
+    expect(await boxes(page, fixed)).toEqual(before);
+  });
+}
+
+test('al abrir un grupo, sus notas llegan sin mover la caja de crear', async ({
+  page,
+  request,
+}) => {
+  const user = await createUser(request);
+  const headers = auth(await apiToken(request, user));
+  const created = await request.post('/api/user-groups', { data: { name: 'Equipo' }, headers });
+  expect(created.status()).toBe(201);
+  await page.setViewportSize(MOBILE);
+  await loginUI(page, user);
+  await page.goto('/groups');
+
+  const release = await hold(page, /\/api\/user-groups\/[^/]+\/notes/);
+  await page.getByRole('button', { name: 'Equipo', exact: true }).click();
+  await expect(page.locator('.note-card-skeleton').first()).toBeVisible();
+  const before = await boxes(page, ['.group-header', '.create-note']);
+  release();
+  await expect(page.locator('.note-card-skeleton')).toHaveCount(0);
+  expect(await boxes(page, ['.group-header', '.create-note'])).toEqual(before);
+});
+
+for (const [name, viewport] of [
+  ['escritorio', { width: 1280, height: 800 }],
+  ['escritorio ancho', { width: 1600, height: 900 }],
+  ['móvil', MOBILE],
+] as const) {
+  test(`una semana con recordatorios no empuja el mes al cargar (${name})`, async ({
+    page,
+    request,
+  }) => {
+    const user = await createUser(request);
+    const headers = auth(await apiToken(request, user));
+    const tonight = new Date();
+    tonight.setHours(23, 59, 59, 0);
+    // Más de dos: es el día más alto que se pinta, con su "+1 más"
+    for (const title of ['Dentista', 'Compra', 'Gimnasio']) {
+      const created = await request.post('/api/reminders', {
+        data: { title, dateTime: tonight.toISOString() },
+        headers,
+      });
+      expect(created.status()).toBe(201);
+    }
+    await page.setViewportSize(viewport);
+    await loginUI(page, user);
+
+    const release = await hold(page, /\/api\/reminders/);
+    await page.goto('/reminders');
+    await expect(page.getByRole('status', { name: 'Carga de recordatorios' })).toBeVisible();
+    const month = page.locator('.mini-calendar-container');
+    // En el móvil no se sabe cuánto ocupará la semana: el mes espera a tener su sitio
+    if (name === 'móvil') await expect(month).toBeHidden();
+    else await expect(month).toBeVisible();
+    const before = await boxes(page, ['.mini-calendar-container']);
+
+    release();
+    await expect(page.getByText('+1 más')).toBeVisible();
+    await expect(month).toBeVisible();
+    if (name !== 'móvil') {
+      expect(await boxes(page, ['.mini-calendar-container'])).toEqual(before);
+    }
+  });
+}

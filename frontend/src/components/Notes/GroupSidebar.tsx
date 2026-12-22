@@ -4,6 +4,8 @@ import { ActionMenu, ActionMenuItem } from '../ActionMenu';
 import { GroupListItem } from './GroupListItem';
 
 interface GroupSidebarProps {
+  /** Ya se sabe qué grupos hay: si no hay ninguno, se dice. */
+  loaded?: boolean;
   children?: React.ReactNode;
   groups: Group[];
   activeGroup: string;
@@ -15,6 +17,7 @@ interface GroupSidebarProps {
 }
 
 const GroupSidebar: React.FC<GroupSidebarProps> = ({
+  loaded,
   children,
   groups,
   activeGroup,
@@ -63,6 +66,9 @@ const GroupSidebar: React.FC<GroupSidebarProps> = ({
           active={activeGroup === 'trash'}
           onSelect={() => onGroupSelect('trash')}
         />
+        {loaded && own.length === 0 && (
+          <li className="group-list-empty quiet-text">No hay grupos personales</li>
+        )}
       </ul>
     </div>
   );

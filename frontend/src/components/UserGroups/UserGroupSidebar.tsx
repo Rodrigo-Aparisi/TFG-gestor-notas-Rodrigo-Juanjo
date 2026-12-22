@@ -10,6 +10,8 @@ interface UserGroupSidebarProps {
   activeGroup: string;
   onGroupSelect: (groupId: string) => void;
   onEditGroup: (groupId: string) => void;
+  /** Ya se sabe qué grupos hay: si no hay ninguno, se dice. */
+  loaded: boolean;
 }
 
 const UserGroupSidebar: React.FC<UserGroupSidebarProps> = ({
@@ -18,6 +20,7 @@ const UserGroupSidebar: React.FC<UserGroupSidebarProps> = ({
   activeGroup,
   onGroupSelect,
   onEditGroup,
+  loaded,
 }) => (
   <div className="notes-sidebar">
     <h2 className="sidebar-title">
@@ -48,6 +51,9 @@ const UserGroupSidebar: React.FC<UserGroupSidebarProps> = ({
             )}
           </GroupListItem>
         ))}
+      {loaded && groups.length === 0 && (
+        <li className="group-list-empty quiet-text">No hay grupos para mostrar</li>
+      )}
     </ul>
   </div>
 );

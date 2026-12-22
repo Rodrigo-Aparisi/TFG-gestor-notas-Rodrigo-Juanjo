@@ -3,6 +3,7 @@ import { useNotesContext } from '../../contexts/NotesContext';
 import { Note } from '../../types';
 import NoteCard from './NoteCard';
 import NoteColumns from './NoteColumns';
+import NotesSkeleton from './NotesSkeleton';
 import NoteSlot from './NoteSlot';
 import ListMotion from './ListMotion';
 
@@ -17,13 +18,7 @@ const NotesGrid: React.FC<NotesGridProps> = ({ notes, isLoading, emptyText }) =>
   const { focusedNoteId } = useNotesContext();
 
   if (isLoading) {
-    return (
-      <div className="notes-grid-skeleton">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="note-card-skeleton motion-safe:animate-pulse" />
-        ))}
-      </div>
-    );
+    return <NotesSkeleton />;
   }
 
   if (notes.length === 0) {

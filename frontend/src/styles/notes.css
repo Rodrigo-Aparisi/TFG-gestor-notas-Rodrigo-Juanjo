@@ -463,16 +463,9 @@
 }
 
 /* Mientras se cargan las notas */
-:where(.notes-layout, .groups-layout) .notes-grid-skeleton {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  padding: 16px 0;
-}
-
 :where(.notes-layout, .groups-layout) .note-card-skeleton {
-  width: 200px;
-  height: 160px;
+  height: 260px;
+  margin-bottom: 15px;
   border-radius: 8px;
   background-color: var(--color-card);
 }
@@ -1386,8 +1379,19 @@ body:has(.bulk-actions-menu) {
     display: flex;
     gap: 8px;
     margin-top: 10px;
+    /* El alto de la fila con grupos: así no empuja la página cuando llegan */
+    min-height: 54px;
     padding: 4px;
     overflow-x: auto;
+  }
+
+  :where(.groups-layout) .group-list-empty {
+    align-self: center;
+  }
+
+  /* En Notas no cabe junto a "Todas las notas" y "Papelera" */
+  :where(.notes-layout) .group-list-empty {
+    display: none;
   }
 
   :where(.notes-layout, .groups-layout) .group-item,
