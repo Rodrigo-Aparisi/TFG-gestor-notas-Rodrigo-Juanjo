@@ -75,7 +75,7 @@ const personal: [string, keyof typeof noteService, string, (h: Personal) => Prom
     'Error al reordenar los grupos',
     h => h.handleMoveGroup('1', 'down'),
   ],
-  ['borrar', 'deleteGroup', 'Error al eliminar el grupo', h => h.handleDeleteGroup('1', click)],
+  ['borrar', 'deleteGroup', 'Error al eliminar el grupo', h => h.handleDeleteGroup('1')],
 ];
 it.each(personal)('grupo personal: %s dice el motivo del fallo', async (_n, call, text, run) => {
   const { result } = renderHook(() => useGroups(), { wrapper });
@@ -202,7 +202,7 @@ it('borrar un grupo personal avisa de que las notas se conservan', async () => {
   await waitFor(() => expect(result.current.groups).toHaveLength(3));
   vi.mocked(window.confirm).mockReturnValue(false);
   await act(async () => {
-    await result.current.handleDeleteGroup('1', click);
+    await result.current.handleDeleteGroup('1');
   });
   expect(window.confirm).toHaveBeenLastCalledWith(
     '¿Eliminar este grupo? Sus notas no se borran: siguen en Notas.'

@@ -1,0 +1,121 @@
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { FaEllipsisV } from 'react-icons/fa';
+import { useClickOutside } from '../hooks/useClickOutside';
+
+export interface ActionMenuItem {
+  label: string;
+  onSelect: () => void;
+  danger?: boolean;
+  disabled?: boolean;
+}
+
+interface ActionMenuProps {
+  /** Nombre del botón para lectores de pantalla y al pasar el ratón */
+  label: string;
+  items: ActionMenuItem[];
+  icon?: React.ReactNode;
+}
+
+const GAP = 4;
+
+/** Botón que abre un menú de acciones. Se usa con ratón, con el dedo y con el teclado. */
+export function ActionMenu({ label, items, icon = <FaEllipsisV /> }: ActionMenuProps) {
+  const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState({ top: 0, left: 0 });
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+
+  const options = () =>
+    Array.from(menu.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []);
+
+  const close = useCallback(() => {
+    setOpen(false);
+    button.current?.focus({ preventScroll: true });
+  }, []);
+  useClickOutside(root, close, open);
+
+  // El menú se coloca respecto a la pantalla: así no lo corta una lista que se desliza.
+  useLayoutEffect(() => {
+    if (!open || !button.current || !menu.current) return;
+    const at = button.current.getBoundingClientRect();
+    const { width, height } = menu.current.getBoundingClientRect();
+    const below = at.bottom + GAP;
+    setPlace({
+      top: below + height > window.innerHeight ? Math.max(GAP, at.top - GAP - height) : below,
+      left: Math.max(GAP, Math.min(at.right - width, window.innerWidth - width - GAP)),
+    });
+    options()[0]?.focus({ preventScroll: true });
+  }, [open]);
+
+  // Si la página se mueve, el menú se quedaría lejos de su botón.
+  useEffect(() => {
+    if (!open) return;
+    const hide = () => setOpen(false);
+    window.addEventListener('scroll', hide, true);
+    window.addEventListener('resize', hide);
+    return () => {
+      window.removeEventListener('scroll', hide, true);
+      window.removeEventListener('resize', hide);
+    };
+  }, [open]);
+
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    event.stopPropagation();
+    if (!open) return;
+    if (event.key === 'Escape' || event.key === 'Tab') return close();
+    const all = options();
+    const now = all.indexOf(document.activeElement as HTMLButtonElement);
+    const next = {
+      ArrowDown: (now + 1) % all.length,
+      ArrowUp: (now - 1 + all.length) % all.length,
+      Home: 0,
+      End: all.length - 1,
+    }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    all[next]?.focus();
+  };
+
+  return (
+    <div
+      ref={root}
+      className="action-menu"
+      onClick={event => event.stopPropagation()}
+      onKeyDown={onKeyDown}
+    >
+      <button
+        ref={button}
+        type="button"
+        className="action-menu-button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={label}
+        title={label}
+        onClick={() => setOpen(value => !value)}
+      >
+        {icon}
+      </button>
+      {open && (
+        <div ref={menu} role="menu" aria-label={label} className="floating-menu" style={place}>
+          {items.map(item => (
+            <button
+              key={item.label}
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              className={item.danger ? 'danger' : undefined}
+              disabled={item.disabled}
+              onClick={() => {
+                close();
+                item.onSelect();
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

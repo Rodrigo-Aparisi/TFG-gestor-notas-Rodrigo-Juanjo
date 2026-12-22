@@ -1,17 +1,15 @@
-import React, { useEffect, useState } from 'react';
-import { Group } from '../../types';
+import React from 'react';
 import { FaEdit } from 'react-icons/fa';
-
-// Solo usa id, name e isDefault; Groups.tsx le pasa UserGroup, que no tiene color ni noteIds.
-type SidebarGroup = Pick<Group, 'id' | 'name' | 'isDefault'>;
+import { Group } from '../../types';
+import { GroupListItem } from '../Notes/GroupListItem';
 
 interface UserGroupSidebarProps {
   canEditGroup?: (id: string) => boolean;
-  groups: SidebarGroup[];
+  // Groups.tsx le pasa UserGroup, que no tiene color ni noteIds.
+  groups: Pick<Group, 'id' | 'name' | 'isDefault'>[];
   activeGroup: string;
   onGroupSelect: (groupId: string) => void;
-  onEditGroupName: (groupId: string) => void;
-  onEditGroupDescription: (groupId: string) => void;
+  onEditGroup: (groupId: string) => void;
 }
 
 const UserGroupSidebar: React.FC<UserGroupSidebarProps> = ({
@@ -19,63 +17,39 @@ const UserGroupSidebar: React.FC<UserGroupSidebarProps> = ({
   canEditGroup,
   activeGroup,
   onGroupSelect,
-  onEditGroupName,
-}) => {
-  // Mantener una copia local de los grupos para asegurar que los cambios se reflejan
-  const [localGroups, setLocalGroups] = useState<SidebarGroup[]>(groups);
-
-  // Actualizar los grupos locales cuando cambian los props
-  useEffect(() => {
-    setLocalGroups(groups);
-  }, [groups]);
-
-  return (
-    <div className="notes-sidebar">
-      <div className="group-list" role="listbox" aria-label="Grupos">
-        {/* Encabezado del sidebar */}
-        <div className="sidebar-header">
-          <h2
-            onClick={() => onGroupSelect('')}
-            tabIndex={0}
-            onKeyDown={e => e.key === 'Enter' && onGroupSelect('')}
+  onEditGroup,
+}) => (
+  <div className="notes-sidebar">
+    <h2 className="sidebar-title">
+      <button type="button" onClick={() => onGroupSelect('')}>
+        Mis Grupos
+      </button>
+    </h2>
+    <ul className="group-list" aria-label="Grupos">
+      {groups
+        .filter(group => !group.isDefault && group.id !== 'trash')
+        .map(group => (
+          <GroupListItem
+            key={group.id}
+            name={group.name}
+            active={activeGroup === group.id}
+            onSelect={() => onGroupSelect(group.id)}
           >
-            Mis Grupos
-          </h2>
-        </div>
-        {/* Grupos */}
-        {localGroups
-          .filter(group => !group.isDefault && group.id !== 'trash')
-          .map(group => (
-            <div
-              key={`group-${group.id}`}
-              className={`group-item ${activeGroup === group.id ? 'active' : ''}`}
-              role="option"
-              tabIndex={0}
-              aria-selected={activeGroup === group.id}
-              onClick={() => onGroupSelect(group.id)}
-              onKeyDown={e => e.key === 'Enter' && onGroupSelect(group.id)}
-            >
-              {canEditGroup?.(group.id) && (
-                <div className="group-actions-left">
-                  <button
-                    className="action-button edit-button"
-                    onClick={e => {
-                      e.stopPropagation();
-                      onEditGroupName(group.id);
-                    }}
-                    title="Editar grupo"
-                  >
-                    <FaEdit />
-                  </button>
-                </div>
-              )}
-
-              <span className="group-name">{group.name}</span>
-            </div>
-          ))}
-      </div>
-    </div>
-  );
-};
+            {canEditGroup?.(group.id) && (
+              <button
+                type="button"
+                className="action-menu-button"
+                onClick={() => onEditGroup(group.id)}
+                title="Editar grupo"
+                aria-label={`Editar grupo ${group.name}`}
+              >
+                <FaEdit />
+              </button>
+            )}
+          </GroupListItem>
+        ))}
+    </ul>
+  </div>
+);
 
 export default UserGroupSidebar;

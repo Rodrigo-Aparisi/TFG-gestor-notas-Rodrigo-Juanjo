@@ -1,16 +1,17 @@
 import React from 'react';
 import { Group } from '../../types';
-import { FaTrash, FaArrowUp, FaArrowDown, FaEdit } from 'react-icons/fa';
+import { ActionMenu, ActionMenuItem } from '../ActionMenu';
+import { GroupListItem } from './GroupListItem';
 
 interface GroupSidebarProps {
   children?: React.ReactNode;
   groups: Group[];
   activeGroup: string;
   onGroupSelect: (groupId: string) => void;
-  onDeleteGroup: (groupId: string, event: React.MouseEvent) => void;
+  onDeleteGroup: (groupId: string) => void;
   // Trash.tsx no los pasa.
   onMoveGroup?: (groupId: string, direction: 'up' | 'down') => void;
-  onEditGroup?: (group: Group, event: React.MouseEvent) => void;
+  onEditGroup?: (group: Group) => void;
 }
 
 const GroupSidebar: React.FC<GroupSidebarProps> = ({
@@ -22,109 +23,47 @@ const GroupSidebar: React.FC<GroupSidebarProps> = ({
   onMoveGroup,
   onEditGroup,
 }) => {
+  const own = groups.filter(group => !group.isDefault && group.id !== 'trash');
+
+  const actions = (group: Group, index: number): ActionMenuItem[] => [
+    ...(onEditGroup ? [{ label: 'Editar grupo', onSelect: () => onEditGroup(group) }] : []),
+    ...(onMoveGroup && index > 0
+      ? [{ label: 'Mover hacia arriba', onSelect: () => onMoveGroup(group.id, 'up') }]
+      : []),
+    ...(onMoveGroup && index < own.length - 1
+      ? [{ label: 'Mover hacia abajo', onSelect: () => onMoveGroup(group.id, 'down') }]
+      : []),
+    { label: 'Eliminar grupo', danger: true, onSelect: () => onDeleteGroup(group.id) },
+  ];
+
   return (
     <div className="notes-sidebar">
       {children}
-      <div className="group-list" role="listbox" aria-label="Grupos de notas">
-        {/* Elemento "Todas las notas" */}
-        <div
-          key="group-main"
-          className={`group-item ${activeGroup === 'main' ? 'active' : ''}`}
-          role="option"
-          tabIndex={0}
-          aria-selected={activeGroup === 'main'}
-          onClick={() => onGroupSelect('main')}
-          onKeyDown={e => e.key === 'Enter' && onGroupSelect('main')}
-        >
-          <div className="group-color group-color-main" />
-          <span className="group-name">Todas las notas</span>
-        </div>
-
-        {/* Grupos */}
-        {groups
-          .filter(group => !group.isDefault && group.id !== 'trash') // Filtramos grupos predeterminados
-          .map((group, index) => (
-            <div
-              key={`group-${group.id}`}
-              className={`group-item ${activeGroup === group.id ? 'active' : ''}`}
-              role="option"
-              tabIndex={0}
-              aria-selected={activeGroup === group.id}
-              onClick={() => onGroupSelect(group.id)}
-              onKeyDown={e => e.key === 'Enter' && onGroupSelect(group.id)}
-            >
-              {onEditGroup && (
-                <div className="group-actions-left">
-                  <button
-                    className="action-button edit-button"
-                    onClick={e => {
-                      e.stopPropagation();
-                      onEditGroup?.(group, e);
-                    }}
-                    title="Editar grupo"
-                  >
-                    <FaEdit />
-                  </button>
-                </div>
-              )}
-
-              <div className="group-color" style={{ backgroundColor: group.color }} />
-              <span className="group-name">{group.name}</span>
-
-              <div className="group-actions-right">
-                {onMoveGroup && index > 0 && (
-                  <button
-                    className="action-button"
-                    onClick={e => {
-                      e.stopPropagation();
-                      onMoveGroup?.(group.id, 'up');
-                    }}
-                    title="Mover hacia arriba"
-                  >
-                    <FaArrowUp />
-                  </button>
-                )}
-                {onMoveGroup &&
-                  index < groups.filter(g => !g.isDefault && g.id !== 'trash').length - 1 && (
-                    <button
-                      className="action-button"
-                      onClick={e => {
-                        e.stopPropagation();
-                        onMoveGroup?.(group.id, 'down');
-                      }}
-                      title="Mover hacia abajo"
-                    >
-                      <FaArrowDown />
-                    </button>
-                  )}
-                <button
-                  className="action-button delete-button"
-                  onClick={e => {
-                    e.stopPropagation();
-                    onDeleteGroup(group.id, e);
-                  }}
-                  title="Eliminar grupo"
-                >
-                  <FaTrash />
-                </button>
-              </div>
-            </div>
-          ))}
-
-        <div className="group-trash">
-          <div
-            className={`group-item ${activeGroup === 'trash' ? 'active' : ''}`}
-            role="option"
-            tabIndex={0}
-            aria-selected={activeGroup === 'trash'}
-            onClick={() => onGroupSelect('trash')}
-            onKeyDown={e => e.key === 'Enter' && onGroupSelect('trash')}
+      <ul className="group-list" aria-label="Grupos de notas">
+        <GroupListItem
+          name="Todas las notas"
+          dot="group-color-main"
+          active={activeGroup === 'main'}
+          onSelect={() => onGroupSelect('main')}
+        />
+        {own.map((group, index) => (
+          <GroupListItem
+            key={group.id}
+            name={group.name}
+            color={group.color}
+            active={activeGroup === group.id}
+            onSelect={() => onGroupSelect(group.id)}
           >
-            <div className="group-color group-color-trash" />
-            <span className="group-name">Papelera</span>
-          </div>
-        </div>
-      </div>
+            <ActionMenu label={`Acciones de ${group.name}`} items={actions(group, index)} />
+          </GroupListItem>
+        ))}
+        <GroupListItem
+          name="Papelera"
+          dot="group-color-trash"
+          active={activeGroup === 'trash'}
+          onSelect={() => onGroupSelect('trash')}
+        />
+      </ul>
     </div>
   );
 };

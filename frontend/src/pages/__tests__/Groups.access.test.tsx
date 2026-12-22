@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import api from '../../services/api';
 import Groups from '../Groups';
 import { useUserGroups } from '../../hooks/useUserGroups';
+import { openGroupMenu } from '../../components/__tests__/openMenu';
 vi.mock('../../services/api', () => ({
   default: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() },
 }));
@@ -59,7 +60,7 @@ it('G8 G9 la URL selecciona una vez y crear sigue visible', async () => {
     </MemoryRouter>
   );
   await screen.findByRole('heading', { name: 'A' });
-  fireEvent.click(screen.getByRole('option', { name: /B/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'B' }));
   await screen.findByRole('heading', { name: 'B' });
   expect(screen.getByRole('button', { name: /Crear Nuevo Grupo/ })).toBeVisible();
 });
@@ -135,7 +136,7 @@ it.each([true, false])(
   async cancel => {
     await openManaged();
     fireEvent.click(screen.getByText('Miembros'));
-    fireEvent.click(screen.getByRole('button', { name: 'Salir del grupo' }));
+    openGroupMenu('Salir del grupo');
     if (cancel) fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     fireEvent.click(screen.getByRole('button', { name: 'Transferir a Bea' }));
     expect(screen.queryByRole('button', { name: 'Ceder y salir' })).toBeNull();
@@ -158,11 +159,7 @@ it.each(['salir', 'ceder', 'eliminar'])(
     vi.mocked(api.post).mockResolvedValue({});
     vi.mocked(api.delete).mockResolvedValue({});
     vi.mocked(api.get).mockResolvedValue({ data: { groups: [] } });
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: action === 'eliminar' ? 'Eliminar grupo' : 'Salir del grupo',
-      })
-    );
+    openGroupMenu(action === 'eliminar' ? 'Eliminar grupo' : 'Salir del grupo');
     if (action !== 'salir') {
       fireEvent.change(screen.getByLabelText('Contraseña actual'), {
         target: { value: 'Clave123' },

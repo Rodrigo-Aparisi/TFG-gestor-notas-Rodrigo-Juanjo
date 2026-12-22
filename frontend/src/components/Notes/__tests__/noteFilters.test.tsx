@@ -7,6 +7,7 @@ import GroupSidebar from '../GroupSidebar';
 import CreateNoteForm from '../CreateNoteForm';
 import { Note } from '../../../types';
 import { noteService } from '../../../services/api';
+import { openMenu } from '../../__tests__/openMenu';
 vi.mock('../../../services/api', () => ({
   noteService: { getUserSortPreferences: vi.fn(), saveUserSortPreferences: vi.fn() },
 }));
@@ -65,8 +66,8 @@ it('P1 no muestra lápiz ni flechas sin acciones', () => {
       onDeleteGroup={vi.fn()}
     />
   );
-  expect(screen.queryByTitle('Editar grupo')).toBeNull();
-  expect(screen.queryByTitle('Mover hacia abajo')).toBeNull();
+  openMenu('Acciones de A');
+  expect(screen.getAllByRole('menuitem').map(i => i.textContent)).toEqual(['Eliminar grupo']);
 });
 it('N9 N11 nota nueva fallida queda abierta y no ofrece exportar', async () => {
   const close = vi.fn();

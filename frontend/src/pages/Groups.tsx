@@ -245,7 +245,7 @@ const Groups: React.FC = () => {
       .find(g => g.id === id)
       ?.members?.some(m => m.user_id === user?.id && (m.role === 'owner' || m.role === 'admin')) ===
     true;
-  const handleEditGroupName = (id: string) => {
+  const handleEditGroup = (id: string) => {
     const group = userGroups.find(g => g.id === id);
     if (!group || !canEditGroup(id)) return;
     setEditingGroupId(id);
@@ -380,8 +380,7 @@ const Groups: React.FC = () => {
         groups={userGroups || []}
         activeGroup={selectedGroup?.id || ''}
         onGroupSelect={selectGroup}
-        onEditGroupName={handleEditGroupName}
-        onEditGroupDescription={handleEditGroupName}
+        onEditGroup={handleEditGroup}
         canEditGroup={canEditGroup}
       />
 
@@ -459,18 +458,17 @@ const Groups: React.FC = () => {
                   </button>
                 )}
               </div>
+              <GroupOwnershipControls
+                key={selectedGroup.id}
+                groupId={selectedGroup.id}
+                isOwner={selectedGroup.is_owner === true}
+                members={selectedGroup.members || []}
+                transferRequest={transferRequest}
+                target={transferTarget}
+                onTarget={setTransferTarget}
+                afterChange={ownExit => refreshGroupState(selectedGroup.id, ownExit)}
+              />
             </div>
-
-            <GroupOwnershipControls
-              key={selectedGroup.id}
-              groupId={selectedGroup.id}
-              isOwner={selectedGroup.is_owner === true}
-              members={selectedGroup.members || []}
-              transferRequest={transferRequest}
-              target={transferTarget}
-              onTarget={setTransferTarget}
-              afterChange={ownExit => refreshGroupState(selectedGroup.id, ownExit)}
-            />
 
             <GroupTabs activeTab={activeTab} onTabChange={setActiveTab} />
 

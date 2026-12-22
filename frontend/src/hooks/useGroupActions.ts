@@ -19,7 +19,7 @@ interface UseGroupActionsProps {
 interface UseGroupActionsReturn {
   editingGroup: Group | null;
   setEditingGroup: React.Dispatch<React.SetStateAction<Group | null>>;
-  handleEditGroup: (group: Group, event: React.MouseEvent) => void;
+  handleEditGroup: (group: Group) => void;
   handleSaveGroup: () => Promise<void>;
   handleAddNotesToGroup: (groupId: string) => Promise<void>;
   handleRemoveNotesFromGroup: (groupId: string) => Promise<void>;
@@ -57,8 +57,7 @@ export const useGroupActions = ({
 
   // Open edit modal for a group
   const handleEditGroup = useCallback(
-    (group: Group, event: React.MouseEvent) => {
-      event.stopPropagation();
+    (group: Group) => {
       setEditingGroup(group);
       setNoteNewGroup({ name: group.name, color: group.color });
       setShowGroupModal(true);

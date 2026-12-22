@@ -98,6 +98,41 @@ button:hover,
   text-align: left;
 }
 
+.floating-menu button.danger {
+  color: var(--color-danger);
+}
+
+/* Menú de acciones: se coloca respecto a la pantalla, no a la lista que lo contiene */
+.action-menu {
+  flex-shrink: 0;
+}
+
+.action-menu .floating-menu {
+  position: fixed;
+}
+
+.action-menu-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-color: transparent;
+}
+
+@media (max-width: 768px) {
+  .action-menu-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .floating-menu button {
+    min-height: 44px;
+  }
+}
+
 /* Campos: ":where" deja que cualquier clase de una página los cambie */
 :where(
   input:not([type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='range']),

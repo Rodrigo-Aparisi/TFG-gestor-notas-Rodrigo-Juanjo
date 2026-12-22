@@ -16,25 +16,6 @@
   padding: 10px 16px;
 }
 
-.groups-layout .group-item {
-  display: flex;
-  align-items: center;
-  padding: 12px;
-  margin-bottom: 4px;
-  border-radius: 8px;
-  cursor: pointer;
-  position: relative;
-}
-
-.groups-layout .group-item:hover {
-  background-color: var(--color-card);
-}
-
-.groups-layout .group-item.active {
-  background-color: var(--color-chosen);
-  color: var(--color-gold);
-}
-
 /* === CONTENIDO PRINCIPAL === */
 .groups-layout .groups-main {
   flex: 1;
@@ -45,21 +26,27 @@
   flex-direction: column;
 }
 
+/* El nombre, "Invitar miembro" y el menú en una fila; lo que se abre, debajo */
 .groups-layout .group-header {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 12px;
   align-items: center;
   margin-bottom: 30px;
 }
 
-.groups-layout .group-header-info {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
+.groups-layout .group-header section {
+  display: contents;
+}
+
+.groups-layout .group-header [role='dialog'],
+.groups-layout .group-header [role='alert'] {
+  grid-column: 1 / -1;
 }
 
 .groups-layout .group-header h1 {
   margin: 0;
+  overflow-wrap: anywhere;
   color: var(--color-ink);
   font-size: 2rem;
   font-weight: 700;
@@ -433,6 +420,10 @@
   margin: 0 8px 8px 0;
 }
 
+.groups-layout .action-menu button {
+  margin: 0;
+}
+
 .groups-layout section li,
 .groups-layout section label {
   display: block;
@@ -460,17 +451,23 @@
   .groups-layout .groups-main {
     padding: 20px;
   }
-
-  .groups-layout .group-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 15px;
-  }
 }
 
 @media (max-width: 768px) {
   .groups-layout {
     flex-direction: column;
+  }
+
+  .groups-layout .group-header {
+    grid-template-columns: auto 1fr;
+  }
+
+  .groups-layout .group-header > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .groups-layout .group-actions:empty {
+    display: none;
   }
 
   .groups-layout .group-header h1 {

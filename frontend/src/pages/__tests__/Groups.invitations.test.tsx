@@ -8,6 +8,7 @@ import { useUserGroups } from '../../hooks/useUserGroups';
 import { useGroupInvitations } from '../../hooks/useGroupInvitations';
 import GroupOfMembersList from '../../components/UserGroups/GroupOfMembersList';
 import { invitationMessage } from '../../services/groupInvitations';
+import { openGroupMenu } from '../../components/__tests__/openMenu';
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../hooks/useUserGroups', () => ({ useUserGroups: vi.fn() }));
 vi.mock('../../hooks/useGroupInvitations', () => ({ useGroupInvitations: vi.fn() }));
@@ -101,7 +102,8 @@ it('identidad local antigua no habilita controles de gestor', () => {
     </MemoryRouter>
   );
   expect(screen.queryByRole('button', { name: 'Invitar miembro' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Eliminar grupo' })).toBeNull();
+  openGroupMenu();
+  expect(screen.queryByRole('menuitem', { name: 'Eliminar grupo' })).toBeNull();
   expect(useGroupInvitations).toHaveBeenCalledWith('actual', 'g', false, current.fetchUserGroups);
 });
 it('los cinco conflictos tienen mensajes españoles cerrados', () => {

@@ -569,21 +569,59 @@
 }
 
 /* Grupos */
+:where(.notes-layout, .groups-layout) .sidebar-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+:where(.notes-layout, .groups-layout) .sidebar-title button {
+  padding: 4px 10px;
+  border-color: transparent;
+  font-weight: inherit;
+}
+
 :where(.notes-layout, .groups-layout) .group-list {
-  margin-top: 20px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
 }
 
 :where(.notes-layout, .groups-layout) .group-item {
   display: flex;
   align-items: center;
-  padding: 10px;
-  margin-bottom: 8px;
-  border-radius: 6px;
-  cursor: pointer;
+  margin-bottom: 4px;
+  border-radius: 8px;
 }
 
 :where(.notes-layout, .groups-layout) .group-item:hover {
   background-color: var(--color-card);
+}
+
+:where(.notes-layout, .groups-layout) .group-item.active {
+  background-color: var(--color-chosen);
+  color: var(--color-gold);
+}
+
+/* El botón ocupa toda la fila; el color de fondo lo pone la fila */
+:where(.notes-layout, .groups-layout) .group-item .group-select {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px;
+  border-color: transparent;
+  background-color: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+:where(.notes-layout, .groups-layout) .group-color {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
 }
 
 :where(.notes-layout, .groups-layout) .group-color-main {
@@ -594,20 +632,23 @@
   background-color: var(--color-danger);
 }
 
-:where(.notes-layout, .groups-layout) .group-item.active {
-  background-color: var(--color-chosen);
-}
-
-:where(.notes-layout, .groups-layout) .group-color {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  margin-right: 10px;
-}
-
 :where(.notes-layout, .groups-layout) .group-name {
-  flex-grow: 1;
+  min-width: 0;
   font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+/* La papelera va aparte de los grupos */
+:where(.notes-layout, .groups-layout) .group-item:has(.group-color-trash) {
+  position: relative;
+  margin-top: 17px;
+}
+
+:where(.notes-layout, .groups-layout) .group-item:has(.group-color-trash)::before {
+  position: absolute;
+  inset: -9px 0 auto;
+  border-top: 1px solid var(--color-line);
+  content: '';
 }
 
 :where(.notes-layout, .groups-layout) .active-group-header {
@@ -615,12 +656,6 @@
   color: var(--color-ink);
   font-size: 24px;
   font-weight: 600;
-}
-
-:where(.notes-layout, .groups-layout) .group-trash {
-  margin-top: 16px;
-  padding-top: 8px;
-  border-top: 1px solid var(--color-line);
 }
 
 :where(.notes-layout, .groups-layout) .note-card.group-note {
@@ -793,40 +828,6 @@
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-:where(.notes-layout, .groups-layout) .group-actions-left,
-:where(.notes-layout, .groups-layout) .group-actions-right {
-  display: flex;
-  align-items: center;
-}
-
-:where(.notes-layout, .groups-layout) .group-actions-left {
-  margin-right: 8px;
-}
-
-:where(.notes-layout, .groups-layout) .group-actions-right {
-  margin-left: 8px;
-  gap: 4px;
-}
-
-:where(.notes-layout, .groups-layout) .group-item .action-button {
-  background: transparent;
-  border: none;
-  padding: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-:where(.notes-layout, .groups-layout) .group-item .delete-button:hover {
-  color: var(--color-danger);
-}
-
-/* Para asegurar que los iconos tengan el tamaño correcto */
-:where(.notes-layout, .groups-layout) .group-item .action-button svg {
-  width: 14px;
-  height: 14px;
 }
 
 /* Estilos para mensajes de estado */
@@ -1383,6 +1384,37 @@
 
   :where(.notes-layout, .groups-layout) .notes-main {
     padding: 10px;
+  }
+
+  /* Los grupos, en una fila que se desliza con el dedo */
+  :where(.notes-layout, .groups-layout) .group-list {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 4px;
+    overflow-x: auto;
+  }
+
+  :where(.notes-layout, .groups-layout) .group-item,
+  :where(.notes-layout, .groups-layout) .group-item:has(.group-color-trash) {
+    flex-shrink: 0;
+    max-width: 240px;
+    margin: 0;
+    border: 1px solid var(--color-line);
+  }
+
+  :where(.notes-layout, .groups-layout) .group-item:has(.group-color-trash)::before {
+    content: none;
+  }
+
+  :where(.notes-layout, .groups-layout) .group-item .group-select {
+    min-height: 44px;
+  }
+
+  :where(.notes-layout, .groups-layout) .group-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   :where(.notes-layout, .groups-layout) .bulk-actions-menu {

@@ -6,6 +6,7 @@ import { GroupOwnershipControls } from '../GroupOwnershipControls';
 import GroupOfMembersList from '../GroupOfMembersList';
 import { groupOwnership, ownershipMessage } from '../../../services/groupOwnership';
 import { GroupMember } from '../../../types';
+import { openGroupMenu } from '../../__tests__/openMenu';
 vi.mock('../../../services/groupOwnership', () => ({
   groupOwnership: { transfer: vi.fn(), remove: vi.fn() },
   ownershipMessage: vi.fn(),
@@ -42,7 +43,7 @@ const fill = () =>
   });
 it('transfiere con miembro y contraseña y recarga autoridad', async () => {
   render(<View />);
-  fireEvent.click(screen.getByRole('button', { name: 'Transferir propiedad' }));
+  openGroupMenu('Transferir propiedad');
   fill();
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar transferencia' }));
   await waitFor(() => expect(changed).toHaveBeenCalledOnce());
@@ -53,7 +54,7 @@ it('contraseña incorrecta mantiene el diálogo sin cambiar roles', async () => 
     response: { data: { error: { code: 'REAUTH_FAILED' } } },
   });
   render(<View />);
-  fireEvent.click(screen.getByRole('button', { name: 'Transferir propiedad' }));
+  openGroupMenu('Transferir propiedad');
   fill();
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar transferencia' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Contraseña incorrecta');
@@ -61,14 +62,14 @@ it('contraseña incorrecta mantiene el diálogo sin cambiar roles', async () => 
 });
 it('sin confirmación no borra el contenido de otros miembros', () => {
   render(<View />);
-  fireEvent.click(screen.getByRole('button', { name: 'Eliminar grupo' }));
+  openGroupMenu('Eliminar grupo');
   fill();
   expect(screen.getByRole('button', { name: 'Confirmar eliminación del grupo' })).toBeDisabled();
   expect(groupOwnership.remove).not.toHaveBeenCalled();
 });
 it('borra con confirmación y contraseña', async () => {
   render(<View />);
-  fireEvent.click(screen.getByRole('button', { name: 'Eliminar grupo' }));
+  openGroupMenu('Eliminar grupo');
   fill();
   fireEvent.click(
     screen.getByLabelText('Confirmo que se elimina el contenido de todos los miembros')
@@ -79,6 +80,8 @@ it('borra con confirmación y contraseña', async () => {
 });
 it('admin no ve controles reservados al propietario', () => {
   render(<View owner={false} />);
+  openGroupMenu();
+  expect(screen.getByRole('menuitem', { name: 'Salir del grupo' })).toBeVisible();
   expect(screen.queryByText('Transferir propiedad')).not.toBeInTheDocument();
   expect(screen.queryByText('Eliminar grupo')).not.toBeInTheDocument();
 });
@@ -105,7 +108,7 @@ it('desmontar impide aplicar una transferencia tardía a otro grupo', async () =
       })
   );
   const view = render(<View />);
-  fireEvent.click(screen.getByRole('button', { name: 'Transferir propiedad' }));
+  openGroupMenu('Transferir propiedad');
   fill();
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar transferencia' }));
   view.unmount();
@@ -119,7 +122,7 @@ it.each([
 ])('%s confirma que se ha hecho', async (open, confirm, message) => {
   const success = vi.spyOn(toast, 'success').mockReturnValue('');
   render(<View />);
-  fireEvent.click(screen.getByRole('button', { name: open }));
+  openGroupMenu(open);
   fill();
   const box = screen.queryByLabelText('Confirmo que se elimina el contenido de todos los miembros');
   if (box) fireEvent.click(box);

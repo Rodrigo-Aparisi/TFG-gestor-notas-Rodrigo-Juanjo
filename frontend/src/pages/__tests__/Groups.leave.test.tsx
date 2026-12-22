@@ -4,6 +4,7 @@ import { beforeEach, it, expect, vi } from 'vitest';
 import { GroupOwnershipControls } from '../../components/UserGroups/GroupOwnershipControls';
 import api from '../../services/api';
 import { GroupMember } from '../../types';
+import { openGroupMenu } from '../../components/__tests__/openMenu';
 vi.mock('../../services/api', () => ({ default: { post: vi.fn(), delete: vi.fn() } }));
 const after = vi.fn();
 const members = [
@@ -30,7 +31,7 @@ beforeEach(() => {
 });
 it('G1 propietario cede y sale con contraseña', async () => {
   render(<View />);
-  fireEvent.click(screen.getByRole('button', { name: 'Salir del grupo' }));
+  openGroupMenu('Salir del grupo');
   fireEvent.change(screen.getByLabelText('Contraseña actual'), { target: { value: 'Clave123' } });
   fireEvent.click(screen.getByRole('button', { name: 'Ceder y salir' }));
   await waitFor(() =>
@@ -44,19 +45,19 @@ it('G1 propietario cede y sale con contraseña', async () => {
 });
 it('G1 miembro sale con mensaje propio y sin contraseña', async () => {
   render(<View owner={false} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Salir del grupo' }));
+  openGroupMenu('Salir del grupo');
   await waitFor(() => expect(api.post).toHaveBeenCalledWith('/user-groups/g/leave', {}));
   expect(window.confirm).toHaveBeenCalledWith('¿Quieres salir de este grupo?');
 });
 it('G1 propietario solo recibe el flujo de eliminar', () => {
   render(<View alone />);
-  fireEvent.click(screen.getByRole('button', { name: 'Salir del grupo' }));
+  openGroupMenu('Salir del grupo');
   expect(screen.getByRole('dialog', { name: 'Eliminar grupo' })).toBeVisible();
 });
 it('G1 fallo conserva diálogo y limpia contraseña', async () => {
   vi.mocked(api.post).mockRejectedValue(new Error('fallo'));
   render(<View />);
-  fireEvent.click(screen.getByRole('button', { name: 'Salir del grupo' }));
+  openGroupMenu('Salir del grupo');
   fireEvent.change(screen.getByLabelText('Contraseña actual'), { target: { value: 'Clave123' } });
   fireEvent.click(screen.getByRole('button', { name: 'Ceder y salir' }));
   await screen.findByRole('alert');

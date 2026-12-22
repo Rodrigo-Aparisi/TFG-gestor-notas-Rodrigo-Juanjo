@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { noteService } from '../services/api';
@@ -255,8 +255,7 @@ export function useGroups() {
   }, []);
 
   const handleDeleteGroup = useCallback(
-    async (groupId: string, event: React.MouseEvent) => {
-      event.stopPropagation();
+    async (groupId: string) => {
       if (window.confirm('¿Eliminar este grupo? Sus notas no se borran: siguen en Notas.')) {
         try {
           await noteService.deleteGroup(groupId);
