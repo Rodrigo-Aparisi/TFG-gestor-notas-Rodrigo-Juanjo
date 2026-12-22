@@ -93,3 +93,8 @@ export type UpdateGroupDescriptionInput = z.infer<typeof updateGroupDescriptionS
 export type AddGroupMemberInput = z.infer<typeof addGroupMemberSchema>;
 export type UpdateMemberRoleInput = z.infer<typeof updateMemberRoleSchema>;
 export type TransferOwnershipInput = z.infer<typeof transferOwnershipSchema>;
+
+export const leaveGroupSchema = z.union([
+  z.object({}).strict(),
+  z.object({ successorId: z.string().uuid(), password: z.string().min(1) }).strict(),
+]);

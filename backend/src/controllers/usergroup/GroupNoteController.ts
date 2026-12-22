@@ -42,13 +42,15 @@ export class GroupNoteController {
         `
       SELECT
         gn.*,
+        (COALESCE(gn.user_id=$2,false) OR viewer.role IN ('owner','admin')) AS can_edit,
         coalesce(u.username, 'Cuenta eliminada') as created_by_username
       FROM group_notes gn
+      JOIN group_members viewer ON viewer.group_id=gn.group_id AND viewer.user_id=$2
       LEFT JOIN users u ON gn.user_id = u.id
       WHERE gn.group_id = $1
       ORDER BY gn.is_pinned DESC, gn.updated_at DESC
     `,
-        [groupId]
+        [groupId, userId]
       );
 
       const notes = result.rows || [];
@@ -97,6 +99,7 @@ export class GroupNoteController {
         message: 'Nota creada correctamente',
         note: {
           ...note,
+          can_edit: true,
           created_by_username: username,
         },
       });
@@ -138,12 +141,14 @@ export class GroupNoteController {
         `
         SELECT
           gn.*,
+          (COALESCE(gn.user_id=$3,false) OR viewer.role IN ('owner','admin')) AS can_edit,
           coalesce(u.username, 'Cuenta eliminada') as created_by_username
         FROM group_notes gn
+        JOIN group_members viewer ON viewer.group_id=gn.group_id AND viewer.user_id=$3
         LEFT JOIN users u ON gn.user_id = u.id
         WHERE gn.id = $1 AND gn.group_id = $2
       `,
-        [noteId, groupId]
+        [noteId, groupId, userId]
       );
 
       if (result.rows.length === 0) {

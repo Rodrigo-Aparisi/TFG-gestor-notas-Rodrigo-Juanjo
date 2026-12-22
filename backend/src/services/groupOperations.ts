@@ -2,7 +2,7 @@ import bcrypt from 'bcrypt';
 import { PoolClient } from 'pg';
 import { attachmentRepository } from '../attachments/runtime';
 import { lockPrincipals } from './groupLocks';
-import { BadRequestError, ForbiddenError, NotFoundError } from '../errors/AppError';
+import { BadRequestError, ForbiddenError, NotFoundError, ConflictError } from '../errors/AppError';
 export async function reauthenticate(hash: string, password: unknown) {
   if (typeof password !== 'string' || password.length === 0) {
     throw new BadRequestError('La contraseña actual es obligatoria');
@@ -70,6 +70,54 @@ export async function transferGroup(
     ]);
     await c.query('UPDATE user_groups SET owner_id=$1 WHERE id=$2', [target, group]);
   });
+}
+/** Salida y cesión bajo los mismos bloqueos de usuarios y grupo. */
+export async function leaveGroup(
+  actor: string,
+  group: string,
+  successor?: { id: string; password: string }
+) {
+  return groupTransaction(
+    actor,
+    group,
+    successor ? [successor.id] : [],
+    async (c, role, owner, hash) => {
+      if (role === 'owner' || owner === actor) {
+        if (!successor) {
+          throw new ConflictError(
+            'Elige a quién ceder el grupo antes de salir',
+            'GROUP_SUCCESSOR_REQUIRED'
+          );
+        }
+        if (successor.id === actor) {
+          throw new BadRequestError('Selecciona otro miembro activo');
+        }
+        await reauthenticate(hash, successor.password);
+        if (
+          !(
+            await c.query('SELECT 1 FROM group_members WHERE group_id=$1 AND user_id=$2', [
+              group,
+              successor.id,
+            ])
+          ).rowCount
+        ) {
+          throw new BadRequestError('El nuevo propietario debe ser miembro activo');
+        }
+        await c.query("UPDATE group_members SET role='admin' WHERE group_id=$1 AND user_id=$2", [
+          group,
+          actor,
+        ]);
+        await c.query("UPDATE group_members SET role='owner' WHERE group_id=$1 AND user_id=$2", [
+          group,
+          successor.id,
+        ]);
+        await c.query('UPDATE user_groups SET owner_id=$1 WHERE id=$2', [successor.id, group]);
+      } else if (successor) {
+        throw new ForbiddenError('Solo el propietario puede ceder el grupo');
+      }
+      await c.query('DELETE FROM group_members WHERE group_id=$1 AND user_id=$2', [group, actor]);
+    }
+  );
 }
 export async function changeMember(
   actor: string,
@@ -159,7 +207,7 @@ export async function writeGroupNote(
     );
     return (
       await c.query(
-        `SELECT gn.*,coalesce(u.username,'Cuenta eliminada') AS created_by_username
+        `SELECT gn.*,true AS can_edit,coalesce(u.username,'Cuenta eliminada') AS created_by_username
       FROM group_notes gn LEFT JOIN users u ON u.id=gn.user_id WHERE gn.id=$1`,
         [id]
       )

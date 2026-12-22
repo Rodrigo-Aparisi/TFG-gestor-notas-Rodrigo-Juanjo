@@ -23,6 +23,7 @@ import {
   managedInvitationParams,
   transferOwnershipSchema,
   deleteGroupSchema,
+  leaveGroupSchema,
 } from '../validation/schemas/group.schema';
 
 const router = express.Router();
@@ -211,9 +212,8 @@ router.get(
 router.post(
   '/:id/leave',
   checkParams(op.idParams),
-  checkBody(op.emptyBody),
+  checkBody(leaveGroupSchema),
   requireGroupMember,
-  preventOwnerExit,
   asyncHandler(userGroupController.leaveGroup.bind(userGroupController))
 );
 router.post(

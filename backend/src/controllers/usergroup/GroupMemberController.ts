@@ -1,5 +1,5 @@
 import { createInvitation } from '../../services/groupInvitations';
-import { changeMember, transferGroup } from '../../services/groupOperations';
+import { changeMember, transferGroup, leaveGroup } from '../../services/groupOperations';
 import { searchGroupUsersQuery } from '../../validation/schemas/operations.schema';
 import { queryInput } from '../../middleware/validate';
 import { Request, Response, NextFunction } from 'express';
@@ -134,7 +134,11 @@ export class GroupMemberController {
   // Leave group
   async leaveGroup(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      await changeMember(req.user?.id ?? '', req.params.id, req.user?.id ?? '', 'remove');
+      await leaveGroup(
+        req.user?.id ?? '',
+        req.params.id,
+        req.body.successorId ? { id: req.body.successorId, password: req.body.password } : undefined
+      );
       res.json({ message: 'Has abandonado el grupo correctamente' });
     } catch (e) {
       next(e);
