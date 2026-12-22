@@ -27,6 +27,7 @@ vi.mock('react-router-dom', async () => {
   const { createElement } = await import('react');
   return {
     useNavigate: () => mockNavigate,
+    useLocation: () => ({ pathname: '/settings' }),
     Link: ({ to, children, ...rest }: { to: string; children?: React.ReactNode }) =>
       createElement('a', { href: to, ...rest }, children),
   };

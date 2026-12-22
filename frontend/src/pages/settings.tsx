@@ -468,12 +468,6 @@ const Settings = () => {
                             : 'Mostrar contraseña'
                         }
                         aria-pressed={showPasswords.currentPassword}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          cursor: 'pointer',
-                          padding: 0,
-                        }}
                       >
                         {showPasswords.currentPassword ? (
                           <AiOutlineEyeInvisible />
@@ -508,12 +502,6 @@ const Settings = () => {
                           showPasswords.newPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
                         }
                         aria-pressed={showPasswords.newPassword}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          cursor: 'pointer',
-                          padding: 0,
-                        }}
                       >
                         {showPasswords.newPassword ? <AiOutlineEyeInvisible /> : <AiOutlineEye />}
                       </button>
@@ -550,12 +538,6 @@ const Settings = () => {
                             : 'Mostrar contraseña'
                         }
                         aria-pressed={showPasswords.confirmNewPassword}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          cursor: 'pointer',
-                          padding: 0,
-                        }}
                       >
                         {showPasswords.confirmNewPassword ? (
                           <AiOutlineEyeInvisible />
@@ -576,7 +558,7 @@ const Settings = () => {
                   </button>
                 ) : (
                   <>
-                    <button type="submit" disabled={loading} className="save-button">
+                    <button type="submit" disabled={loading} className="save-button btn-primary">
                       {loading ? 'Guardando...' : 'Guardar cambios'}
                     </button>
                     <button

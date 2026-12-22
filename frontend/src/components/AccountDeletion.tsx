@@ -94,7 +94,7 @@ export function AccountDeletion({
       </label>
       <button
         type="button"
-        className="delete-account-button"
+        className="delete-account-button btn-danger"
         disabled={busy || !password}
         onClick={() => void review()}
       >
@@ -134,7 +134,7 @@ export function AccountDeletion({
           <p id="delete-confirm-hint">En mayúsculas, tal como aparece aquí.</p>
           <button
             type="button"
-            className="delete-account-button"
+            className="delete-account-button btn-danger"
             disabled={busy || confirmation !== 'ELIMINAR' || !password}
             onClick={() => void remove()}
           >

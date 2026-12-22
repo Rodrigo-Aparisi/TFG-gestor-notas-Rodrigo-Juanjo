@@ -1,106 +1,19 @@
-/* Asegurar que los estilos de settings tengan mayor prioridad */
-.settings-page {
-  z-index: 10 !important;
-  position: relative !important;
-}
-
-/* Estilos iniciales y de carga */
-.settings-page .settings-container {
+:where(.settings-page) .settings-container {
   display: flex;
-  background-color: var(--background-black);
-  border: 1px solid var(--dorado);
+  background-color: var(--color-page);
+  border: 1px solid var(--color-line);
   border-radius: 8px;
   max-width: 900px;
   margin: 2rem auto;
-  color: var(--white);
+  color: var(--color-ink);
   max-height: 80vh;
   overflow: hidden;
-  visibility: visible !important;
-  opacity: 1 !important;
-  transition: opacity 0.3s ease;
-  position: relative;
-  z-index: 10;
 }
 
-.settings-page .settings-container.loaded {
-  visibility: visible !important;
-  opacity: 1 !important;
-}
-
-.settings-page .settings-sidebar {
+:where(.settings-page) .settings-sidebar {
   width: 250px;
-  background-color: var(--background-darker);
-  border-right: 1px solid var(--dorado);
-  padding: 1rem;
-  max-height: 80vh;
-  display: flex;
-  flex-direction: column;
-  position: sticky;
-  top: 0;
-  border-top-left-radius: 8px;
-  border-bottom-left-radius: 8px;
-  z-index: 11;
-}
-
-.settings-page .settings-sections {
-  flex: 1;
-  padding: 2rem;
-  overflow-y: auto;
-  height: 100%;
-  max-height: 80vh;
-  z-index: 11;
-  background-color: var(--background-black);
-  position: relative;
-}
-
-/* Eliminar cualquier fondo o efecto que pueda estar viniendo de home.css */
-.settings-page::before {
-  display: none !important;
-}
-
-.settings-page .home-container::before {
-  display: none !important;
-}
-
-/* Asegurar que el z-index para la sección de cuenta sea mayor */
-.settings-page #cuenta-section {
-  z-index: 15 !important;
-  position: relative;
-}
-
-/* Sobrescribir cualquier animación que pueda estar afectando a los elementos */
-.settings-page section {
-  opacity: 1 !important;
-  transform: none !important;
-  transition: none !important;
-  padding: 0px !important;
-}
-
-/* Estilos iniciales y de carga */
-.settings-container {
-  display: flex;
-  background-color: var(--background-black);
-  border: 1px solid var(--dorado);
-  border-radius: 8px;
-  max-width: 900px;
-  margin: 2rem auto;
-  color: var(--white);
-  max-height: 80vh;
-  overflow: hidden;
-  visibility: visible;
-  opacity: 1;
-  transition: opacity 0.3s ease;
-}
-
-.settings-container.loaded {
-  visibility: visible;
-  opacity: 1;
-}
-
-.settings-sidebar {
-  width: 250px;
-  background-color: var(--background-darker);
-  border-right: 1px solid var(--dorado);
+  background-color: var(--color-panel);
+  border-right: 1px solid var(--color-line);
   padding: 1rem;
   max-height: 80vh;
   display: flex;
@@ -111,7 +24,7 @@
   border-bottom-left-radius: 8px;
 }
 
-.settings-sections {
+:where(.settings-page) .settings-sections {
   flex: 1;
   padding: 2rem;
   overflow-y: auto;
@@ -120,340 +33,192 @@
 }
 
 /* Estilo para los botones principales */
-.sidebar-button {
+:where(.settings-page) .sidebar-button {
   background-color: transparent;
-  color: var(--white);
   border: none;
   padding: 0.5rem 1rem;
-  cursor: pointer;
   text-align: left;
   width: 100%;
-  font-size: 0.95rem;
-  transition: all 0.2s ease;
   position: relative;
   padding-left: 20px;
 }
 
-.sidebar-button:hover {
-  background-color: transparent;
-  color: var(--dorado);
-}
-
 /* Contenedor del submenú */
-.submenu-container {
+:where(.settings-page) .submenu-container {
   display: flex;
   flex-direction: column;
   margin-left: 1.2rem;
   margin-top: 0;
-  border-left: 1px solid var(--dorado);
+  border-left: 1px solid var(--color-line);
 }
 
 /* Botones del submenú */
-.submenu-button {
+:where(.settings-page) .submenu-button {
   background-color: transparent;
-  color: var(--white);
   border: none;
   padding: 0.3rem 0.75rem;
-  cursor: pointer;
   text-align: left;
-  font-size: 0.9rem;
-  transition: all 0.2s ease;
-}
-
-.submenu-button:hover {
-  background-color: transparent;
-  color: var(--dorado);
 }
 
 /* Estilos para el botón activo */
-.sidebar-button.active,
-.submenu-button.active {
-  color: var(--dorado);
-  font-weight: normal;
-  background-color: transparent;
+:where(.settings-page) .sidebar-button.active,
+:where(.settings-page) .submenu-button.active {
+  color: var(--color-gold);
+  background-color: var(--color-chosen);
 }
 
 /* Ícono para expandir/colapsar */
-.sidebar-button:not(.no-arrow)::before {
+:where(.settings-page) .sidebar-button:not(.no-arrow)::before {
   content: '▼';
   position: absolute;
   left: 5px;
   display: inline-block;
   font-size: 0.7em;
-  transition: transform 0.2s ease;
 }
 
 /* Rotar el ícono cuando el menú está colapsado */
-.sidebar-button.collapsed:not(.no-arrow)::before {
+:where(.settings-page) .sidebar-button.collapsed:not(.no-arrow)::before {
   transform: rotate(-90deg);
 }
 
 /* Botones sin flecha */
-.sidebar-button.no-arrow {
+:where(.settings-page) .sidebar-button.no-arrow {
   padding-left: 1rem;
 }
 
 /* Estilos para las secciones y títulos */
-section h2 {
-  color: var(--dorado);
-  border-bottom: 1px solid var(--dorado);
+:where(.settings-page) section h2 {
+  color: var(--color-ink);
+  border-bottom: 1px solid var(--color-line);
   padding-bottom: 0.5rem;
   margin-bottom: 1.5rem;
   font-size: 1.5rem;
 }
 
-section h3 {
-  color: var(--dorado);
+:where(.settings-page) section h3 {
+  color: var(--color-ink);
   margin-bottom: 1rem;
   font-size: 1.2rem;
 }
 
-section p {
-  color: var(--white);
+:where(.settings-page) section p {
+  color: var(--color-ink);
   line-height: 1.6;
   font-size: 0.95rem;
 }
 
-/* Theme Selector Styles */
-.theme-selector {
-  background-color: var(--background-darker);
-  padding: 1.5rem;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 198, 0, 0.1);
-  margin-bottom: 2rem;
-}
-
-.theme-selector h4 {
-  color: var(--dorado);
-  margin-bottom: 1rem;
-  font-size: 1.1rem;
-}
-
-.theme-options {
-  display: flex;
-  gap: 1.5rem;
-  justify-content: flex-start;
-}
-
-.theme-option {
-  cursor: pointer;
-  text-align: center;
-  transition: all 0.3s ease;
-  padding: 0.5rem;
-  border-radius: 8px;
-  width: 140px;
-}
-
-.theme-option:hover {
-  background-color: rgba(255, 198, 0, 0.1);
-}
-
-.theme-option.active {
-  background-color: rgba(255, 198, 0, 0.2);
-}
-
-.theme-preview {
-  width: 120px;
-  height: 80px;
-  border-radius: 4px;
-  margin-bottom: 0.5rem;
-  padding: 8px;
-  border: 1px solid rgba(255, 198, 0, 0.2);
-  transition: background-color 0.3s ease;
-}
-
-.theme-preview.light-theme {
-  background-color: var(--white) !important;
-}
-
-.theme-preview.dark-theme {
-  background-color: var(--background-black) !important;
-}
-
-.preview-header {
-  height: 12px;
-  background-color: var(--dorado);
-  opacity: 0.3;
-  border-radius: 2px;
-  margin-bottom: 8px;
-}
-
-.preview-content {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.preview-line {
-  height: 6px;
-  background-color: var(--dorado);
-  opacity: 0.2;
-  border-radius: 2px;
-}
-
-.preview-line.short {
-  width: 60%;
-}
-
-.theme-option span {
-  color: var(--white);
-  font-size: 0.9rem;
-  display: block;
-  margin-top: 0.5rem;
-}
-
-/* Botón de guardar tema */
-.save-theme-button {
-  background-color: var(--dorado);
-  color: var(--background-dark);
-  padding: 0.75rem 1.5rem;
-  border-radius: 4px;
-  font-weight: 500;
-  border: none;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  display: block;
-  margin-left: auto;
-}
-
-.save-theme-button:hover {
-  background-color: rgba(255, 198, 0, 0.8);
-}
-
-.save-theme-button:disabled {
-  background-color: var(--background-darker);
-  border: 1px solid var(--dorado);
-  color: var(--dorado);
-  cursor: not-allowed;
-}
-
 /* Account Section Styles */
-.account-section {
-  background-color: var(--background-darker);
+:where(.settings-page) .account-section {
+  background-color: var(--color-panel);
   padding: 1.5rem;
   border-radius: 8px;
   margin-bottom: 1.5rem;
-  border: 1px solid rgba(255, 198, 0, 0.1);
+  border: 1px solid var(--color-line);
 }
 
-.form-group {
+:where(.settings-page) .form-group {
   margin-bottom: 1.5rem;
 }
 
-.form-group label {
+:where(.settings-page) .form-group label {
   display: block;
   margin-bottom: 0.5rem;
-  color: var(--dorado);
+  color: var(--color-ink);
 }
 
-.password-container {
+:where(.settings-page) .password-container {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1rem;
   align-items: center;
 }
 
-.password-full {
+:where(.settings-page) .password-full {
   grid-column: 1 / 2;
 }
 
-.password-left {
+:where(.settings-page) .password-left {
   grid-column: 1 / 2;
 }
 
-.password-right {
+:where(.settings-page) .password-right {
   grid-column: 2 / 3;
 }
 
 /* Responsivo: una sola columna en pantallas pequeñas */
 @media (max-width: 768px) {
-  .password-container {
+  :where(.settings-page) .password-container {
     grid-template-columns: 1fr;
   }
 
-  .password-full,
-  .password-left,
-  .password-right {
+  :where(.settings-page) .password-full,
+  :where(.settings-page) .password-left,
+  :where(.settings-page) .password-right {
     grid-column: 1 / 2;
   }
 }
 
 /* Inputs y contenedores generales */
-.input-container,
-.password-input-container {
+:where(.settings-page) .input-container,
+:where(.settings-page) .password-input-container {
   position: relative;
   margin-bottom: 0.5rem;
 }
 
-.input-container input,
-.password-input-container input {
+:where(.settings-page) .input-container input,
+:where(.settings-page) .password-input-container input {
   width: 100%;
   padding: 0.75rem;
   padding-right: 2.5rem;
-  background-color: var(--background-black);
-  border: 1px solid rgba(255, 198, 0, 0.2);
-  border-radius: 4px;
-  color: var(--white);
 }
 
-.account-icon,
-.password-toggle {
+:where(.settings-page) .account-icon,
+:where(.settings-page) .password-toggle {
   position: absolute;
   right: 0.75rem;
   top: 50%;
   transform: translateY(-50%);
-  color: var(--dorado);
+  color: var(--color-ink);
   cursor: pointer;
 }
 
-.delete-confirmation .password-toggle {
+:where(.settings-page) .password-toggle {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+:where(.settings-page) .delete-confirmation .password-toggle {
   transform: translateY(0%);
 }
 
-.warning-text {
-  color: #ff9800;
+:where(.settings-page) .warning-text {
+  color: var(--color-muted);
   font-size: 0.85em;
   margin-top: 5px;
   display: block;
   padding: 0.5rem;
-  border-left: 2px solid #ff9800;
-  background-color: rgba(255, 152, 0, 0.1);
+  border-left: 2px solid var(--color-line);
+  background-color: var(--color-card);
   border-radius: 0 4px 4px 0;
 }
 
 /* Estilos para la barra de scroll */
-.settings-sections::-webkit-scrollbar {
-  width: 8px;
-}
-
-.settings-sections::-webkit-scrollbar-track {
-  background: var(--background-darker);
-  border-radius: 4px;
-}
-
-.settings-sections::-webkit-scrollbar-thumb {
-  background: var(--dorado);
-  border-radius: 4px;
-}
-
-.settings-sections::-webkit-scrollbar-thumb:hover {
-  background: #e6b000;
-}
 
 /* Profile Section Styles */
-.profile-section {
+:where(.settings-page) .profile-section {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 1rem;
   margin-bottom: 2rem;
   padding: 2rem;
-  background-color: var(--background-darker);
+  background-color: var(--color-panel);
   border-radius: 8px;
-  border: 1px solid rgba(255, 198, 0, 0.1);
+  border: 1px solid var(--color-line);
 }
 
-.profile-image-container {
+:where(.settings-page) .profile-image-container {
   width: 150px;
   height: 150px;
   border-radius: 50%;
@@ -461,27 +226,22 @@ section p {
   display: flex;
   justify-content: center;
   align-items: center;
-  background-color: var(--background-darker);
-  border: 2px solid var(--dorado);
+  background-color: var(--color-panel);
+  border: 2px solid var(--color-line);
 }
 
-.profile-image-container:hover {
-  transform: scale(1.05);
-}
-
-.profile-image {
+:where(.settings-page) .profile-image {
   width: 100%;
   height: 100%;
   object-fit: cover;
   opacity: 0;
-  transition: opacity 0.3s ease;
 }
 
-.profile-image.loaded {
+:where(.settings-page) .profile-image.loaded {
   opacity: 1;
 }
 
-.image-upload-container {
+:where(.settings-page) .image-upload-container {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -490,31 +250,12 @@ section p {
   max-width: 300px;
 }
 
-.upload-image-button {
+:where(.settings-page) .upload-image-button {
   width: 100%;
-  padding: 0.75rem 1.5rem;
-  background-color: var(--dorado);
-  color: var(--background-dark);
-  border-radius: 4px;
-  font-weight: 500;
-  border: none;
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
-
-.upload-image-button:hover {
-  background-color: rgba(255, 198, 0, 0.8);
-}
-
-.upload-image-button:disabled {
-  background-color: var(--background-darker);
-  border: 1px solid var(--dorado);
-  color: var(--dorado);
-  cursor: not-allowed;
 }
 
 /* Button Groups */
-.button-group {
+:where(.settings-page) .button-group {
   margin-top: 2rem;
   margin-bottom: 1rem;
   display: flex;
@@ -522,313 +263,101 @@ section p {
   justify-content: flex-end;
 }
 
-.edit-button,
-.save-button,
-.cancel-button {
+:where(.settings-page) .edit-button,
+:where(.settings-page) .save-button,
+:where(.settings-page) .cancel-button {
   padding: 0.75rem 1.5rem;
-  border-radius: 4px;
-  border: none;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.3s ease;
 }
 
-.edit-button {
-  background-color: var(--dorado);
-  color: var(--background-dark);
-}
-
-.save-button {
-  background-color: #4caf50;
-  color: var(--white);
-}
-
-.cancel-button {
-  background-color: #f44336;
-  color: var(--white);
-}
-
-/* Message Styles */
-.feedback-message {
-  position: fixed;
-  top: 20px;
-  right: 20px;
-  padding: 10px 20px;
-  z-index: 1000;
-  animation: fadeIn 0.3s ease-in;
-}
-
-.feedback-message.success {
-  background-color: rgba(76, 175, 80, 0.1);
-  border: 1px solid #4caf50;
-  color: #4caf50;
-}
-
-.feedback-message.error {
-  background-color: rgba(244, 67, 54, 0.1);
-  border: 1px solid #f44336;
-  color: #f44336;
-}
-
-.behavior-settings {
-  background-color: var(--background-darker);
-  padding: 1.5rem;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 198, 0, 0.1);
-  margin-bottom: 2rem;
-}
-
-.behavior-settings h4 {
-  color: var(--dorado);
-  margin-bottom: 1rem;
-  font-size: 1.1rem;
-}
-
-.setting-option {
-  margin-bottom: 1.2rem;
-}
-
-.setting-option label {
-  display: block;
-  color: var(--white);
-  font-size: 0.95rem;
-  margin-bottom: 0.5rem;
-}
-
-.setting-option select {
-  background-color: var(--background-black);
-  color: var(--dorado);
-  border: 1px solid var(--dorado);
-  border-radius: 4px;
-  padding: 0.4rem;
-  font-size: 0.9rem;
-  cursor: pointer;
-  appearance: none;
-}
-
-.setting-option select::-ms-expand {
-  display: none;
-}
-
-.setting-option select:hover {
-  background-color: var(--background-darker);
-}
-
-.setting-option select:focus {
-  outline: none;
-  border-color: var(--dorado);
-  box-shadow: 0 0 5px rgba(255, 198, 0, 0.5);
-}
-
-/* Botón de guardar cambios */
-.settings-buttons {
-  text-align: right;
-  margin-top: 1rem;
-}
-
-.save-settings-button {
-  background-color: var(--dorado);
-  color: var(--background-dark);
-  padding: 0.75rem 1.5rem;
-  border-radius: 4px;
-  font-weight: 500;
-  border: none;
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
-
-.save-settings-button:hover {
-  background-color: rgba(255, 198, 0, 0.8);
-}
-
-.save-settings-button:disabled {
-  background-color: var(--background-darker);
-  border: 1px solid var(--dorado);
-  color: var(--dorado);
-  cursor: not-allowed;
-}
-
-.privacy-content {
-  background-color: var(--bg-secondary);
+:where(.settings-page) .privacy-content {
+  background-color: var(--color-card);
   border-radius: 8px;
   padding: 20px;
   margin-bottom: 20px;
 }
 
-.privacy-text {
+:where(.settings-page) .privacy-text {
   line-height: 1.6;
 }
 
-.privacy-list {
+:where(.settings-page) .privacy-list {
   margin: 15px 0;
   padding-left: 20px;
 }
 
-.privacy-list li {
+:where(.settings-page) .privacy-list li {
   margin-bottom: 12px;
 }
 
-.privacy-actions {
-  margin-top: 20px;
-  display: flex;
-  justify-content: flex-end;
-}
-
-.privacy-button {
-  background-color: var(--accent-color);
-  color: var(--text-light);
-  border: none;
-  border-radius: 4px;
-  padding: 8px 16px;
-  cursor: pointer;
-  transition: background-color 0.2s;
-}
-
-.privacy-button:hover {
-  background-color: var(--accent-hover);
-}
-
 /* Estilos para la sección de eliminar cuenta */
-.delete-account-section {
+:where(.settings-page) .delete-account-section {
   margin-top: 40px;
-  border-top: 1px solid var(--border-color);
+  border-top: 1px solid var(--color-line);
   padding-top: 20px;
 }
 
-.delete-warning {
-  color: #ff3b30;
-  background-color: rgba(255, 59, 48, 0.1);
-  padding: 12px;
-  border-radius: 8px;
-  margin-bottom: 20px;
-}
-
-.delete-account-button {
-  background-color: #ff3b30;
-  color: white;
-  border: none;
+:where(.settings-page) .delete-account-button {
   padding: 10px 16px;
-  border-radius: 6px;
-  cursor: pointer;
-  font-weight: 500;
-  transition: background-color 0.2s;
 }
 
-.delete-account-button:hover:not(:disabled) {
-  background-color: #e0352b;
-}
-
-.delete-confirmation {
-  background-color: rgba(255, 59, 48, 0.05);
+:where(.settings-page) .delete-confirmation {
+  background-color: var(--color-card);
   padding: 16px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 59, 48, 0.4);
+  border: 1px solid var(--color-danger);
 }
 
-.delete-confirm-input {
+:where(.settings-page) .delete-confirm-input {
   width: 100%;
   padding: 10px;
   margin: 10px 0 15px;
-  border: 1px solid rgba(255, 59, 48, 0.4);
-  border-radius: 6px;
-  background-color: var(--input-bg);
-  color: var(--text-color);
 }
 
-.delete-buttons {
-  display: flex;
-  gap: 12px;
-}
-
-.confirm-delete-button {
-  background-color: #ff3b30;
-  color: white;
-  border: none;
-  padding: 10px 16px;
-  border-radius: 6px;
-  cursor: pointer;
-  font-weight: 500;
-  flex: 1;
-}
-
-.confirm-delete-button:hover:not(:disabled) {
-  background-color: #e0352b;
-}
-
-.cancel-delete-button {
-  border: 1px solid var(--border-color);
-  padding: 10px 16px;
-  border-radius: 6px;
-  cursor: pointer;
-  flex: 1;
-}
-
-.cancel-delete-button:hover:not(:disabled) {
-  background-color: var(--hover-bg);
-}
-
-.delete-account-button:disabled,
-.confirm-delete-button:disabled,
-.cancel-delete-button:disabled {
+:where(.settings-page) .delete-account-button:disabled {
   opacity: 0.6;
-  cursor: not-allowed;
 }
 
 /* Media Queries */
 @media (max-width: 768px) {
-  .settings-container {
+  :where(.settings-page) .settings-container {
     flex-direction: column;
     max-height: none;
     margin: 1rem;
   }
 
-  .settings-sidebar {
-    width: 100% !important;
-    max-height: none !important;
-  }
-
-  .settings-sections {
+  :where(.settings-page) .settings-sidebar {
+    width: 100%;
     max-height: none;
   }
 
-  .theme-options {
-    flex-direction: column;
-    align-items: center;
+  :where(.settings-page) .settings-sections {
+    max-height: none;
   }
 
-  .theme-option {
-    width: 100%;
-    max-width: 200px;
-  }
-
-  .button-group {
+  :where(.settings-page) .button-group {
     flex-direction: column;
   }
 
-  .button-group button {
+  :where(.settings-page) .button-group button {
     width: 100%;
   }
 
-  .profile-image-container {
+  :where(.settings-page) .profile-image-container {
     width: 120px;
     height: 120px;
   }
 }
 
 @media (max-width: 480px) {
-  .settings-sections {
+  :where(.settings-page) .settings-sections {
     padding: 1rem;
   }
 
-  .account-section {
+  :where(.settings-page) .account-section {
     padding: 1rem;
   }
 
-  .theme-selector {
-    padding: 1rem;
-  }
-
-  .profile-image-container {
+  :where(.settings-page) .profile-image-container {
     width: 100px;
     height: 100px;
   }

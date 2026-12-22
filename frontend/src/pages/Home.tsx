@@ -171,7 +171,7 @@ const Home: React.FC = () => {
           </p>
           <div className="hero-buttons">
             <button
-              className="cta-button primary-button"
+              className="cta-button primary-button btn-primary"
               onClick={() => navigate('/notes')}
               aria-label="Comenzar a usar la aplicación"
             >
@@ -331,7 +331,7 @@ const Home: React.FC = () => {
             </div>
             <button
               type="submit"
-              className="submit-button"
+              className="submit-button btn-primary"
               disabled={isSubmitting}
               aria-busy={isSubmitting}
             >
@@ -352,7 +352,7 @@ const Home: React.FC = () => {
         <p>Únete a miles de usuarios que ya organizan sus ideas con nosotros</p>
         <div className="action-buttons">
           <button
-            className="primary-button"
+            className="primary-button btn-primary"
             onClick={() => navigate('/login')}
             aria-label="Iniciar sesión en la aplicación"
           >
