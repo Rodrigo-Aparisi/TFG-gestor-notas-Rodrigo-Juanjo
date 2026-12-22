@@ -14,7 +14,10 @@ async function transferUI(page: Page, password: string) {
   const response = page.waitForResponse(r => r.url().endsWith('/transfer-ownership'));
   await page.getByRole('button', { name: 'Confirmar transferencia' }).click();
   expect((await response).status()).toBe(200);
-  await expect(page.getByRole('region', { name: 'Propiedad del grupo' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Transferir propiedad', exact: true })).toHaveCount(
+    0
+  );
+  await expect(page.getByRole('button', { name: 'Salir del grupo', exact: true })).toBeVisible();
 }
 async function reviewUI(page: Page, password: string) {
   await page.goto('/settings');
@@ -66,7 +69,9 @@ test('B13 abandonar desde miembros retira lectura e imágenes', async ({ page, c
   expect((await context.request.get(f.groupUrl)).status()).toBe(200);
   page.on('dialog', dialog => dialog.accept());
   await page.locator('.group-tabs .tab').filter({ hasText: 'Miembros' }).click();
-  await page.getByRole('button', { name: 'Abandonar Grupo' }).click();
+  const left = page.waitForResponse(r => r.url().endsWith(`/api/user-groups/${f.group}/leave`));
+  await page.getByRole('button', { name: 'Salir del grupo', exact: true }).click();
+  expect((await left).status()).toBe(200);
   await expect(page.getByText('Selecciona un grupo o crea uno nuevo')).toBeVisible();
   expect((await context.request.get(f.groupUrl)).status()).toBe(404);
 });
@@ -115,17 +120,25 @@ test('B13 contraseña incorrecta se explica sin una renovación adicional', asyn
   expect(renewals).toBe(0);
   await expect(page.getByRole('button', { name: 'Eliminar grupo', exact: true })).toBeVisible();
 });
-test('B13 propietario no abandona por UI ni por ninguno de los dos alias HTTP', async ({
+test('B13 propietario no abandona sin sucesor por UI ni por ninguno de los dos alias HTTP', async ({
   page,
   request,
 }) => {
   const f = await open(page, 'b13-owner-exit');
   await page.locator('.group-tabs .tab').filter({ hasText: 'Miembros' }).click();
-  await expect(page.getByRole('button', { name: 'Abandonar Grupo' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Salir del grupo', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Transferir propiedad' });
+  await expect(dialog.getByLabel('Nuevo propietario')).toHaveValue(f.reader.id);
+  await expect(dialog.getByRole('button', { name: 'Ceder y salir' })).toBeDisabled();
   const headers = auth(await apiToken(request, f.owner)),
     base = '/api/user-groups/' + f.group;
-  expect((await request.post(base + '/leave', { headers, data: {} })).status()).toBe(403);
+  const left = await request.post(base + '/leave', { headers, data: {} });
+  expect(left.status()).toBe(409);
+  expect((await left.json()).error.code).toBe('GROUP_SUCCESSOR_REQUIRED');
   expect(
     (await request.delete(base + '/members/' + f.owner.id, { headers, data: {} })).status()
   ).toBe(403);
+  const current = await request.get(base, { headers });
+  expect(current.status()).toBe(200);
+  expect((await current.json()).group.owner_id).toBe(f.owner.id);
 });

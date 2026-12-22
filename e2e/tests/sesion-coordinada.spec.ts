@@ -146,17 +146,20 @@ test('un segundo 401 no vuelve a renovar ni a repetir cada original', async ({
   context.on('request', req => {
     if (new URL(req.url()).pathname === '/api/auth/refresh') refreshes += 1;
   });
-  await context.route('**/api/notes', async route => {
-    const source = route.request().frame().page();
-    requests.set(source, (requests.get(source) || 0) + 1);
-    if (requests.size === 2) both.release();
-    await both.promise;
-    await route.fulfill({
-      status: 401,
-      contentType: 'application/json',
-      body: '{"error":"sesión"}',
-    });
-  });
+  await context.route(
+    url => url.pathname === '/api/notes',
+    async route => {
+      const source = route.request().frame().page();
+      requests.set(source, (requests.get(source) || 0) + 1);
+      if (requests.size === 2) both.release();
+      await both.promise;
+      await route.fulfill({
+        status: 401,
+        contentType: 'application/json',
+        body: '{"error":"sesión"}',
+      });
+    }
+  );
   await Promise.all([page.goto('about:blank'), other.goto('about:blank')]);
   await Promise.all([page.goto('/notes'), other.goto('/notes')]);
   await expect(page).toHaveURL(/\/login$/);
