@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { noteService, NotePermission } from '../../services/api';
 import { getRequestErrorMessage } from '../../utils/errorMessages';
+import { confirmDialog } from '../../utils/confirmDialog';
+import { tokenStore } from '../../services/tokenStore';
 export default function NotePermissions({
   noteId,
   revision,
@@ -106,8 +108,15 @@ export default function NotePermissions({
             className="share-secondary"
             disabled={busy}
             aria-label={'Revocar acceso de ' + p.username}
-            onClick={() => {
-              if (window.confirm('¿Revocar el acceso a esta nota?'))
+            onClick={async () => {
+              const session = tokenStore.epoch();
+              const version = epoch.current;
+              if ((await confirmDialog({
+                title: 'Revocar acceso',
+                message: '¿Revocar el acceso a esta nota?',
+                confirmText: 'Revocar acceso',
+                danger: true,
+              })) && session === tokenStore.epoch() && version === epoch.current)
                 void mutate(
                   () => noteService.revokeNotePermission(noteId, p.recipientUserId),
                   `${p.username} ya no tiene acceso a la nota`

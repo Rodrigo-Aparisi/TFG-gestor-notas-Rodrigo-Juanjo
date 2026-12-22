@@ -1,10 +1,13 @@
+import * as confirmDialogs from '../../utils/confirmDialog';
 import React from 'react';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, it, expect, vi } from 'vitest';
 import Reminders from '../Reminders';
 import api, { calendarService } from '../../services/api';
 import toast from 'react-hot-toast';
+import { ConfirmHost } from '../../components/ConfirmHost';
+import { tokenStore } from '../../services/tokenStore';
 vi.mock('../../services/api', () => ({
   default: { get: vi.fn() },
   calendarService: {
@@ -45,7 +48,7 @@ beforeEach(() => {
   vi.mocked(calendarService.createReminder).mockResolvedValue({ reminder });
   vi.mocked(calendarService.updateReminder).mockResolvedValue({ reminder });
   vi.mocked(calendarService.deleteReminder).mockResolvedValue({});
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  vi.spyOn(confirmDialogs, 'confirmDialog').mockResolvedValue(true);
 });
 const mount = (url = '/reminders') =>
   render(
@@ -158,7 +161,7 @@ it('R4 eliminar desde el día confirma una sola vez', async () => {
     within(screen.getByRole('dialog', { name: 'Recordatorios del día' })).getByText('Eliminar')
   );
   await waitFor(() => expect(calendarService.deleteReminder).toHaveBeenCalledOnce());
-  expect(window.confirm).toHaveBeenCalledOnce();
+  expect(confirmDialogs.confirmDialog).toHaveBeenCalledOnce();
   expect(toast.success).toHaveBeenCalled();
 });
 it('R2 eliminar el detalle devuelve el desplazamiento', async () => {
@@ -169,6 +172,30 @@ it('R2 eliminar el detalle devuelve el desplazamiento', async () => {
     within(screen.getByRole('dialog', { name: 'Detalle del recordatorio' })).getByText('Eliminar')
   );
   await waitFor(() => expect(document.body.style.overflow).toBe(''));
+});
+
+it('Escape cancela la confirmación y mantiene el detalle del recordatorio', async () => {
+  vi.mocked(confirmDialogs.confirmDialog).mockRestore();
+  render(<ConfirmHost />);
+  mount();
+  fireEvent.click(await screen.findByText('Abrir detalle'));
+  const detail = screen.getByRole('dialog', { name: 'Detalle del recordatorio' });
+  fireEvent.click(within(detail).getByRole('button', { name: 'Eliminar recordatorio' }));
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Cancelar' }), { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Eliminar recordatorio' })).toBeNull());
+  expect(detail).toBeVisible();
+  expect(document.body.style.overflow).toBe('hidden');
+  expect(calendarService.deleteReminder).not.toHaveBeenCalled();
+});
+
+it('no elimina si cambia la sesión durante la pregunta', async () => {
+  let answer!: (value: boolean) => void;
+  vi.mocked(confirmDialogs.confirmDialog).mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+  mount();
+  fireEvent.click(await screen.findByText('Abrir detalle'));
+  fireEvent.click(screen.getByRole('button', { name: 'Eliminar recordatorio' }));
+  await act(async () => { tokenStore.clear(); answer(true); });
+  expect(calendarService.deleteReminder).not.toHaveBeenCalled();
 });
 it('R3 V3 crear con error estructurado muestra castellano', async () => {
   vi.mocked(calendarService.createReminder).mockRejectedValue({

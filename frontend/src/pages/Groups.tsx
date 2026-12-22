@@ -2,7 +2,8 @@ import { getFriendlyErrorMessage } from '../utils/errorMessages';
 import { useGroupInvitations } from '../hooks/useGroupInvitations';
 import { IncomingInvitations } from '../components/UserGroups/IncomingInvitations';
 import { attachments, attachmentMessage } from '../services/attachments';
-import { isSessionClosedError } from '../services/tokenStore';
+import { isSessionClosedError, tokenStore } from '../services/tokenStore';
+import { confirmDialog } from '../utils/confirmDialog';
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -20,7 +21,7 @@ import { GroupOwnershipControls } from '../components/UserGroups/GroupOwnershipC
 import GroupTabs from '../components/UserGroups/GroupTabs';
 import { useTextareaResize } from '../hooks/useTextareaResize';
 import api from '../services/api';
-import { exportAsPDF } from '../utils/exportHelpers';
+import { cancelPrint, exportAsPDF } from '../utils/exportHelpers';
 
 const Groups: React.FC = () => {
   const location = useLocation();
@@ -59,6 +60,13 @@ const Groups: React.FC = () => {
     setNewNote,
     setEditingNote,
   } = useUserGroups();
+  const current = useRef({ group: selectedGroup, notes: groupNotes, live: true });
+  current.current = { group: selectedGroup, notes: groupNotes, live: true };
+  useEffect(() => {
+    current.current.live = true;
+    return () => { current.current.live = false; };
+  }, []);
+  useEffect(() => () => cancelPrint(), [selectedGroup?.id]);
 
   const entered = useRef(false);
   useEffect(() => {
@@ -134,14 +142,36 @@ const Groups: React.FC = () => {
   };
 
   const handleRemoveMember = async (userId: string) => {
-    if (!selectedGroup || !window.confirm('¿Confirmas la salida o retirada de este miembro?'))
-      return;
+    if (!selectedGroup) return;
+    const epoch = tokenStore.epoch();
+    const accepted = await confirmDialog({
+      title: 'Retirar miembro',
+      message: '¿Confirmas la salida o retirada de este miembro?',
+      confirmText: 'Retirar miembro',
+      danger: true,
+    });
+    if (
+      !accepted || epoch !== tokenStore.epoch() || !current.current.live ||
+      current.current.group?.id !== selectedGroup.id ||
+      !current.current.group?.members?.some(member => member.user_id === userId)
+    ) return;
     await removeGroupMember(selectedGroup.id, userId);
     await refreshGroupState(selectedGroup.id);
   };
 
   const handleDeleteNote = async (noteId: string) => {
-    if (window.confirm('¿Estás seguro de que deseas eliminar esta nota?')) {
+    const epoch = tokenStore.epoch();
+    const accepted = await confirmDialog({
+      title: 'Eliminar nota',
+      message: '¿Estás seguro de que deseas eliminar esta nota?',
+      confirmText: 'Eliminar',
+      danger: true,
+    });
+    if (
+      accepted && epoch === tokenStore.epoch() && current.current.live &&
+      current.current.group?.id === selectedGroup?.id &&
+      current.current.notes.some(note => note.id === noteId)
+    ) {
       await deleteGroupNote(noteId);
     }
   };
@@ -476,6 +506,7 @@ const Groups: React.FC = () => {
               <>
                 <div className="create-note-area">
                   <CreateGroupNoteForm
+                    key={selectedGroup.id}
                     newNote={newNote}
                     isLoading={loading}
                     setNewNote={setNewNote}

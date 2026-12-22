@@ -1,3 +1,4 @@
+import * as confirmDialogs from '../../utils/confirmDialog';
 import React from 'react';
 import { render, screen, fireEvent, act, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -168,7 +169,7 @@ it('G7 libera la lista al recibir foco fuera aunque la tarjeta enfocada desapare
 });
 it('G7 borrar elimina la tarjeta aunque haya una edición activa', async () => {
   const { container } = await edit();
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  vi.spyOn(confirmDialogs, 'confirmDialog').mockResolvedValue(true);
   vi.mocked(noteService.deleteNote).mockResolvedValue(undefined);
   fireEvent.click(
     within(container.querySelector('[data-note-id=c]') as HTMLElement).getByText('Eliminar')

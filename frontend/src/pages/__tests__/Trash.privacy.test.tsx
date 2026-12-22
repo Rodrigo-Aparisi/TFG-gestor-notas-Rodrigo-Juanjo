@@ -1,8 +1,10 @@
+import * as confirmDialogs from '../../utils/confirmDialog';
 import React from 'react';
 import { act, render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { useNotes } from '../../hooks/useNotes';
 import Trash from '../Trash';
+import { tokenStore } from '../../services/tokenStore';
 const note = {
   id: 'n',
   title: 'Sintética',
@@ -33,7 +35,7 @@ const mockGroups = vi.fn(() => ({
 }));
 const mockSort = vi.fn(() => null);
 const mockNavigate = vi.fn();
-vi.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate }));
+vi.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate, useLocation: () => window.location }));
 vi.mock('../../services/api', () => ({
   noteService: {
     getNotes: () => mockGet(),
@@ -67,7 +69,7 @@ beforeEach(() => {
   }));
   mockSort.mockReset().mockReturnValue(null);
   mockNavigate.mockReset().mockImplementation(() => undefined);
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  vi.spyOn(confirmDialogs, 'confirmDialog').mockResolvedValue(true);
 });
 afterEach(() => {
   cleanup();
@@ -81,6 +83,7 @@ function Harness() {
       <span data-testid="marked">{n.markedNotes.length}</span>
       <button onClick={() => void n.handleDeleteNote('n')}>Eliminar una</button>
       <button onClick={() => n.setMarkedNotes(['n', 'm'])}>Marcar dos</button>
+      <button onClick={() => n.setMarkedNotes([])}>Desmarcar</button>
       <button onClick={() => void n.handleDeleteMarkedNotes()}>Eliminar marcadas</button>
     </>
   );
@@ -91,10 +94,10 @@ async function show() {
 }
 it('avisa antes de papelera y cancelar conserva la nota', async () => {
   await show();
-  vi.mocked(window.confirm).mockReturnValue(false);
+  vi.mocked(confirmDialogs.confirmDialog).mockResolvedValue(false);
   fireEvent.click(screen.getByText('Eliminar una'));
-  expect(window.confirm).toHaveBeenCalledWith(
-    'Enviar a la papelera revoca los permisos. Al restaurar tendrás que compartir de nuevo. ¿Continuar?'
+  expect(confirmDialogs.confirmDialog).toHaveBeenCalledWith(
+    expect.objectContaining({ message: 'Enviar a la papelera revoca los permisos. Al restaurar tendrás que compartir de nuevo. ¿Continuar?' })
   );
   expect(mockDelete).not.toHaveBeenCalled();
   expect(screen.getByTestId('notes').textContent).toBe('1');
@@ -108,13 +111,36 @@ it('aceptar elimina una vez y actualiza la lista después del éxito', async () 
   expect(mockDelete).toHaveBeenCalledWith('n');
   expect(screen.getByTestId('notes').textContent).toBe('0');
 });
+
+it('una respuesta de otra sesión no elimina la nota', async () => {
+  await show();
+  let answer!: (value: boolean) => void;
+  vi.mocked(confirmDialogs.confirmDialog).mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+  fireEvent.click(screen.getByText('Eliminar una'));
+  expect(mockDelete).not.toHaveBeenCalled();
+  await act(async () => { tokenStore.clear(); answer(true); });
+  expect(mockDelete).not.toHaveBeenCalled();
+  expect(screen.getByTestId('notes').textContent).toBe('1');
+});
+
+it('el lote no elimina si cambian las notas marcadas durante la pregunta', async () => {
+  await show();
+  let answer!: (value: boolean) => void;
+  vi.mocked(confirmDialogs.confirmDialog).mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+  fireEvent.click(screen.getByText('Marcar dos'));
+  fireEvent.click(screen.getByText('Eliminar marcadas'));
+  // Simula un cambio de selección externo mientras la respuesta está pendiente.
+  fireEvent.click(screen.getByText('Desmarcar'));
+  await act(async () => answer(true));
+  expect(mockBulk).not.toHaveBeenCalled();
+});
 it('el lote usa una petición con todos los ids y aviso de revocación', async () => {
   await show();
   fireEvent.click(screen.getByText('Marcar dos'));
   await act(async () => {
     fireEvent.click(screen.getByText('Eliminar marcadas'));
   });
-  expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('revoca los permisos'));
+  expect(confirmDialogs.confirmDialog).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('revoca los permisos') }));
   expect(mockBulk).toHaveBeenCalledTimes(1);
   expect(mockBulk).toHaveBeenCalledWith(['n', 'm']);
   expect(mockDelete).not.toHaveBeenCalled();

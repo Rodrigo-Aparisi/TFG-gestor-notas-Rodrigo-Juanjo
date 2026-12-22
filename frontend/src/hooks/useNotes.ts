@@ -1,14 +1,15 @@
 import { useNoteDrafts } from './useNoteDrafts';
 import { draftStore, DraftFields } from '../services/draftStore';
 import { attachments, attachmentMessage } from '../services/attachments';
-import { isSessionClosedError } from '../services/tokenStore';
-import { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { isSessionClosedError, tokenStore } from '../services/tokenStore';
+import { confirmDialog } from '../utils/confirmDialog';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { noteService } from '../services/api';
 import { authService } from '../services/auth';
 import { Note, DraftNote } from '../types';
-import { exportAsPDF as exportAsPDFHelper } from '../utils/exportHelpers';
+import { cancelPrint, exportAsPDF as exportAsPDFHelper } from '../utils/exportHelpers';
 import { toApiError } from '../utils/apiError';
 import { getFriendlyErrorMessage } from '../utils/errorMessages';
 import { clientLogger } from '../utils/clientLogger';
@@ -25,6 +26,14 @@ export function useNotes() {
   const [trashError, setTrashError] = useState('');
   const [sortKey, setSortKey] = useState<number>(0);
   const navigate = useNavigate();
+  const location = useLocation();
+  useEffect(() => () => cancelPrint(), [location.pathname, location.search]);
+  const current = useRef({ notes, trashNotes, markedNotes, location, live: true });
+  current.current = { notes, trashNotes, markedNotes, location, live: true };
+  useEffect(() => {
+    current.current.live = true;
+    return () => { current.current.live = false; };
+  }, []);
 
   const loadNotes = useCallback(async () => {
     setIsFetching(true);
@@ -183,11 +192,21 @@ export function useNotes() {
   };
 
   const handleDeleteNote = async (id: string) => {
+    const epoch = tokenStore.epoch();
+    const route = current.current.location;
+    const target = [...notes, ...trashNotes].find(note => note.id === id);
     const message =
       window.location.pathname === '/trash'
         ? '¿Eliminar permanentemente esta nota? Esta acción no se puede deshacer.'
         : 'Enviar a la papelera revoca los permisos. Al restaurar tendrás que compartir de nuevo. ¿Continuar?';
-    if (!window.confirm(message)) return;
+    const accepted = await confirmDialog({
+      title: 'Eliminar nota', message, confirmText: 'Eliminar', danger: true,
+    });
+    if (
+      !accepted || epoch !== tokenStore.epoch() || !current.current.live ||
+      route !== current.current.location ||
+      (target && ![...current.current.notes, ...current.current.trashNotes].some(note => note.id === id))
+    ) return;
 
     try {
       await noteService.deleteNote(id);
@@ -227,9 +246,20 @@ export function useNotes() {
   };
 
   const handleEmptyTrash = async () => {
-    if (!window.confirm('¿Estás seguro de vaciar la papelera? Esta acción no se puede deshacer.')) {
-      return;
-    }
+    const epoch = tokenStore.epoch();
+    const route = current.current.location;
+    const ids = trashNotes.map(note => note.id).sort().join(',');
+    const accepted = await confirmDialog({
+      title: 'Vaciar papelera',
+      message: '¿Estás seguro de vaciar la papelera? Esta acción no se puede deshacer.',
+      confirmText: 'Vaciar papelera',
+      danger: true,
+    });
+    if (
+      !accepted || epoch !== tokenStore.epoch() || !current.current.live ||
+      route !== current.current.location ||
+      ids !== current.current.trashNotes.map(note => note.id).sort().join(',')
+    ) return;
 
     try {
       await noteService.emptyTrash();
@@ -248,7 +278,16 @@ export function useNotes() {
     const message = permanent
       ? '¿Eliminar permanentemente las notas marcadas? Esta acción no se puede deshacer.'
       : 'Enviar a la papelera revoca los permisos. Al restaurar tendrás que compartir de nuevo. ¿Continuar con las notas marcadas?';
-    if (!window.confirm(message)) return;
+    const epoch = tokenStore.epoch();
+    const route = current.current.location;
+    const accepted = await confirmDialog({
+      title: 'Eliminar notas marcadas', message, confirmText: 'Eliminar', danger: true,
+    });
+    if (
+      !accepted || epoch !== tokenStore.epoch() || !current.current.live ||
+      route !== current.current.location || ids.length !== current.current.markedNotes.length ||
+      !ids.every(id => current.current.markedNotes.includes(id))
+    ) return;
     try {
       await noteService.deleteMultipleNotes(ids);
       if (permanent) setTrashNotes(rows => rows.filter(note => !ids.includes(note.id)));

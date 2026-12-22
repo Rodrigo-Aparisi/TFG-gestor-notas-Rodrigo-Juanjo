@@ -1,3 +1,4 @@
+import * as confirmDialogs from '../../utils/confirmDialog';
 import React from 'react';
 import { render, renderHook, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -131,6 +132,24 @@ async function openManaged(owner = true) {
   );
   await screen.findByRole('heading', { name: 'A' });
 }
+
+it('no retira un miembro si cambia el grupo mientras se confirma', async () => {
+  vi.mocked(api.get).mockImplementation(async url => ({
+    data: url === '/user-groups' ? { groups: [managedGroup(), group('B')] } : { notes: [] },
+  }));
+  let answer!: (value: boolean) => void;
+  vi.spyOn(confirmDialogs, 'confirmDialog').mockImplementation(
+    () => new Promise(resolve => { answer = resolve; })
+  );
+  render(<MemoryRouter initialEntries={['/groups?group=A']}><Groups /></MemoryRouter>);
+  await screen.findByRole('heading', { name: 'A' });
+  fireEvent.click(screen.getByText('Miembros'));
+  fireEvent.click(screen.getByRole('button', { name: 'Eliminar', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'B', exact: true }));
+  await screen.findByRole('heading', { name: 'B' });
+  await act(async () => answer(true));
+  expect(api.delete).not.toHaveBeenCalled();
+});
 it.each([true, false])(
   'G1 transferir desde miembros reinicia salir (cancelar=%s)',
   async cancel => {
@@ -155,7 +174,7 @@ it.each(['salir', 'ceder', 'eliminar'])(
   'G2 %s voluntariamente no muestra expulsión',
   async action => {
     await openManaged(action !== 'salir');
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(confirmDialogs, 'confirmDialog').mockResolvedValue(true);
     vi.mocked(api.post).mockResolvedValue({});
     vi.mocked(api.delete).mockResolvedValue({});
     vi.mocked(api.get).mockResolvedValue({ data: { groups: [] } });

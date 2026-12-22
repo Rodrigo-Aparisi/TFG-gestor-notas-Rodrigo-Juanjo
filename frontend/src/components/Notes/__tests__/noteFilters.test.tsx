@@ -1,5 +1,6 @@
+import * as confirmDialogs from '../../../utils/confirmDialog';
 import React from 'react';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { beforeEach, afterEach, it, expect, vi } from 'vitest';
 import NoteSort, { initialNoteFilters } from '../NoteSort';
 import DateFilter from '../DateFilter';
@@ -135,8 +136,8 @@ it('el primer clic en Título ordena de la A a la Z y el segundo al revés', asy
   fireEvent.click(byTitle());
   await waitFor(() => expect(ids()).toEqual(['b', 'a']));
 });
-it('cancelar una nota nueva pregunta solo si hay algo escrito', () => {
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+it('cancelar una nota nueva pregunta solo si hay algo escrito', async () => {
+  const confirm = vi.spyOn(confirmDialogs, 'confirmDialog').mockResolvedValue(false);
   const setNewNote = vi.fn();
   const setIsExpanded = vi.fn();
   const form = (content: string) => (
@@ -155,14 +156,37 @@ it('cancelar una nota nueva pregunta solo si hay algo escrito', () => {
     />
   );
   const view = render(form('Texto'));
-  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Cancelar' })); });
   expect(confirm).toHaveBeenCalledOnce();
   expect(setNewNote).not.toHaveBeenCalled();
   expect(setIsExpanded).not.toHaveBeenCalled();
   view.rerender(form(''));
-  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Cancelar' })); });
   expect(confirm).toHaveBeenCalledOnce();
   expect(setIsExpanded).toHaveBeenCalledWith(false);
+  confirm.mockRestore();
+});
+
+it('el formulario espera la respuesta y no descarta un borrador posterior', async () => {
+  let answer!: (value: boolean) => void;
+  const confirm = vi.spyOn(confirmDialogs, 'confirmDialog').mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+  const setNewNote = vi.fn();
+  const setIsExpanded = vi.fn();
+  const form = (content: string) => <CreateNoteForm
+    newNote={{ title: 'Título', content, images: [] }} isExpanded isLoading={false}
+    setNewNote={setNewNote} setIsExpanded={setIsExpanded} handleCreateNote={vi.fn()}
+    handleKeyDown={vi.fn()} insertList={vi.fn()} handleImageUpload={vi.fn()}
+    autoResizeTextarea={vi.fn()} handleExportNote={vi.fn()}
+  />;
+  const view = render(form('Primero'));
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  expect(screen.getByDisplayValue('Primero')).toBeVisible();
+  expect(setIsExpanded).not.toHaveBeenCalled();
+  view.rerender(form('Posterior'));
+  await act(async () => answer(true));
+  expect(setNewNote).not.toHaveBeenCalled();
+  expect(setIsExpanded).not.toHaveBeenCalled();
+  expect(screen.getByDisplayValue('Posterior')).toBeVisible();
   confirm.mockRestore();
 });
 it('U10 la lupa lleva el cursor a la casilla, pero cargar la página no', async () => {

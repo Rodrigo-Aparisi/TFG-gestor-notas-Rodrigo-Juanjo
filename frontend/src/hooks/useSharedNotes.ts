@@ -2,11 +2,12 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { noteService } from '../services/api';
 import { SharedNote } from '../types';
-import { exportAsPDF as exportAsPDFHelper } from '../utils/exportHelpers';
+import { cancelPrint, exportAsPDF as exportAsPDFHelper } from '../utils/exportHelpers';
 import { getRequestErrorMessage } from '../utils/errorMessages';
 
 export function useSharedNotes() {
   const [activeTab, setActiveTab] = useState<string>('my-notes');
+  useEffect(() => () => cancelPrint(), [activeTab]);
   const [sharedNotes, setSharedNotes] = useState<SharedNote[]>([]);
   const hasSharedNotes = sharedNotes.length > 0;
   const requestVersion = useRef(0);

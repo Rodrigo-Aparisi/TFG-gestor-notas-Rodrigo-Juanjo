@@ -1,9 +1,11 @@
+import * as confirmDialogs from '../../utils/confirmDialog';
 import React from 'react';
 import toast from 'react-hot-toast';
 import { act, render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import NotePermissions from '../Notes/NotePermissions';
 import { NotePermission } from '../../services/api';
+import { tokenStore } from '../../services/tokenStore';
 const row: NotePermission = {
   recipientUserId: 'u',
   username: 'Reader',
@@ -28,7 +30,7 @@ beforeEach(() => {
   mockList.mockReset().mockResolvedValue({ permissions: [row] });
   mockSet.mockReset().mockResolvedValue({});
   mockRevoke.mockReset().mockResolvedValue(undefined);
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  vi.spyOn(confirmDialogs, 'confirmDialog').mockResolvedValue(true);
 });
 afterEach(() => {
   cleanup();
@@ -63,7 +65,7 @@ it('cambia cada permiso por id y vuelve a leerlo', async () => {
 });
 it('cancelar revocación no muta', async () => {
   await show();
-  vi.mocked(window.confirm).mockReturnValue(false);
+  vi.mocked(confirmDialogs.confirmDialog).mockResolvedValue(false);
   fireEvent.click(screen.getByRole('button', { name: 'Revocar acceso de Reader' }));
   expect(mockRevoke).not.toHaveBeenCalled();
   expect(screen.getByText('Reader')).toBeTruthy();
@@ -76,6 +78,20 @@ it('confirmar revocación elimina el destinatario tras éxito', async () => {
   });
   expect(mockRevoke).toHaveBeenCalledWith('n', 'u');
   await screen.findByText('Sin destinatarios');
+});
+
+it.each(['nota', 'sesión', 'desmontaje'])('una confirmación pendiente no revoca después de cambiar %s', async change => {
+  let answer!: (value: boolean) => void;
+  vi.mocked(confirmDialogs.confirmDialog).mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+  const view = render(<NotePermissions noteId="n" revision={0} />);
+  await screen.findByText('Reader');
+  fireEvent.click(screen.getByRole('button', { name: 'Revocar acceso de Reader' }));
+  expect(mockRevoke).not.toHaveBeenCalled();
+  if (change === 'nota') view.rerender(<NotePermissions noteId="otra" revision={0} />);
+  else if (change === 'sesión') act(() => tokenStore.clear());
+  else view.unmount();
+  await act(async () => answer(true));
+  expect(mockRevoke).not.toHaveBeenCalled();
 });
 it('un error conserva la lista y permite reintentar', async () => {
   await show();

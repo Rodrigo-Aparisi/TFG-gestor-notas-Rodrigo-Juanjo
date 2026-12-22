@@ -9,6 +9,7 @@ import { useLocation } from 'react-router-dom';
 vi.mock('react-router-dom', () => ({ useLocation: vi.fn() }));
 const mockExportAsPDF = vi.fn();
 vi.mock('../../utils/exportHelpers', () => ({
+  cancelPrint: vi.fn(),
   exportAsPDF: (...args: unknown[]) => mockExportAsPDF(...args),
 }));
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: vi.fn() }));

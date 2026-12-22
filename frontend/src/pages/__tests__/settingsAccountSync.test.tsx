@@ -1,3 +1,4 @@
+import * as confirmDialogs from '../../utils/confirmDialog';
 /**
  * Settings + AuthContext: el nombre guardado en Ajustes debe llegar a la sesión.
  *
@@ -125,7 +126,7 @@ describe('Settings account save and the auth session', () => {
   it.each(['email', 'password'])(
     'F3 cambiar %s cierra sin preguntar y conserva borradores',
     async field => {
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      const confirm = vi.spyOn(confirmDialogs, 'confirmDialog').mockResolvedValue(false);
       const { container } = renderApp();
       await waitFor(() => expect(tokenStore.get()).toBe('access-token'));
       writeDraft();
@@ -150,7 +151,7 @@ describe('Settings account save and the auth session', () => {
     }
   );
   it('F3 la baja cierra sin preguntar y descarta borradores', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const confirm = vi.spyOn(confirmDialogs, 'confirmDialog').mockResolvedValue(false);
     renderApp();
     await waitFor(() => expect(tokenStore.get()).toBe('access-token'));
     writeDraft();

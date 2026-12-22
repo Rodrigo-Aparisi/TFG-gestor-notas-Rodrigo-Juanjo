@@ -1,3 +1,4 @@
+import * as confirmDialogs from '../../utils/confirmDialog';
 import { draftStore } from '../../services/draftStore';
 import { PrivateImage } from '../PrivateImage';
 import React from 'react';
@@ -8,6 +9,7 @@ import SharedNoteCard from '../Notes/SharedNoteCard';
 import NoteImage from '../Notes/NoteImage';
 import { useSharedNotes } from '../../hooks/useSharedNotes';
 import { SharedNote } from '../../types';
+import { tokenStore } from '../../services/tokenStore';
 const note: SharedNote = {
   id: 'n',
   title: 'Título',
@@ -43,7 +45,7 @@ beforeEach(() => {
   vi.mocked(PrivateImage).mockImplementation(({ src, alt }) => <img src={src} alt={alt} />);
   mockLeave.mockReset().mockResolvedValue(undefined);
   mockUpdate.mockReset().mockResolvedValue({ note: { ...note, title: 'Nuevo', version: 2 } });
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  vi.spyOn(confirmDialogs, 'confirmDialog').mockResolvedValue(true);
 });
 afterEach(() => {
   cleanup();
@@ -110,10 +112,26 @@ it('abandonar retira la tarjeta y el indicador después del éxito', async () =>
 it('cancelar salida no llama al servicio', async () => {
   render(<Harness />);
   await screen.findByDisplayValue('Título');
-  vi.mocked(window.confirm).mockReturnValue(false);
+  vi.mocked(confirmDialogs.confirmDialog).mockResolvedValue(false);
   fireEvent.click(screen.getByRole('button', { name: 'Dejar de recibir esta nota' }));
   expect(mockLeave).not.toHaveBeenCalled();
   expect(screen.getByDisplayValue('Título')).toBeTruthy();
+});
+
+it.each(['nota', 'sesión', 'desmontaje'])('no abandona una nota tras cambiar %s durante la pregunta', async change => {
+  let answer!: (value: boolean) => void;
+  vi.mocked(confirmDialogs.confirmDialog).mockImplementation(
+    () => new Promise(resolve => { answer = resolve; })
+  );
+  const leave = vi.fn().mockResolvedValue(true);
+  const card = (id: string) => <SharedNoteCard {...props} note={{ ...note, id }} handleLeaveSharedNote={leave} />;
+  const view = render(card('n'));
+  fireEvent.click(screen.getByRole('button', { name: 'Dejar de recibir esta nota' }));
+  if (change === 'nota') view.rerender(card('otra'));
+  else if (change === 'sesión') act(() => tokenStore.clear());
+  else view.unmount();
+  await act(async () => answer(true));
+  expect(leave).not.toHaveBeenCalled();
 });
 it('un fallo de salida conserva la nota y vuelve a habilitar el botón', async () => {
   render(<Harness />);

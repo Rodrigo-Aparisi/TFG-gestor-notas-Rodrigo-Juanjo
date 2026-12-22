@@ -1,9 +1,9 @@
 import { attachments, attachmentMessage } from '../../services/attachments';
 import { confirmDiscard } from '../../utils/confirmDiscard';
-import { isSessionClosedError } from '../../services/tokenStore';
+import { isSessionClosedError, tokenStore } from '../../services/tokenStore';
 import toast from 'react-hot-toast';
 import type { DraftNote } from '../../types';
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import NoteImage from './NoteImage';
 import NoteActionsMenu from './NoteActionsMenu';
 
@@ -38,6 +38,12 @@ const CreateNoteForm: React.FC<CreateNoteFormProps> = ({
   autoResizeTextarea,
   handleExportNote,
 }) => {
+  const draft = useRef<DraftNote | null>(newNote);
+  draft.current = newNote;
+  useEffect(() => {
+    draft.current = newNote;
+    return () => { draft.current = null; };
+  }, [newNote]);
   return (
     <div className="create-note">
       <input
@@ -113,8 +119,9 @@ const CreateNoteForm: React.FC<CreateNoteFormProps> = ({
             <div className="right-actions">
               <button
                 className="cancel-button"
-                onClick={() => {
-                  if (!confirmDiscard(newNote)) return;
+                onClick={async () => {
+                  const epoch = tokenStore.epoch();
+                  if (!(await confirmDiscard(newNote)) || epoch !== tokenStore.epoch() || draft.current !== newNote) return;
                   setIsExpanded(false);
                   setNewNote({ title: '', content: '', images: [] });
                 }}

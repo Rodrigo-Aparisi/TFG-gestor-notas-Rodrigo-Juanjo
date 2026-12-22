@@ -110,3 +110,11 @@ it('desmontar cancela y restaura el estado inactivo anterior', async () => {
   expect(sibling).toHaveAttribute('inert');
   sibling.remove();
 });
+
+it('el código de la aplicación no usa confirmaciones del navegador', () => {
+  const sources = import.meta.glob('../../**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true });
+  for (const [path, source] of Object.entries(sources)) {
+    if (/\.(test|spec)\./.test(path)) continue;
+    expect(source, path).not.toMatch(/window\.confirm\s*\(/);
+  }
+});

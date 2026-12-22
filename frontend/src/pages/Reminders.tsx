@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { getFriendlyErrorMessage } from '../utils/errorMessages';
+import { confirmDialog } from '../utils/confirmDialog';
+import { tokenStore } from '../services/tokenStore';
 import toast from 'react-hot-toast';
 import { calendarService } from '../services/api';
 import { Reminder, NewReminder, EditingReminder, UpdateReminderData } from '../types';
@@ -33,6 +35,12 @@ const Reminders: React.FC = () => {
   const [editingReminder, setEditingReminder] = useState<EditingReminder | null>(null);
   const [editingStatus, setEditingStatus] = useState<number>(focusedReminder?.statusId || 1);
   const [isFromPopup, setIsFromPopup] = useState(false);
+  const current = useRef({ focusedReminder, editingReminder, expandedDay, reminders, location, live: true });
+  current.current = { focusedReminder, editingReminder, expandedDay, reminders, location, live: true };
+  useEffect(() => {
+    current.current.live = true;
+    return () => { current.current.live = false; };
+  }, []);
   const [newReminder, setNewReminder] = useState<NewReminder>({
     title: '',
     description: '',
@@ -179,7 +187,22 @@ const Reminders: React.FC = () => {
   };
 
   const handleDeleteReminder = async (id: string) => {
-    if (!window.confirm('¿Eliminar este recordatorio? Esta acción no se puede deshacer.')) {
+    const epoch = tokenStore.epoch();
+    const asked = current.current;
+    const accepted = await confirmDialog({
+      title: 'Eliminar recordatorio',
+      message: '¿Eliminar este recordatorio? Esta acción no se puede deshacer.',
+      confirmText: 'Eliminar',
+      danger: true,
+    });
+    if (
+      !accepted || epoch !== tokenStore.epoch() || !current.current.live ||
+      current.current.location !== asked.location ||
+      current.current.focusedReminder?.id !== asked.focusedReminder?.id ||
+      current.current.editingReminder !== asked.editingReminder ||
+      current.current.expandedDay?.getTime() !== asked.expandedDay?.getTime() ||
+      !(current.current.reminders.some(reminder => reminder.id === id) || current.current.focusedReminder?.id === id)
+    ) {
       return;
     }
     try {

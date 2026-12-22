@@ -1,4 +1,5 @@
 import toast from 'react-hot-toast';
+import { confirmDialog } from './confirmDialog';
 import { buildPrintDocument, PrintOptions, waitForImage } from './printDocument';
 import { authEvents, PRIVATE_SESSION_CLOSED_EVENT } from './authEvents';
 import { tokenStore } from '../services/tokenStore';
@@ -16,6 +17,7 @@ export async function exportAsPDF(
   const abort = new AbortController();
   current = abort;
   const epoch = tokenStore.epoch();
+  const source = window.location.href;
   const frame = document.createElement('iframe');
   frame.id = 'pdf-print-frame';
   frame.setAttribute('sandbox', 'allow-same-origin allow-modals');
@@ -34,13 +36,17 @@ export async function exportAsPDF(
     const loaded = await Promise.all(
       images.map(({ image, url }) => waitForImage(image, url, abort.signal))
     );
-    if (abort.signal.aborted || tokenStore.epoch() !== epoch) return;
+    if (abort.signal.aborted || tokenStore.epoch() !== epoch || window.location.href !== source) return;
     if (
       (rejected || loaded.some(value => !value)) &&
-      !window.confirm('No se pudieron cargar todas las imágenes. ¿Imprimir sin ellas?')
+      !(await confirmDialog({
+        title: 'Imprimir nota',
+        message: 'No se pudieron cargar todas las imágenes. ¿Imprimir sin ellas?',
+        confirmText: 'Imprimir sin imágenes',
+      }))
     )
       return;
-    if (abort.signal.aborted || tokenStore.epoch() !== epoch) return;
+    if (abort.signal.aborted || tokenStore.epoch() !== epoch || window.location.href !== source) return;
     frame.contentWindow?.focus();
     frame.contentWindow?.print();
   } catch {

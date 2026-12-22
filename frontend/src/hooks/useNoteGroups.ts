@@ -1,4 +1,6 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { confirmDialog } from '../utils/confirmDialog';
+import { tokenStore } from '../services/tokenStore';
 import { useNavigate, useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { noteService } from '../services/api';
@@ -22,6 +24,12 @@ export function useGroups() {
   const [activeGroup, setActiveGroup] = useState<string>('main');
   const [showGroupModal, setShowGroupModal] = useState(false);
   const [newNoteGroup, setNoteNewGroup] = useState({ name: '', color: '#f1c40f' });
+  const current = useRef({ activeGroup, groups, live: true });
+  current.current = { activeGroup, groups, live: true };
+  useEffect(() => {
+    current.current.live = true;
+    return () => { current.current.live = false; };
+  }, []);
 
   // Determinar el grupo activo basado en la URL al cargar
   useEffect(() => {
@@ -256,7 +264,14 @@ export function useGroups() {
 
   const handleDeleteGroup = useCallback(
     async (groupId: string) => {
-      if (window.confirm('¿Eliminar este grupo? Sus notas no se borran: siguen en Notas.')) {
+      const epoch = tokenStore.epoch();
+      if ((await confirmDialog({
+        title: 'Eliminar grupo',
+        message: '¿Eliminar este grupo? Sus notas no se borran: siguen en Notas.',
+        confirmText: 'Eliminar',
+        danger: true,
+      })) && epoch === tokenStore.epoch() && current.current.live &&
+        current.current.activeGroup === activeGroup && current.current.groups.some(group => group.id === groupId)) {
         try {
           await noteService.deleteGroup(groupId);
 

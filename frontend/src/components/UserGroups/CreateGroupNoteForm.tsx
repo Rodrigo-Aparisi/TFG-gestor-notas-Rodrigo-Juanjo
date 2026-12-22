@@ -1,9 +1,9 @@
 import { PrivateImage } from '../PrivateImage';
 import { attachments, attachmentMessage } from '../../services/attachments';
 import { confirmDiscard } from '../../utils/confirmDiscard';
-import { isSessionClosedError } from '../../services/tokenStore';
+import { isSessionClosedError, tokenStore } from '../../services/tokenStore';
 import toast from 'react-hot-toast';
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { CreateGroupNoteData } from '../../types';
 
 interface CreateGroupNoteFormProps {
@@ -24,6 +24,12 @@ const CreateGroupNoteForm: React.FC<CreateGroupNoteFormProps> = ({
   autoResizeTextarea,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
+  const draft = useRef<CreateGroupNoteData | null>(newNote);
+  draft.current = newNote;
+  useEffect(() => {
+    draft.current = newNote;
+    return () => { draft.current = null; };
+  }, [newNote]);
 
   return (
     <div className="create-note">
@@ -88,8 +94,9 @@ const CreateGroupNoteForm: React.FC<CreateGroupNoteFormProps> = ({
             <div className="right-actions">
               <button
                 className="cancel-button"
-                onClick={() => {
-                  if (!confirmDiscard(newNote)) return;
+                onClick={async () => {
+                  const epoch = tokenStore.epoch();
+                  if (!(await confirmDiscard(newNote)) || epoch !== tokenStore.epoch() || draft.current !== newNote) return;
                   setIsExpanded(false);
                   setNewNote({ title: '', content: '', images: [] });
                 }}

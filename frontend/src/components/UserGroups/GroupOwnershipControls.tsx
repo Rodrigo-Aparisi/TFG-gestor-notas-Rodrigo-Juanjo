@@ -4,7 +4,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { GroupMember } from '../../types';
 import { ActionMenu } from '../ActionMenu';
 import { groupOwnership, ownershipMessage } from '../../services/groupOwnership';
-import { isSessionClosedError } from '../../services/tokenStore';
+import { isSessionClosedError, tokenStore } from '../../services/tokenStore';
+import { confirmDialog } from '../../utils/confirmDialog';
 type Props = {
   groupId: string;
   isOwner: boolean;
@@ -30,6 +31,8 @@ export function GroupOwnershipControls({
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const live = useRef(true);
+  const currentGroup = useRef({ groupId, isOwner });
+  currentGroup.current = { groupId, isOwner };
   useEffect(() => {
     live.current = true;
     return () => {
@@ -88,7 +91,14 @@ export function GroupOwnershipControls({
   const leave = async () => {
     setError('');
     if (!isOwner) {
-      if (!window.confirm('¿Quieres salir de este grupo?')) return;
+      const epoch = tokenStore.epoch();
+      if (!(await confirmDialog({
+        title: 'Salir del grupo',
+        message: '¿Quieres salir de este grupo?',
+        confirmText: 'Salir del grupo',
+        danger: true,
+      })) || epoch !== tokenStore.epoch() || !live.current ||
+        currentGroup.current.groupId !== groupId || currentGroup.current.isOwner !== isOwner) return;
       setBusy(true);
       try {
         await api.post(`/user-groups/${groupId}/leave`, {});

@@ -8,6 +8,8 @@ import { noteService } from '../../services/api';
 import NoteImage from './NoteImage';
 import NoteActionsMenu from './NoteActionsMenu';
 import { SharedNote } from '../../types';
+import { confirmDialog } from '../../utils/confirmDialog';
+import { tokenStore } from '../../services/tokenStore';
 
 interface SharedNoteCardProps {
   note: SharedNote;
@@ -29,6 +31,12 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
   handleLeaveSharedNote,
   handleExportSharedNote,
 }) => {
+  const currentNote = useRef<string | null>(note.id);
+  currentNote.current = note.id;
+  useEffect(() => {
+    currentNote.current = note.id;
+    return () => { currentNote.current = null; };
+  }, [note.id]);
   const drafts = useNoteDrafts<SharedNote>(
     async (id, fields, version) =>
       (
@@ -226,7 +234,13 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
             disabled={isSaving}
             onClick={async e => {
               e.stopPropagation();
-              if (!window.confirm('¿Dejar de recibir esta nota?')) return;
+              const epoch = tokenStore.epoch();
+              if (!(await confirmDialog({
+                title: 'Dejar de recibir nota',
+                message: '¿Dejar de recibir esta nota?',
+                confirmText: 'Dejar de recibir',
+                danger: true,
+              })) || epoch !== tokenStore.epoch() || currentNote.current !== note.id) return;
               setIsSaving(true);
               try {
                 await handleLeaveSharedNote(note.id);

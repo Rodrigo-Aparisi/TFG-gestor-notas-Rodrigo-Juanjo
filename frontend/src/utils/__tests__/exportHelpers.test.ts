@@ -1,3 +1,4 @@
+import * as confirmDialogs from '../confirmDialog';
 const media = (n: string) =>
   '/api/media/notes/11111111-1111-4111-8111-111111111111/attachments/' +
   n.padStart(8, '0') +
@@ -5,6 +6,15 @@ const media = (n: string) =>
 import { tokenStore } from '../../services/tokenStore';
 import { expect, it, vi } from 'vitest';
 import { exportAsPDF, cancelPrint } from '../exportHelpers';
+import { createElement } from 'react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { ConfirmHost } from '../../components/ConfirmHost';
+afterEach(() => {
+  cleanup();
+  cancelPrint();
+  confirmDialogs.cancelPendingConfirm();
+  vi.restoreAllMocks();
+});
 it('no imprime antes de cargar y cancela sin anunciar éxito', async () => {
   const promise = exportAsPDF('Título', 'Texto', { images: [media('1')] });
   const frame = document.querySelector('iframe')!;
@@ -17,11 +27,11 @@ it('no imprime antes de cargar y cancela sin anunciar éxito', async () => {
   expect(document.querySelector('iframe')).toBeNull();
 });
 it('una imagen denegada exige confirmación antes de imprimir', async () => {
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  const confirm = vi.spyOn(confirmDialogs, 'confirmDialog').mockResolvedValue(false);
   try {
     await exportAsPDF('Título', 'Texto', { images: ['https://otro.test/a.png'] });
     expect(confirm).toHaveBeenCalledWith(
-      'No se pudieron cargar todas las imágenes. ¿Imprimir sin ellas?'
+      expect.objectContaining({ message: 'No se pudieron cargar todas las imágenes. ¿Imprimir sin ellas?' })
     );
     expect(document.querySelector('iframe')).toBeNull();
   } finally {
@@ -53,5 +63,40 @@ it('una exportación nueva cancela completamente la anterior', async () => {
   cancelPrint();
   await Promise.all([first, second]);
   expect(image.getAttribute('src')).toBeNull();
+  expect(document.querySelector('iframe')).toBeNull();
+});
+
+it('prepara el iframe antes de preguntar e imprime al aceptar', async () => {
+  render(createElement(ConfirmHost));
+  const pending = exportAsPDF('Título', 'Texto', { images: ['https://otro.test/a.png'] });
+  const frame = document.querySelector('iframe')!;
+  const print = vi.spyOn(frame.contentWindow!, 'print').mockImplementation(() => {});
+  vi.spyOn(frame.contentWindow!, 'focus').mockImplementation(() => {});
+  await screen.findByRole('dialog', { name: 'Imprimir nota' });
+  expect(frame.isConnected).toBe(true);
+  expect(print).not.toHaveBeenCalled();
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Imprimir sin imágenes' }));
+    await pending;
+  });
+  expect(print).toHaveBeenCalledOnce();
+  expect(document.querySelector('iframe')).toBeNull();
+});
+
+it.each(['sesión', 'exportación'])('no imprime una confirmación obsoleta por cambio de %s', async change => {
+  render(createElement(ConfirmHost));
+  const pending = exportAsPDF('Título', 'Texto', { images: ['https://otro.test/a.png'] });
+  const frame = document.querySelector('iframe')!;
+  const print = vi.spyOn(frame.contentWindow!, 'print').mockImplementation(() => {});
+  await screen.findByRole('dialog', { name: 'Imprimir nota' });
+  await act(async () => {
+    if (change === 'sesión') tokenStore.clear();
+    else {
+      cancelPrint();
+      fireEvent.click(screen.getByRole('button', { name: 'Imprimir sin imágenes' }));
+    }
+    await pending;
+  });
+  expect(print).not.toHaveBeenCalled();
   expect(document.querySelector('iframe')).toBeNull();
 });

@@ -1,3 +1,4 @@
+import * as confirmDialogs from '../../utils/confirmDialog';
 import React from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -49,7 +50,7 @@ const note = { id: 'n', title: 'Compra', content: '', is_pinned: false };
 beforeEach(() => {
   vi.mocked(toast.error).mockClear();
   vi.mocked(toast.success).mockClear();
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  vi.spyOn(confirmDialogs, 'confirmDialog').mockResolvedValue(true);
   vi.mocked(noteService.getGroups).mockResolvedValue({
     groups: ['1', '2'].map(id => ({ id, name: id, color: '#f1c40f', note_ids: [] })),
   } as never);
@@ -200,13 +201,25 @@ it.each([
 it('borrar un grupo personal avisa de que las notas se conservan', async () => {
   const { result } = renderHook(() => useGroups(), { wrapper });
   await waitFor(() => expect(result.current.groups).toHaveLength(3));
-  vi.mocked(window.confirm).mockReturnValue(false);
+  vi.mocked(confirmDialogs.confirmDialog).mockResolvedValue(false);
   await act(async () => {
     await result.current.handleDeleteGroup('1');
   });
-  expect(window.confirm).toHaveBeenLastCalledWith(
-    '¿Eliminar este grupo? Sus notas no se borran: siguen en Notas.'
+  expect(confirmDialogs.confirmDialog).toHaveBeenLastCalledWith(
+    expect.objectContaining({ message: '¿Eliminar este grupo? Sus notas no se borran: siguen en Notas.' })
   );
+});
+
+it('no elimina un grupo si la selección cambia durante la pregunta', async () => {
+  const { result } = renderHook(() => useGroups(), { wrapper });
+  await waitFor(() => expect(result.current.groups).toHaveLength(3));
+  let answer!: (value: boolean) => void;
+  vi.mocked(confirmDialogs.confirmDialog).mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+  let pending!: Promise<void>;
+  act(() => { pending = result.current.handleDeleteGroup('1'); });
+  act(() => result.current.handleGroupSelect('2'));
+  await act(async () => { answer(true); await pending; });
+  expect(noteService.deleteGroup).not.toHaveBeenCalled();
 });
 
 it('un grupo compartido recién creado queda abierto y sin notas de otro', async () => {
