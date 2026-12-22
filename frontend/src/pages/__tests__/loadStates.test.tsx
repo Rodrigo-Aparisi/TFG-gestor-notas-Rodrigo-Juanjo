@@ -141,6 +141,8 @@ it('la ventana semanal conserva el formulario y el foco mientras carga otra sema
   vi.mocked(calendarService.getReminders).mockReturnValueOnce(new Promise(() => {}));
   fireEvent.change(date, { target: { value: '2027-03-01' } });
   expect(screen.getByText('Cargando calendario...')).toBeInTheDocument();
+  // La semana no se quita mientras tanto: si se quitara, el formulario saltaría de sitio
+  expect(document.querySelector('.weekdays-header')).not.toBeNull();
   expect(document.activeElement).toBe(date);
   expect(date).toHaveValue('2027-03-01');
 });

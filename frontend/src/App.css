@@ -319,8 +319,7 @@ body {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .loader-spinner,
-  .week-view-popup .loading-spinner {
+  .loader-spinner {
     animation: spin 1s linear infinite;
   }
 }

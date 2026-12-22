@@ -26,6 +26,7 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [currentWeekStart, setCurrentWeekStart] = useState(() => getWeekStart(new Date()));
   const [isLoading, setIsLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [focusedReminder, setFocusedReminder] = useState<Reminder | null>(null);
   const [reminderDetails, setReminderDetails] = useState<Reminder | null>(null);
@@ -79,6 +80,7 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
         }));
 
         setReminders(transformedReminders);
+        setHasLoaded(true);
       }
     } catch {
       if (request === lastRequest.current) {
@@ -224,7 +226,7 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
           </button>
 
           <div className="week-view-popup-title">
-            <h3>Vista Semanal</h3>
+            <h2>Vista Semanal</h2>
             <span className="week-range">{formatWeekRange(currentWeekStart)}</span>
           </div>
 
@@ -242,12 +244,11 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
         </div>
 
         <div className="week-view-popup-content">
-          {isLoading ? (
-            <div className="loading-container">
-              <div className="loading-spinner"></div>
-              <span>Cargando calendario...</span>
-            </div>
-          ) : loadError ? (
+          {/* Con sitio reservado y la semana sin quitar: si no, el formulario saltaría */}
+          <div className="week-loading" role="status">
+            {isLoading && 'Cargando calendario...'}
+          </div>
+          {loadError && (
             <div role="alert">
               <p>{loadError}</p>
               <button
@@ -258,7 +259,8 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
                 Reintentar
               </button>
             </div>
-          ) : (
+          )}
+          {hasLoaded && !loadError && (
             <>
               <WeekView
                 selectedDate={selectedDate}
@@ -307,21 +309,16 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
 
           {/* Fuera de la carga: al escribir la fecha cambia la semana y el campo no puede desaparecer */}
           {showCreateForm && (
-            <div className="create-reminder-form-container">
-              <h3>Nuevo Recordatorio</h3>
-              <ReminderForm
-                newReminder={newReminder}
-                selectedDate={selectedDate}
-                selectedStatus={selectedStatus}
-                setNewReminder={setNewReminder}
-                setSelectedStatus={setSelectedStatus}
-                handleCreateReminder={handleCreateReminder}
-                handleDateSelect={handleDateSelect}
-              />
-              <button className="cancel-create-button" onClick={() => setShowCreateForm(false)}>
-                Cancelar
-              </button>
-            </div>
+            <ReminderForm
+              newReminder={newReminder}
+              selectedDate={selectedDate}
+              selectedStatus={selectedStatus}
+              setNewReminder={setNewReminder}
+              setSelectedStatus={setSelectedStatus}
+              handleCreateReminder={handleCreateReminder}
+              handleDateSelect={handleDateSelect}
+              onCancel={() => setShowCreateForm(false)}
+            />
           )}
         </div>
 

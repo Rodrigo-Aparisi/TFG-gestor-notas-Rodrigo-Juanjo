@@ -125,6 +125,7 @@ test('la fecha y la hora de un recordatorio se leen enteras', async ({ page, req
   const user = await createUser(request);
   await loginUI(page, user);
   await page.goto('/reminders');
+  await page.getByRole('button', { name: 'Nuevo recordatorio' }).click();
   await page.locator('#reminder-date').fill('2030-12-22');
   await page.getByLabel('Incluir hora').check();
   for (const id of ['#reminder-date', '#reminder-time']) {

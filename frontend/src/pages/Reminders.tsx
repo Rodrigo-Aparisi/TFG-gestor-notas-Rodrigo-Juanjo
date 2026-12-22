@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { getFriendlyErrorMessage } from '../utils/errorMessages';
 import toast from 'react-hot-toast';
@@ -20,6 +20,10 @@ const Reminders: React.FC = () => {
   const requestedDate = new URLSearchParams(location.search).get('date');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [showForm, setShowForm] = useState(false);
+  const formWasOpen = useRef(false);
+  const openButton = useRef<HTMLButtonElement>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [reminders, setReminders] = useState<Reminder[]>([]);
@@ -77,7 +81,10 @@ const Reminders: React.FC = () => {
             dateTime: new Date(reminder.dateTime),
           }));
 
-          if (active) setReminders(transformedReminders);
+          if (active) {
+            setReminders(transformedReminders);
+            setHasLoaded(true);
+          }
         }
       } catch {
         if (active) setLoadError('No se pudieron cargar los recordatorios');
@@ -101,6 +108,12 @@ const Reminders: React.FC = () => {
     setCurrentMonth(new Date(date.getFullYear(), date.getMonth(), 1));
     setExpandedDay(date);
   }, [requestedDate]);
+
+  // Al cerrar el formulario, el foco vuelve al botón que lo abrió
+  useEffect(() => {
+    if (formWasOpen.current && !showForm) openButton.current?.focus();
+    formWasOpen.current = showForm;
+  }, [showForm]);
 
   // Restaurar overflow al desmontar para evitar que el scroll quede bloqueado
   useEffect(() => {
@@ -156,6 +169,8 @@ const Reminders: React.FC = () => {
           hasTime: false,
           sendEmail: false,
         });
+        setSelectedStatus(1);
+        setShowForm(false);
       }
     } catch (error) {
       console.error('Error:');
@@ -256,25 +271,48 @@ const Reminders: React.FC = () => {
     document.body.style.overflow = '';
   };
 
-  const handlePrevMonth = () => {
-    const newDate = new Date(currentMonth);
-    newDate.setMonth(newDate.getMonth() - 1);
-    setCurrentMonth(newDate);
-  };
-
-  const handleNextMonth = () => {
-    const newDate = new Date(currentMonth);
-    newDate.setMonth(newDate.getMonth() + 1);
-    setCurrentMonth(newDate);
-  };
+  const showReminders = (hasLoaded && !loadError) || reminders.length > 0;
 
   return (
     <div className="calendar-container">
-      {loading && (
-        <p role="status" aria-label="Carga de recordatorios">
-          Cargando recordatorios...
-        </p>
+      <div className="reminders-header">
+        <h1>Recordatorios</h1>
+        {!showForm && (
+          <button
+            type="button"
+            className="btn-primary"
+            ref={openButton}
+            onClick={() => setShowForm(true)}
+          >
+            Nuevo recordatorio
+          </button>
+        )}
+      </div>
+
+      {showForm && (
+        <ReminderForm
+          newReminder={newReminder}
+          selectedDate={selectedDate}
+          selectedStatus={selectedStatus}
+          setNewReminder={setNewReminder}
+          setSelectedStatus={setSelectedStatus}
+          handleCreateReminder={handleCreateReminder}
+          handleDateSelect={handleDateSelect}
+          onCancel={() => setShowForm(false)}
+        />
       )}
+
+      {/* Con sitio reservado: cargar otro mes no mueve la página */}
+      <div className="reminders-status">
+        {loading && (
+          <p role="status" aria-label="Carga de recordatorios">
+            Cargando recordatorios...
+          </p>
+        )}
+        {!loading && !loadError && reminders.length === 0 && (
+          <p>No hay recordatorios para mostrar</p>
+        )}
+      </div>
       {loadError && (
         <div role="alert">
           <p>{loadError}</p>
@@ -287,77 +325,35 @@ const Reminders: React.FC = () => {
           </button>
         </div>
       )}
-      {!loading && !loadError && reminders.length === 0 && <p>No hay recordatorios para mostrar</p>}
-      {
-        <>
-          <div className="calendar-header">
-            <button className="nav-button nav-button-prev" onClick={handlePrevMonth}>
-              {new Date(
-                currentMonth.getFullYear(),
-                currentMonth.getMonth() - 1,
-                1
-              ).toLocaleDateString('es-ES', { month: 'long' })}
-            </button>
 
-            <h2>{currentMonth.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}</h2>
+      {showReminders && (
+        <WeekView
+          selectedDate={selectedDate}
+          currentMonth={currentMonth}
+          reminders={reminders}
+          focusedReminder={focusedReminder}
+          onDateSelect={handleDateSelect}
+          onReminderClick={handleReminderClick}
+          onShowMore={setExpandedDay}
+        />
+      )}
 
-            <button className="nav-button nav-button-next" onClick={handleNextMonth}>
-              {new Date(
-                currentMonth.getFullYear(),
-                currentMonth.getMonth() + 1,
-                1
-              ).toLocaleDateString('es-ES', { month: 'long' })}
-            </button>
-          </div>
-
-          <div className="main">
-            {((!loading && !loadError) || reminders.length > 0) && (
-              <WeekView
-                selectedDate={selectedDate}
-                currentMonth={currentMonth}
-                reminders={reminders}
-                focusedReminder={focusedReminder}
-                onDateSelect={handleDateSelect}
-                onReminderClick={handleReminderClick}
-                onShowMore={setExpandedDay}
-              />
-            )}
-
-            <div className="calendar-and-form">
-              <div className="calendar-mini-grid">
-                <MiniCalendar
-                  currentMonth={currentMonth}
-                  selectedDate={selectedDate}
-                  reminders={reminders}
-                  onDateSelect={handleDateSelect}
-                  onMonthChange={setCurrentMonth}
-                />
-              </div>
-
-              {/* Nuevo componente Dashboard */}
-              <div className="reminder-dashboard-container">
-                {((!loading && !loadError) || reminders.length > 0) && (
-                  <ReminderDashboard
-                    reminders={reminders}
-                    onReminderClick={handleReminderClick}
-                    selectedDate={selectedDate}
-                  />
-                )}
-              </div>
-
-              <ReminderForm
-                newReminder={newReminder}
-                selectedDate={selectedDate}
-                selectedStatus={selectedStatus}
-                setNewReminder={setNewReminder}
-                setSelectedStatus={setSelectedStatus}
-                handleCreateReminder={handleCreateReminder}
-                handleDateSelect={handleDateSelect}
-              />
-            </div>
-          </div>
-        </>
-      }
+      <div className="month-and-list">
+        <MiniCalendar
+          currentMonth={currentMonth}
+          selectedDate={selectedDate}
+          reminders={reminders}
+          onDateSelect={handleDateSelect}
+          onMonthChange={setCurrentMonth}
+        />
+        {showReminders && (
+          <ReminderDashboard
+            reminders={reminders}
+            onReminderClick={handleReminderClick}
+            selectedDate={selectedDate}
+          />
+        )}
+      </div>
 
       {expandedDay && (
         <ReminderPopup

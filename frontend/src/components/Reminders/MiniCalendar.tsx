@@ -74,6 +74,7 @@ const MiniCalendar: React.FC<MiniCalendarProps> = ({
       <div className="mini-calendar-header">
         <button
           className="nav-button"
+          aria-label="Mes anterior"
           onClick={() => {
             const newDate = new Date(currentMonth);
             newDate.setMonth(newDate.getMonth() - 1);
@@ -85,6 +86,7 @@ const MiniCalendar: React.FC<MiniCalendarProps> = ({
         <span>{currentMonth.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}</span>
         <button
           className="nav-button"
+          aria-label="Mes siguiente"
           onClick={() => {
             const newDate = new Date(currentMonth);
             newDate.setMonth(newDate.getMonth() + 1);

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { NewReminder } from '../../types';
 import { useDateInput } from '../../hooks/useDateInput';
 import StatusSelector from './StatusSelector';
@@ -11,6 +11,7 @@ interface ReminderFormProps {
   setSelectedStatus: React.Dispatch<React.SetStateAction<number>>;
   handleCreateReminder: () => Promise<void>;
   handleDateSelect: (date: Date) => void;
+  onCancel: () => void;
 }
 
 const ReminderForm: React.FC<ReminderFormProps> = ({
@@ -21,18 +22,23 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
   setSelectedStatus,
   handleCreateReminder,
   handleDateSelect,
+  onCancel,
 }) => {
   const { dateError, dateValue, handleDateChange, clearDraft } = useDateInput(selectedDate, day =>
     handleDateSelect(new Date(`${day}T12:00:00`))
   );
   const [busy, setBusy] = useState(false);
+  const titleField = useRef<HTMLInputElement>(null);
   const timeError = newReminder.hasTime && !newReminder.time ? 'Elige una hora válida' : '';
+
+  useEffect(() => titleField.current?.focus(), []);
 
   // Un día elegido en el calendario sustituye a lo que hubiera a medias en el campo
   useEffect(() => clearDraft(), [selectedDate, clearDraft]);
 
   return (
     <div className="reminder-form">
+      <h2>Nuevo recordatorio</h2>
       {(dateError || timeError) && <p role="alert">{dateError || timeError}</p>}
       <label htmlFor="reminder-title" className="sr-only">
         Título del recordatorio
@@ -40,6 +46,7 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
       <input
         id="reminder-title"
         type="text"
+        ref={titleField}
         placeholder="Título del recordatorio"
         value={newReminder.title}
         onChange={e => setNewReminder(prev => ({ ...prev, title: e.target.value }))}
@@ -95,7 +102,6 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
         </div>
       </div>
 
-      {/* Checkbox para notificación por email con el nuevo estilo */}
       <div className="form-check email-notification-check">
         <input
           type="checkbox"
@@ -112,21 +118,26 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
       </div>
 
       <StatusSelector value={selectedStatus} onChange={setSelectedStatus} />
-      <button
-        className="btn-primary"
-        disabled={busy || !!dateError || !!timeError}
-        onClick={async () => {
-          if (busy) return;
-          setBusy(true);
-          try {
-            await handleCreateReminder();
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        Crear Recordatorio
-      </button>
+      <div className="reminder-form-actions">
+        <button type="button" disabled={busy} onClick={onCancel}>
+          Cancelar
+        </button>
+        <button
+          className="btn-primary"
+          disabled={busy || !!dateError || !!timeError}
+          onClick={async () => {
+            if (busy) return;
+            setBusy(true);
+            try {
+              await handleCreateReminder();
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          Crear Recordatorio
+        </button>
+      </div>
     </div>
   );
 };

@@ -66,6 +66,7 @@ it('R5 crear sin fecha no propaga Invalid Date', () => {
       setSelectedStatus={vi.fn()}
       handleCreateReminder={vi.fn()}
       handleDateSelect={select}
+      onCancel={vi.fn()}
     />
   );
   fireEvent.change(screen.getByLabelText('Fecha del recordatorio'), {
@@ -93,6 +94,7 @@ function FormView({ date, select }: { date: Date; select: (date: Date) => void }
       setSelectedStatus={vi.fn()}
       handleCreateReminder={vi.fn()}
       handleDateSelect={select}
+      onCancel={vi.fn()}
     />
   );
 }

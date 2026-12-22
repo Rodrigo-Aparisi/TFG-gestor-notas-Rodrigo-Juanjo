@@ -87,6 +87,7 @@ test('un recordatorio a 45 minutos llega por correo una sola vez', async ({ page
     const when = new Date(Date.now() + 45 * 60_000);
     const day = madridDate(when);
     const time = madridTime(when);
+    await page.getByRole('button', { name: 'Nuevo recordatorio' }).click();
     await page.locator('#reminder-title').fill('Aviso de fiabilidad');
     await page.locator('#reminder-description').fill('Entrega única');
     await page.locator('#reminder-date').fill(day);

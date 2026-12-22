@@ -32,6 +32,7 @@ test('recordatorio: crear, editar y completar; la hora mostrada es la guardada',
 
   const title = `Recordatorio e2e ${Date.now() % 100000}`;
   const day = madridDate(new Date(Date.now() + 86400000)); // mañana
+  await page.getByRole('button', { name: 'Nuevo recordatorio' }).click();
   await page.locator('#reminder-title').fill(title);
   await page.locator('#reminder-description').fill('Creado por Playwright');
   await page.locator('#reminder-date').fill(day);
@@ -69,6 +70,7 @@ test('recordatorio: crear, editar y completar; la hora mostrada es la guardada',
   expect(Number(stored.statusId)).toBe(2);
 
   await page.reload();
+  await page.getByRole('button', { name: 'Nuevo recordatorio' }).click();
   await page.locator('#reminder-date').fill(day);
   await expect(pill.locator('.reminder-time')).toHaveText('11:45');
   await expect(pill).toHaveClass(/status-2/);
@@ -104,6 +106,7 @@ test('recordatorio: la fecha se puede escribir con el teclado al crear y al edit
   await page.goto('/reminders');
 
   const title = `Fecha a mano ${Date.now() % 100000}`;
+  await page.getByRole('button', { name: 'Nuevo recordatorio' }).click();
   await page.locator('#reminder-title').fill(title);
 
   // Un error anterior se va al elegir un día en el calendario pequeño
