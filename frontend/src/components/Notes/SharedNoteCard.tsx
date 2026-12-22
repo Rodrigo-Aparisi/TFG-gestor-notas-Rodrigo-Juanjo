@@ -199,7 +199,7 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
               Exportar TXT
             </button>
             <button type="button" className="share-secondary" onClick={() => handleExport('pdf')}>
-              Exportar PDF
+              Imprimir / PDF
             </button>
           </div>
         )}

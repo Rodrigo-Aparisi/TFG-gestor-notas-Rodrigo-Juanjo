@@ -185,6 +185,13 @@
   gap: 10px;
 }
 
+/* Si no caben en una fila, cada uno ocupa la suya entera */
+@media (max-width: 480px) {
+  :where(.calendar-container, .week-view-popup) .reminder-form-actions > button {
+    flex: 1 1 auto;
+  }
+}
+
 :where(.calendar-container, .week-view-popup) .reminder-time {
   color: var(--color-ink);
   font-size: 0.9rem;
@@ -1225,6 +1232,14 @@
 
 :where(.calendar-container, .week-view-popup) .rd-date-filter-button.rd-active {
   background-color: var(--color-chosen);
+}
+
+/* Con la lista estrecha no cabe hacia la derecha: el calendario se abre hacia dentro */
+@media screen and (max-width: 1023px) {
+  :where(.calendar-container, .week-view-popup) .rd-mini-calendar-dropdown {
+    right: 0;
+    left: auto;
+  }
 }
 
 /* En dispositivos móviles, ajustar la posición del dropdown */

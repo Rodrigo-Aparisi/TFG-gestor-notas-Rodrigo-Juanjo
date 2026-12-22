@@ -536,6 +536,28 @@ test('estilo: cada página pública se ve igual vengas de donde vengas', async (
   await sameLooks(page, ['/', '/login', '/forgot-password']);
 });
 
+test('filtro de fecha: el calendario y su explicación se ven enteros', async ({
+  page,
+  request,
+}) => {
+  const user = await createUser(request);
+  await createNotes(request, user, ['Primera']);
+  await createReminders(request, user, ['Comprar entradas']);
+  await loginUI(page, user);
+  for (const [path, calendar] of [
+    ['/notes', '.mini-calendar-dropdown'],
+    ['/reminders', '.rd-mini-calendar-dropdown'],
+  ]) {
+    await page.goto(path);
+    await page.getByTitle('Filtrar por fecha').click();
+    await expect(page.locator(calendar)).toBeVisible();
+    await atEveryWidth(page, async () => {
+      await expectInsideScreen(page, calendar);
+      await expectTextInsideOf(page, calendar);
+    });
+  }
+});
+
 test('estilo: cada página de la cuenta se ve igual vengas de donde vengas', async ({
   page,
   request,

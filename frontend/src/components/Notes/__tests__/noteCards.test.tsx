@@ -119,6 +119,23 @@ it('can_edit falso deja Exportar y quita edición, imagen y Eliminar', () => {
   expect(view.container.querySelector('input[type="file"]')).toBeNull();
   expect(screen.getByTitle('Exportar nota')).toBeInTheDocument();
 });
+it('U11 el botón que abre la ventana de imprimir lo dice', () => {
+  const note = { ...shared, id: 'g', group_id: 'grupo', can_edit: false } as unknown as GroupNote;
+  const group = render(
+    <GroupNotes
+      note={note}
+      currentUserId="u"
+      onEditNote={vi.fn()}
+      onDeleteNote={vi.fn()}
+      handleExportNote={vi.fn()}
+    />
+  );
+  fireEvent.click(screen.getByTitle('Exportar nota'));
+  expect(screen.getByRole('button', { name: 'Imprimir / PDF' })).toBeInTheDocument();
+  group.unmount();
+  render(<SharedNoteCard note={{ ...shared, can_edit: false }} {...props} />);
+  expect(screen.getByRole('button', { name: 'Imprimir / PDF' })).toBeInTheDocument();
+});
 it('una nota de grupo envía solo el campo cambiado, sin versión', async () => {
   const note = { ...shared, id: 'g', group_id: 'grupo', can_edit: true } as unknown as GroupNote;
   vi.mocked(api.put).mockResolvedValue({ data: { note: { ...note, title: 'Nueva' } } });
@@ -176,6 +193,7 @@ it('usar los menús o elegir una imagen no abre la nota', () => {
   fireEvent.click(screen.getByTitle('Listas'));
   fireEvent.click(screen.getByText('Lista con viñetas'));
   fireEvent.click(screen.getByTitle('Exportar'));
+  expect(screen.getByRole('menuitem', { name: 'Imprimir / PDF' })).toBeInTheDocument();
   fireEvent.click(screen.getByText('TXT'));
   fireEvent.click(screen.getByTitle('Insertar imagen'));
   expect(handleFocus).not.toHaveBeenCalled();

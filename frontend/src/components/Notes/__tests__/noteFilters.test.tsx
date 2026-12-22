@@ -165,3 +165,22 @@ it('cancelar una nota nueva pregunta solo si hay algo escrito', () => {
   expect(setIsExpanded).toHaveBeenCalledWith(false);
   confirm.mockRestore();
 });
+it('U10 la lupa lleva el cursor a la casilla, pero cargar la página no', async () => {
+  const filtered = vi.fn();
+  const view = render(<NoteSort notes={notes} onNotesFiltered={filtered} />);
+  await waitFor(() => expect(filtered).toHaveBeenCalled());
+  fireEvent.click(screen.getByTitle('Buscar en notas'));
+  expect(screen.getByPlaceholderText('Buscar en notas...')).toHaveFocus();
+  view.unmount();
+
+  // La casilla se recuerda abierta: al volver a entrar no debe robar el cursor
+  filtered.mockClear();
+  render(<NoteSort notes={notes} onNotesFiltered={filtered} />);
+  await waitFor(() => expect(filtered).toHaveBeenCalled());
+  expect(screen.getByPlaceholderText('Buscar en notas...')).not.toHaveFocus();
+});
+it('U10 el filtro de fecha explica cómo elegir un día o un rango', () => {
+  render(<DateFilter notes={notes} onDateFilter={vi.fn()} onClearFilter={vi.fn()} />);
+  fireEvent.click(screen.getByTitle('Filtrar por fecha'));
+  expect(screen.getByText(/Pulsa un día para ver solo ese/)).toBeVisible();
+});

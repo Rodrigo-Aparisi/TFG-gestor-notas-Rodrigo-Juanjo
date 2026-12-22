@@ -147,6 +147,14 @@ button:hover,
   font: inherit;
 }
 
+/* Explicación bajo el calendario de los filtros de fecha */
+.date-hint {
+  margin: 10px 0 0;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
 ::placeholder {
   color: var(--color-muted);
   opacity: 1;

@@ -330,6 +330,9 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({ reminders, onRemi
                   ))}
                 </div>
                 <div className="rd-mini-calendar-days">{generateCalendarDays()}</div>
+                <p className="date-hint">
+                  Pulsa un día para ver solo ese, y otro para ver el rango.
+                </p>
 
                 {startDate && (
                   <div className="rd-date-range-info">

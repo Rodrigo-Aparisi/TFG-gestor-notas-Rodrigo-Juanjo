@@ -207,6 +207,7 @@ const DateFilter: React.FC<DateFilterProps> = ({
             ))}
           </div>
           <div className="mini-calendar-days">{generateCalendarDays()}</div>
+          <p className="date-hint">Pulsa un día para ver solo ese, y otro para ver el rango.</p>
 
           {isFiltering && (
             <div className="date-range-info">

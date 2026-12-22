@@ -67,6 +67,12 @@ const NoteSort: React.FC<NoteSortProps> = ({
   );
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  // Solo la lupa lleva el cursor a la casilla: si ya estaba abierta al cargar, no lo roba
+  const openedByButton = useRef(false);
+  useEffect(() => {
+    if (showSearch && openedByButton.current) searchRef.current?.focus();
+  }, [showSearch]);
   const closeMenu = useCallback(() => setIsMenuOpen(false), []);
   useClickOutside(dropdownRef, closeMenu, isMenuOpen);
   useEffect(() => {
@@ -122,6 +128,7 @@ const NoteSort: React.FC<NoteSortProps> = ({
       {showSearch && (
         <div className="search-container">
           <input
+            ref={searchRef}
             type="text"
             placeholder="Buscar en notas..."
             value={searchText}
@@ -207,6 +214,7 @@ const NoteSort: React.FC<NoteSortProps> = ({
             className="search-button"
             onClick={() => {
               const newShowSearch = !showSearch;
+              openedByButton.current = newShowSearch;
               setShowSearch(newShowSearch);
               localStorage.setItem('notesShowSearch', newShowSearch.toString());
             }}

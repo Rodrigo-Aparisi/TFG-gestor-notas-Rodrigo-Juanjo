@@ -217,7 +217,7 @@ const NoteActionsMenuBase: React.FC<NoteActionsMenuBaseProps> = ({
                     }}
                   >
                     <LocalIcon className="fas fa-file-pdf" />
-                    PDF
+                    Imprimir / PDF
                   </button>
                   <button
                     role="menuitem"

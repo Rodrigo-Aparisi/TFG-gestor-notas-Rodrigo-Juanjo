@@ -142,7 +142,7 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
                     setShowExportMenu(false);
                   }}
                 >
-                  PDF
+                  Imprimir / PDF
                 </button>
                 <button
                   onClick={e => {
