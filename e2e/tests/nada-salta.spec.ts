@@ -155,6 +155,50 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
   });
 }
 
+for (const [name, viewport] of [
+  ['escritorio', DESKTOP],
+  ['móvil', MOBILE],
+] as const) {
+  test(`marcar una nota no mueve nada y la barra queda a mano (${name})`, async ({
+    page,
+    request,
+  }) => {
+    const user = await createUser(request);
+    const [oldest] = await createNotes(request, user, 7);
+    const group = { name: 'Casa', color: '#4caf50', noteIds: [] };
+    const headers = auth(await apiToken(request, user));
+    expect((await request.post('/api/groups', { data: group, headers })).ok()).toBe(true);
+    await page.setViewportSize(viewport);
+    await loginUI(page, user);
+    await expect(page.locator('.note-card')).toHaveCount(7);
+    await page.evaluate(() => (document.body.scrollTop = document.body.scrollHeight));
+    const before = { scroll: await scrollTop(page), places: await places(page) };
+
+    const mark = card(page, oldest).getByTitle(/marcar/i);
+    await mark.click();
+    const bar = page.locator('.bulk-actions-menu');
+    await expect(bar).toContainText('1 nota seleccionada');
+    expect(await places(page)).toEqual(before.places);
+    await expect(bar).toBeInViewport({ ratio: 1 });
+
+    // Tampoco tapa la última nota
+    const [note, top] = [await card(page, oldest).boundingBox(), (await bar.boundingBox())!.y];
+    expect(note!.y + note!.height).toBeLessThanOrEqual(top);
+
+    // Y todo lo que ofrece cabe en la pantalla
+    for (const button of await bar.getByRole('button').all())
+      await expect(button).toBeInViewport({ ratio: 1 });
+    await bar.getByRole('button', { name: 'Añadir a grupo' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Casa' })).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Escape');
+
+    await mark.click();
+    await expect(bar).toHaveCount(0);
+    expect(await scrollTop(page)).toBe(before.scroll);
+    expect(await places(page)).toEqual(before.places);
+  });
+}
+
 test('las notas aparecen ya en su sitio al cargar la página', async ({ page, request }) => {
   const user = await createUser(request);
   await createNotes(request, user, 7);

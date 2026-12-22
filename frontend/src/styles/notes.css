@@ -485,19 +485,35 @@
   cursor: not-allowed;
 }
 
-/* === MENU SUPERIOR === */
+/* === BARRA DE LAS NOTAS MARCADAS === */
+/* Flota abajo: aparece sin empujar la lista y se ve desde cualquier punto de la página */
 :where(.notes-layout, .groups-layout) .bulk-actions-menu {
-  position: relative;
-  width: 100%;
+  position: fixed;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 20px);
   background-color: var(--color-panel);
   border: 1px solid var(--color-line);
   border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 50%);
   padding: 12px 20px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 20px;
-  z-index: 2;
+  gap: 24px;
+  z-index: 90;
+}
+
+/* El hueco de la barra está siempre: si apareciera con ella, al desmarcar saltaría la página */
+:where(.notes-layout, .groups-layout) .notes-main:has(.masonry-grid) {
+  padding-bottom: 100px;
+}
+
+/* Al recorrer la lista con el tabulador, la barra no tapa lo que se enfoca */
+body:has(.bulk-actions-menu) {
+  scroll-padding-bottom: 100px;
 }
 
 :where(.notes-layout, .groups-layout) .bulk-actions-menu:not(.visible) {
@@ -1386,6 +1402,16 @@
   :where(.notes-layout, .groups-layout) .bulk-actions-menu {
     flex-direction: column;
     gap: 10px;
+    width: calc(100vw - 20px);
+    padding: 10px;
+  }
+
+  :where(.notes-layout, .groups-layout) .notes-main:has(.masonry-grid) {
+    padding-bottom: 180px;
+  }
+
+  body:has(.bulk-actions-menu) {
+    scroll-padding-bottom: 180px;
   }
 
   :where(.notes-layout, .groups-layout) .bulk-actions-menu .left-section,
@@ -1394,6 +1420,8 @@
   }
 
   :where(.notes-layout, .groups-layout) .bulk-actions-menu .right-section {
+    flex-wrap: wrap;
+    gap: 8px;
     justify-content: space-between;
   }
 
