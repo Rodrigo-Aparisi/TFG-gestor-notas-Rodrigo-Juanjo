@@ -1,9 +1,8 @@
 import React from 'react';
-import Masonry from 'react-masonry-css';
 import { useNotesContext } from '../../contexts/NotesContext';
 import { Note } from '../../types';
 import NoteCard from './NoteCard';
-import { noteColumns } from '../../utils/noteColumns';
+import NoteColumns from './NoteColumns';
 import NoteSlot from './NoteSlot';
 import ListMotion from './ListMotion';
 
@@ -38,17 +37,13 @@ const NotesGrid: React.FC<NotesGridProps> = ({ notes, isLoading, emptyText }) =>
 
   return (
     <ListMotion ids={notes.map(note => note.id)}>
-      <Masonry
-        breakpointCols={noteColumns}
-        className="masonry-grid"
-        columnClassName="masonry-grid_column"
-      >
+      <NoteColumns>
         {notes.map(note => (
           <NoteSlot key={note.id} enlarged={focusedNoteId === note.id}>
             <NoteCard note={note} />
           </NoteSlot>
         ))}
-      </Masonry>
+      </NoteColumns>
     </ListMotion>
   );
 };

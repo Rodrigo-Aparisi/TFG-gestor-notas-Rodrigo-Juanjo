@@ -5,8 +5,7 @@ import { useNotes } from '../hooks/useNotes';
 import { useGroups } from '../hooks/useNoteGroups';
 import GroupSidebar from '../components/Notes/GroupSidebar';
 import { FaTrash } from 'react-icons/fa';
-import Masonry from 'react-masonry-css';
-import { noteColumns } from '../utils/noteColumns';
+import NoteColumns from '../components/Notes/NoteColumns';
 
 const Trash: React.FC = () => {
   // Hooks personalizados
@@ -34,11 +33,7 @@ const Trash: React.FC = () => {
     }
 
     return (
-      <Masonry
-        breakpointCols={noteColumns}
-        className="masonry-grid"
-        columnClassName="masonry-grid_column"
-      >
+      <NoteColumns>
         {trashNotes.map(note => (
           <div key={note.id} className="note-card trash-note-card">
             <div className="note-content">
@@ -72,7 +67,7 @@ const Trash: React.FC = () => {
             </div>
           </div>
         ))}
-      </Masonry>
+      </NoteColumns>
     );
   };
 

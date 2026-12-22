@@ -154,3 +154,28 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     expect(tops[tops.length - 1]).toBe(Math.min(...tops));
   });
 }
+
+test('las notas aparecen ya en su sitio al cargar la página', async ({ page, request }) => {
+  const user = await createUser(request);
+  await createNotes(request, user, 7);
+  await page.setViewportSize(DESKTOP);
+  await loginUI(page, user);
+  await page.addInitScript(() => {
+    const seen = new Set<string>();
+    Object.assign(window, { seen });
+    const sample = () => {
+      const cards = [...document.querySelectorAll('.note-card')].map(el => {
+        const { left, top, width, height } = el.getBoundingClientRect();
+        return [left, top, width, height].map(Math.round).join();
+      });
+      if (cards.length) seen.add(cards.join(' '));
+      requestAnimationFrame(sample);
+    };
+    sample();
+  });
+  await page.reload();
+  await expect(page.locator('.note-card')).toHaveCount(7);
+  await page.waitForTimeout(300);
+  const seen = await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen]);
+  expect(seen).toHaveLength(1);
+});
