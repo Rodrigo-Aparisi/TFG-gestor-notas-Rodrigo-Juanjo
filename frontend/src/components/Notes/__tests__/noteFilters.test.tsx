@@ -1,0 +1,47 @@
+import React from 'react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { beforeEach, afterEach, it, expect, vi } from 'vitest';
+import NoteSort from '../NoteSort';
+import DateFilter from '../DateFilter';
+import GroupSidebar from '../GroupSidebar';
+import CreateNoteForm from '../CreateNoteForm';
+import { Note } from '../../../types';
+import { noteService } from '../../../services/api';
+vi.mock('../../../services/api', () => ({ noteService: { getUserSortPreferences: vi.fn(), saveUserSortPreferences: vi.fn() } }));
+const notes = [{ id: 'a', title: 'Alfa', content: '', created_at: '2026-01-01', updated_at: '2026-02-01' }, { id: 'b', title: 'Beta', content: '', created_at: '2026-01-02', updated_at: '2026-01-02' }] as Note[];
+beforeEach(() => { vi.mocked(noteService.getUserSortPreferences).mockResolvedValue({ success: true, preferences: { sortType: 'date', sortDirection: 'desc' } }); });
+afterEach(() => { vi.useRealTimers(); localStorage.clear(); });
+it('N7 ordena por modificación y mantiene las fijadas en otros órdenes', async () => {
+ const filtered = vi.fn(); const view = render(<NoteSort notes={notes} onNotesFiltered={filtered} />);
+ await waitFor(() => expect(filtered).toHaveBeenLastCalledWith(notes));
+ view.rerender(<NoteSort notes={[notes[0], { ...notes[1], is_pinned: true }]} onNotesFiltered={filtered} />);
+ await waitFor(() => expect(filtered.mock.lastCall?.[0][0].id).toBe('b'));
+});
+it('N3 mantiene búsqueda al refrescar y vacía resultados al borrar la última', async () => {
+ const filtered = vi.fn(); const view = render(<NoteSort notes={notes} onNotesFiltered={filtered} />);
+ await waitFor(() => expect(filtered).toHaveBeenCalled());
+ fireEvent.click(screen.getByTitle('Buscar en notas'));
+ fireEvent.change(screen.getByPlaceholderText('Buscar en notas...'), { target: { value: 'Alfa' } });
+ view.rerender(<NoteSort notes={[]} onNotesFiltered={filtered} />);
+ await waitFor(() => expect(filtered).toHaveBeenLastCalledWith([]));
+ expect(screen.getByPlaceholderText('Buscar en notas...')).toHaveValue('Alfa');
+});
+it('N8 desde enero 31 avanza a febrero', () => {
+ vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 0, 31));
+ render(<DateFilter notes={notes} onDateFilter={vi.fn()} onClearFilter={vi.fn()} />);
+ fireEvent.click(screen.getByTitle('Filtrar por fecha'));
+ fireEvent.click(screen.getByRole('button', { name: '>' }));
+ expect(screen.getByText('febrero de 2026')).toBeVisible();
+});
+it('P1 no muestra lápiz ni flechas sin acciones', () => {
+ render(<GroupSidebar groups={[{ id: 'a', name: 'A', color: '', noteIds: [] }, { id: 'b', name: 'B', color: '', noteIds: [] }]} activeGroup="trash" onGroupSelect={vi.fn()} onDeleteGroup={vi.fn()} />);
+ expect(screen.queryByTitle('Editar grupo')).toBeNull();
+ expect(screen.queryByTitle('Mover hacia abajo')).toBeNull();
+});
+it('N9 N11 nota nueva fallida queda abierta y no ofrece exportar', async () => {
+ const close = vi.fn();
+ render(<CreateNoteForm newNote={{ title: 'Título', content: 'Texto', images: [] }} isExpanded isLoading={false} setNewNote={vi.fn()} setIsExpanded={close} handleCreateNote={vi.fn().mockResolvedValue(false)} handleKeyDown={vi.fn()} insertList={vi.fn()} handleImageUpload={vi.fn()} autoResizeTextarea={vi.fn()} handleExportNote={vi.fn()} />);
+ fireEvent.click(screen.getByRole('button', { name: /Crear/ }));
+ await waitFor(() => expect(close).not.toHaveBeenCalled());
+ expect(screen.queryByTitle('Exportar')).toBeNull();
+});
