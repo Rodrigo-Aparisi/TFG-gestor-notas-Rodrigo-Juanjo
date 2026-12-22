@@ -48,6 +48,7 @@
 
 /* El hueco de cada tarjeta; la tarjeta lo llena (en grupos, hasta el alto de la fila) */
 :where(.notes-layout, .groups-layout) .note-slot {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }

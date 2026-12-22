@@ -20,6 +20,8 @@ export default class NoteSlot extends Component<NoteSlotProps> {
 
   componentDidUpdate(_: NoteSlotProps, __: unknown, height: number | null) {
     const style = this.slot.current?.style;
+    // Si aún se deslizaba (ListMotion), la ampliada se colocaría respecto a su hueco y no a la pantalla
+    if (this.props.enlarged) this.slot.current?.getAnimations?.().forEach(a => a.cancel());
     if (height !== null) style?.setProperty('height', `${height}px`);
     else if (!this.props.enlarged) style?.removeProperty('height');
   }

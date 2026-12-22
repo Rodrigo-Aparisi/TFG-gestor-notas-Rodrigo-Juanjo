@@ -115,3 +115,42 @@ test('ampliar una nota no mueve las demás cuando el navegador muestra su barra'
     await browser.close();
   }
 });
+
+/** Alturas por las que pasa una tarjeta, fotograma a fotograma, mientras se hace algo. */
+async function path(page: Page, id: string, action: () => Promise<void>) {
+  await page.evaluate(noteId => {
+    const tops: number[] = [];
+    Object.assign(window, { tops });
+    const sample = () => {
+      const el = document.querySelector(`.note-card[data-note-id="${noteId}"]`);
+      const top = el && Math.round(el.getBoundingClientRect().top + document.body.scrollTop);
+      if (top !== null && tops[tops.length - 1] !== top) tops.push(top);
+      requestAnimationFrame(sample);
+    };
+    sample();
+  }, id);
+  await action();
+  await expect(page.locator('.note-card').first()).toHaveAttribute('data-note-id', id);
+  await page.waitForTimeout(500);
+  return page.evaluate(() => (window as unknown as { tops: number[] }).tops);
+}
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`la nota editada va al primer sitio (movimiento: ${reducedMotion})`, async ({
+    page,
+    request,
+  }) => {
+    const user = await createUser(request);
+    const [oldest] = await createNotes(request, user, 7);
+    await page.emulateMedia({ reducedMotion });
+    await page.setViewportSize(DESKTOP);
+    await loginUI(page, user);
+    await expect(page.locator('.note-card')).toHaveCount(7);
+    const text = card(page, oldest).getByRole('textbox', { name: 'Contenido de la nota' });
+    await text.fill('Texto cambiado');
+    const tops = await path(page, oldest, () => text.blur());
+    if (reducedMotion === 'reduce') expect(tops).toHaveLength(2);
+    else expect(tops.length).toBeGreaterThan(5);
+    expect(tops[tops.length - 1]).toBe(Math.min(...tops));
+  });
+}

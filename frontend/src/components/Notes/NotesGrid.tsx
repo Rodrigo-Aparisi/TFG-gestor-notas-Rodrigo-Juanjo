@@ -5,6 +5,7 @@ import { Note } from '../../types';
 import NoteCard from './NoteCard';
 import { noteColumns } from '../../utils/noteColumns';
 import NoteSlot from './NoteSlot';
+import ListMotion from './ListMotion';
 
 // Simplified interface - context provides all handlers
 interface NotesGridProps {
@@ -36,17 +37,19 @@ const NotesGrid: React.FC<NotesGridProps> = ({ notes, isLoading, emptyText }) =>
   }
 
   return (
-    <Masonry
-      breakpointCols={noteColumns}
-      className="masonry-grid"
-      columnClassName="masonry-grid_column"
-    >
-      {notes.map(note => (
-        <NoteSlot key={note.id} enlarged={focusedNoteId === note.id}>
-          <NoteCard note={note} />
-        </NoteSlot>
-      ))}
-    </Masonry>
+    <ListMotion ids={notes.map(note => note.id)}>
+      <Masonry
+        breakpointCols={noteColumns}
+        className="masonry-grid"
+        columnClassName="masonry-grid_column"
+      >
+        {notes.map(note => (
+          <NoteSlot key={note.id} enlarged={focusedNoteId === note.id}>
+            <NoteCard note={note} />
+          </NoteSlot>
+        ))}
+      </Masonry>
+    </ListMotion>
   );
 };
 
