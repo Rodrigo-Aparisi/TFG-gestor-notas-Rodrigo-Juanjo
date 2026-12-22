@@ -1,4 +1,4 @@
-import { APIRequestContext, expect, test } from '@playwright/test';
+import { APIRequestContext, expect, Locator, test } from '@playwright/test';
 import { apiToken, auth, createUser, loginUI } from '../helpers/users';
 
 const TZ = 'Europe/Madrid';
@@ -72,4 +72,55 @@ test('recordatorio: crear, editar y completar; la hora mostrada es la guardada',
   await page.locator('#reminder-date').fill(day);
   await expect(pill.locator('.reminder-time')).toHaveText('11:45');
   await expect(pill).toHaveClass(/status-2/);
+});
+
+test('recordatorio: la fecha se puede escribir con el teclado al crear y al editar', async ({
+  page,
+  request,
+}) => {
+  const user = await createUser(request);
+  const token = await apiToken(request, user);
+  await loginUI(page, user);
+  await page.goto('/reminders');
+
+  // Escribe la fecha como una persona: día, mes y año, cifra a cifra, desde la parte del día
+  const type = async (field: Locator, day: string) => {
+    const [y, m, d] = day.split('-');
+    const box = (await field.boundingBox())!;
+    await field.click({ position: { x: 14, y: box.height / 2 } });
+    await page.keyboard.type(`${d}${m}${y}`, { delay: 60 });
+    await expect(field).toHaveValue(day);
+  };
+
+  const title = `Fecha a mano ${Date.now() % 100000}`;
+  await page.locator('#reminder-title').fill(title);
+
+  // Un error anterior se va al elegir un día en el calendario pequeño
+  await page.locator('#reminder-date').fill('');
+  await expect(page.getByText('Elige una fecha válida')).toBeVisible();
+  await page.locator('.mini-day:not(.other-month)').filter({ hasText: /^15$/ }).click();
+  await expect(page.getByText('Elige una fecha válida')).toHaveCount(0);
+
+  const day = madridDate(new Date(Date.now() + 2 * 86400000));
+  await type(page.locator('#reminder-date'), day);
+  const created = page.waitForResponse(
+    r => r.url().endsWith('/api/reminders') && r.request().method() === 'POST'
+  );
+  await page.getByRole('button', { name: 'Crear Recordatorio' }).click();
+  const response = await created;
+  expect(response.status()).toBe(201);
+  const { id } = (await response.json()).reminder;
+  expect(madridDate(new Date((await storedReminder(request, token, id)).dateTime))).toBe(day);
+
+  await page.locator(`.weekdays-header .reminder-pill[title="${title}"]`).click();
+  await page.getByRole('button', { name: 'Editar recordatorio' }).click();
+  const edit = page.locator('.reminder-edit-content');
+  const nextDay = madridDate(new Date(Date.now() + 3 * 86400000));
+  await type(edit.locator('input[type="date"]'), nextDay);
+  const updated = page.waitForResponse(
+    r => r.url().endsWith(`/api/reminders/${id}`) && r.request().method() === 'PUT'
+  );
+  await edit.getByRole('button', { name: 'Guardar' }).click();
+  expect((await updated).status()).toBe(200);
+  expect(madridDate(new Date((await storedReminder(request, token, id)).dateTime))).toBe(nextDay);
 });

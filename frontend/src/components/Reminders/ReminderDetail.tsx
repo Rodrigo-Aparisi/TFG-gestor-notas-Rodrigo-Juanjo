@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Reminder, EditingReminder } from '../../types';
-import { formatDateForInput } from './ReminderUtils';
+import { useDateInput } from '../../hooks/useDateInput';
 import StatusSelector from './StatusSelector';
 
 interface ReminderDetailProps {
@@ -28,7 +28,18 @@ const ReminderDetail: React.FC<ReminderDetailProps> = ({
   isFromPopup,
   setIsFromPopup,
 }) => {
-  const [dateError, setDateError] = useState('');
+  const { dateError, dateValue, handleDateChange, clearDraft } = useDateInput(
+    editingReminder?.dateTime ?? focusedReminder.dateTime,
+    isoDay => {
+      const [year, month, day] = isoDay.split('-').map(Number);
+      setEditingReminder(prev => {
+        if (!prev) return null;
+        const updatedDateTime = new Date(prev.dateTime);
+        updatedDateTime.setFullYear(year, month - 1, day);
+        return { ...prev, dateTime: updatedDateTime };
+      });
+    }
+  );
   const [timeError, setTimeError] = useState('');
   const [busy, setBusy] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -98,6 +109,8 @@ const ReminderDetail: React.FC<ReminderDetailProps> = ({
                 type="button"
                 className="edit-button"
                 onClick={() => {
+                  clearDraft();
+                  setTimeError('');
                   setEditingStatus(focusedReminder.statusId);
                   setEditingReminder({
                     title: focusedReminder.title,
@@ -153,21 +166,8 @@ const ReminderDetail: React.FC<ReminderDetailProps> = ({
               <input
                 type="date"
                 aria-label="Fecha del recordatorio"
-                value={dateError ? '' : formatDateForInput(editingReminder.dateTime)}
-                onChange={e => {
-                  if (!e.target.value) {
-                    setDateError('Elige una fecha válida');
-                    return;
-                  }
-                  setDateError('');
-                  const [year, month, day] = e.target.value.split('-').map(Number);
-                  setEditingReminder(prev => {
-                    if (!prev) return null;
-                    const updatedDateTime = new Date(prev.dateTime);
-                    updatedDateTime.setFullYear(year, month - 1, day);
-                    return { ...prev, dateTime: updatedDateTime };
-                  });
-                }}
+                value={dateValue}
+                onChange={handleDateChange}
               />
               <div className="time-input-group">
                 <label>

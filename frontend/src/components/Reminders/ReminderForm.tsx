@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { NewReminder } from '../../types';
-import { formatDateForInput } from './ReminderUtils';
+import { useDateInput } from '../../hooks/useDateInput';
 import StatusSelector from './StatusSelector';
 
 interface ReminderFormProps {
@@ -22,9 +22,15 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
   handleCreateReminder,
   handleDateSelect,
 }) => {
-  const [dateError, setDateError] = useState('');
+  const { dateError, dateValue, handleDateChange, clearDraft } = useDateInput(selectedDate, day =>
+    handleDateSelect(new Date(`${day}T12:00:00`))
+  );
   const [busy, setBusy] = useState(false);
   const timeError = newReminder.hasTime && !newReminder.time ? 'Elige una hora válida' : '';
+
+  // Un día elegido en el calendario sustituye a lo que hubiera a medias en el campo
+  useEffect(() => clearDraft(), [selectedDate, clearDraft]);
+
   return (
     <div className="reminder-form">
       {(dateError || timeError) && <p role="alert">{dateError || timeError}</p>}
@@ -54,19 +60,7 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
           <label htmlFor="reminder-date" className="sr-only">
             Fecha del recordatorio
           </label>
-          <input
-            id="reminder-date"
-            type="date"
-            value={dateError ? '' : formatDateForInput(selectedDate)}
-            onChange={e => {
-              if (!e.target.value) {
-                setDateError('Elige una fecha válida');
-                return;
-              }
-              setDateError('');
-              handleDateSelect(new Date(`${e.target.value}T12:00:00`));
-            }}
-          />
+          <input id="reminder-date" type="date" value={dateValue} onChange={handleDateChange} />
         </div>
 
         <div className="time-checkbox-container">
