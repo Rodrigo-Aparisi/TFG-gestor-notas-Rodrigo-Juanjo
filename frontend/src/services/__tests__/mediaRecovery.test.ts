@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { createMediaRecovery } from '../mediaRecovery';
+import { createMediaRecovery, recoverMedia } from '../mediaRecovery';
+import { authService } from '../auth';
 let code: string, revision: string, epoch: number;
 const check = vi.fn(),
   refresh = vi.fn();
@@ -53,4 +54,19 @@ it('fallo de renovación no produce otro ciclo', async () => {
   refresh.mockRejectedValue(new Error('sintetico'));
   expect(await recover()).toBe(false);
   expect(refresh).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  { code: 'MEDIA_RENEW' },
+  { error: { code: 'MEDIA_RENEW', message: 'Renovar' } },
+  { code: 'MEDIA_CLOSED' },
+  { error: { code: 'MEDIA_CLOSED', message: 'Cerrada' } },
+])('la respuesta HTTP real distingue renovación y cierre: %j', async body => {
+  const fetcher = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ status: 401, json: async () => body } as Response);
+  const renew = vi.spyOn(authService, 'refreshMediaCookies').mockResolvedValue(undefined);
+  try {
+    const shouldRenew = (body.code ?? body.error?.code) === 'MEDIA_RENEW';
+    expect(await recoverMedia()).toBe(shouldRenew);
+    expect(renew).toHaveBeenCalledTimes(shouldRenew ? 1 : 0);
+  } finally { fetcher.mockRestore(); renew.mockRestore(); }
 });
