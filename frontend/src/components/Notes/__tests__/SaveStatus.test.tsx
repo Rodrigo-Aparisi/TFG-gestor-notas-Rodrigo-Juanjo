@@ -87,3 +87,83 @@ it('F2 solo ofrece el borrador cuando su tarjeta se desmonta', () => {
   expect(screen.getByText('Texto sin guardar')).toBeInTheDocument();
   expect(screen.getByLabelText('Contenido del borrador')).toHaveValue('Pendiente');
 });
+
+describe('aviso de guardado', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function Card({ save }: { save: () => Promise<typeof note> }) {
+    const drafts = useNoteDrafts(save);
+    return (
+      <>
+        <input
+          aria-label="Título"
+          value={drafts.valueOf(note, 'title')}
+          onChange={e => drafts.setField(note, 'title', e.target.value)}
+          onBlur={() => void drafts.commit(note)}
+        />
+        <SaveStatus note={note} drafts={drafts} />
+      </>
+    );
+  }
+  const saveAs = async (title: string) => {
+    fireEvent.change(screen.getByLabelText('Título'), { target: { value: title } });
+    await act(async () => {
+      fireEvent.blur(screen.getByLabelText('Título'));
+    });
+  };
+  const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+
+  it('"Guardado" se va a los 2 segundos y vuelve con cada guardado', async () => {
+    const save = vi
+      .fn()
+      .mockResolvedValueOnce({ ...note, title: 'Uno', version: 2 })
+      .mockResolvedValueOnce({ ...note, title: 'Dos', version: 3 });
+    render(<Card save={save} />);
+    await saveAs('Uno');
+    wait(1900);
+    expect(screen.getByText('Guardado')).toBeInTheDocument();
+    wait(200);
+    expect(screen.queryByText('Guardado')).toBeNull();
+
+    await saveAs('Dos');
+    expect(screen.getByText('Guardado')).toBeInTheDocument();
+    wait(2100);
+    expect(screen.queryByText('Guardado')).toBeNull();
+  });
+
+  it('los 2 segundos no vuelven a empezar si la tarjeta se monta de nuevo', async () => {
+    const save = vi.fn().mockResolvedValue({ ...note, title: 'Uno', version: 2 });
+    const first = render(<Card save={save} />);
+    await saveAs('Uno');
+    wait(1500);
+    first.unmount();
+    const second = render(<Card save={save} />);
+    expect(screen.getByText('Guardado')).toBeInTheDocument();
+    wait(600);
+    expect(screen.queryByText('Guardado')).toBeNull();
+    second.unmount();
+    render(<Card save={save} />);
+    expect(screen.queryByText('Guardado')).toBeNull();
+  });
+
+  it('un error de guardado se queda hasta que se resuelve', async () => {
+    const save = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('sin red'))
+      .mockResolvedValueOnce({ ...note, title: 'Uno', version: 2 });
+    render(<Card save={save} />);
+    await saveAs('Uno');
+    wait(60_000);
+    expect(screen.getByRole('alert')).toHaveTextContent('No se ha guardado');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('Guardado')).toBeInTheDocument();
+  });
+});

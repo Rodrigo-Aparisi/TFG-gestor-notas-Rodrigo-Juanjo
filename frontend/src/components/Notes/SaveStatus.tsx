@@ -2,6 +2,8 @@ import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { DraftNote, draftStore } from '../../services/draftStore';
 import { NoteDrafts } from '../../hooks/useNoteDrafts';
 
+const SAVED_NOTICE_MS = 2000;
+
 export default function SaveStatus<T extends DraftNote>({
   note,
   drafts,
@@ -15,10 +17,26 @@ export default function SaveStatus<T extends DraftNote>({
   const [showOther, setShowOther] = useState(false);
   const state = drafts.state(note.id);
   const other = drafts.other(note.id);
+  // La hora la guarda el borrador y no la tarjeta: al reordenar, la tarjeta se monta de nuevo.
+  const savedAt = draftStore.savedAt(key);
+  const [expired, setExpired] = useState(() =>
+    Date.now() - savedAt >= SAVED_NOTICE_MS ? savedAt : 0
+  );
+  useEffect(() => {
+    if (!savedAt) return;
+    const left = Math.max(0, savedAt + SAVED_NOTICE_MS - Date.now());
+    const timer = setTimeout(() => setExpired(savedAt), left);
+    return () => clearTimeout(timer);
+  }, [savedAt]);
   return (
-    <div aria-live="polite" aria-atomic="true" onClick={e => e.stopPropagation()}>
+    <div
+      className="save-status"
+      aria-live="polite"
+      aria-atomic="true"
+      onClick={e => e.stopPropagation()}
+    >
       {state === 'saving' && <p className="saving-indicator">Guardando...</p>}
-      {state === 'saved' && <p className="saving-indicator">Guardado</p>}
+      {state === 'saved' && savedAt !== expired && <p className="saving-indicator">Guardado</p>}
       {(state === 'error' || state === 'conflict') && <p role="alert">{drafts.message(note.id)}</p>}
       {state === 'error' && (
         <button type="button" onClick={() => void drafts.retry(note)}>

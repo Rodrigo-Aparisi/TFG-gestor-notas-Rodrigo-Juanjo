@@ -534,3 +534,42 @@ for (const [name, viewport] of [
     }
   });
 }
+
+for (const [name, viewport] of [
+  ['escritorio', DESKTOP],
+  ['móvil', MOBILE],
+] as const) {
+  test(`el aviso de guardado no tapa los botones ni mueve la tarjeta (${name})`, async ({
+    page,
+    request,
+  }) => {
+    const user = await createUser(request);
+    const [id] = await createNotes(request, user, 1);
+    await page.setViewportSize(viewport);
+    await loginUI(page, user);
+    const note = card(page, id);
+    const height = async () => (await note.boundingBox())!.height;
+    await expect(note).toBeVisible();
+    const before = await height();
+
+    await note.getByRole('textbox', { name: 'Título de la nota' }).fill('Título nuevo');
+    await page.getByRole('heading', { level: 1 }).first().click();
+    const notice = note.getByText('Guardado', { exact: true });
+    await expect(notice).toBeVisible();
+    const said = (await notice.boundingBox())!;
+    for (const button of await note.getByRole('button').all()) {
+      const box = await button.boundingBox();
+      if (!box) continue;
+      const apart =
+        box.x + box.width <= said.x ||
+        said.x + said.width <= box.x ||
+        box.y + box.height <= said.y ||
+        said.y + said.height <= box.y;
+      expect(apart, await button.innerText()).toBe(true);
+    }
+    expect(await height()).toBe(before);
+
+    await expect(notice).toHaveCount(0, { timeout: 4000 });
+    expect(await height()).toBe(before);
+  });
+}

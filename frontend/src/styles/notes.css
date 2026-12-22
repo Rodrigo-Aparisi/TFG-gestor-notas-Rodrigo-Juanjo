@@ -1280,17 +1280,17 @@ body:has(.bulk-actions-menu) {
   gap: 6px;
 }
 
-/* Indicador de guardado */
+/* Aviso de guardado: tiene su línea reservada, así no tapa botones ni mueve la tarjeta */
+:where(.notes-layout, .groups-layout) .save-status {
+  min-height: 20px;
+}
+
 :where(.notes-layout, .groups-layout) .saving-indicator {
-  position: absolute;
-  bottom: 10px;
-  right: 10px;
-  background-color: rgba(0, 0, 0, 0.7);
-  color: var(--color-ink);
-  padding: 5px 10px;
-  border-radius: 4px;
+  margin: 0;
+  color: var(--color-muted);
   font-size: 12px;
-  z-index: 5;
+  line-height: 20px;
+  text-align: right;
 }
 
 /* ===== ESTILOS PARA PESTAÑAS DE NOTAS COMPARTIDAS ===== */
