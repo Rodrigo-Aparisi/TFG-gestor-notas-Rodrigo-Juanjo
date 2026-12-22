@@ -340,13 +340,23 @@ const Settings = () => {
           // recargar se ve el nombre antiguo y el siguiente guardado lo vuelve a escribir.
           updateUserProfile(response.user);
           showMessage('Datos actualizados correctamente', 'success');
-          setUserData(prev => ({
-            ...prev,
-            currentPassword: '',
-            newPassword: '',
-            confirmNewPassword: '',
-          }));
-          stopEditing();
+          if (savingRevision === formRevision.current) {
+            setUserData(prev => ({
+              ...prev,
+              currentPassword: '',
+              newPassword: '',
+              confirmNewPassword: '',
+            }));
+            stopEditing();
+          } else {
+            // Se ha seguido escribiendo o se ha cancelado: lo que no se ha tocado se pone al día
+            const { username, email } = response.user;
+            setUserData(prev => ({
+              ...prev,
+              username: prev.username === user?.username ? username : prev.username,
+              email: prev.email === user?.email ? email : prev.email,
+            }));
+          }
         }
       }
     } catch (error: unknown) {

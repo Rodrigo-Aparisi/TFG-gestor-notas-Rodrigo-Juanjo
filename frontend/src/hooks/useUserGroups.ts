@@ -13,6 +13,7 @@ import {
   CreateGroupNoteData,
 } from '../types';
 import { getFriendlyErrorMessage } from '../utils/errorMessages';
+import { draftAfterCreate, KEPT_DRAFT_MESSAGE } from '../utils/draftAfterCreate';
 import { exportAsPDF as exportAsPDFHelper } from '../utils/exportHelpers';
 
 export const useUserGroups = () => {
@@ -26,6 +27,8 @@ export const useUserGroups = () => {
     title: '',
     content: '',
   });
+  const latestNote = useRef(newNote);
+  latestNote.current = newNote;
   const [editingNote, setEditingNote] = useState<Record<string, GroupNote>>({});
 
   // Estados para modales
@@ -252,9 +255,10 @@ export const useUserGroups = () => {
         attachmentIds: (newNote.attachments || []).map(a => a.id),
       });
       setGroupNotes(prev => [...prev, response.data.note]);
-      setNewNote({ title: '', content: '' });
-      toast.success('Nota creada correctamente');
-      return true;
+      const rest = draftAfterCreate(newNote, latestNote.current);
+      setNewNote(rest ?? { title: '', content: '' });
+      toast.success(rest ? KEPT_DRAFT_MESSAGE : 'Nota creada correctamente');
+      return !rest;
     } catch (err: unknown) {
       const message = getFriendlyErrorMessage(err, 'Error al crear la nota en el grupo');
       setError(message);

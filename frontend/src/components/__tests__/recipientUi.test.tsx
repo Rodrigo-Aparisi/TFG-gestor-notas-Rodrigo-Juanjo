@@ -184,3 +184,24 @@ it('mientras se comparte, la ventana no se cierra', async () => {
   });
   expect(onClose).not.toHaveBeenCalled();
 });
+
+it('al cerrar, el foco vuelve al botón de la nota aunque su tarjeta se haya rehecho', async () => {
+  const card = () => {
+    const element = document.createElement('div');
+    element.className = 'note-card';
+    element.dataset.noteId = 'n';
+    element.innerHTML = '<button title="Compartir nota">C</button>';
+    return element;
+  };
+  const old = card();
+  document.body.append(old);
+  old.querySelector('button')!.focus();
+  const view = render(<ShareNote noteId="n" onClose={onClose} />);
+  await act(async () => {});
+  const fresh = card();
+  old.replaceWith(fresh);
+  view.unmount();
+  const focused = document.activeElement;
+  fresh.remove();
+  expect(focused).toBe(fresh.querySelector('button'));
+});

@@ -42,7 +42,7 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
 
   return (
     <Dialog title="Nuevo recordatorio" onClose={close}>
-      <div className="reminder-form">
+      <fieldset className="reminder-form" disabled={busy}>
         {(dateError || timeError) && <p role="alert">{dateError || timeError}</p>}
         <label htmlFor={`${id}-reminder-title`} className="sr-only">
           Título del recordatorio
@@ -147,7 +147,7 @@ const ReminderForm: React.FC<ReminderFormProps> = ({
             Crear Recordatorio
           </button>
         </div>
-      </div>
+      </fieldset>
     </Dialog>
   );
 };

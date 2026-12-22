@@ -239,3 +239,25 @@ it('una búsqueda sin resultados habla de los filtros, y solo cuando ha terminad
     await screen.findByText('No hay recordatorios que coincidan con los filtros')
   ).toBeInTheDocument();
 });
+
+it('mientras se crea un recordatorio no se puede seguir escribiendo en él', async () => {
+  let resolve!: () => void;
+  render(
+    <ReminderForm
+      newReminder={{ title: 'Pan', description: '', date: new Date(), time: '', hasTime: false }}
+      selectedDate={new Date()}
+      selectedStatus={1}
+      setNewReminder={vi.fn()}
+      setSelectedStatus={vi.fn()}
+      handleCreateReminder={() => new Promise(yes => (resolve = yes))}
+      handleDateSelect={vi.fn()}
+      onCancel={vi.fn()}
+    />
+  );
+  const title = screen.getByLabelText('Título del recordatorio');
+  expect(title).toBeEnabled();
+  await userEvent.click(screen.getByText('Crear Recordatorio'));
+  expect(title).toBeDisabled();
+  resolve();
+  await waitFor(() => expect(title).toBeEnabled());
+});

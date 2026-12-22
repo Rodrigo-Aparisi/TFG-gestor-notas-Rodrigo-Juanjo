@@ -13,10 +13,13 @@ export function useLayerFocus(
   ref: RefObject<HTMLElement>,
   active: boolean,
   onClose: () => void,
-  priority = 1
+  priority = 1,
+  returnFocus?: () => HTMLElement | null
 ) {
   const close = useRef(onClose);
   close.current = onClose;
+  const fallback = useRef(returnFocus);
+  fallback.current = returnFocus;
   useEffect(() => {
     const root = ref.current;
     if (!active || !root) return;
@@ -75,9 +78,10 @@ export function useLayerFocus(
       const target =
         previous?.isConnected && previous !== document.body
           ? previous
-          : root.isConnected
-            ? root.querySelector<HTMLElement>('.focus-indicator')
-            : document.querySelector<HTMLElement>('main, h1');
+          : (fallback.current?.() ??
+            (root.isConnected
+              ? root.querySelector<HTMLElement>('.focus-indicator')
+              : document.querySelector<HTMLElement>('main, h1')));
       if (target && !target.closest('[inert]')) {
         if (!target.matches('button, input, textarea, select, a[href], [tabindex]'))
           target.tabIndex = -1;

@@ -312,6 +312,48 @@ describe('Settings page', () => {
       }
     );
 
+    it.each(['corregir', 'cancelar y volver a editar'])(
+      'guardar tarde no cierra ni borra lo escrito tras %s',
+      async change => {
+        const success = vi.spyOn(toast, 'success').mockClear();
+        let resolve!: (value: unknown) => void;
+        mockUpdateUser.mockReturnValueOnce(new Promise(yes => (resolve = yes)));
+        const user = userEvent.setup();
+        renderSettings();
+        await user.click(screen.getByRole('button', { name: 'Editar datos' }));
+        await user.type(accountField('currentPassword'), 'Actual12');
+        await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+        if (change === 'cancelar y volver a editar') {
+          await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+          await user.click(screen.getByRole('button', { name: 'Editar datos' }));
+        }
+        await user.type(accountField('currentPassword'), '3');
+        const typed = (accountField('currentPassword') as HTMLInputElement).value;
+        await act(async () => resolve({ user: { ...baseUser } }));
+
+        await waitFor(() =>
+          expect(success).toHaveBeenCalledWith('Datos actualizados correctamente')
+        );
+        expect(accountField('currentPassword')).toHaveValue(typed);
+        expect(screen.getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
+      }
+    );
+
+    it('guardar tarde tras cancelar enseña los datos guardados', async () => {
+      let resolve!: (value: unknown) => void;
+      mockUpdateUser.mockReturnValueOnce(new Promise(yes => (resolve = yes)));
+      const user = userEvent.setup();
+      renderSettings();
+      await user.click(screen.getByRole('button', { name: 'Editar datos' }));
+      await user.type(screen.getByLabelText('Nombre de usuario'), '2');
+      await user.type(accountField('currentPassword'), 'Actual123');
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+      const username = `${baseUser.username}2`;
+      await act(async () => resolve({ user: { ...baseUser, username } }));
+      await waitFor(() => expect(screen.getByLabelText('Nombre de usuario')).toHaveValue(username));
+    });
+
     it('corregir la contraseña nueva quita el aviso de que no coinciden', async () => {
       const user = userEvent.setup();
       renderSettings();

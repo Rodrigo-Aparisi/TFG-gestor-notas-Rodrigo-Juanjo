@@ -90,13 +90,16 @@ export const authService = {
     return refresh.refresh(tokenStore.get(), revision);
   },
 
-  login: async (credentials: LoginCredentials): Promise<AuthResponse> => {
+  // `signal` la cancela: quien se va de la pantalla no debe quedar dentro
+  login: async (credentials: LoginCredentials, signal?: AbortSignal): Promise<AuthResponse> => {
     await waitForSessionLogouts();
+    if (signal?.aborted) throw sessionClosedError();
     synchronizeSession();
     const epoch = tokenStore.epoch();
     const version = sessionVersion();
     try {
-      const response = await api.post<AuthResponse>('/auth/login', credentials);
+      const response = await api.post<AuthResponse>('/auth/login', credentials, { signal });
+      if (signal?.aborted) throw sessionClosedError();
       if (tokenStore.epoch() !== epoch || sessionVersion() !== version) throw sessionClosedError();
       if (response.data?.token) {
         beginSession();
@@ -107,6 +110,7 @@ export const authService = {
       return response.data;
     } catch (error: unknown) {
       if (isSessionClosedError(error)) throw error;
+      if (signal?.aborted) throw sessionClosedError();
       throw new Error(getFriendlyErrorMessage(error, 'Error en el inicio de sesión'));
     }
   },

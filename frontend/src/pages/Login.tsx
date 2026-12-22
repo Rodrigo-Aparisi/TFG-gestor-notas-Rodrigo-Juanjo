@@ -77,12 +77,12 @@ const Login: React.FC = () => {
   );
   const submitting = useRef(false);
   const [busy, setBusy] = useState(false);
-  const onScreen = useRef(false);
+  // Irse de esta pantalla cancela la entrada que esté en curso
+  const leave = useRef(new AbortController());
   useEffect(() => {
-    onScreen.current = true;
-    return () => {
-      onScreen.current = false;
-    };
+    const controller = new AbortController();
+    leave.current = controller;
+    return () => controller.abort();
   }, []);
 
   const switchToRegister = (e: React.MouseEvent) => {
@@ -114,7 +114,9 @@ const Login: React.FC = () => {
   };
 
   const enter = async (credentials: LoginData) => {
-    const response = await authService.login(credentials);
+    const { signal } = leave.current;
+    const response = await authService.login(credentials, signal);
+    if (signal.aborted) return;
     if (response && response.token && response.user) {
       // Sincronizar AuthContext (fuente de verdad) tras el login.
       setToken(response.token);
@@ -133,6 +135,7 @@ const Login: React.FC = () => {
     try {
       await enter(loginData);
     } catch (error: unknown) {
+      if (leave.current.signal.aborted) return;
       console.error('Error en el login:');
       const errorMessage = error instanceof Error ? error.message : 'Error en el inicio de sesión';
       setError(errorMessage);
@@ -159,7 +162,7 @@ const Login: React.FC = () => {
       const session = sessionVersion();
       const { email, password } = registerData;
       const response = await authService.register(registerData);
-      if (!onScreen.current) return;
+      if (leave.current.signal.aborted) return;
       if (response) {
         // Si otra pestaña ha iniciado sesión mientras tanto, no se pisa
         if (sessionVersion() === session) {
@@ -167,6 +170,7 @@ const Login: React.FC = () => {
             await enter({ email, password });
             return;
           } catch {
+            if (leave.current.signal.aborted) return;
             // La cuenta ya existe: se pide entrar a mano, con el correo puesto
           }
         }

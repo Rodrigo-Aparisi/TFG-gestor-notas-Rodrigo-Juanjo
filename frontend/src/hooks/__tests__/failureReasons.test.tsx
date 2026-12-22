@@ -245,3 +245,74 @@ it('un grupo compartido recién creado queda abierto y sin notas de otro', async
   expect(result.current.selectedGroup?.id).toBe('nuevo');
   expect(result.current.groupNotes).toEqual([]);
 });
+
+const image = (id: string) => ({ id, url: `/media/${id}` }) as never;
+const kept = 'Nota creada. Lo que has escrito después sigue en la caja.';
+const drafts = [
+  [
+    'nota personal',
+    async () => {
+      const { result } = renderHook(() => useNotes(), { wrapper });
+      await waitFor(() => expect(result.current.notes).toHaveLength(1));
+      return result;
+    },
+    vi.mocked(noteService.createNote),
+    { note },
+    (hook: ReturnType<typeof useNotes>) => hook.handleCreateNote(),
+  ],
+  [
+    'nota de grupo',
+    openTeam,
+    vi.mocked(api.post),
+    { data: { note } },
+    (hook: ReturnType<typeof useUserGroups>) => hook.createGroupNote(),
+  ],
+] as const;
+
+it.each(drafts)(
+  '%s: lo escrito mientras se crea sigue en la caja, sin lo que ya se envió',
+  async (_name, open, send, reply, create) => {
+    const result = await open();
+    const sent = { title: 'Compra', content: '', images: ['/media/a'], attachments: [image('a')] };
+    act(() => result.current.setNewNote(sent));
+    let resolve!: (value: never) => void;
+    send.mockReturnValueOnce(new Promise(yes => (resolve = yes)) as never);
+    let created!: Promise<boolean>;
+    act(() => {
+      created = create(result.current as never);
+    });
+    act(() =>
+      result.current.setNewNote({
+        ...sent,
+        content: 'y pan',
+        images: ['/media/a', '/media/b'],
+        attachments: [image('a'), image('b')],
+      })
+    );
+    await act(async () => resolve(reply as never));
+
+    expect(await created).toBe(false);
+    expect(result.current.newNote).toEqual({
+      title: 'Compra',
+      content: 'y pan',
+      images: ['/media/b'],
+      attachments: [image('b')],
+    });
+    expect(toast.success).toHaveBeenLastCalledWith(kept);
+  }
+);
+
+it.each(drafts)(
+  '%s: si no se ha tocado, la caja queda vacía',
+  async (_n, open, send, reply, create) => {
+    const result = await open();
+    act(() => result.current.setNewNote({ title: 'Compra', content: '', images: [] }));
+    send.mockResolvedValueOnce(reply as never);
+    let created: boolean | undefined;
+    await act(async () => {
+      created = await create(result.current as never);
+    });
+    expect(created).toBe(true);
+    expect(result.current.newNote).toMatchObject({ title: '', content: '' });
+  }
+);

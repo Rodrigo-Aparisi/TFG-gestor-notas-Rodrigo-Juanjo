@@ -108,7 +108,7 @@ export const draftStore = {
   },
   isCardMounted: (key: string) => mountedCards.has(key),
   get: (key: string) => (active ? entries.get(key) : undefined),
-  savedAt: (key: string) => (active ? (entries.get(key)?.savedAt ?? 0) : 0),
+  savedAt: (key: string) => (active ? entries.get(key)?.savedAt : undefined),
   discard(key: string) {
     if (active) {
       entries.delete(key);
@@ -187,7 +187,7 @@ export const draftStore = {
         }
         entry.other = undefined;
         entry.state = emptyTitle ? 'error' : Object.keys(entry.fields).length ? 'idle' : 'saved';
-        entry.savedAt = Date.now();
+        entry.savedAt = performance.now(); // no depende de la hora del equipo
       } catch (error) {
         if (!valid()) return;
         const data = error as { note?: DraftNote; response?: { data?: { note?: DraftNote } } };

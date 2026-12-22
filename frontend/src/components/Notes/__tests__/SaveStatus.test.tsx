@@ -151,6 +151,17 @@ describe('aviso de guardado', () => {
     expect(screen.queryByText('Guardado')).toBeNull();
   });
 
+  it('un cambio de hora del equipo no alarga el aviso', async () => {
+    const save = vi.fn().mockResolvedValue({ ...note, title: 'Uno', version: 2 });
+    const first = render(<Card save={save} />);
+    await saveAs('Uno');
+    vi.setSystemTime(Date.now() - 3_600_000);
+    first.unmount();
+    render(<Card save={save} />);
+    wait(2100);
+    expect(screen.queryByText('Guardado')).toBeNull();
+  });
+
   it('un error de guardado se queda hasta que se resuelve', async () => {
     const save = vi
       .fn()

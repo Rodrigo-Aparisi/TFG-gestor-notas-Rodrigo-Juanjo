@@ -7,15 +7,17 @@ import '../styles/dialog.css';
 interface DialogProps {
   title: string;
   onClose: () => void;
+  /** Dónde dejar el foco al cerrar si lo que abrió la ventana ya no está. */
+  returnFocus?: () => HTMLElement | null;
   children: React.ReactNode;
 }
 
 /** Ventana centrada sobre la página, que sigue detrás sin moverse. */
-const Dialog: React.FC<DialogProps> = ({ title, onClose, children }) => {
+const Dialog: React.FC<DialogProps> = ({ title, onClose, returnFocus, children }) => {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
   const pressedOutside = useRef(false);
-  useLayerFocus(panel, true, onClose);
+  useLayerFocus(panel, true, onClose, 1, returnFocus);
 
   return createPortal(
     <div

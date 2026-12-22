@@ -13,6 +13,7 @@ import { cancelPrint, exportAsPDF as exportAsPDFHelper } from '../utils/exportHe
 import { toApiError } from '../utils/apiError';
 import { getFriendlyErrorMessage } from '../utils/errorMessages';
 import { clientLogger } from '../utils/clientLogger';
+import { draftAfterCreate, KEPT_DRAFT_MESSAGE } from '../utils/draftAfterCreate';
 
 export function useNotes() {
   const [notes, setNotes] = useState<Note[]>([]);
@@ -28,8 +29,8 @@ export function useNotes() {
   const navigate = useNavigate();
   const location = useLocation();
   useEffect(() => () => cancelPrint(), [location.pathname, location.search]);
-  const current = useRef({ notes, trashNotes, markedNotes, location, live: true });
-  current.current = { notes, trashNotes, markedNotes, location, live: true };
+  const current = useRef({ notes, trashNotes, markedNotes, newNote, location, live: true });
+  current.current = { notes, trashNotes, markedNotes, newNote, location, live: true };
   useEffect(() => {
     current.current.live = true;
     return () => {
@@ -96,11 +97,12 @@ export function useNotes() {
 
       if (result && result.note) {
         setNotes(prevNotes => [result.note, ...prevNotes]);
-        setNewNote({ title: '', content: '', images: [] }); // Resetear también las imágenes
+        const rest = draftAfterCreate(newNote, current.current.newNote);
+        setNewNote(rest ?? { title: '', content: '', images: [] });
 
         forceReorder();
-        toast.success('Nota creada exitosamente');
-        return true;
+        toast.success(rest ? KEPT_DRAFT_MESSAGE : 'Nota creada exitosamente');
+        return !rest;
       }
     } catch (error: unknown) {
       clientLogger.error('Error creating note');

@@ -20,11 +20,11 @@ export default function SaveStatus<T extends DraftNote>({
   // La hora la guarda el borrador y no la tarjeta: al reordenar, la tarjeta se monta de nuevo.
   const savedAt = draftStore.savedAt(key);
   const [expired, setExpired] = useState(() =>
-    Date.now() - savedAt >= SAVED_NOTICE_MS ? savedAt : 0
+    savedAt !== undefined && performance.now() - savedAt >= SAVED_NOTICE_MS ? savedAt : undefined
   );
   useEffect(() => {
-    if (!savedAt) return;
-    const left = Math.max(0, savedAt + SAVED_NOTICE_MS - Date.now());
+    if (savedAt === undefined) return;
+    const left = Math.max(0, savedAt + SAVED_NOTICE_MS - performance.now());
     const timer = setTimeout(() => setExpired(savedAt), left);
     return () => clearTimeout(timer);
   }, [savedAt]);

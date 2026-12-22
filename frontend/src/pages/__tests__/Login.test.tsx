@@ -109,10 +109,10 @@ describe('entrar justo después de registrarse', () => {
     vi.mocked(authService.login).mockResolvedValue(ana);
     const { created } = register();
     await created();
-    expect(authService.login).toHaveBeenCalledExactlyOnceWith({
-      email: 'ana@example.test',
-      password: 'Clave1234',
-    });
+    expect(authService.login).toHaveBeenCalledExactlyOnceWith(
+      { email: 'ana@example.test', password: 'Clave1234' },
+      expect.any(AbortSignal)
+    );
     expect(session.setToken).toHaveBeenCalledWith('t');
     expect(session.setUser).toHaveBeenCalledWith(ana.user);
     expect(screen.getByRole('heading', { name: 'Mis notas' })).toBeInTheDocument();
@@ -123,6 +123,26 @@ describe('entrar justo después de registrarse', () => {
     unmount();
     await created();
     expect(authService.login).not.toHaveBeenCalled();
+  });
+
+  it('irse durante la entrada automática la cancela', async () => {
+    let entered!: () => void;
+    vi.mocked(authService.login).mockReturnValue(
+      new Promise(resolve => {
+        entered = () => resolve(ana);
+      })
+    );
+    vi.mocked(session.setToken).mockClear();
+    vi.mocked(session.setUser).mockClear();
+    const { created, unmount } = register();
+    await created();
+    const signal = vi.mocked(authService.login).mock.lastCall?.[1];
+    expect(signal?.aborted).toBe(false);
+    unmount();
+    expect(signal?.aborted).toBe(true);
+    await act(async () => entered());
+    expect(session.setToken).not.toHaveBeenCalled();
+    expect(session.setUser).not.toHaveBeenCalled();
   });
 
   it('no pisa la sesión iniciada mientras tanto en otra pestaña', async () => {

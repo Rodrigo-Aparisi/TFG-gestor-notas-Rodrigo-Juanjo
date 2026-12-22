@@ -52,7 +52,16 @@ const ShareNote: React.FC<ShareNoteProps> = ({ noteId, onClose }) => {
     }
   };
   return (
-    <Dialog title="Compartir nota" onClose={() => void close()}>
+    <Dialog
+      title="Compartir nota"
+      onClose={() => void close()}
+      returnFocus={() =>
+        // La tarjeta se monta de nuevo si la nota cambia de columna
+        document.querySelector<HTMLElement>(
+          `.note-card[data-note-id="${noteId}"] button[title="Compartir nota"]`
+        )
+      }
+    >
       <div className="share-note-container">
         <label>
           Nombre de usuario
