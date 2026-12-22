@@ -41,7 +41,6 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
   focusedNoteId,
   onDeleteNote,
   handleTogglePin,
-  handleToggleMark,
   saveGroupNote,
   handleFocus,
   handleFocusIndicatorClick,
@@ -107,19 +106,6 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
 
       {/* Barra de acciones (pin, mark, exportar) — mismo patrón que NoteCard */}
       <div className="note-actions">
-        {editable && handleToggleMark && (
-          <button
-            className={`action-button${note.is_marked ? ' marked' : ''}`}
-            onClick={e => {
-              e.stopPropagation();
-              handleToggleMark(note.id, e);
-            }}
-            title={note.is_marked ? 'Desmarcar nota' : 'Marcar nota'}
-          >
-            <LocalIcon className="fas fa-check-circle" />
-          </button>
-        )}
-
         {editable && handleTogglePin && (
           <button
             className={`action-button${note.is_pinned ? ' pinned' : ''}`}

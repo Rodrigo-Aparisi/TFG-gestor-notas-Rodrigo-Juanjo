@@ -53,24 +53,26 @@ const GroupSidebar: React.FC<GroupSidebarProps> = ({
               onClick={() => onGroupSelect(group.id)}
               onKeyDown={e => e.key === 'Enter' && onGroupSelect(group.id)}
             >
-              <div className="group-actions-left">
-                <button
-                  className="action-button edit-button"
-                  onClick={e => {
-                    e.stopPropagation();
-                    onEditGroup?.(group, e);
-                  }}
-                  title="Editar grupo"
-                >
-                  <FaEdit />
-                </button>
-              </div>
+              {onEditGroup && (
+                <div className="group-actions-left">
+                  <button
+                    className="action-button edit-button"
+                    onClick={e => {
+                      e.stopPropagation();
+                      onEditGroup?.(group, e);
+                    }}
+                    title="Editar grupo"
+                  >
+                    <FaEdit />
+                  </button>
+                </div>
+              )}
 
               <div className="group-color" style={{ backgroundColor: group.color }} />
               <span className="group-name">{group.name}</span>
 
               <div className="group-actions-right">
-                {index > 0 && (
+                {onMoveGroup && index > 0 && (
                   <button
                     className="action-button"
                     onClick={e => {
@@ -82,18 +84,19 @@ const GroupSidebar: React.FC<GroupSidebarProps> = ({
                     <FaArrowUp />
                   </button>
                 )}
-                {index < groups.filter(g => !g.isDefault && g.id !== 'trash').length - 1 && (
-                  <button
-                    className="action-button"
-                    onClick={e => {
-                      e.stopPropagation();
-                      onMoveGroup?.(group.id, 'down');
-                    }}
-                    title="Mover hacia abajo"
-                  >
-                    <FaArrowDown />
-                  </button>
-                )}
+                {onMoveGroup &&
+                  index < groups.filter(g => !g.isDefault && g.id !== 'trash').length - 1 && (
+                    <button
+                      className="action-button"
+                      onClick={e => {
+                        e.stopPropagation();
+                        onMoveGroup?.(group.id, 'down');
+                      }}
+                      title="Mover hacia abajo"
+                    >
+                      <FaArrowDown />
+                    </button>
+                  )}
                 <button
                   className="action-button delete-button"
                   onClick={e => {

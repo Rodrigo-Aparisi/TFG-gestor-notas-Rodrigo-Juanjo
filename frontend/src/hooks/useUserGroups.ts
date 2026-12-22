@@ -2,7 +2,7 @@ import { useNoteDrafts } from './useNoteDrafts';
 import { draftStore, DraftFields } from '../services/draftStore';
 import { groupInvitations, invitationMessage } from '../services/groupInvitations';
 import { isSessionClosedError } from '../services/tokenStore';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import toast from 'react-hot-toast';
 import api from '../services/api';
 import {
@@ -47,6 +47,9 @@ export const useUserGroups = () => {
   const [notesLoading, setNotesLoading] = useState(false);
   const [notesError, setNotesError] = useState('');
 
+  const selectedId = useRef<string | null>(null);
+  const notesRequest = useRef(0);
+
   // Obtener todos los grupos del usuario
   const fetchUserGroups = useCallback(async () => {
     setGroupsLoading(true);
@@ -57,6 +60,18 @@ export const useUserGroups = () => {
       // Asegúrate de que siempre sea un array, incluso si la API devuelve algo inesperado
       const groups = response.data?.groups || [];
       setUserGroups(Array.isArray(groups) ? groups : []);
+      if (selectedId.current) {
+        const current = groups.find((g: UserGroup) => g.id === selectedId.current) ?? null;
+        setSelectedGroup(current);
+        if (!current) {
+          selectedId.current = null;
+          notesRequest.current++;
+          setGroupNotes([]);
+          setNotesLoading(false);
+          setNotesError('');
+          toast.error('Ya no formas parte de este grupo');
+        }
+      }
     } catch {
       setGroupsError('No se pudieron cargar los grupos');
     } finally {
@@ -64,31 +79,50 @@ export const useUserGroups = () => {
     }
   }, []);
 
-  const refreshGroupState = useCallback(async (groupId: string) => {
-    const response = await api.get('/user-groups');
-    const groups: UserGroup[] = response.data.groups;
-    const current = groups.find(g => g.id === groupId) ?? null;
-    setUserGroups(groups);
-    setSelectedGroup(previous => (previous?.id === groupId ? current : previous));
-    if (!current) setGroupNotes([]);
-  }, []);
+  const refreshGroupState = useCallback(
+    async (_groupId: string) => {
+      await fetchUserGroups();
+    },
+    [fetchUserGroups]
+  );
 
-  // Obtener notas de un grupo específico
-  const fetchGroupNotes = useCallback(async (groupId: string) => {
-    setNotesLoading(true);
-    setNotesError('');
-    try {
-      const response = await api.get(`/user-groups/${groupId}/notes`);
+  const fetchGroupNotes = useCallback(
+    async (groupId: string) => {
+      const request = ++notesRequest.current;
+      setNotesLoading(true);
+      setNotesError('');
+      try {
+        const response = await api.get(`/user-groups/${groupId}/notes`);
+        if (request !== notesRequest.current || selectedId.current !== groupId) return;
+        setGroupNotes(response.data?.notes || []);
+      } catch (error) {
+        if (request !== notesRequest.current || selectedId.current !== groupId) return;
+        setNotesError('No se pudieron cargar las notas del grupo');
+        const status = (error as { response?: { status?: number } }).response?.status;
+        if (status === 403 || status === 404) await fetchUserGroups();
+      } finally {
+        if (request === notesRequest.current) setNotesLoading(false);
+      }
+    },
+    [fetchUserGroups]
+  );
 
-      // Asegúrate de que siempre sea un array
-      const notes = response.data?.notes || [];
-      setGroupNotes(Array.isArray(notes) ? notes : []);
-    } catch {
-      setNotesError('No se pudieron cargar las notas del grupo');
-    } finally {
-      setNotesLoading(false);
-    }
-  }, []);
+  useEffect(() => {
+    const refresh = () => {
+      void fetchUserGroups();
+    };
+    window.addEventListener('focus', refresh);
+    const interceptor = api.interceptors?.response.use(undefined, async error => {
+      const status = error.response?.status;
+      if ((status === 403 || status === 404) && error.config?.url?.includes('/user-groups/'))
+        await fetchUserGroups();
+      return Promise.reject(error);
+    });
+    return () => {
+      window.removeEventListener('focus', refresh);
+      if (interceptor !== undefined) api.interceptors.response.eject(interceptor);
+    };
+  }, [fetchUserGroups]);
 
   // Crear un nuevo grupo
   const createGroup = useCallback(async () => {
@@ -264,29 +298,6 @@ export const useUserGroups = () => {
   };
 
   // Marcar/desmarcar una nota como importante
-  const toggleMarkGroupNote = useCallback(async (groupId: string, noteId: string) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await api.patch(`/user-groups/${groupId}/notes/${noteId}/mark`);
-
-      // Actualizar la nota en el estado
-      setGroupNotes(prev =>
-        prev.map(note => (note.id === noteId ? { ...note, is_marked: !note.is_marked } : note))
-      );
-
-      toast.success('Nota marcada/desmarcada correctamente');
-      return response.data;
-    } catch (err: unknown) {
-      setError(getErrorMessage(err));
-      toast.error('Error al actualizar la nota');
-      return false;
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  // Eliminar una nota del grupo
   const deleteGroupNote = useCallback(
     async (noteId: string) => {
       if (!selectedGroup) return false;
@@ -464,6 +475,9 @@ export const useUserGroups = () => {
   const selectGroup = useCallback(
     async (groupId: string) => {
       const group = userGroups.find(g => g.id === groupId) || null;
+      if (selectedId.current !== groupId) setGroupNotes([]);
+      selectedId.current = group?.id ?? null;
+      notesRequest.current++;
       setSelectedGroup(group);
       if (group) {
         await fetchGroupNotes(groupId);
@@ -507,7 +521,6 @@ export const useUserGroups = () => {
     deleteGroupNote,
     selectGroup,
     togglePinGroupNote,
-    toggleMarkGroupNote,
     handleExportNote,
     insertList,
     handleKeyDown,

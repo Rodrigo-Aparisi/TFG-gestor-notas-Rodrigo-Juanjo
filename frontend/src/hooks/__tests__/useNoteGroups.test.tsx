@@ -3,13 +3,39 @@ import { it, expect, vi } from 'vitest';
 import toast from 'react-hot-toast';
 import { useGroupActions } from '../useGroupActions';
 import { noteService } from '../../services/api';
-vi.mock('../../services/api', () => ({ noteService: { toggleMark: vi.fn().mockResolvedValue({}) } }));
+vi.mock('../../services/api', () => ({
+  noteService: { toggleMark: vi.fn().mockResolvedValue({}) },
+}));
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }));
-it.each(['handleAddNotesToGroup', 'handleRemoveNotesFromGroup'] as const)('N2 %s cuenta resultados y solo desmarca los logrados en servidor', async action => {
- const setMarkedNotes = vi.fn(); const operation = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false);
- const { result } = renderHook(() => useGroupActions({ markedNotes: ['a', 'b'], setMarkedNotes, loadNotes: vi.fn(), handleCreateGroup: vi.fn(), handleUpdateGroup: vi.fn(), handleAddNoteToGroup: operation, handleRemoveNoteFromGroup: operation, setShowGroupModal: vi.fn(), setNoteNewGroup: vi.fn(), newNoteGroup: { name: '', color: '' }, handleDeleteMarkedNotes: vi.fn() }));
- await act(async () => { await result.current[action]('g'); });
- expect(noteService.toggleMark).toHaveBeenCalledExactlyOnceWith('a');
- expect(setMarkedNotes).toHaveBeenCalledWith(['b']);
- expect([...vi.mocked(toast.error).mock.calls, ...vi.mocked(toast.success).mock.calls].flat().join(' ')).toContain('1 no se pudo');
-});
+it.each(['handleAddNotesToGroup', 'handleRemoveNotesFromGroup'] as const)(
+  'N2 %s cuenta resultados y solo desmarca los logrados en servidor',
+  async action => {
+    const setMarkedNotes = vi.fn();
+    const operation = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    const { result } = renderHook(() =>
+      useGroupActions({
+        markedNotes: ['a', 'b'],
+        setMarkedNotes,
+        loadNotes: vi.fn(),
+        handleCreateGroup: vi.fn(),
+        handleUpdateGroup: vi.fn(),
+        handleAddNoteToGroup: operation,
+        handleRemoveNoteFromGroup: operation,
+        setShowGroupModal: vi.fn(),
+        setNoteNewGroup: vi.fn(),
+        newNoteGroup: { name: '', color: '' },
+        handleDeleteMarkedNotes: vi.fn(),
+      })
+    );
+    await act(async () => {
+      await result.current[action]('g');
+    });
+    expect(noteService.toggleMark).toHaveBeenCalledExactlyOnceWith('a');
+    expect(setMarkedNotes).toHaveBeenCalledWith(['b']);
+    expect(
+      [...vi.mocked(toast.error).mock.calls, ...vi.mocked(toast.success).mock.calls]
+        .flat()
+        .join(' ')
+    ).toContain('1 no se pudo');
+  }
+);

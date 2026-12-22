@@ -3,13 +3,13 @@ import { useGroupInvitations } from '../hooks/useGroupInvitations';
 import { IncomingInvitations } from '../components/UserGroups/IncomingInvitations';
 import { attachments, attachmentMessage } from '../services/attachments';
 import { isSessionClosedError } from '../services/tokenStore';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import '../styles/groups.css';
 import { useAuth } from '../contexts/AuthContext';
 import { useUserGroups } from '../hooks/useUserGroups';
-import { GroupNote, ApiErrorResponse } from '../types';
+import { GroupNote } from '../types';
 import UserGroupSidebar from '../components/UserGroups/UserGroupSidebar';
 import GroupNotesGrid from '../components/UserGroups/GroupNotesGrid';
 import GroupOfMembersList from '../components/UserGroups/GroupOfMembersList';
@@ -53,7 +53,6 @@ const Groups: React.FC = () => {
     deleteGroupNote,
     selectGroup,
     togglePinGroupNote,
-    toggleMarkGroupNote,
     setUserNewGroup,
     setShowCreateGroupModal,
     setShowAddMemberModal,
@@ -61,10 +60,13 @@ const Groups: React.FC = () => {
     setEditingNote,
   } = useUserGroups();
 
+  const entered = useRef(false);
   useEffect(() => {
+    if (entered.current || groupsLoading) return;
+    entered.current = true;
     const id = new URLSearchParams(location.search).get('group');
-    if (id && selectedGroup?.id !== id && userGroups.some(g => g.id === id)) void selectGroup(id);
-  }, [location.search, selectedGroup?.id, userGroups, selectGroup]);
+    if (id && userGroups.some(g => g.id === id)) void selectGroup(id);
+  }, [location.search, userGroups, selectGroup, groupsLoading]);
 
   const [transferTarget, setTransferTarget] = useState<string | null>(null);
   useEffect(() => setTransferTarget(null), [selectedGroup?.id]);
@@ -75,7 +77,8 @@ const Groups: React.FC = () => {
 
   // Estados para los modales y campos de edición
   const [showRenameModal, setShowRenameModal] = useState(false);
-  const [showDescriptionModal, setShowDescriptionModal] = useState(false);
+  const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
+  const [savingGroup, setSavingGroup] = useState(false);
   const [newGroupName, setNewGroupName] = useState('');
   const [newGroupDescription, setNewGroupDescription] = useState('');
 
@@ -103,14 +106,6 @@ const Groups: React.FC = () => {
     isOwnerOrAdmin,
     fetchUserGroups
   );
-
-  // Sincronizar campos de edición cuando cambia el grupo seleccionado
-  useEffect(() => {
-    if (selectedGroup) {
-      setNewGroupName(selectedGroup.name);
-      setNewGroupDescription(selectedGroup.description || '');
-    }
-  }, [selectedGroup]);
 
   const handleEditNote = (note: GroupNote) => {
     setEditingNoteId(note.id);
@@ -157,12 +152,6 @@ const Groups: React.FC = () => {
     if (selectedGroup) {
       await togglePinGroupNote(selectedGroup.id, noteId);
     }
-  };
-
-  const handleToggleMarkNote = async (noteId: string, event: React.MouseEvent) => {
-    event.stopPropagation();
-    if (!selectedGroup) return;
-    await toggleMarkGroupNote(selectedGroup.id, noteId);
   };
 
   const handleGroupImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -236,7 +225,8 @@ const Groups: React.FC = () => {
 
       if (response.status === 200 || response.data.success) {
         // Recargar el grupo para obtener los datos actualizados
-        selectGroup(selectedGroup.id);
+        await refreshGroupState(selectedGroup.id);
+        return true;
 
         toast.success('Permisos actualizados correctamente');
       }
@@ -246,106 +236,38 @@ const Groups: React.FC = () => {
       toast.error(
         message.includes('own permissions') ? 'No puedes editar tus propios permisos' : message
       );
-    }
-  };
-
-  // Función para manejar la edición del nombre del grupo
-  const handleEditGroupName = (_groupId: string) => {
-    if (!selectedGroup) return;
-
-    // Verificar si el usuario tiene permisos
-    if (isOwnerOrAdmin) {
-      setNewGroupName(selectedGroup.name);
-      setShowRenameModal(true);
-    } else {
-      toast.error('No tienes permisos para editar este grupo');
-    }
-  };
-
-  // Función para manejar la edición de la descripción del grupo
-  const handleEditGroupDescription = (_groupId: string) => {
-    if (!selectedGroup) return;
-
-    // Verificar si el usuario tiene permisos
-    if (isOwnerOrAdmin) {
-      setNewGroupDescription(selectedGroup.description || '');
-      setShowDescriptionModal(true);
-    } else {
-      toast.error('No tienes permisos para editar este grupo');
-    }
-  };
-
-  // Función para cambiar el nombre del grupo
-  const handleRenameGroup = async () => {
-    if (!selectedGroup) return;
-
-    try {
-      // Validar que el nuevo nombre no esté vacío
-      if (!newGroupName || newGroupName.trim() === '') {
-        toast.error('El nombre del grupo no puede estar vacío');
-        return false;
-      }
-
-      // Llamada a la API para actualizar el nombre del grupo
-      const response = await api.put(`/user-groups/${selectedGroup.id}/rename`, {
-        name: newGroupName,
-      });
-
-      if (response.status === 200 || response.data.success) {
-        // Recargar el grupo para obtener los datos actualizados
-        selectGroup(selectedGroup.id);
-
-        toast.success('Nombre del grupo actualizado correctamente');
-        setShowRenameModal(false);
-        return true;
-      }
-
-      return false;
-    } catch (error: unknown) {
-      console.error('Error al cambiar el nombre del grupo:');
-      const apiError = error as ApiErrorResponse;
-
-      if (apiError.response?.status === 403) {
-        toast.error('No tienes permisos para cambiar el nombre del grupo');
-      } else {
-        toast.error('Error al cambiar el nombre del grupo');
-      }
-
       return false;
     }
   };
 
-  // Función para cambiar la descripción del grupo
-  const handleUpdateGroupDescription = async () => {
-    if (!selectedGroup) return;
-
+  const canEditGroup = (id: string) =>
+    userGroups
+      .find(g => g.id === id)
+      ?.members?.some(m => m.user_id === user?.id && (m.role === 'owner' || m.role === 'admin')) ===
+    true;
+  const handleEditGroupName = (id: string) => {
+    const group = userGroups.find(g => g.id === id);
+    if (!group || !canEditGroup(id)) return;
+    setEditingGroupId(id);
+    setNewGroupName(group.name);
+    setNewGroupDescription(group.description || '');
+    setShowRenameModal(true);
+  };
+  const handleSaveGroup = async () => {
+    if (!editingGroupId || !newGroupName.trim() || savingGroup) return;
+    setSavingGroup(true);
     try {
-      // Llamada a la API para actualizar la descripción del grupo
-      const response = await api.put(`/user-groups/${selectedGroup.id}/description`, {
+      await api.put(`/user-groups/${editingGroupId}`, {
+        name: newGroupName.trim(),
         description: newGroupDescription,
       });
-
-      if (response.status === 200 || response.data.success) {
-        // Recargar el grupo para obtener los datos actualizados
-        selectGroup(selectedGroup.id);
-
-        toast.success('Descripción del grupo actualizada correctamente');
-        setShowDescriptionModal(false);
-        return true;
-      }
-
-      return false;
-    } catch (error: unknown) {
-      console.error('Error al cambiar la descripción del grupo:');
-      const apiError = error as ApiErrorResponse;
-
-      if (apiError.response?.status === 403) {
-        toast.error('No tienes permisos para cambiar la descripción del grupo');
-      } else {
-        toast.error('Error al cambiar la descripción del grupo');
-      }
-
-      return false;
+      await refreshGroupState(editingGroupId);
+      setShowRenameModal(false);
+      toast.success('Grupo actualizado correctamente');
+    } catch (error) {
+      toast.error(getFriendlyErrorMessage(error, 'No se pudo actualizar el grupo'));
+    } finally {
+      setSavingGroup(false);
     }
   };
 
@@ -459,12 +381,16 @@ const Groups: React.FC = () => {
         activeGroup={selectedGroup?.id || ''}
         onGroupSelect={selectGroup}
         onEditGroupName={handleEditGroupName}
-        onEditGroupDescription={handleEditGroupDescription}
+        onEditGroupDescription={handleEditGroupName}
+        canEditGroup={canEditGroup}
       />
 
       <div className="overlay"></div>
 
       <div className="groups-main">
+        <button className="create-group-btn" onClick={() => setShowCreateGroupModal(true)}>
+          + Crear Nuevo Grupo
+        </button>
         <IncomingInvitations
           items={invitations.incoming}
           busy={invitations.busy}
@@ -564,7 +490,6 @@ const Groups: React.FC = () => {
                     onEditNote={handleEditNote}
                     onDeleteNote={handleDeleteNote}
                     handleTogglePin={handleTogglePinNote}
-                    handleToggleMark={handleToggleMarkNote}
                     handleNoteChange={handleNoteChange}
                     updateGroupNote={updateGroupNote}
                     saveGroupNote={saveGroupNote}
@@ -596,12 +521,6 @@ const Groups: React.FC = () => {
         ) : (
           <div className="no-group-selected">
             <h2>Selecciona un grupo o crea uno nuevo</h2>
-            <button
-              className="create-group-btn large"
-              onClick={() => setShowCreateGroupModal(true)}
-            >
-              + Crear Nuevo Grupo
-            </button>
           </div>
         )}
       </div>
@@ -624,9 +543,9 @@ const Groups: React.FC = () => {
       )}
 
       {/* Modal para editar el grupo (nombre y descripción) */}
-      {(showRenameModal || showDescriptionModal) && (
+      {showRenameModal && (
         <div className="modal-overlay">
-          <div className="modal-content">
+          <div className="modal-content" role="dialog" aria-label="Editar grupo">
             <h2>Editar grupo</h2>
             <div className="form-group">
               <label htmlFor="group-name-edit">Nombre del grupo</label>
@@ -654,22 +573,17 @@ const Groups: React.FC = () => {
             <div className="modal-actions">
               <button
                 className="cancel-btn"
+                disabled={savingGroup}
                 onClick={() => {
                   setShowRenameModal(false);
-                  setShowDescriptionModal(false);
                 }}
               >
                 Cancelar
               </button>
               <button
                 className="confirm-btn"
-                onClick={() => {
-                  handleRenameGroup();
-                  handleUpdateGroupDescription();
-                  setShowRenameModal(false);
-                  setShowDescriptionModal(false);
-                }}
-                disabled={!newGroupName.trim()}
+                onClick={() => void handleSaveGroup()}
+                disabled={!newGroupName.trim() || savingGroup}
               >
                 Guardar
               </button>

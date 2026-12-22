@@ -6,6 +6,7 @@ import { FaEdit } from 'react-icons/fa';
 type SidebarGroup = Pick<Group, 'id' | 'name' | 'isDefault'>;
 
 interface UserGroupSidebarProps {
+  canEditGroup?: (id: string) => boolean;
   groups: SidebarGroup[];
   activeGroup: string;
   onGroupSelect: (groupId: string) => void;
@@ -15,6 +16,7 @@ interface UserGroupSidebarProps {
 
 const UserGroupSidebar: React.FC<UserGroupSidebarProps> = ({
   groups,
+  canEditGroup,
   activeGroup,
   onGroupSelect,
   onEditGroupName,
@@ -54,18 +56,20 @@ const UserGroupSidebar: React.FC<UserGroupSidebarProps> = ({
               onClick={() => onGroupSelect(group.id)}
               onKeyDown={e => e.key === 'Enter' && onGroupSelect(group.id)}
             >
-              <div className="group-actions-left">
-                <button
-                  className="action-button edit-button"
-                  onClick={e => {
-                    e.stopPropagation();
-                    onEditGroupName(group.id);
-                  }}
-                  title="Editar grupo"
-                >
-                  <FaEdit />
-                </button>
-              </div>
+              {canEditGroup?.(group.id) && (
+                <div className="group-actions-left">
+                  <button
+                    className="action-button edit-button"
+                    onClick={e => {
+                      e.stopPropagation();
+                      onEditGroupName(group.id);
+                    }}
+                    title="Editar grupo"
+                  >
+                    <FaEdit />
+                  </button>
+                </div>
+              )}
 
               <span className="group-name">{group.name}</span>
             </div>

@@ -6,7 +6,6 @@ import { useGroups } from '../hooks/useNoteGroups';
 import GroupSidebar from '../components/Notes/GroupSidebar';
 import { FaTrash } from 'react-icons/fa';
 import Masonry from 'react-masonry-css';
-import NoteSort from '../components/Notes/NoteSort';
 
 const Trash: React.FC = () => {
   // Hooks personalizados
@@ -114,11 +113,6 @@ const Trash: React.FC = () => {
             <p>Al restaurar, la nota será privada. Tendrás que compartirla de nuevo.</p>
 
             <div className="flex items-center">
-              {/* Añadimos un NoteSort vacío para mantener consistencia visual */}
-              <div className="mr-4">
-                <NoteSort notes={trashNotes} onNotesFiltered={() => {}} />
-              </div>
-
               <button
                 onClick={handleEmptyTrash}
                 className="px-4 py-2 bg-red-500 text-white rounded hover:bg-red-600 flex items-center text-sm"

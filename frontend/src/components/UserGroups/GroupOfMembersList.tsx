@@ -47,15 +47,8 @@ const GroupOfMembersList: React.FC<GroupOfMembersListProps> = ({
 
   // Manejar el cambio de rol
   const handleRoleChange = (memberId: string, newRole: string) => {
-    // Actualizar el estado local primero
-    setLocalMembers(prevMembers =>
-      prevMembers.map(member =>
-        member.id === memberId ? { ...member, role: newRole as GroupMember['role'] } : member
-      )
-    );
-
-    // Luego llamar a la función del prop
-    onEditPermissions(memberId, newRole);
+    // La lista cambia al recibir la respuesta confirmada del servidor.
+    void onEditPermissions(memberId, newRole);
     setEditingMemberId(null);
   };
 
@@ -79,12 +72,6 @@ const GroupOfMembersList: React.FC<GroupOfMembersListProps> = ({
 
     // Si el usuario actual es admin, mostrar solo para miembros normales
     return isOwnerOrAdmin && member.role !== 'admin';
-  };
-
-  // Verificar si se debe mostrar el botón de abandonar grupo
-  const shouldShowLeaveButton = (member: GroupMember) => {
-    // Solo mostrar para el usuario actual si no es propietario
-    return member.user_id === currentUserId && member.role !== 'owner';
   };
 
   return (
@@ -115,7 +102,6 @@ const GroupOfMembersList: React.FC<GroupOfMembersListProps> = ({
           // Determinar qué botones mostrar para este miembro
           const showEditButton = shouldShowEditButton(member);
           const showRemoveButton = shouldShowRemoveButton(member);
-          const showLeaveButton = shouldShowLeaveButton(member);
 
           return (
             <div key={member.id} className="member-item">
@@ -205,25 +191,6 @@ const GroupOfMembersList: React.FC<GroupOfMembersListProps> = ({
                     }}
                   >
                     Eliminar
-                  </button>
-                )}
-
-                {/* Botón de Abandonar Grupo */}
-                {showLeaveButton && (
-                  <button
-                    className="leave-group-btn"
-                    onClick={() => handleRemoveMember(member.user_id)}
-                    style={{
-                      backgroundColor: '#ff9800',
-                      color: 'white',
-                      padding: '6px 12px',
-                      borderRadius: '4px',
-                      border: 'none',
-                      cursor: 'pointer',
-                      display: 'block',
-                    }}
-                  >
-                    Abandonar Grupo
                   </button>
                 )}
               </div>

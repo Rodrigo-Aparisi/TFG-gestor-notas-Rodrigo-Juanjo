@@ -68,7 +68,7 @@ export function useNotes() {
   const handleCreateNote = async () => {
     if (!newNote.title.trim()) {
       toast.error('El título es requerido');
-      return;
+      return false;
     }
 
     setIsLoading(true);
@@ -85,6 +85,7 @@ export function useNotes() {
 
         forceReorder();
         toast.success('Nota creada exitosamente');
+        return true;
       }
     } catch (error: unknown) {
       const apiErr = toApiError(error);
@@ -93,6 +94,7 @@ export function useNotes() {
     } finally {
       setIsLoading(false);
     }
+    return false;
   };
 
   const saveNote = async (id: string, fields: DraftFields, version?: number): Promise<Note> => {

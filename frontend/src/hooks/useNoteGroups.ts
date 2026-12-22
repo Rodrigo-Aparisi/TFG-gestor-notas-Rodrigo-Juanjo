@@ -183,7 +183,6 @@ export function useGroups() {
         // Verificar si la nota ya está en el grupo
         const group = groups.find(g => g.id === groupId);
         if (group && group.noteIds.includes(noteId)) {
-          toast('La nota ya está en este grupo');
           return true; // Ya está en el grupo, consideramos que fue exitoso
         }
 
@@ -203,11 +202,9 @@ export function useGroups() {
           })
         );
 
-        toast.success('Nota añadida al grupo exitosamente');
         return true;
       } catch {
         console.error('Error al añadir nota al grupo:');
-        toast.error('Error al añadir la nota al grupo');
         return false;
       }
     },
@@ -231,11 +228,9 @@ export function useGroups() {
         })
       );
 
-      toast.success('Nota eliminada del grupo exitosamente');
       return true;
     } catch {
       console.error('Error al eliminar nota del grupo:');
-      toast.error('Error al eliminar la nota del grupo');
       return false;
     }
   }, []);

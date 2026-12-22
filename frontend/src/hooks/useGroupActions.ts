@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import { noteService } from '../services/api';
 import toast from 'react-hot-toast';
 import { Group } from '../types';
 
@@ -49,11 +50,13 @@ export const useGroupActions = ({
   const handleCreateGroupWithMarkedNotes = useCallback(async () => {
     const result = await handleCreateGroup(markedNotes);
     if (result) {
-      setMarkedNotes([]);
+      const cleared = await Promise.allSettled(markedNotes.map(id => noteService.toggleMark(id)));
+      setMarkedNotes(markedNotes.filter((_, i) => cleared[i].status === 'rejected'));
+      await loadNotes();
       return true;
     }
     return false;
-  }, [handleCreateGroup, markedNotes, setMarkedNotes]);
+  }, [handleCreateGroup, markedNotes, setMarkedNotes, loadNotes]);
 
   // Open edit modal for a group
   const handleEditGroup = useCallback(
@@ -112,42 +115,36 @@ export const useGroupActions = ({
     }
   }, [handleDeleteMarkedNotes, setMarkedNotes]);
 
-  // Add marked notes to a group
-  const handleAddNotesToGroup = useCallback(
-    async (groupId: string) => {
-      try {
-        const addPromises = markedNotes.map(noteId => handleAddNoteToGroup(groupId, noteId));
-
-        await Promise.all(addPromises);
-        toast.success('Notas añadidas al grupo exitosamente');
-        setMarkedNotes([]);
-        loadNotes();
-      } catch {
-        console.error('Error adding notes to group:');
-        toast.error('Error al añadir notas al grupo');
-      }
+  const applyNotes = useCallback(
+    async (
+      groupId: string,
+      operation: (group: string, note: string) => Promise<unknown>,
+      verb: string
+    ) => {
+      const results = await Promise.allSettled(markedNotes.map(id => operation(groupId, id)));
+      const succeeded = markedNotes.filter(
+        (_, i) =>
+          results[i].status === 'fulfilled' &&
+          (results[i] as PromiseFulfilledResult<unknown>).value === true
+      );
+      const cleared = await Promise.allSettled(succeeded.map(id => noteService.toggleMark(id)));
+      const unmarked = succeeded.filter((_, i) => cleared[i].status === 'fulfilled');
+      setMarkedNotes(markedNotes.filter(id => !unmarked.includes(id)));
+      const failed = markedNotes.length - succeeded.length;
+      const message = `${succeeded.length} ${verb}, ${failed} no se pudo${cleared.some(r => r.status === 'rejected') ? '. No se pudieron quitar algunas marcas' : ''}`;
+      if (failed || unmarked.length !== succeeded.length) toast.error(message);
+      else toast.success(message);
+      await loadNotes();
     },
-    [markedNotes, handleAddNoteToGroup, setMarkedNotes, loadNotes]
+    [markedNotes, setMarkedNotes, loadNotes]
   );
-
-  // Remove marked notes from a group
+  const handleAddNotesToGroup = useCallback(
+    (id: string) => applyNotes(id, handleAddNoteToGroup, 'añadidas'),
+    [applyNotes, handleAddNoteToGroup]
+  );
   const handleRemoveNotesFromGroup = useCallback(
-    async (groupId: string) => {
-      try {
-        const removePromises = markedNotes.map(noteId =>
-          handleRemoveNoteFromGroup(groupId, noteId)
-        );
-
-        await Promise.all(removePromises);
-        toast.success('Notas eliminadas del grupo exitosamente');
-        setMarkedNotes([]);
-        loadNotes();
-      } catch {
-        console.error('Error removing notes from group:');
-        toast.error('Error al eliminar notas del grupo');
-      }
-    },
-    [markedNotes, handleRemoveNoteFromGroup, setMarkedNotes, loadNotes]
+    (id: string) => applyNotes(id, handleRemoveNoteFromGroup, 'quitadas'),
+    [applyNotes, handleRemoveNoteFromGroup]
   );
 
   return {

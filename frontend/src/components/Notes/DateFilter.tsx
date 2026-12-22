@@ -4,16 +4,26 @@ import { Note } from '../../types';
 import { useClickOutside } from '../../hooks/useClickOutside';
 
 interface DateFilterProps {
+  range?: { startDate: Date | null; endDate: Date | null };
+  onRangeChange?: (range: { startDate: Date | null; endDate: Date | null }) => void;
   notes: Note[];
   onDateFilter: (filteredNotes: Note[]) => void;
   onClearFilter: () => void;
 }
 
-const DateFilter: React.FC<DateFilterProps> = ({ notes, onDateFilter, onClearFilter }) => {
+const DateFilter: React.FC<DateFilterProps> = ({
+  notes,
+  onDateFilter,
+  onClearFilter,
+  range,
+  onRangeChange,
+}) => {
   const [showCalendar, setShowCalendar] = useState(false);
   const [currentMonth, setCurrentMonth] = useState(new Date());
-  const [startDate, setStartDate] = useState<Date | null>(null);
-  const [endDate, setEndDate] = useState<Date | null>(null);
+  const [localStart, setStartDate] = useState<Date | null>(null);
+  const [localEnd, setEndDate] = useState<Date | null>(null);
+  const startDate = range ? range.startDate : localStart;
+  const endDate = range ? range.endDate : localEnd;
   const [isFiltering, setIsFiltering] = useState(false);
 
   const calendarRef = useRef<HTMLDivElement>(null);
@@ -24,6 +34,17 @@ const DateFilter: React.FC<DateFilterProps> = ({ notes, onDateFilter, onClearFil
 
   // Función para manejar la selección de fechas
   const handleDateSelect = (date: Date) => {
+    if (onRangeChange) {
+      onRangeChange(
+        !startDate || endDate
+          ? { startDate: date, endDate: null }
+          : date < startDate
+            ? { startDate: date, endDate: startDate }
+            : { startDate, endDate: date }
+      );
+      setIsFiltering(true);
+      return;
+    }
     if (!startDate || (startDate && endDate)) {
       // Si no hay fecha inicial o ya hay un rango completo, comenzar un nuevo rango
       setStartDate(date);
@@ -42,7 +63,7 @@ const DateFilter: React.FC<DateFilterProps> = ({ notes, onDateFilter, onClearFil
 
   // Efecto para filtrar notas cuando cambia el rango de fechas
   useEffect(() => {
-    if (startDate) {
+    if (startDate && !range) {
       let filtered: Note[] = [];
 
       if (endDate) {
@@ -68,7 +89,7 @@ const DateFilter: React.FC<DateFilterProps> = ({ notes, onDateFilter, onClearFil
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- onDateFilter no es estable: añadirlo cambia cuándo corre el efecto. Se revisa en C.
-  }, [startDate, endDate, notes]);
+  }, [startDate, endDate, notes, range]);
 
   // Función para generar los días del calendario
   const generateCalendarDays = () => {
@@ -160,6 +181,7 @@ const DateFilter: React.FC<DateFilterProps> = ({ notes, onDateFilter, onClearFil
               className="nav-button"
               onClick={() => {
                 const newDate = new Date(currentMonth);
+                newDate.setDate(1);
                 newDate.setMonth(newDate.getMonth() - 1);
                 setCurrentMonth(newDate);
               }}
@@ -173,6 +195,7 @@ const DateFilter: React.FC<DateFilterProps> = ({ notes, onDateFilter, onClearFil
               className="nav-button"
               onClick={() => {
                 const newDate = new Date(currentMonth);
+                newDate.setDate(1);
                 newDate.setMonth(newDate.getMonth() + 1);
                 setCurrentMonth(newDate);
               }}

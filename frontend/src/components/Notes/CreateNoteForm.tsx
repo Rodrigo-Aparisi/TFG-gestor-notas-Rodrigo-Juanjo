@@ -12,7 +12,7 @@ interface CreateNoteFormProps {
   isLoading: boolean;
   setNewNote: React.Dispatch<React.SetStateAction<DraftNote>>;
   setIsExpanded: React.Dispatch<React.SetStateAction<boolean>>;
-  handleCreateNote: () => Promise<void>;
+  handleCreateNote: () => Promise<boolean>;
   handleKeyDown: (
     e: React.KeyboardEvent<HTMLTextAreaElement>,
     noteId: string,
@@ -121,9 +121,8 @@ const CreateNoteForm: React.FC<CreateNoteFormProps> = ({
               </button>
               <button
                 className="create-button"
-                onClick={() => {
-                  handleCreateNote();
-                  setIsExpanded(false);
+                onClick={async () => {
+                  if (await handleCreateNote()) setIsExpanded(false);
                 }}
                 disabled={isLoading}
               >

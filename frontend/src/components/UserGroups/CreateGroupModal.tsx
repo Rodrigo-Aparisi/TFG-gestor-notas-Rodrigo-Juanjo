@@ -22,6 +22,8 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
   onCreateGroup,
 }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   const modalRef = useRef<HTMLDivElement>(null);
   const firstInputRef = useRef<HTMLInputElement>(null);
   const previousFocusRef = useRef<Element | null>(null);
@@ -32,7 +34,7 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        closeRef.current();
         return;
       }
 
@@ -64,7 +66,7 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
         (previousFocusRef.current as HTMLElement).focus();
       }
     };
-  }, [onClose]);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -92,7 +94,12 @@ const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
       >
         <div className="modal-header">
           <h2 id="create-group-modal-title">Crear Nuevo Grupo</h2>
-          <button className="close-modal-btn" onClick={onClose} disabled={isSubmitting}>
+          <button
+            aria-label="Cerrar"
+            className="close-modal-btn"
+            onClick={onClose}
+            disabled={isSubmitting}
+          >
             &times;
           </button>
         </div>

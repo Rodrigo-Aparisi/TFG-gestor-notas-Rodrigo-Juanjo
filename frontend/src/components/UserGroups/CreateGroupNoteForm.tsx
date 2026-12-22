@@ -96,9 +96,8 @@ const CreateGroupNoteForm: React.FC<CreateGroupNoteFormProps> = ({
               </button>
               <button
                 className="create-button"
-                onClick={() => {
-                  handleCreateNote();
-                  setIsExpanded(false);
+                onClick={async () => {
+                  if (await handleCreateNote()) setIsExpanded(false);
                 }}
                 disabled={isLoading}
               >

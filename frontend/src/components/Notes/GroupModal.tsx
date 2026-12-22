@@ -25,6 +25,8 @@ const GroupModal: React.FC<GroupModalProps> = ({
   onClose,
   onCreateGroup,
 }) => {
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   const modalRef = useRef<HTMLDivElement>(null);
   const firstInputRef = useRef<HTMLInputElement>(null);
   const previousFocusRef = useRef<Element | null>(null);
@@ -48,7 +50,7 @@ const GroupModal: React.FC<GroupModalProps> = ({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        closeRef.current();
         return;
       }
 
@@ -81,7 +83,7 @@ const GroupModal: React.FC<GroupModalProps> = ({
         (previousFocusRef.current as HTMLElement).focus();
       }
     };
-  }, [onClose]);
+  }, []);
 
   const handleSubmit = () => {
     onCreateGroup(); // Esta función ahora maneja tanto creación como actualización

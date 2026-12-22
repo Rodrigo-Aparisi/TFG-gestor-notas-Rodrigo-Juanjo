@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { useEffect } from 'react';
+import { filterNotes, initialNoteFilters } from '../components/Notes/NoteSort';
+import React, { useMemo, useState } from 'react';
 import '../styles/notes.css';
 import { useNotes } from '../hooks/useNotes';
 import { useGroups } from '../hooks/useNoteGroups';
@@ -19,11 +19,9 @@ const Notes: React.FC = () => {
     newNote,
     editingNote,
     markedNotes,
-    filteredNotes,
     isLoading: notesLoading,
     isFetching: notesFetching,
     loadError: notesError,
-    sortKey,
     loadNotes,
     handleCreateNote,
     handleNoteChange,
@@ -37,7 +35,6 @@ const Notes: React.FC = () => {
     handleTogglePin,
     setNewNote,
     setMarkedNotes,
-    handleFilteredNotes,
     handleExportNote,
   } = useNotes();
 
@@ -127,33 +124,15 @@ const Notes: React.FC = () => {
     }
   };
 
-  // Efecto para sincronizar notas marcadas solo cuando es necesario
-  useEffect(() => {
-    // Cuando cambia el grupo activo, actualiza las notas filtradas
-    if (activeGroup === 'main') {
-      // Solo actualizar si realmente hay un cambio
-      if (JSON.stringify(filteredNotes) !== JSON.stringify(notes)) {
-        handleFilteredNotes(notes);
-      }
-    } else {
-      const currentGroup = groups.find(g => g.id === activeGroup);
-      if (!currentGroup || !currentGroup.noteIds || currentGroup.noteIds.length === 0) {
-        // Si el grupo está vacío o no existe, establecer notas filtradas como array vacío
-        if (filteredNotes.length > 0) {
-          handleFilteredNotes([]);
-        }
-      } else {
-        // Filtrar las notas que pertenecen al grupo
-        const groupNotes = notes.filter(note => currentGroup.noteIds.includes(note.id.toString()));
-
-        // Solo actualizar si realmente hay un cambio
-        if (JSON.stringify(filteredNotes) !== JSON.stringify(groupNotes)) {
-          handleFilteredNotes(groupNotes);
-        }
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- filteredNotes cambia dentro del propio efecto: añadirlo cambia cuándo corre. Se revisa en C.
-  }, [activeGroup, groups, notes]);
+  const [filters, setFilters] = useState(initialNoteFilters);
+  const groupNotes = useMemo(
+    () =>
+      activeGroup === 'main'
+        ? notes
+        : notes.filter(note => groups.find(g => g.id === activeGroup)?.noteIds.includes(note.id)),
+    [notes, groups, activeGroup]
+  );
+  const filteredNotes = useMemo(() => filterNotes(groupNotes, filters), [groupNotes, filters]);
 
   // Create context value for NotesProvider - eliminates prop drilling
   const notesContextValue = useMemo(
@@ -280,10 +259,10 @@ const Notes: React.FC = () => {
           autoResizeTextarea={autoResizeTextarea}
           handleExportNote={handleExportNote}
           // Notes data
-          notes={notes}
+          notes={groupNotes}
           filteredNotes={filteredNotes}
-          sortKey={sortKey}
-          onNotesFiltered={handleFilteredNotes}
+          filters={filters}
+          onFiltersChange={setFilters}
           // Shared notes
           sharedNotes={sharedNotes}
           focusedNoteId={focusedNoteId}

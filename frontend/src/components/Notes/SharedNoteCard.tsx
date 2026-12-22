@@ -211,6 +211,16 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
           }}
         />
 
+        {!isEditable && (
+          <div className="note-actions-bottom">
+            <button type="button" onClick={() => handleExport('txt')}>
+              Exportar TXT
+            </button>
+            <button type="button" onClick={() => handleExport('pdf')}>
+              Exportar PDF
+            </button>
+          </div>
+        )}
         {/* Opciones de edición solo para notas editables */}
         {isEditable && (
           <div className="note-actions-bottom">

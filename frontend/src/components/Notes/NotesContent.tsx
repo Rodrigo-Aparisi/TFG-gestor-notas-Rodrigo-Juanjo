@@ -6,7 +6,7 @@ import BulkActionsMenu from './BulkActionsMenu';
 import CreateNoteForm from './CreateNoteForm';
 import NotesGrid from './NotesGrid';
 import SharedNotesGrid from './SharedNotesGrid';
-import NoteSort from './NoteSort';
+import NoteSort, { NoteFilters } from './NoteSort';
 import GroupModal from './GroupModal';
 
 interface NotesContentProps {
@@ -35,7 +35,7 @@ interface NotesContentProps {
   onRetry: () => Promise<void>;
   setNewNote: React.Dispatch<React.SetStateAction<DraftNote>>;
   setIsExpanded: React.Dispatch<React.SetStateAction<boolean>>;
-  handleCreateNote: () => Promise<void>;
+  handleCreateNote: () => Promise<boolean>;
   handleKeyDown: (
     e: React.KeyboardEvent<HTMLTextAreaElement>,
     noteId: string,
@@ -49,8 +49,8 @@ interface NotesContentProps {
   // Notes data
   notes: Note[];
   filteredNotes: Note[];
-  sortKey: number;
-  onNotesFiltered: (notes: Note[]) => void;
+  filters: NoteFilters;
+  onFiltersChange: React.Dispatch<React.SetStateAction<NoteFilters>>;
 
   // Shared notes
   sharedNotes: SharedNote[];
@@ -106,8 +106,8 @@ const NotesContent: React.FC<NotesContentProps> = ({
   // Notes data
   notes,
   filteredNotes,
-  sortKey,
-  onNotesFiltered,
+  filters,
+  onFiltersChange,
   // Shared notes
   sharedNotes,
   focusedNoteId,
@@ -205,11 +205,7 @@ const NotesContent: React.FC<NotesContentProps> = ({
             handleExportNote={handleExportNote}
           />
 
-          <NoteSort
-            key={`note-sort-${sortKey}`}
-            notes={getNotesForGroup(notes)}
-            onNotesFiltered={onNotesFiltered}
-          />
+          <NoteSort notes={notes} filters={filters} onFiltersChange={onFiltersChange} />
         </div>
       )}
 

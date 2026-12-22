@@ -222,84 +222,86 @@ const NoteActionsMenuBase: React.FC<NoteActionsMenuBaseProps> = ({
             )}
         </div>
 
-        <div
-          className="menu-item-container"
-          onMouseEnter={() => handleMouseEnter('export', exportButtonRef)}
-          onMouseLeave={handleMouseLeave}
-        >
-          <button
-            ref={exportButtonRef}
-            className="list-button"
-            title="Exportar"
-            aria-haspopup="menu"
-            aria-expanded={activeMenu === 'export'}
-            onMouseEnter={saveSelection}
-            onClick={() => handleButtonClick('export', exportButtonRef)}
+        {!isNewNote && (
+          <div
+            className="menu-item-container"
+            onMouseEnter={() => handleMouseEnter('export', exportButtonRef)}
+            onMouseLeave={handleMouseLeave}
           >
-            <LocalIcon className="fas fa-file-export" />
-          </button>
+            <button
+              ref={exportButtonRef}
+              className="list-button"
+              title="Exportar"
+              aria-haspopup="menu"
+              aria-expanded={activeMenu === 'export'}
+              onMouseEnter={saveSelection}
+              onClick={() => handleButtonClick('export', exportButtonRef)}
+            >
+              <LocalIcon className="fas fa-file-export" />
+            </button>
 
-          {activeMenu === 'export' &&
-            ReactDOM.createPortal(
-              <div
-                role="menu"
-                className="portal-menu-dropdown"
-                style={{
-                  ...dropdownStyle,
-                  top: `${menuPosition.top}px`,
-                  left: `${menuPosition.left}px`,
-                }}
-                onMouseEnter={handleDropdownMouseEnter}
-                onMouseLeave={handleMouseLeave}
-              >
-                <button
-                  role="menuitem"
-                  type="button"
-                  className="menu-item"
-                  onClick={() => {
-                    onExport('pdf', noteId);
-                    afterAction();
+            {activeMenu === 'export' &&
+              ReactDOM.createPortal(
+                <div
+                  role="menu"
+                  className="portal-menu-dropdown"
+                  style={{
+                    ...dropdownStyle,
+                    top: `${menuPosition.top}px`,
+                    left: `${menuPosition.left}px`,
                   }}
-                  style={menuItemStyle}
-                  onMouseOver={e => {
-                    e.currentTarget.style.backgroundColor = '#f8f9fa';
-                  }}
-                  onMouseOut={e => {
-                    e.currentTarget.style.backgroundColor = 'transparent';
-                  }}
+                  onMouseEnter={handleDropdownMouseEnter}
+                  onMouseLeave={handleMouseLeave}
                 >
-                  <LocalIcon
-                    className="fas fa-file-pdf"
-                    style={{ marginRight: '10px', width: '16px', color: '#f1c40f' }}
-                  />
-                  PDF
-                </button>
-                <button
-                  role="menuitem"
-                  type="button"
-                  className="menu-item"
-                  onClick={() => {
-                    onExport('txt', noteId);
-                    afterAction();
-                  }}
-                  style={menuItemStyle}
-                  onMouseOver={e => {
-                    e.currentTarget.style.backgroundColor = '#f8f9fa';
-                  }}
-                  onMouseOut={e => {
-                    e.currentTarget.style.backgroundColor = 'transparent';
-                  }}
-                >
-                  <LocalIcon
-                    className="fas fa-file-alt"
-                    style={{ marginRight: '10px', width: '16px', color: '#f1c40f' }}
-                  />
-                  TXT
-                </button>
-              </div>,
-              document.body
-            )}
-        </div>
+                  <button
+                    role="menuitem"
+                    type="button"
+                    className="menu-item"
+                    onClick={() => {
+                      onExport('pdf', noteId);
+                      afterAction();
+                    }}
+                    style={menuItemStyle}
+                    onMouseOver={e => {
+                      e.currentTarget.style.backgroundColor = '#f8f9fa';
+                    }}
+                    onMouseOut={e => {
+                      e.currentTarget.style.backgroundColor = 'transparent';
+                    }}
+                  >
+                    <LocalIcon
+                      className="fas fa-file-pdf"
+                      style={{ marginRight: '10px', width: '16px', color: '#f1c40f' }}
+                    />
+                    PDF
+                  </button>
+                  <button
+                    role="menuitem"
+                    type="button"
+                    className="menu-item"
+                    onClick={() => {
+                      onExport('txt', noteId);
+                      afterAction();
+                    }}
+                    style={menuItemStyle}
+                    onMouseOver={e => {
+                      e.currentTarget.style.backgroundColor = '#f8f9fa';
+                    }}
+                    onMouseOut={e => {
+                      e.currentTarget.style.backgroundColor = 'transparent';
+                    }}
+                  >
+                    <LocalIcon
+                      className="fas fa-file-alt"
+                      style={{ marginRight: '10px', width: '16px', color: '#f1c40f' }}
+                    />
+                    TXT
+                  </button>
+                </div>,
+                document.body
+              )}
+          </div>
+        )}
 
         {onImageUpload && (
           <div className="menu-item-container">
