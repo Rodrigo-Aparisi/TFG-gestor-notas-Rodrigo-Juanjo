@@ -37,6 +37,11 @@ code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
 }
 
+/* Tailwind quita la negrita a los títulos: aquí vuelven a tenerla todos */
+:where(h1, h2, h3) {
+  font-weight: 600;
+}
+
 /* Botones: normal (cualquier button y .btn), principal y peligroso */
 button,
 .btn {

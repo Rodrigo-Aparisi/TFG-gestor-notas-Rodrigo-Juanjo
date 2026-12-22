@@ -187,7 +187,7 @@ export async function looks(page: Page): Promise<string[]> {
   });
 }
 
-// Letras que no son Poppins y botones dorados con otro oro. Los iconos de fuente no cuentan.
+// Letras que no son Poppins, títulos finos y botones dorados con otro oro. Los iconos de fuente no cuentan.
 export async function offStyle(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const found = new Set<string>();
@@ -199,6 +199,8 @@ export async function offStyle(page: Page): Promise<string[]> {
       const ownText = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent!.trim());
       if ((ownText || el.matches('input,textarea,select')) && !/^"?Poppins/.test(style.fontFamily))
         found.add(`${name}: letra ${style.fontFamily.slice(0, 40)}`);
+      if (el.matches('h1, h2, h3') && Number(style.fontWeight) < 600)
+        found.add(`${name}: título con peso ${style.fontWeight}`);
       const [r, g, b, a = 1] = (style.backgroundColor.match(/[\d.]+/g) || []).map(Number);
       const gold = a > 0.9 && r > 200 && g > 150 && g < 230 && b < 90;
       if (gold && el.matches('button, a') && style.backgroundColor !== 'rgb(255, 198, 0)')
