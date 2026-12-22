@@ -104,20 +104,20 @@ Los códigos G, M y U son de `06-impl-d/prueba-a-fondo.md`. Orden: 1.0, 1.5, 1.6
 `ShareNote.tsx`, `NotePermissions.tsx` (solo clases). **Pruebas:** `e2e/helpers/layout.ts`, `e2e/tests/aspecto.spec.ts`
 (nuevos), prueba de unidad de `columnsFor`.
 
-- [ ] Prueba en rojo: con cada ancho, buscar, filtros y botones de tarjeta dentro de la pantalla y sin solaparse.
-- [ ] `min-width: 0` en `.notes-main`, herramientas que saltan de línea y columnas comunes.
-- [ ] Panel de compartir y permisos en oscuro. Prueba: contraste calculado de sus textos, 4,5:1 o más.
-- [ ] Pruebas en verde y commit.
+- [x] Prueba en rojo: con cada ancho, buscar, filtros y botones de tarjeta dentro de la pantalla y sin solaparse.
+- [x] `min-width: 0` en `.notes-main`, herramientas que saltan de línea y columnas comunes.
+- [x] Panel de compartir y permisos en oscuro. Prueba: contraste calculado de sus textos, 4,5:1 o más.
+- [x] Pruebas en verde y commit.
 
 ### Tarea 1.2: Papelera
 
 **Ficheros:** `pages/Trash.tsx`, `styles/notes.css` (:1642-1690, 1735-1746, 2658-2744, 2840-2883). **Pruebas:**
 `aspecto.spec.ts`, `Trash.privacy.test.tsx`.
 
-- [ ] Prueba en rojo: los dos botones dentro de su tarjeta en todos los anchos.
-- [ ] Clases propias en lugar de selectores atados a Tailwind (`button.px-4.py-2.bg-red-500`); el pie salta de línea y la
+- [x] Prueba en rojo: los dos botones dentro de su tarjeta en todos los anchos.
+- [x] Clases propias en lugar de selectores atados a Tailwind (`button.px-4.py-2.bg-red-500`); el pie salta de línea y la
       cabecera (30 días, aviso y "Vaciar papelera") no se descoloca.
-- [ ] Pruebas en verde y commit.
+- [x] Pruebas en verde y commit.
 
 ### Tarea 1.3: semana
 

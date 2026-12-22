@@ -2,6 +2,7 @@ import React from 'react';
 import Masonry from 'react-masonry-css';
 import SharedNoteCard from './SharedNoteCard';
 import { SharedNote } from '../../types';
+import { noteColumns } from '../../utils/noteColumns';
 
 interface SharedNotesGridProps {
   sharedNotes: SharedNote[];
@@ -24,16 +25,9 @@ const SharedNotesGrid: React.FC<SharedNotesGridProps> = ({
   handleLeaveSharedNote,
   handleExportSharedNote,
 }) => {
-  const breakpointColumns = {
-    default: 5,
-    1100: 3,
-    768: 2,
-    480: 1,
-  };
-
   return (
     <Masonry
-      breakpointCols={breakpointColumns}
+      breakpointCols={noteColumns}
       className="masonry-grid"
       columnClassName="masonry-grid_column"
     >

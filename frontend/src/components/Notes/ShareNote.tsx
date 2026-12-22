@@ -45,7 +45,7 @@ const ShareNote: React.FC<ShareNoteProps> = ({ noteId }) => {
         />
       </label>
       {recipient.candidate && (
-        <button type="button" onClick={recipient.select}>
+        <button type="button" className="share-secondary" onClick={recipient.select}>
           Seleccionar {recipient.candidate.username}
         </button>
       )}

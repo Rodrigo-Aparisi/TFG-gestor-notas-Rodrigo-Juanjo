@@ -6,6 +6,7 @@ import { useGroups } from '../hooks/useNoteGroups';
 import GroupSidebar from '../components/Notes/GroupSidebar';
 import { FaTrash } from 'react-icons/fa';
 import Masonry from 'react-masonry-css';
+import { noteColumns } from '../utils/noteColumns';
 
 const Trash: React.FC = () => {
   // Hooks personalizados
@@ -28,16 +29,9 @@ const Trash: React.FC = () => {
 
   // Crear una versión simplificada de NotesGrid para la papelera
   const TrashNotesGrid = () => {
-    const breakpointColumns = {
-      default: 5,
-      1100: 3,
-      768: 2,
-      480: 1,
-    };
-
     return (
       <Masonry
-        breakpointCols={breakpointColumns}
+        breakpointCols={noteColumns}
         className="masonry-grid"
         columnClassName="masonry-grid_column"
       >
@@ -57,20 +51,17 @@ const Trash: React.FC = () => {
                 )}
               </div>
 
-              <div className="flex justify-between mt-3">
-                <span className="text-xs text-gray-500">
+              <div className="trash-note-footer">
+                <span className="trash-note-date">
                   {new Date(note.deleted_at || note.updated_at).toLocaleDateString()}
                 </span>
-                <div className="flex space-x-2">
-                  <button
-                    onClick={() => handleRestoreNote(note.id)}
-                    className="px-2 py-1 bg-green-500 text-white rounded hover:bg-green-600 text-xs"
-                  >
+                <div className="trash-note-actions">
+                  <button onClick={() => handleRestoreNote(note.id)} className="trash-button">
                     Restaurar
                   </button>
                   <button
                     onClick={() => handleDeleteNote(note.id)}
-                    className="px-2 py-1 bg-red-500 text-white rounded hover:bg-red-600 text-xs"
+                    className="trash-button trash-button-danger"
                   >
                     Eliminar
                   </button>
@@ -98,32 +89,23 @@ const Trash: React.FC = () => {
       {/* Contenido principal */}
       <div className="notes-main">
         {/* Encabezado de la papelera */}
-        <div
-          className="active-group-header"
-          style={{ color: '#e74c3c', borderBottom: '2px solid #e74c3c' }}
-        >
-          Papelera
-        </div>
+        <div className="active-group-header trash-header">Papelera</div>
 
-        {/* Añadimos un contenedor para herramientas similar a Notes.tsx */}
-        <div className="note-tools-container">
-          <div className="flex justify-between items-center w-full">
-            <p className="text-red-500">
+        <div className="trash-notice">
+          <div>
+            <p className="trash-notice-expiry">
               Las notas que lleven más de 30 días en la papelera se eliminarán automáticamente.
             </p>
             <p>Al restaurar, la nota será privada. Tendrás que compartirla de nuevo.</p>
-
-            <div className="flex items-center">
-              <button
-                onClick={handleEmptyTrash}
-                className="px-4 py-2 bg-red-500 text-white rounded hover:bg-red-600 flex items-center text-sm"
-                disabled={trashNotes.length === 0}
-              >
-                <FaTrash className="mr-2" />
-                Vaciar papelera
-              </button>
-            </div>
           </div>
+          <button
+            onClick={handleEmptyTrash}
+            className="trash-button trash-button-danger"
+            disabled={trashNotes.length === 0}
+          >
+            <FaTrash />
+            Vaciar papelera
+          </button>
         </div>
 
         {/* Grid de notas en papelera */}

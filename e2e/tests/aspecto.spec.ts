@@ -1,0 +1,185 @@
+import { APIRequestContext, expect, Page, test } from '@playwright/test';
+import {
+  expectInsideOf,
+  expectInsideScreen,
+  expectNoOverlap,
+  expectTextInsideOf,
+  lowContrastTexts,
+  WIDTHS,
+} from '../helpers/layout';
+import { apiToken, auth, createUser, loginUI, TestUser } from '../helpers/users';
+
+// Una dirección pegada en el título: no tiene espacios por donde partirse
+const LONG = 'https://ejemplo.es/una-direccion-larga-que-no-cabe-en-una-sola-linea';
+
+async function createNotes(request: APIRequestContext, user: TestUser, titles: string[]) {
+  const headers = auth(await apiToken(request, user));
+  const ids: string[] = [];
+  for (const title of titles) {
+    const response = await request.post('/api/notes', {
+      data: { title, content: 'Texto de la nota' },
+      headers,
+    });
+    expect(response.status()).toBe(201);
+    ids.push((await response.json()).note.id);
+  }
+  return ids;
+}
+
+// Las tarjetas abiertas cambian de sitio con una transición: se mide y se fotografía al acabar
+async function settled(page: Page) {
+  await page.evaluate(async () => {
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+    await Promise.allSettled(
+      document
+        .getAnimations()
+        .filter(animation => animation.effect?.getComputedTiming().iterations !== Infinity)
+        .map(animation => animation.finished)
+    );
+  });
+}
+
+async function atEveryWidth(page: Page, check: (width: number) => Promise<void>) {
+  for (const width of WIDTHS)
+    await test.step(`${width} px`, async () => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.mouse.move(0, 0);
+      await settled(page);
+      await check(width);
+      await page.screenshot({ path: test.info().outputPath(`${width}.png`) });
+    });
+}
+
+test('notas: buscador, filtros y botones caben y no se pisan', async ({ page, request }) => {
+  const user = await createUser(request);
+  await createNotes(request, user, [LONG, 'Dos', 'Tres', 'Cuatro', 'Cinco', 'Seis']);
+  await loginUI(page, user);
+  await expect(page.locator('.note-card')).toHaveCount(6);
+  await page.getByRole('button', { name: 'Buscar en notas' }).click();
+  await expect(page.locator('.search-input')).toBeVisible();
+
+  const tools = '.create-note, .search-input, .sort-button, .date-filter-button, .search-button';
+  await atEveryWidth(page, async width => {
+    await expect(async () => {
+      await expectInsideScreen(page, `${tools}, .note-card, .note-card button`);
+      await expectNoOverlap(page, `${tools}, .note-card`);
+      await expectNoOverlap(page, '.note-card button');
+      await expectInsideOf(page, 'button', '.note-card');
+      const narrowest = await page
+        .locator('.note-card')
+        .evaluateAll(cards => Math.min(...cards.map(card => card.getBoundingClientRect().width)));
+      expect(narrowest).toBeGreaterThanOrEqual(width < 540 ? width * 0.8 : 239);
+    }).toPass({ timeout: 2000 });
+    await page.locator('.date-filter-button').click();
+    await expect(page.locator('.mini-calendar-dropdown')).toBeVisible();
+    await expectInsideScreen(page, '.mini-calendar-dropdown');
+    await page.locator('.sort-button').first().click();
+    await expect(page.locator('.sort-dropdown-content.show')).toBeVisible();
+    await expectInsideScreen(page, '.sort-dropdown-content.show');
+    await page.keyboard.press('Escape');
+    await page.locator('.create-note input').first().click();
+  });
+});
+
+test('compartir: el panel cabe en la nota y sus textos se leen', async ({ page, request }) => {
+  const owner = await createUser(request);
+  const friend = await createUser(request);
+  const [id] = await createNotes(request, owner, ['Para compartir']);
+  const shared = await request.post('/api/notes/share', {
+    data: { noteId: id, recipientUserId: friend.id, canEdit: true, includeImages: false },
+    headers: auth(await apiToken(request, owner)),
+  });
+  expect(shared.ok(), await shared.text()).toBe(true);
+  await loginUI(page, owner);
+  await page.locator('.note-card').hover();
+  await page.getByTitle('Compartir nota').click();
+  const panel = page.locator('.share-note-container');
+  await expect(panel.getByRole('button', { name: /revocar/i })).toBeVisible();
+  await panel.getByLabel('Nombre de usuario').fill(friend.username);
+  await expect(panel.getByRole('button', { name: /seleccionar/i })).toBeVisible();
+
+  expect(await lowContrastTexts(page, '.share-note-container')).toEqual([]);
+  await panel.getByRole('button', { name: /seleccionar/i }).click();
+  await expect(panel.getByText('Destinatario:')).toBeVisible();
+  expect(await lowContrastTexts(page, '.share-note-container')).toEqual([]);
+
+  await atEveryWidth(page, async () => {
+    await expect(async () => {
+      await expectInsideOf(page, 'button, input, label, span, h3', '.share-note-container');
+      await expectInsideScreen(page, '.note-card');
+      const spare = await page
+        .locator('.note-card')
+        .evaluate(card => card.scrollWidth - card.clientWidth);
+      expect(spare, 'la nota abierta no se desplaza hacia los lados').toBeLessThanOrEqual(0);
+      const text = await page.locator('.note-card textarea').boundingBox();
+      expect(text?.height).toBeGreaterThanOrEqual(40);
+      await expectNoOverlap(
+        page,
+        '.note-card :is(textarea, .note-actions-bottom, .delete-button, .share-note-container)'
+      );
+      await expectNoOverlap(page, '.share-note-container :is(button, label, span, h3)');
+    }).toPass({ timeout: 2000 });
+    const revoke = panel.getByRole('button', { name: /revocar/i });
+    await revoke.scrollIntoViewIfNeeded();
+    await expect(revoke).toBeInViewport({ ratio: 0.95 });
+  });
+});
+
+test('grupo: sus notas y sus botones caben', async ({ page, request }) => {
+  const user = await createUser(request);
+  const headers = auth(await apiToken(request, user));
+  const created = await request.post('/api/user-groups', { data: { name: 'Olimpo' }, headers });
+  expect(created.status(), await created.text()).toBe(201);
+  const { group } = await created.json();
+  for (const title of [LONG, 'Dos', 'Tres'])
+    expect(
+      (
+        await request.post(`/api/user-groups/${group.id}/notes`, {
+          data: { title, content: 'Texto de la nota' },
+          headers,
+        })
+      ).status()
+    ).toBe(201);
+  await loginUI(page, user);
+  await page.goto('/groups');
+  await page.getByText('Olimpo').first().click();
+  await expect(page.locator('.note-card')).toHaveCount(3);
+  await atEveryWidth(page, async () => {
+    await expectInsideScreen(page, '.note-card, .note-card button');
+    await expectNoOverlap(page, '.note-card');
+    await expectNoOverlap(page, '.note-card button');
+    await expectInsideOf(page, 'button', '.note-card');
+    await expectTextInsideOf(page, '.note-card');
+  });
+});
+
+test('papelera: cada nota contiene sus botones y la cabecera cabe', async ({ page, request }) => {
+  const user = await createUser(request);
+  const headers = auth(await apiToken(request, user));
+  for (const id of await createNotes(request, user, [LONG, 'Dos', 'Tres', 'Cuatro', 'Cinco']))
+    expect((await request.delete(`/api/notes/${id}`, { headers })).ok()).toBe(true);
+  await loginUI(page, user);
+  await page.goto('/trash');
+  await expect(page.locator('.trash-note-card')).toHaveCount(5);
+  await atEveryWidth(page, async () => {
+    await expectInsideScreen(page, '.trash-note-card, .notes-main button, .notes-main p');
+    await expectInsideOf(page, 'button', '.trash-note-card');
+    await expectTextInsideOf(page, '.trash-note-card');
+    await expectTextInsideOf(page, '.trash-note-card button');
+    await expectNoOverlap(page, '.trash-note-card, .trash-notice button');
+    await expectNoOverlap(page, '.trash-note-card button, .trash-note-card span');
+    await expectNoOverlap(page, '.trash-notice p, .trash-notice button');
+  });
+});
+
+test('papelera: sus textos se leen', async ({ page, request }) => {
+  const user = await createUser(request);
+  const headers = auth(await apiToken(request, user));
+  const [id] = await createNotes(request, user, ['Una']);
+  expect((await request.delete(`/api/notes/${id}`, { headers })).ok()).toBe(true);
+  await loginUI(page, user);
+  await page.goto('/trash');
+  await expect(page.locator('.trash-note-card')).toHaveCount(1);
+  await settled(page);
+  expect(await lowContrastTexts(page, '.notes-main')).toEqual([]);
+});

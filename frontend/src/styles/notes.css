@@ -20,8 +20,7 @@
   border-radius: 8px;
   padding: 15px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
-  width: 450px;
-  min-width: 450px;
+  width: min(450px, 100%);
   overflow: hidden;
   transition: max-height 0.3s ease;
   position: relative;
@@ -94,7 +93,7 @@
 .masonry-grid {
   display: flex;
   margin-left: -15px;
-  width: 90%;
+  width: calc(100% + 15px);
 }
 
 .masonry-grid_column {
@@ -369,8 +368,7 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
-  overflow-y: auto;
-  flex: 1;
+  flex: 1 0 auto;
   position: relative;
   z-index: 1;
   padding-bottom: 20px;
@@ -853,6 +851,7 @@ button:focus {
 
 .notes-main {
   flex-grow: 1;
+  min-width: 0;
   padding: 20px;
 }
 
@@ -1319,21 +1318,6 @@ button:focus {
 }
 
 /* Input de nombre de usuario */
-.share-input-group input {
-  width: 100%;
-  padding: 6px 8px;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  font-size: 14px;
-  transition: all 0.2s ease;
-}
-
-.share-input-group input:focus {
-  border-color: #f1c40f;
-  box-shadow: 0 0 0 2px rgba(241, 196, 15, 0.2);
-  outline: none;
-}
-
 .dropdown {
   position: relative;
   display: inline-block;
@@ -1649,7 +1633,6 @@ button:focus {
   border-color: #e74c3c;
   border-width: 1px;
   border-style: solid;
-  background-color: #fff;
   padding: 16px;
   border-radius: 8px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
@@ -1669,12 +1652,10 @@ button:focus {
 .trash-note-card h3 {
   margin-bottom: 8px;
   font-size: 16px;
-  color: #333;
 }
 
 .trash-note-card .note-text {
   font-size: 14px;
-  color: #555;
   white-space: pre-wrap;
   overflow-wrap: break-word;
   max-height: 100px;
@@ -1695,63 +1676,76 @@ button:focus {
   max-height: 120px;
 }
 
-/* Ajustar la posición del NoteSort en la papelera */
+.trash-note-footer,
+.trash-note-actions,
+.trash-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.trash-note-date {
+  font-size: 12px;
+}
+
+.trash-notice {
+  margin-bottom: 20px;
+}
+
+/* El aviso se encoge antes que el botón; si no cabe, el botón baja */
+.trash-notice > div {
+  flex: 1 1 280px;
+}
+
+.trash-notice-expiry {
+  padding-left: 8px;
+  border-left: 3px solid #e74c3c;
+  color: #ff8a7a;
+}
+
+.trash-header {
+  border-bottom: 2px solid #e74c3c;
+  color: #ff8a7a;
+}
+
+.trash-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid #f1c40f;
+  border-radius: 6px;
+  background: transparent;
+  color: #f1c40f;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.trash-button-danger {
+  border-color: #e74c3c;
+  color: #ff8a7a;
+}
+
+.trash-button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.trash-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
 .note-tools-container .note-sort-container {
   position: static !important; /* Anula el posicionamiento absoluto */
   bottom: auto;
   right: auto;
   /* Por encima de .create-note (2): el menú se abre hacia arriba, sobre ella */
   z-index: 3;
-}
-
-/* Contenedor del mensaje y botón de papelera */
-.note-tools-container .flex.justify-between {
-  display: flex;
-  flex-direction: row;
-  justify-content: space-between;
-  align-items: center;
-  background-color: transparent;
-  padding: 0;
-  margin-bottom: 20px;
-  box-shadow: none;
-}
-
-/* Mensaje de advertencia */
-.note-tools-container .text-red-500 {
-  font-size: 14px;
-  font-weight: 500;
-  color: #e74c3c;
-  margin: 0;
-  padding-left: 8px;
-  border-left: 3px solid #e74c3c;
-}
-
-/* Contenedor de los botones a la derecha */
-.note-tools-container .flex.items-center {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-/* Quitar el margen derecho que podría estar causando problemas */
-.note-tools-container .mr-4 {
-  margin-right: 0;
-}
-
-/* Botón de vaciar papelera */
-button.px-4.py-2.bg-red-500 {
-  background-color: #ef4444;
-  color: white;
-  padding: 8px 16px;
-  border-radius: 6px;
-  font-weight: 500;
-  display: flex;
-  align-items: center;
-  white-space: nowrap;
-}
-
-button.px-4.py-2.bg-red-500:hover {
-  background-color: #dc2626;
 }
 
 /* Estilos específicos para el menú desplegable en bulk actions */
@@ -1972,20 +1966,79 @@ button.px-4.py-2.bg-red-500:hover {
 /* Contenedor principal de compartir nota */
 .share-note-container {
   margin-top: 15px;
-  padding: 15px;
-  border-top: 1px solid #eee;
-  background-color: #f8f9fa;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
   border-radius: 8px;
+  background-color: rgba(0, 0, 0, 0.25);
+  color: var(--note-input-color);
+  font-size: 14px;
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 12px;
-  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
-/* Input de nombre de usuario y contenedor de autocompletado */
-.share-input-group {
-  position: relative;
+.share-note-container > label,
+.note-permissions {
   width: 100%;
+}
+
+.note-card .share-note-container input:not([type='checkbox']) {
+  margin: 6px 0 0;
+  font-size: 1em;
+  text-align: left;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+.share-note-container input[type='checkbox'] {
+  width: auto;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: #f1c40f;
+}
+
+.share-options label,
+.permission-row label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.note-permissions h3 {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.permission-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.permission-row span {
+  flex-basis: 100%;
+  font-weight: 500;
+}
+
+.share-secondary {
+  max-width: 100%;
+  padding: 6px 12px;
+  border: 1px solid #f1c40f;
+  border-radius: 6px;
+  background: transparent;
+  color: #f1c40f;
+  cursor: pointer;
+}
+
+.share-secondary:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 
 .autocomplete-container {
@@ -2066,58 +2119,6 @@ button.px-4.py-2.bg-red-500:hover {
   width: 100%;
 }
 
-.share-checkbox-options {
-  display: flex;
-  gap: 16px;
-}
-
-.share-option-label {
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-  font-size: 14px;
-  color: #333;
-  transition: all 0.2s ease;
-  user-select: none;
-}
-
-.share-option-label:hover {
-  color: #000;
-}
-
-/* Checkbox personalizado */
-.share-option-label input[type='checkbox'] {
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  appearance: none;
-  width: 10px;
-  height: 16px;
-  border: 2px solid #ccc;
-  border-radius: 4px;
-  margin-right: 8px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  background-color: #fff;
-  position: relative;
-}
-
-.share-option-label input[type='checkbox']:checked {
-  background-color: #f1c40f;
-  border-color: #f1c40f;
-}
-
-.share-option-label input[type='checkbox']:checked::after {
-  content: '';
-  position: absolute;
-  left: 4px;
-  top: 1px;
-  width: 5px;
-  height: 9px;
-  border: solid white;
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-}
-
 /* Botón de compartir */
 .share-button {
   padding: 10px 18px;
@@ -2142,34 +2143,6 @@ button.px-4.py-2.bg-red-500:hover {
   cursor: not-allowed;
   transform: none;
   opacity: 0.7;
-}
-
-/* Feedback de compartir */
-.share-feedback {
-  width: 100%;
-  padding: 12px;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  transition: all 0.3s ease;
-}
-
-.share-feedback i {
-  font-size: 16px;
-}
-
-.share-feedback.success {
-  background-color: #d4edda;
-  color: #155724;
-  border-left: 4px solid #28a745;
-}
-
-.share-feedback.error {
-  background-color: #f8d7da;
-  color: #721c24;
-  border-left: 4px solid #dc3545;
 }
 
 /* ===== ESTILOS PARA TARJETAS DE NOTAS COMPARTIDAS ===== */
@@ -2372,12 +2345,7 @@ button.px-4.py-2.bg-red-500:hover {
 
   .create-note {
     width: 100%;
-    min-width: auto;
     max-width: 100%;
-  }
-
-  .masonry-grid {
-    width: 100%;
   }
 
   .note-card.focused {
@@ -2466,14 +2434,6 @@ button.px-4.py-2.bg-red-500:hover {
     padding: 10px;
   }
 
-  .masonry-grid_column {
-    padding-left: 10px;
-  }
-
-  .masonry-grid {
-    margin-left: -10px;
-  }
-
   .note-card {
     padding: 12px;
   }
@@ -2495,16 +2455,6 @@ button.px-4.py-2.bg-red-500:hover {
     padding: 15px;
   }
 
-  .share-options {
-    flex-direction: column;
-  }
-
-  .share-checkbox-options {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 10px;
-  }
-
   /* Ajustes para el menú de acciones */
   .note-actions-menu .menu-dropdown {
     position: fixed;
@@ -2516,21 +2466,6 @@ button.px-4.py-2.bg-red-500:hover {
     border-radius: 12px 12px 0 0;
     box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
     z-index: 1010;
-  }
-}
-
-/* Ajustes específicos para el grid de notas en móvil */
-@media (max-width: 768px) {
-  .masonry-grid {
-    display: block;
-  }
-
-  .masonry-grid_column {
-    width: 100% !important;
-  }
-
-  .note-card {
-    margin-bottom: 15px;
   }
 }
 
@@ -2604,62 +2539,6 @@ button.px-4.py-2.bg-red-500:hover {
 
 /* Ajustes específicos para la vista de papelera */
 @media (max-width: 768px) {
-  /* Contenedor de mensaje y botón */
-  .note-tools-container .flex.justify-between {
-    flex-direction: column !important;
-    align-items: flex-start !important;
-    gap: 15px !important;
-    margin-bottom: 15px !important;
-  }
-
-  /* Mensaje de advertencia */
-  .note-tools-container .text-red-500 {
-    width: 100% !important;
-    padding: 12px !important;
-    background-color: rgba(231, 76, 60, 0.1) !important;
-    border-radius: 6px !important;
-    border-left: none !important;
-    text-align: center !important;
-    font-size: 14px !important;
-    line-height: 1.4 !important;
-    margin: 0 !important;
-  }
-
-  /* Contenedor de botones */
-  .note-tools-container .flex.items-center {
-    width: 100% !important;
-    justify-content: center !important;
-    flex-direction: column !important;
-    gap: 10px !important;
-  }
-
-  /* Eliminar margen derecho */
-  .note-tools-container .mr-4 {
-    margin-right: 0 !important;
-    width: 100% !important;
-  }
-
-  /* Botón de vaciar papelera */
-  button.px-4.py-2.bg-red-500 {
-    width: 100% !important;
-    justify-content: center !important;
-    padding: 12px !important;
-    font-size: 14px !important;
-    margin-top: 0 !important;
-  }
-
-  /* Ajuste para el grid de notas */
-  .masonry-grid {
-    margin-left: 0 !important;
-    width: 100% !important;
-    display: block !important; /* Cambia a bloque en móviles */
-  }
-
-  .masonry-grid_column {
-    width: 100% !important;
-    padding-left: 0 !important;
-  }
-
   /* Tarjetas de papelera */
   .trash-note-card {
     width: 100% !important;
@@ -2684,38 +2563,6 @@ button.px-4.py-2.bg-red-500:hover {
     max-height: 80px !important;
     font-size: 14px !important;
   }
-
-  /* Fila de fecha y botones */
-  .trash-note-card .flex.justify-between {
-    flex-direction: column !important;
-    gap: 12px !important;
-  }
-
-  /* Fecha */
-  .trash-note-card .flex.justify-between .text-xs.text-gray-500 {
-    font-size: 12px !important;
-  }
-
-  /* Contenedor de botones */
-  .trash-note-card .flex.space-x-2 {
-    width: 100% !important;
-    display: flex !important;
-    justify-content: space-between !important;
-    gap: 10px !important;
-  }
-
-  /* Botones de acción */
-  .trash-note-card .flex.space-x-2 button {
-    flex: 1 !important;
-    height: 40px !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    font-size: 14px !important;
-    white-space: nowrap !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-  }
 }
 
 /* Ajustes específicos para dispositivos muy pequeños */
@@ -2730,26 +2577,9 @@ button.px-4.py-2.bg-red-500:hover {
     padding: 8px !important;
   }
 
-  /* Mensaje de advertencia en papelera */
-  .note-tools-container .text-red-500 {
-    font-size: 13px !important;
-    line-height: 1.3 !important;
-  }
-
-  /* Botón de vaciar papelera */
-  button.px-4.py-2.bg-red-500 {
-    font-size: 13px !important;
-  }
-
   /* Tarjetas de papelera */
   .trash-note-card {
     padding: 12px !important;
-  }
-
-  /* Botones de acción en papelera */
-  .trash-note-card .flex.space-x-2 button {
-    height: 36px !important;
-    font-size: 12px !important;
   }
 
   /* Mensaje de papelera vacía */
@@ -2828,33 +2658,10 @@ button.px-4.py-2.bg-red-500:hover {
     margin: 20px 0 !important;
   }
 
-  /* Ajuste para el texto de advertencia en la papelera */
-  .note-tools-container .flex.justify-between p {
-    display: block !important;
-    width: 100% !important;
-  }
-
   /* Ajuste para el mensaje de papelera vacía */
   .masonry-grid .no-notes {
     margin: 20px 0 !important;
     padding: 30px 20px !important;
-  }
-}
-
-/* Asegurar que los botones de la papelera tengan el estilo correcto */
-@media (max-width: 768px) {
-  .trash-note-card .flex.space-x-2 button.px-2.py-1.bg-green-500 {
-    background-color: #10b981 !important;
-    color: white !important;
-  }
-
-  .trash-note-card .flex.space-x-2 button.px-2.py-1.bg-red-500 {
-    background-color: #ef4444 !important;
-    color: white !important;
-  }
-
-  .trash-note-card .flex.space-x-2 button:hover {
-    opacity: 0.9 !important;
   }
 }
 

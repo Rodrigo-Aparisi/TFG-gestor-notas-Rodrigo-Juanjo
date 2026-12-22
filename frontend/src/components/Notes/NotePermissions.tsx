@@ -56,18 +56,18 @@ export default function NotePermissions({
   };
   const rows = data?.noteId === noteId ? data.rows : [];
   return (
-    <section aria-label="Permisos de la nota">
+    <section className="note-permissions" aria-label="Permisos de la nota">
       <h3>Personas con acceso</h3>
       {error && <p role="alert">{error}</p>}
       {busy && <p role="status">Cargando permisos</p>}
       {!busy && data?.noteId === noteId && !rows.length && <p>Sin destinatarios</p>}
       {error && !data && (
-        <button type="button" onClick={() => setReload(n => n + 1)}>
+        <button type="button" className="share-secondary" onClick={() => setReload(n => n + 1)}>
           Reintentar
         </button>
       )}
       {rows.map(p => (
-        <div key={p.recipientUserId}>
+        <div key={p.recipientUserId} className="permission-row">
           <span>{p.username}</span>
           <label>
             <input
@@ -103,6 +103,7 @@ export default function NotePermissions({
           </label>
           <button
             type="button"
+            className="share-secondary"
             disabled={busy}
             aria-label={'Revocar acceso de ' + p.username}
             onClick={() => {

@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect } from 'react';
 import { NotePosition } from '../types';
+import { columnsFor } from '../utils/noteColumns';
 
 export function useUIEffects() {
   const [focusedNoteId, setFocusedNoteId] = useState<string | null>(null);
@@ -12,10 +13,9 @@ export function useUIEffects() {
     const columnIndex = Array.from(element.closest('.masonry-grid')?.children || []).findIndex(
       col => col.contains(element)
     );
-    const totalColumns = 5; // breakpointColumns.default
 
-    // Si está en las dos primeras columnas, considerarlo 'left'
-    return columnIndex < totalColumns / 2 ? 'left' : 'right';
+    // En la mitad izquierda de las columnas, considerarlo 'left'
+    return columnIndex < columnsFor(window.innerWidth) / 2 ? 'left' : 'right';
   }, []);
 
   const handleFocus = useCallback(
