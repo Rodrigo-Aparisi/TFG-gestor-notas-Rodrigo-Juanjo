@@ -10,6 +10,7 @@ import { authService } from '../services/auth';
 import { Note, DraftNote } from '../types';
 import { exportAsPDF as exportAsPDFHelper } from '../utils/exportHelpers';
 import { toApiError } from '../utils/apiError';
+import { getFriendlyErrorMessage } from '../utils/errorMessages';
 import { clientLogger } from '../utils/clientLogger';
 
 export function useNotes() {
@@ -21,6 +22,7 @@ export function useNotes() {
   const [isLoading, setIsLoading] = useState(false);
   const [isFetching, setIsFetching] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [trashError, setTrashError] = useState('');
   const [sortKey, setSortKey] = useState<number>(0);
   const navigate = useNavigate();
 
@@ -51,10 +53,12 @@ export function useNotes() {
   const loadTrashNotes = useCallback(async () => {
     try {
       setIsLoading(true);
+      setTrashError('');
       const response = await noteService.getTrashNotes();
       setTrashNotes(response.notes || []);
     } catch (err) {
       const apiErr = toApiError(err);
+      setTrashError('No se pudo cargar la papelera');
       clientLogger.error('Error loading trash notes');
       if (apiErr.status === 401) {
         authService.logout();
@@ -88,9 +92,8 @@ export function useNotes() {
         return true;
       }
     } catch (error: unknown) {
-      const apiErr = toApiError(error);
       clientLogger.error('Error creating note');
-      toast.error(apiErr.message || 'Error al crear la nota');
+      toast.error(getFriendlyErrorMessage(error, 'Error al crear la nota'));
     } finally {
       setIsLoading(false);
     }
@@ -204,9 +207,9 @@ export function useNotes() {
 
         toast.success('Nota movida a la papelera');
       }
-    } catch {
+    } catch (error) {
       clientLogger.error('Error deleting note');
-      toast.error('Error al procesar la nota');
+      toast.error(getFriendlyErrorMessage(error, 'Error al procesar la nota'));
     }
   };
 
@@ -217,9 +220,9 @@ export function useNotes() {
         setTrashNotes(prevNotes => prevNotes.filter(note => note.id !== id));
         toast.success('Nota restaurada en privado. Puedes compartirla de nuevo.');
       }
-    } catch {
+    } catch (error) {
       clientLogger.error('Error al restaurar nota');
-      toast.error('Error al restaurar la nota');
+      toast.error(getFriendlyErrorMessage(error, 'Error al restaurar la nota'));
     }
   };
 
@@ -232,9 +235,9 @@ export function useNotes() {
       await noteService.emptyTrash();
       setTrashNotes([]);
       toast.success('Papelera vaciada exitosamente');
-    } catch {
+    } catch (error) {
       clientLogger.error('Error al vaciar papelera');
-      toast.error('Error al vaciar la papelera');
+      toast.error(getFriendlyErrorMessage(error, 'Error al vaciar la papelera'));
     }
   };
 
@@ -255,9 +258,9 @@ export function useNotes() {
       }
       setMarkedNotes(rows => rows.filter(id => !ids.includes(id)));
       toast.success(permanent ? 'Notas eliminadas permanentemente' : 'Notas movidas a la papelera');
-    } catch {
+    } catch (error) {
       clientLogger.error('Error al procesar notas');
-      toast.error('Error al procesar las notas');
+      toast.error(getFriendlyErrorMessage(error, 'Error al procesar las notas'));
     }
   };
 
@@ -295,9 +298,9 @@ export function useNotes() {
 
         toast.success(response.note.is_pinned ? 'Nota fijada' : 'Nota desfijada');
       }
-    } catch {
+    } catch (error) {
       clientLogger.error('Error al fijar/desfijar nota');
-      toast.error('Error al actualizar la nota');
+      toast.error(getFriendlyErrorMessage(error, 'Error al actualizar la nota'));
     }
   };
 
@@ -368,6 +371,7 @@ export function useNotes() {
     sortKey,
     loadNotes,
     loadTrashNotes,
+    trashError,
     handleCreateNote,
     handleNoteChange,
     saveNote,

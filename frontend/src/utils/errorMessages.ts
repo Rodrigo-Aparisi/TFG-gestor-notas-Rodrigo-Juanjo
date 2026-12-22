@@ -39,6 +39,8 @@ export const CODE_MESSAGES: Record<string, string> = {
   ORIGIN_DENIED: 'No se permite esta petición. Abre la aplicación e inténtalo de nuevo.',
 };
 
+export const NO_CONNECTION = 'No hay conexión. Comprueba tu internet e inténtalo de nuevo.';
+const SLOW_SERVER = 'El servidor tarda demasiado en responder. Inténtalo de nuevo.';
 const DEFAULT_FALLBACK = 'Ha ocurrido un error. Inténtalo de nuevo.';
 
 function errorData(error: unknown): BackendErrorData | undefined {
@@ -67,6 +69,12 @@ export function getFieldErrors(error: unknown): FieldError[] | undefined {
   return Array.isArray(fields) ? fields.filter(e => e && typeof e.message === 'string') : undefined;
 }
 
+/** Une las razones de cada campo en frases, sin repetirlas. */
+function fieldReasons(error: unknown): string {
+  const reasons = (getFieldErrors(error) ?? []).map(e => e.message?.trim()).filter(Boolean);
+  return [...new Set(reasons)].map(reason => `${reason?.replace(/\.$/, '')}.`).join(' ');
+}
+
 /**
  * Devuelve un mensaje de error legible a partir de un error de axios (o cualquier
  * error), mapeando códigos conocidos del backend a textos amigables.
@@ -79,19 +87,14 @@ export function getFriendlyErrorMessage(
   if (getErrorStatus(error) === 413) return CODE_MESSAGES.PAYLOAD_TOO_LARGE;
 
   if (data && typeof data === 'object') {
+    // Con datos inválidos, lo útil son las razones de cada campo, no el texto general.
     const code = getErrorCode(error);
+    const reasons = !code || code === 'VALIDATION_ERROR' ? fieldReasons(error) : '';
+    if (reasons) return reasons;
+    // «Error interno del servidor» no ayuda: mejor lo que no se ha podido hacer.
+    if (code === 'INTERNAL_ERROR') return fallback;
     if (code && Object.prototype.hasOwnProperty.call(CODE_MESSAGES, code)) {
       return CODE_MESSAGES[code];
-    }
-
-    // Errores de validación por campo: unir los mensajes.
-    const fields = getFieldErrors(error);
-    if (fields?.length) {
-      const joined = fields
-        .map(e => e.message)
-        .filter(Boolean)
-        .join(' ');
-      if (joined) return joined;
     }
 
     if (typeof data.error === 'string') return data.error;
@@ -101,7 +104,21 @@ export function getFriendlyErrorMessage(
     if (typeof data.message === 'string') return data.message;
   }
 
+  if (axios.isAxiosError(error) && !error.response) {
+    if (error.code === 'ERR_NETWORK') return NO_CONNECTION;
+    if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') return SLOW_SERVER;
+  }
+
   if (!axios.isAxiosError(error) && error instanceof Error && error.message) return error.message;
 
   return fallback;
+}
+
+/**
+ * Como `getFriendlyErrorMessage`, pero solo confía en lo que viene de una petición:
+ * el texto de un `Error` interno no se enseña nunca.
+ */
+export function getRequestErrorMessage(error: unknown, fallback: string): string {
+  const fromRequest = axios.isAxiosError(error) || getErrorStatus(error) !== undefined;
+  return fromRequest ? getFriendlyErrorMessage(error, fallback) : fallback;
 }

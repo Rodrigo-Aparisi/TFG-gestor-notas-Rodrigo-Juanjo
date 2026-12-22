@@ -3,7 +3,6 @@ import { useTextEditor } from '../../hooks/useTextEditor';
 import SaveStatus from './SaveStatus';
 import { LocalIcon } from '../LocalIcon';
 import React, { useState, memo } from 'react';
-import toast from 'react-hot-toast';
 import { noteService } from '../../services/api';
 import NoteImage from './NoteImage';
 import NoteActionsMenu from './NoteActionsMenu';
@@ -246,10 +245,7 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
               if (!window.confirm('¿Dejar de recibir esta nota?')) return;
               setIsSaving(true);
               try {
-                if (!(await handleLeaveSharedNote(note.id)))
-                  toast.error('No se pudo abandonar la nota.');
-              } catch {
-                toast.error('No se pudo abandonar la nota.');
+                await handleLeaveSharedNote(note.id);
               } finally {
                 setIsSaving(false);
               }

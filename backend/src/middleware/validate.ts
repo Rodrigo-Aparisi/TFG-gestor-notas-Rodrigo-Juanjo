@@ -1,6 +1,10 @@
 import { BadRequestError } from '../errors/AppError';
 import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
+
+// La web enseña estas razones a quien la usa: las que Zod redacta solo, también en español.
+z.config(z.locales.es());
+
 const queries = new WeakMap<Request, unknown>();
 type Source = 'body' | 'params' | 'query';
 const labels = {
@@ -37,9 +41,12 @@ function middleware<S extends z.ZodType>(schema: S, source: Source) {
           errors,
         });
       } else {
-        res
-          .status(500)
-          .json({ error: { message: 'Error al validar datos', code: 'INTERNAL_ERROR' } });
+        res.status(500).json({
+          error: {
+            message: 'Error al validar datos',
+            code: 'INTERNAL_ERROR',
+          },
+        });
       }
     }
   };

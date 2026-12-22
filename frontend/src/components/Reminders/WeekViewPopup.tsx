@@ -26,6 +26,7 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [currentWeekStart, setCurrentWeekStart] = useState(() => getWeekStart(new Date()));
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [focusedReminder, setFocusedReminder] = useState<Reminder | null>(null);
   const [reminderDetails, setReminderDetails] = useState<Reminder | null>(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -44,6 +45,7 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
   const loadReminders = useCallback(async (date: Date) => {
     try {
       setIsLoading(true);
+      setLoadError('');
 
       // Obtener el primer día de la semana
       const weekStart = getWeekStart(date);
@@ -73,7 +75,7 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
         setReminders(transformedReminders);
       }
     } catch {
-      console.error('Error loading reminders:');
+      setLoadError('No se pudieron cargar los recordatorios');
     } finally {
       setIsLoading(false);
     }
@@ -236,6 +238,17 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
             <div className="loading-container">
               <div className="loading-spinner"></div>
               <span>Cargando calendario...</span>
+            </div>
+          ) : loadError ? (
+            <div role="alert">
+              <p>{loadError}</p>
+              <button
+                type="button"
+                aria-label="Reintentar recordatorios"
+                onClick={() => loadReminders(selectedDate)}
+              >
+                Reintentar
+              </button>
             </div>
           ) : (
             <>

@@ -714,7 +714,7 @@ section p {
   transition: background-color 0.2s;
 }
 
-.delete-account-button:hover {
+.delete-account-button:hover:not(:disabled) {
   background-color: #e0352b;
 }
 
@@ -767,6 +767,7 @@ section p {
   background-color: var(--hover-bg);
 }
 
+.delete-account-button:disabled,
 .confirm-delete-button:disabled,
 .cancel-delete-button:disabled {
   opacity: 0.6;

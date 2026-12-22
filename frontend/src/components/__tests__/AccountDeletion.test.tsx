@@ -116,3 +116,10 @@ it('desmontar descarta preview tardío de otra identidad', async () => {
   await Promise.resolve();
   expect(deleted).not.toHaveBeenCalled();
 });
+it('dice que ELIMINAR va en mayúsculas', async () => {
+  render(<AccountDeletion userId="u" onDeleted={deleted} />);
+  await preview();
+  expect(await screen.findByLabelText('Escribe ELIMINAR')).toHaveAccessibleDescription(
+    'En mayúsculas, tal como aparece aquí.'
+  );
+});

@@ -1,4 +1,4 @@
-import { getErrorCode } from '../utils/errorMessages';
+import { getErrorCode, getRequestErrorMessage } from '../utils/errorMessages';
 import axios from 'axios';
 import api from './api';
 export type GroupInvitation = {
@@ -27,7 +27,10 @@ export const groupInvitations = {
     await api.post('/user-groups/' + group + '/invitations/' + id + '/revoke', {}, { signal });
   },
 };
-export function invitationMessage(error: unknown): string {
+export function invitationMessage(
+  error: unknown,
+  fallback = 'No se pudo completar la invitación. Vuelve a intentarlo'
+): string {
   const messages: Record<string, string> = {
     INVITATION_EXPIRED: 'La invitación ha vencido',
     INVITATION_REVOKED: 'La invitación fue revocada',
@@ -42,5 +45,5 @@ export function invitationMessage(error: unknown): string {
     if ([403, 404].includes(error.response?.status ?? 0))
       return 'La invitación ya no está disponible';
   }
-  return 'No se pudo completar la invitación. Vuelve a intentarlo';
+  return getRequestErrorMessage(error, fallback);
 }

@@ -37,12 +37,12 @@ const Login: React.FC = () => {
     }
   }, [navigate]);
 
-  // Limpiar mensaje de éxito después de 5 segundos
+  // Limpiar mensaje de éxito después de 10 segundos
   useEffect(() => {
     if (successMessage) {
       const timer = setTimeout(() => {
         setSuccessMessage(undefined);
-      }, 5000);
+      }, 10000);
       return () => clearTimeout(timer);
     }
   }, [successMessage]);
@@ -197,6 +197,7 @@ const Login: React.FC = () => {
       {/* Mostrar mensaje de éxito si existe */}
       {successMessage && (
         <div
+          role="status"
           className="success-message animation"
           style={{ '--i': 0, '--j': 21 } as React.CSSProperties}
         >

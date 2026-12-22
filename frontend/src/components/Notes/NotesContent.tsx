@@ -215,6 +215,11 @@ const NotesContent: React.FC<NotesContentProps> = ({
             <NotesGrid
               notes={getNotesForGroup(filteredNotes)}
               isLoading={listLoading && notes.length === 0}
+              emptyText={
+                getNotesForGroup(notes).length > 0
+                  ? 'Ninguna nota coincide con la búsqueda o los filtros'
+                  : undefined
+              }
             />
           )
         : ((!listLoading && !loadError) || sharedNotes.length > 0) && (

@@ -62,11 +62,11 @@ const Groups: React.FC = () => {
 
   const entered = useRef(false);
   useEffect(() => {
-    if (entered.current || groupsLoading) return;
+    if (entered.current || groupsLoading || groupsError) return;
     entered.current = true;
     const id = new URLSearchParams(location.search).get('group');
-    if (id && userGroups.some(g => g.id === id)) void selectGroup(id);
-  }, [location.search, userGroups, selectGroup, groupsLoading]);
+    if (id) void selectGroup(id);
+  }, [location.search, selectGroup, groupsLoading, groupsError]);
 
   const [transferRequest, setTransferRequest] = useState(0);
   const [transferTarget, setTransferTarget] = useState<string | null>(null);

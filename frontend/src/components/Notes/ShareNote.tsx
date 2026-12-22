@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import toast from 'react-hot-toast';
 import { noteService } from '../../services/api';
 import { useRecipientSelection } from '../../hooks/useRecipientSelection';
+import { getRequestErrorMessage } from '../../utils/errorMessages';
 interface ShareNoteProps {
   noteId: string;
 }
@@ -21,8 +22,8 @@ const ShareNote: React.FC<ShareNoteProps> = ({ noteId }) => {
       setPermissionRevision(n => n + 1);
       toast.success('Nota compartida exitosamente');
       recipient.reset();
-    } catch {
-      toast.error('Error al compartir la nota');
+    } catch (error) {
+      toast.error(getRequestErrorMessage(error, 'Error al compartir la nota'));
     } finally {
       setIsSharing(false);
     }
@@ -44,6 +45,9 @@ const ShareNote: React.FC<ShareNoteProps> = ({ noteId }) => {
         </button>
       )}
       {recipient.selected && <p role="status">Destinatario: {recipient.selected.username}</p>}
+      {recipient.notFound && (
+        <p role="status">No hay nadie más con ese nombre. Escríbelo completo.</p>
+      )}
       {recipient.error && <p role="alert">{recipient.error}</p>}
       <div className="share-options">
         <label>

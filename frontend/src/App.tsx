@@ -20,6 +20,7 @@ import { authEvents, SESSION_EXPIRED_EVENT } from './utils/authEvents';
 import { clientLogger } from './utils/clientLogger';
 import Header from './components/Layout/Header';
 import PrivateRoute from './components/PrivateRoute';
+import { ToastLimit } from './components/ToastLimit';
 import { lazyPage } from './lazyPage';
 import './App.css';
 
@@ -114,6 +115,7 @@ function App() {
               <ThemeLoader>
                 <Toaster
                   position="top-center"
+                  containerStyle={{ top: 'calc(var(--header-height) + 2.5rem)' }}
                   toastOptions={{
                     duration: 4000,
                     style: {
@@ -138,6 +140,7 @@ function App() {
                     },
                   }}
                 />
+                <ToastLimit />
                 <div className="app">
                   <Header />
                   <main className="main-content">

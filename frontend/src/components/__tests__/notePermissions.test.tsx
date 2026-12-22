@@ -1,4 +1,5 @@
 import React from 'react';
+import toast from 'react-hot-toast';
 import { act, render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import NotePermissions from '../Notes/NotePermissions';
@@ -106,4 +107,29 @@ it('cambiar de nota aborta y descarta la respuesta anterior; desmontar también 
   expect(screen.queryByText('Antigua')).toBeNull();
   view.unmount();
   expect(mockList.mock.calls[1][1]?.aborted).toBe(true);
+});
+const limited = {
+  response: {
+    status: 429,
+    data: { error: { message: 'Demasiadas solicitudes. Espera un minuto.', code: 'LIMIT' } },
+  },
+};
+it('al fallar un cambio dice la razón que da el servidor', async () => {
+  await show();
+  mockSet.mockRejectedValue(limited);
+  fireEvent.click(screen.getByLabelText('Permitir edición a Reader'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Espera un minuto');
+});
+it('confirma el cambio de permisos y la retirada del acceso', async () => {
+  const success = vi.spyOn(toast, 'success').mockReturnValue('');
+  await show();
+  await act(async () => {
+    fireEvent.click(screen.getByLabelText('Permitir edición a Reader'));
+  });
+  expect(success).toHaveBeenLastCalledWith('Permisos de Reader actualizados');
+  await screen.findByText('Reader');
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Revocar acceso de Reader' }));
+  });
+  expect(success).toHaveBeenLastCalledWith('Reader ya no tiene acceso a la nota');
 });

@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
+import toast from 'react-hot-toast';
 import { noteService, NotePermission } from '../../services/api';
+import { getRequestErrorMessage } from '../../utils/errorMessages';
 export default function NotePermissions({
   noteId,
   revision,
@@ -24,9 +26,9 @@ export default function NotePermissions({
         if (version === epoch.current && !c.signal.aborted)
           setData({ noteId, rows: result.permissions });
       })
-      .catch(() => {
+      .catch(error => {
         if (version === epoch.current && !c.signal.aborted)
-          setError('No se pudieron cargar los permisos.');
+          setError(getRequestErrorMessage(error, 'No se pudieron cargar los permisos.'));
       })
       .finally(() => {
         if (version === epoch.current && !c.signal.aborted) setBusy(false);
@@ -36,16 +38,18 @@ export default function NotePermissions({
       c.abort();
     };
   }, [noteId, revision, reload]);
-  const mutate = async (work: () => Promise<unknown>) => {
+  const mutate = async (work: () => Promise<unknown>, done: string) => {
     if (busy) return;
     const version = epoch.current;
     setBusy(true);
     setError('');
     try {
       await work();
+      toast.success(done);
       if (version === epoch.current) setReload(n => n + 1);
-    } catch {
-      if (version === epoch.current) setError('No se pudieron cambiar los permisos.');
+    } catch (error) {
+      if (version === epoch.current)
+        setError(getRequestErrorMessage(error, 'No se pudieron cambiar los permisos.'));
     } finally {
       if (version === epoch.current) setBusy(false);
     }
@@ -73,8 +77,9 @@ export default function NotePermissions({
               disabled={busy}
               onChange={e => {
                 const canEdit = e.target.checked;
-                void mutate(() =>
-                  noteService.setNotePermission(noteId, p.recipientUserId, { canEdit })
+                void mutate(
+                  () => noteService.setNotePermission(noteId, p.recipientUserId, { canEdit }),
+                  `Permisos de ${p.username} actualizados`
                 );
               }}
             />
@@ -88,8 +93,9 @@ export default function NotePermissions({
               disabled={busy}
               onChange={e => {
                 const includeImages = e.target.checked;
-                void mutate(() =>
-                  noteService.setNotePermission(noteId, p.recipientUserId, { includeImages })
+                void mutate(
+                  () => noteService.setNotePermission(noteId, p.recipientUserId, { includeImages }),
+                  `Permisos de ${p.username} actualizados`
                 );
               }}
             />
@@ -101,7 +107,10 @@ export default function NotePermissions({
             aria-label={'Revocar acceso de ' + p.username}
             onClick={() => {
               if (window.confirm('¿Revocar el acceso a esta nota?'))
-                void mutate(() => noteService.revokeNotePermission(noteId, p.recipientUserId));
+                void mutate(
+                  () => noteService.revokeNotePermission(noteId, p.recipientUserId),
+                  `${p.username} ya no tiene acceso a la nota`
+                );
             }}
           >
             Revocar

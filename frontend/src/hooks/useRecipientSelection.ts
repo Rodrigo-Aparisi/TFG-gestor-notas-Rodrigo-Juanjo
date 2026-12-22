@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { noteService, Recipient } from '../services/api';
+import { getRequestErrorMessage } from '../utils/errorMessages';
 type Scoped = { scope: string; user: Recipient };
 export function useRecipientSelection(groupId?: string, context = '') {
   const scope = (groupId || '') + ':' + context;
   const [text, setText] = useState('');
   const [candidateState, setCandidate] = useState<Scoped | null>(null);
   const [selectedState, setSelected] = useState<Scoped | null>(null);
+  const [notFoundScope, setNotFoundScope] = useState<string | null>(null);
   const [error, setError] = useState('');
   const generation = useRef(0);
   const request = useRef<AbortController | null>(null);
@@ -18,6 +20,7 @@ export function useRecipientSelection(groupId?: string, context = '') {
     setText(value);
     setCandidate(null);
     setSelected(null);
+    setNotFoundScope(null);
     setError('');
   }, []);
   useEffect(() => {
@@ -36,6 +39,7 @@ export function useRecipientSelection(groupId?: string, context = '') {
       if (!current()) return;
       cache.current = { scope, query, user };
       setCandidate(user ? { scope, user } : null);
+      setNotFoundScope(user ? null : scope);
     };
     const timer = setTimeout(() => {
       if (cache.current?.scope === scope && cache.current.query === query) {
@@ -47,10 +51,10 @@ export function useRecipientSelection(groupId?: string, context = '') {
         : noteService.searchUsers(query, controller.signal);
       void pending
         .then(answer => accept(answer.users[0] || null))
-        .catch(() => {
+        .catch(reason => {
           if (current()) {
             setCandidate(null);
-            setError('No se pudo buscar. Inténtalo más tarde.');
+            setError(getRequestErrorMessage(reason, 'No se pudo buscar. Inténtalo más tarde.'));
           }
         });
     }, 350);
@@ -67,5 +71,14 @@ export function useRecipientSelection(groupId?: string, context = '') {
     setText(candidate.username);
     setCandidate(null);
   };
-  return { text, change, candidate, select, selected, error, reset: () => change('') };
+  return {
+    text,
+    change,
+    candidate,
+    select,
+    selected,
+    notFound: notFoundScope === scope,
+    error,
+    reset: () => change(''),
+  };
 }

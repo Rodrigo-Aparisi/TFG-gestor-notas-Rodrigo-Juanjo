@@ -153,3 +153,12 @@ it('vaciar conserva confirmación y limpia la pantalla tras éxito', async () =>
   expect(mockEmpty).toHaveBeenCalledTimes(1);
   expect(screen.queryByText('Sintética')).toBeNull();
 });
+it('si la papelera no carga lo dice, no la da por vacía, y deja reintentar', async () => {
+  mockTrash.mockRejectedValueOnce(new Error('señuelo privado'));
+  render(<Trash />);
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cargar la papelera');
+  expect(screen.queryByText('No hay notas en la papelera')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar papelera' }));
+  expect(await screen.findByText('Sintética')).toBeInTheDocument();
+  expect(screen.queryByRole('alert')).toBeNull();
+});

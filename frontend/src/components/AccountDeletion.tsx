@@ -79,6 +79,7 @@ export function AccountDeletion({
       <label>
         Contraseña actual para la baja
         <input
+          className="delete-confirm-input"
           type="password"
           autoComplete="current-password"
           value={password}
@@ -91,7 +92,12 @@ export function AccountDeletion({
           }}
         />
       </label>
-      <button type="button" disabled={busy || !password} onClick={() => void review()}>
+      <button
+        type="button"
+        className="delete-account-button"
+        disabled={busy || !password}
+        onClick={() => void review()}
+      >
         Revisar baja de cuenta
       </button>
       {reviewed && groups.length > 0 && (
@@ -109,7 +115,7 @@ export function AccountDeletion({
         </div>
       )}
       {reviewed && groups.length === 0 && (
-        <div>
+        <div className="delete-confirmation">
           <p>
             Esta baja no se puede deshacer. Las contribuciones de grupo se conservarán sin tu
             identidad.
@@ -117,13 +123,18 @@ export function AccountDeletion({
           <label>
             Escribe ELIMINAR
             <input
+              className="delete-confirm-input"
+              aria-describedby="delete-confirm-hint"
+              autoComplete="off"
               value={confirmation}
               disabled={busy}
               onChange={e => setConfirmation(e.target.value)}
             />
           </label>
+          <p id="delete-confirm-hint">En mayúsculas, tal como aparece aquí.</p>
           <button
             type="button"
+            className="delete-account-button"
             disabled={busy || confirmation !== 'ELIMINAR' || !password}
             onClick={() => void remove()}
           >

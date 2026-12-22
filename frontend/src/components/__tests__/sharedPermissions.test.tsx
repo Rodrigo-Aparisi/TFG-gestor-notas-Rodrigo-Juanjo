@@ -1,6 +1,7 @@
 import { draftStore } from '../../services/draftStore';
 import { PrivateImage } from '../PrivateImage';
 import React from 'react';
+import toast from 'react-hot-toast';
 import { act, render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import SharedNoteCard from '../Notes/SharedNoteCard';
@@ -146,4 +147,26 @@ it('una recarga anterior a la salida no vuelve a insertar la nota', async () => 
     finish({ sharedNotes: [note] });
   });
   expect(screen.queryByDisplayValue('Título')).toBeNull();
+});
+const limited = {
+  response: {
+    status: 429,
+    data: { error: { message: 'Demasiadas solicitudes. Espera un minuto.', code: 'LIMIT' } },
+  },
+};
+it('dejar de recibir una nota se confirma, y si falla dice por qué', async () => {
+  const success = vi.spyOn(toast, 'success').mockReturnValue('');
+  const error = vi.spyOn(toast, 'error').mockReturnValue('');
+  render(<Harness />);
+  fireEvent.click(screen.getByText('Recargar'));
+  mockLeave.mockRejectedValueOnce(limited);
+  fireEvent.click(await screen.findByRole('button', { name: 'Dejar de recibir esta nota' }));
+  await waitFor(() =>
+    expect(error).toHaveBeenCalledExactlyOnceWith('Demasiadas solicitudes. Espera un minuto.')
+  );
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Dejar de recibir esta nota' })).toBeEnabled()
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Dejar de recibir esta nota' }));
+  await waitFor(() => expect(success).toHaveBeenCalledWith('Ya no recibes esta nota'));
 });

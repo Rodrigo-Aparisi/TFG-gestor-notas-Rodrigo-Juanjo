@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, fireEvent, act } from '@testing-library/react';
+import { render, fireEvent, act, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, it, expect, vi } from 'vitest';
 import Login from '../Login';
@@ -64,5 +64,22 @@ it('L1 registro bloqueado y correo conservado al volver a entrar', async () => {
   });
   expect(container.querySelector('.form-box.login input[name=email]')).toHaveValue(
     'ana@example.test'
+  );
+});
+it('anuncia el mensaje con el que se llega desde otra página', () => {
+  render(
+    <MemoryRouter
+      initialEntries={[
+        {
+          pathname: '/login',
+          state: { message: 'Contraseña actualizada. Inicia sesión de nuevo.' },
+        },
+      ]}
+    >
+      <Login />
+    </MemoryRouter>
+  );
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Contraseña actualizada. Inicia sesión de nuevo.'
   );
 });

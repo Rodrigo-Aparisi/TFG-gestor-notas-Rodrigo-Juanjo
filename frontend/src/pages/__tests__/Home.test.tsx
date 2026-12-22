@@ -9,6 +9,7 @@ import React from 'react';
 import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Home from '../Home';
+import { NO_CONNECTION } from '../../utils/errorMessages';
 
 // react-router-dom simulado.
 const navigate = vi.fn();
@@ -51,6 +52,83 @@ describe('Home contact form', () => {
       email: 'ana@example.test',
       message: 'Hola',
     });
+  });
+
+  const answer = (status: number, data: unknown, type = 'application/json') => ({
+    ok: status < 400,
+    status,
+    headers: { get: () => type },
+    json: async () => data,
+  });
+
+  const send = () => {
+    fireEvent.change(screen.getByLabelText('Nombre'), {
+      target: { value: 'Ana' },
+    });
+    fireEvent.change(screen.getByLabelText('Email'), {
+      target: { value: 'ana@example.test' },
+    });
+    fireEvent.change(screen.getByLabelText('Mensaje'), {
+      target: { value: 'Hola' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar Mensaje' }));
+  };
+
+  it.each([
+    [
+      'demasiados envíos',
+      answer(429, {
+        error: {
+          message: 'Demasiadas solicitudes. Inténtalo más tarde.',
+          code: 'RATE_LIMITED',
+        },
+      }),
+      'Demasiadas solicitudes. Inténtalo más tarde.',
+    ],
+    [
+      'un campo mal',
+      answer(400, {
+        error: { message: 'Validación fallida', code: 'VALIDATION_ERROR' },
+        errors: [{ field: 'message', message: 'El mensaje es demasiado largo' }],
+      }),
+      'El mensaje es demasiado largo.',
+    ],
+    [
+      'una respuesta que no es de la web',
+      answer(502, null, 'text/html'),
+      'No se pudo enviar el mensaje. Inténtalo de nuevo en unos minutos.',
+    ],
+  ])('dice el motivo con %s', async (_case, response, text) => {
+    mockFetch.mockResolvedValue(response);
+    render(<Home />);
+    send();
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+  });
+
+  it('dice que no hay conexión si la petición no sale', async () => {
+    mockFetch.mockRejectedValue(new TypeError('Failed to fetch'));
+    render(<Home />);
+    send();
+    expect(await screen.findByRole('alert')).toHaveTextContent(NO_CONNECTION);
+  });
+
+  it('el aviso del segundo envío no se borra con el reloj del primero', async () => {
+    vi.useFakeTimers();
+    try {
+      mockFetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      render(<Home />);
+      await act(async () => send());
+      act(() => {
+        vi.advanceTimersByTime(4000);
+      });
+      await act(async () => send());
+      act(() => {
+        vi.advanceTimersByTime(2000);
+      });
+      expect(screen.getByRole('alert')).toHaveTextContent('¡Mensaje enviado correctamente!');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

@@ -109,6 +109,9 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({ onClose, onAddMember, g
             </div>
           </div>
           {recipient.selected && <p role="status">Destinatario: {recipient.selected.username}</p>}
+          {recipient.notFound && (
+            <p role="status">No hay nadie con ese nombre fuera del grupo. Escríbelo completo.</p>
+          )}
           <p>
             La invitación caduca a los siete días. El acceso comienza cuando el destinatario la
             acepta.

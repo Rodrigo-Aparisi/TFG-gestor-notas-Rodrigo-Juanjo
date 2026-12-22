@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
 import { useSettings } from '../contexts/SettingsContext';
+import PasswordStrengthIndicator from '../components/Auth/PasswordStrengthIndicator';
 import { AccountDeletion } from '../components/AccountDeletion';
 import { accountService } from '../services/accountService';
 import themeService from '../services/themeService';
@@ -36,7 +37,10 @@ const Settings = () => {
     try {
       setIsUploadingImage(true);
       const image = await accountService.updateUserProfileImage(formData);
-      updateUserProfile({ profile_image: image.url, profile_attachment: image });
+      updateUserProfile({
+        profile_image: image.url,
+        profile_attachment: image,
+      });
       refreshProfileImage(image.url);
       showMessage('Imagen de perfil actualizada correctamente', 'success');
     } catch (error) {
@@ -229,8 +233,15 @@ const Settings = () => {
       savingEpoch === tokenStore.epoch() && savingVersion === sessionVersion();
     setLoading(true);
     try {
+      // El formulario lleva noValidate: el aviso nativo salía también al pasar el ratón.
+      if (!userData.username.trim()) throw new Error('Escribe tu nombre de usuario');
+      if (!userData.email.trim()) throw new Error('Escribe tu email');
       if (!userData.currentPassword) {
         throw new Error('Debes introducir tu contraseña actual para realizar cambios');
+      }
+
+      if (userData.confirmNewPassword && !userData.newPassword) {
+        throw new Error('Escribe también la nueva contraseña');
       }
 
       if (userData.newPassword && userData.newPassword !== userData.confirmNewPassword) {
@@ -253,7 +264,9 @@ const Settings = () => {
           closeSession();
           navigate('/login', {
             replace: true,
-            state: { message: 'Contraseña actualizada. Inicia sesión de nuevo.' },
+            state: {
+              message: 'Contraseña actualizada. Inicia sesión de nuevo.',
+            },
           });
         });
         return;
@@ -378,7 +391,7 @@ const Settings = () => {
               </div>
             </div>
 
-            <form onSubmit={handleSubmit}>
+            <form onSubmit={handleSubmit} noValidate>
               <div id="cuenta-informacion" className="account-section">
                 <h3>Información de la cuenta</h3>
                 <div className="form-group">
@@ -505,6 +518,10 @@ const Settings = () => {
                         {showPasswords.newPassword ? <AiOutlineEyeInvisible /> : <AiOutlineEye />}
                       </button>
                     </div>
+                    <PasswordStrengthIndicator
+                      password={userData.newPassword}
+                      show={userData.newPassword.length > 0}
+                    />
                   </div>
 
                   {/* Confirmar nueva contraseña – Columna derecha */}
@@ -586,21 +603,24 @@ const Settings = () => {
                   </>
                 )}
               </div>
-
-              {/* Sección para eliminar la cuenta */}
-              <div id="cuenta-eliminar" className="account-section delete-account-section">
-                {user && (
-                  <AccountDeletion
-                    key={user.id}
-                    userId={user.id}
-                    onDeleted={async () => {
-                      await authLogout({ discardDrafts: true });
-                      navigate('/login', { replace: true });
-                    }}
-                  />
-                )}
-              </div>
             </form>
+
+            {/* Sección para eliminar la cuenta */}
+            <div id="cuenta-eliminar" className="account-section delete-account-section">
+              {user && (
+                <AccountDeletion
+                  key={user.id}
+                  userId={user.id}
+                  onDeleted={async () => {
+                    await authLogout({ discardDrafts: true });
+                    navigate('/login', {
+                      replace: true,
+                      state: { message: 'Tu cuenta se ha eliminado.' },
+                    });
+                  }}
+                />
+              )}
+            </div>
           </section>
 
           <section id="privacidad-section">

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import toast from 'react-hot-toast';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { beforeEach, it, expect, vi } from 'vitest';
 import { GroupOwnershipControls } from '../GroupOwnershipControls';
@@ -111,4 +112,18 @@ it('desmontar impide aplicar una transferencia tardía a otro grupo', async () =
   finish();
   await Promise.resolve();
   expect(changed).not.toHaveBeenCalled();
+});
+it.each([
+  ['Transferir propiedad', 'Confirmar transferencia', 'El grupo pertenece ahora a Bea'],
+  ['Eliminar grupo', 'Confirmar eliminación del grupo', 'Grupo eliminado'],
+])('%s confirma que se ha hecho', async (open, confirm, message) => {
+  const success = vi.spyOn(toast, 'success').mockReturnValue('');
+  render(<View />);
+  fireEvent.click(screen.getByRole('button', { name: open }));
+  fill();
+  const box = screen.queryByLabelText('Confirmo que se elimina el contenido de todos los miembros');
+  if (box) fireEvent.click(box);
+  fireEvent.click(screen.getByRole('button', { name: confirm }));
+  await waitFor(() => expect(success).toHaveBeenCalledWith(message));
+  success.mockRestore();
 });

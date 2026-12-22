@@ -11,8 +11,8 @@ import {
   CreateGroupData,
   AddGroupMemberData,
   CreateGroupNoteData,
-  getErrorMessage,
 } from '../types';
+import { getFriendlyErrorMessage } from '../utils/errorMessages';
 import { exportAsPDF as exportAsPDFHelper } from '../utils/exportHelpers';
 
 export const useUserGroups = () => {
@@ -152,8 +152,9 @@ export const useUserGroups = () => {
       toast.success('Grupo creado correctamente');
       return true;
     } catch (err: unknown) {
-      setError(getErrorMessage(err));
-      toast.error('Error al crear el grupo');
+      const message = getFriendlyErrorMessage(err, 'Error al crear el grupo');
+      setError(message);
+      toast.error(message);
       return false;
     } finally {
       setLoading(false);
@@ -215,8 +216,9 @@ export const useUserGroups = () => {
         toast.success('Miembro eliminado correctamente');
         return true;
       } catch (err: unknown) {
-        setError(getErrorMessage(err));
-        toast.error('Error al eliminar miembro del grupo');
+        const message = getFriendlyErrorMessage(err, 'Error al eliminar miembro del grupo');
+        setError(message);
+        toast.error(message);
         return false;
       } finally {
         setLoading(false);
@@ -246,8 +248,9 @@ export const useUserGroups = () => {
       toast.success('Nota creada correctamente');
       return true;
     } catch (err: unknown) {
-      setError(getErrorMessage(err));
-      toast.error('Error al crear la nota en el grupo');
+      const message = getFriendlyErrorMessage(err, 'Error al crear la nota en el grupo');
+      setError(message);
+      toast.error(message);
       return false;
     } finally {
       setLoading(false);
@@ -321,8 +324,9 @@ export const useUserGroups = () => {
         toast.success('Nota eliminada correctamente');
         return true;
       } catch (err: unknown) {
-        setError(getErrorMessage(err));
-        toast.error('Error al eliminar la nota del grupo');
+        const message = getFriendlyErrorMessage(err, 'Error al eliminar la nota del grupo');
+        setError(message);
+        toast.error(message);
         return false;
       } finally {
         setLoading(false);
@@ -338,16 +342,17 @@ export const useUserGroups = () => {
     try {
       const response = await api.patch(`/user-groups/${groupId}/notes/${noteId}/pin`);
 
-      // Actualizar la nota en el estado
+      const pinned = Boolean(response.data?.note?.is_pinned);
       setGroupNotes(prev =>
-        prev.map(note => (note.id === noteId ? { ...note, is_pinned: !note.is_pinned } : note))
+        prev.map(note => (note.id === noteId ? { ...note, is_pinned: pinned } : note))
       );
 
-      toast.success('Nota actualizada correctamente');
+      toast.success(pinned ? 'Nota fijada' : 'Nota desfijada');
       return response.data;
     } catch (err: unknown) {
-      setError(getErrorMessage(err));
-      toast.error('Error al actualizar la nota');
+      const message = getFriendlyErrorMessage(err, 'Error al actualizar la nota');
+      setError(message);
+      toast.error(message);
       return false;
     } finally {
       setLoading(false);
@@ -494,6 +499,7 @@ export const useUserGroups = () => {
         await fetchGroupNotes(groupId);
       } else {
         setGroupNotes([]);
+        toast.error('Este grupo no existe o ya no formas parte de él');
       }
     },
     [userGroups, fetchGroupNotes]

@@ -13,6 +13,11 @@
 import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { validate, validateParams, validateQuery } from '../middleware/validate';
+import {
+  contactBody,
+  groupNoteCreateBody,
+  personalCreateBody,
+} from '../validation/schemas/operations.schema';
 
 const testSchema = z.object({
   name: z.string().min(1, 'name is required'),
@@ -88,7 +93,9 @@ describe('validate middleware (body)', () => {
     expect(res.status).toHaveBeenCalledWith(500);
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        error: expect.objectContaining({ message: expect.stringContaining('validar') }),
+        error: expect.objectContaining({
+          message: expect.stringContaining('validar'),
+        }),
       })
     );
     expect(mockNext).not.toHaveBeenCalled();
@@ -107,7 +114,9 @@ describe('validateParams middleware', () => {
   });
 
   it('llama a next() cuando los params son válidos', async () => {
-    const req = makeReq({ params: { id: '550e8400-e29b-41d4-a716-446655440000' } }) as Request;
+    const req = makeReq({
+      params: { id: '550e8400-e29b-41d4-a716-446655440000' },
+    }) as Request;
     const res = makeRes() as Response;
 
     await validateParams(paramsSchema)(req, res, mockNext as unknown as NextFunction);
@@ -161,5 +170,53 @@ describe('validateQuery middleware', () => {
 
     expect(res.status).toHaveBeenCalledWith(400);
     expect(mockNext).not.toHaveBeenCalled();
+  });
+});
+
+// La web enseña estas razones tal cual a quien usa la aplicación.
+describe('las razones salen en español', () => {
+  const reasons = async (schema: z.ZodType, body: unknown) => {
+    const res = makeRes() as Response;
+    await validate(schema)(makeReq({ body: body as object }) as Request, res, jest.fn());
+    return (res.json as jest.Mock).mock.calls[0][0].errors.map(
+      (item: { message: string }) => item.message
+    );
+  };
+
+  it.each([
+    [
+      'contacto vacío',
+      contactBody,
+      { name: ' ', email: 'ana', message: '' },
+      ['Escribe tu nombre', 'El email no es válido', 'Escribe el mensaje'],
+    ],
+    [
+      'contacto demasiado largo',
+      contactBody,
+      {
+        name: 'a'.repeat(101),
+        email: `${'a'.repeat(200)}@example.test`,
+        message: 'a'.repeat(2001),
+      },
+      [
+        'El nombre no puede exceder 100 caracteres',
+        'El email no puede exceder 200 caracteres',
+        'El mensaje no puede exceder 2000 caracteres',
+      ],
+    ],
+    [
+      'carpeta sin nombre',
+      personalCreateBody,
+      { name: '' },
+      ['El nombre de la carpeta es requerido'],
+    ],
+    ['nota de grupo sin título', groupNoteCreateBody, { title: '' }, ['El título es requerido']],
+  ])('%s', async (_case, schema, body, expected) => {
+    expect(await reasons(schema, body)).toEqual(expect.arrayContaining(expected));
+  });
+
+  it('y también las que Zod escribe por su cuenta', async () => {
+    const [reason] = await reasons(z.object({ name: z.string() }), {});
+    expect(reason).toMatch(/^Entrada inválida/);
   });
 });

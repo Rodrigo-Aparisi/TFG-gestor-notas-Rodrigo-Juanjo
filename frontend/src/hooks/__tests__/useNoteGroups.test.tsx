@@ -63,3 +63,32 @@ it('G9 un resultado completo no anuncia fallos inexistentes', async () => {
   expect(toast.success).toHaveBeenCalledExactlyOnceWith('3 añadidas');
   expect(toast.error).not.toHaveBeenCalled();
 });
+
+it.each([
+  [['a'], [true], '1 añadida'],
+  [['a', 'b', 'c'], [true, false, false], '1 añadida, 2 no se pudieron'],
+])('cuenta %j en singular y en plural', async (markedNotes, results, message) => {
+  vi.mocked(noteService.toggleMark).mockResolvedValue({});
+  const add = vi.fn();
+  results.forEach(value => add.mockResolvedValueOnce(value));
+  const { result } = renderHook(() =>
+    useGroupActions({
+      markedNotes,
+      setMarkedNotes: vi.fn(),
+      loadNotes: vi.fn(),
+      handleCreateGroup: vi.fn(),
+      handleUpdateGroup: vi.fn(),
+      handleAddNoteToGroup: add,
+      handleRemoveNoteFromGroup: vi.fn(),
+      setShowGroupModal: vi.fn(),
+      setNoteNewGroup: vi.fn(),
+      newNoteGroup: { name: '', color: '' },
+      handleDeleteMarkedNotes: vi.fn(),
+    })
+  );
+  await act(async () => {
+    await result.current.handleAddNotesToGroup('g');
+  });
+  const calls = [...vi.mocked(toast.error).mock.calls, ...vi.mocked(toast.success).mock.calls];
+  expect(calls.flat()).toContain(message);
+});

@@ -14,9 +14,17 @@ const personalId = z.union([
   z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   positiveId.transform(Number),
 ]);
-const title = z.string().min(1).max(200);
-const content = z.string().max(50000);
-const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const title = z
+  .string()
+  .min(1, 'El título es requerido')
+  .max(200, 'El título no puede exceder 200 caracteres');
+const content = z.string().max(50000, 'El contenido no puede exceder 50000 caracteres');
+const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Formato de color inválido (debe ser #RRGGBB)');
+const folderName = z
+  .string()
+  .trim()
+  .min(1, 'El nombre de la carpeta es requerido')
+  .max(100, 'El nombre de la carpeta no puede exceder 100 caracteres');
 
 const noteIds = z
   .array(uuid)
@@ -72,14 +80,12 @@ export const groupNoteUpdateBody = z
   .refine(nonempty, 'No hay campos para actualizar');
 export const personalCreateBody = z
   .object({
-    name: z.string().trim().min(1).max(100),
+    name: folderName,
     color: color.default('#ffc600'),
     noteIds: noteIds.default([]),
   })
   .strict();
-export const personalUpdateBody = z
-  .object({ name: z.string().trim().min(1).max(100), color })
-  .strict();
+export const personalUpdateBody = z.object({ name: folderName, color }).strict();
 export const personalAddBody = z.object({ groupId: personalId, noteId: uuid }).strict();
 export const personalReorderBody = z
   .object({
@@ -100,13 +106,26 @@ export const settingsBody = z
   .refine(nonempty, 'No hay ajustes');
 export const deleteAccountBody = z.object({ password: z.string().min(1) }).strict();
 export const sortBody = z
-  .object({ sortType: z.enum(['date', 'title', 'pinned']), sortDirection: z.enum(['asc', 'desc']) })
+  .object({
+    sortType: z.enum(['date', 'title', 'pinned']),
+    sortDirection: z.enum(['asc', 'desc']),
+  })
   .strict();
 export const contactBody = z
   .object({
-    name: z.string().trim().min(1).max(100),
-    email: z.string().email().max(200),
-    message: z.string().min(1).max(2000),
+    name: z
+      .string()
+      .trim()
+      .min(1, 'Escribe tu nombre')
+      .max(100, 'El nombre no puede exceder 100 caracteres'),
+    email: z
+      .string()
+      .email('El email no es válido')
+      .max(200, 'El email no puede exceder 200 caracteres'),
+    message: z
+      .string()
+      .min(1, 'Escribe el mensaje')
+      .max(2000, 'El mensaje no puede exceder 2000 caracteres'),
   })
   .strict();
 const queryInteger = (fallback: number, maximum: number) =>
@@ -157,7 +176,10 @@ export type PersonalCreateInput = z.output<typeof personalCreateBody>;
 export const permissionParams = z.object({ id: uuid, recipientUserId: uuid }).strict();
 export const permissionGrantBody = shareBody.omit({ noteId: true });
 export const permissionPatchBody = z
-  .object({ canEdit: z.boolean().optional(), includeImages: z.boolean().optional() })
+  .object({
+    canEdit: z.boolean().optional(),
+    includeImages: z.boolean().optional(),
+  })
   .strict()
   .refine(
     data => data.canEdit !== undefined || data.includeImages !== undefined,

@@ -3,6 +3,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import '../styles/home.css';
 import config from '../config/config';
+import { getFriendlyErrorMessage, NO_CONNECTION } from '../utils/errorMessages';
+
+const SEND_FAILED = 'No se pudo enviar el mensaje. Inténtalo de nuevo en unos minutos.';
 
 const Home: React.FC = () => {
   const navigate = useNavigate();
@@ -11,6 +14,7 @@ const Home: React.FC = () => {
   const [message, setMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitMessage, setSubmitMessage] = useState({ type: '', text: '' });
+  const submitMessageTimer = useRef<ReturnType<typeof setTimeout>>();
   // Estado para controlar el carrusel de testimonios
   const [activeTestimonial, setActiveTestimonial] = useState(0);
 
@@ -98,6 +102,14 @@ const Home: React.FC = () => {
     };
   }, [testimonials.length]);
 
+  // Cada aviso trae su propio reloj: el del anterior no puede borrar el nuevo.
+  const showSubmitMessage = (type: 'success' | 'error', text: string) => {
+    clearTimeout(submitMessageTimer.current);
+    setSubmitMessage({ type, text });
+    submitMessageTimer.current = setTimeout(() => setSubmitMessage({ type: '', text: '' }), 5000);
+  };
+  useEffect(() => () => clearTimeout(submitMessageTimer.current), []);
+
   // Manejar envío del formulario de contacto
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -118,39 +130,28 @@ const Home: React.FC = () => {
         }),
       });
 
-      const contentType = response.headers.get('content-type');
-      if (contentType && contentType.indexOf('application/json') !== -1) {
-        const data = await response.json();
-
-        if (response.ok) {
-          setSubmitMessage({
-            type: 'success',
-            text: '¡Mensaje enviado correctamente! Nos pondremos en contacto contigo pronto.',
-          });
-          setName('');
-          setEmail('');
-          setMessage('');
-        } else {
-          throw new Error(data.message || 'Error en el servidor');
-        }
-      } else {
-        console.error('Respuesta no JSON:');
-        throw new Error('El servidor no respondió con formato JSON válido');
+      const isJson = response.headers.get('content-type')?.includes('application/json');
+      if (!response.ok || !isJson) {
+        const data = isJson ? await response.json() : undefined;
+        throw { response: { status: response.status, data } };
       }
+
+      showSubmitMessage(
+        'success',
+        '¡Mensaje enviado correctamente! Nos pondremos en contacto contigo pronto.'
+      );
+      setName('');
+      setEmail('');
+      setMessage('');
     } catch (error) {
-      console.error('Error en la solicitud:');
-      setSubmitMessage({
-        type: 'error',
-        text:
-          error instanceof Error
-            ? error.message
-            : 'Hubo un problema al enviar el mensaje. Por favor, inténtalo de nuevo.',
-      });
+      console.error('Error al enviar el mensaje de contacto');
+      // fetch solo rechaza con TypeError cuando la petición no llega a salir o a volver.
+      showSubmitMessage(
+        'error',
+        error instanceof TypeError ? NO_CONNECTION : getFriendlyErrorMessage(error, SEND_FAILED)
+      );
     } finally {
       setIsSubmitting(false);
-      setTimeout(() => {
-        setSubmitMessage({ type: '', text: '' });
-      }, 5000);
     }
   };
 

@@ -119,7 +119,7 @@ export const useGroupActions = ({
     async (
       groupId: string,
       operation: (group: string, note: string) => Promise<unknown>,
-      verb: string
+      done: string
     ) => {
       const results = await Promise.allSettled(markedNotes.map(id => operation(groupId, id)));
       const succeeded = markedNotes.filter(
@@ -131,7 +131,9 @@ export const useGroupActions = ({
       const unmarked = succeeded.filter((_, i) => cleared[i].status === 'fulfilled');
       setMarkedNotes(markedNotes.filter(id => !unmarked.includes(id)));
       const failed = markedNotes.length - succeeded.length;
-      const message = `${succeeded.length} ${verb}${failed ? `, ${failed} no se pudo` : ''}${cleared.some(r => r.status === 'rejected') ? '. No se pudieron quitar algunas marcas' : ''}`;
+      const verb = succeeded.length === 1 ? done : `${done}s`;
+      const failure = failed === 1 ? 'no se pudo' : 'no se pudieron';
+      const message = `${succeeded.length} ${verb}${failed ? `, ${failed} ${failure}` : ''}${cleared.some(r => r.status === 'rejected') ? '. No se pudieron quitar algunas marcas' : ''}`;
       if (failed || unmarked.length !== succeeded.length) toast.error(message);
       else toast.success(message);
       await loadNotes();
@@ -139,11 +141,11 @@ export const useGroupActions = ({
     [markedNotes, setMarkedNotes, loadNotes]
   );
   const handleAddNotesToGroup = useCallback(
-    (id: string) => applyNotes(id, handleAddNoteToGroup, 'añadidas'),
+    (id: string) => applyNotes(id, handleAddNoteToGroup, 'añadida'),
     [applyNotes, handleAddNoteToGroup]
   );
   const handleRemoveNotesFromGroup = useCallback(
-    (id: string) => applyNotes(id, handleRemoveNoteFromGroup, 'quitadas'),
+    (id: string) => applyNotes(id, handleRemoveNoteFromGroup, 'quitada'),
     [applyNotes, handleRemoveNoteFromGroup]
   );
 

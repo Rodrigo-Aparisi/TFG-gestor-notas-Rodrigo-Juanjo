@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import toast from 'react-hot-toast';
 import { groupInvitations, GroupInvitation, invitationMessage } from '../services/groupInvitations';
 import { isSessionClosedError } from '../services/tokenStore';
 export function useGroupInvitations(
@@ -36,7 +37,8 @@ export function useGroupInvitations(
             setManaged(managed);
           }
         } catch (e) {
-          if (current() && !isSessionClosedError(e)) setError(invitationMessage(e));
+          if (current() && !isSessionClosedError(e))
+            setError(invitationMessage(e, 'No se pudieron cargar las invitaciones'));
         }
       })();
     return () => {
@@ -58,6 +60,14 @@ export function useGroupInvitations(
           await groupInvitations.revoke(group, id, signal);
         } else await groupInvitations.answer(id, action, signal);
         if (epoch !== generation.current || signal.aborted) return;
+        const name = incoming.find(invitation => invitation.id === id)?.group_name;
+        toast.success(
+          action === 'accept'
+            ? `Has entrado en el grupo ${name ?? ''}`.trim()
+            : action === 'reject'
+              ? 'Invitación rechazada'
+              : 'Invitación retirada'
+        );
         if (action === 'accept') await afterAccepted();
         if (epoch === generation.current && !signal.aborted) reload();
       } catch (e) {
@@ -70,7 +80,7 @@ export function useGroupInvitations(
         }
       }
     },
-    [actor, group, manager, afterAccepted, reload]
+    [actor, group, manager, incoming, afterAccepted, reload]
   );
   return {
     incoming,

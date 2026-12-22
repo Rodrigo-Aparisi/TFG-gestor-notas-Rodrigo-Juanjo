@@ -7,9 +7,14 @@ import NoteCard from './NoteCard';
 interface NotesGridProps {
   notes: Note[];
   isLoading?: boolean;
+  emptyText?: string;
 }
 
-const NotesGrid: React.FC<NotesGridProps> = ({ notes, isLoading }) => {
+const NotesGrid: React.FC<NotesGridProps> = ({
+  notes,
+  isLoading,
+  emptyText = 'No hay notas para mostrar',
+}) => {
   const breakpointColumns = {
     default: 5, // Número de columnas en pantallas grandes
     1100: 3, // 3 columnas en pantallas medianas
@@ -48,7 +53,7 @@ const NotesGrid: React.FC<NotesGridProps> = ({ notes, isLoading }) => {
       {notes.length > 0 ? (
         notes.map(note => <NoteCard key={note.id} note={note} />)
       ) : (
-        <div className="no-notes">No hay notas para mostrar</div>
+        <div className="no-notes">{emptyText}</div>
       )}
     </Masonry>
   );

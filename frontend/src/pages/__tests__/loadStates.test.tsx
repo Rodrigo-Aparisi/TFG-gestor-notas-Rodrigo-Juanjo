@@ -1,4 +1,5 @@
 import React from 'react';
+import WeekViewPopup from '../../components/Reminders/WeekViewPopup';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Notes from '../Notes';
@@ -110,4 +111,49 @@ it('recuperar contraseña presenta error objeto como texto', async () => {
   });
   fireEvent.submit(screen.getByRole('button', { name: /Enviar/ }).closest('form')!);
   expect(await screen.findByText('No se pudo enviar')).toBeInTheDocument();
+});
+
+it('la vista semanal no enseña una semana vacía si no pudo cargarla', async () => {
+  vi.mocked(calendarService.getReminders).mockRejectedValueOnce(new Error('Network Error'));
+  render(
+    <MemoryRouter>
+      <WeekViewPopup onClose={() => {}} />
+    </MemoryRouter>
+  );
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'No se pudieron cargar los recordatorios'
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar recordatorios' }));
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  expect(calendarService.getReminders).toHaveBeenCalledTimes(2);
+});
+
+const plainNote = {
+  id: 'n',
+  title: 'Lista de la compra',
+  content: 'Leche',
+  images: [],
+  user_id: 'u',
+  is_pinned: false,
+  is_marked: false,
+  color: null,
+  created_at: '2026-12-01',
+  updated_at: '2026-12-01',
+  is_deleted: false,
+  deleted_at: null,
+};
+it('con un filtro sin resultados no dice que no haya notas', async () => {
+  vi.mocked(noteService.getNotes).mockResolvedValue({ notes: [plainNote] });
+  render(
+    <MemoryRouter>
+      <Notes />
+    </MemoryRouter>
+  );
+  await screen.findByDisplayValue('Lista de la compra');
+  fireEvent.click(screen.getByTitle('Buscar en notas'));
+  fireEvent.change(screen.getByPlaceholderText('Buscar en notas...'), { target: { value: 'zzz' } });
+  expect(
+    await screen.findByText('Ninguna nota coincide con la búsqueda o los filtros')
+  ).toBeInTheDocument();
+  expect(screen.queryByText('No hay notas para mostrar')).toBeNull();
 });

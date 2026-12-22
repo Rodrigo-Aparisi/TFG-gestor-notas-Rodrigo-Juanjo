@@ -1,3 +1,4 @@
+import toast from 'react-hot-toast';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, it, expect, vi } from 'vitest';
 import { useGroupInvitations } from '../useGroupInvitations';
@@ -68,4 +69,25 @@ it('una respuesta de la identidad anterior no repuebla la bandeja', async () => 
     finish([item]);
   });
   await waitFor(() => expect(result.current.incoming).toEqual([]));
+});
+it.each([
+  ['accept', 'Has entrado en el grupo Grupo'],
+  ['reject', 'Invitación rechazada'],
+  ['revoke', 'Invitación retirada'],
+] as const)('%s confirma que se ha hecho', async (action, message) => {
+  const success = vi.spyOn(toast, 'success').mockReturnValue('');
+  const { result } = renderHook(() => useGroupInvitations('u', 'g', true, accepted));
+  await waitFor(() => expect(result.current.managed).toHaveLength(1));
+  await act(async () => {
+    if (action === 'revoke') await result.current.revoke('i');
+    else await result.current.answer('i', action);
+  });
+  expect(success).toHaveBeenCalledExactlyOnceWith(message);
+  success.mockRestore();
+});
+it('si no cargan las invitaciones no habla de completar una', async () => {
+  vi.mocked(groupInvitations.incoming).mockRejectedValueOnce(new Error('x'));
+  vi.mocked(invitationMessage).mockImplementation((_e, fallback) => fallback ?? '');
+  const { result } = renderHook(() => useGroupInvitations('u', 'g', true, accepted));
+  await waitFor(() => expect(result.current.error).toBe('No se pudieron cargar las invitaciones'));
 });

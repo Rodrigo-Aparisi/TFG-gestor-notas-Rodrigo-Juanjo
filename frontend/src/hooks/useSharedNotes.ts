@@ -1,7 +1,9 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
+import toast from 'react-hot-toast';
 import { noteService } from '../services/api';
 import { SharedNote } from '../types';
 import { exportAsPDF as exportAsPDFHelper } from '../utils/exportHelpers';
+import { getRequestErrorMessage } from '../utils/errorMessages';
 
 export function useSharedNotes() {
   const [activeTab, setActiveTab] = useState<string>('my-notes');
@@ -43,8 +45,10 @@ export function useSharedNotes() {
       ++requestVersion.current;
       setIsLoading(false);
       setSharedNotes(rows => rows.filter(n => n.id !== noteId));
+      toast.success('Ya no recibes esta nota');
       return true;
-    } catch {
+    } catch (error) {
+      toast.error(getRequestErrorMessage(error, 'No se pudo abandonar la nota.'));
       return false;
     }
   };

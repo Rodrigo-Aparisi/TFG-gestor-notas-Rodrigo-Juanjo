@@ -8,6 +8,7 @@
 import React from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import toast from 'react-hot-toast';
 import Settings from '../settings';
 import { SettingsProvider } from '../../contexts/SettingsContext';
 import { accountService } from '../../services/accountService';
@@ -98,7 +99,9 @@ describe('Settings page', () => {
   beforeEach(() => {
     localStorage.clear();
     mockUser = baseUser;
-    vi.mocked(accountService.previewDeletion).mockResolvedValue({ pendingGroups: [] });
+    vi.mocked(accountService.previewDeletion).mockResolvedValue({
+      pendingGroups: [],
+    });
     mockGetUserSettings.mockReset();
     mockGetUserSettings.mockResolvedValue({
       theme: 'dark',
@@ -126,7 +129,10 @@ describe('Settings page', () => {
     const callsAfterLoad = mockGetUserSettings.mock.calls.length;
 
     // Lo que hace updateUserProfile al subir una imagen de perfil: objeto nuevo, mismo id.
-    mockUser = { ...baseUser, profile_image: '/uploads/profile-images/nueva.png' };
+    mockUser = {
+      ...baseUser,
+      profile_image: '/uploads/profile-images/nueva.png',
+    };
     rerender(
       <SettingsProvider>
         <Settings />
@@ -179,6 +185,66 @@ describe('Settings page', () => {
         newPassword: 'Nueva1234',
       });
     });
+
+    it('enseña las reglas de la contraseña nueva mientras se escribe', async () => {
+      const user = userEvent.setup();
+      renderSettings();
+
+      await user.click(screen.getByRole('button', { name: 'Editar datos' }));
+      expect(screen.queryByText('Mínimo 8 caracteres')).not.toBeInTheDocument();
+      await user.type(passwordField('newPassword'), 'a');
+      expect(screen.getByText('Mínimo 8 caracteres')).toBeInTheDocument();
+    });
+
+    it('avisa si solo se rellena la confirmación, y no guarda nada', async () => {
+      const error = vi.spyOn(toast, 'error');
+      const user = userEvent.setup();
+      renderSettings();
+
+      await user.click(screen.getByRole('button', { name: 'Editar datos' }));
+      await user.type(passwordField('currentPassword'), 'Actual123');
+      await user.type(passwordField('confirmNewPassword'), 'Nueva1234');
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+      await waitFor(() =>
+        expect(error).toHaveBeenCalledWith('Escribe también la nueva contraseña')
+      );
+      expect(mockUpdateUser).not.toHaveBeenCalled();
+    });
+
+    // El aviso nativo del navegador también salía al pasar el ratón, sin guardar nada.
+    it('pide la contraseña actual con el aviso de la web, no con el del navegador', async () => {
+      const error = vi.spyOn(toast, 'error');
+      const user = userEvent.setup();
+      renderSettings();
+
+      await user.click(screen.getByRole('button', { name: 'Editar datos' }));
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+      await waitFor(() =>
+        expect(error).toHaveBeenCalledWith(
+          'Debes introducir tu contraseña actual para realizar cambios'
+        )
+      );
+      expect(mockUpdateUser).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['username', 'Escribe tu nombre de usuario'],
+      ['email', 'Escribe tu email'],
+    ])('avisa si %s queda vacío', async (name, message) => {
+      const error = vi.spyOn(toast, 'error');
+      const user = userEvent.setup();
+      const { container } = renderSettings();
+
+      await user.click(screen.getByRole('button', { name: 'Editar datos' }));
+      await user.clear(container.querySelector<HTMLInputElement>(`input[name="${name}"]`)!);
+      await user.type(passwordField('currentPassword'), 'Actual123');
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+      await waitFor(() => expect(error).toHaveBeenCalledWith(message));
+      expect(mockUpdateUser).not.toHaveBeenCalled();
+    });
   });
 
   // Revisión de Codex (fix 7): el logout avisa al backend y puede tardar; si el temporizador
@@ -200,12 +266,12 @@ describe('Settings page', () => {
       vi.useRealTimers();
     });
 
-    const expectRedirectOnlyAfterLogout = async () => {
+    const expectRedirectOnlyAfterLogout = async (options: object = { replace: true }) => {
       await waitFor(() => expect(mockLogout).toHaveBeenCalledTimes(1));
       act(() => {
         vi.advanceTimersByTime(5000);
       });
-      expect(mockNavigate).not.toHaveBeenCalledWith('/login', { replace: true });
+      expect(mockNavigate).not.toHaveBeenCalledWith('/login', expect.anything());
 
       await act(async () => {
         finishLogout();
@@ -213,7 +279,7 @@ describe('Settings page', () => {
       act(() => {
         vi.advanceTimersByTime(2000);
       });
-      expect(mockNavigate).toHaveBeenCalledWith('/login', { replace: true });
+      expect(mockNavigate).toHaveBeenCalledWith('/login', options);
     };
 
     it('waits for logout after changing the password', async () => {
@@ -240,7 +306,10 @@ describe('Settings page', () => {
       await user.type(await screen.findByLabelText('Escribe ELIMINAR'), 'ELIMINAR');
       await user.click(screen.getByRole('button', { name: 'Confirmar baja de cuenta' }));
 
-      await expectRedirectOnlyAfterLogout();
+      await expectRedirectOnlyAfterLogout({
+        replace: true,
+        state: { message: 'Tu cuenta se ha eliminado.' },
+      });
     });
   });
 });

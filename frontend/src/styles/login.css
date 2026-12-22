@@ -424,7 +424,7 @@ form .linkTxt {
 }
 
 .success-message {
-  background-color: rgba(46, 204, 113, 0.2);
+  background-color: #12301f;
   border: 1px solid #2ecc71;
   color: #2ecc71;
   padding: 10px;
@@ -432,9 +432,10 @@ form .linkTxt {
   margin-bottom: 15px;
   font-size: 14px;
   position: fixed;
-  top: 125px;
-  right: 15px;
-  width: 200px;
+  top: calc(var(--header-height) + 2.5rem);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(90vw, 420px);
   z-index: 1000;
   text-align: center;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);

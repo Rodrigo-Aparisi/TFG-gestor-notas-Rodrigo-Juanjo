@@ -1,4 +1,4 @@
-import { getErrorCode } from '../utils/errorMessages';
+import { getErrorCode, getRequestErrorMessage } from '../utils/errorMessages';
 import axios from 'axios';
 import api from './api';
 export const groupOwnership = {
@@ -15,5 +15,5 @@ export function ownershipMessage(error: unknown): string {
     if (error.response?.status === 403 || error.response?.status === 404)
       return 'Ya no tienes permiso para esta acción';
   }
-  return 'No se pudo completar la operación. Vuelve a intentarlo';
+  return getRequestErrorMessage(error, 'No se pudo completar la operación. Vuelve a intentarlo');
 }

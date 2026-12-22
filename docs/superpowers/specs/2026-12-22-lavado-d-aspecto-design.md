@@ -84,7 +84,7 @@ Tres entregas. Cada una entra en `lavado` y en producción por separado, con el 
   Escape cierra notas en grande, la semana, compartir y los menús.
 - **Lector de pantalla:** cada página tiene un título principal, cada campo su nombre y cada botón de icono su texto. Los
   menús dicen si están abiertos.
-- **Ventanas:** los 12 avisos del navegador se cambian por una ventana propia, con el mismo texto y un botón que dice lo que
+- **Ventanas:** los 13 avisos del navegador se cambian por una ventana propia, con el mismo texto y un botón que dice lo que
   hace ("Eliminar", "Salir del grupo"). Escape cancela y el foco vuelve a donde estaba. El aviso al cerrar o recargar la
   pestaña con texto sin guardar sigue siendo el del navegador: no se puede cambiar.
 - **Menús de formato y exportar:** se abren al pulsar, no solo al pasar el ratón, y usan los colores de la web.

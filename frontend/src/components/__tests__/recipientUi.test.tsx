@@ -1,4 +1,5 @@
 import React from 'react';
+import toast from 'react-hot-toast';
 import { act, render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import ShareNote from '../Notes/ShareNote';
@@ -102,4 +103,46 @@ it('Escape cierra y el desmontaje devuelve el foco', () => {
   view.unmount();
   expect(document.activeElement).toBe(opener);
   opener.remove();
+});
+const limited = {
+  response: {
+    status: 429,
+    data: { error: { message: 'Demasiadas solicitudes. Espera un minuto.', code: 'LIMIT' } },
+  },
+};
+it('si compartir falla dice la razón que da el servidor', async () => {
+  const error = vi.spyOn(toast, 'error').mockReturnValue('');
+  mockShare.mockRejectedValue(limited);
+  render(<ShareNote noteId="n" />);
+  await typeAndWait();
+  fireEvent.click(screen.getByRole('button', { name: 'Seleccionar Ana' }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Compartir' }));
+  });
+  expect(error).toHaveBeenCalledWith('Demasiadas solicitudes. Espera un minuto.');
+  error.mockRestore();
+});
+it('si la búsqueda falla dice la razón que da el servidor', async () => {
+  mockSearch.mockRejectedValue(limited);
+  render(<ShareNote noteId="n" />);
+  await typeAndWait();
+  expect(screen.getByRole('alert')).toHaveTextContent('Espera un minuto');
+});
+it.each(['compartir', 'invitar'])('al %s avisa si nadie tiene ese nombre', async kind => {
+  mockSearch.mockResolvedValue({ users: [] });
+  render(
+    kind === 'compartir' ? (
+      <ShareNote noteId="n" />
+    ) : (
+      <AddMemberModal groupId="g" onClose={() => {}} onAddMember={() => {}} />
+    )
+  );
+  await typeAndWait();
+  const text =
+    kind === 'compartir'
+      ? 'No hay nadie más con ese nombre. Escríbelo completo.'
+      : 'No hay nadie con ese nombre fuera del grupo. Escríbelo completo.';
+  expect(screen.getByText(text)).toHaveAttribute('role', 'status');
+  fireEvent.change(screen.getByLabelText('Nombre de usuario'), { target: { value: 'Anab' } });
+  expect(screen.queryByText(text)).toBeNull();
 });

@@ -60,6 +60,14 @@ export function GroupOwnershipControls({
         await api.post(`/user-groups/${groupId}/leave`, { successorId: target, password });
       else await groupOwnership.transfer(groupId, target ?? '', password);
       if (!live.current) return;
+      const successor = candidates.find(m => m.user_id === target)?.username;
+      toast.success(
+        deleting
+          ? 'Grupo eliminado'
+          : leaving
+            ? `Has salido del grupo. Ahora pertenece a ${successor}`
+            : `El grupo pertenece ahora a ${successor}`
+      );
       await afterChange(deleting || leaving);
       if (live.current) {
         setDeleting(false);

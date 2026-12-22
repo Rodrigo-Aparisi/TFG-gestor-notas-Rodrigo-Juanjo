@@ -13,6 +13,7 @@ const Trash: React.FC = () => {
     trashNotes,
     isLoading,
     loadTrashNotes,
+    trashError,
     handleDeleteNote,
     handleRestoreNote,
     handleEmptyTrash,
@@ -129,6 +130,13 @@ const Trash: React.FC = () => {
         {isLoading ? (
           <div className="flex justify-center mt-10">
             <div className="loader"></div>
+          </div>
+        ) : trashError ? (
+          <div role="alert">
+            <p>{trashError}</p>
+            <button type="button" aria-label="Reintentar papelera" onClick={loadTrashNotes}>
+              Reintentar
+            </button>
           </div>
         ) : (
           <TrashNotesGrid />
