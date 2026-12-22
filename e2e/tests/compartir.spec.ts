@@ -16,11 +16,12 @@ test('compartir una nota con otro usuario en solo lectura', async ({ page, brows
   await loginUI(page, owner);
   const card = page.locator(`.note-card[data-note-id="${note.id}"]`);
   await card.getByTitle('Compartir nota').click();
-  await card.getByLabel('Nombre de usuario').fill(reader.username);
-  await card.getByRole('button', { name: `Seleccionar ${reader.username}` }).click();
-  await expect(card.getByLabel('Permitir edición')).not.toBeChecked();
+  const panel = page.getByRole('dialog', { name: 'Compartir nota' });
+  await panel.getByLabel('Nombre de usuario').fill(reader.username);
+  await panel.getByRole('button', { name: `Seleccionar ${reader.username}` }).click();
+  await expect(panel.getByLabel('Permitir edición')).not.toBeChecked();
   const shared = page.waitForResponse(r => r.url().endsWith('/api/notes/share'));
-  await card.locator('.share-button').click();
+  await panel.locator('.share-button').click();
   expect((await shared).ok()).toBe(true);
 
   // El destinatario la ve en "Notas Compartidas" sin poder editarla

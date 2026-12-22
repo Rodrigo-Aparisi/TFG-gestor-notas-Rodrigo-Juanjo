@@ -193,7 +193,7 @@ test('notas: en el móvil el texto ocupa lo justo y los iconos van en una fila',
   expect(Math.max(...tops) - Math.min(...tops), `arriba de cada botón: ${tops}`).toBeLessThan(8);
 });
 
-test('compartir: el panel cabe en la nota y sus textos se leen', async ({ page, request }) => {
+test('compartir: la ventana cabe en la pantalla y sus textos se leen', async ({ page, request }) => {
   const owner = await createUser(request);
   const friend = await createUser(request);
   const [id] = await createNotes(request, owner, ['Para compartir']);
@@ -218,17 +218,11 @@ test('compartir: el panel cabe en la nota y sus textos se leen', async ({ page, 
   await atEveryWidth(page, async () => {
     await expect(async () => {
       await expectInsideOf(page, 'button, input, label, span, h3', '.share-note-container');
-      await expectInsideScreen(page, '.note-card');
+      await expectInsideScreen(page, '.dialog, .dialog-close');
       const spare = await page
-        .locator('.note-card')
-        .evaluate(card => card.scrollWidth - card.clientWidth);
-      expect(spare, 'la nota abierta no se desplaza hacia los lados').toBeLessThanOrEqual(0);
-      const text = await page.locator('.note-card [data-note-content]').boundingBox();
-      expect(text?.height).toBeGreaterThanOrEqual(40);
-      await expectNoOverlap(
-        page,
-        '.note-card :is(textarea, .note-actions-bottom, .delete-button, .share-note-container)'
-      );
+        .locator('.dialog-body')
+        .evaluate(body => body.scrollWidth - body.clientWidth);
+      expect(spare, 'la ventana no se desplaza hacia los lados').toBeLessThanOrEqual(0);
       await expectNoOverlap(page, '.share-note-container :is(button, label, span, h3)');
     }).toPass({ timeout: 2000 });
     const revoke = panel.getByRole('button', { name: /revocar/i });
@@ -452,7 +446,7 @@ test('semana: la ventana enseña los siete días y todos sus botones', async ({ 
   });
 });
 
-test('semana: cambiar de semana en la ventana no mueve el formulario', async ({
+test('semana: elegir un día de otra semana no mueve el formulario', async ({
   page,
   request,
 }) => {
@@ -461,7 +455,7 @@ test('semana: cambiar de semana en la ventana no mueve el formulario', async ({
   await page.locator('.week-view-button').click();
   const popup = page.locator('.week-view-popup');
   await popup.getByRole('button', { name: 'Nuevo recordatorio' }).click();
-  const field = popup.getByLabel('Fecha del recordatorio', { exact: true });
+  const field = page.getByLabel('Fecha del recordatorio', { exact: true });
   await expect(field).toBeVisible();
   await settled(page);
   const top = () => field.evaluate(el => el.getBoundingClientRect().top);
@@ -474,7 +468,7 @@ test('semana: cambiar de semana en la ventana no mueve el formulario', async ({
     await waiting;
     await route.continue();
   });
-  await popup.getByRole('button', { name: 'Semana siguiente' }).click();
+  await field.fill('2027-03-01');
   await expect(popup.getByText('Cargando calendario...')).toBeVisible();
   expect(await top()).toBe(before);
   answer();
@@ -527,11 +521,11 @@ test('recordatorios: el formulario cabe y sus campos se leen enteros', async ({
   await page.getByLabel('Incluir hora').check();
   await atEveryWidth(page, async () => {
     const fields = '.reminder-form :is(input, textarea, select, button)';
-    await expectInsideScreen(page, `.reminder-form, ${fields}`);
     await expectInsideOf(page, fields, '.reminder-form');
+    await expectInsideScreen(page, '.dialog, .dialog-close');
     await expectNoOverlap(page, fields);
   });
-  expect((await page.locator('.reminder-form').boundingBox())!.width).toBeLessThanOrEqual(700);
+  expect((await page.locator('.dialog').boundingBox())!.width).toBeLessThanOrEqual(700);
 });
 
 test('registro: con todos los errores a la vista no se corta nada', async ({ page, request }) => {
@@ -607,6 +601,7 @@ test('portada: después de pasar por ella, permisos y propiedad se ven', async (
   await page.locator('.note-card').hover();
   await page.getByTitle('Compartir nota').click();
   await expect(page.getByRole('region', { name: 'Permisos de la nota' })).toHaveCSS('opacity', '1');
+  await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: 'Ir a grupos' }).click();
   await page.getByText('Olimpo').first().click();

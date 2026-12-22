@@ -15,14 +15,14 @@ const card = (page: Page, id: string) => page.locator(`.note-card[data-note-id="
 const scrolled = (page: Page) =>
   page.evaluate(() => Math.max(document.body.scrollTop, document.documentElement.scrollTop));
 
-test('el panel de compartir se usa sin abrir la nota en grande', async ({ page, request }) => {
+test('la ventana de compartir se usa sin abrir la nota en grande', async ({ page, request }) => {
   const user = await createUser(request);
   const { id } = await createNote(request, user, 'Para compartir');
   await loginUI(page, user);
   await card(page, id)
     .getByTitle(/compartir/i)
     .click();
-  const panel = card(page, id).locator('.share-note-section');
+  const panel = page.getByRole('dialog', { name: 'Compartir nota' });
   await panel.locator('input').first().click();
   await expect(panel).toBeVisible();
   await expect(card(page, id)).not.toHaveClass(/focused/);

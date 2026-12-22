@@ -56,7 +56,11 @@ const mount = (url = '/reminders') =>
       <Reminders />
     </MemoryRouter>
   );
-const openForm = () => fireEvent.click(screen.getByRole('button', { name: 'Nuevo recordatorio' }));
+const openForm = () => {
+  const button = screen.getByRole('button', { name: 'Nuevo recordatorio' });
+  button.focus();
+  fireEvent.click(button);
+};
 const title = () => screen.getByLabelText('Título del recordatorio');
 const create = () => fireEvent.click(screen.getByRole('button', { name: 'Crear Recordatorio' }));
 it('el formulario se abre con el día elegido y el cursor en el título', async () => {
@@ -66,7 +70,7 @@ it('el formulario se abre con el día elegido y el cursor en el título', async 
   openForm();
   expect(title()).toHaveFocus();
   expect(screen.getByLabelText('Fecha del recordatorio')).toHaveValue('2030-01-31');
-  expect(screen.queryByRole('button', { name: 'Nuevo recordatorio' })).toBeNull();
+  expect(screen.getByRole('dialog', { name: 'Nuevo recordatorio' })).toBeVisible();
 });
 it('crear cierra el formulario y el siguiente empieza limpio', async () => {
   mount();
@@ -94,12 +98,30 @@ it('si crear falla, el formulario sigue abierto con lo escrito', async () => {
   await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Sin conexión'));
   expect(title()).toHaveValue('No se pierde');
 });
+it('cancelar sin haber escrito cierra sin preguntar', async () => {
+  mount();
+  openForm();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  await waitFor(() => expect(screen.queryByLabelText('Título del recordatorio')).toBeNull());
+  expect(confirmDialogs.confirmDialog).not.toHaveBeenCalled();
+});
+it('cancelar con algo escrito pregunta y, si no se acepta, lo conserva', async () => {
+  vi.mocked(confirmDialogs.confirmDialog).mockResolvedValue(false);
+  mount();
+  openForm();
+  fireEvent.change(title(), { target: { value: 'Me lo quedo' } });
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  });
+  expect(confirmDialogs.confirmDialog).toHaveBeenCalledTimes(1);
+  expect(title()).toHaveValue('Me lo quedo');
+});
 it('cancelar cierra el formulario sin crear nada', async () => {
   mount();
   openForm();
   fireEvent.change(title(), { target: { value: 'No quiero' } });
   fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
-  expect(screen.queryByLabelText('Título del recordatorio')).toBeNull();
+  await waitFor(() => expect(screen.queryByLabelText('Título del recordatorio')).toBeNull());
   expect(calendarService.createReminder).not.toHaveBeenCalled();
   expect(screen.getByRole('button', { name: 'Nuevo recordatorio' })).toHaveFocus();
 });
@@ -122,7 +144,7 @@ it('R1 R11 dos creaciones conservan el día visible y avisan', async () => {
   for (const text of ['Primero', 'Segundo']) {
     fireEvent.change(title(), { target: { value: text } });
     create();
-    await screen.findByRole('button', { name: 'Nuevo recordatorio' });
+    await waitFor(() => expect(screen.queryByLabelText('Título del recordatorio')).toBeNull());
     openForm();
     expect(title()).toHaveValue('');
   }

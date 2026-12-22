@@ -24,8 +24,6 @@ const Reminders: React.FC = () => {
   const [loadError, setLoadError] = useState('');
   const [hasLoaded, setHasLoaded] = useState(false);
   const [showForm, setShowForm] = useState(false);
-  const formWasOpen = useRef(false);
-  const openButton = useRef<HTMLButtonElement>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [reminders, setReminders] = useState<Reminder[]>([]);
@@ -35,30 +33,6 @@ const Reminders: React.FC = () => {
   const [editingReminder, setEditingReminder] = useState<EditingReminder | null>(null);
   const [editingStatus, setEditingStatus] = useState<number>(focusedReminder?.statusId || 1);
   const [isFromPopup, setIsFromPopup] = useState(false);
-  const current = useRef({
-    focusedReminder,
-    editingReminder,
-    editingStatus,
-    expandedDay,
-    reminders,
-    location,
-    live: true,
-  });
-  current.current = {
-    focusedReminder,
-    editingReminder,
-    editingStatus,
-    expandedDay,
-    reminders,
-    location,
-    live: true,
-  };
-  useEffect(() => {
-    current.current.live = true;
-    return () => {
-      current.current.live = false;
-    };
-  }, []);
   const [newReminder, setNewReminder] = useState<NewReminder>({
     title: '',
     description: '',
@@ -68,6 +42,32 @@ const Reminders: React.FC = () => {
     hasTime: false,
     sendEmail: false,
   });
+  const current = useRef({
+    focusedReminder,
+    editingReminder,
+    editingStatus,
+    expandedDay,
+    reminders,
+    location,
+    newReminder,
+    live: true,
+  });
+  current.current = {
+    focusedReminder,
+    editingReminder,
+    editingStatus,
+    expandedDay,
+    reminders,
+    location,
+    newReminder,
+    live: true,
+  };
+  useEffect(() => {
+    current.current.live = true;
+    return () => {
+      current.current.live = false;
+    };
+  }, []);
 
   const [currentMonth, setCurrentMonth] = useState(() => {
     const now = new Date();
@@ -135,12 +135,6 @@ const Reminders: React.FC = () => {
     setExpandedDay(date);
   }, [requestedDate]);
 
-  // Al cerrar el formulario, el foco vuelve al botón que lo abrió
-  useEffect(() => {
-    if (formWasOpen.current && !showForm) openButton.current?.focus();
-    formWasOpen.current = showForm;
-  }, [showForm]);
-
   // Restaurar overflow al desmontar para evitar que el scroll quede bloqueado
   useEffect(() => {
     return () => {
@@ -159,6 +153,42 @@ const Reminders: React.FC = () => {
       }
     }
   }, [editingReminder]);
+
+  const closeForm = () => {
+    setNewReminder({
+      title: '',
+      description: '',
+      date: selectedDate,
+      time: '',
+      statusId: 1,
+      hasTime: false,
+      sendEmail: false,
+    });
+    setSelectedStatus(1);
+    setShowForm(false);
+  };
+
+  const cancelForm = async () => {
+    const epoch = tokenStore.epoch();
+    const asked = current.current.newReminder;
+    if (
+      (asked.title.trim() || asked.description.trim()) &&
+      !(await confirmDialog({
+        title: 'Descartar recordatorio',
+        message: '¿Descartar el recordatorio? Se perderá lo que has escrito.',
+        confirmText: 'Descartar',
+        danger: true,
+      }))
+    )
+      return;
+    if (
+      !current.current.live ||
+      epoch !== tokenStore.epoch() ||
+      asked !== current.current.newReminder
+    )
+      return;
+    closeForm();
+  };
 
   const handleCreateReminder = async () => {
     try {
@@ -186,17 +216,7 @@ const Reminders: React.FC = () => {
           { ...response.reminder, dateTime: new Date(response.reminder.dateTime) },
         ]);
         toast.success('Recordatorio creado');
-        setNewReminder({
-          title: '',
-          description: '',
-          date: selectedDate,
-          time: '',
-          statusId: 1,
-          hasTime: false,
-          sendEmail: false,
-        });
-        setSelectedStatus(1);
-        setShowForm(false);
+        closeForm();
       }
     } catch (error) {
       console.error('Error:');
@@ -354,19 +374,16 @@ const Reminders: React.FC = () => {
     <div className="calendar-container">
       <div className="reminders-header">
         <h1>Recordatorios</h1>
-        {!showForm && (
-          <button
-            type="button"
-            className="btn-primary"
-            ref={openButton}
-            onClick={() => {
-              setExpandedDay(null);
-              setShowForm(true);
-            }}
-          >
-            Nuevo recordatorio
-          </button>
-        )}
+        <button
+          type="button"
+          className="btn-primary"
+          onClick={() => {
+            setExpandedDay(null);
+            setShowForm(true);
+          }}
+        >
+          Nuevo recordatorio
+        </button>
       </div>
 
       {showForm && (
@@ -378,7 +395,7 @@ const Reminders: React.FC = () => {
           setSelectedStatus={setSelectedStatus}
           handleCreateReminder={handleCreateReminder}
           handleDateSelect={handleDateSelect}
-          onCancel={() => setShowForm(false)}
+          onCancel={() => void cancelForm()}
         />
       )}
 

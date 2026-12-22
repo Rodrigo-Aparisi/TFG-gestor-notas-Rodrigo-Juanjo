@@ -223,3 +223,71 @@ test('las notas aparecen ya en su sitio al cargar la página', async ({ page, re
   const seen = await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen]);
   expect(seen).toHaveLength(1);
 });
+
+for (const [name, viewport] of [
+  ['escritorio', DESKTOP],
+  ['móvil', MOBILE],
+] as const) {
+  test(`compartir abre una ventana y la página no se mueve (${name})`, async ({
+    page,
+    request,
+  }) => {
+    const user = await createUser(request);
+    const [oldest] = await createNotes(request, user, 7);
+    await page.setViewportSize(viewport);
+    await loginUI(page, user);
+    await expect(page.locator('.note-card')).toHaveCount(7);
+    await page.evaluate(() => (document.body.scrollTop = document.body.scrollHeight));
+    const before = { scroll: await scrollTop(page), places: await places(page) };
+
+    const share = card(page, oldest).getByTitle('Compartir nota');
+    await share.click();
+    await expect(page.getByLabel('Nombre de usuario')).toBeVisible();
+    expect(await places(page)).toEqual(before.places);
+    const dialog = page.getByRole('dialog', { name: 'Compartir nota' });
+    await expect(dialog).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByLabel('Nombre de usuario')).toBeFocused();
+
+    // Lo escrito no se pierde con una pulsación
+    await dialog.getByLabel('Nombre de usuario').fill('alguien');
+    await page.keyboard.press('Escape');
+    const question = page.getByRole('dialog', { name: 'Cerrar sin compartir' });
+    await question.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(dialog.getByLabel('Nombre de usuario')).toHaveValue('alguien');
+    await dialog.getByLabel('Nombre de usuario').fill('');
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(share).toBeFocused();
+    expect(await scrollTop(page)).toBe(before.scroll);
+    expect(await places(page)).toEqual(before.places);
+  });
+
+  test(`el recordatorio nuevo se abre en una ventana y la página no se mueve (${name})`, async ({
+    page,
+    request,
+  }) => {
+    const user = await createUser(request);
+    await page.setViewportSize(viewport);
+    await loginUI(page, user);
+    await page.goto('/reminders');
+    await expect(page.getByText('No hay recordatorios para mostrar')).toBeVisible();
+    const calendar = page.locator('.calendar-container > :last-child');
+    const before = await calendar.boundingBox();
+
+    const open = page.getByRole('button', { name: 'Nuevo recordatorio' });
+    await open.click();
+    await expect(page.getByPlaceholder('Título del recordatorio')).toBeFocused();
+    expect(await calendar.boundingBox()).toEqual(before);
+    const dialog = page.getByRole('dialog', { name: 'Nuevo recordatorio' });
+    await expect(dialog).toBeInViewport({ ratio: 1 });
+    // El botón de crear se alcanza aunque la pantalla sea baja
+    await dialog.getByRole('button', { name: 'Crear Recordatorio' }).scrollIntoViewIfNeeded();
+    await expect(dialog.getByRole('button', { name: 'Crear Recordatorio' })).toBeInViewport();
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(open).toBeFocused();
+    expect(await calendar.boundingBox()).toEqual(before);
+  });
+}

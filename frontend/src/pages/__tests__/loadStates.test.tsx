@@ -55,8 +55,9 @@ it('Escape pregunta por el borrador y conserva la semana al cancelar', async () 
   );
   screen.getByRole('combobox', { name: 'Estado' }).focus();
   await userEvent.keyboard('{Escape}');
-  expect(screen.getAllByRole('dialog', { hidden: true })).toHaveLength(2);
+  expect(await screen.findByRole('dialog', { name: 'Descartar recordatorio' })).toBeVisible();
   await userEvent.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog', { name: 'Descartar recordatorio' })).toBeNull();
   expect(close).not.toHaveBeenCalled();
   expect(screen.getByRole('textbox', { name: 'Título del recordatorio' })).toHaveValue('Pendiente');
 });

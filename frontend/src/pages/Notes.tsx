@@ -11,6 +11,7 @@ import { useGroupActions } from '../hooks/useGroupActions';
 import { NotesProvider } from '../contexts/NotesContext';
 import GroupSidebar from '../components/Notes/GroupSidebar';
 import NotesContent from '../components/Notes/NotesContent';
+import ShareNote from '../components/Notes/ShareNote';
 
 // La edición inicia la retención; cualquier control de la lista la mantiene.
 const isListField = (target: EventTarget | null): target is HTMLElement =>
@@ -335,6 +336,14 @@ const Notes: React.FC = () => {
           onSaveGroup={handleSaveGroup}
         />
       </div>
+      {/* Fuera de la lista: escribir aquí no la retiene */}
+      {sharingNoteId && notes.some(note => note.id === sharingNoteId) && (
+        <ShareNote
+          key={sharingNoteId}
+          noteId={sharingNoteId}
+          onClose={() => setSharingNoteId(null)}
+        />
+      )}
     </NotesProvider>
   );
 };

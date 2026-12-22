@@ -78,7 +78,7 @@ test('compartir se abre entero y a la vista', async ({ page, request }) => {
   const { id } = await createNote(request, user, 'Para compartir');
   await loginUI(page, user);
   await card(page, id).getByTitle('Compartir nota').click();
-  const panel = card(page, id).locator('.share-note-container');
+  const panel = page.getByRole('dialog', { name: 'Compartir nota' });
   await expect(panel).toBeInViewport({ ratio: 0.99 });
   await expect.poll(() => reachable(panel.getByLabel('Nombre de usuario'))).toBe(true);
   await expect.poll(() => reachable(panel.locator('.share-button'))).toBe(true);

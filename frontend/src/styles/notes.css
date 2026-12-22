@@ -1094,12 +1094,7 @@ body:has(.bulk-actions-menu) {
 }
 
 /* Contenedor principal de compartir nota */
-:where(.notes-layout, .groups-layout) .share-note-container {
-  margin-top: 15px;
-  padding: 12px;
-  border: 1px solid var(--color-line);
-  border-radius: 8px;
-  background-color: var(--color-page);
+:where(.notes-layout, .groups-layout, .dialog) .share-note-container {
   color: var(--color-muted);
   font-size: 14px;
   display: flex;
@@ -1109,42 +1104,39 @@ body:has(.bulk-actions-menu) {
   overflow-wrap: anywhere;
 }
 
-:where(.notes-layout, .groups-layout) .share-note-container > label,
-:where(.notes-layout, .groups-layout) .note-permissions {
+:where(.notes-layout, .groups-layout, .dialog) .share-note-container > label,
+:where(.notes-layout, .groups-layout, .dialog) .note-permissions {
   width: 100%;
 }
 
-:where(.notes-layout, .groups-layout)
-  .note-card
-  .share-note-container
-  input:not([type='checkbox']) {
+:where(.notes-layout, .groups-layout, .dialog) .share-note-container input:not([type='checkbox']) {
+  width: 100%;
   margin: 6px 0 0;
-  text-align: left;
   padding: 8px 10px;
   border: 1px solid var(--color-field);
 }
 
-:where(.notes-layout, .groups-layout) .share-note-container input[type='checkbox'] {
+:where(.notes-layout, .groups-layout, .dialog) .share-note-container input[type='checkbox'] {
   width: auto;
   margin: 0;
   flex-shrink: 0;
   accent-color: var(--color-gold);
 }
 
-:where(.notes-layout, .groups-layout) .share-options label,
-:where(.notes-layout, .groups-layout) .permission-row label {
+:where(.notes-layout, .groups-layout, .dialog) .share-options label,
+:where(.notes-layout, .groups-layout, .dialog) .permission-row label {
   display: flex;
   align-items: center;
   gap: 8px;
   cursor: pointer;
 }
 
-:where(.notes-layout, .groups-layout) .note-permissions h3 {
+:where(.notes-layout, .groups-layout, .dialog) .note-permissions h3 {
   margin-bottom: 8px;
   font-weight: 600;
 }
 
-:where(.notes-layout, .groups-layout) .permission-row {
+:where(.notes-layout, .groups-layout, .dialog) .permission-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1153,12 +1145,12 @@ body:has(.bulk-actions-menu) {
   border-top: 1px solid var(--color-line);
 }
 
-:where(.notes-layout, .groups-layout) .permission-row span {
+:where(.notes-layout, .groups-layout, .dialog) .permission-row span {
   flex-basis: 100%;
   font-weight: 500;
 }
 
-:where(.notes-layout, .groups-layout) .share-secondary {
+:where(.notes-layout, .groups-layout, .dialog) .share-secondary {
   max-width: 100%;
   padding: 6px 12px;
   border: 1px solid var(--color-line);
@@ -1168,7 +1160,7 @@ body:has(.bulk-actions-menu) {
   cursor: pointer;
 }
 
-:where(.notes-layout, .groups-layout) .share-secondary:disabled {
+:where(.notes-layout, .groups-layout, .dialog) .share-secondary:disabled {
   cursor: not-allowed;
   opacity: 0.6;
 }
@@ -1210,7 +1202,7 @@ body:has(.bulk-actions-menu) {
 }
 
 /* Opciones de compartir */
-:where(.notes-layout, .groups-layout) .share-options {
+:where(.notes-layout, .groups-layout, .dialog) .share-options {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -1220,11 +1212,11 @@ body:has(.bulk-actions-menu) {
 }
 
 /* Botón de compartir */
-:where(.notes-layout, .groups-layout) .share-button {
+:where(.notes-layout, .groups-layout, .dialog) .share-button {
   min-width: 120px;
 }
 
-:where(.notes-layout, .groups-layout) .share-button:disabled {
+:where(.notes-layout, .groups-layout, .dialog) .share-button:disabled {
   transform: none;
   opacity: 0.7;
 }

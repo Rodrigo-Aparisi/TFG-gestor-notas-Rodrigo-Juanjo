@@ -47,7 +47,6 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
   });
 
   const dialogRef = useRef<HTMLDivElement>(null);
-  const formButton = useRef<HTMLButtonElement>(null);
   const current = useRef({ live: true, newReminder, selectedStatus });
   current.current.newReminder = newReminder;
   current.current.selectedStatus = selectedStatus;
@@ -94,7 +93,6 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
         sendEmail: false,
       });
       setSelectedStatus(1);
-      formButton.current?.focus();
     });
   const close = () => void leave(onClose);
   useLayerFocus(dialogRef, true, close);
@@ -233,6 +231,7 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
           hasTime: false,
           sendEmail: false,
         });
+        setSelectedStatus(1);
 
         // Ocultar el formulario
         setShowCreateForm(false);
@@ -311,7 +310,7 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
         </div>
 
         <div className="week-view-popup-content">
-          {/* Con sitio reservado y la semana sin quitar: si no, el formulario saltaría */}
+          {/* Con sitio reservado y la semana sin quitar: si no, el contenido saltaría */}
           <div className="week-loading" role="status">
             {isLoading && 'Cargando calendario...'}
           </div>
@@ -374,7 +373,7 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
             </>
           )}
 
-          {/* Fuera de la carga: al escribir la fecha cambia la semana y el campo no puede desaparecer */}
+          {/* Fuera de la carga: al escribir la fecha cambia la semana y la ventana no puede desaparecer */}
           {showCreateForm && (
             <ReminderForm
               newReminder={newReminder}
@@ -405,11 +404,9 @@ const WeekViewPopup: React.FC<WeekViewPopupProps> = ({ onClose }) => {
 
             <button
               className="create-reminder-button btn-primary"
-              ref={formButton}
-              onClick={() => (showCreateForm ? cancelForm() : setShowCreateForm(true))}
+              onClick={() => setShowCreateForm(true)}
             >
-              <LocalIcon className="fas fa-plus" />{' '}
-              {showCreateForm ? 'Ocultar formulario' : 'Nuevo recordatorio'}
+              <LocalIcon className="fas fa-plus" /> Nuevo recordatorio
             </button>
           </div>
         </div>

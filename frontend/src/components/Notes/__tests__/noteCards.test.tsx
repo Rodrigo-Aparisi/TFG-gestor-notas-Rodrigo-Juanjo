@@ -1,6 +1,6 @@
 import React from 'react';
 import userEvent from '@testing-library/user-event';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import NoteCard from '../NoteCard';
 import SharedNoteCard from '../SharedNoteCard';
 import GroupNotes from '../../UserGroups/GroupNotes';
@@ -12,7 +12,6 @@ vi.mock('../../../services/api', () => ({
   default: { put: vi.fn() },
   noteService: {
     updateSharedNote: vi.fn(),
-    listNotePermissions: vi.fn(),
   },
 }));
 const shared = {
@@ -191,7 +190,7 @@ const own: Note = {
   is_marked: false,
   updated_at: shared.created_at,
 };
-const renderOwn = (handleFocus: () => void, sharingNoteId: string | null = null) => {
+const renderOwn = (handleFocus: () => void, setSharingNoteId = vi.fn()) => {
   const noop = vi.fn();
   const value: React.ComponentProps<typeof NotesProvider>['value'] = {
     ...props,
@@ -200,8 +199,8 @@ const renderOwn = (handleFocus: () => void, sharingNoteId: string | null = null)
     markedNotes: [],
     activeGroup: 'main',
     groups: [],
-    sharingNoteId,
-    setSharingNoteId: noop,
+    sharingNoteId: null,
+    setSharingNoteId,
     handleNoteChange: noop,
     handleUpdateNote: noop,
     handleDeleteNote: noop,
@@ -232,13 +231,12 @@ it('usar los menús o elegir una imagen no abre la nota', () => {
   expect(handleFocus).not.toHaveBeenCalled();
 });
 
-it('usar el panel de compartir no abre la nota', async () => {
-  vi.mocked(noteService.listNotePermissions).mockResolvedValue({ permissions: [] });
+it('el botón de compartir pide la ventana y no abre la nota', () => {
   const handleFocus = vi.fn();
-  const { container } = renderOwn(handleFocus, own.id);
-  await waitFor(() => expect(noteService.listNotePermissions).toHaveBeenCalled());
-  await act(async () => {});
-  fireEvent.click(container.querySelector('.share-note-section input')!);
+  const setSharingNoteId = vi.fn();
+  renderOwn(handleFocus, setSharingNoteId);
+  fireEvent.click(screen.getByRole('button', { name: 'Compartir nota' }));
+  expect(setSharingNoteId).toHaveBeenCalledWith(own.id);
   expect(handleFocus).not.toHaveBeenCalled();
 });
 

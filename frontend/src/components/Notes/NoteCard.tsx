@@ -7,7 +7,6 @@ import SaveStatus from './SaveStatus';
 import { LocalIcon } from '../LocalIcon';
 import React, { useLayoutEffect, useRef, memo } from 'react';
 import { Note } from '../../types';
-import ShareNote from './ShareNote';
 import NoteImage from './NoteImage';
 import NoteActionsMenu from './NoteActionsMenu';
 import { getTimeAgo } from '../../utils/dateFormatter';
@@ -27,7 +26,6 @@ const NoteCard: React.FC<NoteCardProps> = ({ note }) => {
     activeGroup,
     groups,
     focusedNoteId,
-    sharingNoteId,
     setSharingNoteId,
     handleFocus,
     handleFocusIndicatorClick,
@@ -107,11 +105,7 @@ const NoteCard: React.FC<NoteCardProps> = ({ note }) => {
           className="action-button"
           onClick={e => {
             e.stopPropagation();
-            if (!sharingNoteId || sharingNoteId !== note.id) {
-              setSharingNoteId(note.id);
-            } else {
-              setSharingNoteId(null);
-            }
+            setSharingNoteId(note.id);
           }}
           title="Compartir nota"
         >
@@ -200,12 +194,6 @@ const NoteCard: React.FC<NoteCardProps> = ({ note }) => {
           Eliminar
         </button>
       </div>
-
-      {sharingNoteId === note.id && (
-        <div className="share-note-section" onClick={e => e.stopPropagation()}>
-          <ShareNote noteId={note.id} />
-        </div>
-      )}
     </div>
   );
 };

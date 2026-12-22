@@ -4,6 +4,7 @@ import { act, render, screen, fireEvent, cleanup } from '@testing-library/react'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import ShareNote from '../Notes/ShareNote';
 import AddMemberModal from '../UserGroups/AddMemberModal';
+import * as confirmDialogs from '../../utils/confirmDialog';
 const user = { id: '550e8400-e29b-41d4-a716-446655440001', username: 'Ana' };
 const mockSearch =
   vi.fn<(_query: string, _signal?: AbortSignal) => Promise<{ users: (typeof user)[] }>>();
@@ -22,7 +23,9 @@ vi.mock('../../services/api', () => ({
     shareNote: (n: string, u: string, o: unknown) => mockShare(n, u, o),
   },
 }));
+const onClose = vi.fn();
 beforeEach(() => {
+  onClose.mockReset();
   mockPermissions.mockReset().mockResolvedValue({ permissions: [] });
 
   vi.useFakeTimers();
@@ -34,6 +37,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 async function typeAndWait() {
@@ -43,7 +47,7 @@ async function typeAndWait() {
   });
 }
 it('compartir exige seleccionar y envía el id con opciones', async () => {
-  render(<ShareNote noteId="n" />);
+  render(<ShareNote noteId="n" onClose={onClose} />);
   await typeAndWait();
   fireEvent.click(screen.getByRole('button', { name: 'Compartir' }));
   expect(mockShare).not.toHaveBeenCalled();
@@ -57,7 +61,7 @@ it('compartir exige seleccionar y envía el id con opciones', async () => {
   expect(mockShare).toHaveBeenCalledWith('n', user.id, { includeImages: false, canEdit: false });
 });
 it('editar el nombre quita la confirmación y bloquea compartir', async () => {
-  render(<ShareNote noteId="n" />);
+  render(<ShareNote noteId="n" onClose={onClose} />);
   await typeAndWait();
   fireEvent.click(screen.getByRole('button', { name: 'Seleccionar Ana' }));
   fireEvent.change(screen.getByLabelText('Nombre de usuario'), { target: { value: 'Bea' } });
@@ -113,7 +117,7 @@ const limited = {
 it('si compartir falla dice la razón que da el servidor', async () => {
   const error = vi.spyOn(toast, 'error').mockReturnValue('');
   mockShare.mockRejectedValue(limited);
-  render(<ShareNote noteId="n" />);
+  render(<ShareNote noteId="n" onClose={onClose} />);
   await typeAndWait();
   fireEvent.click(screen.getByRole('button', { name: 'Seleccionar Ana' }));
   await act(async () => {
@@ -124,7 +128,7 @@ it('si compartir falla dice la razón que da el servidor', async () => {
 });
 it('si la búsqueda falla dice la razón que da el servidor', async () => {
   mockSearch.mockRejectedValue(limited);
-  render(<ShareNote noteId="n" />);
+  render(<ShareNote noteId="n" onClose={onClose} />);
   await typeAndWait();
   expect(screen.getByRole('alert')).toHaveTextContent('Espera un minuto');
 });
@@ -132,7 +136,7 @@ it.each(['compartir', 'invitar'])('al %s avisa si nadie tiene ese nombre', async
   mockSearch.mockResolvedValue({ users: [] });
   render(
     kind === 'compartir' ? (
-      <ShareNote noteId="n" />
+      <ShareNote noteId="n" onClose={onClose} />
     ) : (
       <AddMemberModal groupId="g" onClose={() => {}} onAddMember={() => {}} />
     )
@@ -145,4 +149,38 @@ it.each(['compartir', 'invitar'])('al %s avisa si nadie tiene ese nombre', async
   expect(screen.getByText(text)).toHaveAttribute('role', 'status');
   fireEvent.change(screen.getByLabelText('Nombre de usuario'), { target: { value: 'Anab' } });
   expect(screen.queryByText(text)).toBeNull();
+});
+it('cerrar sin haber escrito nada no pregunta', async () => {
+  const ask = vi.spyOn(confirmDialogs, 'confirmDialog');
+  render(<ShareNote noteId="n" onClose={onClose} />);
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+  });
+  expect(ask).not.toHaveBeenCalled();
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+it.each([true, false])(
+  'cerrar con un nombre escrito pregunta antes (acepta: %s)',
+  async accepts => {
+    const ask = vi.spyOn(confirmDialogs, 'confirmDialog').mockResolvedValue(accepts);
+    render(<ShareNote noteId="n" onClose={onClose} />);
+    await typeAndWait();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+    });
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(accepts ? 1 : 0);
+    expect(screen.getByLabelText('Nombre de usuario')).toHaveValue('Ana');
+  }
+);
+it('mientras se comparte, la ventana no se cierra', async () => {
+  mockShare.mockReturnValue(new Promise(() => {}));
+  render(<ShareNote noteId="n" onClose={onClose} />);
+  await typeAndWait();
+  fireEvent.click(screen.getByRole('button', { name: 'Seleccionar Ana' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Compartir' }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+  });
+  expect(onClose).not.toHaveBeenCalled();
 });

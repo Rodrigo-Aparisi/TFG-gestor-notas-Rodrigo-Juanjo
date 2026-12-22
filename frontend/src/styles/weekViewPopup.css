@@ -99,13 +99,6 @@
   text-align: center;
 }
 
-:where(.week-view-popup-container) .week-view-popup-content .reminder-form {
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  background: transparent;
-}
-
 /* Estilos para el footer */
 :where(.week-view-popup-container) .week-view-popup-footer {
   padding: 14px 20px;

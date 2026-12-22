@@ -42,18 +42,24 @@ test('crear, compartir y borrar una nota solo con teclado; Escape cierra una cap
   await activate(page, expand);
   await expect(card).toHaveAttribute('role', 'dialog');
   await activate(page, card.getByRole('button', { name: 'Compartir nota' }));
-  await tabTo(page, card.getByLabel('Nombre de usuario'));
+  const panel = page.getByRole('dialog', { name: 'Compartir nota' });
+  await expect(panel.getByLabel('Nombre de usuario')).toBeFocused();
   await page.keyboard.type(recipient.username);
-  await activate(page, card.getByRole('button', { name: `Seleccionar ${recipient.username}` }));
+  await activate(page, panel.getByRole('button', { name: `Seleccionar ${recipient.username}` }));
   const shared = page.waitForResponse(
     response =>
       response.url().endsWith('/api/notes/share') && response.request().method() === 'POST'
   );
-  await activate(page, card.getByRole('button', { name: 'Compartir', exact: true }));
+  await activate(page, panel.getByRole('button', { name: 'Compartir', exact: true }));
   expect((await shared).ok()).toBe(true);
-  await expect(card.getByRole('region', { name: 'Permisos de la nota' })).toContainText(
+  await expect(panel.getByRole('region', { name: 'Permisos de la nota' })).toContainText(
     recipient.username
   );
+  // Escape cierra solo la ventana: la nota sigue en grande y el foco vuelve a su botón
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(card).toHaveClass(/focused/);
+  await expect(card.getByRole('button', { name: 'Compartir nota' })).toBeFocused();
 
   await activate(page, card.getByRole('button', { name: 'Exportar' }));
   await expect(page.getByRole('menuitem', { name: 'Imprimir / PDF' })).toBeFocused();
@@ -125,24 +131,30 @@ test('ordenar recordatorios, abrir la semana y conservar un formulario con tecla
   await expect(page.getByRole('textbox', { name: 'Buscar recordatorios' })).toBeVisible();
 
   await activate(page, page.getByRole('button', { name: 'Nuevo recordatorio', exact: true }));
+  const form = page.getByRole('dialog', { name: 'Nuevo recordatorio' });
+  const draft = form.getByRole('textbox', { name: 'Título del recordatorio' });
+  const question = page.getByRole('dialog', { name: 'Descartar recordatorio' });
   await page.keyboard.type('Borrador de la página');
+  await page.keyboard.press('Escape');
+  await expect(question).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(question).toHaveCount(0);
+  await expect(draft).toHaveValue('Borrador de la página');
+  await page.keyboard.press('Escape');
+  await activate(page, question.getByRole('button', { name: 'Descartar', exact: true }));
+  await expect(form).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Nuevo recordatorio', exact: true })
+  ).toBeFocused();
+
   await activate(page, page.getByRole('button', { name: 'Vista semanal', exact: true }));
   const week = page.getByRole('dialog', { name: 'Vista Semanal' });
   await expect(week.getByRole('button', { name: 'Semana anterior' })).toBeFocused();
   await activate(page, week.getByRole('button', { name: 'Semana siguiente' }));
   await activate(page, week.getByRole('button', { name: 'Nuevo recordatorio', exact: true }));
-  const draft = week.getByRole('textbox', { name: 'Título del recordatorio' });
   await expect(draft).toBeFocused();
   await page.keyboard.type('Borrador de la ventana');
-  const ids = await page
-    .locator('.reminder-form [id]')
-    .evaluateAll(elements => elements.map(element => element.id));
-  expect(new Set(ids).size).toBe(ids.length);
-  await expect(
-    page.getByRole('main').getByRole('textbox', { name: 'Título del recordatorio' })
-  ).toHaveValue('Borrador de la página');
   await page.keyboard.press('Escape');
-  const question = page.getByRole('dialog', { name: 'Descartar recordatorio' });
   await expect(question).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(question).toHaveCount(0);
@@ -150,6 +162,9 @@ test('ordenar recordatorios, abrir la semana y conservar un formulario con tecla
   await expect(draft).toBeFocused();
   await page.keyboard.press('Escape');
   await activate(page, question.getByRole('button', { name: 'Descartar', exact: true }));
+  await expect(form).toHaveCount(0);
+  await expect(week).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(week).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Vista semanal', exact: true })).toBeFocused();
 });

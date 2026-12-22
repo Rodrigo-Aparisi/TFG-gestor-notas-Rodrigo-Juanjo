@@ -168,24 +168,14 @@
   }
 }
 
-:where(.calendar-container, .week-view-popup) .reminder-form {
+:where(.calendar-container, .week-view-popup, .dialog) .reminder-form {
   display: flex;
   flex-direction: column;
   gap: 15px;
   width: 100%;
-  max-width: 640px;
-  margin: 0 auto;
-  padding: 20px;
-  border-radius: 8px;
-  background: var(--color-card);
 }
 
-:where(.calendar-container, .week-view-popup) .reminder-form h2 {
-  margin: 0;
-  font-size: 1.25rem;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-form-actions {
+:where(.calendar-container, .week-view-popup, .dialog) .reminder-form-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -194,7 +184,7 @@
 
 /* Si no caben en una fila, cada uno ocupa la suya entera */
 @media (max-width: 480px) {
-  :where(.calendar-container, .week-view-popup) .reminder-form-actions > button {
+  :where(.calendar-container, .week-view-popup, .dialog) .reminder-form-actions > button {
     flex: 1 1 auto;
   }
 }
@@ -240,27 +230,27 @@
   font-size: 0.9em;
 }
 
-:where(.calendar-container, .week-view-popup) .reminder-form input,
-:where(.calendar-container, .week-view-popup) .reminder-form textarea {
+:where(.calendar-container, .week-view-popup, .dialog) .reminder-form input,
+:where(.calendar-container, .week-view-popup, .dialog) .reminder-form textarea {
   margin-bottom: 15px;
 }
 
-:where(.calendar-container, .week-view-popup) .reminder-form textarea {
+:where(.calendar-container, .week-view-popup, .dialog) .reminder-form textarea {
   min-height: 100px;
   resize: none;
 }
 
-:where(.calendar-container, .week-view-popup) .reminder-form input[type='text'],
-:where(.calendar-container, .week-view-popup) .reminder-form textarea,
-:where(.calendar-container, .week-view-popup) .reminder-form input[type='date'],
-:where(.calendar-container, .week-view-popup) .reminder-form input[type='time'],
-:where(.calendar-container, .week-view-popup) .reminder-form select {
+:where(.calendar-container, .week-view-popup, .dialog) .reminder-form input[type='text'],
+:where(.calendar-container, .week-view-popup, .dialog) .reminder-form textarea,
+:where(.calendar-container, .week-view-popup, .dialog) .reminder-form input[type='date'],
+:where(.calendar-container, .week-view-popup, .dialog) .reminder-form input[type='time'],
+:where(.calendar-container, .week-view-popup, .dialog) .reminder-form select {
   width: 100%;
   padding: 10px;
 }
 
-:where(.calendar-container, .week-view-popup) .reminder-form input[type='date'],
-:where(.calendar-container, .week-view-popup) .reminder-form input[type='time'],
+:where(.calendar-container, .week-view-popup, .dialog) .reminder-form input[type='date'],
+:where(.calendar-container, .week-view-popup, .dialog) .reminder-form input[type='time'],
 :where(.calendar-container, .week-view-popup) .reminder-edit-content input[type='date'],
 :where(.calendar-container, .week-view-popup) .reminder-edit-content input[type='time'] {
   width: 100%;
@@ -512,24 +502,24 @@
 }
 
 /* Fecha y hora van en una línea si caben enteras; si no, la hora baja */
-:where(.calendar-container, .week-view-popup) .date-input {
+:where(.calendar-container, .week-view-popup, .dialog) .date-input {
   flex: 1 1 170px;
 }
 
-:where(.calendar-container, .week-view-popup) .time-checkbox-container {
+:where(.calendar-container, .week-view-popup, .dialog) .time-checkbox-container {
   display: flex;
   flex: 1 1 240px;
   align-items: center;
   gap: 10px;
 }
 
-:where(.calendar-container, .week-view-popup) .time-checkbox-container .checkbox-label {
+:where(.calendar-container, .week-view-popup, .dialog) .time-checkbox-container .checkbox-label {
   flex-shrink: 0;
   white-space: nowrap;
 }
 
 /* La regla general de los campos del formulario les da todo el ancho */
-:where(.calendar-container, .week-view-popup)
+:where(.calendar-container, .week-view-popup, .dialog)
   .time-checkbox-container
   .checkbox-label
   input[type='checkbox'] {
@@ -537,7 +527,7 @@
   margin: 0;
 }
 
-:where(.calendar-container, .week-view-popup) .checkbox-label {
+:where(.calendar-container, .week-view-popup, .dialog) .checkbox-label {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -545,7 +535,7 @@
   cursor: pointer;
 }
 
-:where(.calendar-container, .week-view-popup) .date-time-container {
+:where(.calendar-container, .week-view-popup, .dialog) .date-time-container {
   display: flex;
   flex-wrap: wrap;
   gap: 15px;
@@ -735,19 +725,19 @@
 }
 
 /* Estilo para el selector de estado */
-:where(.calendar-container, .week-view-popup) .status-selector {
+:where(.calendar-container, .week-view-popup, .dialog) .status-selector {
   width: 100%;
   padding: 10px;
   height: 40px;
 }
 
-:where(.calendar-container, .week-view-popup) .status-selector option {
+:where(.calendar-container, .week-view-popup, .dialog) .status-selector option {
   background: var(--color-card);
   color: var(--color-ink);
 }
 
 /* Estilos para el checkbox de notificación por email */
-:where(.calendar-container, .week-view-popup) .form-check.email-notification-check {
+:where(.calendar-container, .week-view-popup, .dialog) .form-check.email-notification-check {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -758,7 +748,7 @@
   border-radius: 4px;
 }
 
-:where(.calendar-container, .week-view-popup)
+:where(.calendar-container, .week-view-popup, .dialog)
   .form-check.email-notification-check
   input[type='checkbox'] {
   margin: 0;
@@ -768,7 +758,7 @@
   cursor: pointer;
 }
 
-:where(.calendar-container, .week-view-popup) .form-check.email-notification-check label {
+:where(.calendar-container, .week-view-popup, .dialog) .form-check.email-notification-check label {
   color: var(--color-ink);
   cursor: pointer;
   font-weight: 500;
@@ -1094,13 +1084,13 @@
 
   /* Formulario de recordatorios */
 
-  :where(.calendar-container, .week-view-popup) .date-time-container {
+  :where(.calendar-container, .week-view-popup, .dialog) .date-time-container {
     flex-direction: column;
     align-items: flex-start;
   }
 
-  :where(.calendar-container, .week-view-popup) .date-input,
-  :where(.calendar-container, .week-view-popup) .time-checkbox-container {
+  :where(.calendar-container, .week-view-popup, .dialog) .date-input,
+  :where(.calendar-container, .week-view-popup, .dialog) .time-checkbox-container {
     flex: none;
     width: 100%;
   }

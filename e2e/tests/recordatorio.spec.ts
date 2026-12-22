@@ -109,14 +109,12 @@ test('recordatorio: la fecha se puede escribir con el teclado al crear y al edit
   await page.getByRole('button', { name: 'Nuevo recordatorio' }).click();
   await page.getByLabel('Título del recordatorio', { exact: true }).fill(title);
 
-  // Un error anterior se va al elegir un día en el calendario pequeño
+  // Un error anterior se va al escribir una fecha válida
   await page.getByLabel('Fecha del recordatorio', { exact: true }).fill('');
   await expect(page.getByText('Elige una fecha válida')).toBeVisible();
-  await page.locator('.mini-day:not(.other-month)').filter({ hasText: /^15$/ }).click();
-  await expect(page.getByText('Elige una fecha válida')).toHaveCount(0);
-
   const day = madridDate(new Date(Date.now() + 2 * 86400000));
   await typeDate(page, page.getByLabel('Fecha del recordatorio', { exact: true }), day);
+  await expect(page.getByText('Elige una fecha válida')).toHaveCount(0);
   const created = page.waitForResponse(
     r => r.url().endsWith('/api/reminders') && r.request().method() === 'POST'
   );
@@ -149,10 +147,11 @@ test('recordatorio: en la ventana semanal la fecha también se escribe con el te
   await page.locator('.week-view-button').click();
   const popup = page.locator('.week-view-popup');
   await popup.getByRole('button', { name: 'Nuevo recordatorio' }).click();
-  await popup.getByLabel('Título del recordatorio', { exact: true }).fill('Desde la ventana');
+  const form = page.getByRole('dialog', { name: 'Nuevo recordatorio' });
+  await form.getByLabel('Título del recordatorio', { exact: true }).fill('Desde la ventana');
 
   // Al cambiar el día se carga su semana; el campo sigue ahí y no pierde el foco
-  const field = popup.getByLabel('Fecha del recordatorio', { exact: true });
+  const field = form.getByLabel('Fecha del recordatorio', { exact: true });
   const day = madridDate(new Date(Date.now() + 9 * 86400000));
   await typeDate(page, field, day);
   await expect(field).toBeFocused();
@@ -160,7 +159,7 @@ test('recordatorio: en la ventana semanal la fecha también se escribe con el te
   const created = page.waitForResponse(
     r => r.url().endsWith('/api/reminders') && r.request().method() === 'POST'
   );
-  await popup.getByRole('button', { name: 'Crear Recordatorio' }).click();
+  await form.getByRole('button', { name: 'Crear Recordatorio' }).click();
   const response = await created;
   expect(response.status()).toBe(201);
   const { id } = (await response.json()).reminder;
