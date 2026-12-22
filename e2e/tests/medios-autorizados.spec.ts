@@ -350,7 +350,7 @@ for (const kind of ['compartida', 'grupo'] as const)
         else {
           await card.locator('.focus-indicator').click();
           await card.getByTitle('Exportar nota', { exact: true }).click();
-          await card.getByRole('button', { name: 'Imprimir / PDF', exact: true }).click();
+          await page.getByRole('menuitem', { name: 'Imprimir / PDF', exact: true }).click();
         }
         await expect(page.locator('#pdf-print-frame')).toHaveAttribute(
           'sandbox',

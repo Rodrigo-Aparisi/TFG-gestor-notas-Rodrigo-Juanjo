@@ -252,6 +252,10 @@ body {
     padding: 0 0.5rem;
   }
 
+  .nav-left {
+    gap: 0.5rem;
+  }
+
   .mobile-menu-toggle {
     display: block;
     padding: 0.5rem;

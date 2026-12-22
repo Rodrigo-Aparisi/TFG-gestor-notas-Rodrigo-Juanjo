@@ -118,3 +118,15 @@ it('dos opciones con el mismo nombre no se confunden', () => {
   expect(errors).not.toHaveBeenCalled();
   errors.mockRestore();
 });
+
+it('se cierra si su botón se mueve, no por un aviso de desplazamiento que lo deja donde estaba', () => {
+  const { button } = open();
+  // Enfocar el botón desplaza la tarjeta, y ese aviso llega con el menú ya abierto
+  fireEvent.scroll(document.body);
+  expect(item('Editar')).toBeInTheDocument();
+
+  button.getBoundingClientRect = () => new DOMRect(0, -50, 36, 36);
+  fireEvent.scroll(document.body);
+  expect(screen.queryByRole('menu')).toBeNull();
+  expect(button).toHaveFocus();
+});

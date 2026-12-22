@@ -63,14 +63,20 @@ export function ActionMenu({ label, chosen, items, icon = <FaEllipsisV /> }: Act
     options()[0]?.focus({ preventScroll: true });
   }, [open]);
 
-  // Si la página se mueve o se vuelve a la anterior, el menú ya no está junto a lo que se ve.
+  // Si el botón se mueve o se vuelve a la página anterior, el menú ya no está junto a lo que se ve.
+  // Un desplazamiento que deja el botón donde estaba no lo cierra: enfocarlo ya provoca uno.
   useEffect(() => {
     if (!open) return;
-    window.addEventListener('scroll', close, true);
+    const at = button.current?.getBoundingClientRect();
+    const scrolled = () => {
+      const now = button.current?.getBoundingClientRect();
+      if (now?.top !== at?.top || now?.left !== at?.left) close();
+    };
+    window.addEventListener('scroll', scrolled, true);
     window.addEventListener('resize', close);
     window.addEventListener('popstate', close);
     return () => {
-      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('scroll', scrolled, true);
       window.removeEventListener('resize', close);
       window.removeEventListener('popstate', close);
     };

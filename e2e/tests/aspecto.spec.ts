@@ -57,12 +57,14 @@ test('el título completo de la nota ampliada cabe en móvil y el foco es visibl
   request,
 }) => {
   const user = await createUser(request);
-  await createNotes(request, user, [LONG.repeat(3)]);
+  // Lo más largo que admite un título
+  const longest = LONG.repeat(3).slice(0, 200);
+  await createNotes(request, user, [longest]);
   await page.setViewportSize({ width: 360, height: 800 });
   await loginUI(page, user);
   await page.getByRole('button', { name: 'Abrir en grande' }).click();
   const title = page.getByRole('textbox', { name: 'Título de la nota', exact: true });
-  await expect(title).toHaveValue(LONG.repeat(3));
+  await expect(title).toHaveValue(longest);
   await settled(page);
   const clipped = await title.evaluate(element => ({
     horizontal: element.scrollWidth - element.clientWidth,

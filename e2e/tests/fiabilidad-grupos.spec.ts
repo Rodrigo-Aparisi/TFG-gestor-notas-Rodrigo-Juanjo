@@ -147,6 +147,6 @@ test('la nota ajena es de solo lectura y permite exportar sin eliminar', async (
   await expect(card.getByTitle('Fijar nota')).toHaveCount(0);
   await card.getByTitle('Exportar nota', { exact: true }).click();
   const downloaded = page.waitForEvent('download');
-  await card.getByRole('button', { name: 'TXT', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'TXT', exact: true }).click();
   expect((await downloaded).suggestedFilename()).toMatch(/\.txt$/);
 });

@@ -971,7 +971,7 @@
   right: -5px;
   width: 8px;
   height: 8px;
-  background-color: var(--color-card);
+  background-color: var(--color-gold);
   border-radius: 50%;
 }
 
@@ -1141,7 +1141,7 @@
 
   :where(.calendar-container, .week-view-popup) .dashboard-table th,
   :where(.calendar-container, .week-view-popup) .dashboard-table td {
-    padding: 8px 10px;
+    padding: 8px 6px;
   }
 
   /* Ajustar tamaño de los días en el mini calendario */
@@ -1216,6 +1216,7 @@
 
   :where(.calendar-container, .week-view-popup) .rd-date-filter-button {
     width: 100%;
+    min-height: 44px;
   }
 }
 
@@ -1262,7 +1263,7 @@
 
 :where(.calendar-container, .week-view-popup) .dashboard-table :is(th, .dashboard-title) button {
   width: 100%;
-  padding: 4px;
+  padding: 4px 0;
   text-align: left;
   border-color: transparent;
   color: inherit;
