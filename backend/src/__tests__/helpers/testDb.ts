@@ -86,10 +86,10 @@ export async function createTestDb(): Promise<TestDb> {
 }
 
 /** Copia de las migraciones de backend/migrations en un directorio temporal, más `extra`. */
-export function migrationsWith(extra: Record<string, string>): string {
+export function migrationsWith(extra: Record<string, string>, until = '999'): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'migrations-'));
   for (const file of fs.readdirSync(MIGRATIONS_DIR)) {
-    if (file.endsWith('.sql')) {
+    if (file.endsWith('.sql') && file.slice(0, 3) <= until) {
       fs.copyFileSync(path.join(MIGRATIONS_DIR, file), path.join(dir, file));
     }
   }
@@ -106,4 +106,9 @@ export async function applyHistorically(connection: ClientConfig): Promise<void>
       await client.query(fs.readFileSync(path.join(MIGRATIONS_DIR, file), 'utf8'));
     }
   });
+}
+
+/** Copia un corte histórico sin depender de las migraciones posteriores. */
+export function migrationsUntil(version: string): string {
+  return migrationsWith({}, version);
 }

@@ -31,6 +31,7 @@ it.each(['Owner', 'Reader', 'Editor', 'Stranger', 'Revoked'])(
       expect(Object.keys(row).sort()).toEqual(
         [
           'id',
+          'version',
           'title',
           'content',
           'color',

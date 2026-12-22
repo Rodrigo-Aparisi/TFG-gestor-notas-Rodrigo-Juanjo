@@ -90,3 +90,16 @@ it('trim precede al mínimo y los tres contratos restantes rechazan claves extra
   expect(updateReminderStatusSchema.safeParse({ statusId: 2, admin: true }).success).toBe(false);
   expect(moveNoteToGroupSchema.safeParse({ groupId: id, admin: true }).success).toBe(false);
 });
+
+it.each([1, 23])('acepta versión positiva %s en ambas ediciones', async version => {
+  const { updateNoteSchema } = await import('../validation/schemas/note.schema');
+  for (const schema of [s.sharedEditBody, updateNoteSchema]) {
+    expect(schema.parse({ title: 'Nueva', version })).toEqual({ title: 'Nueva', version });
+  }
+});
+it.each([0, -1, 1.5, '2'])('rechaza versión inválida %s', async version => {
+  const { updateNoteSchema } = await import('../validation/schemas/note.schema');
+  for (const schema of [s.sharedEditBody, updateNoteSchema]) {
+    expect(schema.safeParse({ title: 'Nueva', version }).success).toBe(false);
+  }
+});

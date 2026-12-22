@@ -6,7 +6,7 @@ import { Client } from 'pg';
 import {
   createTestDb,
   createEmptyDb,
-  migrationsWith,
+  migrationsUntil,
   TestDb,
   MANIFEST_PATH,
   MIGRATIONS_DIR,
@@ -100,12 +100,8 @@ it('cuenta estados y asociaciones sin marcar publicable un original', async () =
   });
   expect(encodeReport(r)).not.toContain(user);
   const previous = await createEmptyDb();
-  const migrationsDir = migrationsWith({});
+  const migrationsDir = migrationsUntil('007');
   try {
-    await fsp.unlink(path.join(migrationsDir, '008_reservas_y_borrado_adjuntos.sql'));
-    await fsp.unlink(path.join(migrationsDir, '009_propiedad_grupos.sql'));
-    await fsp.unlink(path.join(migrationsDir, '010_invitaciones_grupos.sql'));
-    await fsp.unlink(path.join(migrationsDir, '011_retirada_tokens_heredados.sql'));
     await runMigrations({
       connection: previous.connection,
       migrationsDir,

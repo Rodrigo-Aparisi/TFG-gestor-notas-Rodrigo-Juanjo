@@ -3,7 +3,7 @@ import fs from 'fs';
 import { Client } from 'pg';
 import {
   createEmptyDb,
-  migrationsWith,
+  migrationsUntil,
   applyHistorically,
   withClient,
   EmptyDb,
@@ -191,9 +191,8 @@ it('antes de 006 cuenta todos los estados heredados y distingue la tabla de dige
   ).toBe(5);
 });
 it('después de 006 separa digests y legado y solo marca no aplicable la tabla ausente', async () => {
-  const prior = migrationsWith({});
+  const prior = migrationsUntil('010');
   try {
-    fs.unlinkSync(path.join(prior, '011_retirada_tokens_heredados.sql'));
     await runMigrations({
       connection: db.connection,
       migrationsDir: prior,

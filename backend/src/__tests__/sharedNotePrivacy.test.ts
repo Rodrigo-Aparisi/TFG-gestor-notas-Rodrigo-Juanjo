@@ -6,6 +6,7 @@ const query = pool.query as jest.Mock;
 const controller = new NoteSharingController();
 const row = {
   id: 'n',
+  version: 3,
   title: 'Título',
   content: 'Texto',
   color: '#ffffff',
@@ -31,6 +32,7 @@ it.each([false, null, true])('proyecta lista y edición, include_images=%s', asy
   expect(next).not.toHaveBeenCalled();
   const expected = {
     id: 'n',
+    version: 3,
     title: 'Título',
     content: 'Texto',
     color: '#ffffff',

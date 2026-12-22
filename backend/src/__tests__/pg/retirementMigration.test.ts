@@ -5,7 +5,7 @@ import {
   createEmptyDb,
   applyHistorically,
   withClient,
-  migrationsWith,
+  migrationsUntil,
   MIGRATIONS_DIR,
   MANIFEST_PATH,
 } from '../helpers/testDb';
@@ -58,9 +58,8 @@ it('011 converge desde vacío e histórico, repite el ledger y retira solo almac
 });
 it('011 aborta si reaparecieron tokens y rechaza checksum alterado', async () => {
   const db = await createEmptyDb(),
-    dir = migrationsWith({});
+    dir = migrationsUntil('010');
   try {
-    fs.unlinkSync(path.join(dir, '011_retirada_tokens_heredados.sql'));
     await runMigrations(options(db.connection, dir));
     await withClient(db.connection, async c => {
       const u = (

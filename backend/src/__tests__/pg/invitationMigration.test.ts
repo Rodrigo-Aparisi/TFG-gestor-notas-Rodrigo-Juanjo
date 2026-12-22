@@ -3,7 +3,7 @@ import path from 'path';
 import {
   createTestDb,
   createEmptyDb,
-  migrationsWith,
+  migrationsUntil,
   withClient,
   MIGRATIONS_DIR,
   MANIFEST_PATH,
@@ -29,10 +29,8 @@ const insert = () =>
   );
 it('010 migra membresías activas sin reclasificarlas y se registra una sola vez', async () => {
   const old = await createEmptyDb(),
-    dir = migrationsWith({});
+    dir = migrationsUntil('009');
   try {
-    fs.unlinkSync(path.join(dir, '010_invitaciones_grupos.sql'));
-    fs.unlinkSync(path.join(dir, '011_retirada_tokens_heredados.sql'));
     await runMigrations({
       connection: old.connection,
       migrationsDir: dir,

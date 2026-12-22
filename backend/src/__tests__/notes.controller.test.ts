@@ -653,3 +653,29 @@ describe('Notes Controller', () => {
     });
   });
 });
+
+it('devuelve 409 y la nota actual cuando la comparación atómica no actualiza filas', async () => {
+  const note = { id: 'n', title: 'Actual', content: 'Texto', version: 3 };
+  (pool.query as jest.Mock)
+    .mockReset()
+    .mockResolvedValueOnce({ rows: [note] })
+    .mockResolvedValueOnce({ rows: [], rowCount: 0 })
+    .mockResolvedValueOnce({ rows: [note] });
+  const res = { status: jest.fn().mockReturnThis(), json: jest.fn() },
+    next = jest.fn();
+  await new NoteCrudController().updateNote(
+    {
+      params: { id: 'n' },
+      user: { id: 'u' },
+      body: { title: 'Mía', version: 1 },
+    } as unknown as Request,
+    res as unknown as Response,
+    next
+  );
+  expect(next).not.toHaveBeenCalled();
+  expect(res.status).toHaveBeenCalledWith(409);
+  expect(res.json).toHaveBeenCalledWith({
+    error: { code: 'NOTE_CONFLICT', message: expect.any(String) },
+    note,
+  });
+});
