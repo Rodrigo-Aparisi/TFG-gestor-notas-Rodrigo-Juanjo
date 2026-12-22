@@ -3,6 +3,7 @@ import { Group } from '../../types';
 import { FaTrash, FaArrowUp, FaArrowDown, FaEdit } from 'react-icons/fa';
 
 interface GroupSidebarProps {
+  children?: React.ReactNode;
   groups: Group[];
   activeGroup: string;
   onGroupSelect: (groupId: string) => void;
@@ -13,6 +14,7 @@ interface GroupSidebarProps {
 }
 
 const GroupSidebar: React.FC<GroupSidebarProps> = ({
+  children,
   groups,
   activeGroup,
   onGroupSelect,
@@ -22,6 +24,7 @@ const GroupSidebar: React.FC<GroupSidebarProps> = ({
 }) => {
   return (
     <div className="notes-sidebar">
+      {children}
       <div className="group-list" role="listbox" aria-label="Grupos de notas">
         {/* Elemento "Todas las notas" */}
         <div

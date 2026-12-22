@@ -1,3 +1,4 @@
+import ErrorBoundary from './components/ErrorBoundary';
 import React, { useEffect, Suspense } from 'react';
 import {
   BrowserRouter as Router,
@@ -103,106 +104,108 @@ function ResetTokenLifetime() {
 
 function App() {
   return (
-    <AuthProvider>
-      <SettingsProvider>
-        <Router>
-          <ResetTokenLifetime />
-          <SessionGuard>
-            <ThemeLoader>
-              <Toaster
-                position="top-center"
-                toastOptions={{
-                  duration: 4000,
-                  style: {
-                    background: '#1a1a1a',
-                    color: '#fff',
-                    border: '1px solid rgba(255, 198, 0, 0.3)',
-                    borderRadius: '8px',
-                    padding: '16px',
-                  },
-                  success: {
-                    iconTheme: {
-                      primary: '#ffc600',
-                      secondary: '#000',
+    <ErrorBoundary>
+      <AuthProvider>
+        <SettingsProvider>
+          <Router>
+            <ResetTokenLifetime />
+            <SessionGuard>
+              <ThemeLoader>
+                <Toaster
+                  position="top-center"
+                  toastOptions={{
+                    duration: 4000,
+                    style: {
+                      background: '#1a1a1a',
+                      color: '#fff',
+                      border: '1px solid rgba(255, 198, 0, 0.3)',
+                      borderRadius: '8px',
+                      padding: '16px',
                     },
-                  },
-                  error: {
-                    iconTheme: {
-                      primary: '#ff4444',
-                      secondary: '#fff',
+                    success: {
+                      iconTheme: {
+                        primary: '#ffc600',
+                        secondary: '#000',
+                      },
                     },
-                    duration: 5000,
-                  },
-                }}
-              />
-              <div className="app">
-                <Header />
-                <main className="main-content">
-                  <Suspense fallback={<PageLoader />}>
-                    <Routes>
-                      {/* Ruta principal accesible sin autenticación */}
-                      <Route path="/" element={<Home />} />
+                    error: {
+                      iconTheme: {
+                        primary: '#ff4444',
+                        secondary: '#fff',
+                      },
+                      duration: 5000,
+                    },
+                  }}
+                />
+                <div className="app">
+                  <Header />
+                  <main className="main-content">
+                    <Suspense fallback={<PageLoader />}>
+                      <Routes>
+                        {/* Ruta principal accesible sin autenticación */}
+                        <Route path="/" element={<Home />} />
 
-                      <Route path="/login" element={<Login />} />
-                      <Route path="/forgot-password" element={<ForgotPassword />} />
-                      <Route path="/reset-password" element={<ResetPassword />} />
+                        <Route path="/login" element={<Login />} />
+                        <Route path="/forgot-password" element={<ForgotPassword />} />
+                        <Route path="/reset-password" element={<ResetPassword />} />
 
-                      <Route
-                        path="/notes"
-                        element={
-                          <PrivateRoute>
-                            <Notes />
-                          </PrivateRoute>
-                        }
-                      />
+                        <Route
+                          path="/notes"
+                          element={
+                            <PrivateRoute>
+                              <Notes />
+                            </PrivateRoute>
+                          }
+                        />
 
-                      <Route
-                        path="/trash"
-                        element={
-                          <PrivateRoute>
-                            <Trash />
-                          </PrivateRoute>
-                        }
-                      />
+                        <Route
+                          path="/trash"
+                          element={
+                            <PrivateRoute>
+                              <Trash />
+                            </PrivateRoute>
+                          }
+                        />
 
-                      <Route
-                        path="/reminders"
-                        element={
-                          <PrivateRoute>
-                            <Reminders />
-                          </PrivateRoute>
-                        }
-                      />
+                        <Route
+                          path="/reminders"
+                          element={
+                            <PrivateRoute>
+                              <Reminders />
+                            </PrivateRoute>
+                          }
+                        />
 
-                      <Route
-                        path="/settings"
-                        element={
-                          <PrivateRoute>
-                            <Settings />
-                          </PrivateRoute>
-                        }
-                      />
+                        <Route
+                          path="/settings"
+                          element={
+                            <PrivateRoute>
+                              <Settings />
+                            </PrivateRoute>
+                          }
+                        />
 
-                      <Route
-                        path="/groups"
-                        element={
-                          <PrivateRoute>
-                            <Groups />
-                          </PrivateRoute>
-                        }
-                      />
+                        <Route
+                          path="/groups"
+                          element={
+                            <PrivateRoute>
+                              <Groups />
+                            </PrivateRoute>
+                          }
+                        />
 
-                      {/* Ruta por defecto */}
-                      <Route path="*" element={<Navigate to="/" replace />} />
-                    </Routes>
-                  </Suspense>
-                </main>
-              </div>
-            </ThemeLoader>
-          </SessionGuard>
-        </Router>
-      </SettingsProvider>
-    </AuthProvider>
+                        {/* Ruta por defecto */}
+                        <Route path="*" element={<Navigate to="/" replace />} />
+                      </Routes>
+                    </Suspense>
+                  </main>
+                </div>
+              </ThemeLoader>
+            </SessionGuard>
+          </Router>
+        </SettingsProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }
 

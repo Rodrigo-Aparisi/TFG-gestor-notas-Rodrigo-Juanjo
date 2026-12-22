@@ -20,10 +20,14 @@ export function useNotes() {
   const [markedNotes, setMarkedNotes] = useState<string[]>([]);
   const [filteredNotes, setFilteredNotes] = useState<Note[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isFetching, setIsFetching] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [sortKey, setSortKey] = useState<number>(0);
   const navigate = useNavigate();
 
   const loadNotes = useCallback(async () => {
+    setIsFetching(true);
+    setLoadError('');
     try {
       const response = await noteService.getNotes();
       const fetchedNotes = response.notes || [];
@@ -34,11 +38,14 @@ export function useNotes() {
       );
     } catch (err) {
       const apiErr = toApiError(err);
+      setLoadError('No se pudieron cargar las notas');
       clientLogger.error('Error loading notes');
       if (apiErr.status === 401) {
         authService.logout();
         navigate('/login', { replace: true });
       }
+    } finally {
+      setIsFetching(false);
     }
   }, [navigate]);
 
@@ -379,6 +386,8 @@ export function useNotes() {
   return {
     notes,
     trashNotes,
+    isFetching,
+    loadError,
     newNote,
     editingNote,
     markedNotes,

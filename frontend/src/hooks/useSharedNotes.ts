@@ -8,10 +8,16 @@ export function useSharedNotes() {
   const [sharedNotes, setSharedNotes] = useState<SharedNote[]>([]);
   const hasSharedNotes = sharedNotes.length > 0;
   const requestVersion = useRef(0);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const [loadError, setLoadError] = useState('');
+  const inFlight = useRef(false);
 
   const loadSharedNotes = useCallback(async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     const version = ++requestVersion.current;
+    setLoadError('');
     setIsLoading(true);
     try {
       const data = await noteService.getSharedNotes();
@@ -23,8 +29,10 @@ export function useSharedNotes() {
       }));
       setSharedNotes(rows);
     } catch {
-      if (version === requestVersion.current) console.error('Error al cargar notas compartidas:');
+      if (version === requestVersion.current)
+        setLoadError('No se pudieron cargar las notas compartidas');
     } finally {
+      inFlight.current = false;
       if (version === requestVersion.current) setIsLoading(false);
     }
   }, []);
@@ -101,6 +109,7 @@ export function useSharedNotes() {
     void checkSharedNotes();
     return () => {
       requestVersion.current += 1;
+      inFlight.current = false;
     };
   }, [checkSharedNotes]);
 
@@ -109,6 +118,7 @@ export function useSharedNotes() {
     hasSharedNotes,
     sharedNotes,
     isLoading,
+    loadError,
     setActiveTab,
     loadSharedNotes,
     checkSharedNotes,

@@ -8,10 +8,23 @@ import ForgotPassword from '../ForgotPassword';
 import api, { noteService, calendarService } from '../../services/api';
 
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u' } }) }));
-vi.mock('../../hooks/useGroupInvitations', () => ({ useGroupInvitations: () => ({ incoming: [], managed: [], busy: false, error: '', reload: vi.fn() }) }));
+vi.mock('../../hooks/useGroupInvitations', () => ({
+  useGroupInvitations: () => ({
+    incoming: [],
+    managed: [],
+    busy: false,
+    error: '',
+    reload: vi.fn(),
+  }),
+}));
 vi.mock('../../services/api', () => ({
   default: { get: vi.fn(), post: vi.fn() },
-  noteService: { getNotes: vi.fn(), getGroups: vi.fn(), getSharedNotes: vi.fn(), getUserSortPreferences: vi.fn() },
+  noteService: {
+    getNotes: vi.fn(),
+    getGroups: vi.fn(),
+    getSharedNotes: vi.fn(),
+    getUserSortPreferences: vi.fn(),
+  },
   calendarService: { getReminders: vi.fn() },
 }));
 beforeEach(() => {
@@ -23,38 +36,78 @@ beforeEach(() => {
   vi.mocked(calendarService.getReminders).mockResolvedValue({ reminders: [] });
 });
 
-it.each(['notas', 'compartidas', 'grupos', 'recordatorios', 'grupos personales'])('%s distingue carga, fallo y vacío y permite reintentar', async kind => {
-  let reject!: (reason: unknown) => void;
-  const pending = new Promise<never>((_, fail) => { reject = fail; });
-  const request = kind === 'notas' ? vi.mocked(noteService.getNotes)
-    : kind === 'compartidas' ? vi.mocked(noteService.getSharedNotes)
-    : kind === 'grupos' ? vi.mocked(api.get)
-    : kind === 'grupos personales' ? vi.mocked(noteService.getGroups)
-    : vi.mocked(calendarService.getReminders);
-  request.mockReturnValueOnce(pending);
-  render(<MemoryRouter>{kind === 'grupos' ? <Groups /> : kind === 'recordatorios' ? <Reminders /> : <Notes />}</MemoryRouter>);
-  if (kind === 'compartidas') {
-    // La carga inicial ya está en curso: cambiar de pestaña no debe duplicarla.
-    fireEvent.click(screen.getByRole('tab', { name: 'Notas Compartidas' }));
+it.each(['notas', 'compartidas', 'grupos', 'recordatorios', 'grupos personales'])(
+  '%s distingue carga, fallo y vacío y permite reintentar',
+  async kind => {
+    let reject!: (reason: unknown) => void;
+    const pending = new Promise<never>((_, fail) => {
+      reject = fail;
+    });
+    const request =
+      kind === 'notas'
+        ? vi.mocked(noteService.getNotes)
+        : kind === 'compartidas'
+          ? vi.mocked(noteService.getSharedNotes)
+          : kind === 'grupos'
+            ? vi.mocked(api.get)
+            : kind === 'grupos personales'
+              ? vi.mocked(noteService.getGroups)
+              : vi.mocked(calendarService.getReminders);
+    request.mockReturnValueOnce(pending);
+    render(
+      <MemoryRouter>
+        {kind === 'grupos' ? <Groups /> : kind === 'recordatorios' ? <Reminders /> : <Notes />}
+      </MemoryRouter>
+    );
+    if (kind === 'compartidas') {
+      // La carga inicial ya está en curso: cambiar de pestaña no debe duplicarla.
+      fireEvent.click(screen.getByRole('tab', { name: 'Notas Compartidas' }));
+    }
+    const label =
+      kind === 'compartidas'
+        ? 'notas compartidas'
+        : kind === 'grupos personales'
+          ? 'grupos personales'
+          : kind;
+    expect(screen.getByRole('status', { name: `Carga de ${label}` })).toHaveTextContent('Cargando');
+    await act(async () => {
+      reject(new Error('Network Error'));
+    });
+    expect(
+      await screen.findByText(
+        `No se pudieron cargar ${label === 'grupos personales' || label === 'grupos' || label === 'recordatorios' ? 'los' : 'las'} ${label}`
+      )
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: `Reintentar ${label}` }));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: `Reintentar ${label}` })).toBeNull()
+    );
+    const empty =
+      kind === 'notas'
+        ? 'No hay notas para mostrar'
+        : kind === 'compartidas'
+          ? 'No tienes notas compartidas'
+          : kind === 'grupos'
+            ? 'No hay grupos para mostrar'
+            : kind === 'grupos personales'
+              ? 'No hay grupos personales'
+              : 'No hay recordatorios para mostrar';
+    expect(screen.getByText(empty)).toBeInTheDocument();
   }
-  const label = kind === 'compartidas' ? 'notas compartidas' : kind === 'grupos personales' ? 'grupos personales' : kind;
-  expect(screen.getByRole('status', { name: `Carga de ${label}` })).toHaveTextContent('Cargando');
-  await act(async () => { reject(new Error('Network Error')); });
-  expect(await screen.findByText(`No se pudieron cargar ${label === 'grupos personales' || label === 'grupos' || label === 'recordatorios' ? 'los' : 'las'} ${label}`)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: `Reintentar ${label}` }));
-  await waitFor(() => expect(screen.queryByRole('button', { name: `Reintentar ${label}` })).toBeNull());
-  const empty = kind === 'notas' ? 'No hay notas para mostrar'
-    : kind === 'compartidas' ? /No hay notas compartidas/
-    : kind === 'grupos' ? 'No hay grupos para mostrar'
-    : kind === 'grupos personales' ? 'No hay grupos personales'
-    : 'No hay recordatorios para mostrar';
-  expect(screen.getByText(empty)).toBeInTheDocument();
-});
+);
 
 it('recuperar contraseña presenta error objeto como texto', async () => {
-  vi.mocked(api.post).mockRejectedValue({ response: { data: { error: { message: 'No se pudo enviar', code: 'CUSTOM' } } } });
-  render(<MemoryRouter><ForgotPassword /></MemoryRouter>);
-  fireEvent.change(screen.getByLabelText('Correo electrónico'), { target: { value: 'uno@example.test' } });
+  vi.mocked(api.post).mockRejectedValue({
+    response: { data: { error: { message: 'No se pudo enviar', code: 'CUSTOM' } } },
+  });
+  render(
+    <MemoryRouter>
+      <ForgotPassword />
+    </MemoryRouter>
+  );
+  fireEvent.change(screen.getByLabelText('Correo electrónico'), {
+    target: { value: 'uno@example.test' },
+  });
   fireEvent.submit(screen.getByRole('button', { name: /Enviar/ }).closest('form')!);
   expect(await screen.findByText('No se pudo enviar')).toBeInTheDocument();
 });

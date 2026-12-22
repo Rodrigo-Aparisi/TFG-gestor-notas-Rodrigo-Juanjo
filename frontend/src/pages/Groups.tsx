@@ -1,3 +1,4 @@
+import { getFriendlyErrorMessage } from '../utils/errorMessages';
 import { useGroupInvitations } from '../hooks/useGroupInvitations';
 import { IncomingInvitations } from '../components/UserGroups/IncomingInvitations';
 import { attachments, attachmentMessage } from '../services/attachments';
@@ -30,6 +31,11 @@ const Groups: React.FC = () => {
     selectedGroup,
     groupNotes = [],
     loading,
+    groupsLoading,
+    groupsError,
+    notesLoading,
+    notesError,
+    fetchGroupNotes,
     newUserGroup,
     showCreateGroupModal,
     showAddMemberModal,
@@ -235,17 +241,10 @@ const Groups: React.FC = () => {
       }
     } catch (error: unknown) {
       console.error('Error al actualizar permisos:');
-      const apiError = error as ApiErrorResponse;
-
-      // Verificar si el error es específicamente por intentar editar los propios permisos
-      if (
-        apiError.response?.data?.message?.includes('own permissions') ||
-        apiError.response?.data?.error?.includes('own permissions')
-      ) {
-        toast.error('No puedes editar tus propios permisos');
-      } else {
-        toast.error('Error al actualizar permisos');
-      }
+      const message = getFriendlyErrorMessage(error, 'Error al actualizar permisos');
+      toast.error(
+        message.includes('own permissions') ? 'No puedes editar tus propios permisos' : message
+      );
     }
   };
 
@@ -472,11 +471,45 @@ const Groups: React.FC = () => {
           onAnswer={invitations.answer}
         />
 
-        {/* Zona de feedback accesible para lectores de pantalla */}
-        <div aria-live="polite" aria-atomic="true" className="sr-only">
-          {loading ? 'Cargando grupos...' : ''}
-        </div>
-        {loading && <div className="loading-indicator">Cargando...</div>}
+        {groupsLoading && (
+          <p role="status" aria-label="Carga de grupos">
+            Cargando grupos...
+          </p>
+        )}
+        {groupsError && (
+          <div role="alert">
+            <p>{groupsError}</p>
+            <button
+              type="button"
+              aria-label="Reintentar grupos"
+              onClick={() => void fetchUserGroups()}
+            >
+              Reintentar
+            </button>
+          </div>
+        )}
+        {!groupsLoading && !groupsError && userGroups.length === 0 && (
+          <p>No hay grupos para mostrar</p>
+        )}
+        {notesLoading && (
+          <p role="status" aria-label="Carga de notas del grupo">
+            Cargando notas del grupo...
+          </p>
+        )}
+        {notesError && (
+          <div role="alert">
+            <p>{notesError}</p>
+            <button
+              type="button"
+              aria-label="Reintentar notas del grupo"
+              onClick={() => {
+                if (selectedGroup) void fetchGroupNotes(selectedGroup.id);
+              }}
+            >
+              Reintentar
+            </button>
+          </div>
+        )}
 
         {selectedGroup ? (
           <>
@@ -520,27 +553,29 @@ const Groups: React.FC = () => {
                   />
                 </div>
 
-                <GroupNotesGrid
-                  notes={groupNotes || []}
-                  currentUserId={user?.id || ''}
-                  isOwnerOrAdmin={isOwnerOrAdmin}
-                  editingNote={editingNote}
-                  focusedNoteId={focusedNoteId}
-                  onEditNote={handleEditNote}
-                  onDeleteNote={handleDeleteNote}
-                  handleTogglePin={handleTogglePinNote}
-                  handleToggleMark={handleToggleMarkNote}
-                  handleNoteChange={handleNoteChange}
-                  updateGroupNote={updateGroupNote}
-                  handleFocus={handleFocusNote}
-                  handleFocusIndicatorClick={handleFocusIndicatorClick}
-                  handleKeyDown={handleKeyDown}
-                  insertList={insertList}
-                  autoResizeTextarea={autoResizeTextarea}
-                  handleImageUpload={handleNoteImageUpload}
-                  handleDeleteImage={handleDeleteNoteImage}
-                  handleExportNote={handleExportNote}
-                />
+                {((!notesLoading && !notesError) || groupNotes.length > 0) && (
+                  <GroupNotesGrid
+                    notes={groupNotes || []}
+                    currentUserId={user?.id || ''}
+                    isOwnerOrAdmin={isOwnerOrAdmin}
+                    editingNote={editingNote}
+                    focusedNoteId={focusedNoteId}
+                    onEditNote={handleEditNote}
+                    onDeleteNote={handleDeleteNote}
+                    handleTogglePin={handleTogglePinNote}
+                    handleToggleMark={handleToggleMarkNote}
+                    handleNoteChange={handleNoteChange}
+                    updateGroupNote={updateGroupNote}
+                    handleFocus={handleFocusNote}
+                    handleFocusIndicatorClick={handleFocusIndicatorClick}
+                    handleKeyDown={handleKeyDown}
+                    insertList={insertList}
+                    autoResizeTextarea={autoResizeTextarea}
+                    handleImageUpload={handleNoteImageUpload}
+                    handleDeleteImage={handleDeleteNoteImage}
+                    handleExportNote={handleExportNote}
+                  />
+                )}
               </>
             ) : (
               <GroupOfMembersList

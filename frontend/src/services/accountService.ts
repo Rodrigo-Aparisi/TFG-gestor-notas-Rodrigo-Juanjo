@@ -1,3 +1,4 @@
+import { getFriendlyErrorMessage } from '../utils/errorMessages';
 import { attachments, Attachment } from './attachments';
 import axios, { AxiosError } from 'axios';
 import { User } from '../types';
@@ -99,9 +100,8 @@ export const accountService = {
       return response.data;
     } catch (error: unknown) {
       console.error('Error al actualizar la configuración:');
-      const axiosError = error as AxiosError<ApiErrorData>;
       throw new Error(
-        axiosError.response?.data?.message || 'Error al actualizar la configuración del usuario'
+        getFriendlyErrorMessage(error, 'Error al actualizar la configuración del usuario')
       );
     }
   },
@@ -119,8 +119,8 @@ export const accountService = {
           throw new Error('Contraseña actual incorrecta');
         } else if (error.response?.status === 404) {
           throw new Error('Usuario no encontrado');
-        } else if (error.response?.data?.error) {
-          throw new Error(error.response.data.error);
+        } else {
+          throw new Error(getFriendlyErrorMessage(error, 'Error al actualizar el usuario'));
         }
       }
       throw new Error('Error al actualizar el usuario');

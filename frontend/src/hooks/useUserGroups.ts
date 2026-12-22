@@ -40,23 +40,25 @@ export const useUserGroups = () => {
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [groupsLoading, setGroupsLoading] = useState(true);
+  const [groupsError, setGroupsError] = useState('');
+  const [notesLoading, setNotesLoading] = useState(false);
+  const [notesError, setNotesError] = useState('');
+
   // Obtener todos los grupos del usuario
   const fetchUserGroups = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+    setGroupsLoading(true);
+    setGroupsError('');
     try {
       const response = await api.get('/user-groups');
 
       // Asegúrate de que siempre sea un array, incluso si la API devuelve algo inesperado
       const groups = response.data?.groups || [];
       setUserGroups(Array.isArray(groups) ? groups : []);
-    } catch (err: unknown) {
-      console.error('Error al cargar los grupos:');
-      setError(getErrorMessage(err));
-      toast.error('Error al cargar los grupos');
-      setUserGroups([]); // Siempre establece un array vacío en caso de error
+    } catch {
+      setGroupsError('No se pudieron cargar los grupos');
     } finally {
-      setLoading(false);
+      setGroupsLoading(false);
     }
   }, []);
 
@@ -71,21 +73,18 @@ export const useUserGroups = () => {
 
   // Obtener notas de un grupo específico
   const fetchGroupNotes = useCallback(async (groupId: string) => {
-    setLoading(true);
-    setError(null);
+    setNotesLoading(true);
+    setNotesError('');
     try {
       const response = await api.get(`/user-groups/${groupId}/notes`);
 
       // Asegúrate de que siempre sea un array
       const notes = response.data?.notes || [];
       setGroupNotes(Array.isArray(notes) ? notes : []);
-    } catch (err: unknown) {
-      console.error('Error al cargar las notas del grupo:');
-      setError(getErrorMessage(err));
-      toast.error('Error al cargar las notas del grupo');
-      setGroupNotes([]);
+    } catch {
+      setNotesError('No se pudieron cargar las notas del grupo');
     } finally {
-      setLoading(false);
+      setNotesLoading(false);
     }
   }, []);
 
@@ -540,6 +539,10 @@ export const useUserGroups = () => {
 
   return {
     userGroups,
+    groupsLoading,
+    groupsError,
+    notesLoading,
+    notesError,
     selectedGroup,
     groupNotes,
     loading,

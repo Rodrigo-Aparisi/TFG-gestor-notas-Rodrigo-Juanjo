@@ -62,11 +62,16 @@ it.each([
   { code: 'MEDIA_CLOSED' },
   { error: { code: 'MEDIA_CLOSED', message: 'Cerrada' } },
 ])('la respuesta HTTP real distingue renovación y cierre: %j', async body => {
-  const fetcher = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ status: 401, json: async () => body } as Response);
-  const renew = vi.spyOn(authService, 'refreshMediaCookies').mockResolvedValue(undefined);
+  const fetcher = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue({ status: 401, json: async () => body } as Response);
+  const renew = vi.spyOn(authService, 'refreshMediaCookies').mockResolvedValue('v2');
   try {
     const shouldRenew = (body.code ?? body.error?.code) === 'MEDIA_RENEW';
     expect(await recoverMedia()).toBe(shouldRenew);
     expect(renew).toHaveBeenCalledTimes(shouldRenew ? 1 : 0);
-  } finally { fetcher.mockRestore(); renew.mockRestore(); }
+  } finally {
+    fetcher.mockRestore();
+    renew.mockRestore();
+  }
 });

@@ -1,3 +1,4 @@
+import { getErrorCode } from '../utils/errorMessages';
 import { authService } from './auth';
 import { tokenStore } from './tokenStore';
 import { mediaCookieRevision } from './sessionLifecycle';
@@ -47,7 +48,7 @@ export const recoverMedia = createMediaRecovery({
       if (r.status === 204) return 'VALID';
       if (r.status !== 401) return 'UNAVAILABLE';
       const body = await r.json();
-      return body.code === 'MEDIA_RENEW' ? 'EXPIRED' : 'CLOSED';
+      return getErrorCode({ response: { data: body } }) === 'MEDIA_RENEW' ? 'EXPIRED' : 'CLOSED';
     } finally {
       clearTimeout(timer);
       unsubscribe();

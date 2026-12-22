@@ -1,3 +1,4 @@
+import { getFriendlyErrorMessage } from '../utils/errorMessages';
 import { acceptMedia } from '../utils/mediaDescriptor';
 import axios, { InternalAxiosRequestConfig } from 'axios';
 import { authService } from './auth';
@@ -264,7 +265,7 @@ export const noteService = {
         } else if (error.response?.status === 500) {
           throw new Error('Error del servidor al actualizar la nota');
         }
-        throw new Error(error.response?.data?.error || 'Error al actualizar la nota');
+        throw new Error(getFriendlyErrorMessage(error, 'Error al actualizar la nota'));
       }
       throw new Error('Error inesperado al actualizar la nota');
     }
@@ -284,7 +285,7 @@ export const noteService = {
         } else if (error.response?.status === 500) {
           throw new Error('Error del servidor al actualizar la nota');
         }
-        throw new Error(error.response?.data?.error || 'Error al actualizar la nota');
+        throw new Error(getFriendlyErrorMessage(error, 'Error al actualizar la nota'));
       }
       throw new Error('Error inesperado al actualizar la nota');
     }
@@ -532,7 +533,7 @@ export const accountService = {
         } else if (error.response?.status === 500) {
           throw new Error('Error del servidor al actualizar el usuario');
         }
-        throw new Error(error.response?.data?.error || 'Error al actualizar el usuario');
+        throw new Error(getFriendlyErrorMessage(error, 'Error al actualizar el usuario'));
       }
       throw new Error('Error inesperado al actualizar el usuario');
     }

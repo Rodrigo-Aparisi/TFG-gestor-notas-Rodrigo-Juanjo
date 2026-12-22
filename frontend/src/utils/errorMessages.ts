@@ -10,10 +10,12 @@
  * o a un fallback genérico. Nunca devuelve "[object Object]".
  */
 
+import axios from 'axios';
+
 type FieldError = { field?: string; message?: string };
 
 interface BackendErrorData {
-  error?: string | { message?: string; code?: string };
+  error?: string | { message?: string; code?: string; errors?: FieldError[] };
   message?: string;
   code?: string;
   errors?: FieldError[];
@@ -32,15 +34,37 @@ export const CODE_MESSAGES: Record<string, string> = {
   EXPIRED_REFRESH_TOKEN: 'Tu sesión ha expirado. Inicia sesión de nuevo.',
   CSRF_HEADER_MISSING: 'Petición no válida. Recarga la página e inténtalo de nuevo.',
   VALIDATION_ERROR: 'Hay datos inválidos en el formulario. Revísalos e inténtalo de nuevo.',
+  PAYLOAD_TOO_LARGE: 'El contenido es demasiado grande. Reduce su tamaño e inténtalo de nuevo.',
+  INVALID_JSON: 'La petición no es válida. Recarga la página e inténtalo de nuevo.',
+  ORIGIN_DENIED: 'No se permite esta petición. Abre la aplicación e inténtalo de nuevo.',
 };
 
 const DEFAULT_FALLBACK = 'Ha ocurrido un error. Inténtalo de nuevo.';
 
-function extractCode(data: BackendErrorData): string | undefined {
-  if (data.error && typeof data.error === 'object' && data.error.code) {
+function errorData(error: unknown): BackendErrorData | undefined {
+  const data = (error as { response?: { data?: unknown } })?.response?.data;
+  return data && typeof data === 'object' ? (data as BackendErrorData) : undefined;
+}
+
+export function getErrorCode(error: unknown): string | undefined {
+  const data = errorData(error);
+  if (data?.error && typeof data.error === 'object' && typeof data.error.code === 'string') {
     return data.error.code;
   }
-  return data.code;
+  return typeof data?.code === 'string' ? data.code : undefined;
+}
+
+export function getErrorStatus(error: unknown): number | undefined {
+  return (error as { response?: { status?: number } })?.response?.status;
+}
+
+export function getFieldErrors(error: unknown): FieldError[] | undefined {
+  const data = errorData(error);
+  const fields =
+    data?.error && typeof data.error === 'object'
+      ? (data.error.errors ?? data.errors)
+      : data?.errors;
+  return Array.isArray(fields) ? fields.filter(e => e && typeof e.message === 'string') : undefined;
 }
 
 /**
@@ -51,17 +75,19 @@ export function getFriendlyErrorMessage(
   error: unknown,
   fallback: string = DEFAULT_FALLBACK
 ): string {
-  const data = (error as { response?: { data?: BackendErrorData } })?.response?.data;
+  const data = errorData(error);
+  if (getErrorStatus(error) === 413) return CODE_MESSAGES.PAYLOAD_TOO_LARGE;
 
   if (data && typeof data === 'object') {
-    const code = extractCode(data);
-    if (code && CODE_MESSAGES[code]) {
+    const code = getErrorCode(error);
+    if (code && Object.prototype.hasOwnProperty.call(CODE_MESSAGES, code)) {
       return CODE_MESSAGES[code];
     }
 
     // Errores de validación por campo: unir los mensajes.
-    if (Array.isArray(data.errors) && data.errors.length > 0) {
-      const joined = data.errors
+    const fields = getFieldErrors(error);
+    if (fields?.length) {
+      const joined = fields
         .map(e => e.message)
         .filter(Boolean)
         .join(' ');
@@ -69,13 +95,13 @@ export function getFriendlyErrorMessage(
     }
 
     if (typeof data.error === 'string') return data.error;
-    if (data.error && typeof data.error === 'object' && data.error.message) {
+    if (data.error && typeof data.error === 'object' && typeof data.error.message === 'string') {
       return data.error.message;
     }
     if (typeof data.message === 'string') return data.message;
   }
 
-  if (error instanceof Error && error.message) return error.message;
+  if (!axios.isAxiosError(error) && error instanceof Error && error.message) return error.message;
 
   return fallback;
 }

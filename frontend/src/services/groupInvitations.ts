@@ -1,3 +1,4 @@
+import { getErrorCode } from '../utils/errorMessages';
 import axios from 'axios';
 import api from './api';
 export type GroupInvitation = {
@@ -35,7 +36,7 @@ export function invitationMessage(error: unknown): string {
     INVITATION_PENDING: 'Ya hay una invitación pendiente',
   };
   if (axios.isAxiosError(error)) {
-    const code = error.response?.data?.code ?? error.response?.data?.error?.code;
+    const code = getErrorCode(error);
     if (typeof code === 'string' && Object.prototype.hasOwnProperty.call(messages, code))
       return messages[code];
     if ([403, 404].includes(error.response?.status ?? 0))

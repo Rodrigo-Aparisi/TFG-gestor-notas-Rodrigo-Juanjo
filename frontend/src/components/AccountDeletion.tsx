@@ -1,3 +1,4 @@
+import { getErrorCode } from '../utils/errorMessages';
 import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { accountService, PendingOwnedGroup } from '../services/accountService';
@@ -25,8 +26,8 @@ export function AccountDeletion({
   }, []);
   const failure = (e: unknown) => {
     if (!live.current || isSessionClosedError(e)) return;
-    if (axios.isAxiosError(e) && e.response?.data?.code === 'OWNED_GROUPS_PENDING') {
-      setGroups(e.response.data.pendingGroups);
+    if (axios.isAxiosError(e) && getErrorCode(e) === 'OWNED_GROUPS_PENDING') {
+      setGroups(e.response?.data.pendingGroups ?? []);
       setReviewed(true);
       setError('Transfiere o elimina tus grupos antes de dar de baja la cuenta');
     } else setError(ownershipMessage(e));

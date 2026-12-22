@@ -1,3 +1,4 @@
+import { getFriendlyErrorMessage } from '../utils/errorMessages';
 import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import api from '../services/api';
@@ -26,8 +27,7 @@ const ForgotPassword: React.FC = () => {
       setMessage(response.data.message);
     } catch (error: unknown) {
       setIsSuccess(false);
-      const apiError = error as { response?: { data?: { error?: string } } };
-      setMessage(apiError.response?.data?.error || 'Error al procesar tu solicitud');
+      setMessage(getFriendlyErrorMessage(error, 'Error al procesar tu solicitud'));
     } finally {
       setIsSubmitting(false);
     }

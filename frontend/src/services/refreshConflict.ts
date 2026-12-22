@@ -1,8 +1,9 @@
+import { getErrorCode } from '../utils/errorMessages';
 import axios from 'axios';
 export const isRefreshConflict = (error: unknown): boolean =>
   axios.isAxiosError(error) &&
   error.response?.status === 409 &&
-  error.response?.data?.error?.code === 'REFRESH_CONFLICT';
+  getErrorCode(error) === 'REFRESH_CONFLICT';
 export function waitRefreshConflict(signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     const finish = () => {

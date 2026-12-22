@@ -1,3 +1,4 @@
+import { getFriendlyErrorMessage } from '../utils/errorMessages';
 import type { Attachment } from '../services/attachments';
 export interface User {
   profile_attachment?: Attachment | null;
@@ -116,7 +117,7 @@ export interface ApiError {
 export interface ApiErrorResponse {
   response?: {
     data?: {
-      error?: string;
+      error?: string | { message?: string; code?: string };
       message?: string;
     };
     status?: number;
@@ -126,19 +127,7 @@ export interface ApiErrorResponse {
 
 // Helper function to extract error message
 export function getErrorMessage(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message;
-  }
-  if (typeof error === 'object' && error !== null) {
-    const apiError = error as ApiErrorResponse;
-    return (
-      apiError.response?.data?.error ||
-      apiError.response?.data?.message ||
-      apiError.message ||
-      'Error desconocido'
-    );
-  }
-  return 'Error desconocido';
+  return getFriendlyErrorMessage(error, 'Error desconocido');
 }
 
 // Settings type
@@ -160,7 +149,7 @@ export interface UserSortPreferences {
 export interface SortPreferencesResponse {
   success: boolean;
   preferences?: UserSortPreferences;
-  error?: string;
+  error?: string | { message?: string; code?: string };
 }
 
 export interface Reminder {

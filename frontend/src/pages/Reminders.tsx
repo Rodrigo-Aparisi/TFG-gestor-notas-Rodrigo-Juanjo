@@ -15,6 +15,9 @@ import ReminderDashboard from '../components/Reminders/ReminderDashboard';
 import { getWeekStart } from '../components/Reminders/ReminderUtils';
 
 const Reminders: React.FC = () => {
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [selectedStatus, setSelectedStatus] = useState<number>(1);
@@ -40,7 +43,10 @@ const Reminders: React.FC = () => {
   });
 
   useEffect(() => {
+    let active = true;
     const loadReminders = async () => {
+      setLoading(true);
+      setLoadError('');
       try {
         // Obtener el primer día de la semana actual
         const weekStart = getWeekStart(selectedDate);
@@ -69,15 +75,20 @@ const Reminders: React.FC = () => {
             dateTime: new Date(reminder.dateTime),
           }));
 
-          setReminders(transformedReminders);
+          if (active) setReminders(transformedReminders);
         }
       } catch {
-        console.error('Error loading reminders:');
+        if (active) setLoadError('No se pudieron cargar los recordatorios');
+      } finally {
+        if (active) setLoading(false);
       }
     };
 
     loadReminders();
-  }, [currentMonth, selectedDate]);
+    return () => {
+      active = false;
+    };
+  }, [currentMonth, selectedDate, loadAttempt]);
 
   // Restaurar overflow al desmontar para evitar que el scroll quede bloqueado
   useEffect(() => {
@@ -283,6 +294,24 @@ const Reminders: React.FC = () => {
 
   return (
     <div className="calendar-container">
+      {loading && (
+        <p role="status" aria-label="Carga de recordatorios">
+          Cargando recordatorios...
+        </p>
+      )}
+      {loadError && (
+        <div role="alert">
+          <p>{loadError}</p>
+          <button
+            type="button"
+            aria-label="Reintentar recordatorios"
+            onClick={() => setLoadAttempt(n => n + 1)}
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
+      {!loading && !loadError && reminders.length === 0 && <p>No hay recordatorios para mostrar</p>}
       {!showFullCalendar ? (
         <>
           <div className="calendar-header">
@@ -306,15 +335,17 @@ const Reminders: React.FC = () => {
           </div>
 
           <div className="main">
-            <WeekView
-              selectedDate={selectedDate}
-              currentMonth={currentMonth}
-              reminders={reminders}
-              focusedReminder={focusedReminder}
-              onDateSelect={handleDateSelect}
-              onReminderClick={handleReminderClick}
-              onShowMore={setExpandedDay}
-            />
+            {((!loading && !loadError) || reminders.length > 0) && (
+              <WeekView
+                selectedDate={selectedDate}
+                currentMonth={currentMonth}
+                reminders={reminders}
+                focusedReminder={focusedReminder}
+                onDateSelect={handleDateSelect}
+                onReminderClick={handleReminderClick}
+                onShowMore={setExpandedDay}
+              />
+            )}
 
             <div className="calendar-and-form">
               <div className="calendar-mini-grid">
@@ -329,11 +360,13 @@ const Reminders: React.FC = () => {
 
               {/* Nuevo componente Dashboard */}
               <div className="reminder-dashboard-container">
-                <ReminderDashboard
-                  reminders={reminders}
-                  onReminderClick={handleReminderClick}
-                  selectedDate={selectedDate}
-                />
+                {((!loading && !loadError) || reminders.length > 0) && (
+                  <ReminderDashboard
+                    reminders={reminders}
+                    onReminderClick={handleReminderClick}
+                    selectedDate={selectedDate}
+                  />
+                )}
               </div>
 
               <ReminderForm

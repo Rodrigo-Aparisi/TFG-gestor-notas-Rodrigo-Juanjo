@@ -21,6 +21,8 @@ const Notes: React.FC = () => {
     markedNotes,
     filteredNotes,
     isLoading: notesLoading,
+    isFetching: notesFetching,
+    loadError: notesError,
     sortKey,
     loadNotes,
     handleCreateNote,
@@ -42,6 +44,9 @@ const Notes: React.FC = () => {
 
   const {
     groups,
+    isLoading: groupsLoading,
+    loadError: groupsError,
+    fetchGroups,
     activeGroup,
     showGroupModal,
     newNoteGroup,
@@ -60,6 +65,9 @@ const Notes: React.FC = () => {
     activeTab,
     hasSharedNotes,
     sharedNotes,
+    isLoading: sharedLoading,
+    loadError: sharedError,
+    loadSharedNotes,
     handleTabChange: handleTabChangeBase,
     handleLeaveSharedNote,
     handleExportSharedNote,
@@ -213,8 +221,28 @@ const Notes: React.FC = () => {
           onDeleteGroup={handleDeleteGroup}
           onMoveGroup={handleMoveGroup}
           onEditGroup={handleEditGroup}
-        />
-
+        >
+          {groupsLoading && (
+            <p role="status" aria-label="Carga de grupos personales">
+              Cargando grupos personales...
+            </p>
+          )}
+          {groupsError && (
+            <div role="alert">
+              <p>{groupsError}</p>
+              <button
+                type="button"
+                aria-label="Reintentar grupos personales"
+                onClick={() => void fetchGroups()}
+              >
+                Reintentar
+              </button>
+            </div>
+          )}
+          {!groupsLoading && !groupsError && groups.filter(g => !g.isDefault).length === 0 && (
+            <p>No hay grupos personales</p>
+          )}
+        </GroupSidebar>
         {/* Overlay for focused notes */}
         <div className={`overlay ${focusedNoteId ? 'active' : ''}`} onClick={handleOverlayClick} />
 
@@ -237,6 +265,9 @@ const Notes: React.FC = () => {
           newNote={newNote}
           isExpanded={isExpanded}
           isLoading={notesLoading}
+          listLoading={activeTab === 'my-notes' ? notesFetching : sharedLoading}
+          loadError={activeTab === 'my-notes' ? notesError : sharedError}
+          onRetry={activeTab === 'my-notes' ? loadNotes : loadSharedNotes}
           setNewNote={setNewNote}
           setIsExpanded={setIsExpanded}
           handleCreateNote={handleCreateNote}

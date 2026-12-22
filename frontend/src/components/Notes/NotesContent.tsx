@@ -30,6 +30,9 @@ interface NotesContentProps {
   newNote: DraftNote;
   isExpanded: boolean;
   isLoading: boolean;
+  listLoading: boolean;
+  loadError: string;
+  onRetry: () => Promise<void>;
   setNewNote: React.Dispatch<React.SetStateAction<DraftNote>>;
   setIsExpanded: React.Dispatch<React.SetStateAction<boolean>>;
   handleCreateNote: () => Promise<void>;
@@ -89,6 +92,9 @@ const NotesContent: React.FC<NotesContentProps> = ({
   newNote,
   isExpanded,
   isLoading,
+  listLoading,
+  loadError,
+  onRetry,
   setNewNote,
   setIsExpanded,
   handleCreateNote,
@@ -137,10 +143,26 @@ const NotesContent: React.FC<NotesContentProps> = ({
 
   return (
     <div className="notes-main">
-      {/* Zona de feedback accesible para lectores de pantalla */}
-      <div aria-live="polite" aria-atomic="true" className="sr-only">
-        {isLoading ? 'Cargando notas...' : ''}
-      </div>
+      {listLoading && (
+        <p
+          role="status"
+          aria-label={`Carga de ${activeTab === 'my-notes' ? 'notas' : 'notas compartidas'}`}
+        >
+          Cargando {activeTab === 'my-notes' ? 'notas' : 'notas compartidas'}...
+        </p>
+      )}
+      {loadError && (
+        <div role="alert">
+          <p>{loadError}</p>
+          <button
+            type="button"
+            aria-label={`Reintentar ${activeTab === 'my-notes' ? 'notas' : 'notas compartidas'}`}
+            onClick={() => void onRetry()}
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
 
       {/* Tabs */}
       <NoteTabs activeTab={activeTab} hasSharedNotes={hasSharedNotes} onTabChange={onTabChange} />
@@ -192,20 +214,25 @@ const NotesContent: React.FC<NotesContentProps> = ({
       )}
 
       {/* Notes grid */}
-      {activeTab === 'my-notes' ? (
-        <NotesGrid notes={getNotesForGroup(filteredNotes)} isLoading={isLoading} />
-      ) : (
-        <SharedNotesGrid
-          sharedNotes={sharedNotes}
-          focusedNoteId={focusedNoteId}
-          handleFocus={handleFocus}
-          handleFocusIndicatorClick={handleFocusIndicatorClick}
-          autoResizeTextarea={autoResizeTextarea}
-          insertList={insertList}
-          handleLeaveSharedNote={handleLeaveSharedNote}
-          handleExportSharedNote={handleExportSharedNote}
-        />
-      )}
+      {activeTab === 'my-notes'
+        ? (!loadError || notes.length > 0) && (
+            <NotesGrid
+              notes={getNotesForGroup(filteredNotes)}
+              isLoading={listLoading && notes.length === 0}
+            />
+          )
+        : ((!listLoading && !loadError) || sharedNotes.length > 0) && (
+            <SharedNotesGrid
+              sharedNotes={sharedNotes}
+              focusedNoteId={focusedNoteId}
+              handleFocus={handleFocus}
+              handleFocusIndicatorClick={handleFocusIndicatorClick}
+              autoResizeTextarea={autoResizeTextarea}
+              insertList={insertList}
+              handleLeaveSharedNote={handleLeaveSharedNote}
+              handleExportSharedNote={handleExportSharedNote}
+            />
+          )}
 
       {/* Group modal */}
       {showGroupModal && (

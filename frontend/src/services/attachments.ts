@@ -1,3 +1,4 @@
+import { getErrorCode } from '../utils/errorMessages';
 import api from './api';
 import { descriptorUrl } from '../utils/mediaDescriptor';
 export interface Attachment {
@@ -46,7 +47,7 @@ export const attachments = {
   },
 };
 export function attachmentMessage(error: unknown): string {
-  const code = (error as { response?: { data?: { code?: string } } })?.response?.data?.code;
+  const code = getErrorCode(error);
   const messages: Record<string, string> = {
     ATTACHMENT_FORMAT: 'Formato de imagen inválido',
     ATTACHMENT_LIMIT: 'Límite de imagen o adjuntos alcanzado',

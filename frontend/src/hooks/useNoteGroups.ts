@@ -5,6 +5,8 @@ import { noteService } from '../services/api';
 import { Group, GroupResponse } from '../types';
 
 export function useGroups() {
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const navigate = useNavigate();
   const location = useLocation();
   const [groups, setGroups] = useState<Group[]>([
@@ -275,36 +277,42 @@ export function useGroups() {
   );
 
   // Cargar grupos
-  useEffect(() => {
-    const fetchGroups = async () => {
-      try {
-        const response = await noteService.getGroups();
+  const fetchGroups = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError('');
+    try {
+      const response = await noteService.getGroups();
 
-        if (response && response.groups) {
-          const formattedGroups: Group[] = response.groups.map((group: GroupResponse) => ({
-            id: group.id.toString(),
-            name: group.name,
-            color: group.color,
-            noteIds: Array.isArray(group.note_ids)
-              ? group.note_ids.filter((id): id is string => id !== null)
-              : [],
-            isDefault: false,
-          }));
+      if (response && response.groups) {
+        const formattedGroups: Group[] = response.groups.map((group: GroupResponse) => ({
+          id: group.id.toString(),
+          name: group.name,
+          color: group.color,
+          noteIds: Array.isArray(group.note_ids)
+            ? group.note_ids.filter((id): id is string => id !== null)
+            : [],
+          isDefault: false,
+        }));
 
-          setGroups(prev => {
-            const mainGroup = prev.find(g => g.isDefault);
-            return mainGroup ? [mainGroup, ...formattedGroups] : formattedGroups;
-          });
-        }
-      } catch {
-        console.error('Error fetching groups:');
+        setGroups(prev => {
+          const mainGroup = prev.find(g => g.isDefault);
+          return mainGroup ? [mainGroup, ...formattedGroups] : formattedGroups;
+        });
       }
-    };
-
-    fetchGroups();
+    } catch {
+      setLoadError('No se pudieron cargar los grupos personales');
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
+  useEffect(() => {
+    void fetchGroups();
+  }, [fetchGroups]);
 
   return {
+    isLoading,
+    loadError,
+    fetchGroups,
     groups,
     activeGroup,
     showGroupModal,

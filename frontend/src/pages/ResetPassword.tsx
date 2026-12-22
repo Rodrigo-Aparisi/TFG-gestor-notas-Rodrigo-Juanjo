@@ -1,3 +1,4 @@
+import { getErrorCode } from '../utils/errorMessages';
 import React, { useState, useEffect, startTransition } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate, Link } from 'react-router-dom';
@@ -84,7 +85,7 @@ const ResetPassword: React.FC = () => {
       const response = (error as { response?: { status?: number; data?: { code?: unknown } } })
         .response;
       const status = response?.status;
-      if (status === 400 && response?.data?.code === 'RESET_INVALID') {
+      if (status === 400 && getErrorCode(error) === 'RESET_INVALID') {
         clearResetToken();
         setIsValidToken(false);
         setMessage('');
