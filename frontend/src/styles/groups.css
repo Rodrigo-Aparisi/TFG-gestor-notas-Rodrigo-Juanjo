@@ -126,8 +126,11 @@
   gap: 10px;
 }
 
+/* Si los botones no caben junto al nombre, bajan de fila */
 .groups-layout .member-item {
   display: flex;
+  flex-wrap: wrap;
+  gap: 10px 15px;
   justify-content: space-between;
   align-items: center;
   padding: 15px;
@@ -193,6 +196,7 @@
 .groups-layout .member-actions,
 .groups-layout .role-selector {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   align-items: center;
 }
@@ -474,15 +478,8 @@
     font-size: 1.5rem;
   }
 
-  .groups-layout .group-actions,
-  .groups-layout .member-actions {
+  .groups-layout .group-actions {
     flex-wrap: wrap;
-  }
-
-  .groups-layout .member-item {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 10px;
   }
 }
 

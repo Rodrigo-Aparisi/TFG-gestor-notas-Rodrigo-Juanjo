@@ -48,17 +48,18 @@ export function ActionMenu({ label, items, icon = <FaEllipsisV /> }: ActionMenuP
     options()[0]?.focus({ preventScroll: true });
   }, [open]);
 
-  // Si la página se mueve, el menú se quedaría lejos de su botón.
+  // Si la página se mueve o se vuelve a la anterior, el menú ya no está junto a lo que se ve.
   useEffect(() => {
     if (!open) return;
-    const hide = () => setOpen(false);
-    window.addEventListener('scroll', hide, true);
-    window.addEventListener('resize', hide);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    window.addEventListener('popstate', close);
     return () => {
-      window.removeEventListener('scroll', hide, true);
-      window.removeEventListener('resize', hide);
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+      window.removeEventListener('popstate', close);
     };
-  }, [open]);
+  }, [open, close]);
 
   const onKeyDown = (event: React.KeyboardEvent) => {
     event.stopPropagation();

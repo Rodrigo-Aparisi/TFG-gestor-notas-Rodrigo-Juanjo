@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { it, expect, vi } from 'vitest';
 import { ActionMenu } from '../ActionMenu';
 
@@ -8,6 +9,7 @@ function open(onRowClick = vi.fn()) {
     remove = vi.fn();
   render(
     <div onClick={onRowClick}>
+      <button>Antes</button>
       <ActionMenu
         label="Acciones de Casa"
         items={[
@@ -16,6 +18,7 @@ function open(onRowClick = vi.fn()) {
           { label: 'Eliminar', onSelect: remove, danger: true },
         ]}
       />
+      <button>Después</button>
       <p>Fuera</p>
     </div>
   );
@@ -48,12 +51,28 @@ it('las flechas, Inicio y Fin recorren las opciones y saltan las desactivadas', 
   press('End');
   expect(item('Eliminar')).toHaveFocus();
 });
-it.each(['Escape', 'Tab'])('%s cierra el menú sin elegir y devuelve el foco al botón', key => {
+it('Escape cierra el menú sin elegir y devuelve el foco al botón', () => {
   const { button, edit } = open();
-  press(key);
+  press('Escape');
   expect(screen.queryByRole('menu')).toBeNull();
   expect(button).toHaveFocus();
   expect(edit).not.toHaveBeenCalled();
+});
+it.each([
+  ['Tab', false, 'Después'],
+  ['Mayúsculas y Tab', true, 'Antes'],
+])('%s cierra el menú sin elegir y sigue desde el botón', async (_name, shift, next) => {
+  const { edit } = open();
+  await userEvent.tab({ shift });
+  expect(screen.queryByRole('menu')).toBeNull();
+  expect(screen.getByRole('button', { name: next })).toHaveFocus();
+  expect(edit).not.toHaveBeenCalled();
+});
+it('volver a la página anterior cierra el menú: ya no se ve de qué era', () => {
+  const { button } = open();
+  fireEvent.popState(window);
+  expect(screen.queryByRole('menu')).toBeNull();
+  expect(button).toHaveFocus();
 });
 it('pulsar fuera cierra el menú', () => {
   const { button } = open();

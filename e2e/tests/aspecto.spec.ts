@@ -9,6 +9,7 @@ import {
   offStyle,
   WIDTHS,
 } from '../helpers/layout';
+import { setup } from '../helpers/invitations';
 import { apiToken, auth, createUser, loginUI, TestUser } from '../helpers/users';
 
 // Una dirección pegada en el título: no tiene espacios por donde partirse
@@ -227,6 +228,30 @@ test('grupo: sus notas y sus botones caben', async ({ page, request }) => {
     await page.getByRole('button', { name: 'Más acciones del grupo' }).click();
     await expectInsideScreen(page, '[role=menu], [role=menuitem]');
     await page.keyboard.press('Escape');
+  });
+});
+
+test('grupo: los botones de cada miembro caben en su fila', async ({ page, request }) => {
+  const { owner, recipient, headers, group } = await setup(request);
+  const invited = await request.post(`/api/user-groups/${group}/members`, {
+    data: { recipientUserId: recipient.id },
+    headers,
+  });
+  expect(invited.status()).toBe(201);
+  const { invitation } = await invited.json();
+  const accepted = await request.post(`/api/user-groups/invitations/${invitation.id}/accept`, {
+    headers: auth(await apiToken(request, recipient)),
+  });
+  expect(accepted.ok()).toBe(true);
+  await loginUI(page, owner);
+  await page.goto('/groups?group=' + group);
+  await page.locator('.group-tabs .tab').filter({ hasText: 'Miembros' }).click();
+  await page.getByRole('button', { name: 'Editar Permisos' }).click();
+  await atEveryWidth(page, async () => {
+    const controls = '.member-item :is(button, select)';
+    await expectInsideScreen(page, controls);
+    await expectNoOverlap(page, controls);
+    await expectInsideOf(page, 'button, select, h4', '.member-item');
   });
 });
 
