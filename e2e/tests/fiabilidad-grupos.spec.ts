@@ -1,5 +1,6 @@
 import { APIRequestContext, Page, expect, test } from '@playwright/test';
 import { apiToken, auth, createUser, loginUI } from '../helpers/users';
+import { openGroupMenu } from '../helpers/groups';
 
 async function groupWithMember(request: APIRequestContext) {
   const owner = await createUser(request);
@@ -38,7 +39,7 @@ test('la propietaria cede y sale con su contraseña', async ({ page, request }) 
   const f = await groupWithMember(request);
   await loginUI(page, f.owner);
   await openGroup(page, f.group);
-  await page.getByRole('button', { name: 'Salir del grupo', exact: true }).click();
+  await openGroupMenu(page, 'Salir del grupo');
   const dialog = page.getByRole('dialog', { name: 'Transferir propiedad' });
   await expect(dialog.getByRole('button', { name: 'Ceder y salir' })).toBeDisabled();
   await dialog.getByLabel('Nuevo propietario').selectOption(f.member.id);
@@ -73,7 +74,7 @@ test('un miembro sale y deja de tener acceso', async ({ page, request }) => {
   const left = page.waitForResponse(
     r => r.url().endsWith(`/api/user-groups/${f.group}/leave`) && r.request().method() === 'POST'
   );
-  await page.getByRole('button', { name: 'Salir del grupo', exact: true }).click();
+  await openGroupMenu(page, 'Salir del grupo');
   expect((await left).status()).toBe(200);
   await expect(page.getByText('Selecciona un grupo o crea uno nuevo')).toBeVisible();
   await expect(page.locator('.group-item').filter({ hasText: 'Grupo de fiabilidad' })).toHaveCount(

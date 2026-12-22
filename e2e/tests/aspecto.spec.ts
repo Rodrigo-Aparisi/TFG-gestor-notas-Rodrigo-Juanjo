@@ -212,6 +212,54 @@ test('grupo: sus notas y sus botones caben', async ({ page, request }) => {
     await expectNoOverlap(page, '.note-card button');
     await expectInsideOf(page, 'button', '.note-card');
     await expectTextInsideOf(page, '.note-card');
+    // El nombre, "Invitar miembro" y el menú del grupo comparten cabecera sin tocarse
+    const header = '.group-header h1, .group-header button';
+    await expectInsideScreen(page, header);
+    await expectNoOverlap(page, header);
+    const [invite, more] = await page
+      .locator('.group-header button')
+      .evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().toJSON()));
+    expect(Math.abs(invite.y + invite.height / 2 - more.y - more.height / 2)).toBeLessThan(2);
+    expect(more.x - invite.right).toBeGreaterThanOrEqual(8);
+    await page.getByRole('button', { name: 'Más acciones del grupo' }).click();
+    await expectInsideScreen(page, '[role=menu], [role=menuitem]');
+    await page.keyboard.press('Escape');
+  });
+});
+
+test('grupos de notas: la lista cabe y el menú de cada grupo sale entero', async ({
+  page,
+  request,
+}) => {
+  const user = await createUser(request);
+  const headers = auth(await apiToken(request, user));
+  const names = ['Trabajo', 'Casa', 'Recetas de la familia y otras cosas de comer', 'Viajes', LONG];
+  for (const name of names) {
+    const created = await request.post('/api/groups', {
+      data: { name, color: '#8fd6a4' },
+      headers,
+    });
+    expect(created.status(), await created.text()).toBe(201);
+  }
+  await loginUI(page, user);
+  const rows = page.locator('.group-item');
+  await expect(rows).toHaveCount(names.length + 2);
+  await atEveryWidth(page, async width => {
+    const tops = await rows.evaluateAll(items => items.map(i => i.getBoundingClientRect().top));
+    // En el móvil, una sola fila que se desliza; con más sitio, un grupo debajo de otro
+    expect(new Set(tops).size).toBe(width <= 768 ? 1 : names.length + 2);
+    await expectNoOverlap(page, '.group-item');
+    await expectInsideOf(page, 'button, .group-name', '.group-item');
+    for (const name of [names[0], LONG]) {
+      await page.getByRole('button', { name: `Acciones de ${name}`, exact: true }).click();
+      await expect(page.getByRole('menuitem')).not.toHaveCount(0);
+      await expectInsideScreen(page, '[role=menu], [role=menuitem]');
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('menu')).toHaveCount(0);
+    }
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    ).toBeLessThanOrEqual(0);
   });
 });
 
