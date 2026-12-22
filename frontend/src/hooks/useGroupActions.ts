@@ -131,7 +131,7 @@ export const useGroupActions = ({
       const unmarked = succeeded.filter((_, i) => cleared[i].status === 'fulfilled');
       setMarkedNotes(markedNotes.filter(id => !unmarked.includes(id)));
       const failed = markedNotes.length - succeeded.length;
-      const message = `${succeeded.length} ${verb}, ${failed} no se pudo${cleared.some(r => r.status === 'rejected') ? '. No se pudieron quitar algunas marcas' : ''}`;
+      const message = `${succeeded.length} ${verb}${failed ? `, ${failed} no se pudo` : ''}${cleared.some(r => r.status === 'rejected') ? '. No se pudieron quitar algunas marcas' : ''}`;
       if (failed || unmarked.length !== succeeded.length) toast.error(message);
       else toast.success(message);
       await loadNotes();

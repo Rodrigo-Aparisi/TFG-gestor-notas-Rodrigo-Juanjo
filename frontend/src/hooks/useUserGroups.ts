@@ -51,8 +51,8 @@ export const useUserGroups = () => {
   const notesRequest = useRef(0);
 
   // Obtener todos los grupos del usuario
-  const fetchUserGroups = useCallback(async () => {
-    setGroupsLoading(true);
+  const fetchUserGroups = useCallback(async (background = false) => {
+    if (!background) setGroupsLoading(true);
     setGroupsError('');
     try {
       const response = await api.get('/user-groups');
@@ -75,7 +75,7 @@ export const useUserGroups = () => {
     } catch {
       setGroupsError('No se pudieron cargar los grupos');
     } finally {
-      setGroupsLoading(false);
+      if (!background) setGroupsLoading(false);
     }
   }, []);
 
@@ -92,7 +92,7 @@ export const useUserGroups = () => {
           setNotesError('');
         }
       }
-      await fetchUserGroups();
+      await fetchUserGroups(true);
     },
     [fetchUserGroups]
   );
@@ -110,7 +110,7 @@ export const useUserGroups = () => {
         if (request !== notesRequest.current || selectedId.current !== groupId) return;
         setNotesError('No se pudieron cargar las notas del grupo');
         const status = (error as { response?: { status?: number } }).response?.status;
-        if (status === 403 || status === 404) await fetchUserGroups();
+        if (status === 403 || status === 404) await fetchUserGroups(true);
       } finally {
         if (request === notesRequest.current) setNotesLoading(false);
       }
@@ -120,13 +120,13 @@ export const useUserGroups = () => {
 
   useEffect(() => {
     const refresh = () => {
-      void fetchUserGroups();
+      void fetchUserGroups(true);
     };
     window.addEventListener('focus', refresh);
     const interceptor = api.interceptors?.response.use(undefined, async error => {
       const status = error.response?.status;
       if ((status === 403 || status === 404) && error.config?.url?.includes('/user-groups/'))
-        await fetchUserGroups();
+        await fetchUserGroups(true);
       return Promise.reject(error);
     });
     return () => {

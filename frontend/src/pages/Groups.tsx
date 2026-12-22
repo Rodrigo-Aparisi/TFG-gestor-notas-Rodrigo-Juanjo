@@ -227,9 +227,8 @@ const Groups: React.FC = () => {
       if (response.status === 200 || response.data.success) {
         // Recargar el grupo para obtener los datos actualizados
         await refreshGroupState(selectedGroup.id);
-        return true;
-
         toast.success('Permisos actualizados correctamente');
+        return true;
       }
     } catch (error: unknown) {
       console.error('Error al actualizar permisos:');
@@ -514,7 +513,10 @@ const Groups: React.FC = () => {
                 members={selectedGroup.members || []}
                 currentUserId={user?.id || ''}
                 isOwnerOrAdmin={isOwnerOrAdmin}
-                onTransferOwnership={id => { setTransferTarget(id); setTransferRequest(n => n + 1); }}
+                onTransferOwnership={id => {
+                  setTransferTarget(id);
+                  setTransferRequest(n => n + 1);
+                }}
                 onRemoveMember={handleRemoveMember}
                 onEditPermissions={handleEditPermissions}
               />

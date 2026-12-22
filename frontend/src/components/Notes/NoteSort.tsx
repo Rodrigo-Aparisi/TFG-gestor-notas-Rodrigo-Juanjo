@@ -62,7 +62,9 @@ const NoteSort: React.FC<NoteSortProps> = ({
   const { sortType, sortDirection, searchText } = filters;
   const update = (patch: Partial<NoteFilters>) =>
     setFilters(previous => ({ ...previous, ...patch }));
-  const [showSearch, setShowSearch] = useState(false);
+  const [showSearch, setShowSearch] = useState(
+    () => Boolean(searchText) || localStorage.getItem('notesShowSearch') === 'true'
+  );
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const closeMenu = useCallback(() => setIsMenuOpen(false), []);

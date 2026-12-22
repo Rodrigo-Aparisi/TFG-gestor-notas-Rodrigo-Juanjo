@@ -92,14 +92,28 @@ it('N9 N11 nota nueva fallida queda abierta y no ofrece exportar', async () => {
 
 it.each(['texto', 'preferencia'])('G5 la búsqueda se abre por %s al montar', async reason => {
   if (reason === 'preferencia') localStorage.setItem('notesShowSearch', 'true');
-  render(<NoteSort notes={notes} filters={{ ...initialNoteFilters, searchText: reason === 'texto' ? 'Alfa' : '' }} onFiltersChange={vi.fn()} />);
+  render(
+    <NoteSort
+      notes={notes}
+      filters={{ ...initialNoteFilters, searchText: reason === 'texto' ? 'Alfa' : '' }}
+      onFiltersChange={vi.fn()}
+    />
+  );
   expect(screen.getByPlaceholderText('Buscar en notas...')).toBeVisible();
 });
 it('G5 un rango activo muestra indicador y permite limpiarlo tras montar', () => {
   const clear = vi.fn();
-  render(<DateFilter notes={notes} range={{ startDate: new Date(2026, 0, 1), endDate: null }} onRangeChange={vi.fn()} onDateFilter={vi.fn()} onClearFilter={clear} />);
+  render(
+    <DateFilter
+      notes={notes}
+      range={{ startDate: new Date(2026, 0, 1), endDate: null }}
+      onRangeChange={vi.fn()}
+      onDateFilter={vi.fn()}
+      onClearFilter={clear}
+    />
+  );
   expect(screen.getByTitle('Filtrar por fecha')).toHaveClass('active');
   fireEvent.click(screen.getByTitle('Filtrar por fecha'));
-  fireEvent.click(screen.getByText(/Limpiar/));
+  fireEvent.click(screen.getByTitle('Limpiar filtro'));
   expect(clear).toHaveBeenCalledOnce();
 });

@@ -626,9 +626,9 @@ const Settings = () => {
                     la confidencialidad de su contraseña y cuenta.
                   </li>
                   <li>
-                    <strong>Procesamiento de datos:</strong> Estos datos se utilizan exclusivamente
-                    para mejorar su experiencia personal y no se comparten con otros usuarios ni se
-                    utilizan para entrenar modelos generales.
+                    <strong>Procesamiento de datos:</strong> Sus notas y datos se utilizan
+                    exclusivamente para mejorar su experiencia personal y no se comparten con otros
+                    usuarios ni se utilizan para entrenar modelos generales.
                   </li>
                   <li>
                     <strong>Almacenamiento de datos:</strong> Sus notas se almacenan en servidores

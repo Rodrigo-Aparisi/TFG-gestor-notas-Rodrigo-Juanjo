@@ -111,34 +111,55 @@ describe('Settings account save and the auth session', () => {
     }));
   });
 
-
   afterEach(() => vi.restoreAllMocks());
-  const writeDraft = () => act(() => { draftStore.set({ id: 'n', title: 'Nota', content: 'Servidor' }, 'notes:n', 'content', 'Pendiente'); });
-  it.each(['email', 'password'])('F3 cambiar %s cierra sin preguntar y conserva borradores', async field => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    const { container } = renderApp();
-    await waitFor(() => expect(tokenStore.get()).toBe('access-token'));
-    writeDraft();
-    fireEvent.click(screen.getByRole('button', { name: 'Editar datos' }));
-    fireEvent.change(passwordField('currentPassword'), { target: { value: 'Actual123' } });
-    if (field === 'email') fireEvent.change(container.querySelector('input[name=email]')!, { target: { value: 'otra@example.test' } });
-    else for (const name of ['newPassword', 'confirmNewPassword']) fireEvent.change(passwordField(name), { target: { value: 'Nueva1234' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
-    await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledOnce());
-    await waitFor(() => expect(tokenStore.get()).toBeNull());
-    expect(confirm).not.toHaveBeenCalled();
-    expect(localStorage.getItem('user')).toBeNull();
-    act(() => { draftStore.activate('user-1'); });
-    expect(draftStore.get('notes:n')?.fields.content).toBe('Pendiente');
-  });
+  const writeDraft = () =>
+    act(() => {
+      draftStore.set(
+        { id: 'n', title: 'Nota', content: 'Servidor' },
+        'notes:n',
+        'content',
+        'Pendiente'
+      );
+    });
+  it.each(['email', 'password'])(
+    'F3 cambiar %s cierra sin preguntar y conserva borradores',
+    async field => {
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      const { container } = renderApp();
+      await waitFor(() => expect(tokenStore.get()).toBe('access-token'));
+      writeDraft();
+      fireEvent.click(screen.getByRole('button', { name: 'Editar datos' }));
+      fireEvent.change(passwordField('currentPassword'), { target: { value: 'Actual123' } });
+      if (field === 'email')
+        fireEvent.change(container.querySelector('input[name=email]')!, {
+          target: { value: 'otra@example.test' },
+        });
+      else
+        for (const name of ['newPassword', 'confirmNewPassword'])
+          fireEvent.change(passwordField(name), { target: { value: 'Nueva1234' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+      await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledOnce());
+      await waitFor(() => expect(tokenStore.get()).toBeNull());
+      expect(confirm).not.toHaveBeenCalled();
+      expect(localStorage.getItem('user')).toBeNull();
+      act(() => {
+        draftStore.activate('user-1');
+      });
+      expect(draftStore.get('notes:n')?.fields.content).toBe('Pendiente');
+    }
+  );
   it('F3 la baja cierra sin preguntar y descarta borradores', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     renderApp();
     await waitFor(() => expect(tokenStore.get()).toBe('access-token'));
     writeDraft();
-    fireEvent.change(screen.getByLabelText('Contraseña actual para la baja'), { target: { value: 'Actual123' } });
+    fireEvent.change(screen.getByLabelText('Contraseña actual para la baja'), {
+      target: { value: 'Actual123' },
+    });
     fireEvent.click(screen.getByText('Revisar baja de cuenta'));
-    fireEvent.change(await screen.findByLabelText('Escribe ELIMINAR'), { target: { value: 'ELIMINAR' } });
+    fireEvent.change(await screen.findByLabelText('Escribe ELIMINAR'), {
+      target: { value: 'ELIMINAR' },
+    });
     fireEvent.click(screen.getByText('Confirmar baja de cuenta'));
     await waitFor(() => expect(accountService.deleteUserAccount).toHaveBeenCalledOnce());
     await waitFor(() => expect(tokenStore.get()).toBeNull());

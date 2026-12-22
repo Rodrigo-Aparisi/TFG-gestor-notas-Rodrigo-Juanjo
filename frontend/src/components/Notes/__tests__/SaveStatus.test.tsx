@@ -64,9 +64,23 @@ it('el texto sigue disponible para copiar y descartar aunque la tarjeta desapare
 it('F2 solo ofrece el borrador cuando su tarjeta se desmonta', () => {
   function Card() {
     const drafts = useNoteDrafts(vi.fn());
-    return <><input aria-label="Editar texto" value={drafts.valueOf(note, 'content')} onChange={e => drafts.setField(note, 'content', e.target.value)} /><SaveStatus note={note} drafts={drafts} /></>;
+    return (
+      <>
+        <input
+          aria-label="Editar texto"
+          value={drafts.valueOf(note, 'content')}
+          onChange={e => drafts.setField(note, 'content', e.target.value)}
+        />
+        <SaveStatus note={note} drafts={drafts} />
+      </>
+    );
   }
-  const view = render(<><Card /><PendingDrafts /></>);
+  const view = render(
+    <>
+      <Card />
+      <PendingDrafts />
+    </>
+  );
   fireEvent.change(screen.getByLabelText('Editar texto'), { target: { value: 'Pendiente' } });
   expect(screen.queryByText('Texto sin guardar')).toBeNull();
   view.rerender(<PendingDrafts />);

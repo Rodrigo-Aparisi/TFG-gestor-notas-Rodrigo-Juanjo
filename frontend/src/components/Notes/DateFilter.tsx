@@ -24,7 +24,7 @@ const DateFilter: React.FC<DateFilterProps> = ({
   const [localEnd, setEndDate] = useState<Date | null>(null);
   const startDate = range ? range.startDate : localStart;
   const endDate = range ? range.endDate : localEnd;
-  const [isFiltering, setIsFiltering] = useState(false);
+  const isFiltering = startDate !== null;
 
   const calendarRef = useRef<HTMLDivElement>(null);
 
@@ -42,7 +42,6 @@ const DateFilter: React.FC<DateFilterProps> = ({
             ? { startDate: date, endDate: startDate }
             : { startDate, endDate: date }
       );
-      setIsFiltering(true);
       return;
     }
     if (!startDate || (startDate && endDate)) {
@@ -76,7 +75,6 @@ const DateFilter: React.FC<DateFilterProps> = ({
 
           return noteDate >= startDate && noteDate <= adjustedEndDate;
         });
-        setIsFiltering(true);
         onDateFilter(filtered);
       } else {
         // Filtrar por día específico
@@ -84,7 +82,6 @@ const DateFilter: React.FC<DateFilterProps> = ({
           const noteDate = new Date(note.created_at);
           return noteDate.toDateString() === startDate.toDateString();
         });
-        setIsFiltering(true);
         onDateFilter(filtered);
       }
     }
@@ -151,7 +148,6 @@ const DateFilter: React.FC<DateFilterProps> = ({
   const handleClearFilter = () => {
     setStartDate(null);
     setEndDate(null);
-    setIsFiltering(false);
     onClearFilter();
   };
 
