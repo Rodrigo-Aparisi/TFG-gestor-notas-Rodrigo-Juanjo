@@ -169,12 +169,9 @@ const NotesContent: React.FC<NotesContentProps> = ({
 
       {/* Active group header */}
       {activeGroup && (
-        <div
-          className="active-group-header"
-          style={{ color: groups.find(g => g.id === activeGroup)?.color || '#f1c40f' }}
-        >
+        <h1 className="active-group-header">
           {groups.find(g => g.id === activeGroup)?.name || 'Todas las notas'}
-        </div>
+        </h1>
       )}
 
       {/* Bulk actions menu */}

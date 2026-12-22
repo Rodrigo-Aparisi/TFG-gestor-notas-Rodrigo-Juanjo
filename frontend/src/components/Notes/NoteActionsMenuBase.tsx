@@ -14,31 +14,6 @@ export interface NoteActionsMenuBaseProps {
   cssClass?: string;
 }
 
-const menuItemStyle: React.CSSProperties = {
-  width: '100%',
-  padding: '12px 16px',
-  cursor: 'pointer',
-  display: 'flex',
-  alignItems: 'center',
-  color: '#333',
-  transition: 'background-color 0.2s',
-  background: 'none',
-  border: 'none',
-  textAlign: 'left',
-};
-
-const dropdownStyle: React.CSSProperties = {
-  position: 'absolute',
-  backgroundColor: '#fff',
-  boxShadow: '0px 8px 16px 0px rgba(0,0,0,0.2)',
-  borderRadius: '4px',
-  zIndex: 9999,
-  minWidth: '180px',
-  overflow: 'hidden',
-  color: '#333',
-  padding: '5px 0',
-};
-
 // Shared module-level selection state per instance isn't possible with a single variable;
 // each consumer exports their own. This base component manages its own internal selection tracking.
 let _savedSelection: { start: number; end: number; textareaId: string } | null = null;
@@ -165,9 +140,8 @@ const NoteActionsMenuBase: React.FC<NoteActionsMenuBaseProps> = ({
             ReactDOM.createPortal(
               <div
                 role="menu"
-                className="portal-menu-dropdown"
+                className="portal-menu-dropdown floating-menu"
                 style={{
-                  ...dropdownStyle,
                   top: `${menuPosition.top}px`,
                   left: `${menuPosition.left}px`,
                 }}
@@ -182,18 +156,8 @@ const NoteActionsMenuBase: React.FC<NoteActionsMenuBaseProps> = ({
                     onInsertList(noteId, 'bullet', isNewNote);
                     afterAction();
                   }}
-                  style={menuItemStyle}
-                  onMouseOver={e => {
-                    e.currentTarget.style.backgroundColor = '#f8f9fa';
-                  }}
-                  onMouseOut={e => {
-                    e.currentTarget.style.backgroundColor = 'transparent';
-                  }}
                 >
-                  <LocalIcon
-                    className="fas fa-list-ul"
-                    style={{ marginRight: '10px', width: '16px', color: '#f1c40f' }}
-                  />
+                  <LocalIcon className="fas fa-list-ul" />
                   Lista con viñetas
                 </button>
                 <button
@@ -204,18 +168,8 @@ const NoteActionsMenuBase: React.FC<NoteActionsMenuBaseProps> = ({
                     onInsertList(noteId, 'number', isNewNote);
                     afterAction();
                   }}
-                  style={menuItemStyle}
-                  onMouseOver={e => {
-                    e.currentTarget.style.backgroundColor = '#f8f9fa';
-                  }}
-                  onMouseOut={e => {
-                    e.currentTarget.style.backgroundColor = 'transparent';
-                  }}
                 >
-                  <LocalIcon
-                    className="fas fa-list-ol"
-                    style={{ marginRight: '10px', width: '16px', color: '#f1c40f' }}
-                  />
+                  <LocalIcon className="fas fa-list-ol" />
                   Lista numerada
                 </button>
               </div>,
@@ -245,9 +199,8 @@ const NoteActionsMenuBase: React.FC<NoteActionsMenuBaseProps> = ({
               ReactDOM.createPortal(
                 <div
                   role="menu"
-                  className="portal-menu-dropdown"
+                  className="portal-menu-dropdown floating-menu"
                   style={{
-                    ...dropdownStyle,
                     top: `${menuPosition.top}px`,
                     left: `${menuPosition.left}px`,
                   }}
@@ -262,18 +215,8 @@ const NoteActionsMenuBase: React.FC<NoteActionsMenuBaseProps> = ({
                       onExport('pdf', noteId);
                       afterAction();
                     }}
-                    style={menuItemStyle}
-                    onMouseOver={e => {
-                      e.currentTarget.style.backgroundColor = '#f8f9fa';
-                    }}
-                    onMouseOut={e => {
-                      e.currentTarget.style.backgroundColor = 'transparent';
-                    }}
                   >
-                    <LocalIcon
-                      className="fas fa-file-pdf"
-                      style={{ marginRight: '10px', width: '16px', color: '#f1c40f' }}
-                    />
+                    <LocalIcon className="fas fa-file-pdf" />
                     PDF
                   </button>
                   <button
@@ -284,18 +227,8 @@ const NoteActionsMenuBase: React.FC<NoteActionsMenuBaseProps> = ({
                       onExport('txt', noteId);
                       afterAction();
                     }}
-                    style={menuItemStyle}
-                    onMouseOver={e => {
-                      e.currentTarget.style.backgroundColor = '#f8f9fa';
-                    }}
-                    onMouseOut={e => {
-                      e.currentTarget.style.backgroundColor = 'transparent';
-                    }}
                   >
-                    <LocalIcon
-                      className="fas fa-file-alt"
-                      style={{ marginRight: '10px', width: '16px', color: '#f1c40f' }}
-                    />
+                    <LocalIcon className="fas fa-file-alt" />
                     TXT
                   </button>
                 </div>,

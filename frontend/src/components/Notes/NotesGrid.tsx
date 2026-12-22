@@ -18,21 +18,9 @@ const NotesGrid: React.FC<NotesGridProps> = ({
 }) => {
   if (isLoading) {
     return (
-      <div
-        className="notes-grid-skeleton"
-        style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', padding: '16px' }}
-      >
+      <div className="notes-grid-skeleton">
         {Array.from({ length: 6 }).map((_, i) => (
-          <div
-            key={i}
-            className="note-card-skeleton animate-pulse"
-            style={{
-              width: '200px',
-              height: '160px',
-              borderRadius: '8px',
-              backgroundColor: '#e0e0e0',
-            }}
-          />
+          <div key={i} className="note-card-skeleton motion-safe:animate-pulse" />
         ))}
       </div>
     );

@@ -1,8 +1,9 @@
 import { useNoteDrafts } from '../../hooks/useNoteDrafts';
 import { useTextEditor } from '../../hooks/useTextEditor';
+import { useResizeOnWidthChange } from '../../hooks/useTextareaResize';
 import SaveStatus from './SaveStatus';
 import { LocalIcon } from '../LocalIcon';
-import React, { useState, memo } from 'react';
+import React, { useEffect, useRef, useState, memo } from 'react';
 import { noteService } from '../../services/api';
 import NoteImage from './NoteImage';
 import NoteActionsMenu from './NoteActionsMenu';
@@ -42,6 +43,12 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
   const setEditedTitle = (value: string) => drafts.setField(note, 'title', value);
   const setEditedContent = (value: string) => drafts.setField(note, 'content', value);
   const [isSaving, setIsSaving] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const isFocused = focusedNoteId === note.id;
+  useEffect(() => {
+    if (textareaRef.current) autoResizeTextarea(textareaRef.current);
+  }, [editedContent, isFocused, autoResizeTextarea]);
+  useResizeOnWidthChange(textareaRef, autoResizeTextarea);
   const isEditable = note.can_edit === true;
   const handleUpdateNote = () => {
     if (isEditable) return drafts.commit(note);
@@ -135,11 +142,7 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
         isEditable ? 'editable-note' : ''
       }`}
       onClick={e => !focusedNoteId && handleFocus(note.id, e)}
-      style={{
-        backgroundColor: note.color || undefined,
-        borderColor: isEditable ? '#2ecc71' : '#ccc',
-        borderWidth: isEditable ? '2px' : '1px',
-      }}
+      style={{ backgroundColor: note.color || undefined }}
       data-note-id={note.id}
     >
       {/* Indicador de edición */}
@@ -187,19 +190,15 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
           readOnly={!isEditable}
           onBlur={isEditable ? handleUpdateNote : undefined}
           onClick={e => e.stopPropagation()}
-          ref={textarea => {
-            if (textarea) {
-              autoResizeTextarea(textarea);
-            }
-          }}
+          ref={textareaRef}
         />
 
         {!isEditable && (
           <div className="note-actions-bottom">
-            <button type="button" onClick={() => handleExport('txt')}>
+            <button type="button" className="share-secondary" onClick={() => handleExport('txt')}>
               Exportar TXT
             </button>
-            <button type="button" onClick={() => handleExport('pdf')}>
+            <button type="button" className="share-secondary" onClick={() => handleExport('pdf')}>
               Exportar PDF
             </button>
           </div>
@@ -223,6 +222,7 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
         {handleLeaveSharedNote && (
           <button
             type="button"
+            className="share-secondary leave-shared-note"
             disabled={isSaving}
             onClick={async e => {
               e.stopPropagation();

@@ -36,7 +36,7 @@ const GroupSidebar: React.FC<GroupSidebarProps> = ({
           onClick={() => onGroupSelect('main')}
           onKeyDown={e => e.key === 'Enter' && onGroupSelect('main')}
         >
-          <div className="group-color" style={{ backgroundColor: '#f1c40f' }} />
+          <div className="group-color group-color-main" />
           <span className="group-name">Todas las notas</span>
         </div>
 
@@ -111,7 +111,7 @@ const GroupSidebar: React.FC<GroupSidebarProps> = ({
             </div>
           ))}
 
-        <div className="mt-4 border-t pt-2">
+        <div className="group-trash">
           <div
             className={`group-item ${activeGroup === 'trash' ? 'active' : ''}`}
             role="option"
@@ -120,10 +120,8 @@ const GroupSidebar: React.FC<GroupSidebarProps> = ({
             onClick={() => onGroupSelect('trash')}
             onKeyDown={e => e.key === 'Enter' && onGroupSelect('trash')}
           >
-            <div className="group-color" style={{ backgroundColor: '#e74c3c' }} />
-            <span className="group-name" style={{ color: '#e74c3c' }}>
-              Papelera
-            </span>
+            <div className="group-color group-color-trash" />
+            <span className="group-name">Papelera</span>
           </div>
         </div>
       </div>

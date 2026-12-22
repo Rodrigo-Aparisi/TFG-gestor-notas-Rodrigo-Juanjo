@@ -1,4 +1,23 @@
-import { useCallback, useEffect } from 'react';
+import { RefObject, useCallback, useEffect } from 'react';
+
+// La rejilla puede cambiar el ancho de la nota después de medir el texto: con otro ancho, otro alto
+export function useResizeOnWidthChange(
+  ref: RefObject<HTMLTextAreaElement>,
+  resize?: (element: HTMLTextAreaElement) => void
+) {
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || !resize || typeof ResizeObserver === 'undefined') return;
+    let width = 0;
+    const observer = new ResizeObserver(() => {
+      if (element.clientWidth === width) return;
+      width = element.clientWidth;
+      resize(element);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref, resize]);
+}
 
 export function useTextareaResize() {
   const autoResizeTextarea = useCallback((element: HTMLTextAreaElement) => {

@@ -122,7 +122,7 @@ const CreateNoteForm: React.FC<CreateNoteFormProps> = ({
                 Cancelar
               </button>
               <button
-                className="create-button"
+                className="create-button btn-primary"
                 onClick={async () => {
                   if (await handleCreateNote()) setIsExpanded(false);
                 }}

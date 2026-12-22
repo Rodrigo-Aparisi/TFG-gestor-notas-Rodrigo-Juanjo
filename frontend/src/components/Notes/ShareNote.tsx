@@ -68,7 +68,7 @@ const ShareNote: React.FC<ShareNoteProps> = ({ noteId }) => {
           Permitir edición
         </label>
         <button
-          className="share-button"
+          className="share-button btn-primary"
           onClick={share}
           disabled={isSharing || !recipient.selected}
         >

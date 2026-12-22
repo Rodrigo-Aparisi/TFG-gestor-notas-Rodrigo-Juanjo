@@ -1,143 +1,73 @@
-/* NOTA: se eliminó el reset global (html, body, #root, *) que vivía aquí.
-   `#root { width: 85% }` se filtraba a toda la app y estrechaba el contenido
-   dejando una banda lateral. Los resets globales están en App.css/index.css. */
-
-/* === CONTENEDOR PRINCIPAL === */
-.notes-container {
-  width: 100%;
-  min-height: 100%;
-  padding: 20px;
-  margin-top: 12px;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
 /* === FORMULARIO DE CREACIÓN === */
-.create-note {
-  background: var(--note-card-bg);
+:where(.notes-layout, .groups-layout) .create-note {
+  background: var(--color-card);
   border-radius: 8px;
   padding: 15px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
   width: min(450px, 100%);
   overflow: hidden;
-  transition: max-height 0.3s ease;
   position: relative;
   z-index: 1;
   max-width: 600px;
   margin: 0 auto 10px auto;
 }
 
-.create-note.expanded {
-  max-height: 500px;
-}
-
-.create-note input,
-.create-note textarea {
+:where(.notes-layout, .groups-layout) .create-note input,
+:where(.notes-layout, .groups-layout) .create-note textarea {
   width: 100%;
   border: none;
-  outline: none;
-  font-size: 16px;
   padding: 8px;
   background: transparent;
-  color: var(--note-input-color);
 }
 
-.create-note textarea {
-  font-size: 14px;
+:where(.notes-layout, .groups-layout) .create-note textarea {
   resize: none;
   min-height: 60px;
   max-height: 200px;
   overflow: auto;
 }
 
-/* Estilos del scrollbar para el textarea */
-.create-note textarea::-webkit-scrollbar,
-.note-card textarea::-webkit-scrollbar {
-  width: 8px;
-}
-
-.create-note textarea::-webkit-scrollbar-track,
-.note-card textarea::-webkit-scrollbar-track {
-  background: rgba(54, 54, 54, 0.8);
-  border-radius: 4px;
-  margin: 2px;
-}
-
-.create-note textarea::-webkit-scrollbar-thumb,
-.note-card textarea::-webkit-scrollbar-thumb {
-  background: var(--dorado);
-  border-radius: 4px;
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-
-.create-note textarea::placeholder {
-  color: var(--note-placeholder-color);
-  opacity: 1;
-  transition: opacity 0.2s ease;
-}
-
-.create-note:hover textarea::placeholder,
-.create-note textarea:focus::placeholder {
-  opacity: 1;
-}
-
-.create-note:hover textarea,
-.create-note textarea:focus {
+:where(.notes-layout, .groups-layout) .create-note textarea::placeholder {
+  color: var(--color-muted);
   opacity: 1;
 }
 
 /* === GRID Y TARJETAS === */
-.masonry-grid {
+:where(.notes-layout, .groups-layout) .masonry-grid {
   display: flex;
   margin-left: -15px;
   width: calc(100% + 15px);
 }
 
-.masonry-grid_column {
+:where(.notes-layout, .groups-layout) .masonry-grid_column {
   padding-left: 15px;
-  background-clip: padding-box;
 }
 
-.masonry-grid_column > .note-card {
+:where(.notes-layout, .groups-layout) .masonry-grid_column > .note-card {
   margin-bottom: 15px;
 }
 
-.note-card {
+:where(.notes-layout, .groups-layout) .note-card {
   position: relative;
-  padding: 15px;
-  border: 1px solid #ffc600;
+  padding: 36px 15px 15px;
+  border: 1px solid var(--color-line);
   border-radius: 8px;
-  background-color: var(--note-card-bg);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  background-color: var(--color-card);
   width: 100%;
   outline: none;
-  color: var(--note-input-color);
+  color: var(--color-muted);
 }
-.create-note textarea:focus::placeholder {
-  opacity: 1;
-}
-
-.note-actions {
+:where(.notes-layout, .groups-layout) .note-actions {
   position: absolute;
   top: 8px;
   right: 8px;
   display: flex;
   gap: 8px;
-  opacity: 0;
-  transition: opacity 0.2s ease;
-}
-
-.note-card:hover .note-actions {
-  opacity: 1;
 }
 
 /* Estilo para la fecha de creación */
-.note-date {
+:where(.notes-layout, .groups-layout) .note-date {
   font-size: 12px;
-  color: #999;
+  color: var(--color-muted);
   margin-top: -10px;
   margin-bottom: 15px;
   padding-left: 2px;
@@ -145,32 +75,31 @@
 }
 
 /* Ajuste para la fecha en notas enfocadas */
-.note-card.focused .note-date {
+:where(.notes-layout, .groups-layout) .note-card.focused .note-date {
   text-align: center;
   font-size: 13px;
   margin-top: -8px;
 }
 
 /* Focus Indicator */
-.focus-indicator {
+:where(.notes-layout, .groups-layout) .focus-indicator {
   position: absolute;
   bottom: 0;
   left: 0;
   width: 30px;
   height: 30px;
   background-color: transparent;
-  transition: background-color 0.3s ease;
   cursor: pointer;
   border-bottom-left-radius: 8px;
   z-index: 2;
 }
 
-.note-card:hover .focus-indicator {
-  background-color: #f1c40f;
+:where(.notes-layout, .groups-layout) .note-card:hover .focus-indicator {
+  background-color: var(--color-field);
 }
 
-.note-card.focused .focus-indicator {
-  background-color: #f1c40f;
+:where(.notes-layout, .groups-layout) .note-card.focused .focus-indicator {
+  background-color: var(--color-gold);
   position: absolute;
   top: 0px;
   left: 0px;
@@ -181,18 +110,18 @@
   border-bottom-left-radius: 0px;
 }
 
-.focus-indicator:hover {
-  background-color: #e1b40f !important;
+:where(.notes-layout, .groups-layout) .focus-indicator:hover {
+  background-color: var(--color-field);
 }
 
-.note-card .note-content {
+:where(.notes-layout, .groups-layout) .note-card .note-content {
   display: flex;
   flex-direction: column;
   flex: 1;
   width: 100%;
 }
 
-.note-card.focusing {
+:where(.notes-layout, .groups-layout) .note-card.focusing {
   position: fixed;
   z-index: 1000;
   margin: 0;
@@ -201,49 +130,39 @@
   top: var(--original-top);
   left: var(--original-left);
   transform: none;
-  transition: none;
 }
 
 /* Animación desde la izquierda */
-.note-card.focusing[data-column-position='left'].focused {
+:where(.notes-layout, .groups-layout) .note-card.focusing[data-column-position='left'].focused {
   transform-origin: left center;
-  animation: none;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.note-card.focusing[data-column-position='left'] {
+:where(.notes-layout, .groups-layout) .note-card.focusing[data-column-position='left'] {
   transform-origin: left center;
 }
 
 /* Animación desde la derecha */
-.note-card.focusing[data-column-position='right'].focused {
+:where(.notes-layout, .groups-layout) .note-card.focusing[data-column-position='right'].focused {
   transform-origin: right center;
-  animation: none;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.note-card.focusing[data-column-position='right'] {
+:where(.notes-layout, .groups-layout) .note-card.focusing[data-column-position='right'] {
   transform-origin: right center;
 }
 
 /* === INPUTS Y TEXTAREAS === */
-.note-card input,
-.note-card textarea {
+:where(.notes-layout, .groups-layout) .note-card input,
+:where(.notes-layout, .groups-layout) .note-card textarea {
   width: 100%;
-  border: 1px solid;
-  border-radius: 4px;
   padding: 8px;
-  transition: all 0.2s ease;
   tab-size: 4;
   margin-top: 10px;
   background: transparent;
-  color: var(--note-input-color);
 }
 
-.note-card input {
+:where(.notes-layout, .groups-layout) .note-card input {
   width: 100%;
   margin-bottom: 15px;
-  font-size: 16px;
   font-weight: 500;
   border: none;
   padding: 8px 0;
@@ -252,17 +171,14 @@
   white-space: nowrap;
 }
 
-.note-card textarea {
+:where(.notes-layout, .groups-layout) .note-card textarea {
   width: 100%;
   min-height: 10px;
   resize: none;
   overflow-y: auto;
   line-height: 1.5;
-  font-size: 14px;
   padding: 8px 8px;
   border: none;
-  background-color: var(--note-textarea-bg);
-  transition: height 0.2s ease;
   word-wrap: break-word;
   overflow-wrap: break-word;
   white-space: pre-wrap;
@@ -272,12 +188,12 @@
   padding-left: 20px;
 }
 
-.note-card textarea::placeholder {
-  color: var(--note-placeholder-color);
+:where(.notes-layout, .groups-layout) .note-card textarea::placeholder {
+  color: var(--color-muted);
 }
 
 /* === ESTADOS FOCUSED === */
-.note-card.focused {
+:where(.notes-layout, .groups-layout) .note-card.focused {
   position: fixed;
   width: min(800px, 90vw);
   height: auto;
@@ -288,80 +204,20 @@
   opacity: 1;
   z-index: 1000;
   padding: 40px;
-  background: var(--note-card-bg);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  background: var(--color-card);
   pointer-events: auto;
-  will-change: transform;
-  transition:
-    transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-    width 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-    height 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   display: flex;
   flex-direction: column;
   overflow-y: auto;
 }
 
 /* Estilo para el scrollbar de la nota enfocada */
-.note-card.focused::-webkit-scrollbar {
-  width: 8px;
-}
-
-.note-card.focused::-webkit-scrollbar-track {
-  background: rgba(54, 54, 54, 0.8);
-  border-radius: 4px;
-  margin: 2px;
-}
-
-.note-card.focused::-webkit-scrollbar-thumb {
-  background: var(--dorado, #f1c40f);
-  border-radius: 4px;
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
 
 /* Modificar las animaciones para evitar el movimiento con el cursor */
-@keyframes expandFromLeft {
-  0% {
-    transform: translate(0, 0) scale(1);
-    opacity: 1;
-  }
-  50% {
-    transform: translate(10%, -25%) scale(1.1);
-    opacity: 0.9;
-  }
-  100% {
-    transform: translate(-50%, -50%) scale(1);
-    top: 50%;
-    left: 50%;
-    width: min(800px, 90vw);
-    opacity: 1;
-  }
-}
-
-@keyframes expandFromRight {
-  0% {
-    transform: translate(0, 0) scale(1);
-    opacity: 1;
-  }
-  50% {
-    transform: translate(-10%, -25%) scale(1.1);
-    opacity: 0.9;
-  }
-  100% {
-    transform: translate(-50%, -50%) scale(1);
-    top: 50%;
-    left: 50%;
-    width: min(800px, 90vw);
-    opacity: 1;
-  }
-}
 
 /* Añadir esta regla para prevenir que el foco se mueva con el cursor */
-.note-card.focused:hover {
-  transform: translate(-50%, -50%);
-}
 
-.note-card.focused .note-content {
+:where(.notes-layout, .groups-layout) .note-card.focused .note-content {
   width: 100%;
   height: auto;
   max-height: none;
@@ -374,9 +230,8 @@
   padding-bottom: 20px;
 }
 
-.note-card.focused input {
+:where(.notes-layout, .groups-layout) .note-card.focused input {
   text-align: center;
-  font-size: 1.5em;
   margin-bottom: 10px;
   width: 100%;
   white-space: normal;
@@ -384,18 +239,14 @@
   overflow: visible;
 }
 
-.note-card.focused textarea {
+:where(.notes-layout, .groups-layout) .note-card.focused textarea {
   max-height: 60vh;
   resize: none;
   overflow: auto;
   padding: 20px;
   width: 100%;
-  border-radius: 8px;
-  background-color: var(--note-textarea-bg);
-  font-size: 1.2em;
   line-height: 1.6;
   margin-bottom: 45px;
-  transition: height 0.2s ease;
   word-wrap: break-word;
   overflow-wrap: break-word;
   white-space: pre-wrap;
@@ -404,196 +255,110 @@
 }
 
 /* === BOTONES === */
-button {
-  background: #f1c40f;
-  color: #000;
-  border: none;
-  padding: 8px 16px;
-  border-radius: 4px;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  font-weight: 600;
-}
 
-button:hover {
-  opacity: 0.9;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-}
-
-button:focus {
-  outline: 2px solid #f1c40f;
-  outline-offset: 2px;
-}
-
-.create-note .button-container {
+:where(.notes-layout, .groups-layout) .create-note .button-container {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-top: 10px;
   padding-top: 10px;
-  border-top: 1px solid #eee;
+  border-top: 1px solid var(--color-line);
 }
 
-.button-container {
+:where(.notes-layout, .groups-layout) .button-container {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
 }
 
-.cancel-button {
-  background: #e0e0e0;
-  color: #333;
-}
-
-.create-button {
-  background: #f1c40f;
-  color: #000;
-}
-
-.create-note .left-actions {
+:where(.notes-layout, .groups-layout) .create-note .left-actions {
   display: flex;
   gap: 8px;
 }
 
-.create-note .right-actions {
+:where(.notes-layout, .groups-layout) .create-note .right-actions {
   display: flex;
   gap: 8px;
 }
 
-.action-button {
+:where(.notes-layout, .groups-layout) .action-button {
   background: transparent;
   border: none;
   padding: 5px;
-  cursor: pointer;
-  color: #666;
-  transition: all 0.2s ease;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.action-button:hover {
-  color: #000;
-  transform: scale(1.1);
-}
-
-.action-button.marked {
-  color: #f1c40f;
-}
-
-.action-button.pinned {
-  color: #2ecc71;
-}
-
-.action-button i {
+:where(.notes-layout, .groups-layout) .action-button i {
   font-size: 1.2rem;
 }
 
-.note-actions-bottom {
+:where(.notes-layout, .groups-layout) .note-actions-bottom {
   bottom: 10px;
   left: 0;
   right: 0;
   padding: 0 15px;
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   justify-content: space-between;
   align-items: center;
-  opacity: 0;
-  transition: opacity 0.3s ease;
 }
 
-.note-card.focused .note-actions-bottom {
+:where(.notes-layout, .groups-layout) .note-card.focused .note-actions-bottom {
   bottom: 20px;
   left: 20px;
   padding: 0 20px;
 }
 
-.note-card.focused .delete-button {
+:where(.notes-layout, .groups-layout) .note-card.focused .delete-button {
   bottom: 20px;
   right: 20px;
   margin: 0;
   padding: 10px 20px;
-  font-size: 0.9em;
-}
-
-.note-card:hover .note-actions-bottom,
-.note-card:hover .delete-button,
-.note-card.focused .note-actions-bottom,
-.note-card.focused .delete-button {
-  opacity: 1;
 }
 
 /* === BOTÓN DE LISTA === */
-.list-buttons {
-  display: flex;
-  gap: 8px;
-}
 
-.list-button {
+:where(.notes-layout, .groups-layout) .list-button {
   background: transparent;
   border: none;
   padding: 8px;
-  cursor: pointer;
-  color: #f1c40f;
-  transition: all 0.2s ease;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 32px;
   height: 32px;
-  border-radius: 4px;
 }
 
-.list-button:hover {
-  color: var(--dorado);
-  transform: scale(1.1);
-  background-color: rgba(241, 196, 15, 0.1);
-}
-
-.list-button i {
+:where(.notes-layout, .groups-layout) .list-button i {
   font-size: 1.1rem;
 }
 
 /* === BOTÓN DE ELIMINAR === */
-.delete-button {
+:where(.notes-layout, .groups-layout) .delete-button {
   bottom: 10px;
   right: 10px;
-  background: #ff4757;
-  color: white;
-  border: none;
   padding: 6px 12px;
-  border-radius: 4px;
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  font-size: 0.9em;
 }
 
-.delete-button:hover {
-  background: #c0392b;
-}
-
-.note-card:hover .delete-button,
-.note-card.focused .delete-button {
-  opacity: 1;
-}
-
-/* === IMAGEN DE NOTAS === */
 /* Contenedor de imágenes */
-.note-images {
+:where(.notes-layout, .groups-layout) .note-images {
   width: 100%;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.note-image-container {
+:where(.notes-layout, .groups-layout) .note-image-container {
   position: relative;
   width: 100%;
   border-radius: 8px;
   overflow: hidden;
 }
 
-.note-image-container img {
+:where(.notes-layout, .groups-layout) .note-image-container img {
   position: absolute;
   top: 0;
   left: 0;
@@ -602,42 +367,21 @@ button:focus {
   object-fit: contain;
 }
 
-.note-image-container::before {
+:where(.notes-layout, .groups-layout) .note-image-container::before {
   content: '';
   display: block;
   padding-top: 56.25%;
 }
 
-.note-image {
+:where(.notes-layout, .groups-layout) .note-image {
   width: 100%;
   height: auto;
   display: block;
   object-fit: contain;
 }
 
-.note-image:hover {
-  transform: scale(1.02);
-}
-
-.image-loading {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  height: 200px;
-  background-color: #f5f5f5;
-}
-
-.image-error {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  height: 100px;
-  background-color: #fee;
-  color: #c00;
-}
-
 /* Ajustes para notas enfocadas */
-.note-card.focused .note-images {
+:where(.notes-layout, .groups-layout) .note-card.focused .note-images {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 12px;
@@ -646,191 +390,160 @@ button:focus {
   margin: 0 auto;
 }
 
-.note-card.focused .note-images:has(.note-image-container:only-child) {
+:where(.notes-layout, .groups-layout)
+  .note-card.focused
+  .note-images:has(.note-image-container:only-child) {
   display: flex;
   justify-content: center;
   max-width: 400px;
   margin: 0 auto;
 }
 
-.note-card.focused .note-image-container:only-child {
+:where(.notes-layout, .groups-layout) .note-card.focused .note-image-container:only-child {
   width: 100%;
   max-width: 400px;
   max-height: 300px;
 }
 
-.note-card.focused .note-image-container:only-child .note-image {
+:where(.notes-layout, .groups-layout)
+  .note-card.focused
+  .note-image-container:only-child
+  .note-image {
   width: 100%;
   height: 100%;
   max-height: 300px;
   object-fit: contain;
 }
 
-.note-card.focused .note-image-container {
+:where(.notes-layout, .groups-layout) .note-card.focused .note-image-container {
   margin: 0;
   height: 100%;
   aspect-ratio: 1;
   max-height: 300px;
 }
 
-.note-image img {
+:where(.notes-layout, .groups-layout) .note-image img {
   width: 100%;
   height: auto;
   display: block;
   object-fit: cover;
 }
 
-.list-button i.fa-image {
-  color: #f1c40f;
+:where(.notes-layout, .groups-layout) .list-button i.fa-image {
+  color: var(--color-ink);
 }
 
-.note-card.focused .note-image,
-.note-card.focused .note-image-container:only-child .note-image {
+:where(.notes-layout, .groups-layout) .note-card.focused .note-image,
+:where(.notes-layout, .groups-layout)
+  .note-card.focused
+  .note-image-container:only-child
+  .note-image {
   width: 100%;
   height: 100%;
   max-height: 300px;
   object-fit: contain;
 }
 
-.note-image.loaded {
+:where(.notes-layout, .groups-layout) .note-image.loaded {
   opacity: 1;
 }
 
 /* Boton de eliminar notas */
-.delete-image-button {
+:where(.notes-layout, .groups-layout) .delete-image-button {
   position: absolute;
   top: 8px;
   right: 8px;
-  background: rgba(0, 0, 0, 0.5);
-  color: white;
-  border: none;
-  border-radius: 50%;
   width: 24px;
   height: 24px;
   display: flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
-  opacity: 0;
-  transition:
-    opacity 0.2s ease,
-    background-color 0.2s ease;
 }
 
-.note-image-container:hover .delete-image-button {
-  opacity: 1;
+/* Botón de fijar: dorado mientras la nota está fijada */
+:where(.notes-layout, .groups-layout) .action-button.pinned {
+  color: var(--color-gold);
 }
 
-.delete-image-button:hover {
-  background-color: rgba(0, 0, 0, 0.7);
+/* Mientras se cargan las notas */
+:where(.notes-layout, .groups-layout) .notes-grid-skeleton {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 16px 0;
+}
+
+:where(.notes-layout, .groups-layout) .note-card-skeleton {
+  width: 200px;
+  height: 160px;
+  border-radius: 8px;
+  background-color: var(--color-card);
+}
+
+:where(.notes-layout, .groups-layout) .error-message {
+  color: var(--color-danger);
+  font-size: 14px;
 }
 
 /* === OVERLAY === */
-.overlay {
+:where(.notes-layout, .groups-layout) .overlay {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(0, 0, 0, 0);
+  background-color: transparent;
   z-index: 999;
   visibility: hidden;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.overlay.active {
+:where(.notes-layout, .groups-layout) .overlay.active {
   opacity: 1;
   background-color: rgba(0, 0, 0, 0.7);
   visibility: visible;
 }
 
 /* === ESTADOS DE CARGA === */
-.loading {
+:where(.notes-layout, .groups-layout) .loading {
   opacity: 0.7;
   cursor: not-allowed;
 }
 
-/* === FEEDBACK === */
-.feedback-message {
-  position: fixed;
-  top: 20px;
-  right: 20px;
-  padding: 10px 20px;
-  background-color: #4caf50;
-  color: white;
-  border-radius: 4px;
-  z-index: 1000;
-  animation: fadeIn 0.3s ease-in;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-}
-
 /* === MENU SUPERIOR === */
-.bulk-actions-menu {
+:where(.notes-layout, .groups-layout) .bulk-actions-menu {
   position: relative;
   width: 100%;
-  min-width: 450px;
-  background-color: #1e1e1e;
+  background-color: var(--color-panel);
+  border: 1px solid var(--color-line);
   border-radius: 8px;
-  padding: 15px 20px;
+  padding: 12px 20px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-  opacity: 0;
-  max-height: 0;
-  overflow: hidden;
-  margin-bottom: 0;
-  transform-origin: top;
-  transition: all 0.3s ease-in-out;
-}
-
-.bulk-actions-menu.visible {
-  opacity: 1;
-  max-height: 60px;
   margin-bottom: 20px;
-  transform: scaleY(1);
+  z-index: 2;
 }
 
-.bulk-actions-menu .left-section {
-  color: #fff;
+:where(.notes-layout, .groups-layout) .bulk-actions-menu:not(.visible) {
+  display: none;
+}
+
+:where(.notes-layout, .groups-layout) .bulk-actions-menu .left-section {
+  color: var(--color-ink);
   font-size: 16px;
   font-weight: 500;
 }
 
-.bulk-actions-menu .right-section {
+:where(.notes-layout, .groups-layout) .bulk-actions-menu .right-section {
   display: flex;
   gap: 15px;
 }
 
-.bulk-delete-button {
-  background-color: #ff4757;
-  color: white;
-  border: none;
+:where(.notes-layout, .groups-layout) .bulk-delete-button {
   padding: 8px 16px;
-  border-radius: 4px;
-  cursor: pointer;
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 500;
-  transition: background-color 0.2s ease;
-}
-
-.bulk-delete-button:hover {
-  background-color: #ff6b81;
-}
-
-.has-marked-notes .note-actions {
-  opacity: 1;
-}
-
-.create-note,
-.bulk-actions-menu {
-  z-index: 2;
-}
-
-.bulk-actions-menu.visible ~ .masonry-grid .note-actions {
-  opacity: 1;
 }
 
 /* Sidebar Styles */
@@ -840,82 +553,82 @@ button:focus {
   min-height: 100vh;
 }
 
-.notes-sidebar {
+:where(.notes-layout, .groups-layout) .notes-sidebar {
   width: 250px;
   min-height: 100vh;
-  background: #1e1e1e;
+  background: var(--color-panel);
   padding: 20px;
-  color: #fff;
+  color: var(--color-ink);
   flex-shrink: 0;
 }
 
-.notes-main {
+:where(.notes-layout, .groups-layout) .notes-main {
   flex-grow: 1;
   min-width: 0;
   padding: 20px;
 }
 
 /* Grupos */
-.group-list {
+:where(.notes-layout, .groups-layout) .group-list {
   margin-top: 20px;
 }
 
-.group-item {
+:where(.notes-layout, .groups-layout) .group-item {
   display: flex;
   align-items: center;
   padding: 10px;
   margin-bottom: 8px;
   border-radius: 6px;
   cursor: pointer;
-  transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease;
-  border-left: 3px solid transparent;
 }
 
-.group-item:hover {
-  background-color: rgba(255, 255, 255, 0.1);
+:where(.notes-layout, .groups-layout) .group-item:hover {
+  background-color: var(--color-card);
 }
 
-.group-item.active {
-  background-color: rgba(255, 255, 255, 0.1);
-  border-left-color: currentColor;
-  color: inherit;
+:where(.notes-layout, .groups-layout) .group-color-main {
+  background-color: var(--color-gold);
 }
 
-.group-color {
+:where(.notes-layout, .groups-layout) .group-color-trash {
+  background-color: var(--color-danger);
+}
+
+:where(.notes-layout, .groups-layout) .group-item.active {
+  background-color: var(--color-chosen);
+}
+
+:where(.notes-layout, .groups-layout) .group-color {
   width: 12px;
   height: 12px;
   border-radius: 50%;
   margin-right: 10px;
 }
 
-.group-name {
+:where(.notes-layout, .groups-layout) .group-name {
   flex-grow: 1;
   font-size: 14px;
 }
 
-.active-group-header {
-  font-size: 24px;
-  font-weight: bold;
+:where(.notes-layout, .groups-layout) .active-group-header {
   margin-bottom: 20px;
-  padding: 10px 0;
-  text-align: center;
-  border-bottom: 2px solid;
-  width: 100%;
+  color: var(--color-ink);
+  font-size: 24px;
+  font-weight: 600;
 }
 
-.note-card.group-note {
+:where(.notes-layout, .groups-layout) .group-trash {
+  margin-top: 16px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-line);
+}
+
+:where(.notes-layout, .groups-layout) .note-card.group-note {
   border-width: 2px;
 }
 
-.notes-container.group-active {
-  border-top: 2px solid;
-  border-color: inherit;
-}
-
 /* Modal */
-.modal-overlay {
+:where(.notes-layout, .groups-layout) .modal-overlay {
   position: fixed;
   top: 0;
   left: 0;
@@ -928,109 +641,63 @@ button:focus {
   z-index: 1000;
 }
 
-.modal-content {
-  background: #fff;
-  padding: 20px;
-  border-radius: 8px;
-  width: 400px;
-  max-width: 90%;
-  color: #333;
-}
-
 /* === FORMULARIO DE GRUPO === */
-.form-group {
+:where(.notes-layout, .groups-layout) .form-group {
   margin-bottom: 20px;
   width: 100%;
 }
 
-.form-group label {
+:where(.notes-layout, .groups-layout) .form-group label {
   display: block;
   margin-bottom: 8px;
   font-weight: 500;
-  color: #f1f1f1;
+  color: var(--color-ink);
   font-size: 14px;
 }
 
-.form-group input {
+:where(.notes-layout, .groups-layout) .form-group input {
   width: 100%;
   padding: 12px 15px;
-  border: 1px solid rgba(241, 196, 15, 0.3);
-  border-radius: 6px;
-  font-size: 14px;
-  transition: all 0.2s ease;
-  background-color: #1e1e1e;
-  color: #fff;
 }
 
-.form-group input:focus {
-  border-color: #f1c40f;
-  box-shadow: 0 0 0 2px rgba(241, 196, 15, 0.2);
-  outline: none;
-}
-
-.form-group input[type='color'] {
+:where(.notes-layout, .groups-layout) .form-group input[type='color'] {
   height: 44px;
   padding: 4px;
   cursor: pointer;
 }
 
-.form-group input::placeholder {
-  color: rgba(255, 255, 255, 0.5);
+:where(.notes-layout, .groups-layout) .form-group input::placeholder {
+  color: var(--color-muted);
   opacity: 0.8;
 }
 
 /* Botones del formulario */
-.modal-actions {
+:where(.notes-layout, .groups-layout) .modal-actions {
   display: flex;
   justify-content: flex-end;
   gap: 12px;
   margin-top: 25px;
 }
 
-.modal-actions button {
+:where(.notes-layout, .groups-layout) .modal-actions button {
   padding: 10px 18px;
-  border-radius: 6px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.modal-actions button.cancel-button {
-  background: #333;
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.modal-actions button.cancel-button:hover {
-  background: #444;
-}
-
-.modal-actions button.create-button {
-  background: #f1c40f;
-  color: #000;
-}
-
-.modal-actions button.create-button:hover {
-  background: #e5b90f;
-  transform: translateY(-1px);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
 }
 
 /* Estilo del modal */
-.modal-content {
-  background: #1e1e1e;
+:where(.notes-layout, .groups-layout) .modal-content {
+  background: var(--color-panel);
   padding: 25px;
   border-radius: 8px;
   width: 400px;
   max-width: 90%;
-  color: #fff;
-  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.5);
-  border: 1px solid rgba(241, 196, 15, 0.2);
+  color: var(--color-ink);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  border: 1px solid var(--color-line);
 }
 
 /* Título del modal */
-.modal-content h2 {
-  color: #f1c40f;
+:where(.notes-layout, .groups-layout) .modal-content h2 {
+  color: var(--color-ink);
   margin-top: 0;
   margin-bottom: 20px;
   font-size: 18px;
@@ -1038,623 +705,205 @@ button:focus {
 
 /* Ajustes responsive */
 @media (max-width: 768px) {
-  .form-group label {
+  :where(.notes-layout, .groups-layout) .form-group label {
     font-size: 13px;
   }
 
-  .form-group input {
+  :where(.notes-layout, .groups-layout) .form-group input {
     padding: 12px;
-    font-size: 16px; /* Evita zoom en iOS */
   }
 
-  .modal-actions {
+  :where(.notes-layout, .groups-layout) .modal-actions {
     flex-direction: column;
     gap: 12px;
   }
 
-  .modal-actions button {
+  :where(.notes-layout, .groups-layout) .modal-actions button {
     width: 100%;
     padding: 12px;
   }
 }
 
 /* Botón de crear grupo */
-.create-group-button {
-  background-color: var(--dorado);
-  color: #000;
-  border: none;
+:where(.notes-layout, .groups-layout) .create-group-button {
   padding: 8px 16px;
-  border-radius: 4px;
-  cursor: pointer;
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 500;
 }
 
-.create-group-button:hover {
-  opacity: 0.9;
-}
-
-.create-group-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.note-tools-container {
+:where(.notes-layout, .groups-layout) .note-tools-container {
   display: flex;
   flex-direction: column;
   margin-bottom: 20px;
   position: relative;
 }
 
-.create-note:focus-within {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-}
-
-.note-sort-tools {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  margin-top: -10px;
-}
-
 @media (max-width: 768px) {
-  .note-tools-container {
+  :where(.notes-layout, .groups-layout) .note-tools-container {
     flex-direction: column;
-  }
-
-  .note-sort-tools {
-    width: 100%;
-    margin-top: 10px;
   }
 }
 
 /* === ANIMACIONES === */
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(-20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes expandFromLeft {
-  0% {
-    transform: translate(0, 0) scale(1);
-    opacity: 1;
-  }
-  50% {
-    transform: translate(10%, -25%) scale(1.1);
-    opacity: 0.9;
-  }
-  100% {
-    transform: translate(-50%, -50%);
-    top: 50%;
-    left: 50%;
-    width: min(800px, 90vw);
-    opacity: 1;
-  }
-}
-
-@keyframes expandFromRight {
-  0% {
-    transform: translate(0, 0) scale(1);
-    opacity: 1;
-  }
-  50% {
-    transform: translate(-10%, -25%) scale(1.1);
-    opacity: 0.9;
-  }
-  100% {
-    transform: translate(-50%, -50%);
-    top: 50%;
-    left: 50%;
-    width: min(800px, 90vw);
-    opacity: 1;
-  }
-}
-
-@keyframes collapseToLeft {
-  0% {
-    transform: translate(-50%, -50%);
-    top: 50%;
-    left: 50%;
-    width: min(800px, 90vw);
-    opacity: 1;
-  }
-  50% {
-    transform: translate(10%, -25%) scale(1.1);
-    opacity: 0.9;
-  }
-  100% {
-    transform: translate(0, 0) scale(1);
-    opacity: 1;
-  }
-}
-
-@keyframes collapseToRight {
-  0% {
-    transform: translate(-50%, -50%);
-    top: 50%;
-    left: 50%;
-    width: min(800px, 90vw);
-    opacity: 1;
-  }
-  50% {
-    transform: translate(-10%, -25%) scale(1.1);
-    opacity: 0.9;
-  }
-  100% {
-    transform: translate(0, 0) scale(1);
-    opacity: 1;
-  }
-}
-
-/* === ANIMACIONES FOCUS === */
 /* Animaciones para la entrada */
-@keyframes expandFromLeft {
-  0% {
-    transform: translate(0, 0) scale(1);
-    opacity: 1;
-  }
-  50% {
-    transform: translate(10%, -25%) scale(1.1);
-    opacity: 0.9;
-  }
-  100% {
-    transform: translate(-50%, -50%);
-    top: 50%;
-    left: 50%;
-    width: min(800px, 90vw);
-    opacity: 1;
-  }
-}
-
-@keyframes expandFromRight {
-  0% {
-    transform: translate(0, 0) scale(1);
-    opacity: 1;
-  }
-  50% {
-    transform: translate(-10%, -25%) scale(1.1);
-    opacity: 0.9;
-  }
-  100% {
-    transform: translate(-50%, -50%);
-    top: 50%;
-    left: 50%;
-    width: min(800px, 90vw);
-    opacity: 1;
-  }
-}
 
 /* Animaciones para la salida */
-@keyframes collapseToLeft {
-  0% {
-    transform: translate(-50%, -50%);
-    top: 50%;
-    left: 50%;
-    width: min(800px, 90vw);
-    opacity: 1;
-  }
-  50% {
-    transform: translate(10%, -25%) scale(1.1);
-    opacity: 0.9;
-  }
-  100% {
-    transform: translate(0, 0) scale(1);
-    opacity: 1;
-  }
-}
-
-@keyframes collapseToRight {
-  0% {
-    transform: translate(-50%, -50%);
-    top: 50%;
-    left: 50%;
-    width: min(800px, 90vw);
-    opacity: 1;
-  }
-  50% {
-    transform: translate(-10%, -25%) scale(1.1);
-    opacity: 0.9;
-  }
-  100% {
-    transform: translate(0, 0) scale(1);
-    opacity: 1;
-  }
-}
 
 /* === RESPONSIVE === */
 @media (max-width: 1200px) {
-  .note-card {
+  :where(.notes-layout, .groups-layout) .note-card {
     flex: 0 0 calc(50% - 10px);
   }
 }
 
 @media (max-width: 768px) {
-  .notes-grid {
+  :where(.notes-layout, .groups-layout) .notes-grid {
     grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   }
 }
 
-.note-card .flex.space-x-2 {
-  display: flex;
-  gap: 10px;
-}
-
-.create-note .left-actions,
-.create-note .right-actions {
+:where(.notes-layout, .groups-layout) .create-note .left-actions,
+:where(.notes-layout, .groups-layout) .create-note .right-actions {
   display: flex;
   gap: 8px;
 }
 
 /* Estilos para el botón de eliminar del grupo */
-.remove-from-group-button {
-  background-color: #e67e22;
-  color: white;
-  border: none;
+:where(.notes-layout, .groups-layout) .remove-from-group-button {
   padding: 8px 16px;
-  border-radius: 4px;
-  cursor: pointer;
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 500;
-  transition: background-color 0.2s ease;
-}
-
-.remove-from-group-button:hover {
-  background-color: #d35400;
 }
 
 /* Para la nota completa cuando está marcada */
-.note-card.marked {
-  border-left: 3px solid #f1c40f;
+:where(.notes-layout, .groups-layout) .note-card.marked {
+  border-left: 3px solid var(--color-line);
 }
 
 /* Input de nombre de usuario */
-.dropdown {
+:where(.notes-layout, .groups-layout) .dropdown {
   position: relative;
   display: inline-block;
 }
 
-.dropdown-button {
-  background-color: #f1f1f1;
-  color: #333;
-  border: none;
+:where(.notes-layout, .groups-layout) .dropdown-button {
   padding: 8px 16px;
-  border-radius: 4px;
-  cursor: pointer;
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 500;
-  transition: background-color 0.2s ease;
 }
 
-.dropdown-button:hover {
-  background-color: #2980b9;
-}
-
-.dropdown-content {
-  display: none;
-  position: absolute;
-  background-color: #f9f9f9;
-  min-width: 160px;
-  box-shadow: 0px 8px 16px 0px rgba(0, 0, 0, 0.2);
-  z-index: 1000;
-  border-radius: 4px;
-  overflow: hidden;
-  top: 100%;
-  left: 0;
-  margin-top: 4px;
-}
-
-.dropdown:hover .dropdown-content {
-  display: block;
-}
-
-.dropdown-content div {
-  padding: 12px 16px;
-  text-decoration: none;
-  display: block;
-  color: #333;
-  cursor: pointer;
-  font-size: 13px; /* Reducimos el tamaño del texto */
-  font-weight: 500;
-  transition: all 0.2s ease;
-  width: 100%; /* Ocupa toda la columna */
-  box-sizing: border-box;
-}
-
-.dropdown-content div:hover {
-  background-color: #f1f1f1;
-}
-
-.note-card:hover .delete-button,
-.note-card.focused .delete-button,
-.group-item .delete-button {
-  opacity: 1;
-}
-
-@keyframes fadeInOut {
-  0% {
-    opacity: 0.7;
-  }
-  50% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0.7;
-  }
-}
-
-.group-actions-left,
-.group-actions-right {
+:where(.notes-layout, .groups-layout) .group-actions-left,
+:where(.notes-layout, .groups-layout) .group-actions-right {
   display: flex;
   align-items: center;
-  transition: opacity 0.2s ease;
 }
 
-.group-actions-left {
+:where(.notes-layout, .groups-layout) .group-actions-left {
   margin-right: 8px;
 }
 
-.group-actions-right {
+:where(.notes-layout, .groups-layout) .group-actions-right {
   margin-left: 8px;
   gap: 4px;
 }
 
-.group-item .action-button {
+:where(.notes-layout, .groups-layout) .group-item .action-button {
   background: transparent;
   border: none;
   padding: 4px;
-  cursor: pointer;
-  color: rgba(255, 255, 255, 0.7);
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 4px;
-  transition: all 0.2s ease;
 }
 
-.group-item .action-button:hover {
-  background-color: rgba(255, 255, 255, 0.1);
-  color: white;
-}
-
-.group-item .edit-button:hover {
-  color: #3498db;
-}
-
-.group-item .delete-button:hover {
-  color: #e74c3c;
+:where(.notes-layout, .groups-layout) .group-item .delete-button:hover {
+  color: var(--color-danger);
 }
 
 /* Para asegurar que los iconos tengan el tamaño correcto */
-.group-item .action-button svg {
+:where(.notes-layout, .groups-layout) .group-item .action-button svg {
   width: 14px;
   height: 14px;
 }
 
 /* Estilos para mensajes de estado */
-.no-notes,
-.loading {
+:where(.notes-layout, .groups-layout) .no-notes,
+:where(.notes-layout, .groups-layout) .loading {
   text-align: center;
   padding: 20px;
-  color: #666;
+  color: var(--color-muted);
   width: 100%;
 }
 
-.error {
+:where(.notes-layout, .groups-layout) .error {
   text-align: center;
   padding: 20px;
-  color: #f44336;
+  color: var(--color-danger);
   width: 100%;
 }
 
 /* Estilos para el menú desplegable */
-.note-format-menu {
-  display: flex;
-  gap: 5px;
-}
-
-/* Submenu para colores */
-.submenu {
+:where(.notes-layout, .groups-layout) .note-actions-menu {
   position: relative;
-}
-
-.submenu-content {
-  display: none;
-  position: absolute;
-  left: 100%;
-  top: 0;
-  background-color: #f9f9f9;
-  min-width: 120px;
-  box-shadow: 0px 8px 16px 0px rgba(0, 0, 0, 0.2);
-  z-index: 2;
-  padding: 8px;
-}
-
-.submenu:hover .submenu-content {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-/* Estilos para el menú desplegable */
-.note-actions-menu {
-  position: relative;
-  display: inline-block;
   display: flex;
   gap: 5px;
   align-items: center;
 }
 
-.menu-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  grid-template-rows: repeat(2, 1fr);
-  gap: 5px;
-  width: 74px;
+:where(.notes-layout, .groups-layout) .menu-grid {
+  display: flex;
+  gap: 4px;
 }
 
-.menu-toggle-button {
-  background-color: transparent;
-  border: none;
-  color: #666;
-  font-size: 16px;
-  cursor: pointer;
-  padding: 6px 10px;
-  border-radius: 4px;
-  transition: background-color 0.2s;
-}
-
-.menu-toggle-button:hover {
-  background-color: rgba(0, 0, 0, 0.05);
-}
-
-.menu-dropdown {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  background-color: white;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-  border-radius: 4px;
-  width: 180px;
-  z-index: 1000;
-  overflow: hidden;
-  border: 1px solid #eee;
-  margin-top: 5px;
-  padding: 5px 0;
-}
-
-.menu-dropdown:before {
-  content: '';
-  position: absolute;
-  top: -10px;
-  left: 0;
-  width: 100%;
-  height: 10px;
-}
-
-.menu-section {
-  padding: 8px 0;
-  border-bottom: 1px solid #eee;
-}
-
-.menu-section:last-child {
-  border-bottom: none;
-}
-
-.menu-section-title {
-  padding: 4px 16px;
-  font-size: 12px;
-  color: #888;
-  font-weight: 500;
-  text-transform: uppercase;
-}
-
-.menu-item {
+:where(.notes-layout, .groups-layout) .menu-item {
   padding: 8px 16px;
   display: flex;
   align-items: center;
   cursor: pointer;
-  transition: background-color 0.2s;
-  color: #333;
+  color: var(--color-ink);
 }
 
-.menu-item:hover {
-  background-color: #f8f8f8;
+:where(.notes-layout, .groups-layout) .menu-item:hover {
+  background-color: var(--color-card);
 }
 
-.menu-item i {
+:where(.notes-layout, .groups-layout) .menu-item i {
   margin-right: 10px;
   width: 16px;
   text-align: center;
-  color: #f1c40f;
-}
-
-/* Opciones de color */
-.color-menu {
-  position: relative;
-}
-
-.color-options {
-  display: none;
-  position: absolute;
-  left: 100%;
-  top: 0;
-  background-color: white;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-  border-radius: 4px;
-  padding: 8px;
-  flex-wrap: wrap;
-  gap: 8px;
-  width: 90px;
-}
-
-.color-options:before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -10px;
-  width: 10px;
-  height: 100%;
-}
-
-.color-menu:hover .color-options {
-  display: flex;
+  color: var(--color-ink);
 }
 
 /* Estilos para el menú de acciones con hover */
-.menu-item-container {
+:where(.notes-layout, .groups-layout) .menu-item-container {
   position: relative;
   display: inline-block;
 }
 
-.menu-item-container:before {
-  content: '';
-  position: absolute;
-  top: -10px;
-  left: -10px;
-  right: -10px;
-  bottom: -10px;
-  z-index: -1;
-}
-
 /* Estilos para la papelera */
-.trash-note-card {
-  border-color: #e74c3c;
+:where(.notes-layout, .groups-layout) .trash-note-card {
+  border-color: var(--color-danger);
   border-width: 1px;
   border-style: solid;
   padding: 16px;
   border-radius: 8px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
   margin-bottom: 16px;
   position: relative;
-  transition: all 0.2s ease-in-out;
 }
 
-.trash-note-card:hover {
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.15);
-}
-
-.trash-note-card .note-content {
+:where(.notes-layout, .groups-layout) .trash-note-card .note-content {
   margin-bottom: 12px;
 }
 
-.trash-note-card h3 {
+:where(.notes-layout, .groups-layout) .trash-note-card h3 {
   margin-bottom: 8px;
   font-size: 16px;
 }
 
-.trash-note-card .note-text {
+:where(.notes-layout, .groups-layout) .trash-note-card .note-text {
   font-size: 14px;
   white-space: pre-wrap;
   overflow-wrap: break-word;
@@ -1662,23 +911,23 @@ button:focus {
   overflow: hidden;
 }
 
-.trash-note-card .note-images {
+:where(.notes-layout, .groups-layout) .trash-note-card .note-images {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 10px;
 }
 
-.trash-note-card .note-image {
+:where(.notes-layout, .groups-layout) .trash-note-card .note-image {
   max-width: 100%;
   height: auto;
   border-radius: 4px;
   max-height: 120px;
 }
 
-.trash-note-footer,
-.trash-note-actions,
-.trash-notice {
+:where(.notes-layout, .groups-layout) .trash-note-footer,
+:where(.notes-layout, .groups-layout) .trash-note-actions,
+:where(.notes-layout, .groups-layout) .trash-notice {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1686,31 +935,26 @@ button:focus {
   gap: 10px;
 }
 
-.trash-note-date {
+:where(.notes-layout, .groups-layout) .trash-note-date {
   font-size: 12px;
 }
 
-.trash-notice {
+:where(.notes-layout, .groups-layout) .trash-notice {
   margin-bottom: 20px;
 }
 
 /* El aviso se encoge antes que el botón; si no cabe, el botón baja */
-.trash-notice > div {
+:where(.notes-layout, .groups-layout) .trash-notice > div {
   flex: 1 1 280px;
 }
 
-.trash-notice-expiry {
+:where(.notes-layout, .groups-layout) .trash-notice-expiry {
   padding-left: 8px;
-  border-left: 3px solid #e74c3c;
-  color: #ff8a7a;
+  border-left: 3px solid var(--color-danger);
+  color: var(--color-danger);
 }
 
-.trash-header {
-  border-bottom: 2px solid #e74c3c;
-  color: #ff8a7a;
-}
-
-.trash-button {
+:where(.notes-layout, .groups-layout) .trash-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1718,30 +962,19 @@ button:focus {
   max-width: 100%;
   min-height: 36px;
   padding: 6px 12px;
-  border: 1px solid #f1c40f;
-  border-radius: 6px;
   background: transparent;
-  color: #f1c40f;
-  font-size: 14px;
-  cursor: pointer;
 }
 
-.trash-button-danger {
-  border-color: #e74c3c;
-  color: #ff8a7a;
+:where(.notes-layout, .groups-layout) .trash-button-danger {
+  color: var(--color-danger);
 }
 
-.trash-button:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.trash-button:disabled {
-  cursor: not-allowed;
+:where(.notes-layout, .groups-layout) .trash-button:disabled {
   opacity: 0.6;
 }
 
-.note-tools-container .note-sort-container {
-  position: static !important; /* Anula el posicionamiento absoluto */
+:where(.notes-layout, .groups-layout) .note-tools-container .note-sort-container {
+  position: static; /* Anula el posicionamiento absoluto */
   bottom: auto;
   right: auto;
   /* Por encima de .create-note (2): el menú se abre hacia arriba, sobre ella */
@@ -1749,60 +982,20 @@ button:focus {
 }
 
 /* Estilos específicos para el menú desplegable en bulk actions */
-.bulk-dropdown {
+:where(.notes-layout, .groups-layout) .bulk-dropdown {
   position: relative;
   display: inline-block;
 }
 
-.bulk-dropdown .dropdown-button {
-  background-color: #3498db;
-  color: white;
-  border: none;
+:where(.notes-layout, .groups-layout) .bulk-dropdown .dropdown-button {
   padding: 8px 16px;
-  border-radius: 4px;
-  cursor: pointer;
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 500;
-}
-
-.bulk-dropdown .dropdown-button:hover {
-  background-color: #2980b9;
-}
-
-.bulk-dropdown-content {
-  display: none;
-  position: fixed;
-  background-color: #ffffff;
-  min-width: 160px;
-  box-shadow: 0px 8px 16px 0px rgba(0, 0, 0, 0.2);
-  z-index: 9999;
-  border-radius: 4px;
-  overflow: hidden;
-  margin-top: 4px;
-}
-
-.bulk-dropdown:hover + .bulk-dropdown-content,
-.bulk-dropdown-content:hover {
-  display: block;
-}
-
-.bulk-dropdown-content div {
-  padding: 12px 16px;
-  text-decoration: none;
-  display: block;
-  color: #333;
-  cursor: pointer;
-  transition: background-color 0.2s ease;
-}
-
-.bulk-dropdown-content div:hover {
-  background-color: #f1f1f1;
 }
 
 /* Añadir un espacio para asegurar que el hover funcione */
-.bulk-dropdown::after {
+:where(.notes-layout, .groups-layout) .bulk-dropdown::after {
   content: '';
   position: absolute;
   top: 100%;
@@ -1811,16 +1004,14 @@ button:focus {
   height: 10px;
   background: transparent;
 }
-
-/* Estilos para el filtro de fecha */
 /* Mini calendario */
-.mini-calendar-dropdown {
+:where(.notes-layout, .groups-layout) .mini-calendar-dropdown {
   position: absolute;
   top: 100%;
   right: 0;
   width: 240px;
-  background-color: var(--background-dark);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  background-color: var(--color-page);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
   border-radius: 8px;
   overflow: hidden;
   z-index: 1000;
@@ -1828,109 +1019,94 @@ button:focus {
   padding: 12px;
 }
 
-.mini-calendar-header {
+:where(.notes-layout, .groups-layout) .mini-calendar-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 10px;
 }
 
-.mini-calendar-header span {
+:where(.notes-layout, .groups-layout) .mini-calendar-header span {
   font-size: 14px;
   font-weight: 500;
-  text-transform: capitalize;
 }
 
-.nav-button {
+:where(.notes-layout, .groups-layout) .nav-button {
   background: none;
   border: none;
-  cursor: pointer;
   padding: 2px 8px;
-  font-size: 14px;
-  color: #666;
 }
 
-.nav-button:hover {
-  color: #000;
-}
-
-.mini-calendar-weekdays {
+:where(.notes-layout, .groups-layout) .mini-calendar-weekdays {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   gap: 2px;
   margin-bottom: 5px;
 }
 
-.mini-weekday {
+:where(.notes-layout, .groups-layout) .mini-weekday {
   text-align: center;
   font-size: 12px;
-  color: #666;
+  color: var(--color-muted);
   padding: 2px 0;
 }
 
-.mini-calendar-days {
+:where(.notes-layout, .groups-layout) .mini-calendar-days {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   gap: 2px;
 }
 
-.mini-day {
+:where(.notes-layout, .groups-layout) .mini-day {
   text-align: center;
   padding: 6px 0;
   font-size: 12px;
   border-radius: 4px;
   cursor: pointer;
-  transition: all 0.2s ease;
 }
 
-.mini-day:hover {
-  background-color: #f1f1f1;
+:where(.notes-layout, .groups-layout) .mini-day:hover {
+  background-color: var(--color-card);
 }
 
-.mini-day.other-month {
-  color: #ccc;
+:where(.notes-layout, .groups-layout) .mini-day.other-month {
+  color: var(--color-muted);
 }
 
-.mini-day.today {
+:where(.notes-layout, .groups-layout) .mini-day.today {
   font-weight: bold;
-  color: #f1c40f;
+  color: var(--color-ink);
 }
 
-.mini-day.start-date,
-.mini-day.end-date {
-  background-color: #f1c40f;
-  color: white;
+:where(.notes-layout, .groups-layout) .mini-day.start-date,
+:where(.notes-layout, .groups-layout) .mini-day.end-date {
+  background-color: var(--color-chosen);
+  color: var(--color-ink);
 }
 
-.mini-day.in-range {
-  background-color: rgba(241, 196, 15, 0.2);
+:where(.notes-layout, .groups-layout) .mini-day.in-range {
+  background-color: var(--color-chosen);
 }
 
-.date-range-info {
+:where(.notes-layout, .groups-layout) .date-range-info {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-top: 10px;
   padding-top: 10px;
-  border-top: 1px solid #eee;
+  border-top: 1px solid var(--color-line);
   font-size: 12px;
 }
 
-.clear-filter-btn {
+:where(.notes-layout, .groups-layout) .clear-filter-btn {
   background: none;
   border: none;
-  color: #ff4757;
-  cursor: pointer;
+  color: var(--color-danger);
   padding: 2px 6px;
-  border-radius: 4px;
-}
-
-.clear-filter-btn:hover {
-  background-color: rgba(255, 71, 87, 0.1);
 }
 
 /* Estilos para la sección de filtrado */
-.filter-section {
+:where(.notes-layout, .groups-layout) .filter-section {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -1938,39 +1114,14 @@ button:focus {
   margin-bottom: 10px;
 }
 
-.filter-label {
-  font-size: 17px;
-  font-weight: 600;
-  color: #f1c40f;
-  margin-bottom: 8px;
-  align-self: flex-end;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  position: relative;
-  margin-right: 5px;
-}
-
-.filter-label::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: 2px;
-  background-color: #f1c40f;
-  border-radius: 1px;
-}
-
-/* ===== ESTILOS PARA NOTAS COMPARTIDAS ===== */
-
 /* Contenedor principal de compartir nota */
-.share-note-container {
+:where(.notes-layout, .groups-layout) .share-note-container {
   margin-top: 15px;
   padding: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid var(--color-line);
   border-radius: 8px;
-  background-color: rgba(0, 0, 0, 0.25);
-  color: var(--note-input-color);
+  background-color: var(--color-page);
+  color: var(--color-muted);
   font-size: 14px;
   display: flex;
   flex-direction: column;
@@ -1979,138 +1130,108 @@ button:focus {
   overflow-wrap: anywhere;
 }
 
-.share-note-container > label,
-.note-permissions {
+:where(.notes-layout, .groups-layout) .share-note-container > label,
+:where(.notes-layout, .groups-layout) .note-permissions {
   width: 100%;
 }
 
-.note-card .share-note-container input:not([type='checkbox']) {
+:where(.notes-layout, .groups-layout)
+  .note-card
+  .share-note-container
+  input:not([type='checkbox']) {
   margin: 6px 0 0;
-  font-size: 1em;
   text-align: left;
   padding: 8px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.4);
+  border: 1px solid var(--color-field);
 }
 
-.share-note-container input[type='checkbox'] {
+:where(.notes-layout, .groups-layout) .share-note-container input[type='checkbox'] {
   width: auto;
   margin: 0;
   flex-shrink: 0;
-  accent-color: #f1c40f;
+  accent-color: var(--color-gold);
 }
 
-.share-options label,
-.permission-row label {
+:where(.notes-layout, .groups-layout) .share-options label,
+:where(.notes-layout, .groups-layout) .permission-row label {
   display: flex;
   align-items: center;
   gap: 8px;
   cursor: pointer;
 }
 
-.note-permissions h3 {
+:where(.notes-layout, .groups-layout) .note-permissions h3 {
   margin-bottom: 8px;
   font-weight: 600;
 }
 
-.permission-row {
+:where(.notes-layout, .groups-layout) .permission-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
   padding: 8px 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.15);
+  border-top: 1px solid var(--color-line);
 }
 
-.permission-row span {
+:where(.notes-layout, .groups-layout) .permission-row span {
   flex-basis: 100%;
   font-weight: 500;
 }
 
-.share-secondary {
+:where(.notes-layout, .groups-layout) .share-secondary {
   max-width: 100%;
   padding: 6px 12px;
-  border: 1px solid #f1c40f;
+  border: 1px solid var(--color-line);
   border-radius: 6px;
   background: transparent;
-  color: #f1c40f;
+  color: var(--color-ink);
   cursor: pointer;
 }
 
-.share-secondary:disabled {
+:where(.notes-layout, .groups-layout) .share-secondary:disabled {
   cursor: not-allowed;
   opacity: 0.6;
 }
 
-.autocomplete-container {
+:where(.notes-layout, .groups-layout) .autocomplete-container {
   position: relative;
   width: 100%;
 }
 
-.autocomplete-container input {
+:where(.notes-layout, .groups-layout) .autocomplete-container input {
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid #ddd;
-  border-radius: 6px;
-  font-size: 14px;
-  transition: all 0.2s ease;
-  background-color: white;
-}
-
-.autocomplete-container input:focus {
-  border-color: #f1c40f;
-  box-shadow: 0 0 0 2px rgba(241, 196, 15, 0.2);
-  outline: none;
 }
 
 /* Sugerencias de usuario */
-.user-suggestions {
+:where(.notes-layout, .groups-layout) .user-suggestions {
   position: absolute;
   top: 100%;
   left: 0;
   right: 0;
   max-height: 200px;
   overflow-y: auto;
-  background-color: white;
-  border: 1px solid #ddd;
+  background-color: var(--color-card);
+  border: 1px solid var(--color-line);
   border-top: none;
   border-radius: 0 0 6px 6px;
   z-index: 10;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
 }
 
-.user-suggestions::-webkit-scrollbar,
-.note-card textarea::-webkit-scrollbar {
-  width: 8px;
-}
-
-.user-suggestions::-webkit-scrollbar-track,
-.note-card textarea::-webkit-scrollbar-track {
-  background: rgba(54, 54, 54, 0.8);
-  border-radius: 4px;
-  margin: 2px;
-}
-
-.user-suggestions::-webkit-scrollbar-thumb,
-.note-card textarea::-webkit-scrollbar-thumb {
-  background: var(--dorado, #f1c40f);
-  border-radius: 4px;
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-
-.suggestion-item {
+:where(.notes-layout, .groups-layout) .suggestion-item {
   padding: 10px 12px;
   cursor: pointer;
-  transition: background-color 0.2s ease;
-  color: #333;
+  color: var(--color-ink);
 }
 
-.suggestion-item:hover {
-  background-color: #f1f1f1;
+:where(.notes-layout, .groups-layout) .suggestion-item:hover {
+  background-color: var(--color-card);
 }
 
 /* Opciones de compartir */
-.share-options {
+:where(.notes-layout, .groups-layout) .share-options {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -2120,46 +1241,28 @@ button:focus {
 }
 
 /* Botón de compartir */
-.share-button {
-  padding: 10px 18px;
-  background-color: #f1c40f;
-  color: #000;
-  border: none;
-  border-radius: 6px;
-  font-weight: 600;
-  transition: all 0.2s ease;
-  cursor: pointer;
+:where(.notes-layout, .groups-layout) .share-button {
   min-width: 120px;
 }
 
-.share-button:hover {
-  background-color: #e5b90f;
-  transform: translateY(-1px);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-}
-
-.share-button:disabled {
-  background-color: #f7dc6f;
-  cursor: not-allowed;
+:where(.notes-layout, .groups-layout) .share-button:disabled {
   transform: none;
   opacity: 0.7;
 }
 
-/* ===== ESTILOS PARA TARJETAS DE NOTAS COMPARTIDAS ===== */
-
 /* Tarjeta de nota compartida */
-.note-card.editable-note {
-  border-color: #2ecc71;
+:where(.notes-layout, .groups-layout) .note-card.editable-note {
+  border-color: var(--color-ok);
   border-width: 2px;
 }
 
 /* Indicador de edición */
-.edit-indicator {
+:where(.notes-layout, .groups-layout) .edit-indicator {
   position: absolute;
   top: 8px;
   left: 8px;
-  background-color: #2ecc71;
-  color: white;
+  background-color: var(--color-card);
+  color: var(--color-ink);
   font-size: 12px;
   padding: 4px 8px;
   border-radius: 4px;
@@ -2167,28 +1270,26 @@ button:focus {
   align-items: center;
   gap: 4px;
   z-index: 3;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
   opacity: 0;
-  transition: opacity 0.2s ease;
   margin-left: 30px;
 }
 
 /* Mostrar solo cuando la nota está enfocada */
-.note-card.focused .edit-indicator {
+:where(.notes-layout, .groups-layout) .note-card.focused .edit-indicator {
   opacity: 1;
 }
 
-.edit-indicator i {
+:where(.notes-layout, .groups-layout) .edit-indicator i {
   font-size: 12px;
 }
 
 /* Información de compartido */
-.shared-by {
+:where(.notes-layout, .groups-layout) .shared-by {
   font-size: 13px;
-  color: #666;
+  color: var(--color-muted);
   margin: 0 0 12px;
   padding: 5px 8px;
-  background-color: rgba(0, 0, 0, 0.03);
+  background-color: var(--color-page);
   border-radius: 4px;
   display: flex;
   align-items: center;
@@ -2196,159 +1297,73 @@ button:focus {
 }
 
 /* Indicador de guardado */
-.saving-indicator {
+:where(.notes-layout, .groups-layout) .saving-indicator {
   position: absolute;
   bottom: 10px;
   right: 10px;
   background-color: rgba(0, 0, 0, 0.7);
-  color: white;
+  color: var(--color-ink);
   padding: 5px 10px;
   border-radius: 4px;
   font-size: 12px;
-  animation: fadeInOut 1.5s infinite;
   z-index: 5;
 }
 
-@keyframes fadeInOut {
-  0% {
-    opacity: 0.7;
-  }
-  50% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0.7;
-  }
-}
-
-/* Feedback de nota */
-.note-feedback {
-  padding: 10px;
-  margin-top: 10px;
-  border-radius: 6px;
-  font-size: 13px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.note-feedback.success {
-  background-color: rgba(46, 204, 113, 0.1);
-  color: #155724;
-  border-left: 4px solid #2ecc71;
-}
-
-.note-feedback.error {
-  background-color: rgba(231, 76, 60, 0.1);
-  color: #721c24;
-  border-left: 4px solid #e74c3c;
-}
-
-.note-feedback:before {
-  font-weight: 900;
-}
-
-.note-feedback.success:before {
-  content: '\f058';
-  color: #2ecc71;
-}
-
-.note-feedback.error:before {
-  content: '\f057';
-  color: #e74c3c;
-}
-
 /* ===== ESTILOS PARA PESTAÑAS DE NOTAS COMPARTIDAS ===== */
-.tabs-container {
+:where(.notes-layout, .groups-layout) .tabs-container {
   margin-bottom: 15px;
   break-inside: avoid;
-  transition:
-    transform 0.2s ease,
-    border-color 0.3s ease;
   padding-right: calc(15px + 8px);
   box-sizing: border-box;
 }
 
-.tabs {
+:where(.notes-layout, .groups-layout) .tabs {
   display: flex;
-  border-bottom: 1px solid #ccc;
+  border-bottom: 1px solid var(--color-line);
   width: 100%;
 }
 
-.tab {
+:where(.notes-layout, .groups-layout) .tab {
   padding: 12px 24px;
   cursor: pointer;
   position: relative;
-  transition: all 0.3s ease;
   font-weight: 500;
-  /* Las pestañas NO son botones primarios: anular el fondo amarillo del estilo
-     global `button` y usar texto legible sobre el fondo oscuro. */
-  background: transparent !important;
-  color: #cfcfcf !important;
+  border-width: 0 0 3px;
+  border-color: transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-muted);
 }
 
-.tab:hover {
-  color: #ffffff !important;
+:where(.notes-layout, .groups-layout) .tab:hover {
+  color: var(--color-ink);
 }
 
-.tab.active {
-  color: var(--dorado) !important;
-  border-bottom: 3px solid #f1c40f;
+:where(.notes-layout, .groups-layout) .tab.active {
+  color: var(--color-gold);
+  border-color: var(--color-gold);
 }
-
-.tab.active:after {
-  content: '';
-  position: absolute;
-  bottom: -2px;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background-color: #f1c40f;
-}
-
-@keyframes pulse {
-  0% {
-    transform: scale(0.95);
-    box-shadow: 0 0 0 0 rgba(255, 71, 87, 0.7);
-  }
-  70% {
-    transform: scale(1);
-    box-shadow: 0 0 0 6px rgba(255, 71, 87, 0);
-  }
-  100% {
-    transform: scale(0.95);
-    box-shadow: 0 0 0 0 rgba(255, 71, 87, 0);
-  }
-}
-
-/* ===== GRID DE NOTAS COMPARTIDAS ===== */
 
 /* Mensaje de no hay notas */
-.no-notes {
+:where(.notes-layout, .groups-layout) .no-notes {
   text-align: center;
   padding: 30px;
-  color: #666;
+  color: var(--color-muted);
   width: 100%;
-  background-color: rgba(0, 0, 0, 0.02);
+  background-color: var(--color-page);
   border-radius: 8px;
   font-size: 16px;
   margin-top: 20px;
 }
 
-/* === MEDIA QUERIES PARA DISPOSITIVOS MÓVILES === */
-
 /* Tablets y dispositivos medianos (hasta 992px) */
 @media (max-width: 992px) {
-  #root {
-    width: 95%;
-  }
-
-  .create-note {
+  :where(.notes-layout, .groups-layout) .create-note {
     width: 100%;
     max-width: 100%;
   }
 
-  .note-card.focused {
+  :where(.notes-layout, .groups-layout) .note-card.focused {
     width: 95vw;
     padding: 20px;
   }
@@ -2360,422 +1375,356 @@ button:focus {
     flex-direction: column;
   }
 
-  .notes-sidebar {
+  :where(.notes-layout, .groups-layout) .notes-sidebar {
     width: 100%;
     min-height: auto;
     padding: 10px;
   }
 
-  .notes-main {
+  :where(.notes-layout, .groups-layout) .notes-main {
     padding: 10px;
   }
 
-  .bulk-actions-menu {
-    min-width: auto;
-    width: 100%;
+  :where(.notes-layout, .groups-layout) .bulk-actions-menu {
     flex-direction: column;
     gap: 10px;
   }
 
-  .bulk-actions-menu .left-section,
-  .bulk-actions-menu .right-section {
+  :where(.notes-layout, .groups-layout) .bulk-actions-menu .left-section,
+  :where(.notes-layout, .groups-layout) .bulk-actions-menu .right-section {
     width: 100%;
   }
 
-  .bulk-actions-menu .right-section {
+  :where(.notes-layout, .groups-layout) .bulk-actions-menu .right-section {
     justify-content: space-between;
   }
 
-  .create-note .button-container {
+  :where(.notes-layout, .groups-layout) .create-note .button-container {
     flex-direction: column;
   }
 
-  .create-note .left-actions,
-  .create-note .right-actions {
+  :where(.notes-layout, .groups-layout) .create-note .left-actions,
+  :where(.notes-layout, .groups-layout) .create-note .right-actions {
     width: 100%;
     justify-content: space-between;
     margin-bottom: 10px;
   }
 
-  .tabs-container .tabs {
+  :where(.notes-layout, .groups-layout) .tabs-container .tabs {
     flex-wrap: wrap;
   }
 
-  .tab {
+  :where(.notes-layout, .groups-layout) .tab {
     flex: 1 0 auto;
     text-align: center;
     padding: 10px;
   }
 
-  .note-card.focused {
+  :where(.notes-layout, .groups-layout) .note-card.focused {
     width: 90vw;
     max-height: 80vh;
     padding: 15px;
   }
 
-  .note-card.focused input {
-    font-size: 1.2em;
+  :where(.notes-layout, .groups-layout) .note-card.focused input {
     background: transparent;
   }
 
-  .note-card.focused textarea {
-    font-size: 1em;
+  :where(.notes-layout, .groups-layout) .note-card.focused textarea {
     padding: 10px;
   }
 }
 
 /* Dispositivos móviles pequeños (hasta 576px) */
 @media (max-width: 576px) {
-  .notes-container {
+  :where(.notes-layout, .groups-layout) .create-note {
     padding: 10px;
   }
 
-  .create-note {
-    padding: 10px;
+  :where(.notes-layout, .groups-layout) .note-card {
+    padding: 36px 12px 12px;
   }
 
-  .note-card {
-    padding: 12px;
-  }
-
-  .note-actions {
-    opacity: 1;
-  }
-
-  .note-actions-bottom {
-    opacity: 1;
-  }
-
-  .note-date {
+  :where(.notes-layout, .groups-layout) .note-date {
     font-size: 11px;
   }
 
-  .modal-content {
+  :where(.notes-layout, .groups-layout) .modal-content {
     width: 95%;
     padding: 15px;
   }
-
-  /* Ajustes para el menú de acciones */
-  .note-actions-menu .menu-dropdown {
-    position: fixed;
-    top: auto;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    width: 100%;
-    border-radius: 12px 12px 0 0;
-    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
-    z-index: 1010;
-  }
 }
-
-/* === FORMULARIO Y PAPELERA RESPONSIVE === */
 
 /* Reseteo de reglas problemáticas */
 @media (max-width: 768px) {
-  #root {
-    width: 100% !important;
-    padding: 0 10px;
-  }
-
   /* Ajuste del contenedor principal */
-  .notes-main {
-    padding: 10px !important;
-    width: 100% !important;
+  :where(.notes-layout, .groups-layout) .notes-main {
+    padding: 10px;
+    width: 100%;
   }
 
   /* Corrección del formulario */
-  .create-note {
-    width: 100% !important;
-    min-width: 0 !important;
-    max-width: 100% !important;
-    margin: 0 0 15px 0 !important;
-    box-sizing: border-box !important;
+  :where(.notes-layout, .groups-layout) .create-note {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0 0 15px 0;
+    box-sizing: border-box;
   }
 
   /* Corrección para el input y textarea del formulario */
-  .create-note input,
-  .create-note textarea {
-    width: 100% !important;
-    box-sizing: border-box !important;
-    font-size: 16px !important; /* Evita zoom en iOS */
+  :where(.notes-layout, .groups-layout) .create-note input,
+  :where(.notes-layout, .groups-layout) .create-note textarea {
+    width: 100%;
+    box-sizing: border-box;
   }
 
   /* Ajuste para el contenedor de botones */
-  .create-note .button-container {
-    flex-direction: column !important;
-    gap: 10px !important;
+  :where(.notes-layout, .groups-layout) .create-note .button-container {
+    flex-direction: column;
+    gap: 10px;
   }
 
   /* Ajuste para grupos de botones */
-  .create-note .left-actions,
-  .create-note .right-actions {
-    width: 100% !important;
-    display: flex !important;
-    align-items: center !important;
+  :where(.notes-layout, .groups-layout) .create-note .left-actions,
+  :where(.notes-layout, .groups-layout) .create-note .right-actions {
+    width: 100%;
+    display: flex;
+    align-items: center;
   }
 
-  .create-note .right-actions {
-    justify-content: space-between !important;
+  :where(.notes-layout, .groups-layout) .create-note .right-actions {
+    justify-content: space-between;
   }
 
   /* Aseguramos que los botones tengan el mismo ancho */
-  .create-note .right-actions button {
-    flex: 1 !important;
-    margin: 0 5px !important;
-    text-align: center !important;
-    padding: 12px 0 !important;
-    font-size: 14px !important;
+  :where(.notes-layout, .groups-layout) .create-note .right-actions button {
+    flex: 1;
+    margin: 0 5px;
+    text-align: center;
+    padding: 12px 0;
   }
 
-  .create-note .right-actions button:first-child {
-    margin-left: 0 !important;
+  :where(.notes-layout, .groups-layout) .create-note .right-actions button:first-child {
+    margin-left: 0;
   }
 
-  .create-note .right-actions button:last-child {
-    margin-right: 0 !important;
+  :where(.notes-layout, .groups-layout) .create-note .right-actions button:last-child {
+    margin-right: 0;
   }
 }
 
 /* Ajustes específicos para la vista de papelera */
 @media (max-width: 768px) {
   /* Tarjetas de papelera */
-  .trash-note-card {
-    width: 100% !important;
-    margin: 0 0 15px 0 !important;
-    padding: 15px !important;
-    box-sizing: border-box !important;
+  :where(.notes-layout, .groups-layout) .trash-note-card {
+    width: 100%;
+    margin: 0 0 15px 0;
+    padding: 15px;
+    box-sizing: border-box;
   }
 
   /* Contenido de las tarjetas */
-  .trash-note-card .note-content {
-    margin-bottom: 15px !important;
+  :where(.notes-layout, .groups-layout) .trash-note-card .note-content {
+    margin-bottom: 15px;
   }
 
   /* Título de la nota */
-  .trash-note-card h3 {
-    font-size: 16px !important;
-    margin-bottom: 8px !important;
+  :where(.notes-layout, .groups-layout) .trash-note-card h3 {
+    font-size: 16px;
+    margin-bottom: 8px;
   }
 
   /* Texto de la nota */
-  .trash-note-card .note-text {
-    max-height: 80px !important;
-    font-size: 14px !important;
+  :where(.notes-layout, .groups-layout) .trash-note-card .note-text {
+    max-height: 80px;
+    font-size: 14px;
   }
 }
 
 /* Ajustes específicos para dispositivos muy pequeños */
 @media (max-width: 480px) {
   /* Ajuste adicional para formulario */
-  .create-note {
-    padding: 12px !important;
-  }
-
-  /* Ajuste para botones más pequeños */
-  .create-note .left-actions .menu-toggle-button {
-    padding: 8px !important;
+  :where(.notes-layout, .groups-layout) .create-note {
+    padding: 12px;
   }
 
   /* Tarjetas de papelera */
-  .trash-note-card {
-    padding: 12px !important;
+  :where(.notes-layout, .groups-layout) .trash-note-card {
+    padding: 12px;
   }
 
   /* Mensaje de papelera vacía */
-  .no-notes {
-    padding: 30px 15px !important;
-    font-size: 14px !important;
+  :where(.notes-layout, .groups-layout) .no-notes {
+    padding: 30px 15px;
+    font-size: 14px;
   }
 }
 
 /* Corrección específica para el menú desplegable en móviles */
 @media (max-width: 768px) {
-  .note-actions-menu {
-    position: static !important;
+  :where(.notes-layout, .groups-layout) .note-actions-menu {
+    position: static;
   }
 
-  .menu-dropdown {
-    position: fixed !important;
-    bottom: 0 !important;
-    left: 0 !important;
-    right: 0 !important;
-    top: auto !important;
-    width: 100% !important;
-    max-height: 70vh !important;
-    overflow-y: auto !important;
-    border-radius: 12px 12px 0 0 !important;
-    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.2) !important;
-    z-index: 1010 !important;
-    margin-top: 0 !important;
-  }
-
-  .menu-section {
-    padding: 12px 0 !important;
-  }
-
-  .menu-item {
-    padding: 12px 16px !important;
+  :where(.notes-layout, .groups-layout) .menu-item {
+    padding: 12px 16px;
   }
 }
 
 /* Correcciones para los botones de los formularios */
 @media (max-width: 768px) {
-  .create-note .button-container {
-    margin-top: 15px !important;
+  :where(.notes-layout, .groups-layout) .create-note .button-container {
+    margin-top: 15px;
   }
 
-  .create-note .left-actions,
-  .create-note .right-actions {
-    margin-bottom: 5px !important;
+  :where(.notes-layout, .groups-layout) .create-note .left-actions,
+  :where(.notes-layout, .groups-layout) .create-note .right-actions {
+    margin-bottom: 5px;
   }
 
   /* Estilos para botones específicos */
-  .cancel-button,
-  .create-button {
-    height: 44px !important;
-    font-size: 14px !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-  }
-
-  /* Estilo para el botón de menú */
-  .menu-toggle-button {
-    padding: 10px !important;
-    height: 44px !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
+  :where(.notes-layout, .groups-layout) .cancel-button,
+  :where(.notes-layout, .groups-layout) .create-button {
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 }
 
 /* Corrección para la vista de papelera cuando está vacía */
 @media (max-width: 768px) {
-  .no-notes {
-    width: 100% !important;
-    box-sizing: border-box !important;
-    margin: 20px 0 !important;
+  :where(.notes-layout, .groups-layout) .no-notes {
+    width: 100%;
+    box-sizing: border-box;
+    margin: 20px 0;
   }
 
   /* Ajuste para el mensaje de papelera vacía */
-  .masonry-grid .no-notes {
-    margin: 20px 0 !important;
-    padding: 30px 20px !important;
+  :where(.notes-layout, .groups-layout) .masonry-grid .no-notes {
+    margin: 20px 0;
+    padding: 30px 20px;
   }
 }
-
-/* === AJUSTES DE IMÁGENES PARA DISPOSITIVOS MÓVILES === */
 
 /* Ajustes para imágenes en las notas normales */
 @media (max-width: 768px) {
   /* Contenedor de imágenes en notas normales */
-  .note-card .note-images {
-    gap: 5px !important;
+  :where(.notes-layout, .groups-layout) .note-card .note-images {
+    gap: 5px;
   }
 
   /* Ajustes para el contenedor de imagen */
-  .note-image-container {
-    max-height: 120px !important;
+  :where(.notes-layout, .groups-layout) .note-image-container {
+    max-height: 120px;
   }
 
-  .note-image-container::before {
-    padding-top: 75% !important; /* Relación de aspecto más compacta */
+  :where(.notes-layout, .groups-layout) .note-image-container::before {
+    padding-top: 75%;
   }
 
   /* Ajustes para imágenes individuales */
-  .note-image {
-    max-height: 120px !important;
+  :where(.notes-layout, .groups-layout) .note-image {
+    max-height: 120px;
   }
 
   /* Ajustes para imágenes en la papelera */
-  .trash-note-card .note-images {
-    gap: 5px !important;
+  :where(.notes-layout, .groups-layout) .trash-note-card .note-images {
+    gap: 5px;
   }
 
-  .trash-note-card .note-image {
-    max-height: 100px !important;
+  :where(.notes-layout, .groups-layout) .trash-note-card .note-image {
+    max-height: 100px;
   }
 
   /* Botón de eliminar imágenes más visible */
-  .delete-image-button {
-    opacity: 1 !important;
-    width: 20px !important;
-    height: 20px !important;
+  :where(.notes-layout, .groups-layout) .delete-image-button {
+    width: 20px;
+    height: 20px;
   }
 }
 
 /* Ajustes adicionales para dispositivos muy pequeños */
 @media (max-width: 480px) {
   /* Contenedor de imágenes más compacto */
-  .note-card .note-images {
-    gap: 3px !important;
+  :where(.notes-layout, .groups-layout) .note-card .note-images {
+    gap: 3px;
   }
 
   /* Altura máxima reducida */
-  .note-image-container {
-    max-height: 100px !important;
+  :where(.notes-layout, .groups-layout) .note-image-container {
+    max-height: 100px;
   }
 
   /* Relación de aspecto más cuadrada */
-  .note-image-container::before {
-    padding-top: 90% !important;
+  :where(.notes-layout, .groups-layout) .note-image-container::before {
+    padding-top: 90%;
   }
 
   /* Ajuste para el grid de imágenes en notas enfocadas */
-  .note-card.focused .note-images {
-    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)) !important;
-    gap: 8px !important;
-    padding: 8px !important;
+  :where(.notes-layout, .groups-layout) .note-card.focused .note-images {
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+    gap: 8px;
+    padding: 8px;
   }
 
   /* Ajuste para imágenes únicas en notas enfocadas */
-  .note-card.focused .note-image-container:only-child {
-    max-width: 250px !important;
-    max-height: 200px !important;
+  :where(.notes-layout, .groups-layout) .note-card.focused .note-image-container:only-child {
+    max-width: 250px;
+    max-height: 200px;
   }
 }
 
 /* Ajustes específicos para imágenes en notas enfocadas en móvil */
 @media (max-width: 768px) {
-  .note-card.focused .note-images {
-    display: grid !important;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)) !important;
-    gap: 10px !important;
-    padding: 10px !important;
+  :where(.notes-layout, .groups-layout) .note-card.focused .note-images {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 10px;
+    padding: 10px;
   }
 
-  .note-card.focused .note-image-container {
-    max-height: 150px !important;
-    margin: 0 !important;
+  :where(.notes-layout, .groups-layout) .note-card.focused .note-image-container {
+    max-height: 150px;
+    margin: 0;
   }
 
   /* Ajustes para imágenes únicas */
-  .note-card.focused .note-images:has(.note-image-container:only-child) {
-    max-width: 300px !important;
+  :where(.notes-layout, .groups-layout)
+    .note-card.focused
+    .note-images:has(.note-image-container:only-child) {
+    max-width: 300px;
   }
 
-  .note-card.focused .note-image-container:only-child {
-    max-width: 300px !important;
-    max-height: 200px !important;
+  :where(.notes-layout, .groups-layout) .note-card.focused .note-image-container:only-child {
+    max-width: 300px;
+    max-height: 200px;
   }
 
-  .note-card.focused .note-image-container:only-child .note-image {
-    max-height: 200px !important;
+  :where(.notes-layout, .groups-layout)
+    .note-card.focused
+    .note-image-container:only-child
+    .note-image {
+    max-height: 200px;
   }
 }
 
 /* Ajustes para el formulario de creación con imágenes */
 @media (max-width: 768px) {
-  .create-note .note-images {
-    gap: 5px !important;
+  :where(.notes-layout, .groups-layout) .create-note .note-images {
+    gap: 5px;
   }
 
-  .create-note .note-image-container {
-    max-height: 100px !important;
+  :where(.notes-layout, .groups-layout) .create-note .note-image-container {
+    max-height: 100px;
   }
 
-  .create-note .note-image {
-    max-height: 100px !important;
+  :where(.notes-layout, .groups-layout) .create-note .note-image {
+    max-height: 100px;
   }
+}
+
+:where(.notes-layout, .groups-layout) .leave-shared-note {
+  margin: 12px 15px 0;
 }

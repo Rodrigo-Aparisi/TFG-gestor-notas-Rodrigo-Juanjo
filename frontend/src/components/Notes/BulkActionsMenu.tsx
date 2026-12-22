@@ -123,23 +123,14 @@ const BulkActionsMenu: React.FC<BulkActionsMenuProps> = ({
             {isHovering &&
               ReactDOM.createPortal(
                 <div
-                  className="portal-dropdown"
+                  className="portal-dropdown floating-menu"
                   role="menu"
                   aria-label="Seleccionar grupo"
                   onMouseEnter={handleMouseEnter}
                   onMouseLeave={handleMouseLeave}
                   style={{
-                    position: 'absolute',
                     top: `${dropdownPosition.top}px`,
                     left: `${dropdownPosition.left}px`,
-                    backgroundColor: '#fff',
-                    boxShadow: '0px 8px 16px 0px rgba(0,0,0,0.2)',
-                    borderRadius: '4px',
-                    zIndex: 9999,
-                    minWidth: '180px',
-                    overflow: 'hidden',
-                    color: '#333',
-                    padding: '5px 0',
                   }}
                 >
                   {otherGroups.map(group => (
@@ -151,26 +142,7 @@ const BulkActionsMenu: React.FC<BulkActionsMenuProps> = ({
                         onAddToGroup(group.id);
                         setIsHovering(false);
                       }}
-                      style={
-                        {
-                          display: 'block',
-                          width: '100%',
-                          textAlign: 'left',
-                          padding: '12px 16px',
-                          borderLeft: `4px solid ${group.color}`,
-                          cursor: 'pointer',
-                          transition: 'background-color 0.2s',
-                          color: '#333',
-                          background: 'none',
-                          border: 'none',
-                        } as React.CSSProperties
-                      }
-                      onMouseOver={e => {
-                        e.currentTarget.style.backgroundColor = '#f8f9fa';
-                      }}
-                      onMouseOut={e => {
-                        e.currentTarget.style.backgroundColor = 'transparent';
-                      }}
+                      style={{ borderLeft: `4px solid ${group.color}` }}
                     >
                       {group.name}
                     </button>
@@ -194,7 +166,7 @@ const BulkActionsMenu: React.FC<BulkActionsMenuProps> = ({
         )}
 
         <button
-          className="bulk-delete-button"
+          className="bulk-delete-button btn-danger"
           onClick={onDeleteMarkedNotes}
           title="Eliminar notas seleccionadas"
         >

@@ -9,6 +9,7 @@ import NoteImage from './NoteImage';
 import NoteActionsMenu from './NoteActionsMenu';
 import { getTimeAgo } from '../../utils/dateFormatter';
 import { useNotesContext } from '../../contexts/NotesContext';
+import { useResizeOnWidthChange } from '../../hooks/useTextareaResize';
 
 // Simplified interface - only note data needed, everything else from context
 interface NoteCardProps {
@@ -50,7 +51,8 @@ const NoteCard: React.FC<NoteCardProps> = ({ note }) => {
         ).note)
   );
   const isMarked = markedNotes.includes(note.id);
-  const activeGroupColor = groups.find(g => g.id === activeGroup)?.color || '#f1c40f';
+  const activeGroupColor =
+    activeGroup === 'main' ? undefined : groups.find(g => g.id === activeGroup)?.color;
 
   // Aplicar resize cuando el componente se monta o cuando cambia el contenido o el estado de foco
   const isFocused = focusedNoteId === note.id;
@@ -59,16 +61,14 @@ const NoteCard: React.FC<NoteCardProps> = ({ note }) => {
       autoResizeTextarea(textareaRef.current);
     }
   }, [note.content, isFocused, autoResizeTextarea]);
+  useResizeOnWidthChange(textareaRef, autoResizeTextarea);
 
   return (
     <div
       key={note.id}
       className={`note-card ${focusedNoteId === note.id ? 'focused' : ''} ${isMarked ? 'marked' : ''}`}
       onClick={e => !focusedNoteId && handleFocus(note.id, e)}
-      style={{
-        borderColor: activeGroup !== 'main' ? activeGroupColor : '#ffc600',
-        borderWidth: activeGroup !== 'main' ? '2px' : '1px',
-      }}
+      style={activeGroupColor ? { borderColor: activeGroupColor, borderWidth: '2px' } : undefined}
       data-note-id={note.id}
     >
       <div className="note-actions">
@@ -84,9 +84,6 @@ const NoteCard: React.FC<NoteCardProps> = ({ note }) => {
           className={`action-button ${note.is_pinned ? 'pinned' : ''}`}
           onClick={e => handleTogglePin(note.id, e)}
           title={note.is_pinned ? 'Desfijar nota' : 'Fijar nota'}
-          style={
-            note.is_pinned ? { color: '#2ecc71', backgroundColor: 'rgba(46, 204, 113, 0.1)' } : {}
-          }
         >
           <LocalIcon className="fas fa-thumbtack" />
         </button>
@@ -174,7 +171,7 @@ const NoteCard: React.FC<NoteCardProps> = ({ note }) => {
             e.stopPropagation();
             void handleDeleteNote(note.id);
           }}
-          className="delete-button"
+          className="delete-button btn-danger"
         >
           Eliminar
         </button>

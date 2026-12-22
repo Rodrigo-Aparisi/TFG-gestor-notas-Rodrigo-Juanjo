@@ -126,7 +126,9 @@ const GroupModal: React.FC<GroupModalProps> = ({
             <button type="button" onClick={onClose}>
               Cancelar
             </button>
-            <button type="submit">{isEdit ? 'Guardar cambios' : 'Crear grupo'}</button>
+            <button type="submit" className="btn-primary">
+              {isEdit ? 'Guardar cambios' : 'Crear grupo'}
+            </button>
           </div>
         </form>
       </div>

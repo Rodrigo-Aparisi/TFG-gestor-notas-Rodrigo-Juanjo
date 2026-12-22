@@ -61,7 +61,7 @@ const Trash: React.FC = () => {
                   </button>
                   <button
                     onClick={() => handleDeleteNote(note.id)}
-                    className="trash-button trash-button-danger"
+                    className="trash-button trash-button-danger btn-danger"
                   >
                     Eliminar
                   </button>
@@ -89,7 +89,7 @@ const Trash: React.FC = () => {
       {/* Contenido principal */}
       <div className="notes-main">
         {/* Encabezado de la papelera */}
-        <div className="active-group-header trash-header">Papelera</div>
+        <h1 className="active-group-header">Papelera</h1>
 
         <div className="trash-notice">
           <div>
@@ -100,7 +100,7 @@ const Trash: React.FC = () => {
           </div>
           <button
             onClick={handleEmptyTrash}
-            className="trash-button trash-button-danger"
+            className="trash-button trash-button-danger btn-danger"
             disabled={trashNotes.length === 0}
           >
             <FaTrash />

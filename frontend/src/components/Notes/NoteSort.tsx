@@ -142,11 +142,13 @@ const NoteSort: React.FC<NoteSortProps> = ({
         </div>
       )}
 
-      {/* Añadir el título "Filtrar:" y el contenedor de los botones */}
       <div className="filter-section">
-        <div className="filter-label">Filtrar:</div>
         <div className="sort-buttons">
-          <div className="sort-dropdown" ref={dropdownRef}>
+          <div
+            className="sort-dropdown"
+            ref={dropdownRef}
+            onKeyDown={e => e.key === 'Escape' && closeMenu()}
+          >
             <button
               className="sort-button"
               onClick={() => setIsMenuOpen(!isMenuOpen)}
