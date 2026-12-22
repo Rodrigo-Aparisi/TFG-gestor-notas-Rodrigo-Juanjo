@@ -201,7 +201,7 @@ const NoteCard: React.FC<NoteCardProps> = ({ note }) => {
       </div>
 
       {sharingNoteId === note.id && (
-        <div className="share-note-section">
+        <div className="share-note-section" onClick={e => e.stopPropagation()}>
           <ShareNote noteId={note.id} />
         </div>
       )}

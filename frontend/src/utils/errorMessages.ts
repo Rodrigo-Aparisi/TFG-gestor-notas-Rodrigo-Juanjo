@@ -69,10 +69,41 @@ export function getFieldErrors(error: unknown): FieldError[] | undefined {
   return Array.isArray(fields) ? fields.filter(e => e && typeof e.message === 'string') : undefined;
 }
 
+/** Error de un formulario que sabe qué texto va junto a cada campo. */
+export class FieldsError extends Error {
+  constructor(
+    message: string,
+    readonly fields: Record<string, string>
+  ) {
+    super(message);
+    this.name = 'FieldsError';
+  }
+}
+
+/** Une razones en frases, sin repetirlas. */
+const asSentences = (reasons: string[]) =>
+  [...new Set(reasons)].map(reason => `${reason.replace(/\.$/, '')}.`).join(' ');
+
 /** Une las razones de cada campo en frases, sin repetirlas. */
 function fieldReasons(error: unknown): string {
-  const reasons = (getFieldErrors(error) ?? []).map(e => e.message?.trim()).filter(Boolean);
-  return [...new Set(reasons)].map(reason => `${reason?.replace(/\.$/, '')}.`).join(' ');
+  return asSentences(
+    (getFieldErrors(error) ?? []).map(e => e.message?.trim() ?? '').filter(Boolean)
+  );
+}
+
+/** Las razones del servidor, agrupadas por el campo al que pertenecen. */
+export function getReasonsByField(error: unknown): Record<string, string> {
+  const byField = new Map<string, string[]>();
+  for (const { field, message } of getFieldErrors(error) ?? []) {
+    const reason = message?.trim();
+    if (field && reason) byField.set(field, [...(byField.get(field) ?? []), reason]);
+  }
+  return Object.fromEntries(
+    [...byField].map(([field, reasons]) => [
+      field,
+      new Set(reasons).size === 1 ? reasons[0] : asSentences(reasons),
+    ])
+  );
 }
 
 /**

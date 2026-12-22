@@ -25,29 +25,29 @@ const SharedNotesGrid: React.FC<SharedNotesGridProps> = ({
   handleLeaveSharedNote,
   handleExportSharedNote,
 }) => {
+  if (sharedNotes.length === 0) {
+    return <div className="no-notes">No tienes notas compartidas</div>;
+  }
+
   return (
     <Masonry
       breakpointCols={noteColumns}
       className="masonry-grid"
       columnClassName="masonry-grid_column"
     >
-      {sharedNotes.length > 0 ? (
-        sharedNotes.map(note => (
-          <SharedNoteCard
-            key={note.id}
-            note={note}
-            focusedNoteId={focusedNoteId}
-            handleFocus={handleFocus}
-            handleFocusIndicatorClick={handleFocusIndicatorClick}
-            autoResizeTextarea={autoResizeTextarea}
-            insertList={insertList}
-            handleLeaveSharedNote={handleLeaveSharedNote}
-            handleExportSharedNote={handleExportSharedNote}
-          />
-        ))
-      ) : (
-        <div className="no-notes">No tienes notas compartidas</div>
-      )}
+      {sharedNotes.map(note => (
+        <SharedNoteCard
+          key={note.id}
+          note={note}
+          focusedNoteId={focusedNoteId}
+          handleFocus={handleFocus}
+          handleFocusIndicatorClick={handleFocusIndicatorClick}
+          autoResizeTextarea={autoResizeTextarea}
+          insertList={insertList}
+          handleLeaveSharedNote={handleLeaveSharedNote}
+          handleExportSharedNote={handleExportSharedNote}
+        />
+      ))}
     </Masonry>
   );
 };

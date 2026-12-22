@@ -3,7 +3,8 @@ import { attachments, attachmentMessage } from '../../services/attachments';
 import { confirmDiscard } from '../../utils/confirmDiscard';
 import { isSessionClosedError, tokenStore } from '../../services/tokenStore';
 import toast from 'react-hot-toast';
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useId } from 'react';
+import { FieldError } from '../FieldError';
 import { CreateGroupNoteData } from '../../types';
 
 interface CreateGroupNoteFormProps {
@@ -27,6 +28,8 @@ const CreateGroupNoteForm: React.FC<CreateGroupNoteFormProps> = ({
   const draft = useRef<CreateGroupNoteData | null>(newNote);
   draft.current = newNote;
   const titleRef = useRef<HTMLInputElement>(null);
+  const [titleError, setTitleError] = useState('');
+  const titleErrorId = useId();
   const cancel = async () => {
     const epoch = tokenStore.epoch();
     if (
@@ -36,6 +39,7 @@ const CreateGroupNoteForm: React.FC<CreateGroupNoteFormProps> = ({
     )
       return;
     setIsExpanded(false);
+    setTitleError('');
     setNewNote({ title: '', content: '', images: [] });
     titleRef.current?.focus();
   };
@@ -63,7 +67,12 @@ const CreateGroupNoteForm: React.FC<CreateGroupNoteFormProps> = ({
         aria-label="Título de la nueva nota"
         placeholder="Añade una nota..."
         value={newNote.title}
-        onChange={e => setNewNote(prev => ({ ...prev, title: e.target.value }))}
+        aria-invalid={!!titleError}
+        aria-describedby={titleError ? titleErrorId : undefined}
+        onChange={e => {
+          setTitleError('');
+          setNewNote(prev => ({ ...prev, title: e.target.value }));
+        }}
         onClick={() => setIsExpanded(true)}
         onFocus={() => {
           if (!isExpanded) {
@@ -74,6 +83,7 @@ const CreateGroupNoteForm: React.FC<CreateGroupNoteFormProps> = ({
 
       {isExpanded && (
         <>
+          <FieldError id={titleErrorId} text={titleError} />
           <textarea
             placeholder="Contenido de la nota..."
             aria-label="Contenido de la nueva nota"
@@ -126,6 +136,11 @@ const CreateGroupNoteForm: React.FC<CreateGroupNoteFormProps> = ({
               <button
                 className="create-button btn-primary"
                 onClick={async () => {
+                  if (!newNote.title.trim()) {
+                    setTitleError('Escribe un título para crear la nota');
+                    titleRef.current?.focus();
+                    return;
+                  }
                   if (await handleCreateNote()) setIsExpanded(false);
                 }}
                 disabled={isLoading}

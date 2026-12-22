@@ -211,3 +211,11 @@ it('en la lista, toda la fila abre el recordatorio y el título lo abre una sola
   await userEvent.keyboard('{Enter}');
   expect(onReminderClick).toHaveBeenCalledTimes(2);
 });
+
+it('sin recordatorios no culpa a los filtros', () => {
+  render(
+    <ReminderDashboard reminders={[]} selectedDate={reminder.dateTime} onReminderClick={vi.fn()} />
+  );
+  expect(screen.queryByText(/coincidan con los filtros/)).toBeNull();
+  expect(screen.getByText('Aquí verás tus recordatorios cuando crees alguno')).toBeInTheDocument();
+});

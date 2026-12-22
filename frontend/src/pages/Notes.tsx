@@ -277,7 +277,7 @@ const Notes: React.FC = () => {
             </div>
           )}
           {!groupsLoading && !groupsError && groups.filter(g => !g.isDefault).length === 0 && (
-            <p>No hay grupos personales</p>
+            <p className="quiet-text">No hay grupos personales</p>
           )}
         </GroupSidebar>
         {/* Overlay for focused notes */}

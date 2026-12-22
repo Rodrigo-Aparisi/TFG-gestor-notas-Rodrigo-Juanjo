@@ -83,6 +83,18 @@ button:hover,
   color: var(--color-danger);
 }
 
+/* Error de un campo, justo debajo de él */
+.field-error {
+  margin: 4px 0 0;
+  color: var(--color-danger);
+  font-size: 0.875rem;
+}
+
+.quiet-text {
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
 /* Menús que flotan sobre la página: el sitio lo pone cada componente */
 .floating-menu {
   position: absolute;

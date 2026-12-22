@@ -473,7 +473,9 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({ reminders, onRemi
             ) : (
               <tr>
                 <td colSpan={3} className="no-reminders">
-                  No hay recordatorios que coincidan con los filtros
+                  {reminders.length > 0
+                    ? 'No hay recordatorios que coincidan con los filtros'
+                    : 'Aquí verás tus recordatorios cuando crees alguno'}
                 </td>
               </tr>
             )}

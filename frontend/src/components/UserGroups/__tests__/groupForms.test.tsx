@@ -23,6 +23,27 @@ it('G11 no cierra la nota que no se creó', async () => {
   await waitFor(() => expect(create).toHaveBeenCalledOnce());
   expect(screen.getByDisplayValue('Texto')).toBeVisible();
 });
+it('crear una nota de grupo sin título lo dice junto al campo y no la envía', () => {
+  const create = vi.fn();
+  render(
+    <CreateGroupNoteForm
+      newNote={{ title: '', content: 'Texto' }}
+      isLoading={false}
+      setNewNote={vi.fn()}
+      handleCreateNote={create}
+      autoResizeTextarea={vi.fn()}
+    />
+  );
+  fireEvent.click(screen.getByPlaceholderText('Añade una nota...'));
+  fireEvent.click(screen.getByRole('button', { name: /Crear/ }));
+  const title = screen.getByRole('textbox', { name: 'Título de la nueva nota' });
+  expect(create).not.toHaveBeenCalled();
+  expect(title).toBeInvalid();
+  expect(title).toHaveAccessibleDescription('Escribe un título para crear la nota');
+  expect(title).toHaveFocus();
+  fireEvent.change(title, { target: { value: 'Compra' } });
+  expect(title).toBeValid();
+});
 it('G4 rol fallido mantiene el anterior', async () => {
   const change = vi.fn().mockResolvedValue(false);
   render(

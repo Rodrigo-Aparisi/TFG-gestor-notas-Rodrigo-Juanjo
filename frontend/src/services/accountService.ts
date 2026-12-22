@@ -1,4 +1,4 @@
-import { getFriendlyErrorMessage } from '../utils/errorMessages';
+import { FieldsError, getFriendlyErrorMessage, getReasonsByField } from '../utils/errorMessages';
 import { attachments, Attachment } from './attachments';
 import axios, { AxiosError } from 'axios';
 import { User } from '../types';
@@ -116,11 +116,15 @@ export const accountService = {
 
       if (axios.isAxiosError(error)) {
         if (error.response?.status === 401) {
-          throw new Error('Contraseña actual incorrecta');
+          const text = 'Contraseña actual incorrecta';
+          throw new FieldsError(text, { currentPassword: text });
         } else if (error.response?.status === 404) {
           throw new Error('Usuario no encontrado');
         } else {
-          throw new Error(getFriendlyErrorMessage(error, 'Error al actualizar el usuario'));
+          throw new FieldsError(
+            getFriendlyErrorMessage(error, 'Error al actualizar el usuario'),
+            getReasonsByField(error)
+          );
         }
       }
       throw new Error('Error al actualizar el usuario');

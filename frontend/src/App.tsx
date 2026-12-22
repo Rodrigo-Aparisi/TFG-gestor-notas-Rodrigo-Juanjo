@@ -105,6 +105,16 @@ function ResetTokenLifetime() {
   return null;
 }
 
+/** El desplazamiento es del body, así que cada página nueva empieza donde quedó la anterior. */
+function ScrollToTopOnNavigation() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    document.body.scrollTop = 0;
+    document.documentElement.scrollTop = 0;
+  }, [pathname]);
+  return null;
+}
+
 function App() {
   return (
     <ErrorBoundary>
@@ -114,6 +124,7 @@ function App() {
           <Router>
             <ResetTokenLifetime />
             <CancelConfirmOnNavigation />
+            <ScrollToTopOnNavigation />
             <SessionGuard>
               <ThemeLoader>
                 <Toaster

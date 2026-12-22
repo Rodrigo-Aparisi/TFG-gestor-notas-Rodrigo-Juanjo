@@ -130,7 +130,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1rem;
-  align-items: center;
+  align-items: start;
 }
 
 :where(.settings-page) .password-full {

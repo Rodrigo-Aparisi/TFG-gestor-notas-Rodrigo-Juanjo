@@ -3,7 +3,8 @@ import { confirmDiscard } from '../../utils/confirmDiscard';
 import { isSessionClosedError, tokenStore } from '../../services/tokenStore';
 import toast from 'react-hot-toast';
 import type { DraftNote } from '../../types';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState, useId } from 'react';
+import { FieldError } from '../FieldError';
 import NoteImage from './NoteImage';
 import NoteActionsMenu from './NoteActionsMenu';
 
@@ -41,6 +42,8 @@ const CreateNoteForm: React.FC<CreateNoteFormProps> = ({
   const draft = useRef<DraftNote | null>(newNote);
   draft.current = newNote;
   const titleRef = useRef<HTMLInputElement>(null);
+  const [titleError, setTitleError] = useState('');
+  const titleErrorId = useId();
   const cancel = async () => {
     const epoch = tokenStore.epoch();
     if (
@@ -50,6 +53,7 @@ const CreateNoteForm: React.FC<CreateNoteFormProps> = ({
     )
       return;
     setIsExpanded(false);
+    setTitleError('');
     setNewNote({ title: '', content: '', images: [] });
     titleRef.current?.focus();
   };
@@ -76,7 +80,12 @@ const CreateNoteForm: React.FC<CreateNoteFormProps> = ({
         aria-label="Título de la nueva nota"
         placeholder="Añade una nota..."
         value={newNote.title}
-        onChange={e => setNewNote(prev => ({ ...prev, title: e.target.value }))}
+        aria-invalid={!!titleError}
+        aria-describedby={titleError ? titleErrorId : undefined}
+        onChange={e => {
+          setTitleError('');
+          setNewNote(prev => ({ ...prev, title: e.target.value }));
+        }}
         onClick={() => setIsExpanded(true)}
         onFocus={() => {
           if (!isExpanded) {
@@ -87,6 +96,7 @@ const CreateNoteForm: React.FC<CreateNoteFormProps> = ({
 
       {isExpanded && (
         <>
+          <FieldError id={titleErrorId} text={titleError} />
           <textarea
             placeholder="Contenido de la nota..."
             aria-label="Contenido de la nueva nota"
@@ -151,6 +161,11 @@ const CreateNoteForm: React.FC<CreateNoteFormProps> = ({
               <button
                 className="create-button btn-primary"
                 onClick={async () => {
+                  if (!newNote.title.trim()) {
+                    setTitleError('Escribe un título para crear la nota');
+                    titleRef.current?.focus();
+                    return;
+                  }
                   if (await handleCreateNote()) setIsExpanded(false);
                 }}
                 disabled={isLoading}

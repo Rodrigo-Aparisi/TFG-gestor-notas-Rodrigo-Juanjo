@@ -37,7 +37,7 @@ export async function mutateOwnedNotes(
     await client.query('DELETE FROM shared_notes WHERE note_id=ANY($1::uuid[])', [all]);
     if (action === 'restore') {
       const restored = await client.query(
-        'UPDATE notes SET is_deleted=false,deleted_at=NULL WHERE id=ANY($1::uuid[]) RETURNING *',
+        'UPDATE notes SET is_deleted=false,deleted_at=NULL,is_marked=false WHERE id=ANY($1::uuid[]) RETURNING *',
         [all]
       );
       return { notes: restored.rows, permanent: false };

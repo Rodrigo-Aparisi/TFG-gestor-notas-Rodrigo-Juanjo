@@ -218,3 +218,13 @@ it('con un filtro sin resultados no dice que no haya notas', async () => {
   ).toBeInTheDocument();
   expect(screen.queryByText('No hay notas para mostrar')).toBeNull();
 });
+
+it('sin notas invita a crear la primera', async () => {
+  vi.mocked(noteService.getNotes).mockResolvedValue({ notes: [] });
+  render(
+    <MemoryRouter>
+      <Notes />
+    </MemoryRouter>
+  );
+  expect(await screen.findByText('Crea la primera con el cuadro de arriba.')).toBeInTheDocument();
+});

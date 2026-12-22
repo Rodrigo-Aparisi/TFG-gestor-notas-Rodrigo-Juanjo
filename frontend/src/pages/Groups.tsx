@@ -507,7 +507,7 @@ const Groups: React.FC = () => {
           </div>
         )}
         {!groupsLoading && !groupsError && userGroups.length === 0 && (
-          <p>No hay grupos para mostrar</p>
+          <p className="quiet-text">No hay grupos para mostrar</p>
         )}
         {notesLoading && (
           <p role="status" aria-label="Carga de notas del grupo">
@@ -616,6 +616,10 @@ const Groups: React.FC = () => {
         ) : (
           <div className="no-group-selected">
             <h2>Selecciona un grupo o crea uno nuevo</h2>
+            <p>En un grupo puedes compartir notas con otras personas.</p>
+            <button type="button" onClick={() => setShowCreateGroupModal(true)}>
+              Crear grupo
+            </button>
           </div>
         )}
       </div>

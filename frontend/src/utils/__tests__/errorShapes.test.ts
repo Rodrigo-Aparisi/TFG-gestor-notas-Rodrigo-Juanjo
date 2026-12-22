@@ -71,3 +71,39 @@ it.each(['propia', 'compartida', 'cuenta', 'cuenta antigua'])(
     }
   }
 );
+
+it.each([
+  [
+    'la contraseña equivocada',
+    failure({ error: { code: 'INVALID_CREDENTIALS' } }, 401),
+    { currentPassword: 'Contraseña actual incorrecta' },
+  ],
+  [
+    'los datos que no valen',
+    failure(
+      {
+        error: {
+          code: 'VALIDATION_ERROR',
+          errors: [
+            { field: 'email', message: 'Email no válido' },
+            { field: 'newPassword', message: 'Falta un número' },
+            { field: 'newPassword', message: 'Falta una mayúscula' },
+          ],
+        },
+      },
+      400
+    ),
+    { email: 'Email no válido', newPassword: 'Falta un número. Falta una mayúscula.' },
+  ],
+])('al guardar la cuenta dice qué campo tiene %s', async (_, error, fields) => {
+  const spy = vi.spyOn(api, 'put').mockRejectedValue(error);
+  try {
+    await expect(
+      accountService.updateUser({ currentPassword: 'x' } as Parameters<
+        typeof accountService.updateUser
+      >[0])
+    ).rejects.toMatchObject({ fields });
+  } finally {
+    spy.mockRestore();
+  }
+});

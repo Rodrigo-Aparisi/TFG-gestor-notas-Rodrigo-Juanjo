@@ -1,13 +1,16 @@
 import { attachments, attachmentMessage } from '../services/attachments';
 import { PrivateImage } from '../components/PrivateImage';
 import React, { useState, useEffect, useCallback, startTransition } from 'react';
+import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
 import { useSettings } from '../contexts/SettingsContext';
 import PasswordStrengthIndicator from '../components/Auth/PasswordStrengthIndicator';
 import { AccountDeletion } from '../components/AccountDeletion';
+import { FieldError } from '../components/FieldError';
 import { accountService } from '../services/accountService';
+import { FieldsError } from '../utils/errorMessages';
 import themeService from '../services/themeService';
 import { SettingsState } from '../contexts/SettingsContext';
 import themeConfig from '../config/themeConfig.json';
@@ -19,6 +22,18 @@ import { closeSession, sessionVersion } from '../services/sessionLifecycle';
 
 type ThemeType = keyof typeof themeConfig.themes;
 
+/** En el orden en que se ven: el primero con error recibe el foco. */
+const accountFields = [
+  'username',
+  'email',
+  'currentPassword',
+  'newPassword',
+  'confirmNewPassword',
+] as const;
+type AccountField = (typeof accountFields)[number];
+
+const fieldError = (field: AccountField, text: string) => new FieldsError(text, { [field]: text });
+
 const Settings = () => {
   const navigate = useNavigate();
   const { user, logout: authLogout, updateUserProfile } = useAuth();
@@ -28,6 +43,11 @@ const Settings = () => {
     useProfileImage();
 
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const errorProps = (field: AccountField) => ({
+    'aria-invalid': !!fieldErrors[field],
+    'aria-describedby': fieldErrors[field] ? `account-${field}-error` : undefined,
+  });
 
   const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -208,6 +228,7 @@ const Settings = () => {
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFieldErrors(prev => ({ ...prev, [e.target.name]: '' }));
     setUserData({
       ...userData,
       [e.target.name]: e.target.value,
@@ -229,20 +250,24 @@ const Settings = () => {
     const currentSave = () =>
       savingEpoch === tokenStore.epoch() && savingVersion === sessionVersion();
     setLoading(true);
+    setFieldErrors({});
     try {
       // El formulario lleva noValidate: el aviso nativo salía también al pasar el ratón.
-      if (!userData.username.trim()) throw new Error('Escribe tu nombre de usuario');
-      if (!userData.email.trim()) throw new Error('Escribe tu email');
+      if (!userData.username.trim()) throw fieldError('username', 'Escribe tu nombre de usuario');
+      if (!userData.email.trim()) throw fieldError('email', 'Escribe tu email');
       if (!userData.currentPassword) {
-        throw new Error('Debes introducir tu contraseña actual para realizar cambios');
+        throw fieldError(
+          'currentPassword',
+          'Debes introducir tu contraseña actual para realizar cambios'
+        );
       }
 
       if (userData.confirmNewPassword && !userData.newPassword) {
-        throw new Error('Escribe también la nueva contraseña');
+        throw fieldError('newPassword', 'Escribe también la nueva contraseña');
       }
 
       if (userData.newPassword && userData.newPassword !== userData.confirmNewPassword) {
-        throw new Error('Las contraseñas nuevas no coinciden');
+        throw fieldError('confirmNewPassword', 'Las contraseñas nuevas no coinciden');
       }
 
       // El esquema .strict() del backend rechaza confirmNewPassword (solo se valida aquí)
@@ -301,6 +326,12 @@ const Settings = () => {
       if (!currentSave() || isSessionClosedError(error)) return;
       const errorMessage = error instanceof Error ? error.message : 'Error al actualizar los datos';
       showMessage(errorMessage, 'error');
+      if (error instanceof FieldsError) {
+        const { fields } = error;
+        flushSync(() => setFieldErrors(fields));
+        const first = accountFields.find(field => fields[field]);
+        if (first) document.getElementById(`account-${first}`)?.focus();
+      }
     } finally {
       setLoading(false);
     }
@@ -400,6 +431,7 @@ const Settings = () => {
                       id="account-username"
                       name="username"
                       value={userData.username}
+                      {...errorProps('username')}
                       onChange={handleChange}
                       disabled={!isEditing}
                       required
@@ -408,6 +440,7 @@ const Settings = () => {
                       <AiOutlineUser />
                     </span>
                   </div>
+                  <FieldError id="account-username-error" text={fieldErrors.username} />
                 </div>
               </div>
 
@@ -421,6 +454,7 @@ const Settings = () => {
                       id="account-email"
                       name="email"
                       value={userData.email}
+                      {...errorProps('email')}
                       onChange={handleChange}
                       disabled={!isEditing}
                       required
@@ -429,6 +463,7 @@ const Settings = () => {
                       <AiOutlineMail />
                     </span>
                   </div>
+                  <FieldError id="account-email-error" text={fieldErrors.email} />
                   {isEditing && userData.email !== user?.email && (
                     <small className="warning-text">
                       Cambiar el email requerirá volver a iniciar sesión
@@ -450,6 +485,7 @@ const Settings = () => {
                         id="account-currentPassword"
                         name="currentPassword"
                         value={userData.currentPassword}
+                        {...errorProps('currentPassword')}
                         onChange={handleChange}
                         disabled={!isEditing}
                         required
@@ -477,6 +513,10 @@ const Settings = () => {
                         )}
                       </button>
                     </div>
+                    <FieldError
+                      id="account-currentPassword-error"
+                      text={fieldErrors.currentPassword}
+                    />
                   </div>
 
                   {/* Nueva contraseña – Columna izquierda */}
@@ -488,6 +528,7 @@ const Settings = () => {
                         id="account-newPassword"
                         name="newPassword"
                         value={userData.newPassword}
+                        {...errorProps('newPassword')}
                         onChange={handleChange}
                         disabled={!isEditing}
                       />
@@ -508,6 +549,7 @@ const Settings = () => {
                         {showPasswords.newPassword ? <AiOutlineEyeInvisible /> : <AiOutlineEye />}
                       </button>
                     </div>
+                    <FieldError id="account-newPassword-error" text={fieldErrors.newPassword} />
                     <PasswordStrengthIndicator
                       password={userData.newPassword}
                       show={userData.newPassword.length > 0}
@@ -523,6 +565,7 @@ const Settings = () => {
                         id="account-confirmNewPassword"
                         name="confirmNewPassword"
                         value={userData.confirmNewPassword}
+                        {...errorProps('confirmNewPassword')}
                         onChange={handleChange}
                         disabled={!isEditing}
                       />
@@ -549,6 +592,10 @@ const Settings = () => {
                         )}
                       </button>
                     </div>
+                    <FieldError
+                      id="account-confirmNewPassword-error"
+                      text={fieldErrors.confirmNewPassword}
+                    />
                   </div>
                 </div>
               </div>
@@ -556,7 +603,16 @@ const Settings = () => {
 
               <div className="button-group">
                 {!isEditing ? (
-                  <button type="button" onClick={() => setIsEditing(true)} className="edit-button">
+                  <button
+                    type="button"
+                    onClick={e => {
+                      // React reutiliza este botón como «Guardar cambios» antes de que acabe
+                      // el clic, y el navegador enviaría el formulario.
+                      e.preventDefault();
+                      setIsEditing(true);
+                    }}
+                    className="edit-button"
+                  >
                     Editar datos
                   </button>
                 ) : (
@@ -568,6 +624,7 @@ const Settings = () => {
                       type="button"
                       onClick={() => {
                         setIsEditing(false);
+                        setFieldErrors({});
                         setUserData({
                           username: user?.username || '',
                           email: user?.email || '',

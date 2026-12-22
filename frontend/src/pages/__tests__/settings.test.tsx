@@ -12,6 +12,7 @@ import toast from 'react-hot-toast';
 import Settings from '../settings';
 import { SettingsProvider } from '../../contexts/SettingsContext';
 import { accountService } from '../../services/accountService';
+import { FieldsError } from '../../utils/errorMessages';
 import { User } from '../../types';
 import type { Mock } from 'vitest';
 
@@ -210,6 +211,42 @@ describe('Settings page', () => {
       expect(screen.queryByText('Mínimo 8 caracteres')).not.toBeInTheDocument();
       await user.type(passwordField('newPassword'), 'a');
       expect(screen.getByText('Mínimo 8 caracteres')).toBeInTheDocument();
+    });
+
+    it('señala el campo que falta, lleva a él y lo limpia al escribir', async () => {
+      const user = userEvent.setup();
+      renderSettings();
+
+      await user.click(screen.getByRole('button', { name: 'Editar datos' }));
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+      const field = passwordField('currentPassword');
+      await waitFor(() => expect(field).toHaveFocus());
+      expect(field).toBeInvalid();
+      expect(field).toHaveAccessibleDescription(
+        'Debes introducir tu contraseña actual para realizar cambios'
+      );
+      await user.type(field, 'A');
+      expect(field).toBeValid();
+    });
+
+    it('señala el campo que rechaza el servidor', async () => {
+      mockUpdateUser.mockRejectedValueOnce(
+        new FieldsError('Contraseña actual incorrecta', {
+          currentPassword: 'Contraseña actual incorrecta',
+        })
+      );
+      const user = userEvent.setup();
+      renderSettings();
+
+      await user.click(screen.getByRole('button', { name: 'Editar datos' }));
+      const field = passwordField('currentPassword');
+      await user.type(field, 'Mala1234');
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+      await waitFor(() => expect(field).toBeInvalid());
+      expect(field).toHaveAccessibleDescription('Contraseña actual incorrecta');
+      expect(field).toHaveFocus();
     });
 
     it('avisa si solo se rellena la confirmación, y no guarda nada', async () => {

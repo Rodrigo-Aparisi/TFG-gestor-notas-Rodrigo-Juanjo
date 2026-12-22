@@ -11,11 +11,7 @@ interface NotesGridProps {
   emptyText?: string;
 }
 
-const NotesGrid: React.FC<NotesGridProps> = ({
-  notes,
-  isLoading,
-  emptyText = 'No hay notas para mostrar',
-}) => {
+const NotesGrid: React.FC<NotesGridProps> = ({ notes, isLoading, emptyText }) => {
   if (isLoading) {
     return (
       <div className="notes-grid-skeleton">
@@ -26,17 +22,24 @@ const NotesGrid: React.FC<NotesGridProps> = ({
     );
   }
 
+  if (notes.length === 0) {
+    return (
+      <div className="no-notes">
+        <p>{emptyText ?? 'No hay notas para mostrar'}</p>
+        {!emptyText && <p>Crea la primera con el cuadro de arriba.</p>}
+      </div>
+    );
+  }
+
   return (
     <Masonry
       breakpointCols={noteColumns}
       className="masonry-grid"
       columnClassName="masonry-grid_column"
     >
-      {notes.length > 0 ? (
-        notes.map(note => <NoteCard key={note.id} note={note} />)
-      ) : (
-        <div className="no-notes">{emptyText}</div>
-      )}
+      {notes.map(note => (
+        <NoteCard key={note.id} note={note} />
+      ))}
     </Masonry>
   );
 };

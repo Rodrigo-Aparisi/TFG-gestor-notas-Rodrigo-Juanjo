@@ -215,7 +215,9 @@ const NotesContent: React.FC<NotesContentProps> = ({
               emptyText={
                 getNotesForGroup(notes).length > 0
                   ? 'Ninguna nota coincide con la búsqueda o los filtros'
-                  : undefined
+                  : activeGroup === 'main'
+                    ? undefined
+                    : 'Este grupo no tiene notas'
               }
             />
           )

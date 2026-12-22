@@ -1,6 +1,6 @@
 import React from 'react';
 import userEvent from '@testing-library/user-event';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import NoteCard from '../NoteCard';
 import SharedNoteCard from '../SharedNoteCard';
 import GroupNotes from '../../UserGroups/GroupNotes';
@@ -10,7 +10,10 @@ import api, { noteService } from '../../../services/api';
 import type { GroupNote, Note, SharedNote } from '../../../types';
 vi.mock('../../../services/api', () => ({
   default: { put: vi.fn() },
-  noteService: { updateSharedNote: vi.fn() },
+  noteService: {
+    updateSharedNote: vi.fn(),
+    listNotePermissions: vi.fn(),
+  },
 }));
 const shared = {
   id: 's',
@@ -180,17 +183,16 @@ it('Tab en una nota compartida mueve el foco y no escribe nada', () => {
   expect(fireEvent.keyDown(screen.getByDisplayValue('Texto'), { key: 'Tab' })).toBe(true);
   expect(screen.getByDisplayValue('Texto')).toBeInTheDocument();
 });
-it('usar los menús o elegir una imagen no abre la nota', () => {
-  const handleFocus = vi.fn();
+const own: Note = {
+  ...shared,
+  content: 'Texto',
+  user_id: 'u',
+  is_pinned: false,
+  is_marked: false,
+  updated_at: shared.created_at,
+};
+const renderOwn = (handleFocus: () => void, sharingNoteId: string | null = null) => {
   const noop = vi.fn();
-  const own: Note = {
-    ...shared,
-    content: 'Texto',
-    user_id: 'u',
-    is_pinned: false,
-    is_marked: false,
-    updated_at: shared.created_at,
-  };
   const value: React.ComponentProps<typeof NotesProvider>['value'] = {
     ...props,
     handleFocus,
@@ -198,7 +200,7 @@ it('usar los menús o elegir una imagen no abre la nota', () => {
     markedNotes: [],
     activeGroup: 'main',
     groups: [],
-    sharingNoteId: null,
+    sharingNoteId,
     setSharingNoteId: noop,
     handleNoteChange: noop,
     handleUpdateNote: noop,
@@ -212,17 +214,31 @@ it('usar los menús o elegir una imagen no abre la nota', () => {
     insertList: noop,
     handleBlur: noop,
   };
-  render(
+  return render(
     <NotesProvider value={value}>
       <NoteCard note={own} />
     </NotesProvider>
   );
+};
+it('usar los menús o elegir una imagen no abre la nota', () => {
+  const handleFocus = vi.fn();
+  renderOwn(handleFocus);
   fireEvent.click(screen.getByTitle('Listas'));
   fireEvent.click(screen.getByText('Lista con viñetas'));
   fireEvent.click(screen.getByTitle('Exportar'));
   expect(screen.getByRole('menuitem', { name: 'Imprimir / PDF' })).toBeInTheDocument();
   fireEvent.click(screen.getByText('TXT'));
   fireEvent.click(screen.getByTitle('Insertar imagen'));
+  expect(handleFocus).not.toHaveBeenCalled();
+});
+
+it('usar el panel de compartir no abre la nota', async () => {
+  vi.mocked(noteService.listNotePermissions).mockResolvedValue({ permissions: [] });
+  const handleFocus = vi.fn();
+  const { container } = renderOwn(handleFocus, own.id);
+  await waitFor(() => expect(noteService.listNotePermissions).toHaveBeenCalled());
+  await act(async () => {});
+  fireEvent.click(container.querySelector('.share-note-section input')!);
   expect(handleFocus).not.toHaveBeenCalled();
 });
 

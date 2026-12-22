@@ -329,10 +329,16 @@
 }
 
 /* === BOTÓN DE ELIMINAR === */
+/* Está en todas las tarjetas: solo se pone rojo al ir a usarlo */
 :where(.notes-layout, .groups-layout) .delete-button {
   bottom: 10px;
   right: 10px;
   padding: 6px 12px;
+}
+
+.note-card .delete-button:not(:hover, :focus-visible) {
+  border-color: transparent;
+  color: var(--color-muted);
 }
 
 /* Contenedor de imágenes */
@@ -542,12 +548,10 @@
 .notes-layout {
   display: flex;
   width: 100%;
-  min-height: 100vh;
 }
 
 :where(.notes-layout, .groups-layout) .notes-sidebar {
   width: 250px;
-  min-height: 100vh;
   background: var(--color-panel);
   padding: 20px;
   color: var(--color-ink);
@@ -801,7 +805,8 @@
 
 /* Para la nota completa cuando está marcada */
 :where(.notes-layout, .groups-layout) .note-card.marked {
-  border-left: 3px solid var(--color-line);
+  border-color: var(--color-gold);
+  box-shadow: 0 0 0 1px var(--color-gold);
 }
 
 /* Input de nombre de usuario */
@@ -818,7 +823,6 @@
 }
 
 /* Estilos para mensajes de estado */
-:where(.notes-layout, .groups-layout) .no-notes,
 :where(.notes-layout, .groups-layout) .loading {
   text-align: center;
   padding: 20px;
@@ -1326,14 +1330,19 @@
 
 /* Mensaje de no hay notas */
 :where(.notes-layout, .groups-layout) .no-notes {
-  text-align: center;
-  padding: 30px;
+  padding: 48px 16px;
   color: var(--color-muted);
-  width: 100%;
-  background-color: var(--color-page);
-  border-radius: 8px;
-  font-size: 16px;
-  margin-top: 20px;
+  text-align: center;
+}
+
+:where(.notes-layout, .groups-layout) .no-notes p {
+  margin: 0;
+}
+
+:where(.notes-layout, .groups-layout) .no-notes p:first-child {
+  margin-bottom: 4px;
+  color: var(--color-ink);
+  font-size: 1.1rem;
 }
 
 /* Tablets y dispositivos medianos (hasta 992px) */
@@ -1564,12 +1573,6 @@
   :where(.notes-layout, .groups-layout) .trash-note-card {
     padding: 12px;
   }
-
-  /* Mensaje de papelera vacía */
-  :where(.notes-layout, .groups-layout) .no-notes {
-    padding: 30px 15px;
-    font-size: 14px;
-  }
 }
 
 /* Corrección específica para el menú desplegable en móviles */
@@ -1601,21 +1604,6 @@
     display: flex;
     align-items: center;
     justify-content: center;
-  }
-}
-
-/* Corrección para la vista de papelera cuando está vacía */
-@media (max-width: 768px) {
-  :where(.notes-layout, .groups-layout) .no-notes {
-    width: 100%;
-    box-sizing: border-box;
-    margin: 20px 0;
-  }
-
-  /* Ajuste para el mensaje de papelera vacía */
-  :where(.notes-layout, .groups-layout) .masonry-grid .no-notes {
-    margin: 20px 0;
-    padding: 30px 20px;
   }
 }
 

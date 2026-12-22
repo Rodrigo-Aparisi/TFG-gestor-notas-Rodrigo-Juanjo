@@ -92,6 +92,34 @@ it('N9 N11 nota nueva fallida queda abierta y no ofrece exportar', async () => {
   expect(screen.queryByTitle('Exportar')).toBeNull();
 });
 
+it('crear una nota sin título lo dice junto al campo y no la envía', () => {
+  const create = vi.fn();
+  render(
+    <CreateNoteForm
+      newNote={{ title: ' ', content: 'Texto', images: [] }}
+      isExpanded
+      isLoading={false}
+      setNewNote={vi.fn()}
+      setIsExpanded={vi.fn()}
+      handleCreateNote={create}
+      handleKeyDown={vi.fn()}
+      insertList={vi.fn()}
+      handleImageUpload={vi.fn()}
+      autoResizeTextarea={vi.fn()}
+      handleExportNote={vi.fn()}
+    />
+  );
+  const title = screen.getByRole('textbox', { name: 'Título de la nueva nota' });
+  expect(title).toBeValid();
+  fireEvent.click(screen.getByRole('button', { name: /Crear/ }));
+  expect(create).not.toHaveBeenCalled();
+  expect(title).toBeInvalid();
+  expect(title).toHaveAccessibleDescription('Escribe un título para crear la nota');
+  expect(title).toHaveFocus();
+  fireEvent.change(title, { target: { value: 'Compra' } });
+  expect(title).toBeValid();
+});
+
 it.each(['texto', 'preferencia'])('G5 la búsqueda se abre por %s al montar', async reason => {
   if (reason === 'preferencia') localStorage.setItem('notesShowSearch', 'true');
   render(

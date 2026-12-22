@@ -29,49 +29,49 @@ const Trash: React.FC = () => {
 
   // Crear una versión simplificada de NotesGrid para la papelera
   const TrashNotesGrid = () => {
+    if (trashNotes.length === 0) {
+      return <div className="no-notes">No hay notas en la papelera</div>;
+    }
+
     return (
       <Masonry
         breakpointCols={noteColumns}
         className="masonry-grid"
         columnClassName="masonry-grid_column"
       >
-        {trashNotes.length > 0 ? (
-          trashNotes.map(note => (
-            <div key={note.id} className="note-card trash-note-card">
-              <div className="note-content">
-                <h3 className="font-semibold">{note.title}</h3>
-                <p className="note-text">{note.content}</p>
+        {trashNotes.map(note => (
+          <div key={note.id} className="note-card trash-note-card">
+            <div className="note-content">
+              <h3 className="font-semibold">{note.title}</h3>
+              <p className="note-text">{note.content}</p>
 
-                {note.images && note.images.length > 0 && (
-                  <div className="note-images">
-                    {note.images.map((imageUrl, index) => (
-                      <PrivateImage key={index} src={imageUrl} alt="Nota" className="note-image" />
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="trash-note-footer">
-                <span className="trash-note-date">
-                  {new Date(note.deleted_at || note.updated_at).toLocaleDateString()}
-                </span>
-                <div className="trash-note-actions">
-                  <button onClick={() => handleRestoreNote(note.id)} className="trash-button">
-                    Restaurar
-                  </button>
-                  <button
-                    onClick={() => handleDeleteNote(note.id)}
-                    className="trash-button trash-button-danger btn-danger"
-                  >
-                    Eliminar
-                  </button>
+              {note.images && note.images.length > 0 && (
+                <div className="note-images">
+                  {note.images.map((imageUrl, index) => (
+                    <PrivateImage key={index} src={imageUrl} alt="Nota" className="note-image" />
+                  ))}
                 </div>
+              )}
+            </div>
+
+            <div className="trash-note-footer">
+              <span className="trash-note-date">
+                {new Date(note.deleted_at || note.updated_at).toLocaleDateString()}
+              </span>
+              <div className="trash-note-actions">
+                <button onClick={() => handleRestoreNote(note.id)} className="trash-button">
+                  Restaurar
+                </button>
+                <button
+                  onClick={() => handleDeleteNote(note.id)}
+                  className="trash-button trash-button-danger btn-danger"
+                >
+                  Eliminar
+                </button>
               </div>
             </div>
-          ))
-        ) : (
-          <div className="no-notes">No hay notas en la papelera</div>
-        )}
+          </div>
+        ))}
       </Masonry>
     );
   };
