@@ -160,7 +160,7 @@ Los códigos G, M y U son de `06-impl-d/prueba-a-fondo.md`. Orden: 1.0, 1.5, 1.6
 - [x] Prueba en rojo por caso. Tab: pasar por una nota sin escribir no manda ningún PUT.
 - [x] Cambios. La pregunta de cancelar usa `window.confirm`, como las demás; la 3.1 pasa a cambiar 13 usos.
 - [x] Pruebas en verde y commit.
-- [ ] Suites y e2e una vez, revisión de Codex, capturas y OK de Nix.
+- [x] Suites y e2e una vez, revisión de Codex, capturas y OK de Nix.
 
 ## Entrega 2: estilo y pantallas (Claude)
 
