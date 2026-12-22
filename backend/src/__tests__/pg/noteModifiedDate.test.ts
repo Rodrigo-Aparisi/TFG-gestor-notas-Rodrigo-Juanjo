@@ -19,10 +19,22 @@ it.each(['notes', 'group_notes'])(
     try {
       await runMigrations({ ...options, migrationsDir: dir });
       await withClient(db.connection, async c => {
+        const userId =
+          table === 'notes'
+            ? (
+                await c.query(
+                  "INSERT INTO users(username,email,password) VALUES('Fechas','fechas@example.test','x') RETURNING id"
+                )
+              ).rows[0].id
+            : undefined;
         const row = (
           await c.query(
-            `INSERT INTO ${table}(title,content,updated_at)
-             VALUES('Título','Texto','2020-01-01') RETURNING id,updated_at`
+            table === 'notes'
+              ? `INSERT INTO notes(title,content,updated_at,user_id)
+                 VALUES('Título','Texto','2020-01-01',$1) RETURNING id,updated_at`
+              : `INSERT INTO group_notes(title,content,updated_at)
+                 VALUES('Título','Texto','2020-01-01') RETURNING id,updated_at`,
+            table === 'notes' ? [userId] : []
           )
         ).rows[0];
         id = row.id;

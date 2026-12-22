@@ -106,7 +106,7 @@ test('una persona expulsada mientras mira el grupo recibe el aviso', async ({ pa
       r.url().endsWith(`/api/user-groups/${f.group}/notes/${id}`) && r.request().method() === 'PUT'
   );
   await card.locator('textarea').blur();
-  expect((await rejected).status()).toBe(404);
+  expect((await rejected).status()).toBe(403);
   await expect(page.getByText('Ya no formas parte de este grupo', { exact: true })).toBeVisible();
   await expect(card).toHaveCount(0);
   await expect(page.getByText('Selecciona un grupo o crea uno nuevo')).toBeVisible();

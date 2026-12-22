@@ -73,9 +73,9 @@ const NoteCard: React.FC<NoteCardProps> = ({ note }) => {
     >
       <div className="note-actions">
         <button
-          className={`action-button ${note.is_marked || isMarked ? 'marked' : ''}`}
+          className={`action-button ${isMarked ? 'marked' : ''}`}
           onClick={e => handleToggleMark(note.id, e)}
-          title={note.is_marked || isMarked ? 'Desmarcar nota' : 'Marcar nota'}
+          title={isMarked ? 'Desmarcar nota' : 'Marcar nota'}
         >
           <LocalIcon className="fas fa-check-circle" />
         </button>

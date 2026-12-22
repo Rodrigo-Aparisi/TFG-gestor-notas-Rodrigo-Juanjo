@@ -1,10 +1,12 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import NoteCard from '../NoteCard';
 import SharedNoteCard from '../SharedNoteCard';
 import GroupNotes from '../../UserGroups/GroupNotes';
+import { NotesProvider } from '../../../contexts/NotesContext';
 import { draftStore } from '../../../services/draftStore';
 import api, { noteService } from '../../../services/api';
-import type { GroupNote, SharedNote } from '../../../types';
+import type { GroupNote, Note, SharedNote } from '../../../types';
 vi.mock('../../../services/api', () => ({
   default: { put: vi.fn() },
   noteService: { updateSharedNote: vi.fn() },
@@ -30,6 +32,48 @@ const props = {
 beforeEach(() => {
   draftStore.clear();
   draftStore.activate('u');
+});
+it('una nota con is_marked verdadero muestra Marcar nota al salir de markedNotes', () => {
+  const note: Note = {
+    ...shared,
+    content: 'Texto',
+    user_id: 'u',
+    is_pinned: false,
+    is_marked: true,
+    updated_at: shared.created_at,
+  };
+  const value: React.ComponentProps<typeof NotesProvider>['value'] = {
+    ...props,
+    editingNote: {},
+    markedNotes: [note.id],
+    activeGroup: 'main',
+    groups: [],
+    sharingNoteId: null,
+    setSharingNoteId: vi.fn(),
+    handleNoteChange: vi.fn(),
+    handleUpdateNote: vi.fn(),
+    handleDeleteNote: vi.fn(),
+    handleToggleMark: vi.fn(),
+    handleTogglePin: vi.fn(),
+    handleImageUpload: vi.fn(),
+    handleDeleteImage: vi.fn(),
+    handleExportNote: vi.fn(),
+    handleKeyDown: vi.fn(),
+    insertList: vi.fn(),
+    handleBlur: vi.fn(),
+  };
+  const view = render(
+    <NotesProvider value={value}>
+      <NoteCard note={note} />
+    </NotesProvider>
+  );
+  expect(screen.getByRole('button', { name: 'Desmarcar nota' })).toHaveClass('marked');
+  view.rerender(
+    <NotesProvider value={{ ...value, markedNotes: [] }}>
+      <NoteCard note={note} />
+    </NotesProvider>
+  );
+  expect(screen.getByRole('button', { name: 'Marcar nota' })).not.toHaveClass('marked');
 });
 it('compartidas no guarda al salir sin cambios y conserva el fallo con reintento', async () => {
   vi.mocked(noteService.updateSharedNote)
