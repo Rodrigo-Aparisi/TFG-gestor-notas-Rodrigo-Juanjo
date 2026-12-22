@@ -161,7 +161,9 @@ it.each([
 });
 it.each(['post', 'delete'] as const)('owner no sale por %s', async method => {
   const url = method === 'post' ? f.base + '/leave' : f.base + '/members/' + f.ids.Owner;
-  expect((await request(f.app)[method](url).set(f.headers.Owner).send({})).status).toBe(403);
+  expect((await request(f.app)[method](url).set(f.headers.Owner).send({})).status).toBe(
+    method === 'post' ? 409 : 403
+  );
   expect(
     (
       await f.db.pool.query(

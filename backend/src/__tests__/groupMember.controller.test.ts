@@ -1,10 +1,11 @@
 import { createInvitation } from '../services/groupInvitations';
 jest.mock('../services/groupInvitations', () => ({ createInvitation: jest.fn() }));
 import { changeMember, transferGroup, groupTransaction } from '../services/groupOperations';
-import { BadRequestError, ForbiddenError, NotFoundError } from '../errors/AppError';
+import { BadRequestError, ForbiddenError, NotFoundError, ConflictError } from '../errors/AppError';
 jest.mock('../services/groupOperations', () => ({
   ...jest.requireActual('../services/groupOperations'),
   changeMember: jest.fn(),
+  leaveGroup: jest.fn(),
   transferGroup: jest.fn(),
   patchGroup: jest.fn(),
   writeGroupNote: jest.fn(),
@@ -39,6 +40,7 @@ jest.mock('../database', () => ({
 import { pool } from '../database';
 const mockPool = pool as jest.Mocked<typeof pool>;
 
+const leave = jest.requireMock('../services/groupOperations').leaveGroup as jest.Mock;
 const OWNER_ID = 'owner-user-id';
 const MEMBER_ID = 'member-user-id';
 const GROUP_ID = 'group-id-abc';
@@ -442,46 +444,31 @@ describe('GroupMemberController', () => {
       const req = makeReq({ user: { id: MEMBER_ID, email: 'member@example.com' } }) as Request;
       const res = makeRes() as Response;
 
-      jest.mocked(changeMember).mockResolvedValueOnce(null);
+      leave.mockResolvedValueOnce(null);
       await controller.leaveGroup(req, res, mockNext as unknown as NextFunction);
-      expect(changeMember).toHaveBeenCalledWith(
-        req.user?.id,
-        req.params.id,
-        req.user?.id,
-        'remove'
-      );
+      expect(leave).toHaveBeenCalledWith(req.user?.id, req.params.id, undefined);
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({ message: expect.stringContaining('abandonado') })
       );
     });
 
-    it('llama a next(400) cuando el owner intenta salir (debe transferir antes)', async () => {
+    it('llama a next(409) cuando el propietario sale sin sucesor', async () => {
       const req = makeReq() as Request;
       const res = makeRes() as Response;
 
-      jest.mocked(changeMember).mockRejectedValueOnce(new ForbiddenError('Sin permiso'));
+      leave.mockRejectedValueOnce(new ConflictError('Elige sucesor', 'GROUP_SUCCESSOR_REQUIRED'));
       await controller.leaveGroup(req, res, mockNext as unknown as NextFunction);
-      expect(changeMember).toHaveBeenCalledWith(
-        req.user?.id,
-        req.params.id,
-        req.user?.id,
-        'remove'
-      );
-      expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 403 }));
+      expect(leave).toHaveBeenCalledWith(req.user?.id, req.params.id, undefined);
+      expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 409 }));
     });
 
     it('llama a next(403) cuando el usuario no es miembro', async () => {
       const req = makeReq({ user: { id: 'outsider-id', email: 'out@example.com' } }) as Request;
       const res = makeRes() as Response;
 
-      jest.mocked(changeMember).mockRejectedValueOnce(new ForbiddenError('Sin permiso'));
+      leave.mockRejectedValueOnce(new ForbiddenError('Sin permiso'));
       await controller.leaveGroup(req, res, mockNext as unknown as NextFunction);
-      expect(changeMember).toHaveBeenCalledWith(
-        req.user?.id,
-        req.params.id,
-        req.user?.id,
-        'remove'
-      );
+      expect(leave).toHaveBeenCalledWith(req.user?.id, req.params.id, undefined);
       expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 403 }));
     });
   });
@@ -757,4 +744,12 @@ describe('GroupMemberController', () => {
       expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 403 }));
     });
   });
+});
+
+it('envía sucesor y contraseña al servicio de salida', async () => {
+  const req = makeReq({ body: { successorId: MEMBER_ID, password: 'Actual123' } }) as Request;
+  const res = makeRes() as Response;
+  leave.mockResolvedValueOnce(undefined);
+  await new GroupMemberController().leaveGroup(req, res, jest.fn());
+  expect(leave).toHaveBeenCalledWith(OWNER_ID, GROUP_ID, { id: MEMBER_ID, password: 'Actual123' });
 });

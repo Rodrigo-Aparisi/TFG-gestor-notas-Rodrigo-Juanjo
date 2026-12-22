@@ -38,7 +38,9 @@ beforeEach(() => {
 });
 it.each(['delete', 'post'] as const)('propietario no sale por %s', async method => {
   const path = method === 'delete' ? `/${group}/members/${owner}` : `/${group}/leave`;
-  expect((await request(app)[method](path).set('x-test-user', owner).send({})).status).toBe(403);
+  expect((await request(app)[method](path).set('x-test-user', owner).send({})).status).toBe(
+    method === 'post' ? 409 : 403
+  );
   expect(query.mock.calls.some(([sql]) => sql.includes('DELETE'))).toBe(false);
 });
 it.each(['delete', 'post'] as const)('miembro sale por %s', async method => {

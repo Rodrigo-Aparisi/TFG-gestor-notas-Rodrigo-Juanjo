@@ -114,7 +114,7 @@ describe('GroupNoteController.createGroupNote', () => {
     expect(res.status).toHaveBeenCalledWith(201);
     // The response note spreads newNote plus created_by_username, so match a superset
     expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({ note: expect.objectContaining(newNote) })
+      expect.objectContaining({ note: expect.objectContaining({ ...newNote, can_edit: true }) })
     );
   });
 });
