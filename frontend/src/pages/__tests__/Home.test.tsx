@@ -6,12 +6,13 @@
  */
 
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Home from '../Home';
 
 // react-router-dom simulado.
-vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
+const navigate = vi.fn();
+vi.mock('react-router-dom', () => ({ useNavigate: () => navigate }));
 
 const originalFetch = window.fetch;
 const mockFetch = vi.fn();
@@ -51,4 +52,20 @@ describe('Home contact form', () => {
       message: 'Hola',
     });
   });
+});
+
+it('H1 registrarse enlaza al registro', () => {
+ render(<Home />);
+ fireEvent.click(screen.getByRole('button', { name: 'Registrarse' }));
+ expect(navigate).toHaveBeenCalledWith('/login?mode=register');
+});
+it('H1 carrusel reanuda al salir el ratón', () => {
+ vi.useFakeTimers();
+ try {
+  const { container } = render(<Home />);
+  const card = container.querySelector('.testimonial-card')!;
+  fireEvent.mouseEnter(card); fireEvent.mouseLeave(card);
+  act(() => { vi.advanceTimersByTime(5000); });
+  expect(container.querySelectorAll('.testimonial-card')[1]).toHaveClass('active');
+ } finally { vi.useRealTimers(); }
 });

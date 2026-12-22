@@ -1,0 +1,27 @@
+import React, { useState } from 'react';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { it, expect, vi } from 'vitest';
+import ReminderDetail from '../ReminderDetail';
+import ReminderForm from '../ReminderForm';
+import { EditingReminder, Reminder } from '../../../types';
+const reminder = { id: 'r', title: 'Título', description: '', dateTime: new Date(2026, 0, 31, 10), statusId: 1, hasTime: true, sendEmail: false } as Reminder;
+function View() { const [editing, setEditing] = useState<EditingReminder | null>(reminder); return <ReminderDetail focusedReminder={reminder} editingReminder={editing} editingStatus={1} setEditingReminder={setEditing} setEditingStatus={vi.fn()} handleSaveReminder={vi.fn()} handleDeleteReminder={vi.fn()} handleCloseReminder={vi.fn()} isFromPopup={false} setIsFromPopup={vi.fn()} />; }
+it('R6 año mes y día cambian juntos sin saltar febrero', () => {
+ const { container } = render(<View />); const date = container.querySelector('input[type=date]')!;
+ fireEvent.change(date, { target: { value: '2026-02-28' } });
+ expect(date).toHaveValue('2026-02-28');
+});
+it.each(['date', 'time'])('R5 vaciar %s explica el error sin una fecha inválida', type => {
+ const { container } = render(<View />);
+ fireEvent.change(container.querySelector(`input[type=${type}]`)!, { target: { value: '' } });
+ expect(screen.getByRole('alert')).toHaveTextContent(type === 'date' ? 'Elige una fecha válida' : 'Elige una hora válida');
+ expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
+});
+it('R5 crear sin fecha no propaga Invalid Date', () => {
+ const select = vi.fn();
+ render(<ReminderForm newReminder={{ title: '', description: '', date: reminder.dateTime, time: '', hasTime: false }} selectedDate={reminder.dateTime} selectedStatus={1} setNewReminder={vi.fn()} setSelectedStatus={vi.fn()} handleCreateReminder={vi.fn()} handleDateSelect={select} />);
+ fireEvent.change(screen.getByLabelText('Fecha del recordatorio'), { target: { value: '' } });
+ expect(screen.getByRole('alert')).toHaveTextContent('Elige una fecha válida');
+ expect(select).not.toHaveBeenCalled();
+ expect(screen.getByText('Crear Recordatorio')).toBeDisabled();
+});
