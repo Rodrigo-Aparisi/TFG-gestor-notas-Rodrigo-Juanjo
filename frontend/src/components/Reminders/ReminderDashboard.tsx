@@ -448,7 +448,11 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({ reminders, onRemi
           <tbody>
             {filteredAndSortedReminders.length > 0 ? (
               filteredAndSortedReminders.slice(0, visibleItems).map(reminder => (
-                <tr key={reminder.id} className={`dashboard-row status-${reminder.statusId}`}>
+                <tr
+                  key={reminder.id}
+                  onClick={e => onReminderClick(reminder, e)}
+                  className={`dashboard-row status-${reminder.statusId}`}
+                >
                   <td>
                     {formatDate(reminder.dateTime)}
                     {reminder.hasTime && (
@@ -456,9 +460,8 @@ const ReminderDashboard: React.FC<ReminderDashboardProps> = ({ reminders, onRemi
                     )}
                   </td>
                   <td className="dashboard-title">
-                    <button type="button" onClick={e => onReminderClick(reminder, e)}>
-                      {reminder.title}
-                    </button>
+                    {/* La pulsación llega a la fila, que es quien abre */}
+                    <button type="button">{reminder.title}</button>
                   </td>
                   <td>
                     <span className={`dashboard-status status-${reminder.statusId}`}>

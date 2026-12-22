@@ -14,7 +14,7 @@ interface NoteActionsMenuProps {
 export const savedSelection: { start: number; end: number; textareaId: string } | null = null;
 
 const NoteActionsMenu: React.FC<NoteActionsMenuProps> = props => {
-  return <NoteActionsMenuBase {...props} closeAfterAction={false} />;
+  return <NoteActionsMenuBase {...props} />;
 };
 
 export default NoteActionsMenu;

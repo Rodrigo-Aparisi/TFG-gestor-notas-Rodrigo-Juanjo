@@ -225,3 +225,23 @@ it('usar los menús o elegir una imagen no abre la nota', () => {
   fireEvent.click(screen.getByTitle('Insertar imagen'));
   expect(handleFocus).not.toHaveBeenCalled();
 });
+
+it('el título de una nota compartida es de una sola línea', async () => {
+  render(<SharedNoteCard note={shared} {...props} />);
+  const title = screen.getByRole('textbox', { name: 'Título de la nota' });
+  await userEvent.type(title, '{Enter}');
+  expect(title).toHaveValue('Título');
+  await userEvent.clear(title);
+  await userEvent.paste('Lista\n de la\r\ncompra');
+  expect(title).toHaveValue('Lista de la compra');
+});
+it('el título de una nota de grupo es de una sola línea', async () => {
+  const note = { ...shared, id: 'g', group_id: 'grupo', can_edit: true } as unknown as GroupNote;
+  render(<GroupNotes note={note} currentUserId="u" onEditNote={vi.fn()} onDeleteNote={vi.fn()} />);
+  const title = screen.getByRole('textbox', { name: 'Título de la nota' });
+  await userEvent.type(title, '{Enter}');
+  expect(title).toHaveValue('Título');
+  await userEvent.clear(title);
+  await userEvent.paste('Lista\nde la compra');
+  expect(title).toHaveValue('Lista de la compra');
+});

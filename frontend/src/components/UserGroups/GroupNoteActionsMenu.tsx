@@ -14,7 +14,7 @@ interface GroupNoteActionsMenuProps {
 export const savedGroupSelection: { start: number; end: number; textareaId: string } | null = null;
 
 const GroupNoteActionsMenu: React.FC<GroupNoteActionsMenuProps> = props => {
-  return <NoteActionsMenuBase {...props} closeAfterAction={true} />;
+  return <NoteActionsMenuBase {...props} />;
 };
 
 export default GroupNoteActionsMenu;

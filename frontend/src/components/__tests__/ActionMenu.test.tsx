@@ -99,3 +99,22 @@ it('elegir cierra el menú, hace la acción una vez y no pulsa lo que hay debajo
   expect(button).toHaveFocus();
   expect(onRowClick).not.toHaveBeenCalled();
 });
+
+it('dos opciones con el mismo nombre no se confunden', () => {
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const second = vi.fn();
+  render(
+    <ActionMenu
+      label="Carpetas"
+      items={[
+        { label: 'Casa', onSelect: vi.fn() },
+        { label: 'Casa', onSelect: second },
+      ]}
+    />
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Carpetas' }));
+  fireEvent.click(screen.getAllByRole('menuitem', { name: 'Casa' })[1]);
+  expect(second).toHaveBeenCalledOnce();
+  expect(errors).not.toHaveBeenCalled();
+  errors.mockRestore();
+});

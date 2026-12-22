@@ -1,7 +1,7 @@
 import { ActionMenu } from '../ActionMenu';
 import { FaExpand, FaTimes } from 'react-icons/fa';
 import { useLayerFocus } from '../../hooks/useUIEffects';
-import { useNoteTitle } from '../../hooks/useTextareaResize';
+import { NoteTitle } from '../NoteTitle';
 import { useNoteDrafts } from '../../hooks/useNoteDrafts';
 import { useTextEditor } from '../../hooks/useTextEditor';
 import { useResizeOnWidthChange } from '../../hooks/useTextareaResize';
@@ -60,8 +60,6 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const isFocused = focusedNoteId === note.id;
   const cardRef = useRef<HTMLDivElement>(null);
-  const titleRef = useRef<HTMLTextAreaElement>(null);
-  useNoteTitle(titleRef, editedTitle, isFocused);
   useLayerFocus(
     cardRef,
     isFocused,
@@ -190,16 +188,11 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
       </button>
 
       <div className="note-content">
-        <textarea
-          ref={titleRef}
-          rows={1}
-          aria-label="Título de la nota"
-          className="note-title-input"
+        <NoteTitle
           value={isEditable ? editedTitle : note.title || ''}
-          onChange={isEditable ? e => setEditedTitle(e.target.value) : undefined}
-          readOnly={!isEditable}
+          focused={isFocused}
+          onChange={isEditable ? setEditedTitle : undefined}
           onBlur={isEditable ? handleUpdateNote : undefined}
-          onClick={e => e.stopPropagation()}
         />
 
         <div className="shared-by">Compartida por: {note.shared_by || 'Desconocido'}</div>

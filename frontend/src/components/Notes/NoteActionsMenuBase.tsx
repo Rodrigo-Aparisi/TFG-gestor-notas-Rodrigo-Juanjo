@@ -8,7 +8,6 @@ export interface NoteActionsMenuBaseProps {
   onExport: (format: string, noteId?: string) => void;
   onInsertList: (noteId: string, type: 'bullet' | 'number', isNewNote?: boolean) => void;
   onImageUpload?: () => void;
-  closeAfterAction?: boolean;
 }
 
 const NoteActionsMenuBase: React.FC<NoteActionsMenuBaseProps> = ({

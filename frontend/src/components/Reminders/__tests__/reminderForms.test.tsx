@@ -195,3 +195,19 @@ it('G1 elegir un día en el calendario quita el error de la fecha', () => {
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   expect(date).toHaveValue('2026-02-03');
 });
+it('en la lista, toda la fila abre el recordatorio y el título lo abre una sola vez', async () => {
+  const onReminderClick = vi.fn();
+  render(
+    <ReminderDashboard
+      reminders={[reminder]}
+      selectedDate={reminder.dateTime}
+      onReminderClick={onReminderClick}
+    />
+  );
+  const row = screen.getAllByRole('row')[1];
+  await userEvent.click(within(row).getAllByRole('cell')[0]);
+  expect(onReminderClick).toHaveBeenCalledTimes(1);
+  within(row).getByRole('button', { name: 'Título' }).focus();
+  await userEvent.keyboard('{Enter}');
+  expect(onReminderClick).toHaveBeenCalledTimes(2);
+});

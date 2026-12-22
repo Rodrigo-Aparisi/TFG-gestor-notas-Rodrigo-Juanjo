@@ -126,3 +126,14 @@ describe('Header logout', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 });
+
+it('Escape cierra el menú del móvil aunque el foco siga en su botón', async () => {
+  render(<Header />);
+  const toggle = screen.getByRole('button', { name: 'Abrir menú' });
+  toggle.focus();
+  await userEvent.keyboard('{Enter}');
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await userEvent.keyboard('{Escape}');
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(toggle).toHaveFocus();
+});

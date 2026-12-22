@@ -150,6 +150,7 @@ const NoteSort: React.FC<NoteSortProps> = ({
           <div className="sort-dropdown">
             <ActionMenu
               label="Ordenar notas"
+              chosen={`${getSortTypeText()}, ${sortDirection === 'asc' ? 'ascendente' : 'descendente'}`}
               icon={
                 <>
                   {getSortTypeText()}

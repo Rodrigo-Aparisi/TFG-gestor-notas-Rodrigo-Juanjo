@@ -8,7 +8,7 @@
   align-items: flex-end;
 }
 
-:where(.notes-layout) .sort-dropdown .action-menu-buttons {
+:where(.notes-layout) .sort-buttons {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -75,7 +75,7 @@
     width: 100%;
   }
 
-  :where(.notes-layout) .sort-dropdown .action-menu-buttons {
+  :where(.notes-layout) .sort-buttons {
     width: 100%;
     justify-content: flex-end;
   }

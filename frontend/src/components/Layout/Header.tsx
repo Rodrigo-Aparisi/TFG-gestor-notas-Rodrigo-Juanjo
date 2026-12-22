@@ -86,7 +86,17 @@ const Header: React.FC = () => {
     <>
       <header className="header" role="banner">
         <nav aria-label="Navegación principal">
-          <div className="nav-left">
+          <div
+            className="nav-left"
+            onKeyDown={event => {
+              if (event.key === 'Escape' && mobileMenuOpen) {
+                event.preventDefault();
+                event.stopPropagation();
+                setMobileMenuOpen(false);
+                document.querySelector<HTMLButtonElement>('.mobile-menu-toggle')?.focus();
+              }
+            }}
+          >
             <Link to="/" className="logo" aria-label="Ir a la página principal">
               <img src="/sandalias_aladas.svg" alt="Sandalias aladas" className="logo-image" />
               <span className="logo-text">Olympus Scribe</span>
@@ -105,17 +115,7 @@ const Header: React.FC = () => {
             )}
 
             {isAuthenticated && (
-              <div
-                className={`nav-icons ${mobileMenuOpen ? 'mobile-active' : ''}`}
-                onKeyDown={event => {
-                  if (event.key === 'Escape' && mobileMenuOpen) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    setMobileMenuOpen(false);
-                    document.querySelector<HTMLButtonElement>('.mobile-menu-toggle')?.focus();
-                  }
-                }}
-              >
+              <div className={`nav-icons ${mobileMenuOpen ? 'mobile-active' : ''}`}>
                 <button
                   className="icon-button"
                   onClick={() => {

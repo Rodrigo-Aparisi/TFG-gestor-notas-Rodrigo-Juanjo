@@ -12,6 +12,8 @@ export interface ActionMenuItem {
 interface ActionMenuProps {
   /** Nombre del botón para lectores de pantalla y al pasar el ratón */
   label: string;
+  /** Lo que hay elegido ahora: se añade al nombre del botón */
+  chosen?: string;
   items: ActionMenuItem[];
   icon?: React.ReactNode;
 }
@@ -19,13 +21,14 @@ interface ActionMenuProps {
 const GAP = 4;
 
 /** Botón que abre un menú de acciones. Se usa con ratón, con el dedo y con el teclado. */
-export function ActionMenu({ label, items, icon = <FaEllipsisV /> }: ActionMenuProps) {
+export function ActionMenu({ label, chosen, items, icon = <FaEllipsisV /> }: ActionMenuProps) {
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState({ top: 0, left: 0 });
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const menuId = useId();
+  const name = chosen ? `${label}: ${chosen}` : label;
 
   const options = () =>
     Array.from(menu.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []);
@@ -105,8 +108,8 @@ export function ActionMenu({ label, items, icon = <FaEllipsisV /> }: ActionMenuP
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        aria-label={label}
-        title={label}
+        aria-label={name}
+        title={name}
         onClick={() => setOpen(value => !value)}
       >
         {icon}
@@ -121,9 +124,9 @@ export function ActionMenu({ label, items, icon = <FaEllipsisV /> }: ActionMenuP
             className="floating-menu action-menu-popup"
             style={place}
           >
-            {items.map(item => (
+            {items.map((item, index) => (
               <button
-                key={item.label}
+                key={index}
                 type="button"
                 role="menuitem"
                 tabIndex={-1}

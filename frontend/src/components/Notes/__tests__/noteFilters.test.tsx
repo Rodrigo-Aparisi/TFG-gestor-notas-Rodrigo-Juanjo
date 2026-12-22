@@ -124,7 +124,7 @@ it('el primer clic en Título ordena de la A a la Z y el segundo al revés', asy
   const filtered = vi.fn();
   render(<NoteSort notes={[notes[1], notes[0]]} onNotesFiltered={filtered} />);
   const byTitle = () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Ordenar notas' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Ordenar notas/ }));
     return screen.getByRole('menuitem', { name: 'Por título' });
   };
   await waitFor(() => expect(filtered).toHaveBeenCalled());
@@ -223,4 +223,13 @@ it('U10 el filtro de fecha explica cómo elegir un día o un rango', () => {
   render(<DateFilter notes={notes} onDateFilter={vi.fn()} onClearFilter={vi.fn()} />);
   fireEvent.click(screen.getByTitle('Filtrar por fecha'));
   expect(screen.getByText(/Pulsa un día para ver solo ese/)).toBeVisible();
+});
+
+it('el botón de ordenar dice el orden que hay puesto', async () => {
+  render(<NoteSort notes={notes} />);
+  const button = screen.getByRole('button', { name: /^Ordenar notas/ });
+  expect(button).toHaveAccessibleName('Ordenar notas: Por modificación, descendente');
+  fireEvent.click(button);
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Por título' }));
+  await waitFor(() => expect(button).toHaveAccessibleName('Ordenar notas: Por título, ascendente'));
 });

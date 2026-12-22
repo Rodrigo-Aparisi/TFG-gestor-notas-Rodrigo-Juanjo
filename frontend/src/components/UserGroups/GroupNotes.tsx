@@ -1,7 +1,7 @@
 import { ActionMenu } from '../ActionMenu';
 import { FaExpand, FaTimes } from 'react-icons/fa';
 import { useLayerFocus } from '../../hooks/useUIEffects';
-import { useNoteTitle } from '../../hooks/useTextareaResize';
+import { NoteTitle } from '../NoteTitle';
 import { useNoteDrafts } from '../../hooks/useNoteDrafts';
 import { useTextEditor } from '../../hooks/useTextEditor';
 import { useResizeOnWidthChange } from '../../hooks/useTextareaResize';
@@ -67,8 +67,6 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const isFocused = focusedNoteId === note.id;
   const cardRef = useRef<HTMLDivElement>(null);
-  const titleRef = useRef<HTMLTextAreaElement>(null);
-  useNoteTitle(titleRef, localTitle, isFocused);
   useLayerFocus(
     cardRef,
     isFocused,
@@ -85,8 +83,6 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
     if (textareaRef.current) autoResizeTextarea?.(textareaRef.current);
   }, [localContent, autoResizeTextarea]);
   useResizeOnWidthChange(textareaRef, autoResizeTextarea);
-  const onTitleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) =>
-    drafts.setField(note, 'title', e.target.value);
   const onContentChange = (e: React.ChangeEvent<HTMLTextAreaElement>) =>
     drafts.setField(note, 'content', e.target.value);
   const onTitleBlur = () => {
@@ -163,18 +159,11 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
       )}
 
       <div className="note-content">
-        <textarea
-          ref={titleRef}
-          rows={1}
-          aria-label="Título de la nota"
+        <NoteTitle
           value={localTitle}
-          readOnly={!editable}
-          onChange={editable ? onTitleChange : undefined}
+          focused={isFocused}
+          onChange={editable ? title => drafts.setField(note, 'title', title) : undefined}
           onBlur={onTitleBlur}
-          onClick={e => e.stopPropagation()}
-          placeholder="Título"
-          data-note-id={note.id}
-          className="note-title-input"
         />
 
         <textarea

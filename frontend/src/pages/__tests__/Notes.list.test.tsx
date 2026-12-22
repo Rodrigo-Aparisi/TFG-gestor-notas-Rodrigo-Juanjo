@@ -113,7 +113,7 @@ it.each(['orden', 'búsqueda', 'fecha', 'fijado'])(
     if (action === 'orden') {
       // El primer clic ordena de la A a la Z y el segundo, al revés
       const byTitle = () => {
-        fireEvent.click(screen.getByRole('button', { name: 'Ordenar notas' }));
+        fireEvent.click(screen.getByRole('button', { name: /^Ordenar notas/ }));
         return screen.getByRole('menuitem', { name: 'Por título' });
       };
       fireEvent.click(byTitle());
