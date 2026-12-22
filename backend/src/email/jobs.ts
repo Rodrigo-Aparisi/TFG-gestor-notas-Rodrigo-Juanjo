@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import { Pool, PoolClient } from 'pg';
 import { pool } from '../database';
+import { logger } from '../config/logger';
 import { sessionClock } from '../services/sessionCredentials';
 
 export interface EmailJob {
@@ -80,12 +81,26 @@ export function createEmailJobs(db: Pool, clock: () => Date = () => sessionClock
     async finishEmailJob(job: EmailJob, ok: boolean): Promise<void> {
       const now = clock();
       const minutes = [1, 5, 15, 30][job.attempts - 1] ?? 60;
-      await db.query(
-        `UPDATE email_jobs SET sent_at=CASE WHEN $3 THEN $4 ELSE sent_at END,
+      let retryPending: boolean | null = null;
+      try {
+        const result = await db.query<{ next_attempt_at: Date | null }>(
+          `UPDATE email_jobs SET sent_at=CASE WHEN $3 THEN $4 ELSE sent_at END,
           next_attempt_at=CASE WHEN $3 OR next_attempt_at IS NULL OR $5::timestamptz>=deadline_at THEN NULL ELSE $5 END,
-          lease_token=NULL,lease_until=NULL WHERE id=$1 AND lease_token=$2`,
-        [job.id, job.lease_token, ok, now, new Date(+now + minutes * 60000)]
-      );
+          lease_token=NULL,lease_until=NULL WHERE id=$1 AND lease_token=$2
+          RETURNING next_attempt_at`,
+          [job.id, job.lease_token, ok, now, new Date(+now + minutes * 60000)]
+        );
+        retryPending = Boolean(result.rows[0]?.next_attempt_at);
+      } finally {
+        if (!ok) {
+          // Estado confirmado por la cola; null si no se pudo guardar. Nunca el error SMTP.
+          logger.error('Fallo al enviar correo', {
+            kind: job.kind,
+            attempt: job.attempts,
+            retryPending,
+          });
+        }
+      }
     },
     async releaseEmailJob(job: EmailJob): Promise<void> {
       await db.query(

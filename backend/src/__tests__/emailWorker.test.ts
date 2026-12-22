@@ -140,18 +140,21 @@ it.each([
   ['reminder', 4, false, 'false'],
   ['password_reset', 2, true, 'rechazo'],
   ['password_reset', 6, false, 'false'],
-] as const)('registra una vez %s, intento %s, reintento %s y fallo %s', async (kind, attempt, retryPending, failure) => {
-  const f = failedAttempt(kind, attempt);
-  f.query.mockResolvedValue({
-    rows: [{ next_attempt_at: retryPending ? new Date('2026-12-22T12:05:00Z') : null }],
-  });
-  if (failure === 'false') {
-    f.send.mockResolvedValue(false);
+] as const)(
+  'registra una vez %s, intento %s, reintento %s y fallo %s',
+  async (kind, attempt, retryPending, failure) => {
+    const f = failedAttempt(kind, attempt);
+    f.query.mockResolvedValue({
+      rows: [{ next_attempt_at: retryPending ? new Date('2026-12-22T12:05:00Z') : null }],
+    });
+    if (failure === 'false') {
+      f.send.mockResolvedValue(false);
+    }
+    await expect(f.run()).resolves.toBe(true);
+    expect(f.send).toHaveBeenCalledTimes(1);
+    expectFailureLog(f.job, retryPending);
   }
-  await expect(f.run()).resolves.toBe(true);
-  expect(f.send).toHaveBeenCalledTimes(1);
-  expectFailureLog(f.job, retryPending);
-});
+);
 
 it('no anuncia un reintento del intento cuya reserva ya no existe', async () => {
   const f = failedAttempt('reminder', 3);
