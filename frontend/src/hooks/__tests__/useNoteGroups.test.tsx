@@ -24,7 +24,6 @@ it.each(['handleAddNotesToGroup', 'handleRemoveNotesFromGroup'] as const)(
         setShowGroupModal: vi.fn(),
         setNoteNewGroup: vi.fn(),
         newNoteGroup: { name: '', color: '' },
-        handleDeleteMarkedNotes: vi.fn(),
       })
     );
     await act(async () => {
@@ -54,7 +53,6 @@ it('G9 un resultado completo no anuncia fallos inexistentes', async () => {
       setShowGroupModal: vi.fn(),
       setNoteNewGroup: vi.fn(),
       newNoteGroup: { name: '', color: '' },
-      handleDeleteMarkedNotes: vi.fn(),
     })
   );
   await act(async () => {
@@ -83,7 +81,6 @@ it.each([
       setShowGroupModal: vi.fn(),
       setNoteNewGroup: vi.fn(),
       newNoteGroup: { name: '', color: '' },
-      handleDeleteMarkedNotes: vi.fn(),
     })
   );
   await act(async () => {

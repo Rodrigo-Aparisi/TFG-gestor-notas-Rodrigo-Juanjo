@@ -1,5 +1,6 @@
 import { PrivateImage } from '../PrivateImage';
 import { attachments, attachmentMessage } from '../../services/attachments';
+import { confirmDiscard } from '../../utils/confirmDiscard';
 import { isSessionClosedError } from '../../services/tokenStore';
 import toast from 'react-hot-toast';
 import React, { useState } from 'react';
@@ -88,6 +89,7 @@ const CreateGroupNoteForm: React.FC<CreateGroupNoteFormProps> = ({
               <button
                 className="cancel-button"
                 onClick={() => {
+                  if (!confirmDiscard(newNote)) return;
                   setIsExpanded(false);
                   setNewNote({ title: '', content: '', images: [] });
                 }}

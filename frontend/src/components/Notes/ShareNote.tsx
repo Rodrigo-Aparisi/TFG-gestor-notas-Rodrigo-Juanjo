@@ -1,5 +1,5 @@
 import NotePermissions from './NotePermissions';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { noteService } from '../../services/api';
 import { useRecipientSelection } from '../../hooks/useRecipientSelection';
@@ -13,6 +13,11 @@ const ShareNote: React.FC<ShareNoteProps> = ({ noteId }) => {
   const [isSharing, setIsSharing] = useState(false);
   const [includeImages, setIncludeImages] = useState(true);
   const [canEdit, setCanEdit] = useState(false);
+  // El panel se abre al pie de la tarjeta, que puede quedar fuera de la vista
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    panelRef.current?.scrollIntoView?.({ block: 'center' });
+  }, []);
   const share = async () => {
     if (!recipient.selected || isSharing) return;
     const id = recipient.selected.id;
@@ -29,7 +34,7 @@ const ShareNote: React.FC<ShareNoteProps> = ({ noteId }) => {
     }
   };
   return (
-    <div className="share-note-container">
+    <div className="share-note-container" ref={panelRef}>
       <label>
         Nombre de usuario
         <input

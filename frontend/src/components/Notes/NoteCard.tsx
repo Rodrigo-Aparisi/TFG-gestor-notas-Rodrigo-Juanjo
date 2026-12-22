@@ -164,6 +164,7 @@ const NoteCard: React.FC<NoteCardProps> = ({ note }) => {
           type="file"
           accept="image/*"
           style={{ display: 'none' }}
+          onClick={e => e.stopPropagation()}
           onChange={e => handleImageUpload(e, note.id)}
         />
 

@@ -111,22 +111,6 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
           textarea.selectionEnd = newPosition;
         }, 0);
       }
-    } else if (e.key === 'Tab') {
-      e.preventDefault();
-      const textarea = e.currentTarget;
-      const { selectionStart } = textarea;
-      const content = textarea.value;
-
-      // Insertar tabulación (4 espacios)
-      const newContent = content.slice(0, selectionStart) + '    ' + content.slice(selectionStart);
-
-      setEditedContent(newContent);
-
-      // Posicionar el cursor después de la tabulación
-      setTimeout(() => {
-        textarea.selectionStart = selectionStart + 4;
-        textarea.selectionEnd = textarea.selectionStart;
-      }, 0);
     }
   };
 

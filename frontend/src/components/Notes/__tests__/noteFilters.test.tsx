@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { beforeEach, afterEach, it, expect, vi } from 'vitest';
 import NoteSort, { initialNoteFilters } from '../NoteSort';
 import DateFilter from '../DateFilter';
@@ -116,4 +116,51 @@ it('G5 un rango activo muestra indicador y permite limpiarlo tras montar', () =>
   fireEvent.click(screen.getByTitle('Filtrar por fecha'));
   fireEvent.click(screen.getByTitle('Limpiar filtro'));
   expect(clear).toHaveBeenCalledOnce();
+});
+
+it('el primer clic en Título ordena de la A a la Z y el segundo al revés', async () => {
+  const filtered = vi.fn();
+  const { container } = render(
+    <NoteSort notes={[notes[1], notes[0]]} onNotesFiltered={filtered} />
+  );
+  const byTitle = () =>
+    within(container.querySelector('.sort-dropdown-content') as HTMLElement).getByText(
+      /Por título/
+    );
+  await waitFor(() => expect(filtered).toHaveBeenCalled());
+  const ids = () => (filtered.mock.lastCall?.[0] as Note[]).map(n => n.id);
+  fireEvent.click(byTitle());
+  await waitFor(() => expect(ids()).toEqual(['a', 'b']));
+  fireEvent.click(byTitle());
+  await waitFor(() => expect(ids()).toEqual(['b', 'a']));
+});
+it('cancelar una nota nueva pregunta solo si hay algo escrito', () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  const setNewNote = vi.fn();
+  const setIsExpanded = vi.fn();
+  const form = (content: string) => (
+    <CreateNoteForm
+      newNote={{ title: '', content, images: [] }}
+      isExpanded
+      isLoading={false}
+      setNewNote={setNewNote}
+      setIsExpanded={setIsExpanded}
+      handleCreateNote={vi.fn()}
+      handleKeyDown={vi.fn()}
+      insertList={vi.fn()}
+      handleImageUpload={vi.fn()}
+      autoResizeTextarea={vi.fn()}
+      handleExportNote={vi.fn()}
+    />
+  );
+  const view = render(form('Texto'));
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  expect(confirm).toHaveBeenCalledOnce();
+  expect(setNewNote).not.toHaveBeenCalled();
+  expect(setIsExpanded).not.toHaveBeenCalled();
+  view.rerender(form(''));
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  expect(confirm).toHaveBeenCalledOnce();
+  expect(setIsExpanded).toHaveBeenCalledWith(false);
+  confirm.mockRestore();
 });

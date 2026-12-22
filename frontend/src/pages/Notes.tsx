@@ -102,7 +102,6 @@ const Notes: React.FC = () => {
     setEditingGroup,
     handleEditGroup,
     handleSaveGroup,
-    handleDeleteMarkedNotesWithClear,
     handleAddNotesToGroup,
     handleRemoveNotesFromGroup,
   } = useGroupActions({
@@ -116,7 +115,6 @@ const Notes: React.FC = () => {
     setShowGroupModal,
     setNoteNewGroup,
     newNoteGroup,
-    handleDeleteMarkedNotes,
   });
 
   // Tab change handler
@@ -297,7 +295,7 @@ const Notes: React.FC = () => {
           // Marked notes
           markedNotes={markedNotes}
           onShowGroupModal={() => setShowGroupModal(true)}
-          onDeleteMarkedNotes={handleDeleteMarkedNotesWithClear}
+          onDeleteMarkedNotes={handleDeleteMarkedNotes}
           onAddToGroup={handleAddNotesToGroup}
           onRemoveFromGroup={handleRemoveNotesFromGroup}
           // Note creation

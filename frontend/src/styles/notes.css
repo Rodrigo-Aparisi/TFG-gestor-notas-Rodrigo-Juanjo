@@ -969,6 +969,12 @@ button:focus {
   outline: none;
 }
 
+.form-group input[type='color'] {
+  height: 44px;
+  padding: 4px;
+  cursor: pointer;
+}
+
 .form-group input::placeholder {
   color: rgba(255, 255, 255, 0.5);
   opacity: 0.8;
@@ -1694,7 +1700,8 @@ button:focus {
   position: static !important; /* Anula el posicionamiento absoluto */
   bottom: auto;
   right: auto;
-  z-index: 1;
+  /* Por encima de .create-note (2): el menú se abre hacia arriba, sobre ella */
+  z-index: 3;
 }
 
 /* Contenedor del mensaje y botón de papelera */
@@ -2171,7 +2178,6 @@ button.px-4.py-2.bg-red-500:hover {
 .note-card.editable-note {
   border-color: #2ecc71;
   border-width: 2px;
-  position: relative;
 }
 
 /* Indicador de edición */

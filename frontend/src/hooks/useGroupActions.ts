@@ -14,7 +14,6 @@ interface UseGroupActionsProps {
   setShowGroupModal: React.Dispatch<React.SetStateAction<boolean>>;
   setNoteNewGroup: React.Dispatch<React.SetStateAction<{ name: string; color: string }>>;
   newNoteGroup: { name: string; color: string };
-  handleDeleteMarkedNotes: () => Promise<void>;
 }
 
 interface UseGroupActionsReturn {
@@ -22,7 +21,6 @@ interface UseGroupActionsReturn {
   setEditingGroup: React.Dispatch<React.SetStateAction<Group | null>>;
   handleEditGroup: (group: Group, event: React.MouseEvent) => void;
   handleSaveGroup: () => Promise<void>;
-  handleDeleteMarkedNotesWithClear: () => Promise<void>;
   handleAddNotesToGroup: (groupId: string) => Promise<void>;
   handleRemoveNotesFromGroup: (groupId: string) => Promise<void>;
 }
@@ -42,7 +40,6 @@ export const useGroupActions = ({
   setShowGroupModal,
   setNoteNewGroup,
   newNoteGroup,
-  handleDeleteMarkedNotes,
 }: UseGroupActionsProps): UseGroupActionsReturn => {
   const [editingGroup, setEditingGroup] = useState<Group | null>(null);
 
@@ -105,16 +102,6 @@ export const useGroupActions = ({
     handleCreateGroupWithMarkedNotes,
   ]);
 
-  // Delete marked notes and clear selection
-  const handleDeleteMarkedNotesWithClear = useCallback(async () => {
-    try {
-      await handleDeleteMarkedNotes();
-      setMarkedNotes([]);
-    } catch {
-      console.error('Error deleting marked notes:');
-    }
-  }, [handleDeleteMarkedNotes, setMarkedNotes]);
-
   const applyNotes = useCallback(
     async (
       groupId: string,
@@ -154,7 +141,6 @@ export const useGroupActions = ({
     setEditingGroup,
     handleEditGroup,
     handleSaveGroup,
-    handleDeleteMarkedNotesWithClear,
     handleAddNotesToGroup,
     handleRemoveNotesFromGroup,
   };

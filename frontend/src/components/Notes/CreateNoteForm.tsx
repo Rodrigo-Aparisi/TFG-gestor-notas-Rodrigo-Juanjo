@@ -1,4 +1,5 @@
 import { attachments, attachmentMessage } from '../../services/attachments';
+import { confirmDiscard } from '../../utils/confirmDiscard';
 import { isSessionClosedError } from '../../services/tokenStore';
 import toast from 'react-hot-toast';
 import type { DraftNote } from '../../types';
@@ -113,6 +114,7 @@ const CreateNoteForm: React.FC<CreateNoteFormProps> = ({
               <button
                 className="cancel-button"
                 onClick={() => {
+                  if (!confirmDiscard(newNote)) return;
                   setIsExpanded(false);
                   setNewNote({ title: '', content: '', images: [] });
                 }}

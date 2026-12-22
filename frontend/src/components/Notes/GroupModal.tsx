@@ -85,7 +85,8 @@ const GroupModal: React.FC<GroupModalProps> = ({
     };
   }, []);
 
-  const handleSubmit = () => {
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
     onCreateGroup(); // Esta función ahora maneja tanto creación como actualización
   };
 
@@ -100,28 +101,34 @@ const GroupModal: React.FC<GroupModalProps> = ({
         onClick={e => e.stopPropagation()}
       >
         <h2 id="group-modal-title">{isEdit ? 'Editar grupo' : 'Crear nuevo grupo'}</h2>
-        <div className="form-group">
-          <label>Nombre del grupo</label>
-          <input
-            ref={firstInputRef}
-            type="text"
-            value={newGroup.name}
-            onChange={e => setNewGroup(prev => ({ ...prev, name: e.target.value }))}
-            placeholder="Ingrese el nombre del grupo"
-          />
-        </div>
-        <div className="form-group">
-          <label>Color del grupo</label>
-          <input
-            type="color"
-            value={newGroup.color}
-            onChange={e => setNewGroup(prev => ({ ...prev, color: e.target.value }))}
-          />
-        </div>
-        <div className="modal-actions">
-          <button onClick={onClose}>Cancelar</button>
-          <button onClick={handleSubmit}>{isEdit ? 'Guardar cambios' : 'Crear grupo'}</button>
-        </div>
+        <form onSubmit={handleSubmit}>
+          <div className="form-group">
+            <label htmlFor="group-name">Nombre del grupo</label>
+            <input
+              id="group-name"
+              ref={firstInputRef}
+              type="text"
+              value={newGroup.name}
+              onChange={e => setNewGroup(prev => ({ ...prev, name: e.target.value }))}
+              placeholder="Ingrese el nombre del grupo"
+            />
+          </div>
+          <div className="form-group">
+            <label htmlFor="group-color">Color del grupo</label>
+            <input
+              id="group-color"
+              type="color"
+              value={newGroup.color}
+              onChange={e => setNewGroup(prev => ({ ...prev, color: e.target.value }))}
+            />
+          </div>
+          <div className="modal-actions">
+            <button type="button" onClick={onClose}>
+              Cancelar
+            </button>
+            <button type="submit">{isEdit ? 'Guardar cambios' : 'Crear grupo'}</button>
+          </div>
+        </form>
       </div>
     </div>
   );

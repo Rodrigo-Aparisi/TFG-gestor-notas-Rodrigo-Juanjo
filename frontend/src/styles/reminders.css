@@ -1057,15 +1057,27 @@
   background: var(--dorado);
 }
 
+/* Fecha y hora van en una línea si caben enteras; si no, la hora baja */
 .date-input {
-  flex: 1;
-  max-width: 35%;
+  flex: 1 1 170px;
 }
 
 .time-checkbox-container {
   display: flex;
+  flex: 1 1 240px;
   align-items: center;
   gap: 10px;
+}
+
+.time-checkbox-container .checkbox-label {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* La regla general de los campos del formulario les da todo el ancho */
+.time-checkbox-container .checkbox-label input[type='checkbox'] {
+  width: auto;
+  margin: 0;
 }
 
 .checkbox-label {
@@ -1085,6 +1097,7 @@
 
 .date-time-container {
   display: flex;
+  flex-wrap: wrap;
   gap: 15px;
   width: 100%;
   align-items: center;
@@ -1952,8 +1965,10 @@
     align-items: flex-start;
   }
 
-  .date-input {
-    max-width: 100%;
+  .date-input,
+  .time-checkbox-container {
+    flex: none;
+    width: 100%;
   }
 
   /* Dashboard de recordatorios */

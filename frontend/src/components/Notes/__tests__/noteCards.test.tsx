@@ -129,3 +129,54 @@ it('una nota de grupo envía solo el campo cambiado, sin versión', async () => 
   });
   expect(api.put).toHaveBeenCalledWith('/user-groups/grupo/notes/g', { title: 'Nueva' });
 });
+
+it('Tab en una nota compartida mueve el foco y no escribe nada', () => {
+  render(<SharedNoteCard note={shared} {...props} />);
+  // fireEvent devuelve false cuando alguien llama a preventDefault.
+  expect(fireEvent.keyDown(screen.getByDisplayValue('Texto'), { key: 'Tab' })).toBe(true);
+  expect(screen.getByDisplayValue('Texto')).toBeInTheDocument();
+});
+it('usar los menús o elegir una imagen no abre la nota', () => {
+  const handleFocus = vi.fn();
+  const noop = vi.fn();
+  const own: Note = {
+    ...shared,
+    content: 'Texto',
+    user_id: 'u',
+    is_pinned: false,
+    is_marked: false,
+    updated_at: shared.created_at,
+  };
+  const value: React.ComponentProps<typeof NotesProvider>['value'] = {
+    ...props,
+    handleFocus,
+    editingNote: {},
+    markedNotes: [],
+    activeGroup: 'main',
+    groups: [],
+    sharingNoteId: null,
+    setSharingNoteId: noop,
+    handleNoteChange: noop,
+    handleUpdateNote: noop,
+    handleDeleteNote: noop,
+    handleToggleMark: noop,
+    handleTogglePin: noop,
+    handleImageUpload: noop,
+    handleDeleteImage: noop,
+    handleExportNote: noop,
+    handleKeyDown: noop,
+    insertList: noop,
+    handleBlur: noop,
+  };
+  render(
+    <NotesProvider value={value}>
+      <NoteCard note={own} />
+    </NotesProvider>
+  );
+  fireEvent.click(screen.getByTitle('Listas'));
+  fireEvent.click(screen.getByText('Lista con viñetas'));
+  fireEvent.click(screen.getByTitle('Exportar'));
+  fireEvent.click(screen.getByText('TXT'));
+  fireEvent.click(screen.getByTitle('Insertar imagen'));
+  expect(handleFocus).not.toHaveBeenCalled();
+});

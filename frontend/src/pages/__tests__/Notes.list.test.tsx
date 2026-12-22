@@ -107,7 +107,13 @@ it.each(['orden', 'búsqueda', 'fecha', 'fijado'])(
   'G7 el cambio explícito de %s se aplica durante la edición',
   async action => {
     const { container } = await edit();
-    if (action === 'orden') fireEvent.click(screen.getByText('Por título'));
+    if (action === 'orden') {
+      // El primer clic ordena de la A a la Z y el segundo, al revés
+      const byTitle = () =>
+        screen.getByText('Por título', { selector: '.sort-item *, .sort-item' });
+      fireEvent.click(byTitle());
+      fireEvent.click(byTitle());
+    }
     if (action === 'búsqueda') {
       fireEvent.click(screen.getByTitle('Buscar en notas'));
       fireEvent.change(screen.getByPlaceholderText('Buscar en notas...'), {

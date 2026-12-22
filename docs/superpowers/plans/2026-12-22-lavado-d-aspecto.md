@@ -92,9 +92,9 @@ Los códigos G, M y U son de `06-impl-d/prueba-a-fondo.md`. Orden: 1.0, 1.5, 1.6
 **Ficheros:** `utils/dateFormatter.ts:71`, `ReminderForm.tsx:60`, `ReminderDetail.tsx:154-170`. **Pruebas:** unidad de
 `formatDateForInput` y `e2e/tests/recordatorio.spec.ts`.
 
-- [ ] Prueba en rojo: año 2 da "0002-12-24"; en el navegador, escribir la fecha tecla a tecla al crear y al editar, y
+- [x] Prueba en rojo: año 2 da "0002-12-24"; en el navegador, escribir la fecha tecla a tecla al crear y al editar, y
       elegir un día en el calendario después de un error.
-- [ ] Año a cuatro cifras, también en `formatDateTimeForInput`; el campo no se vacía mientras se escribe; `dateError` se limpia
+- [x] Año a cuatro cifras, también en `formatDateTimeForInput`; el campo no se vacía mientras se escribe; `dateError` se limpia
       cuando la fecha cambia desde fuera. Pruebas en verde y commit.
 
 ### Tarea 1.1: Notas, tarjetas y panel de compartir
@@ -145,11 +145,11 @@ Los códigos G, M y U son de `06-impl-d/prueba-a-fondo.md`. Orden: 1.0, 1.5, 1.6
 `Login.tsx`, `ShareNote.tsx`, `NotePermissions.tsx`, `SharedNoteCard.tsx`, `AddMemberModal.tsx`, `GroupNotes.tsx`, y los hooks
 `useNotes`, `useNoteGroups`, `useGroupActions`, `useUserGroups`, `useRecipientSelection`. **Pruebas:** las de unidad de cada uno.
 
-- [ ] Prueba en rojo por mensaje, con la forma real de la respuesta del servidor (`errors: [{ field, message }]`).
-- [ ] `getFriendlyErrorMessage`: con `VALIDATION_ERROR`, los mensajes por campo; si no hay, el texto de hoy. Sin respuesta:
+- [x] Prueba en rojo por mensaje, con la forma real de la respuesta del servidor (`errors: [{ field, message }]`).
+- [x] `getFriendlyErrorMessage`: con `VALIDATION_ERROR`, los mensajes por campo; si no hay, el texto de hoy. Sin respuesta:
       "No hay conexión. Comprueba tu internet e inténtalo de nuevo."
-- [ ] Papelera y semana con error y "Reintentar"; un mensaje por acción; el temporizador de Contacto se cancela.
-- [ ] Pruebas en verde y commit.
+- [x] Papelera y semana con error y "Reintentar"; un mensaje por acción; el temporizador de Contacto se cancela.
+- [x] Pruebas en verde y commit.
 
 ### Tarea 1.6: uso que pierde o confunde (G3, G4, G5, U1, U2, U3, U5, U7, U8, U9, U12, U13)
 
@@ -157,9 +157,9 @@ Los códigos G, M y U son de `06-impl-d/prueba-a-fondo.md`. Orden: 1.0, 1.5, 1.6
 `useNotes.ts:234-262`, `NoteActionsMenuBase.tsx`, `NoteSort.tsx`, `GroupModal.tsx`, `styles/notes.css:2171`,
 `styles/groups.css`, `styles/reminders.css`. **Pruebas:** unidad de cada uno y `e2e/tests/uso.spec.ts` (nueva).
 
-- [ ] Prueba en rojo por caso. Tab: pasar por una nota sin escribir no manda ningún PUT.
-- [ ] Cambios. La pregunta de cancelar usa `window.confirm`, como las demás; la 3.1 pasa a cambiar 13 usos.
-- [ ] Pruebas en verde y commit.
+- [x] Prueba en rojo por caso. Tab: pasar por una nota sin escribir no manda ningún PUT.
+- [x] Cambios. La pregunta de cancelar usa `window.confirm`, como las demás; la 3.1 pasa a cambiar 13 usos.
+- [x] Pruebas en verde y commit.
 - [ ] Suites y e2e una vez, revisión de Codex, capturas y OK de Nix.
 
 ## Entrega 2: estilo y pantallas (Claude)

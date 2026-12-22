@@ -629,35 +629,6 @@
 }
 
 /* === RESPONSIVE === */
-@media (max-width: 992px) {
-  .groups-layout {
-    flex-direction: column;
-  }
-
-  .groups-sidebar {
-    width: 100%;
-    min-height: auto;
-    border-right: none;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-    padding: 15px;
-  }
-
-  .groups-main {
-    padding: 20px;
-  }
-
-  .group-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 15px;
-  }
-
-  .group-actions {
-    width: 100%;
-    justify-content: space-between;
-  }
-}
-
 @media (max-width: 768px) {
   .modal {
     width: 95%;
@@ -685,7 +656,7 @@
     flex-direction: column;
   }
 
-  .groups-sidebar {
+  .groups-layout .notes-sidebar {
     width: 100%;
     min-height: auto;
     border-right: none;

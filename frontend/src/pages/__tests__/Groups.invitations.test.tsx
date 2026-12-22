@@ -138,3 +138,17 @@ it('la bandeja presenta INVITATION_PENDING sin copiar el mensaje del servidor', 
   expect(screen.getByRole('alert').textContent).toBe('Ya hay una invitación pendiente');
   expect(screen.queryByText('SEÑUELO_PRIVADO')).toBeNull();
 });
+
+it('una invitación aceptada desaparece cuando ya no estás en el grupo', () => {
+  const accepted = { ...item, state: 'aceptada' as const };
+  const current = vi.mocked(useGroupInvitations)('u', undefined, false, vi.fn());
+  vi.mocked(useGroupInvitations).mockReturnValue({ ...current, incoming: [accepted] });
+  render(
+    <MemoryRouter>
+      <Groups />
+    </MemoryRouter>
+  );
+  expect(screen.getByRole('region', { name: 'Invitaciones recibidas' })).toHaveTextContent(
+    'No tienes invitaciones'
+  );
+});

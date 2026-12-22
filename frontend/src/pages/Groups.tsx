@@ -392,7 +392,10 @@ const Groups: React.FC = () => {
           + Crear Nuevo Grupo
         </button>
         <IncomingInvitations
-          items={invitations.incoming}
+          // Una aceptada solo cuenta mientras sigues en el grupo.
+          items={invitations.incoming.filter(
+            i => i.state !== 'aceptada' || userGroups.some(g => g.id === i.group_id)
+          )}
           busy={invitations.busy}
           error={invitations.error}
           onAnswer={invitations.answer}

@@ -141,7 +141,8 @@ const NoteActionsMenuBase: React.FC<NoteActionsMenuBaseProps> = ({
   }, []);
 
   return (
-    <div className="note-actions-menu" ref={menuRef}>
+    // Los clics del menú (también los de sus desplegables) no llegan a la tarjeta, que se abriría.
+    <div className="note-actions-menu" ref={menuRef} onClick={e => e.stopPropagation()}>
       <div className="menu-grid">
         <div
           className="menu-item-container"

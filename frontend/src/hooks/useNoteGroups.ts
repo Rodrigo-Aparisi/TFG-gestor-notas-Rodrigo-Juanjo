@@ -257,7 +257,7 @@ export function useGroups() {
   const handleDeleteGroup = useCallback(
     async (groupId: string, event: React.MouseEvent) => {
       event.stopPropagation();
-      if (window.confirm('¿Estás seguro de que quieres eliminar este grupo?')) {
+      if (window.confirm('¿Eliminar este grupo? Sus notas no se borran: siguen en Notas.')) {
         try {
           await noteService.deleteGroup(groupId);
 

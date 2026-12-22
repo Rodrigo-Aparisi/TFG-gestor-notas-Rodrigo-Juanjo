@@ -252,6 +252,10 @@ button:hover {
 .user-name {
   color: var(--dorado);
   font-weight: bold;
+  max-width: clamp(160px, 100vw - 1000px, 280px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Dropdown Menu */
@@ -330,6 +334,31 @@ body.light-theme,
 }
 
 /* Media Queries */
+/* Tableta: con el texto al lado de cada icono el menú no cabe; va debajo */
+@media screen and (min-width: 769px) and (max-width: 1200px) {
+  .header nav {
+    padding: 0 1rem;
+  }
+
+  .nav-left {
+    gap: 1rem;
+  }
+
+  .nav-icons {
+    gap: 0.25rem;
+  }
+
+  .nav-icons .icon-button {
+    flex-direction: column;
+  }
+
+  .nav-icons .icon-label {
+    margin-left: 0;
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+}
+
 @media screen and (max-width: 768px) {
   .header nav {
     padding: 0 1rem;

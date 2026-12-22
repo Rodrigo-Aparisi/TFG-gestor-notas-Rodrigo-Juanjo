@@ -146,7 +146,15 @@ export const useUserGroups = () => {
     setError(null);
     try {
       const response = await api.post('/user-groups', newUserGroup);
-      setUserGroups(prev => [...prev, response.data.group]);
+      const { group } = response.data;
+      setUserGroups(prev => [...prev, group]);
+      // El grupo nuevo se abre solo, y sin las notas del que estuviera abierto.
+      selectedId.current = group.id;
+      notesRequest.current++;
+      setSelectedGroup(group);
+      setGroupNotes([]);
+      setNotesLoading(false);
+      setNotesError('');
       setUserNewGroup({ name: '', description: '' });
       setShowCreateGroupModal(false);
       toast.success('Grupo creado correctamente');

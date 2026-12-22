@@ -1,0 +1,173 @@
+import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
+import { apiToken, auth, createUser, loginUI, TestUser } from '../helpers/users';
+
+const TABLET = { width: 820, height: 1180 };
+
+async function createNote(request: APIRequestContext, user: TestUser, title: string) {
+  const response = await request.post('/api/notes', {
+    data: { title, content: 'Texto de la nota' },
+    headers: auth(await apiToken(request, user)),
+  });
+  expect(response.status()).toBe(201);
+  return (await response.json()).note as { id: string };
+}
+
+const card = (page: Page, id: string) => page.locator(`.note-card[data-note-id="${id}"]`);
+
+// El elemento recibe el clic en el centro y en los dos lados: nada lo tapa ni lo recorta
+const reachable = (locator: Locator) =>
+  locator.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    return [box.left + 6, box.left + box.width / 2, box.right - 6].every(x => {
+      const hit = document.elementFromPoint(x, box.top + box.height / 2);
+      return !!hit && el.contains(hit);
+    });
+  });
+
+const overflowX = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+test('cancelar el borrado de las notas marcadas las deja marcadas', async ({ page, request }) => {
+  const user = await createUser(request);
+  const notes = [await createNote(request, user, 'Una'), await createNote(request, user, 'Dos')];
+  await loginUI(page, user);
+  for (const { id } of notes)
+    await card(page, id)
+      .getByTitle(/marcar/i)
+      .click();
+  const bulk = page.locator('.bulk-actions-menu');
+  await expect(bulk).toContainText('2 notas seleccionadas');
+
+  page.once('dialog', dialog => void dialog.dismiss());
+  await bulk.getByRole('button', { name: /eliminar/i }).click();
+  await expect(bulk).toContainText('2 notas seleccionadas');
+  for (const { id } of notes) await expect(card(page, id)).toHaveClass(/marked/);
+});
+
+test('una nota recibida se abre en grande centrada', async ({ page, request }) => {
+  const owner = await createUser(request);
+  const editor = await createUser(request);
+  const { id } = await createNote(request, owner, 'Para editar');
+  const shared = await request.post('/api/notes/share', {
+    data: { noteId: id, recipientUserId: editor.id, canEdit: true, includeImages: false },
+    headers: auth(await apiToken(request, owner)),
+  });
+  expect(shared.ok(), await shared.text()).toBe(true);
+
+  await loginUI(page, editor);
+  await page.getByRole('tab', { name: 'Notas Compartidas' }).click();
+  await card(page, id).locator('.focus-indicator').click();
+  await expect(card(page, id)).toHaveClass(/focused/);
+  const { width, height } = page.viewportSize()!;
+  await expect
+    .poll(async () => {
+      const box = (await card(page, id).boundingBox())!;
+      return Math.max(
+        Math.abs(box.x + box.width / 2 - width / 2),
+        Math.abs(box.y + box.height / 2 - height / 2)
+      );
+    })
+    .toBeLessThan(20);
+});
+
+test('compartir se abre entero y a la vista', async ({ page, request }) => {
+  const user = await createUser(request);
+  const { id } = await createNote(request, user, 'Para compartir');
+  await loginUI(page, user);
+  await card(page, id).getByTitle('Compartir nota').click();
+  const panel = card(page, id).locator('.share-note-container');
+  await expect(panel).toBeInViewport({ ratio: 0.99 });
+  await expect.poll(() => reachable(panel.getByLabel('Nombre de usuario'))).toBe(true);
+  await expect.poll(() => reachable(panel.locator('.share-button'))).toBe(true);
+});
+
+test('nada tapa las opciones de ordenar', async ({ page, request }) => {
+  const user = await createUser(request);
+  await createNote(request, user, 'Una');
+  await loginUI(page, user);
+  await page.locator('.sort-button').click();
+  const options = page.locator('.sort-item');
+  await expect(options).toHaveCount(3);
+  for (const option of await options.all()) expect(await reachable(option)).toBe(true);
+});
+
+test('el color de la carpeta se ve al crearla', async ({ page, request }) => {
+  const user = await createUser(request);
+  const { id } = await createNote(request, user, 'Una');
+  await loginUI(page, user);
+  await card(page, id)
+    .getByTitle(/marcar/i)
+    .click();
+  await page.locator('.bulk-actions-menu').getByRole('button', { name: 'Crear grupo' }).click();
+  // La muestra de color es lo que queda dentro del borde y el relleno del campo
+  const swatch = await page.locator('.modal-content input[type="color"]').evaluate(el => {
+    const style = getComputedStyle(el);
+    const px = (value: string) => parseFloat(value) || 0;
+    return el.clientHeight - px(style.paddingTop) - px(style.paddingBottom);
+  });
+  expect(swatch).toBeGreaterThanOrEqual(24);
+});
+
+test('en tableta, Grupos enseña el contenido sin una pantalla vacía antes', async ({
+  page,
+  request,
+}) => {
+  const user = await createUser(request);
+  await page.setViewportSize(TABLET);
+  await loginUI(page, user);
+  await page.goto('/groups');
+  const main = page.locator('.groups-main');
+  await expect(main).toBeVisible();
+  expect((await main.boundingBox())!.y).toBeLessThan(TABLET.height / 2);
+});
+
+test('la fecha y la hora de un recordatorio se leen enteras', async ({ page, request }) => {
+  const user = await createUser(request);
+  await loginUI(page, user);
+  await page.goto('/reminders');
+  await page.locator('#reminder-date').fill('2030-12-22');
+  await page.getByLabel('Incluir hora').check();
+  for (const id of ['#reminder-date', '#reminder-time']) {
+    // Lo que falta para el ancho que pide el propio campo con su letra y su relleno
+    const missing = await page.locator(id).evaluate((el: HTMLInputElement) => {
+      const copy = el.cloneNode(true) as HTMLInputElement;
+      copy.removeAttribute('id');
+      copy.style.cssText =
+        'position:absolute;width:max-content;min-width:0;max-width:none;flex:none';
+      el.parentElement!.append(copy);
+      const wanted = copy.offsetWidth;
+      copy.remove();
+      return wanted - el.offsetWidth;
+    });
+    expect(missing, id).toBeLessThanOrEqual(0);
+  }
+});
+
+test('de tableta a escritorio nada se sale por la derecha y el nombre no se corta a medias', async ({
+  page,
+  request,
+}) => {
+  const user = await createUser(request);
+  await createNote(request, user, 'Una');
+  await loginUI(page, user);
+  // 1201 es el primer ancho con el menú de escritorio
+  for (const [path, width] of [
+    ['/notes', TABLET.width],
+    ['/reminders', TABLET.width],
+    ['/notes', 1201],
+  ] as const) {
+    await page.setViewportSize({ ...TABLET, width });
+    await page.goto(path);
+    const menu = page.locator('.user-menu-trigger');
+    await expect(menu).toBeVisible();
+    expect(await overflowX(page), path).toBeLessThanOrEqual(0);
+    const box = (await menu.boundingBox())!;
+    expect(box.x + box.width, path).toBeLessThanOrEqual(width);
+    // Si el nombre no cabe, acaba en puntos suspensivos
+    const cut = await page.locator('.user-name').evaluate(el => {
+      const style = getComputedStyle(el);
+      return el.scrollWidth > el.clientWidth && style.textOverflow !== 'ellipsis';
+    });
+    expect(cut, path).toBe(false);
+  }
+});

@@ -19,13 +19,14 @@ interface UseTextEditorReturn {
 
 /**
  * Custom hook for text editor functionality in notes
- * Handles keyboard shortcuts (Enter for lists, Tab for indentation) and list insertion
+ * Handles keyboard shortcuts (Enter for lists) and list insertion.
+ * Tab is left alone: it moves the focus, as in any other field.
  */
 export const useTextEditor = ({
   setNewNote,
   handleNoteChange,
 }: UseTextEditorProps): UseTextEditorReturn => {
-  // Handle keyboard events in textareas (Enter for list continuation, Tab for indentation)
+  // Handle keyboard events in textareas (Enter for list continuation)
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>, noteId: string, isNewNote = false) => {
       if (e.key === 'Enter') {
@@ -84,26 +85,6 @@ export const useTextEditor = ({
             handleNoteChange(noteId, 'content', newContent);
           }
         }
-      } else if (e.key === 'Tab') {
-        e.preventDefault();
-        const textarea = e.currentTarget;
-        const { selectionStart } = textarea;
-        const content = textarea.value;
-
-        // Insert tab (4 spaces)
-        const newContent =
-          content.slice(0, selectionStart) + '    ' + content.slice(selectionStart);
-
-        if (isNewNote) {
-          setNewNote(prev => ({ ...prev, content: newContent }));
-        } else {
-          handleNoteChange(noteId, 'content', newContent);
-        }
-
-        // Move cursor after tab
-        setTimeout(() => {
-          textarea.selectionStart = textarea.selectionEnd = selectionStart + 4;
-        });
       }
     },
     [setNewNote, handleNoteChange]

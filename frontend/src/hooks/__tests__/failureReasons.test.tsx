@@ -196,3 +196,27 @@ it.each([
   expect(message(broken)).toMatch(/^No se pudo completar/);
   expect(message(new Error('SEÑUELO'))).toMatch(/^No se pudo completar/);
 });
+
+it('borrar un grupo personal avisa de que las notas se conservan', async () => {
+  const { result } = renderHook(() => useGroups(), { wrapper });
+  await waitFor(() => expect(result.current.groups).toHaveLength(3));
+  vi.mocked(window.confirm).mockReturnValue(false);
+  await act(async () => {
+    await result.current.handleDeleteGroup('1', click);
+  });
+  expect(window.confirm).toHaveBeenLastCalledWith(
+    '¿Eliminar este grupo? Sus notas no se borran: siguen en Notas.'
+  );
+});
+
+it('un grupo compartido recién creado queda abierto y sin notas de otro', async () => {
+  const result = await openTeam();
+  expect(result.current.groupNotes).toHaveLength(1);
+  const created = { ...shared, id: 'nuevo', name: 'Obra' };
+  vi.mocked(api.post).mockResolvedValueOnce({ data: { group: created } });
+  await act(async () => {
+    await result.current.createGroup();
+  });
+  expect(result.current.selectedGroup?.id).toBe('nuevo');
+  expect(result.current.groupNotes).toEqual([]);
+});

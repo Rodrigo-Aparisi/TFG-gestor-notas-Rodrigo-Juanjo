@@ -91,7 +91,10 @@ const NoteSort: React.FC<NoteSortProps> = ({
     onNotesFiltered?.(filtered);
   }, [filtered, onNotesFiltered]);
   const handleSort = async (type: SortType) => {
-    const direction = type === sortType && sortDirection === 'desc' ? 'asc' : 'desc';
+    // Por título se empieza por la A; por fecha o fijadas, por lo más reciente.
+    const first = type === 'title' ? 'asc' : 'desc';
+    const other = sortDirection === 'desc' ? 'asc' : 'desc';
+    const direction = type === sortType ? other : first;
     update({ sortType: type, sortDirection: direction });
     setIsMenuOpen(false);
     try {
