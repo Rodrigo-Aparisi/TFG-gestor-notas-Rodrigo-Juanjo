@@ -42,8 +42,14 @@
   padding-left: 15px;
 }
 
-:where(.notes-layout, .groups-layout) .masonry-grid_column > .note-card {
+:where(.notes-layout, .groups-layout) .masonry-grid_column > .note-slot {
   margin-bottom: 15px;
+}
+
+/* El hueco de cada tarjeta; la tarjeta lo llena (en grupos, hasta el alto de la fila) */
+:where(.notes-layout, .groups-layout) .note-slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 :where(.notes-layout, .groups-layout) .note-card {
@@ -106,35 +112,6 @@
   flex-direction: column;
   flex: 1;
   width: 100%;
-}
-
-:where(.notes-layout, .groups-layout) .note-card.focusing {
-  position: fixed;
-  z-index: 1000;
-  margin: 0;
-  width: var(--original-width);
-  height: var(--original-height);
-  top: var(--original-top);
-  left: var(--original-left);
-  transform: none;
-}
-
-/* Animación desde la izquierda */
-:where(.notes-layout, .groups-layout) .note-card.focusing[data-column-position='left'].focused {
-  transform-origin: left center;
-}
-
-:where(.notes-layout, .groups-layout) .note-card.focusing[data-column-position='left'] {
-  transform-origin: left center;
-}
-
-/* Animación desde la derecha */
-:where(.notes-layout, .groups-layout) .note-card.focusing[data-column-position='right'].focused {
-  transform-origin: right center;
-}
-
-:where(.notes-layout, .groups-layout) .note-card.focusing[data-column-position='right'] {
-  transform-origin: right center;
 }
 
 /* === INPUTS Y TEXTAREAS === */

@@ -10,12 +10,3 @@ export const noteColumns: { default: number; [maxWidth: number]: number } = {
   768: 2,
   560: 1,
 };
-
-// Igual que react-masonry-css: manda el corte más pequeño que cubre ese ancho
-export function columnsFor(width: number): number {
-  const cut = Object.keys(noteColumns)
-    .map(Number)
-    .filter(maxWidth => width <= maxWidth)
-    .sort((a, b) => a - b)[0];
-  return cut === undefined ? noteColumns.default : noteColumns[cut];
-}

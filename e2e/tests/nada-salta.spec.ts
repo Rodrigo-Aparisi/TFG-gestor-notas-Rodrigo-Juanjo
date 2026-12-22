@@ -1,0 +1,117 @@
+import { APIRequestContext, expect, Page, test } from '@playwright/test';
+import { apiToken, auth, createUser, loginUI, TestUser } from '../helpers/users';
+
+const DESKTOP = { width: 1280, height: 800 };
+const MOBILE = { width: 390, height: 844 };
+
+async function createNotes(request: APIRequestContext, user: TestUser, count: number) {
+  const headers = auth(await apiToken(request, user));
+  const ids: string[] = [];
+  for (let i = 1; i <= count; i++) {
+    const response = await request.post('/api/notes', {
+      data: { title: `Nota ${i}`, content: 'Texto de la nota\n'.repeat(8) },
+      headers,
+    });
+    expect(response.status()).toBe(201);
+    ids.push((await response.json()).note.id);
+  }
+  return ids;
+}
+
+const card = (page: Page, id: string) => page.locator(`.note-card[data-note-id="${id}"]`);
+const scrollTop = (page: Page) => page.evaluate(() => document.body.scrollTop);
+
+/** Posición en pantalla de cada tarjeta, por id. */
+const places = (page: Page) =>
+  page.evaluate(() =>
+    Object.fromEntries(
+      [...document.querySelectorAll<HTMLElement>('.note-card[data-note-id]')].map(el => {
+        const { left, top } = el.getBoundingClientRect();
+        return [el.dataset.noteId!, [Math.round(left), Math.round(top)]];
+      })
+    )
+  );
+
+for (const [name, viewport] of [
+  ['escritorio', DESKTOP],
+  ['móvil', MOBILE],
+] as const) {
+  test(`cerrar una nota ampliada deja la página donde estaba (${name})`, async ({
+    page,
+    request,
+  }) => {
+    const user = await createUser(request);
+    // Con siete, la más antigua es la última de la columna más larga: sin su hueco, la página encoge
+    const [oldest, ...rest] = await createNotes(request, user, 7);
+    await page.setViewportSize(viewport);
+    await loginUI(page, user);
+    await expect(page.locator('.note-card')).toHaveCount(7);
+    await page.evaluate(() => (document.body.scrollTop = document.body.scrollHeight));
+    const before = { scroll: await scrollTop(page), places: await places(page) };
+    expect(before.scroll).toBeGreaterThan(100);
+
+    await card(page, oldest).locator('.focus-indicator').click();
+    await expect(card(page, oldest)).toHaveClass(/focused/);
+    const behind = await places(page);
+    for (const id of rest) expect(behind[id]).toEqual(before.places[id]);
+
+    await page.keyboard.press('Escape');
+    await expect(card(page, oldest)).not.toHaveClass(/focus/);
+    expect(await scrollTop(page)).toBe(before.scroll);
+    expect(await places(page)).toEqual(before.places);
+  });
+}
+
+test('ampliar una nota de un grupo no mueve las demás', async ({ page, request }) => {
+  const user = await createUser(request);
+  const headers = auth(await apiToken(request, user));
+  const created = await request.post('/api/user-groups', { data: { name: 'Grupo' }, headers });
+  expect(created.status()).toBe(201);
+  const group = (await created.json()).group.id as string;
+  for (let i = 1; i <= 5; i++) {
+    const response = await request.post(`/api/user-groups/${group}/notes`, {
+      data: { title: `Nota ${i}`, content: 'Texto de la nota' },
+      headers,
+    });
+    expect(response.status()).toBe(201);
+  }
+  await page.setViewportSize(DESKTOP);
+  await loginUI(page, user);
+  await page.goto(`/groups?group=${group}`);
+  await expect(page.locator('.note-card')).toHaveCount(5);
+  const before = await places(page);
+  const first = page.locator('.note-card').first();
+  const id = (await first.getAttribute('data-note-id'))!;
+
+  await first.locator('.focus-indicator').click();
+  await expect(first).toHaveClass(/focused/);
+  expect({ ...(await places(page)), [id]: before[id] }).toEqual(before);
+
+  await page.keyboard.press('Escape');
+  await expect(first).not.toHaveClass(/focused/);
+  expect(await places(page)).toEqual(before);
+});
+
+test('ampliar una nota no mueve las demás cuando el navegador muestra su barra', async ({
+  playwright,
+  baseURL,
+  request,
+}) => {
+  const user = await createUser(request);
+  const [oldest, ...rest] = await createNotes(request, user, 7);
+  // Playwright esconde las barras de desplazamiento; en un escritorio normal ocupan sitio
+  const browser = await playwright.chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
+  try {
+    const page = await browser.newPage({ baseURL, ignoreHTTPSErrors: true, viewport: DESKTOP });
+    await loginUI(page, user);
+    await expect(page.locator('.note-card')).toHaveCount(7);
+    expect(await page.evaluate(() => innerWidth - document.body.clientWidth)).toBeGreaterThan(0);
+    const before = await places(page);
+    await card(page, oldest).locator('.focus-indicator').click();
+    await expect(card(page, oldest)).toHaveClass(/focused/);
+    const behind = await places(page);
+    for (const id of rest) expect(behind[id][0]).toBe(before[id][0]);
+  } finally {
+    await browser.close();
+  }
+});

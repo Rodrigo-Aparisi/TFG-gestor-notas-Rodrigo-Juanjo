@@ -1,8 +1,10 @@
 import React from 'react';
 import Masonry from 'react-masonry-css';
+import { useNotesContext } from '../../contexts/NotesContext';
 import { Note } from '../../types';
 import NoteCard from './NoteCard';
 import { noteColumns } from '../../utils/noteColumns';
+import NoteSlot from './NoteSlot';
 
 // Simplified interface - context provides all handlers
 interface NotesGridProps {
@@ -12,6 +14,8 @@ interface NotesGridProps {
 }
 
 const NotesGrid: React.FC<NotesGridProps> = ({ notes, isLoading, emptyText }) => {
+  const { focusedNoteId } = useNotesContext();
+
   if (isLoading) {
     return (
       <div className="notes-grid-skeleton">
@@ -38,7 +42,9 @@ const NotesGrid: React.FC<NotesGridProps> = ({ notes, isLoading, emptyText }) =>
       columnClassName="masonry-grid_column"
     >
       {notes.map(note => (
-        <NoteCard key={note.id} note={note} />
+        <NoteSlot key={note.id} enlarged={focusedNoteId === note.id}>
+          <NoteCard note={note} />
+        </NoteSlot>
       ))}
     </Masonry>
   );

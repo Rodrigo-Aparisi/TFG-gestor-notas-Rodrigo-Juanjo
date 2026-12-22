@@ -10,7 +10,7 @@ import api from '../../services/api';
 import SaveStatus from '../Notes/SaveStatus';
 import { LocalIcon } from '../LocalIcon';
 import { PrivateImage } from '../PrivateImage';
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useLayoutEffect, useState, useRef } from 'react';
 import { GroupNote } from '../../types';
 import '../../styles/notes.css';
 
@@ -79,9 +79,9 @@ const GroupNotes: React.FC<GroupNoteProps> = ({
       if (editable) drafts.setField(note, field, value);
     },
   });
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (textareaRef.current) autoResizeTextarea?.(textareaRef.current);
-  }, [localContent, autoResizeTextarea]);
+  }, [localContent, isFocused, autoResizeTextarea]);
   useResizeOnWidthChange(textareaRef, autoResizeTextarea);
   const onContentChange = (e: React.ChangeEvent<HTMLTextAreaElement>) =>
     drafts.setField(note, 'content', e.target.value);

@@ -96,11 +96,6 @@ export interface CreateGroupNoteData {
   images?: string[];
 }
 
-export interface NotePosition {
-  rect: DOMRect;
-  columnPosition: 'left' | 'right';
-}
-
 export interface UpdateNoteData {
   title?: string;
   content?: string;

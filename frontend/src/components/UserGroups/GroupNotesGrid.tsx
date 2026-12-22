@@ -2,6 +2,7 @@ import type { SaveNote } from '../../services/draftStore';
 import React from 'react';
 import { GroupNote } from '../../types';
 import GroupNoteComponent from './GroupNotes';
+import NoteSlot from '../Notes/NoteSlot';
 
 interface GroupNotesGridProps {
   notes: GroupNote[];
@@ -56,29 +57,30 @@ const GroupNotesGrid: React.FC<GroupNotesGridProps> = ({
     <div className="notes-grid">
       {/* Renderizar todas las notas */}
       {notes.map(note => (
-        <GroupNoteComponent
-          key={note.id}
-          note={note}
-          saveGroupNote={saveGroupNote}
-          currentUserId={currentUserId}
-          isOwnerOrAdmin={isOwnerOrAdmin}
-          editingNote={editingNote}
-          focusedNoteId={focusedNoteId}
-          onEditNote={onEditNote}
-          onDeleteNote={onDeleteNote}
-          handleTogglePin={handleTogglePin}
-          handleToggleMark={handleToggleMark}
-          handleNoteChange={handleNoteChange}
-          updateGroupNote={updateGroupNote}
-          handleFocus={handleFocus}
-          handleFocusIndicatorClick={handleFocusIndicatorClick}
-          handleKeyDown={handleKeyDown}
-          insertList={insertList}
-          autoResizeTextarea={autoResizeTextarea}
-          handleImageUpload={handleImageUpload}
-          handleDeleteImage={handleDeleteImage}
-          handleExportNote={handleExportNote}
-        />
+        <NoteSlot key={note.id} enlarged={focusedNoteId === note.id}>
+          <GroupNoteComponent
+            note={note}
+            saveGroupNote={saveGroupNote}
+            currentUserId={currentUserId}
+            isOwnerOrAdmin={isOwnerOrAdmin}
+            editingNote={editingNote}
+            focusedNoteId={focusedNoteId}
+            onEditNote={onEditNote}
+            onDeleteNote={onDeleteNote}
+            handleTogglePin={handleTogglePin}
+            handleToggleMark={handleToggleMark}
+            handleNoteChange={handleNoteChange}
+            updateGroupNote={updateGroupNote}
+            handleFocus={handleFocus}
+            handleFocusIndicatorClick={handleFocusIndicatorClick}
+            handleKeyDown={handleKeyDown}
+            insertList={insertList}
+            autoResizeTextarea={autoResizeTextarea}
+            handleImageUpload={handleImageUpload}
+            handleDeleteImage={handleDeleteImage}
+            handleExportNote={handleExportNote}
+          />
+        </NoteSlot>
       ))}
 
       {notes.length === 0 && (

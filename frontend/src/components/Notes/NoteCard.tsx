@@ -5,7 +5,7 @@ import { useNoteDrafts } from '../../hooks/useNoteDrafts';
 import { noteService } from '../../services/api';
 import SaveStatus from './SaveStatus';
 import { LocalIcon } from '../LocalIcon';
-import React, { useEffect, useRef, memo } from 'react';
+import React, { useLayoutEffect, useRef, memo } from 'react';
 import { Note } from '../../types';
 import ShareNote from './ShareNote';
 import NoteImage from './NoteImage';
@@ -66,7 +66,8 @@ const NoteCard: React.FC<NoteCardProps> = ({ note }) => {
     () => cardRef.current?.querySelector<HTMLButtonElement>('.focus-indicator')?.click(),
     0
   );
-  useEffect(() => {
+  // Antes de pintar: si no, al cerrar la nota se ve un instante con el alto de ampliada
+  useLayoutEffect(() => {
     if (textareaRef.current && autoResizeTextarea) {
       autoResizeTextarea(textareaRef.current);
     }

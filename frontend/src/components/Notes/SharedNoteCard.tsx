@@ -7,7 +7,7 @@ import { useTextEditor } from '../../hooks/useTextEditor';
 import { useResizeOnWidthChange } from '../../hooks/useTextareaResize';
 import SaveStatus from './SaveStatus';
 import { LocalIcon } from '../LocalIcon';
-import React, { useEffect, useRef, useState, memo } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, memo } from 'react';
 import { noteService } from '../../services/api';
 import NoteImage from './NoteImage';
 import NoteActionsMenu from './NoteActionsMenu';
@@ -66,7 +66,7 @@ const SharedNoteCard: React.FC<SharedNoteCardProps> = ({
     () => cardRef.current?.querySelector<HTMLButtonElement>('.focus-indicator')?.click(),
     0
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (textareaRef.current) autoResizeTextarea(textareaRef.current);
   }, [editedContent, isFocused, autoResizeTextarea]);
   useResizeOnWidthChange(textareaRef, autoResizeTextarea);

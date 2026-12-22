@@ -3,6 +3,7 @@ import Masonry from 'react-masonry-css';
 import SharedNoteCard from './SharedNoteCard';
 import { SharedNote } from '../../types';
 import { noteColumns } from '../../utils/noteColumns';
+import NoteSlot from './NoteSlot';
 
 interface SharedNotesGridProps {
   sharedNotes: SharedNote[];
@@ -36,17 +37,18 @@ const SharedNotesGrid: React.FC<SharedNotesGridProps> = ({
       columnClassName="masonry-grid_column"
     >
       {sharedNotes.map(note => (
-        <SharedNoteCard
-          key={note.id}
-          note={note}
-          focusedNoteId={focusedNoteId}
-          handleFocus={handleFocus}
-          handleFocusIndicatorClick={handleFocusIndicatorClick}
-          autoResizeTextarea={autoResizeTextarea}
-          insertList={insertList}
-          handleLeaveSharedNote={handleLeaveSharedNote}
-          handleExportSharedNote={handleExportSharedNote}
-        />
+        <NoteSlot key={note.id} enlarged={focusedNoteId === note.id}>
+          <SharedNoteCard
+            note={note}
+            focusedNoteId={focusedNoteId}
+            handleFocus={handleFocus}
+            handleFocusIndicatorClick={handleFocusIndicatorClick}
+            autoResizeTextarea={autoResizeTextarea}
+            insertList={insertList}
+            handleLeaveSharedNote={handleLeaveSharedNote}
+            handleExportSharedNote={handleExportSharedNote}
+          />
+        </NoteSlot>
       ))}
     </Masonry>
   );

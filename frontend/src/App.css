@@ -13,6 +13,11 @@ body {
   overflow-x: hidden;
 }
 
+/* body es quien se desplaza: su barra guarda el sitio aunque una nota ampliada la esconda */
+body {
+  scrollbar-gutter: stable;
+}
+
 #root {
   height: 100%;
   width: 100%;
