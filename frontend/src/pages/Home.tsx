@@ -31,13 +31,13 @@ const Home: React.FC = () => {
       id: 1,
       text: 'Una herramienta perfecta para organizar mis ideas, proyectos, tareas y con la posibilidad de trabajar con compañeros.',
       author: 'Juan José Muñoz',
-      role: 'Coautor de esta página y usuario.',
+      role: 'Autor de Olympus Scribe',
     },
     {
       id: 2,
       text: 'La mejor aplicación para mantener organizados todos mis proyectos. La interfaz es intuitiva y el sistema de recordatorios es excepcional.',
       author: 'Rodrigo Aparisi',
-      role: 'Coautor de esta página y usuario.',
+      role: 'Autor de Olympus Scribe',
     },
   ];
 
@@ -179,7 +179,7 @@ const Home: React.FC = () => {
             </button>
             <button
               className="cta-button secondary-button"
-              onClick={() => scrollToSection(contactRef)}
+              onClick={() => scrollToSection(featuresRef)}
               aria-label="Más información sobre la aplicación"
             >
               Saber más
@@ -211,7 +211,7 @@ const Home: React.FC = () => {
               <LocalIcon className="fas fa-lock" aria-hidden="true" />
             </div>
             <h3>Seguro</h3>
-            <p>Tus notas están protegidas y solo tú puedes acceder a ellas</p>
+            <p>Tus notas son privadas hasta que tú decides compartirlas</p>
           </div>
 
           <div className="feature-card">
@@ -242,18 +242,13 @@ const Home: React.FC = () => {
 
       {/* Testimonials Section con animación y controles */}
       <section className="testimonials-section" ref={testimonialsRef}>
-        <h2 className="section-title">Lo que dicen nuestros usuarios</h2>
+        <h2 className="section-title">Quiénes la hacemos</h2>
         <div className="testimonials-carousel">
           {testimonials.map((testimonial, index) => (
             <div
               key={testimonial.id}
               className={`testimonial-card ${index === activeTestimonial ? 'active' : ''}`}
             >
-              <div className="testimonial-rating">
-                {[...Array(5)].map((_, i) => (
-                  <LocalIcon key={i} className="fas fa-star" aria-hidden="true" />
-                ))}
-              </div>
               <p className="testimonial-text">{testimonial.text}</p>
               <div className="testimonial-author-container">
                 <div className="testimonial-avatar">
@@ -349,7 +344,7 @@ const Home: React.FC = () => {
       {/* Get Started Section */}
       <section className="get-started-section" ref={getStartedRef}>
         <h2>¿Listo para empezar?</h2>
-        <p>Únete a miles de usuarios que ya organizan sus ideas con nosotros</p>
+        <p>Crea tu cuenta y empieza a organizar tus notas</p>
         <div className="action-buttons">
           <button
             className="primary-button btn-primary"

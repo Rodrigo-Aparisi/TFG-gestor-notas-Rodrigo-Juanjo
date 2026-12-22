@@ -10,6 +10,7 @@ import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import Home from '../Home';
 import { NO_CONNECTION } from '../../utils/errorMessages';
+import manifest from '../../../public/manifest.json';
 
 // react-router-dom simulado.
 const navigate = vi.fn();
@@ -151,4 +152,68 @@ it('H1 carrusel reanuda al salir el ratón', () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+describe('portada y ficha de Olympus Scribe', () => {
+  it('presenta a los autores con sus frases y sin estrellas', () => {
+    const { container } = render(<Home />);
+    expect(screen.getByRole('heading', { name: 'Quiénes la hacemos' })).toBeInTheDocument();
+    const authors = [
+      [
+        'Juan José Muñoz',
+        'Una herramienta perfecta para organizar mis ideas, proyectos, tareas y con la posibilidad de trabajar con compañeros.',
+      ],
+      [
+        'Rodrigo Aparisi',
+        'La mejor aplicación para mantener organizados todos mis proyectos. La interfaz es intuitiva y el sistema de recordatorios es excepcional.',
+      ],
+    ];
+    for (const [name, quote] of authors) {
+      const card = screen.getByText(name).closest('.testimonial-card');
+      expect(card).toHaveTextContent(quote);
+      expect(card).toHaveTextContent('Autor de Olympus Scribe');
+    }
+    expect(container.querySelector('.fa-star, .testimonial-rating')).toBeNull();
+    expect(screen.queryByText('Lo que dicen nuestros usuarios')).not.toBeInTheDocument();
+  });
+
+  it('explica la privacidad y anima a registrarse sin inventar usuarios', () => {
+    render(<Home />);
+    expect(
+      screen.getByText('Tus notas son privadas hasta que tú decides compartirlas')
+    ).toBeInTheDocument();
+    expect(screen.getByText('Crea tu cuenta y empieza a organizar tus notas')).toBeInTheDocument();
+    expect(screen.queryByText(/miles de usuarios|solo tú puedes acceder/)).not.toBeInTheDocument();
+  });
+
+  it('Saber más desplaza a las características', async () => {
+    const user = userEvent.setup();
+    render(<Home />);
+    const features = screen
+      .getByRole('heading', { name: 'Características principales' })
+      .closest('section')!;
+    const contact = screen.getByRole('heading', { name: 'Contáctanos' }).closest('section')!;
+    features.scrollIntoView = vi.fn();
+    contact.scrollIntoView = vi.fn();
+    await user.click(screen.getByRole('button', { name: 'Más información sobre la aplicación' }));
+    expect(features.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth' });
+    expect(contact.scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it('la ficha identifica Olympus Scribe', () => {
+    expect(manifest.name).toBe('Olympus Scribe');
+    expect(manifest.short_name).toBe('Olympus Scribe');
+  });
+
+  it('todos los iconos de la ficha existen en public', () => {
+    const publicImages = import.meta.glob('../../../public/*.{svg,png,ico}', {
+      query: '?url',
+      import: 'default',
+      eager: true,
+    });
+    expect(manifest.icons.length).toBeGreaterThan(0);
+    for (const icon of manifest.icons) {
+      expect(Object.keys(publicImages), icon.src).toContain(`../../../public/${icon.src}`);
+    }
+  });
 });

@@ -113,7 +113,7 @@
   right: 5%;
 }
 
-/* Características y opiniones */
+/* Características y autores */
 .home-container .features-grid,
 .home-container .testimonials-carousel {
   display: grid;
@@ -152,7 +152,7 @@
 }
 
 .home-container .testimonial-text {
-  margin: 1rem 0 1.5rem;
+  margin: 0 0 1.5rem;
 }
 
 .home-container .testimonial-author-container {
