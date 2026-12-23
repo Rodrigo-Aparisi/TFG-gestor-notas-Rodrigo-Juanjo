@@ -13,7 +13,7 @@ export default defineConfig({
     env: { TZ: 'Europe/Madrid' },
     setupFiles: ['src/setupTests.ts'],
     mockReset: true,
-    include: ['src/**/*.{test,spec}.{ts,tsx}'],
+    include: ['{src,obsidian}/**/*.{test,spec}.{ts,tsx}'],
     coverage: { provider: 'v8', reportsDirectory: 'coverage' },
   },
 });

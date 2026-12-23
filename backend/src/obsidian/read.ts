@@ -78,6 +78,8 @@ export const listVault = (scope: KeyScope, db: Pick<Pool, 'connect'> = pool) =>
       const book = new PathBook();
       book.take('', IMAGES_FOLDER);
       return {
+        /** Para que una llave de otra cuenta no se use por error con la bóveda de esta. */
+        account: scope.userId,
         scope: allNotes ? ('all' as const) : ('folders' as const),
         folders: folders.rows.map(g => ({
           id: g.id,

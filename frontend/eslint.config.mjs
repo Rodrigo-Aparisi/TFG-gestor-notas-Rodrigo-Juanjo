@@ -40,5 +40,10 @@ export default defineConfig(
     files: ['src/**/*.test.{ts,tsx}', 'src/**/__tests__/**/*.{ts,tsx}', 'src/setupTests.ts'],
     languageOptions: { globals: globals.vitest },
   },
+  {
+    files: ['obsidian/**/*.ts'],
+    extends: [js.configs.recommended, tseslint.configs.recommended],
+    languageOptions: { globals: globals.node },
+  },
   prettier
 );

@@ -57,7 +57,7 @@ it('la lista trae solo lo propio, con sus carpetas y lo que está en la papelera
   const work = await f.addFolder('Trabajo', [named, trashed]);
   const { token } = await obsidian();
   const all = await list(token);
-  expect(all.scope).toBe('all');
+  expect(all).toMatchObject({ scope: 'all', account: f.ids.Owner });
   expect(all.notes.map((n: { id: string }) => n.id).sort()).toEqual([f.note, named].sort());
   expect(all.trash).toEqual([trashed]);
   const seen = all.notes.find((n: { id: string }) => n.id === named);

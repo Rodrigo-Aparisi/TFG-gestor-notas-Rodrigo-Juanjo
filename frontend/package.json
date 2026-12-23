@@ -20,13 +20,13 @@
   },
   "scripts": {
     "start": "vite",
-    "build": "vite build",
+    "build": "vite build && vite build -c vite.obsidian.config.mts",
     "preview": "vite preview",
     "test": "vitest",
     "test:ci": "vitest run --coverage --reporter=verbose --maxWorkers=1",
     "lint": "eslint .",
-    "format": "prettier --write src/",
-    "format:check": "prettier --check src/",
+    "format": "prettier --write src/ obsidian/",
+    "format:check": "prettier --check src/ obsidian/",
     "typecheck": "tsc --noEmit"
   },
   "browserslist": {
