@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router-dom';
 import * as confirmDialogs from '../../utils/confirmDialog';
 import { draftStore } from '../../services/draftStore';
 import { PrivateImage } from '../PrivateImage';
@@ -88,7 +89,7 @@ function Harness() {
   );
 }
 it('el editor ve imágenes pero solo guarda título y contenido', async () => {
-  render(<Open note={note} />);
+  render(<Open note={note} />, { wrapper: MemoryRouter });
   expect(document.querySelector('.note-editor-images img')).toBeTruthy();
   expect(screen.queryByTitle('Eliminar imagen')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Añadir imagen' })).toBeNull();
@@ -100,12 +101,14 @@ it('el editor ve imágenes pero solo guarda título y contenido', async () => {
   expect(mockUpdate).toHaveBeenCalledWith('n', { title: 'Nuevo' });
 });
 it('el lector sin imágenes no tiene edición ni descriptores renderizados', () => {
-  render(<Open note={{ ...note, can_edit: false, include_images: false }} />);
+  render(<Open note={{ ...note, can_edit: false, include_images: false }} />, {
+    wrapper: MemoryRouter,
+  });
   expect(title()).toHaveAttribute('readonly');
   expect(document.querySelector('.note-editor img')).toBeNull();
 });
 it('un cambio de permisos con el mismo id actualiza la nota abierta', () => {
-  const view = render(<Open note={note} />);
+  const view = render(<Open note={note} />, { wrapper: MemoryRouter });
   expect(title()).not.toHaveAttribute('readonly');
   view.rerender(<Open note={{ ...note, can_edit: false, include_images: false }} />);
   expect(title()).toHaveAttribute('readonly');

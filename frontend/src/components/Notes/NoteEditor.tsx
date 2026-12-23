@@ -2,11 +2,13 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import toast from 'react-hot-toast';
 import { CloseNote, DraftNote, isNewNoteId } from '../../services/draftStore';
 import { NoteDrafts } from '../../hooks/useNoteDrafts';
+import Dialog from '../Dialog';
 import { ActionMenu, ActionMenuItem } from '../ActionMenu';
 import { LocalIcon } from '../LocalIcon';
 import { NoteTitle } from '../NoteTitle';
 import type { NoteHistory } from './NoteHistory';
 import NoteImage from './NoteImage';
+import { NoteSearch } from './NoteSearch';
 import { NoteText, NoteTextHandle } from './NoteText';
 import SaveStatus from './SaveStatus';
 
@@ -31,7 +33,11 @@ interface NoteEditorProps<T extends DraftNote> {
   onAddImage?: (file: File) => void;
   onDeleteImage?: (id: string) => void;
   uploading?: boolean;
-  /** Lo que va debajo del texto: sus recordatorios. */
+  /** Abrir la nota de un enlace del texto. */
+  onOpenLink: (id: string) => void;
+  /** Solo desde las notas propias: quien lea la de otra persona no podría abrir el enlace. */
+  canLink?: boolean;
+  /** Lo que va debajo del texto: quién la cita y sus recordatorios. */
   below?: React.ReactNode;
   pinned?: boolean;
   onTogglePin?: () => void;
@@ -60,6 +66,8 @@ export function NoteEditor<T extends DraftNote>({
   onAddImage,
   onDeleteImage,
   uploading = false,
+  onOpenLink,
+  canLink = false,
   below,
   pinned = false,
   onTogglePin,
@@ -69,6 +77,8 @@ export function NoteEditor<T extends DraftNote>({
   menu = [],
 }: NoteEditorProps<T>) {
   const text = useRef<NoteTextHandle>(null);
+  const [linking, setLinking] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const latest = useRef({ note, drafts, closing, readOnly });
@@ -119,6 +129,7 @@ export function NoteEditor<T extends DraftNote>({
 
   const editor = (
     <div
+      ref={root}
       className="note-editor"
       hidden={inHistory}
       tabIndex={-1}
@@ -202,6 +213,8 @@ export function NoteEditor<T extends DraftNote>({
           onBlur={save}
           readOnly={readOnly}
           autofocus={startInText && !inHistory}
+          onOpenLink={onOpenLink}
+          onWantLink={canLink ? () => setLinking(true) : undefined}
         />
         {images.length > 0 && (
           <div className="note-editor-images">
@@ -264,6 +277,17 @@ export function NoteEditor<T extends DraftNote>({
           >
             <LocalIcon className="fas fa-check-square" />
           </button>
+          {canLink && (
+            <button
+              type="button"
+              className="note-tool"
+              aria-label="Enlazar nota"
+              title="Enlazar nota"
+              onClick={() => setLinking(true)}
+            >
+              <LocalIcon className="fas fa-link" />
+            </button>
+          )}
           {onAddImage && (
             <>
               <button
@@ -310,6 +334,22 @@ export function NoteEditor<T extends DraftNote>({
         />
       )}
       {editor}
+      {linking && (
+        <Dialog
+          title="Enlazar nota"
+          onClose={() => setLinking(false)}
+          returnFocus={() => root.current?.querySelector('[data-note-content]') ?? null}
+          preferReturn
+        >
+          <NoteSearch
+            exclude={note.id}
+            onPick={({ id }) => {
+              setLinking(false);
+              text.current?.link(id);
+            }}
+          />
+        </Dialog>
+      )}
     </>
   );
 }

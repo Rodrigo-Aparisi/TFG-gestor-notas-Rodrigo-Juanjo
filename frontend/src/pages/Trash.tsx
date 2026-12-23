@@ -1,6 +1,7 @@
 import { PrivateImage } from '../components/PrivateImage';
 import React, { useEffect } from 'react';
 import '../styles/notes.css';
+import { useNoteLinks } from '../hooks/useNoteLinks';
 import { useNotes } from '../hooks/useNotes';
 import { FaTrash } from 'react-icons/fa';
 import NoteColumns from '../components/Notes/NoteColumns';
@@ -8,6 +9,7 @@ import { FormattedText } from '../components/FormattedText';
 import { noteExcerpt, noteTitle } from '../utils/noteTitle';
 
 const Trash: React.FC = () => {
+  useNoteLinks();
   // Hooks personalizados
   const {
     trashNotes,

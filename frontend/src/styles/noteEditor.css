@@ -315,3 +315,77 @@
     height: 44px;
   }
 }
+
+/* Las notas que citan a la abierta */
+.note-mentions {
+  flex-shrink: 0;
+  padding: 10px 0;
+  border-top: 1px solid var(--color-line);
+}
+
+.note-mentions h2 {
+  margin: 0 0 4px;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.note-mentions ul {
+  max-height: min(18vh, 132px);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.note-mentions li > button {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.note-mentions li > button:hover {
+  background-color: var(--color-line);
+}
+
+.note-mentions li > button:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: -2px;
+}
+
+.note-mentions strong,
+.note-mentions li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-mentions strong {
+  flex-shrink: 0;
+  max-width: 45%;
+  font-weight: 600;
+}
+
+.note-mentions li span {
+  color: var(--color-muted);
+}
+
+@media (max-width: 768px) {
+  .note-mentions ul {
+    max-height: 88px;
+  }
+
+  .note-mentions li > button {
+    min-height: 44px;
+  }
+}

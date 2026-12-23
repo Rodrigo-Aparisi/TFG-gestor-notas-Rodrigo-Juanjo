@@ -18,7 +18,7 @@ const setup = (id: string | null, first: { ids: string[]; ready: boolean }, real
   renderHook(
     ({ ids, ready }) =>
       useOpenedNote({
-        openNote: { id, key: id, open: vi.fn(), create: vi.fn(), close, rename },
+        openNote: { id, key: id, open: vi.fn(), follow: vi.fn(), create: vi.fn(), close, rename },
         idOf: () => real!,
         notes: ids.map(row => ({ id: row })),
         blank: row => ({ id: row }),

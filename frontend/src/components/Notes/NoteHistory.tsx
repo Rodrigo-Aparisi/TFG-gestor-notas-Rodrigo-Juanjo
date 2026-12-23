@@ -8,10 +8,12 @@ import {
   VersionDetail,
   VersionText,
 } from '../../services/noteHistory';
+import { useNoteLinks } from '../../hooks/useNoteLinks';
 import { isSessionClosedError } from '../../services/tokenStore';
 import { undoToast } from '../../services/undoToast';
 import { NoteConflictError } from '../../utils/apiError';
 import { getFriendlyErrorMessage } from '../../utils/errorMessages';
+import { nameLinks } from '../../utils/noteMarkdown';
 import { textDiff } from '../../utils/textDiff';
 import { FormattedText } from '../FormattedText';
 import { LocalIcon } from '../LocalIcon';
@@ -62,6 +64,7 @@ const byDay = (versions: NoteVersion[]) => {
   return days;
 };
 
+/** Los cambios se marcan sobre lo que se lee: un enlace, con el nombre de su nota. */
 const marked = (changes: ReturnType<typeof textDiff>) =>
   changes?.map(({ added, removed, value }, index) => {
     if (added) return <ins key={index}>{value}</ins>;
@@ -71,9 +74,11 @@ const marked = (changes: ReturnType<typeof textDiff>) =>
 
 function Text({ now, before }: { now: VersionText; before: VersionText | null }) {
   const title = useMemo(() => before && marked(textDiff(before.title, now.title)), [before, now]);
+  const links = useNoteLinks();
   const content = useMemo(
-    () => before && marked(textDiff(before.content, now.content)),
-    [before, now]
+    () => before && marked(textDiff(nameLinks(before.content), nameLinks(now.content))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- los nombres cambian con `links`
+    [before, now, links]
   );
   return (
     <>

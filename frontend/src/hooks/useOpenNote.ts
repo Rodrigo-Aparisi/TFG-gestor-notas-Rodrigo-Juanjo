@@ -10,6 +10,19 @@ const withNote = (search: string, id: string | null) => {
   return text && `?${text}`;
 };
 
+interface NoteState {
+  /** Se abrió desde esta página: cerrarla es volver atrás. */
+  openedNote?: boolean;
+  /** Cuántas notas se han ido abriendo por sus enlaces desde ella. */
+  followed?: number;
+}
+
+/** Abre una nota propia desde otra página. */
+export function useOpenOwnNote() {
+  const navigate = useNavigate();
+  return useCallback((id: string) => navigate(`/notes?note=${id}`), [navigate]);
+}
+
 /**
  * La nota abierta está en la dirección (`?note=`): "atrás" la cierra, recargar la mantiene y se
  * puede enlazar.
@@ -39,13 +52,28 @@ export function useOpenNote() {
     },
     [navigate]
   );
+  /** Abre la nota de un enlace: "atrás" vuelve a la que lo tenía, y cerrar las cierra todas. */
+  const follow = useCallback(
+    (next: string) => {
+      const { location: at, id: opened } = now.current;
+      if (opened === null) return open(next);
+      if (opened === next || closed.current === at.key) return;
+      const state = at.state as NoteState | null;
+      navigate(
+        { pathname: at.pathname, search: withNote(at.search, next) },
+        { state: { ...state, followed: (state?.followed ?? 0) + 1 } }
+      );
+    },
+    [navigate, open]
+  );
   const create = useCallback(() => open(newNoteId()), [open]);
   const close = useCallback(() => {
     const { location: at, id: opened } = now.current;
     // "Atrás" tarda un instante: un segundo cierre mientras tanto saldría de la página.
     if (opened === null || closed.current === at.key) return;
     closed.current = at.key;
-    if ((at.state as { openedNote?: boolean } | null)?.openedNote) navigate(-1);
+    const { openedNote, followed = 0 } = (at.state as NoteState | null) ?? {};
+    if (openedNote) navigate(-1 - followed);
     else navigate({ pathname: at.pathname, search: withNote(at.search, null) }, { replace: true });
   }, [navigate]);
   const rename = useCallback(
@@ -62,6 +90,7 @@ export function useOpenNote() {
     id,
     key: alias.current && alias.current.id === id ? alias.current.key : id,
     open,
+    follow,
     create,
     close,
     rename,

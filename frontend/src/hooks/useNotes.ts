@@ -11,13 +11,16 @@ import { onNotesRestored, undoTrash } from '../services/undoTrash';
 import { Attachment, attachments, attachmentMessage } from '../services/attachments';
 import { isSessionClosedError, tokenStore } from '../services/tokenStore';
 import { confirmDialog } from '../utils/confirmDialog';
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { noteService } from '../services/api';
+import { linkNotes } from '../services/noteLinkSource';
+import { noteLinks } from '../services/noteLinks';
 import { authService } from '../services/auth';
 import { Note } from '../types';
 import { cancelPrint, exportAsPDF as exportAsPDFHelper } from '../utils/exportHelpers';
+import { nameLinks } from '../utils/noteMarkdown';
 import { noteTitle } from '../utils/noteTitle';
 import { toApiError } from '../utils/apiError';
 import { getErrorCode, getFriendlyErrorMessage } from '../utils/errorMessages';
@@ -29,6 +32,7 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
   const [notes, setNotes] = useState<Note[]>([]);
   const [trashNotes, setTrashNotes] = useState<Note[]>([]);
   const [markedNotes, setMarkedNotes] = useState<string[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isFetching, setIsFetching] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -45,6 +49,11 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
     };
   }, []);
 
+  // Antes de cargarlas, la lista vacía no significa que no haya notas.
+  useLayoutEffect(() => {
+    if (loaded) linkNotes(notes);
+  }, [loaded, notes]);
+
   const loadNotes = useCallback(async () => {
     setIsFetching(true);
     setLoadError('');
@@ -53,6 +62,8 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
       const fetchedNotes = response.notes || [];
 
       setNotes(fetchedNotes);
+      setLoaded(true);
+      noteLinks.forget();
       setMarkedNotes(
         fetchedNotes.filter((note: Note) => note.is_marked).map((note: Note) => note.id)
       );
@@ -226,6 +237,7 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
 
     try {
       await noteService.deleteNote(id);
+      noteLinks.forget();
       setTrashNotes(rows => rows.filter(note => note.id !== id));
       toast.success('Nota eliminada permanentemente');
     } catch (error) {
@@ -238,6 +250,7 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
     try {
       const response = await noteService.restoreNote(id);
       if (response && response.note) {
+        noteLinks.forget();
         setTrashNotes(prevNotes => prevNotes.filter(note => note.id !== id));
         toast.success('Nota restaurada en privado. Puedes compartirla de nuevo.');
       }
@@ -275,6 +288,7 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
 
     try {
       await noteService.emptyTrash();
+      noteLinks.forget();
       setTrashNotes([]);
       toast.success('Papelera vaciada exitosamente');
     } catch (error) {
@@ -306,6 +320,7 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
       return;
     try {
       await noteService.deleteMultipleNotes(ids);
+      noteLinks.forget();
       setTrashNotes(rows => rows.filter(note => !ids.includes(note.id)));
       setMarkedNotes(rows => rows.filter(id => !ids.includes(id)));
       toast.success('Notas eliminadas permanentemente');
@@ -378,7 +393,7 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
         void exportAsPDFHelper(title, content, { images: note.images });
         break;
       case 'txt':
-        exportAsTXT(noteTitle({ title, content }), content);
+        exportAsTXT(noteTitle({ title, content }), nameLinks(content));
         break;
       default:
         break;

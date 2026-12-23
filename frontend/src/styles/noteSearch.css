@@ -1,0 +1,47 @@
+.note-search {
+  width: 100%;
+}
+
+.note-search-bar {
+  display: flex;
+  gap: 4px;
+}
+
+.note-search-bar input {
+  flex: 1;
+  min-width: 0;
+}
+
+.note-search ul {
+  max-height: 220px;
+  margin: 6px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.note-search li > button {
+  width: 100%;
+  min-height: 40px;
+  overflow: hidden;
+  border: none;
+  background: transparent;
+  font-weight: 400;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-search li > button:hover {
+  background-color: var(--color-line);
+}
+
+.note-search li.quiet-text {
+  padding: 8px 16px;
+}
+
+@media (max-width: 768px) {
+  .note-search li > button {
+    min-height: 44px;
+  }
+}

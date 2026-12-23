@@ -1,6 +1,8 @@
 import { createRef, useState } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { noteLinks } from '../../../services/noteLinks';
 import {
   noteCursor,
   noteText,
@@ -13,6 +15,8 @@ import { NoteText, NoteTextHandle } from '../NoteText';
 
 const show = (first: string, readOnly = false) => {
   const onChange = vi.fn();
+  const onOpenLink = vi.fn();
+  const onWantLink = vi.fn();
   const handle = createRef<NoteTextHandle>();
   let fromServer: (value: string) => void = () => undefined;
   const Page = () => {
@@ -29,12 +33,14 @@ const show = (first: string, readOnly = false) => {
         onBlur={vi.fn()}
         readOnly={readOnly}
         autofocus={false}
+        onOpenLink={onOpenLink}
+        onWantLink={onWantLink}
       />
     );
   };
   const { container } = render(<Page />);
   const receive = (value: string) => act(() => fromServer(value));
-  return { onChange, handle: () => handle.current!, receive, container };
+  return { onChange, onOpenLink, onWantLink, handle: () => handle.current!, receive, container };
 };
 
 it('enseña el formato sin las marcas y no cambia nada por abrirla', () => {
@@ -132,9 +138,61 @@ it('sin permiso se lee con formato, pero ni el teclado ni las casillas cambian n
 });
 
 it('si se pierde el permiso con la nota abierta, las casillas dejan de poder tocarse', () => {
-  const props = { value: '- [ ] pan', onChange: vi.fn(), onBlur: vi.fn(), autofocus: false };
+  const props = {
+    value: '- [ ] pan',
+    onChange: vi.fn(),
+    onBlur: vi.fn(),
+    autofocus: false,
+    onOpenLink: vi.fn(),
+  };
   const { rerender } = render(<NoteText {...props} readOnly={false} />);
   expect(screen.getByRole('checkbox', { name: 'pan' })).toBeEnabled();
   rerender(<NoteText {...props} readOnly />);
   expect(screen.getByRole('checkbox', { name: 'pan' })).toBeDisabled();
+});
+
+describe('enlaces a otras notas', () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  beforeEach(() => noteLinks.setOwn(new Map([[id, 'Lista de la compra']])));
+  afterEach(() => noteLinks.clear());
+
+  it('se leen con el nombre de la nota, se abren al tocarlos y el texto no cambia', async () => {
+    const { onOpenLink, onChange, container } = show(`Ver [[${id}]] luego`);
+    expect(container.querySelector('.cm-line')).toHaveTextContent('Ver Lista de la compra luego');
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir nota: Lista de la compra' }));
+    expect(onOpenLink).toHaveBeenCalledWith(id);
+    act(() => noteLinks.setOwn(new Map([[id, 'Compra']])));
+    expect(screen.getByRole('button', { name: 'Abrir nota: Compra' })).toBeInTheDocument();
+    expect(noteValue()).toBe(`Ver [[${id}]] luego`);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('también se abren cuando la nota es solo para leer', async () => {
+    const { onOpenLink } = show(`[[${id}]]`, true);
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir nota: Lista de la compra' }));
+    expect(onOpenLink).toHaveBeenCalledWith(id);
+  });
+
+  it('la que está en la papelera se lee, pero no se abre', () => {
+    act(() => noteLinks.setOwn(new Map()));
+    const { container } = show(`[[${id}]]`);
+    expect(container.querySelector('.note-link.trash')).toHaveTextContent(
+      'Lista de la compra (en la papelera)'
+    );
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('se enlaza donde está el cursor, y en lugar de los `[[` recién escritos', () => {
+    const { handle, onWantLink } = show('Ver ');
+    selectInNote(4);
+    typeInNote('[');
+    expect(onWantLink).not.toHaveBeenCalled();
+    typeInNote('[');
+    expect(onWantLink).toHaveBeenCalledTimes(1);
+    act(() => handle().link(id));
+    expect(noteValue()).toBe(`Ver [[${id}]]`);
+    expect(noteCursor()).toBe(4 + 40);
+    act(() => handle().link(id));
+    expect(noteValue()).toBe(`Ver [[${id}]][[${id}]]`);
+  });
 });

@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { NoteDrafts } from '../../hooks/useNoteDrafts';
 import { CloseNote, isNewNoteId } from '../../services/draftStore';
 import { GroupNote } from '../../types';
+import { useNoteLinks } from '../../hooks/useNoteLinks';
+import { useOpenOwnNote } from '../../hooks/useOpenNote';
 import { noteTitle } from '../../utils/noteTitle';
 import { NoteEditor } from '../Notes/NoteEditor';
 import { NoteEditorHost } from '../Notes/NoteEditorHost';
@@ -39,6 +41,8 @@ const GroupEditor: React.FC<GroupEditorProps> = ({
   onDelete,
   onRestored,
 }) => {
+  useNoteLinks();
+  const openOwnNote = useOpenOwnNote();
   const [uploading, setUploading] = useState(false);
   const saved = !isNewNoteId(note.id);
   const editable = !saved || note.can_edit === true;
@@ -71,6 +75,7 @@ const GroupEditor: React.FC<GroupEditorProps> = ({
         drafts={drafts}
         closing={closing}
         onClose={onClose}
+        onOpenLink={openOwnNote}
         readOnly={!editable}
         caption={saved ? `${groupName} · ${groupNoteCaption(note)}` : groupName}
         images={note.attachments}

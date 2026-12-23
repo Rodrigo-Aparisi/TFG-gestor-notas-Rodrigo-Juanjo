@@ -52,6 +52,7 @@ const Page = ({
             closing={closing}
             readOnly={readOnly}
             onClose={() => setOpen(false)}
+            onOpenLink={vi.fn()}
           />
         </NoteEditorHost>
       )}

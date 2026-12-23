@@ -4,9 +4,11 @@ import {
   Annotation,
   Compartment,
   EditorState,
+  Facet,
   Prec,
   Range,
   StateCommand,
+  StateEffect,
   Transaction,
 } from '@codemirror/state';
 import {
@@ -19,7 +21,9 @@ import {
   ViewUpdate,
   WidgetType,
 } from '@codemirror/view';
-import { emphasis, parseLine } from '../../utils/noteMarkdown';
+import { useNoteLinks } from '../../hooks/useNoteLinks';
+import { NoteLink, readLink } from '../../services/noteLinks';
+import { emphasis, linksIn, linkTo, parseLine, plain } from '../../utils/noteMarkdown';
 import {
   continueList,
   leaveList,
@@ -30,12 +34,15 @@ import {
   toggleMark,
   toggleTask,
 } from '../../utils/noteList';
+import '../../styles/noteLinks.css';
 
 export interface NoteTextHandle {
   focus: () => void;
   list: (kind: ListKind) => void;
   heading: () => void;
   bold: () => void;
+  /** Enlaza otra nota donde está el cursor. Si se acaba de escribir `[[`, ocupa su sitio. */
+  link: (id: string) => void;
 }
 
 interface NoteTextProps {
@@ -45,12 +52,18 @@ interface NoteTextProps {
   readOnly: boolean;
   /** Si al abrirse la nota el cursor empieza aquí. */
   autofocus: boolean;
+  onOpenLink: (id: string) => void;
+  /** Se ha escrito `[[`: quien escribe quiere enlazar una nota. */
+  onWantLink?: () => void;
 }
 
 /** Líneas más largas que esto se enseñan sin negrita ni cursiva, para no frenar la escritura. */
 const LONG_LINE = 20_000;
 /** El texto llega de fuera: no lo ha escrito nadie aquí. */
 const fromOutside = Annotation.define<boolean>();
+/** Ha cambiado el nombre o el estado de alguna nota enlazada. */
+const linksChanged = StateEffect.define<null>();
+const openLink = Facet.define<(id: string) => void>();
 
 type Editing = (text: string, from: number, to: number) => TextEdit | null;
 const command =
@@ -125,6 +138,30 @@ class Checkbox extends WidgetType {
   }
 }
 
+class LinkName extends WidgetType {
+  constructor(readonly link: NoteLink) {
+    super();
+  }
+  eq({ link }: LinkName) {
+    const { id, state, text } = this.link;
+    return link.id === id && link.state === state && link.text === text;
+  }
+  toDOM(view: EditorView) {
+    const { id, state, text } = this.link;
+    const name = document.createElement(state === 'own' ? 'button' : 'span');
+    name.className = `note-link ${state}`;
+    name.textContent = text;
+    if (name instanceof HTMLButtonElement) {
+      name.type = 'button';
+      name.setAttribute('aria-label', `Abrir nota: ${text}`);
+      // Tocar un enlace no debe mover el cursor ni sacar el teclado.
+      name.addEventListener('mousedown', event => event.preventDefault());
+      name.addEventListener('click', () => view.state.facet(openLink)[0]?.(id));
+    }
+    return name;
+  }
+}
+
 const hidden = Decoration.replace({});
 const bullet = Decoration.replace({ widget: new Bullet() });
 const lineLook = (className: string) => Decoration.line({ class: className });
@@ -169,10 +206,17 @@ function decorate(view: EditorView): { all: DecorationSet; marks: DecorationSet 
         if (kind === 'task')
           mark(
             Decoration.replace({
-              widget: new Checkbox(!!checked, text.slice(0, 200), state.readOnly),
+              widget: new Checkbox(!!checked, plain(text).slice(0, 200), state.readOnly),
             }).range(box, end)
           );
       }
+      for (const { from, to, id } of linksIn(line.text))
+        mark(
+          Decoration.replace({ widget: new LinkName(readLink(id)) }).range(
+            line.from + from,
+            line.from + to
+          )
+        );
       if (text.length > LONG_LINE) continue;
       for (const { from, to, size } of emphasis(text)) {
         const [left, right] = [start + from, start + to];
@@ -196,10 +240,11 @@ const look = ViewPlugin.fromClass(
     update(update: ViewUpdate) {
       const { docChanged, selectionSet, viewportChanged, focusChanged, view, changes } = update;
       const modeChanged = update.startState.readOnly !== update.state.readOnly;
-      if (
-        !(docChanged || selectionSet || viewportChanged || focusChanged || modeChanged || this.late)
-      )
-        return;
+      const renamed = update.transactions.some(({ effects }) =>
+        effects.some(effect => effect.is(linksChanged))
+      );
+      const moved = docChanged || selectionSet || viewportChanged || focusChanged;
+      if (!(moved || modeChanged || renamed || this.late)) return;
       // A medio componer (teclado del móvil, acentos) solo se mueve lo que había: cambiarlo cortaría la palabra.
       this.late = view.composing;
       this.shown = view.composing
@@ -232,14 +277,22 @@ const mode = (readOnly: boolean, autofocus: boolean) => [
   }),
 ];
 
+/** Si lo que se acaba de escribir a mano termina en `[[`. */
+const wantsLink = ({ docChanged, state, transactions }: ViewUpdate) => {
+  if (!docChanged || !transactions.some(transaction => transaction.isUserEvent('input.type')))
+    return false;
+  const { empty, head } = state.selection.main;
+  return empty && state.sliceDoc(Math.max(0, head - 2), head) === '[[';
+};
+
 /** El texto de la nota: se escribe Markdown y se ve con formato. Guarda exactamente lo escrito. */
 export const NoteText = forwardRef<NoteTextHandle, NoteTextProps>(
-  ({ value, onChange, onBlur, readOnly, autofocus }, ref) => {
+  ({ value, onChange, onBlur, readOnly, autofocus, onOpenLink, onWantLink }, ref) => {
     const place = useRef<HTMLDivElement>(null);
     const view = useRef<EditorView>();
     const modes = useRef(new Compartment()).current;
-    const calls = useRef({ onChange, onBlur });
-    calls.current = { onChange, onBlur };
+    const calls = useRef({ onChange, onBlur, onOpenLink, onWantLink });
+    calls.current = { onChange, onBlur, onOpenLink, onWantLink };
     const initial = useRef({ value, readOnly, autofocus }).current;
 
     useLayoutEffect(() => {
@@ -264,6 +317,7 @@ export const NoteText = forwardRef<NoteTextHandle, NoteTextProps>(
               ...historyKeymap,
             ]),
             EditorView.lineWrapping,
+            openLink.of(id => calls.current.onOpenLink(id)),
             look,
             modes.of(mode(initial.readOnly, initial.autofocus)),
             EditorView.updateListener.of(update => {
@@ -272,6 +326,7 @@ export const NoteText = forwardRef<NoteTextHandle, NoteTextProps>(
                 !update.transactions.every(transaction => transaction.annotation(fromOutside))
               )
                 calls.current.onChange(update.state.doc.toString());
+              if (wantsLink(update)) calls.current.onWantLink?.();
             }),
             EditorView.domEventHandlers({ blur: () => calls.current.onBlur() }),
           ],
@@ -284,6 +339,11 @@ export const NoteText = forwardRef<NoteTextHandle, NoteTextProps>(
     useLayoutEffect(() => {
       view.current?.dispatch({ effects: modes.reconfigure(mode(readOnly, autofocus)) });
     }, [modes, readOnly, autofocus]);
+
+    const links = useNoteLinks();
+    useLayoutEffect(() => {
+      view.current?.dispatch({ effects: linksChanged.of(null) });
+    }, [links]);
 
     // Una versión recuperada o traída de otro aparato: se cambia solo lo distinto, y el cursor aguanta.
     useLayoutEffect(() => {
@@ -315,6 +375,12 @@ export const NoteText = forwardRef<NoteTextHandle, NoteTextProps>(
         list: kind => run((...at) => toggleList(...at, kind)),
         heading: () => run(nextHeading),
         bold: () => run((...at) => toggleMark(...at, '**')),
+        link: id =>
+          run((text, _, to) => {
+            const from = text.slice(0, to).endsWith('[[') ? to - 2 : to;
+            const end = from + linkTo(id).length;
+            return { from, to, insert: linkTo(id), select: [end, end] };
+          }),
       };
     }, []);
 

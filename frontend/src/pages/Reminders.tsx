@@ -25,6 +25,7 @@ import { useFolders } from '../contexts/FoldersContext';
 import { useKeepFocus } from '../hooks/useKeepFocus';
 import { useNow } from '../hooks/useNow';
 import { NEW_REMINDER, useOpenReminder } from '../hooks/useOpenReminder';
+import { useNoteLinks } from '../hooks/useNoteLinks';
 import { useReminders } from '../hooks/useReminders';
 import { useRemindersView } from '../hooks/useRemindersView';
 import { useWide } from '../hooks/useWide';
@@ -61,6 +62,7 @@ export default function Reminders() {
   const [weekDay, setWeekDay] = useState(asked);
   const [search, setSearch] = useState('');
   const query = plain(search.trim());
+  const links = useNoteLinks();
   const lookedAt = weekDay ?? today;
   const range =
     view === 'week'
@@ -157,7 +159,8 @@ export default function Reminders() {
   );
   const found = useMemo(
     () => (query ? reminders.filter(reminder => contains(reminder, query)) : reminders),
-    [reminders, query]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- se busca también por el nombre de la nota
+    [reminders, query, links]
   );
   const late = useMemo(() => found.filter(reminder => isLate(reminder, now)), [found, now]);
   const [catchingUp, setCatchingUp] = useState(false);

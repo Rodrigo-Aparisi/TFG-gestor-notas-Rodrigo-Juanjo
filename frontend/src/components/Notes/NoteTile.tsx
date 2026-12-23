@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { DraftNote, draftStore } from '../../services/draftStore';
 import { getTimeAgo } from '../../utils/dateFormatter';
 import { FormattedText } from '../FormattedText';
+import { useNoteLinks } from '../../hooks/useNoteLinks';
 import { noteExcerpt, noteTitle } from '../../utils/noteTitle';
 import { ActionMenu, ActionMenuItem } from '../ActionMenu';
 import { LocalIcon } from '../LocalIcon';
@@ -86,6 +87,7 @@ export default function NoteTile({
     title: draftStore.value(note, key, 'title'),
     content: draftStore.value(note, key, 'content'),
   };
+  useNoteLinks();
   const name = noteTitle(shown);
   const excerpt = noteExcerpt(shown);
 

@@ -87,3 +87,27 @@ describe('la nota abierta vive en la dirección', () => {
     expect(url(hook)).toBe('/notes');
   });
 });
+
+describe('seguir enlaces', () => {
+  it('"atrás" vuelve a la nota que tenía el enlace y cerrar las cierra todas', () => {
+    const hook = start('/reminders', '/notes?group=g1');
+    act(() => hook.current.note.open('a'));
+    act(() => hook.current.note.follow('b'));
+    act(() => hook.current.note.follow('b'));
+    act(() => hook.current.note.follow('c'));
+    act(() => hook.current.go(-1));
+    expect(url(hook)).toBe('/notes?group=g1&note=b');
+    act(() => hook.current.note.follow('a'));
+    act(() => hook.current.note.close());
+    expect(url(hook)).toBe('/notes?group=g1');
+    act(() => hook.current.go(-1));
+    expect(url(hook)).toBe('/reminders');
+  });
+
+  it('desde una nota abierta por su dirección, cerrar no sale de Notas', () => {
+    const hook = start('/reminders', '/notes?note=a');
+    act(() => hook.current.note.follow('b'));
+    act(() => hook.current.note.close());
+    expect(url(hook)).toBe('/notes');
+  });
+});

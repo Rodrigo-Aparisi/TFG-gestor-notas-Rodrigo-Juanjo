@@ -16,7 +16,7 @@ export const writeNote = (text: string) =>
   });
 /** Escribe donde está el cursor. */
 export const typeInNote = (text: string) =>
-  act(() => view().dispatch(view().state.replaceSelection(text)));
+  act(() => view().dispatch(view().state.replaceSelection(text), { userEvent: 'input.type' }));
 export const selectInNote = (anchor: number, head = anchor) =>
   act(() => view().dispatch({ selection: { anchor, head } }));
 const codes: Record<string, number> = { Enter: 13, Backspace: 8 };

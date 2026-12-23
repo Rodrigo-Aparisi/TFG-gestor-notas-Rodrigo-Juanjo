@@ -1,0 +1,36 @@
+/* Un enlace a otra nota: en el editor es un botón; en las listas, solo su nombre */
+.note-link {
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--color-field);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+
+button.note-link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
+}
+
+button.note-link:hover {
+  text-decoration-color: currentcolor;
+}
+
+button.note-link:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
+.note-link:not(.own) {
+  color: var(--color-muted);
+  font-style: italic;
+  text-decoration: none;
+}

@@ -15,6 +15,7 @@ import { useNoteView, useRoomForPanel } from '../hooks/useNoteView';
 import { useNotes } from '../hooks/useNotes';
 import { useOpenedNote } from '../hooks/useOpenedNote';
 import { useOpenNote } from '../hooks/useOpenNote';
+import { useNoteLinks } from '../hooks/useNoteLinks';
 import { useNoteReminders } from '../hooks/useNoteReminders';
 import { NEW_REMINDER, useOpenReminder } from '../hooks/useOpenReminder';
 import type { ReminderDraft } from '../components/Reminders/reminderForm';
@@ -130,7 +131,12 @@ const Notes: React.FC = () => {
         : notes.filter(note => groups.find(g => g.id === activeGroup)?.noteIds.includes(note.id)),
     [notes, groups, activeGroup]
   );
-  const sortedNotes = useMemo(() => filterNotes(groupNotes, filters), [groupNotes, filters]);
+  const links = useNoteLinks();
+  const sortedNotes = useMemo(
+    () => filterNotes(groupNotes, filters),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- los nombres de los enlaces también se buscan
+    [groupNotes, filters, links]
+  );
   const filteredNotes = useHeldOrder(
     sortedNotes,
     groupNotes,
@@ -214,6 +220,8 @@ const Notes: React.FC = () => {
               openNote.close();
               if (!markedNotes.includes(id)) void handleToggleMark(id);
             }}
+            notes={notes}
+            onFollow={openNote.follow}
             reminders={noteReminders}
             onOpenReminder={openReminder.open}
             onRemind={(title, draft) => {

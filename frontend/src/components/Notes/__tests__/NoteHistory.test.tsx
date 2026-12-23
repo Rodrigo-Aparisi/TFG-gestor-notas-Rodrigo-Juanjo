@@ -41,6 +41,7 @@ const Page = ({ save }: { save: SaveNote<DraftNote> }) => {
       drafts={drafts}
       closing={{ hasImages: () => false, trash: vi.fn() }}
       onClose={vi.fn()}
+      onOpenLink={vi.fn()}
       history={{ path: 'notes/n1', onNote: setNote }}
     />
   );

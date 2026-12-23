@@ -8,6 +8,7 @@ import { ActionMenuItem } from '../ActionMenu';
 import type { ReminderDraft } from '../Reminders/reminderForm';
 import { NoteEditor } from './NoteEditor';
 import { NoteEditorHost } from './NoteEditorHost';
+import { NoteMentions } from './NoteMentions';
 import { NoteReminders } from './NoteReminders';
 
 interface PersonalEditorProps {
@@ -26,6 +27,9 @@ interface PersonalEditorProps {
   onTogglePin: (id: string) => void;
   onShare: (id: string) => void;
   onSelect: (id: string) => void;
+  /** Todas las notas propias: de ellas salen las que citan a esta. */
+  notes: Note[];
+  onFollow: (id: string) => void;
   reminders: NoteRemindersData;
   onOpenReminder: (id: string) => void;
   /** Uno nuevo en el editor. Sin borrador, lleva el nombre de la nota. */
@@ -51,6 +55,8 @@ const PersonalEditor: React.FC<PersonalEditorProps> = ({
   onTogglePin,
   onShare,
   onSelect,
+  notes,
+  onFollow,
   reminders,
   onOpenReminder,
   onRemind,
@@ -92,14 +98,19 @@ const PersonalEditor: React.FC<PersonalEditorProps> = ({
         onAddImage={file => void addImage(file)}
         onDeleteImage={image => void onDeleteImage(id, image)}
         uploading={uploading}
+        onOpenLink={onFollow}
+        canLink
         below={
           saved && (
-            <NoteReminders
-              noteId={id}
-              data={reminders}
-              onOpen={onOpenReminder}
-              onNew={draft => onRemind(name, draft)}
-            />
+            <>
+              <NoteMentions noteId={id} notes={notes} onOpen={onFollow} />
+              <NoteReminders
+                noteId={id}
+                data={reminders}
+                onOpen={onOpenReminder}
+                onNew={draft => onRemind(name, draft)}
+              />
+            </>
           )
         }
         pinned={note.is_pinned}

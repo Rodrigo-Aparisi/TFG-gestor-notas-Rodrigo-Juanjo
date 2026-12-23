@@ -1,3 +1,5 @@
+import { LinkReader, NoteLink, readLink } from '../services/noteLinks';
+
 /**
  * Lo que la app entiende de Markdown: títulos (# a ###), listas, casillas, **negrita** y *cursiva*.
  * El texto guardado nunca se reescribe; lo que no está aquí se enseña tal cual.
@@ -91,16 +93,43 @@ export function emphasis(text: string): Emphasis[] {
   return found.sort((a, b) => a.from - b.from || b.to - a.to);
 }
 
+/** Un enlace a otra nota: `[[id]]`. Se guarda el id para que cambiar de nombre no lo rompa. */
+const LINK = /\[\[([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\]\]/gi;
+const LINK_LENGTH = 40;
+export const linkTo = (id: string): string => `[[${id}]]`;
+
+/** Los enlaces de un texto y dónde están. */
+export function linksIn(text: string): { from: number; to: number; id: string }[] {
+  if (!text.includes('[[')) return [];
+  return [...text.matchAll(LINK)].map(({ 0: whole, 1: id, index = 0 }) => ({
+    from: index,
+    to: index + whole.length,
+    id: id.toLowerCase(),
+  }));
+}
+/** El texto con el nombre de cada nota en lugar de su enlace. Lo demás no se toca. */
+export const nameLinks = (text: string, read: LinkReader = readLink): string =>
+  text.includes('[[') ? text.replace(LINK, (_, id: string) => read(id.toLowerCase()).text) : text;
+/** El principio de un texto, sin dejar un enlace a medias. */
+export function clip(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const near = Math.max(0, max - LINK_LENGTH + 1);
+  const cut = linksIn(text.slice(near, max + LINK_LENGTH)).find(
+    ({ from, to }) => near + from < max && near + to > max
+  );
+  return text.slice(0, cut ? near + cut.from : max);
+}
+
 export interface Segment {
   text: string;
   bold: boolean;
   italic: boolean;
+  link?: NoteLink;
 }
 
-/** El texto sin las marcas, en trozos con el mismo aspecto. */
-export function segments(text: string): Segment[] {
+/** El texto sin las marcas, en trozos con el mismo aspecto. Cada enlace es un trozo, ya con su nombre. */
+export function segments(text: string, read: LinkReader = readLink): Segment[] {
   const spans = emphasis(text);
-  if (!spans.length) return text ? [{ text, bold: false, italic: false }] : [];
   const steps = spans
     .flatMap(({ from, to, size }) => [
       { at: from, size, on: 1 },
@@ -112,8 +141,16 @@ export function segments(text: string): Segment[] {
   let italic = 0;
   let previous = 0;
   const push = (end: number) => {
-    if (end > previous)
-      result.push({ text: text.slice(previous, end), bold: bold > 0, italic: italic > 0 });
+    const look = { bold: bold > 0, italic: italic > 0 };
+    const piece = text.slice(previous, end);
+    let at = 0;
+    for (const { from, to, id } of linksIn(piece)) {
+      if (from > at) result.push({ text: piece.slice(at, from), ...look });
+      const link = read(id);
+      result.push({ text: link.text, ...look, link });
+      at = to;
+    }
+    if (piece.length > at) result.push({ text: piece.slice(at), ...look });
   };
   for (const step of steps) {
     push(step.at);
@@ -126,15 +163,15 @@ export function segments(text: string): Segment[] {
 }
 
 /** Lo que se lee de un texto: sin marcas de negrita ni cursiva. */
-export const plain = (text: string): string =>
-  segments(text)
+export const plain = (text: string, read?: LinkReader): string =>
+  segments(text, read)
     .map(part => part.text)
     .join('');
 
 /** Una línea como se lee: el número de una lista cuenta como texto; las demás marcas, no. */
-export function plainLine(line: string): string {
+export function plainLine(line: string, read?: LinkReader): string {
   const { kind, prefix, text } = parseLine(line);
-  return (kind === 'number' ? prefix.trimStart() : '') + plain(text);
+  return (kind === 'number' ? prefix.trimStart() : '') + plain(text, read);
 }
 
 /** Una línea lista para enseñar: su marca como se ve («•», una casilla, el número) y su texto en trozos. */

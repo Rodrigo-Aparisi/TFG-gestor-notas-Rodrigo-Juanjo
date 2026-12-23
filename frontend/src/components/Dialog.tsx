@@ -9,6 +9,8 @@ interface DialogProps {
   onClose: () => void;
   /** Dónde dejar el foco al cerrar si lo que abrió la ventana ya no está. */
   returnFocus?: () => HTMLElement | null;
+  /** Dejarlo ahí siempre, aunque lo que la abrió siga en la página. */
+  preferReturn?: boolean;
   children: React.ReactNode;
 }
 
@@ -43,10 +45,10 @@ export function DialogBackdrop({
 }
 
 /** Ventana centrada sobre la página, que sigue detrás sin moverse. */
-const Dialog: React.FC<DialogProps> = ({ title, onClose, returnFocus, children }) => {
+const Dialog: React.FC<DialogProps> = ({ title, onClose, returnFocus, preferReturn, children }) => {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
-  useLayerFocus(panel, true, onClose, 1, returnFocus);
+  useLayerFocus(panel, true, onClose, 1, returnFocus, { preferReturn });
 
   return (
     <DialogBackdrop onClose={onClose}>

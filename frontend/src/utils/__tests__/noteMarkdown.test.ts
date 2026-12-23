@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { emphasis, parseLine, plain, plainLine, segments } from '../noteMarkdown';
+import type { LinkReader } from '../../services/noteLinks';
+import {
+  clip,
+  emphasis,
+  linksIn,
+  linkTo,
+  nameLinks,
+  parseLine,
+  plain,
+  plainLine,
+  segments,
+} from '../noteMarkdown';
 
 const shown = (text: string) =>
   segments(text)
@@ -82,4 +93,38 @@ it('lo que se lee: sin marcas, pero con el número de la lista', () => {
   expect(plainLine('## **Hoy**')).toBe('Hoy');
   expect(plainLine('- [x] pan')).toBe('pan');
   expect(plainLine('2. *pan*')).toBe('2. pan');
+});
+
+describe('enlaces', () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const link = linkTo(id);
+  const read: LinkReader = asked => ({ id: asked, state: 'own', text: 'La *compra*' });
+
+  it('se encuentran dentro del texto; lo que no lleva un id se queda como está', () => {
+    expect(linksIn(`a ${link}${link.toUpperCase()}`)).toEqual([
+      { from: 2, to: 42, id },
+      { from: 42, to: 82, id },
+    ]);
+    expect(linksIn('[[Compra]] [[1111]] [[')).toEqual([]);
+  });
+
+  it('se leen con el nombre de la nota, y sus asteriscos no son formato', () => {
+    expect(nameLinks(`Ver ${link} y [[x]]`, read)).toBe('Ver La *compra* y [[x]]');
+    expect(plain(`Ver **${link}**`, read)).toBe('Ver La *compra*');
+    expect(segments(`a **${link}** b`, read)).toMatchObject([
+      { text: 'a ', bold: false },
+      { text: 'La *compra*', bold: true, link: { id, state: 'own' } },
+      { text: ' b', bold: false },
+    ]);
+  });
+
+  it('recortar no deja un enlace a medias', () => {
+    const text = `12345${link}678`;
+    expect(clip(text, 5)).toBe('12345');
+    expect(clip(text, 6)).toBe('12345');
+    expect(clip(text, 44)).toBe('12345');
+    expect(clip(text, 45)).toBe(`12345${link}`);
+    expect(clip(text, 46)).toBe(`12345${link}6`);
+    expect(clip(text, 100)).toBe(text);
+  });
 });

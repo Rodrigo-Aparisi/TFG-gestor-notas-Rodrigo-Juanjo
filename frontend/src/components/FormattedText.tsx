@@ -1,13 +1,17 @@
 import { Fragment } from 'react';
+import { useNoteLinks } from '../hooks/useNoteLinks';
 import { readLine, Segment } from '../utils/noteMarkdown';
+import '../styles/noteLinks.css';
 
-const styled = ({ text, bold, italic }: Segment, index: number) => {
-  const inner = italic ? <em>{text}</em> : text;
+const styled = ({ text, bold, italic, link }: Segment, index: number) => {
+  const words = link ? <span className={`note-link ${link.state}`}>{text}</span> : text;
+  const inner = italic ? <em>{words}</em> : words;
   return <Fragment key={index}>{bold ? <strong>{inner}</strong> : inner}</Fragment>;
 };
 
 /** El texto de una nota para leerlo, sin sus marcas. Los saltos de línea los pone quien lo contiene (`pre-wrap`). */
 export function FormattedText({ text }: { text: string }) {
+  useNoteLinks();
   return (
     <>
       {text.split('\n').map((line, index) => {
@@ -16,7 +20,13 @@ export function FormattedText({ text }: { text: string }) {
           <Fragment key={index}>
             {index > 0 && '\n'}
             {mark}
-            {level ? <strong>{parts.map(part => part.text).join('')}</strong> : parts.map(styled)}
+            {level ? (
+              <strong>
+                {parts.map((part, at) => styled({ ...part, bold: false, italic: false }, at))}
+              </strong>
+            ) : (
+              parts.map(styled)
+            )}
           </Fragment>
         );
       })}
