@@ -67,6 +67,7 @@ for (const [name, viewport] of Object.entries({
 
     // Con otro nombre sigue siendo la misma nota; y cerrar cierra todo lo abierto por enlaces
     await editor.getByRole('button', { name: 'Abrir nota: Maleta' }).click();
+    await expect(titleOf(page)).toHaveValue('Maleta');
     await titleOf(page).fill('Equipaje');
     await mentions.getByRole('button', { name: /Viaje a Roma/ }).click();
     await expectContent(page, 'Llevar Equipaje entera.');
