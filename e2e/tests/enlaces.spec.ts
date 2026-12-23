@@ -89,3 +89,30 @@ for (const [name, viewport] of Object.entries({
     await page.screenshot({ path: `test-results/enlaces-papelera-${name}.png` });
   });
 }
+
+test('una nota sin título se enlaza por su texto, y cerrar no la deja detrás', async ({
+  page,
+  request,
+}) => {
+  const user = await createUser(request);
+  const headers = auth(await apiToken(request, user));
+  const create = async (content: string, title = '') =>
+    (await (await request.post('/api/notes', { headers, data: { title, content } })).json()).note
+      .id as string;
+  const shopping = await create('Compra de hoy\npan y leche');
+  const plan = await create(`Antes, [[${shopping}]]`, 'Plan');
+  await loginUI(page, user);
+  await expect(cardOf(page, plan)).toContainText('Antes, Compra de hoy');
+
+  // Abierta por su dirección, no hay una página propia a la que volver: se queda en el tablero
+  await page.goto(`/notes?note=${plan}`);
+  await expectContent(page, 'Antes, Compra de hoy');
+  await editorOf(page).getByRole('button', { name: 'Abrir nota: Compra de hoy' }).click();
+  await expectContent(page, 'Compra de hoy\npan y leche');
+  await editorOf(page).getByRole('button', { name: 'Cerrar nota', exact: true }).click();
+  await expect(editorOf(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/notes$/);
+  await page.goBack();
+  await expect(cardOf(page, plan)).toBeVisible();
+  await expect(editorOf(page)).toHaveCount(0);
+});
