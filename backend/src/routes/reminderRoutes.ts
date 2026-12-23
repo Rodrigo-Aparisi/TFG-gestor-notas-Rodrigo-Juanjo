@@ -44,6 +44,8 @@ router.get(
   asyncHandler(reminderController.searchReminders)
 );
 
+router.get('/:id', checkParams(op.idParams), asyncHandler(reminderController.getReminder));
+
 router.patch(
   '/:id/status',
   checkParams(op.idParams),

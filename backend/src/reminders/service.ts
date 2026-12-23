@@ -46,6 +46,10 @@ export interface ReminderInput {
   /** Sin poner: no se toca. null: deja de repetirse. */
   repeat?: RepeatInput | null;
 }
+/** Volver a crear uno recién borrado, con lo que `remove` dijo de su aviso. */
+export interface ReminderRestore {
+  emailSent: boolean;
+}
 export interface Reminder {
   id: string;
   userId: string;
@@ -132,8 +136,11 @@ function checkRule(row: Row, rule: RepeatRule): void {
   if (rule.until !== null && rule.until < row.day) {
     throw new BadRequestError('La repetición no puede terminar antes de la fecha del recordatorio');
   }
+  // La primera vez puede caer fuera de los días elegidos y quedar más cerca de la segunda.
+  const second = nextDate(rule, row.day);
+  const first = second ? (Date.parse(second) - Date.parse(row.day)) / 86_400_000 : Infinity;
   // Con hora el aviso más largo es un día antes, a la misma hora: siempre cabe.
-  if (row.sendEmail && !row.hasTime && (row.notice ?? 1) >= minGapDays(rule)) {
+  if (row.sendEmail && !row.hasTime && (row.notice ?? 1) >= Math.min(first, minGapDays(rule))) {
     throw new BadRequestError('El aviso llegaría antes de la vez anterior: elige uno más corto');
   }
 }
@@ -354,7 +361,12 @@ export function createReminderService(db: Pool, clock: () => Date = () => sessio
     new BadRequestError('La fecha del recordatorio ya ha pasado', 'REMINDER_IN_PAST');
 
   return {
-    create(userId: string, input: ReminderInput): Promise<Reminder> {
+    get: (userId: string, id: string): Promise<Reminder> => read(db, userId, id),
+
+    create(
+      userId: string,
+      input: ReminderInput & { restore?: ReminderRestore }
+    ): Promise<Reminder> {
       return transaction(async c => {
         if (!(await lockUser(c, userId))) {
           throw notFound();
@@ -386,6 +398,12 @@ export function createReminderService(db: Pool, clock: () => Date = () => sessio
           await saveRule(c, row, buildRule(input.repeat, null, row.day));
         }
         await syncReminderJob(c, row.id);
+        if (input.restore?.emailSent) {
+          await c.query(
+            'UPDATE email_jobs SET sent_at=$2, next_attempt_at=NULL WHERE reminder_id=$1',
+            [row.id, clock()]
+          );
+        }
         await applyStatus(c, await load(c, row.id), input.statusId ?? PENDING);
         return read(c, userId, row.id);
       });
@@ -468,8 +486,15 @@ export function createReminderService(db: Pool, clock: () => Date = () => sessio
       });
     },
 
-    /** `one` salta esta vez y deja la siguiente; `all` termina la serie. Las ya pasadas se quedan. */
-    remove(userId: string, id: string, scope?: 'one' | 'all'): Promise<{ next?: Reminder }> {
+    /**
+     * `one` salta esta vez y deja la siguiente; `all` termina la serie. Las ya pasadas se quedan.
+     * `emailSent` dice si su aviso ya había salido: restaurarlo no debe mandarlo otra vez.
+     */
+    remove(
+      userId: string,
+      id: string,
+      scope?: 'one' | 'all'
+    ): Promise<{ next?: Reminder; emailSent: boolean }> {
       return transaction(async c => {
         const row = await lockOrFail(c, userId, id);
         if (row.live && !scope) {
@@ -479,8 +504,15 @@ export function createReminderService(db: Pool, clock: () => Date = () => sessio
           throw notCurrent();
         }
         const nextId = row.live && scope === 'one' ? await advance(c, row) : null;
+        const sent = await c.query(
+          'SELECT 1 FROM email_jobs WHERE reminder_id=$1 AND sent_at IS NOT NULL',
+          [id]
+        );
         await c.query('DELETE FROM reminders WHERE id=$1', [id]);
-        return nextId ? { next: await read(c, userId, nextId) } : {};
+        return {
+          ...(nextId && { next: await read(c, userId, nextId) }),
+          emailSent: sent.rowCount === 1,
+        };
       });
     },
 

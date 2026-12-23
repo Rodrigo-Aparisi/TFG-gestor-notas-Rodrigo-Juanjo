@@ -45,6 +45,10 @@ export const reminderController = {
     res.json({ success: true, reminders });
   },
 
+  async getReminder(req: Request, res: Response) {
+    res.json({ reminder: await reminderService.get(userId(req), req.params.id) });
+  },
+
   async createReminder(req: BodyRequest<typeof schema.createReminderSchema>, res: Response) {
     const reminder = await reminderService.create(userId(req), {
       ...req.body,
@@ -82,7 +86,7 @@ export const reminderController = {
   async deleteReminder(req: Request, res: Response) {
     const user = userId(req);
     const { scope } = queryInput(req, schema.deleteReminderQuery);
-    const { next } = await reminderService.remove(user, req.params.id, scope);
-    res.json({ message: 'Recordatorio eliminado', ...(next && { next }) });
+    const removed = await reminderService.remove(user, req.params.id, scope);
+    res.json({ message: 'Recordatorio eliminado', ...removed });
   },
 };

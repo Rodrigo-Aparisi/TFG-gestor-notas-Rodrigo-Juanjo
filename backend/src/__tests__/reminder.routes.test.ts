@@ -22,6 +22,7 @@ jest.mock('../reminders/service', () => ({
     setStatus: jest.fn(),
     setStep: jest.fn(),
     remove: jest.fn(),
+    get: jest.fn(),
     pending: jest.fn(),
     done: jest.fn(),
     range: jest.fn(),
@@ -65,6 +66,21 @@ describe('POST /', () => {
       dateTime: new Date(dateTime),
       ...extras,
     });
+  });
+
+  it('deshacer un borrado admite una fecha pasada y dice si el aviso ya salió', async () => {
+    service.create.mockResolvedValue({ id } as never);
+    const body = { title: 'Dentista', dateTime: '2020-01-01T10:00:00.000Z' };
+    const restore = { emailSent: true };
+    const res = await request(app)
+      .post(base)
+      .send({ ...body, restore });
+    expect(res.status).toBe(201);
+    expect(service.create).toHaveBeenCalledWith('u-1', expect.objectContaining({ restore }));
+    const wrong = await request(app)
+      .post(base)
+      .send({ ...body, restore: {} });
+    expect(wrong.status).toBe(400);
   });
 
   it('una fecha pasada responde con su código', async () => {
@@ -146,9 +162,13 @@ describe('cambios', () => {
   });
 
   it('DELETE pasa qué se borra de la serie y rechaza otra cosa', async () => {
-    service.remove.mockResolvedValue({ next: { id: note } } as never);
+    service.remove.mockResolvedValue({ next: { id: note }, emailSent: true } as never);
     const one = await request(app).delete(`${base}/${id}?scope=one`);
-    expect(one.body).toEqual({ message: 'Recordatorio eliminado', next: { id: note } });
+    expect(one.body).toEqual({
+      message: 'Recordatorio eliminado',
+      next: { id: note },
+      emailSent: true,
+    });
     expect(service.remove).toHaveBeenCalledWith('u-1', id, 'one');
     expect((await request(app).delete(`${base}/${id}?scope=todo`)).status).toBe(400);
     expect(service.remove).toHaveBeenCalledTimes(1);
@@ -156,6 +176,13 @@ describe('cambios', () => {
 });
 
 describe('lecturas', () => {
+  it('uno solo, por su id', async () => {
+    service.get.mockResolvedValue({ id } as never);
+    expect((await request(app).get(`${base}/${id}`)).body).toEqual({ reminder: { id } });
+    expect(service.get).toHaveBeenCalledWith('u-1', id);
+    expect((await request(app).get(`${base}/perdido`)).status).toBe(400);
+  });
+
   it('las rutas fijas no se leen como un id', async () => {
     service.pending.mockResolvedValue({ reminders: [], more: false });
     service.done.mockResolvedValue({ reminders: [], next: null });

@@ -78,10 +78,15 @@ export const createReminderSchema = z
     hasTime: z.boolean().default(true),
     sendEmail: z.boolean().default(false),
     statusId: z.number().int().min(1).max(3).optional(),
+    // Deshacer un borrado: vuelve tal cual, también si su hora ya ha pasado.
+    restore: z.object({ emailSent: z.boolean() }).strict().optional(),
     ...extrasSchema,
   })
   .strict()
   .superRefine((data, ctx) => {
+    if (data.restore) {
+      return;
+    }
     const date = new Date(data.dateTime),
       now = new Date();
     const day = (value: Date) =>

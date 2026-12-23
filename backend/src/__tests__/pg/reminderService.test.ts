@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 import { createTestDb, TestDb } from '../helpers/testDb';
-import { createReminderService, ReminderInput, ReminderService } from '../../reminders/service';
+import { createReminderService, ReminderService } from '../../reminders/service';
 
 let db: TestDb, service: ReminderService, now: Date, user: string, stranger: string;
 
@@ -40,7 +40,7 @@ const newFolder = async (owner: string) =>
   ).rows[0].id as number;
 
 const daily = { freq: 'daily' as const, every: 1, days: null, until: null };
-const make = (over: Partial<ReminderInput> = {}) =>
+const make = (over: Partial<Parameters<ReminderService['create']>[1]> = {}) =>
   service.create(user, {
     title: 'Regar',
     dateTime: new Date('2026-01-15T17:00:00Z'), // 18:00 en Madrid
@@ -112,6 +112,24 @@ describe('crear y leer', () => {
   ])('rechaza %s sin guardar nada', async (_name, input) => {
     await expect(make(await input())).rejects.toMatchObject({ statusCode: 400 });
     expect(await rows()).toEqual([]);
+  });
+
+  it('se lee uno por su id, también completado, y nunca el de otra cuenta', async () => {
+    const { id } = await make({ statusId: 2 });
+    expect(await service.get(user, id)).toMatchObject({ id, statusId: 2 });
+    await expect(service.get(stranger, id)).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  it('el aviso tampoco cabe si la primera vez cae fuera de los días elegidos', async () => {
+    // Jueves 15 suelto y después cada viernes: un día entre las dos primeras, siete después.
+    const input = { hasTime: false, sendEmail: true, dateTime: new Date('2026-01-15T11:00:00Z') };
+    const repeat = { ...daily, freq: 'weekly' as const, days: [5] };
+    await expect(make({ ...input, noticeBefore: 1, repeat })).rejects.toMatchObject({
+      statusCode: 400,
+    });
+    // Si acaba antes de esa segunda vez, no hay ninguna anterior que pisar.
+    await make({ ...input, noticeBefore: 1, repeat: { ...repeat, until: '2026-01-15' } });
+    await make({ ...input, noticeBefore: 0, repeat });
   });
 
   it('el rango y la búsqueda usan la hora de Madrid', async () => {
@@ -369,6 +387,34 @@ describe('borrar', () => {
     await service.remove(user, last.id, 'all');
     expect((await rows()).map(r => r.id)).toEqual([next!.id]);
     expect(await rules()).toBe(0);
+  });
+
+  it('restaurar uno atrasado lo deja como estaba y no repite un aviso ya enviado', async () => {
+    const jobs = async () =>
+      (
+        await db.pool.query(
+          `SELECT sent_at IS NOT NULL AS sent, next_attempt_at IS NOT NULL AS waiting
+           FROM email_jobs`
+        )
+      ).rows;
+    const input = { sendEmail: true, noticeBefore: 0 };
+    const { id } = await make(input);
+    // Diez minutos tarde: el correo "a la hora" todavía está dentro de su margen.
+    now = new Date('2026-01-15T17:10:00Z');
+    const unsent = await service.remove(user, id);
+    expect(unsent).toEqual({ emailSent: false });
+    const pending = await make({ ...input, restore: unsent });
+    expect(await jobs()).toEqual([{ sent: false, waiting: true }]);
+
+    await db.pool.query('UPDATE email_jobs SET sent_at=$1, next_attempt_at=NULL', [now]);
+    const sent = await service.remove(user, pending.id);
+    expect(sent).toEqual({ emailSent: true });
+    const back = await make({ ...input, restore: sent });
+    expect(back.dateTime).toEqual(new Date('2026-01-15T17:00:00Z'));
+    expect(await jobs()).toEqual([{ sent: true, waiting: false }]);
+    await service.setStatus(user, back.id, 2);
+    await service.setStatus(user, back.id, 1);
+    expect(await jobs()).toEqual([{ sent: true, waiting: false }]);
   });
 
   it('"todas" sobre una que ya no es la viva avisa en vez de borrar solo una', async () => {
