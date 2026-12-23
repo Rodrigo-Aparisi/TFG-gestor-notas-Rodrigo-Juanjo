@@ -4,11 +4,12 @@ import { clip, nameLinks, plainLine } from './noteMarkdown';
 const MAX_LENGTH = 80;
 export const EMPTY_NOTE = 'Nota vacía';
 
-/** Una línea como se lee, o nada si solo tiene la marca de una lista o de un título. */
-const textOf = (line: string, read?: LinkReader): string => {
-  const text = plainLine(clip(line, 1000), read).trim();
-  return /^(?:[-*+•]|#{1,3})$/.test(text) ? '' : text;
-};
+const asRead = (line: string, read?: LinkReader) => plainLine(clip(line, 1000), read).trim();
+/**
+ * Si una línea dice algo más que la marca de una lista o de un título. No depende de cómo se llamen
+ * las notas que enlaza: así la línea que da nombre es la misma en todas partes.
+ */
+const hasText = (line: string) => !/^(?:[-*+•]|#{1,3})?$/.test(asRead(line, unreadLink));
 
 /**
  * Cómo se llama una nota: su título o, si no tiene, su primera línea con texto.
@@ -20,20 +21,18 @@ export function noteTitle(
 ): string {
   const title = note.title?.trim();
   if (title) return title;
-  for (const line of (note.content ?? '').split('\n')) {
-    const text = textOf(line, read);
-    if (!text) continue;
-    const letters = Array.from(text);
-    return letters.length > MAX_LENGTH ? letters.slice(0, MAX_LENGTH).join('') + '…' : text;
-  }
-  return EMPTY_NOTE;
+  const line = (note.content ?? '').split('\n').find(hasText);
+  if (line === undefined) return EMPTY_NOTE;
+  const text = asRead(line, read);
+  const letters = Array.from(text);
+  return letters.length > MAX_LENGTH ? letters.slice(0, MAX_LENGTH).join('') + '…' : text;
 }
 
 /** Lo que da nombre a una nota: el título o, si no tiene, la línea que hace de título, sin leer. */
 export function nameSource(note: { title?: string | null; content?: string | null }) {
   const title = note.title?.trim();
   if (title) return { title };
-  const line = (note.content ?? '').split('\n').find(text => textOf(text, unreadLink));
+  const line = (note.content ?? '').split('\n').find(hasText);
   return { content: clip(line ?? '', 1000) };
 }
 
@@ -41,7 +40,7 @@ export function nameSource(note: { title?: string | null; content?: string | nul
 export function noteExcerpt(note: { title?: string | null; content?: string | null }): string {
   const lines = (note.content ?? '').split('\n');
   if (!note.title?.trim()) {
-    const named = lines.findIndex(line => textOf(line));
+    const named = lines.findIndex(hasText);
     if (named >= 0) lines.splice(0, named + 1);
   }
   return clip(lines.join('\n').trim(), 600);

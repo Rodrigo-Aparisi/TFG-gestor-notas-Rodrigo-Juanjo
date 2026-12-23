@@ -109,6 +109,13 @@ describe('a qué lleva cada enlace', () => {
     expect(readLink(A).text).toBe(noteTitle(a));
   });
 
+  it('ni un nombre que parece la marca de una lista cambia la línea que da nombre', () => {
+    const a = note(A, '', `${linkTo(B)}\nCompra`);
+    linkNotes([a, note(B, '-')]);
+    expect(noteTitle(a)).toBe('-');
+    expect(readLink(A).text).toBe('-');
+    expect(noteExcerpt(a)).toBe('Compra');
+  });
   it('si falla la consulta de un enlace que está dentro de un nombre, también se repite', async () => {
     getNotes.mockRejectedValueOnce(new Error('red'));
     linkNotes([note(A, '', `Ver ${linkTo(B)}`)]);
