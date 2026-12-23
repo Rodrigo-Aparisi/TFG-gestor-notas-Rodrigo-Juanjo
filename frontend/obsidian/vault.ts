@@ -221,12 +221,19 @@ export class Vault {
   async move(from: string, to: string): Promise<boolean> {
     const source = await this.inside(from);
     const target = await this.inside(to, true);
-    if (pathKey(from) === pathKey(to)) {
-      // Solo cambian mayúsculas: donde no se distinguen, el destino es el mismo archivo.
-      await fs.rename(source, target);
+    if (await this.place(source, target)) {
       return true;
     }
-    return this.place(source, target);
+    // Donde no se distinguen mayúsculas, el destino ocupado puede ser el mismo archivo.
+    if (pathKey(from) !== pathKey(to)) {
+      return false;
+    }
+    const [one, other] = await Promise.all([fs.lstat(source), fs.lstat(target)]);
+    if (one.dev !== other.dev || one.ino !== other.ino) {
+      return false;
+    }
+    await fs.rename(source, target);
+    return true;
   }
 
   /** A la papelera de Obsidian, que está dentro de la bóveda. */

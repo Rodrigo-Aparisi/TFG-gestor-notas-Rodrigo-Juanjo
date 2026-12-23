@@ -263,6 +263,19 @@ describe('cambios en los dos lados', () => {
     expect(mine.title).toMatch(/^Lista \(tu versión /);
   });
 
+  it('el título puesto a mano en las propiedades se queda en tu versión', async () => {
+    const note = olympus.note({ title: 'Lista', content: 'pan' });
+    await settle();
+    olympus.change(note, { content: 'pan y té' });
+    await edit('Lista.md', '---\n', '---\ntitle: "Compra: mía"\n');
+    await edit('Lista.md', '\npan', '\npan y sal');
+    await pass();
+    await settle();
+    expect(olympus.notes.get(note.id)).toMatchObject({ title: 'Lista', content: 'pan y té' });
+    const mine = [...olympus.notes.values()].find(n => n.id !== note.id)!;
+    expect(mine).toMatchObject({ title: 'Compra: mía', content: 'pan y sal' });
+  });
+
   it('título en uno y texto en otro: se juntan', async () => {
     const note = olympus.note({ title: 'Lista', content: 'pan' });
     await settle();
@@ -402,6 +415,36 @@ describe('cortes y equivocaciones', () => {
     expect((await settle()).counts).toEqual({ bajadas: 1 });
   });
 
+  it('cambiar solo mayúsculas no pisa otro archivo que ya se llama así', async () => {
+    const note = olympus.note({ title: 'Lista', content: 'pan' });
+    await settle();
+    olympus.change(note, { title: 'LISTA' });
+    await write('LISTA.md', 'otra cosa');
+    await settle();
+    expect(await files()).toHaveLength(2);
+    expect([...olympus.notes.values()].map(n => [n.title, n.content])).toEqual([
+      ['LISTA', 'pan'],
+      ['LISTA', 'otra cosa'],
+    ]);
+  });
+
+  it('ni uno que aparece a mitad de la pasada', async () => {
+    const note = olympus.note({ title: 'Lista', content: 'pan' });
+    await settle();
+    olympus.change(note, { title: 'LISTA' });
+    const { read } = olympus.api;
+    const meanwhile: Api = {
+      ...olympus.api,
+      read: async ids => {
+        await write('LISTA.md', 'otra cosa');
+        return read(ids);
+      },
+    };
+    expect((await pass({}, meanwhile)).later).toBe(1);
+    expect(await readFile('LISTA.md')).toBe('otra cosa');
+    expect(await readFile('Lista.md')).toContain('pan');
+  });
+
   it('lo que se escribe a mitad de una pasada no se pisa', async () => {
     const note = olympus.note({ title: 'Lista', content: 'pan' });
     await settle();
@@ -429,6 +472,45 @@ describe('cortes y equivocaciones', () => {
     await new Vault(root).writeMark({ id: randomUUID(), counter: 1 });
     await expect(pass({ reconcile: true })).rejects.toThrow('no es la bóveda');
     expect(olympus.notes.get(note.id)!.trashed).toBe(false);
+  });
+
+  it('si el disco se va a mitad, no escribe en la carpeta vacía que queda', async () => {
+    const unplug = async () => {
+      await fs.rename(root, `${root}-disco`);
+      await fs.mkdir(root);
+    };
+    const plug = async () => {
+      expect(await files()).toEqual([]);
+      await fs.rmdir(root);
+      await fs.rename(`${root}-disco`, root);
+    };
+    olympus.note({ title: 'Uno' });
+    olympus.note({ title: 'Dos' });
+    const { read } = olympus.api;
+    const beforeWriting: Api = {
+      ...olympus.api,
+      read: async ids => {
+        await unplug();
+        return read(ids);
+      },
+    };
+    await expect(pass({}, beforeWriting)).rejects.toThrow('desaparecido');
+    await plug();
+
+    const { create } = Vault.prototype;
+    vi.spyOn(Vault.prototype, 'create').mockImplementationOnce(async function (
+      this: Vault,
+      ...args
+    ) {
+      const done = await create.apply(this, args);
+      await unplug();
+      return done;
+    });
+    await expect(pass()).rejects.toThrow('desaparecido');
+    await plug();
+    await settle();
+    expect(await files()).toEqual(['Dos.md', 'Uno.md']);
+    expect(olympus.writes).toEqual([]);
   });
 
   it('una copia vieja restaurada para, y --reconciliar no borra ni pierde nada', async () => {

@@ -74,6 +74,7 @@ interface Job {
   run: () => Promise<void>;
 }
 
+const GONE = 'La bóveda ha desaparecido a mitad. No se toca nada más.';
 const OUTSIDE = 'está fuera de las carpetas de la llave';
 const IN_IMAGES = `la carpeta ${IMAGES_FOLDER} no es para notas`;
 
@@ -106,7 +107,7 @@ export async function syncOnce(
   }
   const scan = await vault.scan();
   if ((await vault.readMark())?.id !== state.vault) {
-    throw new Stop('La bóveda ha desaparecido a mitad. No se toca nada.');
+    throw new Stop(GONE);
   }
 
   if (!options.simulate) {
@@ -120,13 +121,21 @@ export async function syncOnce(
     }
   }
   let begun = false;
-  /** El contador sube justo antes del primer cambio, en los dos sitios. */
+  let counter = mark.counter;
+  /**
+   * Antes de cada cambio: la bóveda sigue ahí. Sin su disco, la carpeta vacía que queda se llenaría.
+   * El contador sube justo antes del primero, en los dos sitios.
+   */
   const begin = async () => {
+    const current = await vault.readMark();
+    if (current?.id !== state.vault || current.counter !== counter) {
+      throw new Stop(GONE);
+    }
     if (!begun) {
       state.raising = true;
       await store.saveState();
       await vault.writeMark({ id: state.vault, counter: state.counter + 1 });
-      state.counter++;
+      counter = ++state.counter;
       state.raising = false;
       await store.saveState();
       begun = true;
@@ -344,7 +353,12 @@ export async function syncOnce(
       const folder = [moved ? there : here, ...inner].filter(Boolean).join('/');
       const stem = verdict.titleFromOlympus ? note.file : stemOf(file.path);
       const wanted = `${folder ? folder + '/' : ''}${stem}.md`;
-      item.path = pathKey(wanted) === pathKey(file.path) ? wanted : freePath(folder, stem, item.id);
+      // Solo cambian mayúsculas: vale, si no hay otro archivo con ese nombre exacto.
+      const sameName =
+        pathKey(wanted) === pathKey(file.path) &&
+        !scan.skipped.includes(wanted) &&
+        !scan.files.some(f => f !== file && f.path === wanted);
+      item.path = sameName ? wanted : freePath(folder, stem, item.id);
     }
     plans.push(() => keepJob(item, file, reading, verdict, note, remoteNote));
   };
@@ -750,7 +764,9 @@ export async function syncOnce(
     if (entry?.copy?.hash === file.hash && (await vault.exists(entry.copy.path))) {
       return;
     }
-    const text = copyFile(file, entry?.keep ?? []);
+    // El título puesto a mano en las propiedades es parte de lo escrito; el del archivo ya va en el nombre.
+    const typed = ![entry?.titleProperty, remoteNote.title].includes(file.title);
+    const text = copyFile(file, entry?.keep ?? [], typed ? file.title : undefined);
     const dir = file.path.slice(0, file.path.lastIndexOf('/') + 1);
     for (let n = 1; ; n++) {
       const copy = `${dir}${stemOf(file.path)} (tu versión ${stamp(now())}${n > 1 ? ` ${n}` : ''}).md`;

@@ -4,6 +4,7 @@ import { FOLDER_SEEN, KeyScope, NOTE_SEEN } from '../noteAccess';
 
 /** Lo que se lee en lugar de un enlace: el id de una nota que la llave no ve tampoco se da. */
 const UNSEEN = 'nota que esta llave no ve';
+const ELSEWHERE = '(enlace a otra nota)';
 type Db = Pick<PoolClient, 'query'>;
 
 /** Un argumento que no vale. Su texto es fijo y se le puede decir al asistente. */
@@ -89,7 +90,7 @@ export interface NoteFound {
 
 /** Un trozo de nota sin los ids de sus enlaces, tampoco los que el corte dejó a medias. */
 function fragmentOf(n: { fragment: string | null; before: boolean; after: boolean }): string {
-  let text = (n.fragment ?? '').replace(LINK, '(enlace a otra nota)');
+  let text = (n.fragment ?? '').replace(LINK, ELSEWHERE);
   if (n.before) {
     text = text.replace(/^\[?[0-9a-f-]{0,36}\]{1,2}/i, '');
   }
@@ -98,6 +99,23 @@ function fragmentOf(n: { fragment: string | null; before: boolean; after: boolea
   }
   return `${n.before ? '…' : ''}${text}${n.after ? '…' : ''}`;
 }
+
+/** El nombre de una nota sin ids: también se pueden escribir enlaces en un título. */
+const nameOf = (
+  note: { title: string; content: string },
+  titleOf: (id: string) => string | undefined = () => undefined
+): string =>
+  noteName(
+    {
+      ...note,
+      title: note.title.replace(
+        LINK,
+        (_, id: string) => titleOf(id.toLowerCase()) ?? 'Nota enlazada'
+      ),
+    },
+    titleOf
+  );
+const withoutLinks = (text: string): string => text.replace(LINK, ELSEWHERE);
 
 const IMAGES = `(SELECT count(*)::int FROM note_attachments na
   JOIN attachments a ON a.id=na.attachment_id WHERE na.note_id=n.id AND a.state='active')`;
@@ -155,7 +173,7 @@ export async function searchNotes(
   return {
     notes: rows.map(n => ({
       id: n.id,
-      title: noteName({ title: n.title, content: n.start ?? '' }, () => undefined),
+      title: nameOf({ title: n.title, content: n.start ?? '' }),
       fragment: fragmentOf(n),
       folders: n.folders,
       images: n.images,
@@ -200,10 +218,10 @@ export async function readNote(db: Db, scope: KeyScope, id: string): Promise<Not
         )
       ).rows
     : [];
-  const titles = new Map(seen.map(n => [n.id, noteName(n, () => undefined)]));
+  const titles = new Map(seen.map(n => [n.id, nameOf(n)]));
   return {
     ...note,
-    title: noteName(note, link => titles.get(link)),
+    title: nameOf(note, link => titles.get(link)),
     content: note.content.replace(LINK, (link, to: string) =>
       titles.has(to.toLowerCase()) ? link : UNSEEN
     ),
@@ -303,8 +321,10 @@ export async function listReminders(
   return {
     reminders: rows.map(({ at: _at, note, ...reminder }) => ({
       ...reminder,
-      steps: (reminder.steps ?? []).map(({ text, done }) => ({ text, done })),
-      note: note && { id: note.id, title: noteName(note, () => undefined) },
+      title: withoutLinks(reminder.title),
+      description: reminder.description && withoutLinks(reminder.description),
+      steps: (reminder.steps ?? []).map(({ text, done }) => ({ text: withoutLinks(text), done })),
+      note: note && { id: note.id, title: nameOf(note) },
     })),
     next,
   };

@@ -107,7 +107,7 @@ export function openApi(server: string, key: string): Api {
           body: body === undefined ? undefined : JSON.stringify(body),
         });
       } catch {
-        throw new Stop('No se puede hablar con Olympus. Se intentará en la próxima pasada.');
+        throw new Stop('No se puede hablar con Olympus ahora mismo.');
       }
       if (response.ok || response.status === 304) {
         return response;
@@ -123,7 +123,7 @@ export function openApi(server: string, key: string): Api {
         throw new Stop('La llave no vale o ha caducado. Crea otra en Ajustes y vuelve a preparar.');
       }
       if (response.status >= 500 || response.status === 429) {
-        throw new Stop('Olympus no puede contestar ahora. Se intentará en la próxima pasada.');
+        throw new Stop('Olympus no puede contestar ahora mismo.');
       }
       throw new Refused(response.status, error?.code, error?.message ?? 'Petición rechazada');
     }

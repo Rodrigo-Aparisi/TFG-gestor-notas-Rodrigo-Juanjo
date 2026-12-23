@@ -187,10 +187,11 @@ export function writeFile(
 }
 
 /** Lo escrito en Obsidian como archivo nuevo: sin la identidad ni las imágenes de la otra nota. */
-export function copyFile(parts: FileParts, keep: string[]): string {
+export function copyFile(parts: FileParts, keep: string[], title?: string): string {
   const extras = parts.extras.filter(b => !OUR_EXTRAS.includes(b.key) || keep.includes(b.key));
   const body = withoutImages(parts.body);
-  const head = extras.map(b => b.text).join('');
+  const named = title === undefined ? '' : `title: ${yaml(title)}\n`;
+  const head = named + extras.map(b => b.text).join('');
   // Con un texto que empieza por rayas hacen falta las propiedades, aunque estén vacías.
   return head || /^\uFEFF?---/.test(body) ? `---\n${head || 'tags:\n'}---\n${body}` : body;
 }

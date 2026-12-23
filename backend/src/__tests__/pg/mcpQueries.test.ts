@@ -180,6 +180,35 @@ it('el fragmento de una búsqueda no enseña ids, tampoco los que quedan cortado
   expect(seen).toBe(58);
 });
 
+it('un enlace escrito en un título o en un recordatorio tampoco enseña su id', async () => {
+  const hidden = await f.addNote('Escondida');
+  const title = `Ver [[${hidden}]]`;
+  const linked = await f.addNote(title);
+  const source = await f.addNote(title, { content: `[[${linked}]]` });
+  await db.query(
+    `INSERT INTO reminders(title,description,date_time,user_id,status_id,note_id,steps)
+    VALUES($1::text,$1::text,'2029-06-01',$2,1,$3,$4)`,
+    [title, f.ids.Owner, linked, JSON.stringify([{ id: 'a', text: title, done: false }])]
+  );
+  const work = await f.addFolder('Trabajo', [linked, source]);
+  const key = await f.addKey({ folders: [work] });
+  const { notes } = await searchNotes(db, key, { words: 'ver' });
+  expect(notes.map(n => n.title)).toEqual(['Ver Nota enlazada', 'Ver Nota enlazada']);
+  const read = await readNote(db, key, source);
+  expect(read.title).toBe('Ver Nota enlazada');
+  expect(read.links).toEqual([{ id: linked, title: 'Ver Nota enlazada' }]);
+  const { reminders } = await listReminders(db, key, {});
+  expect(reminders).toEqual([
+    expect.objectContaining({
+      title: 'Ver (enlace a otra nota)',
+      description: 'Ver (enlace a otra nota)',
+      steps: [{ text: 'Ver (enlace a otra nota)', done: false }],
+      note: { id: linked, title: 'Ver Nota enlazada' },
+    }),
+  ]);
+  expect(JSON.stringify([notes, read, reminders])).not.toContain(hidden);
+});
+
 it('lista recordatorios por fecha y estado sin nombrar la nota o carpeta que no ve', async () => {
   const hidden = await f.addNote('Escondida');
   const work = await f.addFolder('Trabajo', [f.note]);
