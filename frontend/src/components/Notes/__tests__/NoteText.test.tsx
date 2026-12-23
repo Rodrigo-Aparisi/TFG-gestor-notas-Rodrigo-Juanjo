@@ -13,17 +13,23 @@ import {
   selectInNote,
   typeInNote,
 } from '../../../__tests__/noteText';
+import { loadMediaImage } from '../../../utils/loadMediaImage';
 import { NoteText, NoteTextHandle } from '../NoteText';
 
-const show = (first: string, readOnly = false) => {
+vi.mock('../../../utils/loadMediaImage', () => ({ loadMediaImage: vi.fn(async () => true) }));
+
+const show = (first: string, readOnly = false, images: { id: string; url: string }[] = []) => {
   const onChange = vi.fn();
   const onOpenLink = vi.fn();
   const onWantLink = vi.fn();
   const handle = createRef<NoteTextHandle>();
   let fromServer: (value: string) => void = () => undefined;
+  let withImages: (list: typeof images) => void = () => undefined;
   const Page = () => {
     const [value, setValue] = useState(first);
+    const [list, setList] = useState(images);
     fromServer = setValue;
+    withImages = setList;
     return (
       <NoteText
         ref={handle}
@@ -35,6 +41,7 @@ const show = (first: string, readOnly = false) => {
         onBlur={vi.fn()}
         readOnly={readOnly}
         autofocus={false}
+        images={list}
         onOpenLink={onOpenLink}
         onWantLink={onWantLink}
       />
@@ -42,7 +49,16 @@ const show = (first: string, readOnly = false) => {
   };
   const { container } = render(<Page />);
   const receive = (value: string) => act(() => fromServer(value));
-  return { onChange, onOpenLink, onWantLink, handle: () => handle.current!, receive, container };
+  const attach = (list: typeof images) => act(() => withImages(list));
+  return {
+    onChange,
+    onOpenLink,
+    onWantLink,
+    handle: () => handle.current!,
+    receive,
+    attach,
+    container,
+  };
 };
 
 it('enseña el formato sin las marcas y no cambia nada por abrirla', () => {
@@ -197,5 +213,54 @@ describe('enlaces a otras notas', () => {
     expect(noteCursor()).toBe(4 + 40);
     act(() => handle().link(id));
     expect(noteValue()).toBe(`Ver [[${id}]][[${id}]]`);
+  });
+});
+
+describe('imágenes con sitio en el texto', () => {
+  const id = '22222222-2222-4222-8222-222222222222';
+  const image = `![[img:${id}]]`;
+  const attached = [{ id, url: `/api/media/notes/x/attachments/${id}` }];
+  const remove = () => screen.getAllByRole('button', { name: 'Quitar la imagen del texto' });
+
+  it('se ven donde están, y abrir la nota no la cambia', async () => {
+    const { container, onChange } = show(`Antes ${image} después`, false, attached);
+    const shown = await screen.findByAltText('Imagen');
+    expect(vi.mocked(loadMediaImage)).toHaveBeenCalledWith(
+      shown,
+      attached[0]!.url,
+      expect.any(AbortSignal)
+    );
+    expect(container.querySelector('.cm-line')!.textContent).not.toContain(id);
+    expect(noteValue()).toBe(`Antes ${image} después`);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('el botón quita del texto solo esa marca', async () => {
+    const { onChange } = show(`a${image}b${image}c`, false, attached);
+    await userEvent.click(remove()[1]!);
+    expect(onChange).toHaveBeenLastCalledWith(`a${image}bc`);
+    expect(remove()).toHaveLength(1);
+  });
+
+  it('en solo lectura no hay botón', () => {
+    show(image, true, attached);
+    expect(screen.getByAltText('Imagen')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('la que ya no está en la nota se dice, y aparece si vuelve', () => {
+    const { attach, onChange } = show(image);
+    expect(screen.getByText('Imagen quitada')).toBeInTheDocument();
+    attach(attached);
+    expect(screen.queryByText('Imagen quitada')).toBeNull();
+    expect(screen.getByAltText('Imagen')).toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('si no se puede cargar, lo dice', async () => {
+    vi.mocked(loadMediaImage).mockResolvedValueOnce(false);
+    show(image, false, attached);
+    expect(await screen.findByText('No se ha podido cargar la imagen')).toBeInTheDocument();
+    expect(screen.queryByAltText('Imagen')).toBeNull();
   });
 });

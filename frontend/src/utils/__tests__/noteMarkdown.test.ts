@@ -3,13 +3,16 @@ import type { LinkReader } from '../../services/noteLinks';
 import {
   clip,
   emphasis,
+  imagesIn,
   linksIn,
   linkTo,
+  nameImages,
   nameLinks,
   parseLine,
   plain,
   plainLine,
   segments,
+  withoutImages,
 } from '../noteMarkdown';
 
 const shown = (text: string) =>
@@ -126,5 +129,39 @@ describe('enlaces', () => {
     expect(clip(text, 45)).toBe(`12345${link}`);
     expect(clip(text, 46)).toBe(`12345${link}6`);
     expect(clip(text, 100)).toBe(text);
+  });
+});
+
+describe('imágenes', () => {
+  const id = '22222222-2222-4222-8222-222222222222';
+  const image = `![[img:${id}]]`;
+
+  it('se encuentran por su marca y no se confunden con un enlace', () => {
+    const text = `a ${image} ${linkTo(id)} ![[Pasted.png]]`;
+    expect(imagesIn(text)).toEqual([{ from: 2, to: 2 + image.length, id }]);
+    expect(linksIn(text)).toHaveLength(1);
+    expect(imagesIn(image.toUpperCase())).toEqual([{ from: 0, to: image.length, id }]);
+  });
+
+  it('donde solo se lee texto se nombran o se quitan, sin dejar una línea vacía', () => {
+    const text = `uno ${image}\n${image}\n\ndos`;
+    expect(nameImages(text)).toBe('uno (imagen)\n(imagen)\n\ndos');
+    expect(withoutImages(text)).toBe('uno \n\ndos');
+    expect(plain(`**a**${image}`)).toBe('a');
+  });
+
+  it('en una línea con formato son un trozo aparte, en su orden', () => {
+    expect(segments(`**a${image}** ${linkTo(id)}`)).toMatchObject([
+      { text: 'a', bold: true },
+      { text: 'Imagen', image: id },
+      { text: ' ' },
+      { link: { id } },
+    ]);
+  });
+
+  it('recortar no deja una a medias', () => {
+    const text = `12345${image}678`;
+    for (let max = 5; max < 5 + image.length; max++) expect(clip(text, max)).toBe('12345');
+    expect(clip(text, 5 + image.length)).toBe(`12345${image}`);
   });
 });

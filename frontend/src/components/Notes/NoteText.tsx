@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react';
+import { forwardRef, useImperativeHandle, useLayoutEffect, useMemo, useRef } from 'react';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import {
   Annotation,
@@ -23,7 +23,8 @@ import {
 } from '@codemirror/view';
 import { useNoteLinks } from '../../hooks/useNoteLinks';
 import { NoteLink, readLink } from '../../services/noteLinks';
-import { emphasis, linksIn, linkTo, parseLine, plain } from '../../utils/noteMarkdown';
+import { loadMediaImage } from '../../utils/loadMediaImage';
+import { emphasis, imagesIn, linksIn, linkTo, parseLine, plain } from '../../utils/noteMarkdown';
 import {
   continueList,
   leaveList,
@@ -52,6 +53,8 @@ interface NoteTextProps {
   readOnly: boolean;
   /** Si al abrirse la nota el cursor empieza aquí. */
   autofocus: boolean;
+  /** Las imágenes de la nota: las que tienen sitio en el texto se ven en él. */
+  images?: { id: string; url: string }[];
   onOpenLink: (id: string) => void;
   /** Se ha escrito `[[`: quien escribe quiere enlazar una nota. */
   onWantLink?: () => void;
@@ -64,6 +67,8 @@ const fromOutside = Annotation.define<boolean>();
 /** Ha cambiado el nombre o el estado de alguna nota enlazada. */
 const linksChanged = StateEffect.define<null>();
 const openLink = Facet.define<(id: string) => void>();
+/** De id a dirección. */
+const pictures = Facet.define<ReadonlyMap<string, string>>();
 
 type Editing = (text: string, from: number, to: number) => TextEdit | null;
 const command =
@@ -162,6 +167,67 @@ class LinkName extends WidgetType {
   }
 }
 
+class Picture extends WidgetType {
+  constructor(
+    readonly url: string | undefined,
+    readonly readOnly: boolean
+  ) {
+    super();
+  }
+  eq({ url, readOnly }: Picture) {
+    return url === this.url && readOnly === this.readOnly;
+  }
+  toDOM(view: EditorView) {
+    const place = document.createElement('span');
+    place.className = 'note-picture';
+    const say = (words: string) => {
+      const name = document.createElement('span');
+      name.className = 'note-picture-name';
+      name.textContent = words;
+      place.prepend(name);
+    };
+    if (this.url) {
+      const image = document.createElement('img');
+      image.alt = 'Imagen';
+      place.append(image);
+      const showing = new AbortController();
+      loading.set(place, showing);
+      void loadMediaImage(image, this.url, showing.signal).then(shown => {
+        if (showing.signal.aborted) return;
+        if (!shown) {
+          image.remove();
+          say('No se ha podido cargar la imagen');
+        }
+        view.requestMeasure();
+      });
+    } else say('Imagen quitada');
+    if (!this.readOnly) {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'note-picture-remove';
+      remove.title = 'Quitar del texto';
+      remove.setAttribute('aria-label', 'Quitar la imagen del texto');
+      remove.textContent = '×';
+      remove.addEventListener('mousedown', event => event.preventDefault());
+      remove.addEventListener('click', () => {
+        if (view.state.readOnly) return;
+        const from = view.posAtDOM(place);
+        const line = view.state.doc.lineAt(from);
+        const mark = imagesIn(line.text).find(found => line.from + found.from === from);
+        if (mark)
+          view.dispatch({ changes: { from, to: line.from + mark.to }, userEvent: 'delete' });
+      });
+      place.append(remove);
+    }
+    return place;
+  }
+  destroy(place: HTMLElement) {
+    loading.get(place)?.abort();
+  }
+}
+/** Lo que corta la carga de cada imagen cuando deja de estar a la vista. */
+const loading = new WeakMap<HTMLElement, AbortController>();
+
 const hidden = Decoration.replace({});
 const bullet = Decoration.replace({ widget: new Bullet() });
 const lineLook = (className: string) => Decoration.line({ class: className });
@@ -217,6 +283,12 @@ function decorate(view: EditorView): { all: DecorationSet; marks: DecorationSet 
             line.from + to
           )
         );
+      for (const { from, to, id } of imagesIn(line.text))
+        mark(
+          Decoration.replace({
+            widget: new Picture(state.facet(pictures)[0]?.get(id), state.readOnly),
+          }).range(line.from + from, line.from + to)
+        );
       if (text.length > LONG_LINE) continue;
       for (const { from, to, size } of emphasis(text)) {
         const [left, right] = [start + from, start + to];
@@ -239,7 +311,9 @@ const look = ViewPlugin.fromClass(
     }
     update(update: ViewUpdate) {
       const { docChanged, selectionSet, viewportChanged, focusChanged, view, changes } = update;
-      const modeChanged = update.startState.readOnly !== update.state.readOnly;
+      const modeChanged =
+        update.startState.readOnly !== update.state.readOnly ||
+        update.startState.facet(pictures) !== update.state.facet(pictures);
       const renamed = update.transactions.some(({ effects }) =>
         effects.some(effect => effect.is(linksChanged))
       );
@@ -259,7 +333,8 @@ const look = ViewPlugin.fromClass(
   }
 );
 
-const mode = (readOnly: boolean, autofocus: boolean) => [
+const mode = (readOnly: boolean, autofocus: boolean, shown: ReadonlyMap<string, string>) => [
+  pictures.of(shown),
   EditorState.readOnly.of(readOnly),
   EditorView.editable.of(!readOnly),
   placeholder(readOnly ? '' : 'Escribe aquí'),
@@ -287,13 +362,16 @@ const wantsLink = ({ docChanged, state, transactions }: ViewUpdate) => {
 
 /** El texto de la nota: se escribe Markdown y se ve con formato. Guarda exactamente lo escrito. */
 export const NoteText = forwardRef<NoteTextHandle, NoteTextProps>(
-  ({ value, onChange, onBlur, readOnly, autofocus, onOpenLink, onWantLink }, ref) => {
+  ({ value, onChange, onBlur, readOnly, autofocus, images = [], onOpenLink, onWantLink }, ref) => {
     const place = useRef<HTMLDivElement>(null);
     const view = useRef<EditorView>();
     const modes = useRef(new Compartment()).current;
     const calls = useRef({ onChange, onBlur, onOpenLink, onWantLink });
     calls.current = { onChange, onBlur, onOpenLink, onWantLink };
-    const initial = useRef({ value, readOnly, autofocus }).current;
+    // La lista llega nueva en cada pintado: solo cuenta si cambia lo que dice.
+    const listed = JSON.stringify(images.map(({ id, url }) => [id.toLowerCase(), url]));
+    const shown = useMemo(() => new Map(JSON.parse(listed) as [string, string][]), [listed]);
+    const initial = useRef({ value, readOnly, autofocus, shown }).current;
 
     useLayoutEffect(() => {
       const editor = new EditorView({
@@ -319,7 +397,7 @@ export const NoteText = forwardRef<NoteTextHandle, NoteTextProps>(
             EditorView.lineWrapping,
             openLink.of(id => calls.current.onOpenLink(id)),
             look,
-            modes.of(mode(initial.readOnly, initial.autofocus)),
+            modes.of(mode(initial.readOnly, initial.autofocus, initial.shown)),
             EditorView.updateListener.of(update => {
               if (
                 update.docChanged &&
@@ -337,8 +415,8 @@ export const NoteText = forwardRef<NoteTextHandle, NoteTextProps>(
     }, [initial, modes]);
 
     useLayoutEffect(() => {
-      view.current?.dispatch({ effects: modes.reconfigure(mode(readOnly, autofocus)) });
-    }, [modes, readOnly, autofocus]);
+      view.current?.dispatch({ effects: modes.reconfigure(mode(readOnly, autofocus, shown)) });
+    }, [modes, readOnly, autofocus, shown]);
 
     const links = useNoteLinks();
     useLayoutEffect(() => {

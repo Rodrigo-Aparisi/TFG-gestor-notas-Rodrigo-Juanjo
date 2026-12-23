@@ -14,6 +14,8 @@ export interface NoteProperties {
 }
 
 export const LINK = /\[\[([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\]\]/gi;
+/** El sitio de una imagen adjunta dentro del texto. */
+export const IMAGE = /!\[\[img:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\]\]/gi;
 export const NOT_INCLUDED = 'nota que no está en esta copia';
 const EMPTY_NOTE = 'Nota vacía';
 
@@ -28,6 +30,7 @@ export function noteName(
   }
   for (const line of note.content.split('\n')) {
     const text = line
+      .replace(IMAGE, '')
       .slice(0, 1000)
       .replace(/^(?:#{1,3}|[ \t]*[-*+•](?:[ \t]+\[[ xX]\])?)(?:[ \t]+|$)/, '')
       .replace(LINK, (_, id: string) => titleOf(id.toLowerCase())?.trim() || 'Nota enlazada')
@@ -54,7 +57,29 @@ export const linkedBody = (
     return `[[${link.path.replace(/\.md$/, '')}${name && `|${name}`}]]`;
   });
 
-/** El archivo entero. `body` ya lleva los enlaces e `images` son rutas desde la raíz de la copia. */
+const upFrom = (path: string) => '../'.repeat(path.split('/').length - 1);
+
+/** El cuerpo con cada imagen en su sitio, y las que no lo tienen. `images` va de id a ruta. */
+export function placedImages(
+  body: string,
+  path: string,
+  images: ReadonlyMap<string, string>
+): { body: string; rest: string[] } {
+  const placed = new Set<string>();
+  const text = body.replace(IMAGE, (_, found: string) => {
+    const id = found.toLowerCase();
+    const image = images.get(id);
+    if (!image) {
+      return '(imagen quitada)';
+    }
+    placed.add(id);
+    return `![](${upFrom(path)}${encodeURI(image)})`;
+  });
+  return { body: text, rest: [...images].flatMap(([id, to]) => (placed.has(id) ? [] : [to])) };
+}
+
+/** El archivo entero. `body` ya lleva los enlaces y las imágenes con sitio; `images`, las demás: son
+ * rutas desde la raíz de la copia. */
 export function noteFile(
   note: NoteProperties,
   path: string,
@@ -72,12 +97,11 @@ export function noteFile(
     created: note.created,
     updated: note.updated,
   };
-  const up = '../'.repeat(path.split('/').length - 1);
   const head = Object.entries(properties)
     .filter(([, value]) => value !== undefined)
     .map(([key, value]) => `${key}: ${yaml(value)}`)
     .join('\n');
-  const pictures = images.map(image => `![](${up}${encodeURI(image)})`).join('\n');
+  const pictures = images.map(image => `![](${upFrom(path)}${encodeURI(image)})`).join('\n');
   return `---\n${head}\n---\n${body}${pictures && `\n\n${pictures}`}\n`;
 }
 

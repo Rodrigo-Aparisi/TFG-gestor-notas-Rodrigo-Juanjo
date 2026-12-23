@@ -95,26 +95,52 @@ export function emphasis(text: string): Emphasis[] {
 
 /** Un enlace a otra nota: `[[id]]`. Se guarda el id para que cambiar de nombre no lo rompa. */
 const LINK = /\[\[([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\]\]/gi;
-const LINK_LENGTH = 40;
+/** El sitio de una imagen adjunta dentro del texto: `![[img:id]]`. */
+const IMAGE = /!\[\[img:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\]\]/gi;
+/** Lo que ocupa la marca más larga, la de una imagen. */
+const MARK_LENGTH = 45;
 export const linkTo = (id: string): string => `[[${id}]]`;
 
-/** Los enlaces de un texto y dónde están. */
-export function linksIn(text: string): { from: number; to: number; id: string }[] {
-  if (!text.includes('[[')) return [];
-  return [...text.matchAll(LINK)].map(({ 0: whole, 1: id, index = 0 }) => ({
-    from: index,
-    to: index + whole.length,
-    id: id.toLowerCase(),
-  }));
+interface Mark {
+  from: number;
+  to: number;
+  id: string;
 }
+const marksIn = (text: string, mark: RegExp): Mark[] =>
+  text.includes('[[')
+    ? [...text.matchAll(mark)].map(({ 0: whole, 1: id, index = 0 }) => ({
+        from: index,
+        to: index + whole.length,
+        id: id.toLowerCase(),
+      }))
+    : [];
+/** Los enlaces de un texto y dónde están. */
+export const linksIn = (text: string): Mark[] => marksIn(text, LINK);
+/** Las imágenes que tienen sitio en un texto y dónde están. */
+export const imagesIn = (text: string): Mark[] => marksIn(text, IMAGE);
+/** El texto con una palabra en el sitio de cada imagen. */
+export const nameImages = (text: string): string =>
+  text.includes('![[') ? text.replace(IMAGE, '(imagen)') : text;
+/** El texto sin el sitio de sus imágenes. Una línea que solo tenía imágenes desaparece entera. */
+export const withoutImages = (text: string): string =>
+  text.includes('![[')
+    ? text
+        .split('\n')
+        .flatMap(line => {
+          const rest = line.replace(IMAGE, '');
+          return rest !== line && !rest.trim() ? [] : [rest];
+        })
+        .join('\n')
+    : text;
 /** El texto con el nombre de cada nota en lugar de su enlace. Lo demás no se toca. */
 export const nameLinks = (text: string, read: LinkReader = readLink): string =>
   text.includes('[[') ? text.replace(LINK, (_, id: string) => read(id.toLowerCase()).text) : text;
-/** El principio de un texto, sin dejar un enlace a medias. */
+/** El principio de un texto, sin dejar a medias un enlace ni una imagen. */
 export function clip(text: string, max: number): string {
   if (text.length <= max) return text;
-  const near = Math.max(0, max - LINK_LENGTH + 1);
-  const cut = linksIn(text.slice(near, max + LINK_LENGTH)).find(
+  const near = Math.max(0, max - MARK_LENGTH + 1);
+  const around = text.slice(near, max + MARK_LENGTH);
+  const cut = [...imagesIn(around), ...linksIn(around)].find(
     ({ from, to }) => near + from < max && near + to > max
   );
   return text.slice(0, cut ? near + cut.from : max);
@@ -125,9 +151,11 @@ export interface Segment {
   bold: boolean;
   italic: boolean;
   link?: NoteLink;
+  /** El id de la imagen que va aquí. */
+  image?: string;
 }
 
-/** El texto sin las marcas, en trozos con el mismo aspecto. Cada enlace es un trozo, ya con su nombre. */
+/** El texto sin las marcas, en trozos con el mismo aspecto. Cada enlace es un trozo, ya con su nombre; cada imagen, otro. */
 export function segments(text: string, read: LinkReader = readLink): Segment[] {
   const spans = emphasis(text);
   const steps = spans
@@ -144,10 +172,17 @@ export function segments(text: string, read: LinkReader = readLink): Segment[] {
     const look = { bold: bold > 0, italic: italic > 0 };
     const piece = text.slice(previous, end);
     let at = 0;
-    for (const { from, to, id } of linksIn(piece)) {
+    const marks = [
+      ...linksIn(piece).map(mark => ({ ...mark, image: false })),
+      ...imagesIn(piece).map(mark => ({ ...mark, image: true })),
+    ].sort((a, b) => a.from - b.from);
+    for (const { from, to, id, image } of marks) {
       if (from > at) result.push({ text: piece.slice(at, from), ...look });
-      const link = read(id);
-      result.push({ text: link.text, ...look, link });
+      if (image) result.push({ text: 'Imagen', ...look, image: id });
+      else {
+        const link = read(id);
+        result.push({ text: link.text, ...look, link });
+      }
       at = to;
     }
     if (piece.length > at) result.push({ text: piece.slice(at), ...look });
@@ -162,10 +197,10 @@ export function segments(text: string, read: LinkReader = readLink): Segment[] {
   return result;
 }
 
-/** Lo que se lee de un texto: sin marcas de negrita ni cursiva. */
+/** Lo que se lee de un texto: sin marcas de negrita ni cursiva, y sin imágenes. */
 export const plain = (text: string, read?: LinkReader): string =>
   segments(text, read)
-    .map(part => part.text)
+    .map(part => (part.image ? '' : part.text))
     .join('');
 
 /** Una línea como se lee: el número de una lista cuenta como texto; las demás marcas, no. */

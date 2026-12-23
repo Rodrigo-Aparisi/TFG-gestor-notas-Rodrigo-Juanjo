@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { CloseNote, DraftNote, isNewNoteId } from '../../services/draftStore';
+import { imagesIn } from '../../utils/noteMarkdown';
 import { NoteDrafts } from '../../hooks/useNoteDrafts';
 import Dialog from '../Dialog';
 import { ActionMenu, ActionMenuItem } from '../ActionMenu';
@@ -84,6 +85,9 @@ export function NoteEditor<T extends DraftNote>({
   const latest = useRef({ note, drafts, closing, readOnly });
   latest.current = { note, drafts, closing, readOnly };
   const content = drafts.valueOf(note, 'content') ?? '';
+  const placed = useMemo(() => new Set(imagesIn(content).map(({ id }) => id)), [content]);
+  /** Las que no tienen sitio en el texto van debajo de él. */
+  const loose = images.filter(({ id }) => !placed.has(id.toLowerCase()));
 
   // Con el dedo, abrir una nota para leerla no debe sacar el teclado.
   const startInText = useRef(!readOnly && (isNewNoteId(note.id) || !touch())).current;
@@ -213,12 +217,13 @@ export function NoteEditor<T extends DraftNote>({
           onBlur={save}
           readOnly={readOnly}
           autofocus={startInText && !inHistory}
+          images={images}
           onOpenLink={onOpenLink}
           onWantLink={canLink ? () => setLinking(true) : undefined}
         />
-        {images.length > 0 && (
+        {loose.length > 0 && (
           <div className="note-editor-images">
-            {images.map((image, index) => (
+            {loose.map((image, index) => (
               <NoteImage
                 key={image.id}
                 imageUrl={image.url}

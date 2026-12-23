@@ -156,13 +156,17 @@ it('de los enlaces de una nota solo nombra los que la llave ve', async () => {
   expect(JSON.stringify(read)).not.toMatch(/Escondida|Tirada/);
 });
 
-it('el fragmento de una búsqueda no enseña ids, tampoco los que quedan cortados', async () => {
+it.each([
+  ['un enlace', ''],
+  ['una imagen', '!'],
+])('el fragmento de una búsqueda no enseña el id de %s, ni cortado', async (_what, picture) => {
   const hidden = await f.addNote('Escondida');
-  // El enlace va pasando por los dos bordes del fragmento.
+  const mark = picture ? `![[img:${hidden}]]` : `[[${hidden}]]`;
+  // La marca va pasando por los dos bordes del fragmento.
   for (let gap = 0; gap < 400; gap += 7) {
     const space = '. '.repeat(gap).slice(0, gap);
     await f.addNote(`Hueco ${gap}`, {
-      content: `${'. '.repeat(200)}[[${hidden}]]${space}aguja${space}[[${hidden}]]${' .'.repeat(200)}`,
+      content: `${'. '.repeat(200)}${mark}${space}aguja${space}${mark}${' .'.repeat(200)}`,
     });
   }
   const key = await f.addKey();
@@ -173,11 +177,24 @@ it('el fragmento de una búsqueda no enseña ids, tampoco los que quedan cortado
     for (const { fragment } of page.notes) {
       seen++;
       expect(fragment).toContain('aguja');
-      expect(fragment.replace(/aguja|\(enlace a otra nota\)/g, '')).toMatch(/^[. …]*$/);
+      // Un corte justo detrás del `!` de una imagen lo deja suelto: no dice nada de ella.
+      expect(fragment.replace(/aguja|\(enlace a otra nota\)|\(imagen\)/g, '')).toMatch(
+        /^[. …]*!?…?$/
+      );
     }
     cursor = page.next ?? undefined;
   } while (cursor);
   expect(seen).toBe(58);
+});
+
+it('una imagen del texto se nombra, sin enseñar su id', async () => {
+  const image = '22222222-2222-4222-8222-222222222222';
+  const id = await f.addNote(' ', { content: `Plano ![[img:${image}]] de la cocina` });
+  const key = await f.addKey();
+  const read = await readNote(db, key, id);
+  expect(read.content).toBe('Plano (imagen) de la cocina');
+  expect(read.title).toMatch(/^Plano +de la cocina$/);
+  expect(JSON.stringify(read)).not.toContain(image);
 });
 
 it('un enlace escrito en un título o en un recordatorio tampoco enseña su id', async () => {

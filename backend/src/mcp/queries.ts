@@ -1,5 +1,5 @@
 import { PoolClient } from 'pg';
-import { LINK, noteName } from '../export/noteFile';
+import { IMAGE, LINK, noteName } from '../export/noteFile';
 import { FOLDER_SEEN, KeyScope, NOTE_SEEN } from '../noteAccess';
 
 /** Lo que se lee en lugar de un enlace: el id de una nota que la llave no ve tampoco se da. */
@@ -88,16 +88,19 @@ export interface NoteFound {
   changed: string | null;
 }
 
-/** Un enlace que un corte dejó a medias, al final. */
-const CUT_LINK = /\[{1,2}[0-9a-f-]{0,36}\]?$/i;
+/** Un enlace o una imagen que un corte dejó a medias, al final. */
+const CUT_LINK = /(?:!?\[{1,2}(?:i(?:m(?:g:?)?)?)?[0-9a-f-]{0,36}\]?)$/i;
+/** Lo mismo, al principio. */
+const CUT_START = /^\[{0,2}(?:(?:(?:i?m)?g)?:)?[0-9a-f-]{0,36}\]{1,2}/i;
+const PICTURE = '(imagen)';
 /** Lo que se lee de una nota para sacar su nombre. */
 const START = 2000;
 
 /** Un trozo de nota sin los ids de sus enlaces, tampoco los que el corte dejó a medias. */
 function fragmentOf(n: { fragment: string | null; before: boolean; after: boolean }): string {
-  let text = (n.fragment ?? '').replace(LINK, ELSEWHERE);
+  let text = (n.fragment ?? '').replace(IMAGE, PICTURE).replace(LINK, ELSEWHERE);
   if (n.before) {
-    text = text.replace(/^\[?[0-9a-f-]{0,36}\]{1,2}/i, '');
+    text = text.replace(CUT_START, '');
   }
   if (n.after) {
     text = text.replace(CUT_LINK, '');
@@ -111,7 +114,9 @@ const nameOf = (
   titleOf: (id: string) => string | undefined = () => undefined
 ): string => {
   const named = (text: string) =>
-    text.replace(LINK, (_, id: string) => titleOf(id.toLowerCase()) ?? 'Nota enlazada');
+    text
+      .replace(IMAGE, '')
+      .replace(LINK, (_, id: string) => titleOf(id.toLowerCase()) ?? 'Nota enlazada');
   // Antes de que `noteName` corte la línea: un enlace a medias ya no se reconoce.
   const start = note.content.slice(0, START);
   const whole = note.content.length < START;
@@ -120,7 +125,8 @@ const nameOf = (
     titleOf
   );
 };
-const withoutLinks = (text: string): string => text.replace(LINK, ELSEWHERE);
+const withoutLinks = (text: string): string =>
+  text.replace(IMAGE, PICTURE).replace(LINK, ELSEWHERE);
 
 const IMAGES = `(SELECT count(*)::int FROM note_attachments na
   JOIN attachments a ON a.id=na.attachment_id WHERE na.note_id=n.id AND a.state='active')`;
@@ -227,9 +233,9 @@ export async function readNote(db: Db, scope: KeyScope, id: string): Promise<Not
   return {
     ...note,
     title: nameOf(note, link => titles.get(link)),
-    content: note.content.replace(LINK, (link, to: string) =>
-      titles.has(to.toLowerCase()) ? link : UNSEEN
-    ),
+    content: note.content
+      .replace(IMAGE, PICTURE)
+      .replace(LINK, (link, to: string) => (titles.has(to.toLowerCase()) ? link : UNSEEN)),
     links: ids
       .flatMap(link => {
         const title = titles.get(link);

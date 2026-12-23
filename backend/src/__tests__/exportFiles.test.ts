@@ -1,5 +1,5 @@
 import { PathBook, safeName } from '../export/names';
-import { linkedBody, noteFile, noteName } from '../export/noteFile';
+import { linkedBody, noteFile, noteName, placedImages } from '../export/noteFile';
 import { ExportReminder, reminderLines } from '../export/reminderList';
 
 const id = 'aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa';
@@ -45,6 +45,7 @@ it('una nota sin título se llama como su primera línea con texto', () => {
   const name = (content: string) => noteName({ title: ' ', content }, () => 'Receta');
   expect(name('\n- [ ] \n## **Pan** de molde\nharina')).toBe('Pan de molde');
   expect(name(`Ver [[${id}]]`)).toBe('Ver Receta');
+  expect(name(`![[img:${id}]]\nPlano ![[img:${id}]]`)).toBe('Plano');
   expect(name(' \n')).toBe('Nota vacía');
 });
 
@@ -56,6 +57,19 @@ it('los enlaces van por ruta y los que apuntan fuera de la copia se dicen', () =
   expect(linkedBody(`[[${id}]] y [[otra cosa]]`, () => undefined)).toBe(
     'nota que no está en esta copia y [[otra cosa]]'
   );
+});
+
+it('una imagen con sitio en el texto se enlaza en él y las demás quedan para el final', () => {
+  const other = id.replace('a', 'b');
+  const images = new Map([
+    [id, `Imágenes/${id}.jpg`],
+    [other, 'Imágenes/otra.png'],
+  ]);
+  const text = `a ![[img:${id.toUpperCase()}]] b ![[img:${id.replace('a', 'c')}]]`;
+  expect(placedImages(text, 'Notas/Casa/x.md', images)).toEqual({
+    body: `a ![](../../Im%C3%A1genes/${id}.jpg) b (imagen quitada)`,
+    rest: ['Imágenes/otra.png'],
+  });
 });
 
 it('un título no puede añadir propiedades y las imágenes se enlazan desde su carpeta', () => {

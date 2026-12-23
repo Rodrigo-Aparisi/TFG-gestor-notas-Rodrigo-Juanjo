@@ -117,6 +117,20 @@ describe('ver el historial', () => {
     expect(within(panel()).getByText('Como estaba al empezar el historial')).toBeInTheDocument();
   });
 
+  it('una imagen del texto se nombra, sin enseñar su marca', async () => {
+    const image = '![[img:22222222-2222-4222-8222-222222222222]]';
+    vi.mocked(noteHistory.read).mockResolvedValue({
+      version: { ...version('2'), title: 'Compra', content: `Pan ${image}` },
+      previous: { title: 'Compra', content: 'Pan' },
+    });
+    render(<Page save={saved()} />);
+    await open();
+    await choose('2');
+    const body = screen.getByRole('region', { name: 'Texto de la versión' });
+    await waitFor(() => expect(body).toHaveTextContent('Pan (imagen)'));
+    expect(body).not.toHaveTextContent('img:');
+  });
+
   it('la de ahora no se puede recuperar', async () => {
     render(<Page save={saved()} />);
     await open();

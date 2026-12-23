@@ -7,12 +7,22 @@ export interface PrintOptions {
   images?: string[];
 }
 export const localImagePath = mediaPath;
-function appendText(doc: Document, parent: HTMLElement, value: string): void {
+function appendText(
+  doc: Document,
+  parent: HTMLElement,
+  value: string,
+  pictureOf: (id: string) => Node | undefined
+): void {
   for (const source of value.split(/\r\n?|\n/)) {
     const { level, mark, parts } = readLine(source);
     const line = doc.createElement(level ? `h${level + 1}` : 'div');
     line.append(mark);
-    for (const { text, bold, italic } of parts) {
+    for (const { text, bold, italic, image } of parts) {
+      if (image) {
+        const picture = pictureOf(image);
+        if (picture) line.appendChild(picture);
+        continue;
+      }
       let node: Node = doc.createTextNode(text);
       for (const tag of [italic && 'em', bold && 'strong']) {
         if (!tag) continue;
@@ -58,21 +68,35 @@ export function buildPrintDocument(
   }
   const body = doc.createElement('div');
   body.style.whiteSpace = 'pre-wrap';
-  appendText(doc, body, content);
-  doc.body.appendChild(body);
   const images: { image: HTMLImageElement; url: string }[] = [];
+  const picture = (url: string) => {
+    const image = doc.createElement('img');
+    image.alt = 'Imagen adjunta';
+    images.push({ image, url });
+    return image;
+  };
+  // La dirección de una imagen termina en su id.
+  const left = new Map<string, string>();
+  const placed = new Map<string, string>();
   let rejected = 0;
   for (const value of options.images ?? []) {
     try {
       const url = localImagePath(value);
-      const image = doc.createElement('img');
-      image.alt = 'Imagen adjunta';
-      doc.body.appendChild(image);
-      images.push({ image, url });
+      left.set(url.slice(url.lastIndexOf('/') + 1).toLowerCase(), url);
     } catch {
       rejected += 1;
     }
   }
+  appendText(doc, body, content, id => {
+    const url = left.get(id) ?? placed.get(id);
+    if (!url) return undefined;
+    left.delete(id);
+    placed.set(id, url);
+    return picture(url);
+  });
+  doc.body.appendChild(body);
+  // Las que no tienen sitio en el texto van al final.
+  for (const url of left.values()) doc.body.appendChild(picture(url));
   return { images, rejected };
 }
 export const waitForImage = loadMediaImage;

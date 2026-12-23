@@ -1,5 +1,5 @@
 import { LinkReader, unreadLink } from '../services/noteLinks';
-import { clip, nameLinks, plainLine } from './noteMarkdown';
+import { clip, nameLinks, plainLine, withoutImages } from './noteMarkdown';
 
 const MAX_LENGTH = 80;
 export const EMPTY_NOTE = 'Nota vacía';
@@ -43,12 +43,12 @@ export function noteExcerpt(note: { title?: string | null; content?: string | nu
     const named = lines.findIndex(hasText);
     if (named >= 0) lines.splice(0, named + 1);
   }
-  return clip(lines.join('\n').trim(), 600);
+  return clip(withoutImages(lines.join('\n')).trim(), 600);
 }
 
 /** Dónde se busca una nota: como está escrita, con el nombre de sus enlaces, y también como se lee. */
 export function noteSearchText(note: { title?: string | null; content?: string | null }): string {
-  const content = nameLinks(note.content ?? '');
+  const content = nameLinks(withoutImages(note.content ?? ''));
   const read = content.includes('*')
     ? `\n${content
         .split('\n')
@@ -65,5 +65,6 @@ export function noteAsText(note: {
   author?: string;
 }): string {
   const author = note.author && `Por: ${note.author}`;
-  return [note.title?.trim(), author, nameLinks(note.content ?? '')].filter(Boolean).join('\n\n');
+  const content = nameLinks(withoutImages(note.content ?? ''));
+  return [note.title?.trim(), author, content].filter(Boolean).join('\n\n');
 }

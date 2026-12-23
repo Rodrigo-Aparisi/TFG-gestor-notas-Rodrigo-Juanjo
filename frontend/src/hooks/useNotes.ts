@@ -20,7 +20,7 @@ import { noteLinks } from '../services/noteLinks';
 import { authService } from '../services/auth';
 import { Note } from '../types';
 import { cancelPrint, exportAsPDF as exportAsPDFHelper } from '../utils/exportHelpers';
-import { nameLinks } from '../utils/noteMarkdown';
+import { nameLinks, withoutImages } from '../utils/noteMarkdown';
 import { noteTitle } from '../utils/noteTitle';
 import { toApiError } from '../utils/apiError';
 import { getErrorCode, getFriendlyErrorMessage } from '../utils/errorMessages';
@@ -393,7 +393,7 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
         void exportAsPDFHelper(title, content, { images: note.images });
         break;
       case 'txt':
-        exportAsTXT(noteTitle({ title, content }), nameLinks(content));
+        exportAsTXT(noteTitle({ title, content }), nameLinks(withoutImages(content)));
         break;
       default:
         break;

@@ -3,7 +3,7 @@ import { MediaKind, MediaRow, visibleAttachments } from '../media/registry';
 import { REMINDERS_OF_USER } from '../reminders/service';
 import { withTransaction } from '../utils/db';
 import { PathBook, safeName } from './names';
-import { linkedBody, noteFile, noteName, NoteProperties } from './noteFile';
+import { linkedBody, noteFile, noteName, NoteProperties, placedImages } from './noteFile';
 import { ExportReminder, reminderLines } from './reminderList';
 import { Segment, Spool } from './spool';
 
@@ -51,7 +51,8 @@ interface Item extends Row {
   table: 'notes' | 'group_notes';
   path: string;
   name: string;
-  images: string[];
+  /** De id a ruta. */
+  images: Map<string, string>;
 }
 
 const START = String.raw`CASE WHEN n.title !~ '\S' THEN left(n.content,2000) END AS start`;
@@ -94,7 +95,7 @@ function place(folders: Folder[], own: Row[], shared: Row[], group: GroupRow[]):
       table,
       name,
       path: book.take(folder, safeName(name, 'Nota'), '.md'),
-      images: [],
+      images: new Map(),
     };
   };
   return [
@@ -128,7 +129,7 @@ async function findImages(
     images.forEach((image, n) => {
       const extension = image.format === 'jpeg' ? 'jpg' : image.format;
       const path = `Imágenes/${item.id}-${n + 1}.${extension}`;
-      item.images.push(path);
+      item.images.set(image.id, path);
       found.push({
         kind,
         noteId: item.id,
@@ -223,12 +224,13 @@ export async function collect(
             const { id, title, color, author, shared, folderIds, pinned, created, updated } = item;
             const properties = { id, title, color, author, shared, pinned, created, updated };
             const content = contents.get(id) ?? '';
-            const body = linkedBody(content, link => byId.get(link));
+            const linked = linkedBody(content, link => byId.get(link));
+            const { body, rest } = placedImages(linked, item.path, item.images);
             const file = noteFile(
               { ...properties, folders: folderIds?.map(folder => folderNames.get(folder)!) },
               item.path,
               body,
-              item.images
+              rest
             );
             await line(
               {
@@ -237,8 +239,10 @@ export async function collect(
                 trashed: item.trashed || undefined,
                 groupId: item.groupId,
                 path: item.path,
-                images: item.images,
-                // El archivo lleva los enlaces por ruta: aquí queda el texto como estaba guardado.
+                images: [...item.images.values()],
+                // Solo hace falta para saber qué imagen es cada marca del texto.
+                imageIds: rest.length < item.images.size ? [...item.images.keys()] : undefined,
+                // El archivo lleva enlaces e imágenes por ruta: aquí queda el texto como estaba guardado.
                 content: body === content ? undefined : content,
               },
               !notes.length

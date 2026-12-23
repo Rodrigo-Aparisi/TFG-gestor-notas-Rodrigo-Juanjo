@@ -4,7 +4,7 @@ import { noteService } from '../services/api';
 import { SharedNote } from '../types';
 import { draftStore, DraftFields } from '../services/draftStore';
 import { cancelPrint, exportAsPDF as exportAsPDFHelper } from '../utils/exportHelpers';
-import { nameLinks } from '../utils/noteMarkdown';
+import { nameLinks, withoutImages } from '../utils/noteMarkdown';
 import { noteTitle } from '../utils/noteTitle';
 import { getRequestErrorMessage } from '../utils/errorMessages';
 
@@ -79,7 +79,7 @@ export function useSharedNotes() {
         void exportAsPDFHelper(title, content, { images: note.images });
         break;
       case 'txt':
-        exportAsTXT(noteTitle({ title, content }), nameLinks(content));
+        exportAsTXT(noteTitle({ title, content }), nameLinks(withoutImages(content)));
         break;
       default:
         break;

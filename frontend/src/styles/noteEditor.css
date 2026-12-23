@@ -396,3 +396,45 @@
     min-height: 44px;
   }
 }
+
+/* Una imagen en su sitio del texto */
+.note-picture {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: bottom;
+}
+
+.note-picture img {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+  border-radius: 8px;
+}
+
+.note-picture-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--color-field);
+  border-radius: 50%;
+  background: var(--color-panel);
+  color: var(--color-ink);
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.note-picture-name + .note-picture-remove {
+  position: static;
+  margin-left: 6px;
+}
+
+@media (max-width: 600px) {
+  .note-picture-remove {
+    width: 44px;
+    height: 44px;
+  }
+}

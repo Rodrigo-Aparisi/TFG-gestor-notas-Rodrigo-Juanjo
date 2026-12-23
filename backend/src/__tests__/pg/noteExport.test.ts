@@ -128,6 +128,25 @@ it('lleva cada nota a su carpeta, con enlaces, imágenes, papelera, grupos y rec
   });
 });
 
+it('una imagen con sitio en el texto sale en él y no se repite al final', async () => {
+  const [{ attachment_id: image }] = await sql(
+    'SELECT attachment_id FROM note_attachments WHERE note_id=$1',
+    [f.note]
+  );
+  const content = `Antes ![[img:${image}]] después`;
+  await sql('UPDATE notes SET content=$2 WHERE id=$1', [f.note, content]);
+  const zip = await download('Owner');
+  const picture = `![](../Im%C3%A1genes/${f.note}-1.png)`;
+  const file = zip.text('Notas/Sintética.md')!;
+  expect(file).toContain(`Antes ${picture} después`);
+  expect(file.split(picture)).toHaveLength(2);
+  expect(zip.json.notes.find((n: { id: string }) => n.id === f.note)).toMatchObject({
+    content,
+    images: [`Imágenes/${f.note}-1.png`],
+    imageIds: [image],
+  });
+});
+
 it('quien recibe una nota no se lleva los datos que la web no le enseña', async () => {
   const [folder] = await sql(
     "INSERT INTO note_groups(name,user_id) VALUES('Carpeta privada',$1) RETURNING id",

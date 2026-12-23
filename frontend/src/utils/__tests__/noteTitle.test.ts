@@ -63,3 +63,11 @@ it.each([
 ])('el extracto no repite el nombre de la nota (%s, %s)', (title, content, expected) => {
   expect(noteExcerpt({ title, content })).toBe(expected);
 });
+
+it('la marca de una imagen no sale ni en el nombre ni en el extracto', () => {
+  const image = '![[img:22222222-2222-4222-8222-222222222222]]';
+  const note = { title: '', content: `${image}\nPlano ${image}\n${image}\nCocina` };
+  expect(noteTitle(note)).toBe('Plano');
+  expect(noteExcerpt(note)).toBe('Cocina');
+  expect(noteTitle({ title: '', content: image })).toBe('Nota vacía');
+});

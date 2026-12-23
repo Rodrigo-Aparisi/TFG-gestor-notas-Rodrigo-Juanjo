@@ -16,6 +16,10 @@ import {
   writeNote,
 } from '../../../__tests__/noteText';
 
+vi.mock('../../PrivateImage', () => ({
+  PrivateImage: ({ src, alt }: { src: string; alt: string }) => <img src={src} alt={alt} />,
+}));
+
 const note = { id: 'n1', title: 'Compra', content: 'Pan', version: 1 };
 const closing = { hasImages: () => false, trash: vi.fn().mockResolvedValue(undefined) };
 
@@ -24,11 +28,15 @@ const Page = ({
   first = note,
   readOnly = false,
   open: initial = true,
+  images,
+  onDeleteImage,
 }: {
   save: SaveNote<DraftNote>;
   first?: DraftNote;
   readOnly?: boolean;
   open?: boolean;
+  images?: { id: string; url: string }[];
+  onDeleteImage?: (id: string) => void;
 }) => {
   const drafts = useNoteDrafts<DraftNote>(save);
   const [open, setOpen] = useState(initial);
@@ -51,6 +59,8 @@ const Page = ({
             drafts={drafts}
             closing={closing}
             readOnly={readOnly}
+            images={images}
+            onDeleteImage={onDeleteImage}
             onClose={() => setOpen(false)}
             onOpenLink={vi.fn()}
           />
@@ -194,4 +204,19 @@ describe('abrir y cerrar', () => {
     expect(noteValue()).toBe('Pan y leche');
     expect(screen.getByRole('alert')).toBeInTheDocument();
   });
+});
+
+it('debajo del texto solo van las imágenes que no tienen sitio en él', async () => {
+  const id = (n: number) => `${n}`.repeat(8) + '-1111-4111-8111-111111111111';
+  const images = [1, 2].map(n => ({ id: id(n), url: `/api/media/notes/x/attachments/${id(n)}` }));
+  const onDeleteImage = vi.fn();
+  const first = { ...note, content: `Plano ![[img:${id(1)}]]` };
+  render(<Page save={saved()} first={first} images={images} onDeleteImage={onDeleteImage} />);
+  const below = () => document.querySelectorAll('.note-editor-images img');
+  expect(below()).toHaveLength(1);
+  await userEvent.click(document.querySelector('.note-editor-images button')!);
+  expect(onDeleteImage).toHaveBeenCalledWith(id(2));
+  await userEvent.click(screen.getByRole('button', { name: 'Quitar la imagen del texto' }));
+  expect(noteValue()).toBe('Plano ');
+  expect(below()).toHaveLength(2);
 });

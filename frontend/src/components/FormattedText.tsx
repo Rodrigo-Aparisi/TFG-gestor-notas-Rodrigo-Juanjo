@@ -3,7 +3,13 @@ import { useNoteLinks } from '../hooks/useNoteLinks';
 import { readLine, Segment } from '../utils/noteMarkdown';
 import '../styles/noteLinks.css';
 
-const styled = ({ text, bold, italic, link }: Segment, index: number) => {
+const styled = ({ text, bold, italic, link, image }: Segment, index: number) => {
+  if (image)
+    return (
+      <span key={index} className="note-picture-name">
+        {text}
+      </span>
+    );
   const words = link ? <span className={`note-link ${link.state}`}>{text}</span> : text;
   const inner = italic ? <em>{words}</em> : words;
   return <Fragment key={index}>{bold ? <strong>{inner}</strong> : inner}</Fragment>;

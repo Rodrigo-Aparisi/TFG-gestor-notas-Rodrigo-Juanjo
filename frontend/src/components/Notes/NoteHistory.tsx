@@ -13,7 +13,7 @@ import { isSessionClosedError } from '../../services/tokenStore';
 import { undoToast } from '../../services/undoToast';
 import { NoteConflictError } from '../../utils/apiError';
 import { getFriendlyErrorMessage } from '../../utils/errorMessages';
-import { nameLinks } from '../../utils/noteMarkdown';
+import { nameImages, nameLinks } from '../../utils/noteMarkdown';
 import { textDiff } from '../../utils/textDiff';
 import { FormattedText } from '../FormattedText';
 import { LocalIcon } from '../LocalIcon';
@@ -72,11 +72,14 @@ const marked = (changes: ReturnType<typeof textDiff>) =>
     return <React.Fragment key={index}>{value}</React.Fragment>;
   });
 
+/** Para comparar dos versiones: con nombres en lugar de ids. */
+const readable = (content: string) => nameLinks(nameImages(content));
+
 function Text({ now, before }: { now: VersionText; before: VersionText | null }) {
   const title = useMemo(() => before && marked(textDiff(before.title, now.title)), [before, now]);
   const links = useNoteLinks();
   const content = useMemo(
-    () => before && marked(textDiff(nameLinks(before.content), nameLinks(now.content))),
+    () => before && marked(textDiff(readable(before.content), readable(now.content))),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- los nombres cambian con `links`
     [before, now, links]
   );

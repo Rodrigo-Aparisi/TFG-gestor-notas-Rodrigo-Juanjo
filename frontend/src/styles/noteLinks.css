@@ -34,3 +34,9 @@ button.note-link:focus-visible {
   font-style: italic;
   text-decoration: none;
 }
+
+/* Donde iba una imagen que aquí no se enseña */
+.note-picture-name {
+  color: var(--color-muted);
+  font-style: italic;
+}
