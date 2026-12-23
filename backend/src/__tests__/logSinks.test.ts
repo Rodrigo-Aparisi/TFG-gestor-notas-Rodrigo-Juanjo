@@ -20,6 +20,8 @@ const safe: Record<string, string[]> = {
   'backend/src/controllers/auth.controller.ts': ['userResponse.id', 'user.id', 'userId'],
   // Tipo limitado a reminder/password_reset, intentos numéricos y reintento booleano o null; sin datos privados.
   'backend/src/email/jobs.ts': ['job.kind', 'job.attempts', 'willRetry'],
+  // Identificador interno (UUID) de la serie que no se pudo avanzar; ni título ni persona.
+  'backend/src/reminders/service.ts': ['series'],
   'backend/src/middleware/errorHandler.ts': ['error.statusCode'],
   'frontend/src/components/Notes/SharedNoteCard.tsx': ['apiError.response?.status'],
   'frontend/src/hooks/useTextEditor.ts': ['noteId'],
