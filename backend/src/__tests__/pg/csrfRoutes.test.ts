@@ -58,6 +58,7 @@ const rows: Record<string, string[]> = {
     'notes/:id/mark',
     'user-groups/:id/notes/:noteId/pin',
     'reminders/:id/status',
+    'reminders/:id/steps/:stepId',
   ],
   delete: [
     'notes/:id/permissions/:recipientUserId',

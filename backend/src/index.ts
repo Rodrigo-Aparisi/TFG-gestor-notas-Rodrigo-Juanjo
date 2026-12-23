@@ -60,6 +60,7 @@ async function main(): Promise<void> {
   const { createApp } = await import('./app');
   const { setupTrashCleanup } = await import('./utils/cleanupTasks');
   const { startEmailWorker } = await import('./email/worker');
+  const { startReminderWorker } = await import('./reminders/worker');
   const { createShutdown, trackRuns } = await import('./utils/shutdown');
   const app = createApp();
 
@@ -82,7 +83,7 @@ async function main(): Promise<void> {
     () => void tokenRuns.run(cleanupExpiredTokens),
     24 * 60 * 60 * 1000
   );
-  // Las tres tareas que el apagado para y espera; las dos últimas arrancan con el servidor.
+  // Las tareas que el apagado para y espera; todas menos la primera arrancan con el servidor.
   const tasks: ScheduledTask[] = [
     {
       name: 'limpieza de tokens',
@@ -98,7 +99,7 @@ async function main(): Promise<void> {
 
     // Iniciar tareas programadas
     tasks.push(setupTrashCleanup(), startEmailWorker({ intervalMs: 60000 }));
-    tasks.push(startAttachmentWorker(attachmentRepository(), uploadsDir));
+    tasks.push(startAttachmentWorker(attachmentRepository(), uploadsDir), startReminderWorker());
   });
 
   const shutdown = createShutdown({
