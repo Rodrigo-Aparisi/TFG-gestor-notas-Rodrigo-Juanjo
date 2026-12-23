@@ -99,10 +99,13 @@ const fitNotice = (fields: ReminderFields): ReminderFields => {
   return { ...fields, notice: fits[fits.length - 1]?.[0] ?? 0 };
 };
 
+/** De minutos antes de su hora a días antes. */
+export const allDayNotice = (minutes: number): number => (minutes === 1440 ? 1 : 0);
+
 export const setTime = (fields: ReminderFields, time: string | null): ReminderFields => {
   let { notice } = fields;
   if (notice !== null && (time === null) !== (fields.time === null)) {
-    if (time === null) notice = notice === 1440 ? 1 : 0;
+    if (time === null) notice = allDayNotice(notice);
     else notice = notice === 0 ? 0 : 1440;
   }
   return fitNotice({ ...fields, time, notice });

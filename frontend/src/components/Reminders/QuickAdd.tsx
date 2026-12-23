@@ -19,13 +19,23 @@ interface QuickAddProps {
   day: string;
   today: string;
   wide: boolean;
+  submitLabel?: string;
   onChange: (draft: QuickDraft) => void;
   onSave: (input: ReminderInput) => Promise<unknown>;
   onMore: () => void;
 }
 
 /** Escribir y dar a Intro: un recordatorio de todo el día. Lo demás, en "Más opciones". */
-export function QuickAdd({ draft, day, today, wide, onChange, onSave, onMore }: QuickAddProps) {
+export function QuickAdd({
+  draft,
+  day,
+  today,
+  wide,
+  submitLabel = 'Guardar',
+  onChange,
+  onSave,
+  onMore,
+}: QuickAddProps) {
   const [saving, setSaving] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const chosen = draft.day ?? day;
@@ -71,8 +81,8 @@ export function QuickAdd({ draft, day, today, wide, onChange, onSave, onMore }: 
       <button type="button" className="round-button" aria-label="Más opciones" onClick={onMore}>
         <FaEllipsisH aria-hidden />
       </button>
-      <button type="submit" className="btn-primary" aria-label="Guardar" disabled={saving}>
-        <span>Guardar</span>
+      <button type="submit" className="btn-primary" aria-label={submitLabel} disabled={saving}>
+        <span>{submitLabel}</span>
         <FaArrowUp aria-hidden />
       </button>
     </form>

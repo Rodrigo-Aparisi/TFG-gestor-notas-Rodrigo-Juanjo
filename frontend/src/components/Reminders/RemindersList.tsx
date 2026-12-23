@@ -1,7 +1,9 @@
-import { useMemo } from 'react';
-import { FaTimes } from 'react-icons/fa';
+import { useId, useMemo, useState } from 'react';
+import { FaChevronDown, FaChevronUp, FaTimes } from 'react-icons/fa';
 import type { RemindersData } from '../../hooks/useReminders';
 import type { Reminder } from '../../types';
+import { groupDays, groupDetail } from './CatchUp';
+import { LateGroup, lateGroups } from './late';
 import { byDate, dayOf, inSections, isPending, longDay, nextTimes } from './reminderDates';
 import { NextTimeRow, ReminderRow, RowActions } from './ReminderRow';
 
@@ -12,21 +14,19 @@ function Section({
   title,
   reminders,
   dated,
-  late,
   empty,
   actions,
 }: {
   title: string;
   reminders: Reminder[];
   dated: boolean;
-  late?: boolean;
   /** Lo que se dice sin ninguno. Sin texto, la sección no sale. */
   empty?: string;
   actions: RowActions;
 }) {
   if (!reminders.length && !empty) return null;
   return (
-    <section className={`reminder-section ${late ? 'late' : ''}`} aria-label={title}>
+    <section className="reminder-section" aria-label={title}>
       <h2>
         {title} {reminders.length > 0 && <span>{reminders.length}</span>}
       </h2>
@@ -39,6 +39,74 @@ function Section({
       ) : (
         <p className="quiet-text">{empty}</p>
       )}
+    </section>
+  );
+}
+
+/** Las veces atrasadas de una serie en una sola fila, que se abre para verlas una a una. */
+function LateGroupRow({ group, actions }: { group: LateGroup; actions: RowActions }) {
+  const [expanded, setExpanded] = useState(false);
+  const listId = useId();
+  const today = dayOf(actions.now);
+  const { reminders } = group;
+  return (
+    <li className="late-group">
+      <button
+        type="button"
+        className="reminder-open"
+        aria-expanded={expanded}
+        aria-controls={listId}
+        onClick={() => setExpanded(!expanded)}
+      >
+        {expanded ? <FaChevronUp aria-hidden /> : <FaChevronDown aria-hidden />}
+        <span className="reminder-text">
+          <span className="reminder-title">{reminders[reminders.length - 1].title}</span>
+          <span className="reminder-detail">{groupDetail(group, today)}</span>
+        </span>
+        <span className="reminder-when late">{groupDays(group, today)}</span>
+      </button>
+      <ul id={listId} hidden={!expanded}>
+        {expanded &&
+          reminders.map(reminder => (
+            <ReminderRow key={reminder.id} reminder={reminder} dated {...actions} />
+          ))}
+      </ul>
+    </li>
+  );
+}
+
+/** Lo atrasado, con el botón que lo resuelve de una vez. */
+function LateSection({
+  reminders,
+  groups,
+  onCatchUp,
+  actions,
+}: {
+  reminders: Reminder[];
+  groups: LateGroup[];
+  onCatchUp: () => void;
+  actions: RowActions;
+}) {
+  if (!reminders.length) return null;
+  return (
+    <section className="reminder-section late" aria-label="Atrasados">
+      <div className="late-head">
+        <h2>
+          Atrasados <span>{reminders.length}</span>
+        </h2>
+        <button type="button" className="btn-primary" onClick={onCatchUp}>
+          Ponerse al día
+        </button>
+      </div>
+      <ul>
+        {groups.map(group =>
+          group.reminders.length > 1 ? (
+            <LateGroupRow key={group.key} group={group} actions={actions} />
+          ) : (
+            <ReminderRow key={group.key} reminder={group.reminders[0]} dated {...actions} />
+          )
+        )}
+      </ul>
     </section>
   );
 }
@@ -79,6 +147,7 @@ export function RemindersList({
   searching,
   day,
   onClearDay,
+  onCatchUp,
   actions,
 }: {
   data: RemindersData;
@@ -88,10 +157,15 @@ export function RemindersList({
   /** Solo los de este día. */
   day: string | null;
   onClearDay: () => void;
+  onCatchUp: () => void;
   actions: RowActions;
 }) {
   const { now } = actions;
   const sections = useMemo(() => inSections(reminders, now), [reminders, now]);
+  const late = useMemo(
+    () => lateGroups(sections.late, data.reminders),
+    [sections.late, data.reminders]
+  );
   const done = useMemo(
     () => reminders.filter(reminder => !isPending(reminder)).sort(latestFirst),
     [reminders]
@@ -134,7 +208,12 @@ export function RemindersList({
         </p>
       ) : (
         <>
-          <Section title="Atrasados" reminders={sections.late} dated late actions={actions} />
+          <LateSection
+            reminders={sections.late}
+            groups={late}
+            onCatchUp={onCatchUp}
+            actions={actions}
+          />
           <Section
             title="Hoy"
             reminders={sections.today}

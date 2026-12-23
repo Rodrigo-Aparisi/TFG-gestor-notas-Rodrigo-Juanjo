@@ -1,7 +1,7 @@
 /** La página de recordatorios con su editor: solo la API es de mentira. */
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Toaster } from 'react-hot-toast';
+import toast, { Toaster } from 'react-hot-toast';
 import { type InitialEntry, MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import Reminders from '../Reminders';
 import { CancelConfirmOnNavigation, ConfirmHost } from '../../components/ConfirmHost';
@@ -20,6 +20,7 @@ vi.mock('../../services/api', () => ({
     searchReminders: vi.fn(),
     createReminder: vi.fn(),
     updateReminder: vi.fn(),
+    batchReminders: vi.fn(),
     updateReminderStatus: vi.fn(),
     setStep: vi.fn(),
     deleteReminder: vi.fn(),
@@ -70,7 +71,8 @@ const show = async (
       </FoldersProvider>
       <Here />
       <ConfirmHost />
-      <Toaster />
+      {/* Sin espera: un aviso cerrado al final de una prueba quitaría el de la siguiente. */}
+      <Toaster toastOptions={{ removeDelay: 1 }} />
     </MemoryRouter>
   );
   await waitFor(() =>
@@ -92,7 +94,10 @@ beforeEach(() => {
   api.getReminders.mockResolvedValue([]);
   api.searchReminders.mockResolvedValue([]);
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  toast.remove();
+  vi.useRealTimers();
+});
 
 it('reparte los pendientes por secciones y deja fuera lo completado', async () => {
   api.getPending.mockResolvedValue({
@@ -190,7 +195,11 @@ describe('el editor', () => {
     await userEvent.type(screen.getByLabelText('Detalles'), 'Calle Mayor');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(api.updateReminder).toHaveBeenCalledWith('Dentista', { description: 'Calle Mayor' });
+    expect(api.updateReminder).toHaveBeenCalledWith(
+      'Dentista',
+      { description: 'Calle Mayor' },
+      undefined
+    );
     expect(here.search).toBe('');
     await waitFor(() => expect(button(/^Dentista/)).toHaveFocus());
     expect(screen.getByText('Calle Mayor')).toBeVisible();
@@ -332,7 +341,11 @@ describe('el editor', () => {
     api.updateReminder.mockResolvedValue({ reminder: { ...old, repeat: null } });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(api.updateReminder).toHaveBeenLastCalledWith('Pastilla', { description: 'Con agua' });
+    expect(api.updateReminder).toHaveBeenLastCalledWith(
+      'Pastilla',
+      { description: 'Con agua' },
+      undefined
+    );
   });
 
   it('completar desde dentro guarda antes lo escrito', async () => {
@@ -434,9 +447,11 @@ it('guardar espera al paso que se está marcando y no lo desmarca', async () => 
   expect(api.updateReminder).not.toHaveBeenCalled();
   await act(async () => finish(marked));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect(api.updateReminder).toHaveBeenCalledExactlyOnceWith('Viaje', {
-    steps: saved.steps,
-  });
+  expect(api.updateReminder).toHaveBeenCalledExactlyOnceWith(
+    'Viaje',
+    { steps: saved.steps },
+    undefined
+  );
 });
 
 it('al completar con el teclado el foco pasa a la fila siguiente', async () => {
@@ -490,4 +505,97 @@ describe('lista o semana', () => {
     expect(here.search).toBe('');
     expect(button('Lista')).toHaveAttribute('aria-pressed', 'true');
   });
+});
+
+describe('mover uno que se repite', () => {
+  const pill = reminder('Pastilla', { seriesId: 's', repeat: daily });
+  const edit = async () => {
+    api.getPending.mockResolvedValue({ reminders: [pill], more: false });
+    api.updateReminder.mockResolvedValue({ reminder: pill });
+    await show('/reminders?reminder=Pastilla');
+    const dialog = within(await editor('Recordatorio: Pastilla'));
+    await userEvent.selectOptions(dialog.getByRole('combobox', { name: 'Hora' }), '11');
+    await userEvent.click(dialog.getByRole('button', { name: 'Guardar' }));
+    expect(api.updateReminder).not.toHaveBeenCalled();
+    return dialog;
+  };
+
+  it('«Solo esta vez» cambia esta y deja la repetición como estaba', async () => {
+    await edit();
+    expect(button(/^Solo esta vez/)).toHaveFocus();
+    await userEvent.click(button(/^Solo esta vez/));
+    const [id, patch, scope] = api.updateReminder.mock.calls[0]!;
+    expect([id, scope]).toEqual(['Pastilla', 'one']);
+    expect(patch).toMatchObject({ dateTime: new Date(2030, 0, 10, 11) });
+    expect(patch).not.toHaveProperty('repeat');
+  });
+
+  it('«Esta y las siguientes» lo guarda sin alcance, y seguir editando quita la pregunta', async () => {
+    const dialog = await edit();
+    await userEvent.type(screen.getByLabelText('Título del recordatorio'), ' roja');
+    expect(screen.queryByRole('button', { name: /^Solo esta vez/ })).toBeNull();
+    await userEvent.click(dialog.getByRole('button', { name: 'Guardar' }));
+    await userEvent.click(button(/^Esta y las siguientes/));
+    expect(api.updateReminder.mock.calls[0]![2]).toBeUndefined();
+  });
+});
+
+describe('ponerse al día', () => {
+  const late = [7, 8].map(day =>
+    reminder(`P${day}`, { title: 'Pastilla', seriesId: 's', dateTime: new Date(2030, 0, day, 9) })
+  );
+  beforeEach(() => {
+    api.getPending.mockResolvedValue({
+      reminders: [...late, reminder('P10', { title: 'Pastilla', seriesId: 's', repeat: daily })],
+      more: false,
+    });
+    api.batchReminders.mockImplementation(async items =>
+      items.map(item => ({
+        reminder: { ...late.find(({ id }) => id === item.id)!, ...item },
+      }))
+    );
+  });
+
+  it('las veces de una serie van en una fila; «Dejar solo la última» se puede deshacer', async () => {
+    await show();
+    expect(section('Atrasados').queryByRole('checkbox')).toBeNull();
+    await userEvent.click(button('Ponerse al día'));
+    const dialog = within(screen.getByRole('dialog', { name: 'Ponerse al día' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Dejar solo la última' }));
+    expect(api.batchReminders).toHaveBeenLastCalledWith([{ id: 'P7', statusId: 2 }]);
+    expect(dialog.queryByRole('button', { name: 'Dejar solo la última' })).toBeNull();
+    expect(dialog.getByRole('button', { name: 'Hecho' })).toBeVisible();
+    await userEvent.click(await screen.findByRole('button', { name: 'Deshacer' }));
+    expect(api.batchReminders).toHaveBeenLastCalledWith([{ id: 'P7', statusId: 1 }]);
+    expect(await dialog.findByRole('button', { name: 'Dejar solo la última' })).toBeVisible();
+  });
+
+  it('si han llegado solo una parte, no ofrece dejar la última', async () => {
+    api.getPending.mockResolvedValue({
+      reminders: Array.from({ length: 1000 }, (_, n) =>
+        reminder(`x${n}`, { seriesId: 's', dateTime: new Date(2030, 0, 1, 9, 0, n) })
+      ),
+      more: true,
+    });
+    await show();
+    await userEvent.click(button('Ponerse al día'));
+    expect(button('Hechas las 1000')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Dejar solo la última' })).toBeNull();
+  });
+});
+
+it('el filtro de carpeta enseña solo lo suyo', async () => {
+  vi.mocked(noteService.getGroups).mockResolvedValue({
+    groups: [{ id: '3', name: 'Casa', color: '#fff' }],
+  } as never);
+  api.getPending.mockResolvedValue({
+    reminders: [reminder('Dentista'), reminder('Persiana', { folderId: 3 })],
+    more: false,
+  });
+  await show();
+  await userEvent.click(await screen.findByRole('button', { name: 'Casa' }));
+  expect(screen.queryByText('Dentista')).toBeNull();
+  expect(screen.getByText('Persiana')).toBeVisible();
+  await userEvent.click(button('Todas'));
+  expect(screen.getByText('Dentista')).toBeVisible();
 });

@@ -581,6 +581,43 @@
   border-radius: 8px;
 }
 
+/* Al mover uno que se repite, las dos respuestas ocupan el sitio de Guardar */
+.move-scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.move-scope button {
+  flex: 1 1 220px;
+  padding: 9px 14px;
+  border: 1px solid var(--color-gold);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.move-scope button:hover {
+  background-color: var(--color-chosen);
+}
+
+.move-scope button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.move-scope strong,
+.move-scope span {
+  display: block;
+}
+
+.move-scope span {
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
 @media (min-width: 1024px) {
   .reminder-editor {
     max-width: 880px;

@@ -1,11 +1,14 @@
 import React from 'react';
 import { CloseNote, isNewNoteId } from '../../services/draftStore';
 import { NoteDrafts } from '../../hooks/useNoteDrafts';
+import type { NoteRemindersData } from '../../hooks/useNoteReminders';
 import { Note } from '../../types';
 import { noteTitle } from '../../utils/noteTitle';
 import { ActionMenuItem } from '../ActionMenu';
+import type { ReminderDraft } from '../Reminders/reminderForm';
 import { NoteEditor } from './NoteEditor';
 import { NoteEditorHost } from './NoteEditorHost';
+import { NoteReminders } from './NoteReminders';
 
 interface PersonalEditorProps {
   note: Note;
@@ -23,7 +26,10 @@ interface PersonalEditorProps {
   onTogglePin: (id: string) => void;
   onShare: (id: string) => void;
   onSelect: (id: string) => void;
-  onRemind: (title: string) => void;
+  reminders: NoteRemindersData;
+  onOpenReminder: (id: string) => void;
+  /** Uno nuevo en el editor. Sin borrador, lleva el nombre de la nota. */
+  onRemind: (title: string, draft?: ReminderDraft) => void;
   onExport: (format: string, id: string) => void;
   onDelete: (id: string) => void;
   /** Al recuperar una versión del historial. */
@@ -45,6 +51,8 @@ const PersonalEditor: React.FC<PersonalEditorProps> = ({
   onTogglePin,
   onShare,
   onSelect,
+  reminders,
+  onOpenReminder,
   onRemind,
   onExport,
   onDelete,
@@ -84,6 +92,16 @@ const PersonalEditor: React.FC<PersonalEditorProps> = ({
         onAddImage={file => void addImage(file)}
         onDeleteImage={image => void onDeleteImage(id, image)}
         uploading={uploading}
+        below={
+          saved && (
+            <NoteReminders
+              noteId={id}
+              data={reminders}
+              onOpen={onOpenReminder}
+              onNew={draft => onRemind(name, draft)}
+            />
+          )
+        }
         pinned={note.is_pinned}
         onTogglePin={saved ? () => onTogglePin(id) : undefined}
         onShare={saved ? () => onShare(id) : undefined}

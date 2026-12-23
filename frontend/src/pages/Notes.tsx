@@ -15,7 +15,9 @@ import { useNoteView, useRoomForPanel } from '../hooks/useNoteView';
 import { useNotes } from '../hooks/useNotes';
 import { useOpenedNote } from '../hooks/useOpenedNote';
 import { useOpenNote } from '../hooks/useOpenNote';
+import { useNoteReminders } from '../hooks/useNoteReminders';
 import { NEW_REMINDER, useOpenReminder } from '../hooks/useOpenReminder';
+import type { ReminderDraft } from '../components/Reminders/reminderForm';
 import { isNewNoteId } from '../services/draftStore';
 import { Note } from '../types';
 import { noteTitle } from '../utils/noteTitle';
@@ -101,7 +103,7 @@ const Notes: React.FC = () => {
   }, [folderFor, handleCreateGroup, handleSaveGroup]);
 
   const [sharingNoteId, setSharingNoteId] = useState<string | null>(null);
-  const [remindName, setRemindName] = useState<string | null>(null);
+  const [remind, setRemind] = useState<{ title: string; draft?: ReminderDraft } | null>(null);
   const openReminder = useOpenReminder();
 
   const opened = useOpenedNote({
@@ -111,6 +113,9 @@ const Notes: React.FC = () => {
     blank: blankNote,
     ready: !notesFetching && !notesError,
   });
+
+  const savedId = opened && !isNewNoteId(opened.id) ? opened.id : null;
+  const noteReminders = useNoteReminders(savedId);
 
   const [view, setView] = useNoteView();
   const room = useRoomForPanel();
@@ -209,8 +214,10 @@ const Notes: React.FC = () => {
               openNote.close();
               if (!markedNotes.includes(id)) void handleToggleMark(id);
             }}
-            onRemind={name => {
-              setRemindName(name);
+            reminders={noteReminders}
+            onOpenReminder={openReminder.open}
+            onRemind={(title, draft) => {
+              setRemind({ title, draft });
               openReminder.open(NEW_REMINDER);
             }}
             onRestored={showSaved}
@@ -227,11 +234,13 @@ const Notes: React.FC = () => {
           onClose={() => setSharingNoteId(null)}
         />
       )}
-      {openReminder.id === NEW_REMINDER && opened && !isNewNoteId(opened.id) && (
+      {openReminder.id !== null && opened && savedId && (
         <NoteReminder
           opened={openReminder}
-          noteId={opened.id}
-          title={remindName ?? noteTitle(opened)}
+          noteId={savedId}
+          title={remind?.title ?? noteTitle(opened)}
+          draft={remind?.draft ?? null}
+          data={noteReminders}
         />
       )}
     </NotesProvider>

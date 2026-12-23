@@ -3,7 +3,9 @@
   padding: 18px 26px 26px;
 }
 
-.reminders-page ul {
+.reminders-page ul,
+.catch-up ul,
+.note-reminders ul {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -111,6 +113,56 @@
 .reminders-error p {
   flex: 1 1 200px;
   margin: 0;
+}
+
+.folder-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.folder-filter .pill {
+  max-width: 100%;
+}
+
+.folder-filter .pill > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.late-notice,
+.late-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.late-notice {
+  margin-bottom: 14px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background-color: var(--color-card);
+}
+
+.late-notice p {
+  margin: 0;
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.late-head {
+  margin-bottom: 4px;
+}
+
+.late-notice > .btn-primary,
+.late-head > .btn-primary {
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 8px;
 }
 
 .empty-reminders {
@@ -227,6 +279,82 @@
 .reminder-row:hover,
 .next-time:hover {
   background-color: var(--color-panel);
+}
+
+/* Las veces atrasadas de una serie, en una fila que se abre */
+.late-group {
+  border-bottom: 1px solid var(--color-line);
+}
+
+.late-group > .reminder-open {
+  padding: 12px 6px 12px 0;
+}
+
+.late-group > .reminder-open:hover {
+  background-color: var(--color-panel);
+}
+
+.late-group > .reminder-open > svg {
+  flex-shrink: 0;
+  width: 40px;
+  margin-right: -4px;
+  color: var(--color-muted);
+  font-size: 0.8rem;
+  line-height: 1.5rem;
+  align-self: center;
+}
+
+.late-group .reminder-text {
+  flex: 1;
+}
+
+.late-group > ul {
+  padding-left: 32px;
+}
+
+.late-group .reminder-row:last-child {
+  border-bottom: none;
+}
+
+/* Ponerse al día */
+.catch-up p {
+  margin: 0;
+  padding: 24px 0;
+  color: var(--color-muted);
+  text-align: center;
+}
+
+.catch-up li {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.catch-up li:first-child {
+  padding-top: 0;
+}
+
+.catch-up-what {
+  display: flex;
+  flex-direction: column;
+}
+
+.catch-up-do {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.catch-up-do .pill {
+  min-height: 40px;
+  color: var(--color-ink);
+}
+
+.catch-up > .btn-primary {
+  width: 100%;
+  margin-top: 16px;
 }
 
 .reminder-main {
@@ -350,7 +478,8 @@
   white-space: nowrap;
 }
 
-.reminders-page .reminder-steps {
+.reminders-page .reminder-steps,
+.note-reminders .reminder-steps {
   padding-bottom: 8px;
 }
 
@@ -583,7 +712,48 @@
   background-color: var(--color-on-gold);
 }
 
+/* Dentro de la nota: la lista se desplaza sola para no quitarle el sitio al texto */
+.note-reminders {
+  flex-shrink: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-line);
+}
+
+.note-reminders h2 {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.note-reminders > ul {
+  max-height: min(26vh, 220px);
+  margin-bottom: 8px;
+  overflow-y: auto;
+}
+
+.note-reminders .quick-add {
+  margin-bottom: 0;
+}
+
+/* La nota acaba justo debajo: el mes se abre hacia arriba */
+.note-reminders .day-popover {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.note-reminders-error {
+  margin: 0 0 8px;
+  color: var(--color-danger);
+  font-size: 0.9rem;
+}
+
 @media (max-width: 768px) {
+  /* Una fila y media: se ve que hay más */
+  .note-reminders > ul {
+    max-height: 96px;
+  }
+
   .reminders-page {
     padding: 12px 14px 18px;
   }

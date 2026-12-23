@@ -44,12 +44,15 @@ interface ReminderRowProps extends RowActions {
   reminder: Reminder;
   /** Con el día, además de la hora. */
   dated: boolean;
+  /** Ya se está en su nota: no hace falta el enlace. */
+  inNote?: boolean;
 }
 
 /** Un recordatorio en la lista: completar, abrir, y marcar sus pasos sin abrirlo. */
 export function ReminderRow({
   reminder,
   dated,
+  inNote = false,
   now,
   busy,
   folders,
@@ -59,7 +62,8 @@ export function ReminderRow({
 }: ReminderRowProps) {
   const [expanded, setExpanded] = useState(false);
   const stepsId = useId();
-  const { steps, note } = reminder;
+  const { steps } = reminder;
+  const note = inNote || reminder.note?.isDeleted ? null : reminder.note;
   const today = dayOf(now);
   const isBusy = busy.has(reminder.id);
   const done = isPending(reminder) === isBusy;
@@ -103,7 +107,7 @@ export function ReminderRow({
             </span>
           )}
         </button>
-        {(steps.length > 0 || (note && !note.isDeleted)) && (
+        {(steps.length > 0 || note) && (
           <div className="reminder-extras">
             {steps.length > 0 && (
               <button
@@ -117,7 +121,7 @@ export function ReminderRow({
                 <FaTasks aria-hidden /> {steps.filter(isStepDone).length}/{steps.length}
               </button>
             )}
-            {note && !note.isDeleted && (
+            {note && (
               <Link className="reminder-extra" to={`/notes?note=${note.id}`}>
                 <FaStickyNote aria-hidden /> <span>{noteTitle(note)}</span>
               </Link>

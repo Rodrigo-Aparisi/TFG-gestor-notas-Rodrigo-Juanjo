@@ -41,7 +41,7 @@ interface ReminderEditorProps {
   onDirty: (dirty: boolean) => void;
   onClose: () => void;
   /** Guarda y cierra. Si falla, lo escrito sigue aquí. */
-  onSave: (inputFor: InputFor) => Promise<void>;
+  onSave: (inputFor: InputFor, scope?: 'one') => Promise<void>;
   onDelete?: (scope?: 'one' | 'all') => Promise<void>;
   /** Completa o recupera, y cierra; antes guarda lo que haya cambiado. */
   onToggle?: (inputFor: InputFor | null) => Promise<void>;
@@ -112,6 +112,9 @@ export function ReminderEditor({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [failed, setFailed] = useState('');
   const [working, setWorking] = useState(false);
+  // Al mover uno que se repite sin tocar la repetición no se sabe si es solo esta vez.
+  const [ruleTouched, setRuleTouched] = useState(false);
+  const [asking, setAsking] = useState(false);
   if (reminder && original !== reminder) {
     // Lo que llega con el editor abierto no pisa lo que se ha escrito.
     const next = rebase(fields, initial, reminder);
@@ -139,6 +142,7 @@ export function ReminderEditor({
     if (working) return;
     setFields(next);
     setErrors({});
+    setAsking(false);
   };
   const set = (patch: Partial<ReminderFields>) => change({ ...fields, ...patch });
 
@@ -162,8 +166,13 @@ export function ReminderEditor({
   const save = (event: FormEvent) => {
     event.preventDefault();
     if (before && !dirty) return close();
-    if (valid()) void run(() => onSave(inputFor(fields, before)), 'No se pudo guardar');
+    if (!valid()) return;
+    const moved = fields.day !== initial.day || fields.time !== initial.time;
+    if (original?.repeat && pending && fields.repeat && moved && !ruleTouched) setAsking(true);
+    else send(fields);
   };
+  const send = (written: ReminderFields, scope?: 'one') =>
+    void run(() => onSave(inputFor(written, before), scope), 'No se pudo guardar');
   const toggle = () => {
     if (!dirty || valid())
       void run(
@@ -174,6 +183,15 @@ export function ReminderEditor({
   const remove = (scope?: 'one' | 'all') =>
     void run(() => onDelete!(scope), 'No se pudo borrar el recordatorio');
 
+  const firstAnswer = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (asking) firstAnswer.current?.focus();
+  }, [asking]);
+  const moveAllText =
+    fields.day === initial.day
+      ? 'Cambia la hora de toda la repetición.'
+      : 'Cambia el día de toda la repetición.';
+
   const notices = noticesFor(fields);
   const folders = groups.filter(folder => !folder.isDefault);
   const days: [string, string][] = [
@@ -181,7 +199,9 @@ export function ReminderEditor({
     ['Mañana', addDays(today, 1)],
     ['En una semana', addDays(today, 7)],
   ];
-  const pickDay = (day: string) => change(setDay(fields, day));
+  // Se parte de la repetición que tenía: ir probando días no los va sumando.
+  const pickDay = (day: string) =>
+    change(setDay(ruleTouched ? fields : { ...fields, repeat: initial.repeat }, day));
   // Uno atrasado conserva su día, aunque ya no se pueda elegir.
   const time = (
     <div className="field-row">
@@ -324,7 +344,15 @@ export function ReminderEditor({
                 </>
               )}
               {canRepeat(original) && (
-                <RepeatFields fields={fields} reminder={original} today={today} onChange={change} />
+                <RepeatFields
+                  fields={fields}
+                  reminder={original}
+                  today={today}
+                  onChange={next => {
+                    setRuleTouched(true);
+                    change(next);
+                  }}
+                />
               )}
               <div className="field-row">
                 <label htmlFor="reminder-notice">Correo</label>
@@ -407,9 +435,31 @@ export function ReminderEditor({
                 {failed}
               </p>
             )}
-            <button type="submit" className="btn-primary" disabled={working}>
-              {working ? 'Guardando...' : 'Guardar'}
-            </button>
+            {asking ? (
+              <div
+                className="move-scope"
+                role="group"
+                aria-label="Este recordatorio se repite. ¿Qué quieres cambiar?"
+              >
+                <button
+                  ref={firstAnswer}
+                  type="button"
+                  disabled={working}
+                  onClick={() => send({ ...fields, repeat: initial.repeat }, 'one')}
+                >
+                  <strong>Solo esta vez</strong>
+                  <span>Las siguientes se quedan en su día.</span>
+                </button>
+                <button type="button" disabled={working} onClick={() => send(fields)}>
+                  <strong>Esta y las siguientes</strong>
+                  <span>{moveAllText}</span>
+                </button>
+              </div>
+            ) : (
+              <button type="submit" className="btn-primary" disabled={working}>
+                {working ? 'Guardando...' : 'Guardar'}
+              </button>
+            )}
           </div>
         </form>
       </div>

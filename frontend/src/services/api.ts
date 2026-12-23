@@ -3,7 +3,7 @@ import { getFriendlyErrorMessage } from '../utils/errorMessages';
 import { acceptMedia } from '../utils/mediaDescriptor';
 import axios, { InternalAxiosRequestConfig } from 'axios';
 import { authService } from './auth';
-import type { Reminder, ReminderChange, ReminderInput, User } from '../types';
+import type { BatchItem, Reminder, ReminderChange, ReminderInput, User } from '../types';
 import { authEvents, emitSessionExpired, PRIVATE_SESSION_CLOSED_EVENT } from '../utils/authEvents';
 import { isSessionClosedError, sessionClosedError, tokenStore } from './tokenStore';
 import { sessionVersion, synchronizeSession } from './sessionLifecycle';
@@ -504,8 +504,28 @@ export const calendarService = {
   },
 
   /** Solo cambia los campos que se envían. */
-  updateReminder: async (id: string, patch: Partial<ReminderInput>): Promise<ReminderChange> =>
-    toChange((await api.put(`/reminders/${id}`, patch)).data),
+  updateReminder: async (
+    id: string,
+    patch: Partial<ReminderInput>,
+    /** En una serie, `one` cambia solo esta vez. */
+    scope?: 'one'
+  ): Promise<ReminderChange> =>
+    toChange((await api.put(`/reminders/${id}`, { ...patch, ...(scope && { scope }) })).data),
+
+  /** Completa o cambia de fecha varios: todos o ninguno. */
+  batchReminders: async (items: BatchItem[]): Promise<ReminderChange[]> => {
+    const { data } = await api.post<{ changes: Parameters<typeof toChange>[0][] }>(
+      '/reminders/batch',
+      { items }
+    );
+    return data.changes.map(toChange);
+  },
+
+  /** Los pendientes de una nota. */
+  getNoteReminders: async (noteId: string): Promise<Reminder[]> => {
+    const { data } = await api.get<{ reminders: WireReminder[] }>(`/reminders/note/${noteId}`);
+    return data.reminders.map(toReminder);
+  },
 
   updateReminderStatus: async (id: string, statusId: number): Promise<ReminderChange> =>
     toChange((await api.patch(`/reminders/${id}/status`, { statusId })).data),

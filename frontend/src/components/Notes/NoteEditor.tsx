@@ -31,6 +31,8 @@ interface NoteEditorProps<T extends DraftNote> {
   onAddImage?: (file: File) => void;
   onDeleteImage?: (id: string) => void;
   uploading?: boolean;
+  /** Lo que va debajo del texto: sus recordatorios. */
+  below?: React.ReactNode;
   pinned?: boolean;
   onTogglePin?: () => void;
   onShare?: () => void;
@@ -58,6 +60,7 @@ export function NoteEditor<T extends DraftNote>({
   onAddImage,
   onDeleteImage,
   uploading = false,
+  below,
   pinned = false,
   onTogglePin,
   onShare,
@@ -212,6 +215,7 @@ export function NoteEditor<T extends DraftNote>({
             ))}
           </div>
         )}
+        {below}
       </div>
       {!readOnly && (
         <div className="note-editor-tools">

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { FaCalendarWeek, FaListUl, FaSearch, FaTimes } from 'react-icons/fa';
 import { useLocation } from 'react-router-dom';
+import { CatchUp } from '../components/Reminders/CatchUp';
+import { lateGroups } from '../components/Reminders/late';
 import { Month } from '../components/Reminders/Month';
 import { plain } from '../components/Reminders/plain';
 import { EMPTY_DRAFT, QuickAdd } from '../components/Reminders/QuickAdd';
@@ -9,6 +11,7 @@ import {
   addDays,
   dayOf,
   isDay,
+  isLate,
   isPending,
   nextTimes,
   weekStart,
@@ -67,9 +70,25 @@ export default function Reminders() {
         : {};
 
   const data = useReminders({ ...range, search, today });
-  const { reminders, byId, loaded, busy, toggle, toggleStep, create, save, remove, refresh } = data;
+  const { byId, loaded, busy, toggle, toggleStep, create, save, remove, refresh } = data;
   const { groups } = useFolders();
   const folders = useMemo(() => new Map(groups.map(group => [group.id, group])), [groups]);
+
+  // Solo una carpeta, en la lista, en la semana y al ponerse al día. No se guarda entre visitas.
+  const [folderId, setFolderId] = useState<string | null>(null);
+  const folder = folderId === null ? undefined : folders.get(folderId);
+  const used = useMemo(() => {
+    const ids = new Set(data.reminders.map(reminder => String(reminder.folderId)));
+    return groups.filter(({ id }) => ids.has(id) || id === folderId);
+  }, [data.reminders, groups, folderId]);
+  const reminders = useMemo(
+    () =>
+      folder
+        ? data.reminders.filter(reminder => String(reminder.folderId) === folder.id)
+        : data.reminders,
+    [data.reminders, folder]
+  );
+  const inFolder = folder ? { folderId: Number(folder.id) } : {};
 
   const opened = useOpenReminder();
   const [quick, setQuick] = useState(EMPTY_DRAFT);
@@ -79,7 +98,7 @@ export default function Reminders() {
     if (opened.id === null) setDraft(null);
   }, [opened.id]);
   const openNew = (fields: ReminderDraft, fromQuick = false) => {
-    setDraft({ fields, quick: fromQuick });
+    setDraft({ fields: { ...inFolder, ...fields }, quick: fromQuick });
     opened.open(NEW_REMINDER);
   };
   const addDay = day && day > today ? day : today;
@@ -140,6 +159,9 @@ export default function Reminders() {
     () => (query ? reminders.filter(reminder => contains(reminder, query)) : reminders),
     [reminders, query]
   );
+  const late = useMemo(() => found.filter(reminder => isLate(reminder, now)), [found, now]);
+  const [catchingUp, setCatchingUp] = useState(false);
+  const catchUp = () => setCatchingUp(true);
   const actions: RowActions = {
     now,
     busy,
@@ -199,6 +221,38 @@ export default function Reminders() {
         )}
       </header>
 
+      {used.length > 0 && (
+        <div className="folder-filter" role="group" aria-label="Carpeta">
+          <button
+            type="button"
+            className="pill"
+            aria-pressed={!folder}
+            onClick={() => setFolderId(null)}
+          >
+            Todas
+          </button>
+          {used.map(({ id, name, color }) => (
+            <button
+              key={id}
+              type="button"
+              className="pill"
+              aria-pressed={folder?.id === id}
+              onClick={() => setFolderId(id)}
+            >
+              <i className="folder-dot" style={{ backgroundColor: color }} />
+              <span>{name}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {loaded && view === 'week' && !query && late.length > 0 && (
+        <div className="late-notice">
+          <p>{late.length === 1 ? '1 atrasado' : `${late.length} atrasados`}</p>
+          <button type="button" className="btn-primary" onClick={catchUp}>
+            Ponerse al día
+          </button>
+        </div>
+      )}
       {data.loadError && (
         <div role="alert" className="reminders-error">
           <p>{data.loadError}</p>
@@ -237,7 +291,7 @@ export default function Reminders() {
                 today={today}
                 wide={wide}
                 onChange={setQuick}
-                onSave={create}
+                onSave={input => create({ ...input, ...inFolder })}
                 onMore={() =>
                   openNew({ title: quick.title.trim(), day: quick.day ?? addDay }, true)
                 }
@@ -249,6 +303,7 @@ export default function Reminders() {
               searching={!!query}
               day={view === 'list' ? day : null}
               onClearDay={() => setDay(null)}
+              onCatchUp={catchUp}
               actions={actions}
             />
           </div>
@@ -265,11 +320,22 @@ export default function Reminders() {
         </div>
       )}
 
+      {catchingUp && (
+        <CatchUp
+          groups={lateGroups(late, data.reminders)}
+          // Solo llegan los 1000 primeros: si todos son atrasados, puede haber más.
+          partial={data.more && data.reminders.filter(r => isLate(r, now)).length >= 1000}
+          now={now}
+          onBatch={data.batch}
+          onClose={() => setCatchingUp(false)}
+          returnFocus={() => root.current?.querySelector('.view-switch button') ?? null}
+        />
+      )}
       {isNew && (
         <ReminderEditor
           key={NEW_REMINDER}
           reminder={null}
-          draft={draft?.fields ?? { day: addDay }}
+          draft={draft?.fields ?? { ...inFolder, day: addDay }}
           now={now}
           onDirty={onDirty}
           onClose={() => void opened.close()}
@@ -289,8 +355,8 @@ export default function Reminders() {
           now={now}
           onDirty={onDirty}
           onClose={() => void opened.close()}
-          onSave={async inputFor => {
-            await save(open, inputFor);
+          onSave={async (inputFor, scope) => {
+            await save(open, inputFor, scope);
             toast.success('Recordatorio guardado');
             leave();
           }}
