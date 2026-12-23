@@ -148,6 +148,7 @@ async function write<T extends DraftNote>(
     const data = error as { note?: DraftNote; response?: { data?: { note?: DraftNote } } };
     const other = data.note ?? data.response?.data?.note;
     if (getErrorCode(error) === 'NOTE_CONFLICT' && other) {
+      entry.born = false; // alguien más la ha tocado: ya no es solo un borrador
       entry.other = other;
       entry.state = 'conflict';
       entry.message = 'La nota ha cambiado. Tu texto sigue aquí.';

@@ -165,6 +165,29 @@ it('tras recuperarla deja de contar como recién creada, aunque se vuelva a vaci
   expect(trash).not.toHaveBeenCalled();
 });
 
+it.each(['takeOther', 'useMine'] as const)(
+  'una nota nueva recuperada con un conflicto por medio no va a la papelera (%s)',
+  async choice => {
+    const { result, save, trash, hasImages, type } = mount();
+    type('Uno');
+    await act(() => result.current.commit(blank));
+    type('');
+    await act(() => result.current.commit(blank));
+    type('Otra cosa');
+    const recovered = { id: 'real', title: '', content: 'Uno', version: 3 };
+    save.mockRejectedValueOnce({
+      response: { status: 409, data: { code: 'NOTE_CONFLICT', note: recovered } },
+    });
+    await act(() => result.current.commit(blank));
+    expect(draftStore.get('notes:real')?.state).toBe('conflict');
+    await act(async () => result.current[choice](recovered));
+    act(() => result.current.setField(recovered, 'content', ''));
+    await act(() => result.current.close(recovered, { trash, hasImages }));
+    expect(trash).not.toHaveBeenCalled();
+    expect(save).toHaveBeenLastCalledWith('real', { content: '' }, expect.any(Number));
+  }
+);
+
 it('vaciar una nota que ya existía la guarda vacía, sin papelera', async () => {
   const { result, save, trash, hasImages } = mount();
   const old = { id: 'vieja', title: '', content: 'Texto', version: 4 };
