@@ -74,7 +74,9 @@ En un equipo sin sesión abierta, como una Raspberry Pi, hace falta además `log
 - **Enlaces**: `[[otra nota]]` funciona en los dos sitios. Si Obsidian pregunta si quieres actualizar los enlaces al
   renombrar, di que sí.
 - **Tareas, negrita, listas y títulos**: igual en los dos.
-- **Imágenes**: bajan a la carpeta `Imágenes` y se ven al final de la nota.
+- **Imágenes**: las que pegas en Obsidian suben con la nota y la web las enseña en su sitio del texto. Las que subes
+  desde la web bajan a la carpeta `Imágenes` y se ven al final de la nota. El programa nunca borra ni cambia un archivo
+  de imagen tuyo.
 - **Propiedades**: las tuyas, como `tags`, se conservan en el archivo y no suben. No toques `olympus_id`: es lo que
   une el archivo con su nota.
 
@@ -96,7 +98,12 @@ Los archivos tocados hace menos de diez segundos esperan a la pasada siguiente, 
 
 ## Lo que todavía no hace
 
-- Las imágenes que pegues en Obsidian no suben a Olympus: se quedan en la bóveda y el programa lo avisa.
+- Suben imágenes JPG, PNG, WebP y GIF de hasta 10 MB, y diez por nota. Las que no caben se quedan en la bóveda, el
+  texto sube igual y `estado` dice cuáles son y por qué.
+- Si la conexión se corta mientras sube una imagen, el programa la vuelve a intentar a los diez minutos.
+- Si cambias el contenido de una imagen sin cambiarle el nombre, en Olympus sigue la de antes.
+- Quitar la imagen del texto no la borra de la nota: pasa a verse al final. Se borra desde la web.
+- Quitarla en la web deja en Obsidian tu archivo y el texto como estaban, y no vuelve a subir.
 - Solo van tus notas: las compartidas contigo y las de grupos no.
 - Los recordatorios no pasan a Obsidian.
 - Renombrar una carpeta entera en Obsidian crea la nueva en Olympus y deja la vieja vacía.

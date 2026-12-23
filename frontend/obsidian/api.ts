@@ -44,9 +44,11 @@ export interface Api {
   trash(id: string, rev: string): Promise<void>;
   folder(name: string): Promise<number>;
   image(id: string): Promise<Buffer | undefined>;
+  /** Con el mismo id se puede repetir. `removed`: subió, y ya la han quitado en Olympus. */
+  upload(note: string, id: string, bytes: Buffer, type: string): Promise<'attached' | 'removed'>;
 }
 
-/** Olympus ha dicho que no a una petición concreta. */
+/** Olympus ha dicho que no a una petición concreta. Estado 0: ni siquiera ha llegado. */
 export class Refused extends Error {
   constructor(
     readonly status: number,
@@ -78,6 +80,8 @@ export function serverUrl(text: string): string {
 const safeSegment = (name: unknown): boolean =>
   typeof name === 'string' && !!name && !name.startsWith('.') && !/[\\/\p{Cc}]/u.test(name);
 const FORMATS = ['png', 'jpeg', 'webp', 'gif', 'avif'];
+const badKey = () =>
+  new Stop('La llave no vale o ha caducado. Crea otra en Ajustes y vuelve a preparar.');
 const strange = () => new Stop('Olympus ha contestado algo que este programa no entiende.');
 
 const wait = (ms: number) => new Promise(done => setTimeout(done, ms));
@@ -120,7 +124,7 @@ export function openApi(server: string, key: string): Api {
       }
       const error = ((await response.json().catch(() => ({}))) as { error?: Refused }).error;
       if (response.status === 401) {
-        throw new Stop('La llave no vale o ha caducado. Crea otra en Ajustes y vuelve a preparar.');
+        throw badKey();
       }
       if (response.status >= 500 || response.status === 429) {
         throw new Stop('Olympus no puede contestar ahora mismo.');
@@ -187,6 +191,34 @@ export function openApi(server: string, key: string): Api {
         }
         throw error;
       }
+    },
+    /** Sin reintentos ni parar la pasada: una imagen que no sube no frena los textos. */
+    async upload(note, id, bytes, type) {
+      let response: Response;
+      let answer: { state?: string; error?: { code?: string; message?: string } };
+      try {
+        response = await fetch(`${server}/api/obsidian/notes/${note}/images/${id}`, {
+          method: 'PUT',
+          redirect: 'error',
+          signal: AbortSignal.timeout(60_000),
+          headers: { Authorization: `Bearer ${key}`, 'Content-Type': type },
+          body: new Uint8Array(bytes),
+        });
+        answer = await response.json().catch(() => ({}));
+      } catch {
+        throw new Refused(0, undefined, 'no se ha podido enviar');
+      }
+      if (response.status === 401) {
+        throw badKey();
+      }
+      if (!response.ok) {
+        const { code, message } = answer.error ?? {};
+        throw new Refused(response.status, code, message ?? 'Olympus no la ha admitido');
+      }
+      if (answer.state !== 'attached' && answer.state !== 'removed') {
+        throw strange();
+      }
+      return answer.state;
     },
   };
 }

@@ -14,6 +14,8 @@ export function fakeOlympus() {
   const notes = new Map<string, Note>();
   /** Lo que el programa ha cambiado aquí, en orden. */
   const writes: string[] = [];
+  /** Los bytes de cada imagen subida, aunque ya la hayan quitado de su nota. */
+  const uploads = new Map<string, { note: string; bytes: string }>();
   const reach: { account: string; scope?: number[] } = { account: randomUUID() };
 
   const touch = (note: Note) => (note.rev = `r${++count}`);
@@ -110,6 +112,27 @@ export function fakeOlympus() {
       writes.push('folder');
       return folder(name);
     },
+    async upload(id, imageId, bytes, type) {
+      const owner = notes.get(id);
+      if (!owner || owner.trashed) {
+        throw new Refused(404, 'NOTE_NOT_FOUND', 'no está');
+      }
+      const same = uploads.get(imageId);
+      if (same) {
+        if (same.note !== id || same.bytes !== bytes.toString()) {
+          throw new Refused(409, 'IMAGE_ID_TAKEN', 'es otra');
+        }
+        return owner.images.some(i => i.id === imageId) ? 'attached' : 'removed';
+      }
+      if (owner.images.length >= 10) {
+        throw new Refused(409, 'ATTACHMENT_LIMIT', 'ya hay 10');
+      }
+      writes.push('upload');
+      uploads.set(imageId, { note: id, bytes: bytes.toString() });
+      owner.images = [...owner.images, { id: imageId, format: type.replace('image/', '') }];
+      touch(owner);
+      return 'attached';
+    },
     image: async () => Buffer.from('imagen'),
   };
 
@@ -117,6 +140,7 @@ export function fakeOlympus() {
     reach,
     notes,
     writes,
+    uploads,
     folder,
     note,
     api,

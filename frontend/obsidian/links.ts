@@ -35,6 +35,62 @@ export class LinkIndex {
   }
 }
 
+/** Qué archivo enseña una imagen del texto. Si hay duda, ninguno. */
+export class PictureIndex {
+  private readonly exact: Set<string>;
+  private readonly byKey = new Map<string, string[]>();
+  private readonly byName = new Map<string, string[]>();
+
+  constructor(paths: string[]) {
+    this.exact = new Set(paths);
+    for (const path of paths) {
+      const key = pathKey(path);
+      const name = key.slice(key.lastIndexOf('/') + 1);
+      this.byKey.set(key, [...(this.byKey.get(key) ?? []), path]);
+      this.byName.set(name, [...(this.byName.get(name) ?? []), path]);
+    }
+  }
+
+  find(target: string, notePath: string): string | undefined {
+    const folder = notePath.includes('/') ? notePath.slice(0, notePath.lastIndexOf('/')) : '';
+    const beside = target.startsWith('/') ? undefined : inVault(`${folder}/${target}`);
+    const fromRoot = /^\.\.?\//.test(target) ? undefined : inVault(target);
+    const there = new Set(
+      [beside, fromRoot].flatMap(path =>
+        path === undefined
+          ? []
+          : this.exact.has(path)
+            ? [path]
+            : (this.byKey.get(pathKey(path)) ?? [])
+      )
+    );
+    if (there.size || fromRoot === undefined) {
+      return there.size === 1 ? [...there][0] : undefined;
+    }
+    // Obsidian también las encuentra por el nombre, o por el final de la ruta.
+    const end = `/${pathKey(fromRoot)}`;
+    const named = (this.byName.get(end.slice(end.lastIndexOf('/') + 1)) ?? []).filter(path =>
+      `/${pathKey(path)}`.endsWith(end)
+    );
+    return named.length === 1 ? named[0] : undefined;
+  }
+}
+
+/** Sin `.` ni `..`; nada, si se sale de la bóveda. */
+function inVault(path: string): string | undefined {
+  const parts: string[] = [];
+  for (const part of path.split('/')) {
+    if (part === '..') {
+      if (!parts.pop()) {
+        return undefined;
+      }
+    } else if (part && part !== '.') {
+      parts.push(part);
+    }
+  }
+  return parts.join('/');
+}
+
 /** El enlace que se escribe hacia una nota, o nada si su ruta no se puede enlazar. */
 export function linkTo(path: string, name: string): string | undefined {
   const target = path.replace(/\.md$/i, '');

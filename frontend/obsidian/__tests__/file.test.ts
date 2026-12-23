@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { copyFile, fromVaultBody, readParts, toVaultBody, withoutImages, writeFile } from '../file';
+import {
+  copyFile,
+  fromVaultBody,
+  pictureTarget,
+  readParts,
+  toVaultBody,
+  withoutImages,
+  writeFile,
+} from '../file';
 
 const ids = [1, 2, 3].map(n => `0000000${n}-0000-4000-8000-000000000000`);
 const image = { id: ids[2], format: 'jpeg' };
@@ -10,12 +18,18 @@ const pathOf = new Map([
 ]);
 
 /** De Olympus al disco y otra vez a Olympus, sin que nadie toque el archivo. */
-function roundTrip(content: string, title?: string, images = [image]) {
-  const { body, links } = toVaultBody(content, id => pathOf.get(id));
-  const parts = readParts(writeFile({ ...note, images }, title, [], [], body));
+function roundTrip(
+  content: string,
+  title?: string,
+  images = [image],
+  old: [string, string][] = []
+) {
+  const { body, links, pictures } = toVaultBody(content, id => pathOf.get(id), images, old);
+  const loose = images.filter(i => !pictures.some(([, id]) => id === i.id));
+  const parts = readParts(writeFile({ ...note, images: loose }, title, [], [], body));
   const back = fromVaultBody(
     withoutImages(parts.body),
-    { content, links, open: [] },
+    { content, links, open: [], images, pictures, waiting: [] },
     () => true,
     target => [...pathOf].find(([, path]) => path.split('|')[0] === target.split('|')[0])?.[0]
   );
@@ -31,6 +45,15 @@ describe('una nota en un archivo', () => {
       '[[Otra]]',
       '[[Casa/Lista|Lista]]',
       '[[Nada]]',
+      `![[img:${ids[2]}]]`,
+      `![[img:${ids[1]}]]`,
+      `![[Imágenes/${ids[2]}.jpg]]`,
+      '![[foto.png|300]]',
+      '![a](foto%201.png "b")',
+      '![[',
+      '![',
+      '](',
+      ')',
       '[[',
       ']]',
       '---',
@@ -45,13 +68,18 @@ describe('una nota en un archivo', () => {
       'á😀',
       '\uFEFF',
     ];
+    const old: [string, string][] = [
+      ['![[foto.png|300]]', ids[2]],
+      ['![a](foto%201.png "b")', ids[1]],
+      ['![[otra.png]]', ids[2]],
+    ];
     let seed = 7;
     const random = (n: number) => (seed = (seed * 48_271) % 2_147_483_647) % n;
     for (let i = 0; i < 20_000; i++) {
       const content = Array.from({ length: random(9) }, () => pieces[random(pieces.length)]).join(
         ''
       );
-      const back = roundTrip(content, undefined, random(2) ? [image] : []);
+      const back = roundTrip(content, undefined, random(2) ? [image] : [], random(2) ? old : []);
       expect(back.content, JSON.stringify(content)).toBe(content);
     }
   });
@@ -83,13 +111,28 @@ describe('una nota en un archivo', () => {
   it('un enlace nuevo hacia una nota que existe pasa a su id; el que no, se recuerda', () => {
     const back = fromVaultBody(
       '[[Otra]] [[Aún no]] ![[foto.png]]',
-      { content: '', links: new Map(), open: [] },
+      { content: '', links: new Map(), open: [], images: [], pictures: [], waiting: [] },
       () => true,
       target => (target === 'Otra' ? ids[1] : undefined)
     );
     expect(back.content).toBe(`[[${ids[1]}]] [[Aún no]] ![[foto.png]]`);
     expect(back.open).toEqual(['Aún no']);
+    expect(back.waiting).toEqual(['![[foto.png]]']);
   });
+
+  it.each([
+    ['![[foto.png]]', 'foto.png'],
+    ['![[a/foto 1.PNG|300x200]]', 'a/foto 1.PNG'],
+    ['![[foto.png\\|300]]', 'foto.png'],
+    ['![x](a/foto%201.jpg "título")', 'a/foto 1.jpg'],
+    ['![x](<a/foto 1.jpg>)', 'a/foto 1.jpg'],
+    ['![x](foto(1).webp)', 'foto(1).webp'],
+    ['![x](https://sitio.test/foto.png)', undefined],
+    ['![x](//sitio.test/foto.png)', undefined],
+    ['![x](data:image/png;base64,AA.png)', undefined],
+    ['![x](%E0%A4%A.png)', undefined],
+    ['![[Otra nota]]', undefined],
+  ])('%s enseña %s', (written, target) => expect(pictureTarget(written)).toBe(target));
 
   it('una copia pierde la identidad y las imágenes, no lo de la persona', () => {
     const text = writeFile(note, 'Título', [], [{ key: 'tags', text: 'tags: [a]\n' }], 'cuerpo');

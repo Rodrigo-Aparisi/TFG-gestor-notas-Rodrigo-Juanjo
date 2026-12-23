@@ -7,14 +7,21 @@ import {
   imageFile,
   IMAGES_FOLDER,
   linkedIds,
+  markedIds,
   OUR_EXTRAS,
+  pairPictures,
+  PictureMemory,
+  pictureTarget,
+  pictureTokens,
+  placePictures,
   toVaultBody,
   withoutImages,
   writeFile,
 } from './file';
-import { LinkIndex, linkTo, stemOf, titleOfPath, topOf } from './links';
+import { LinkIndex, linkTo, PictureIndex, stemOf, titleOfPath, topOf } from './links';
+import { pictureMemory, uploadPictures } from './pictures';
 import { decide, Folder, Remote, Verdict } from './plan';
-import { Entry, Problem, Store } from './state';
+import { Entry, Problem, Store, Upload } from './state';
 import { hashOf, pathKey, Vault, VaultFile } from './vault';
 
 /** Un archivo recién cambiado puede estar a medio escribir. */
@@ -22,7 +29,6 @@ const QUIET_MS = 10_000;
 /** Si faltan más de golpe, seguramente no es que se hayan querido borrar. */
 export const MANY = 5;
 const READ_AT_ONCE = 20;
-const LOCAL_IMAGE = /!\[\[[^\]\r\n]+\.(?:png|jpe?g|gif|webp|avif|svg|bmp)(?:\|[^\]\r\n]*)?\]\]/i;
 
 export interface Options {
   /** Solo decir qué se haría. */
@@ -36,6 +42,7 @@ export type Kind =
   | 'subidas'
   | 'cambiadas en Olympus'
   | 'a la papelera de Olympus'
+  | 'imágenes subidas'
   | 'bajadas'
   | 'cambiadas en la bóveda'
   | 'a la papelera de la bóveda'
@@ -44,7 +51,7 @@ export interface Report {
   counts: Partial<Record<Kind, number>>;
   /** Se quedan para la próxima pasada: algo cambió mientras tanto. */
   later: number;
-  /** Archivos con imágenes puestas en Obsidian, que todavía no suben. */
+  /** Archivos con alguna imagen que no ha subido. */
   localImages: number;
   problems: Problem[];
 }
@@ -56,6 +63,8 @@ interface Reading {
   body: string;
   links: Map<string, string>;
   open: string[];
+  pictures: [string, string][];
+  waiting: string[];
   folder: Folder;
   /** Está donde la llave no llega o donde no van notas: se queda, pero no se mueve en Olympus. */
   outside?: string;
@@ -66,6 +75,8 @@ interface Item {
   file?: VaultFile;
   /** Dónde acabará su archivo. */
   path?: string;
+  /** Las imágenes que han subido y que el texto de Olympus todavía no lleva. */
+  found?: Map<string, string>;
 }
 type Kept = Extract<Verdict, { do: 'keep' }>;
 interface Job {
@@ -84,10 +95,29 @@ export async function syncOnce(
   api: Api,
   options: Options = {}
 ): Promise<Report> {
+  const { report, again } = await onePass(vault, store, api, options, {});
+  if (!again || options.simulate) {
+    return report;
+  }
+  // Una imagen es de una nota: las de las notas recién creadas no podían subir antes que ellas.
+  const next = { ...options, reconcile: false };
+  return (await onePass(vault, store, api, next, report.counts)).report;
+}
+
+async function onePass(
+  vault: Vault,
+  store: Store,
+  api: Api,
+  options: Options,
+  counts: Report['counts']
+): Promise<{ report: Report; again: boolean }> {
   const now = options.now ?? (() => new Date());
   const { state } = store;
-  const report: Report = { counts: {}, later: 0, localImages: 0, problems: [] };
+  const report: Report = { counts, later: 0, localImages: 0, problems: [] };
   const problem = (path: string, why: string) => report.problems.push({ path, why });
+  const count = (kind: Kind, n = 1) => (report.counts[kind] = (report.counts[kind] ?? 0) + n);
+  const withLocal = new Set<string>();
+  let again = false;
 
   const mark = await vault.readMark();
   if (!mark || mark.id !== state.vault) {
@@ -101,7 +131,7 @@ export async function syncOnce(
         'restaurada. No se toca nada. Para seguir sin borrar nada: sincronizar --reconciliar'
     );
   }
-  const listing = await api.list();
+  let listing = await api.list();
   if (state.account && state.account !== listing.account) {
     throw new Stop('Esta llave es de otra cuenta. Cada cuenta necesita su propia bóveda.');
   }
@@ -146,9 +176,48 @@ export async function syncOnce(
   }
 
   const entries = options.reconcile ? new Map<string, Entry>() : new Map(store.entries);
+  const { items, fresh } = match(entries, scan.files);
+  const isRecent = (changedAt: number) => Math.abs(now().getTime() - changedAt) < QUIET_MS;
+  const isQuiet = (file: VaultFile, entry: Entry | undefined) =>
+    file.hash === entry?.hash || !isRecent(file.changedAt);
+
+  // Las imágenes van delante: subir una cambia la nota, y su texto se manda ya con ella puesta.
+  const pictures = new PictureIndex(scan.pictures);
+  const visible = new Map(listing.notes.map(n => [n.id, n]));
+  let uploaded = 0;
+  await uploadPictures(
+    items.list.flatMap(item => {
+      const { entry, file } = item;
+      const note = visible.get(item.id);
+      return entry && !entry.born && file && note && isQuiet(file, entry) ? [{ item, note }] : [];
+    }),
+    {
+      vault,
+      api,
+      index: pictures,
+      now: now().getTime(),
+      simulate: !!options.simulate,
+      isRecent,
+      save: async (item, change) => {
+        item.entry = { ...item.entry!, ...change };
+        entries.set(item.id, item.entry);
+        if (!options.simulate) {
+          await begin();
+          await store.save(item.entry);
+        }
+      },
+      problem: (path, why) => report.problems.push({ path, why, picture: true }),
+      later: () => report.later++,
+      uploaded: () => uploaded++,
+    }
+  );
+  if (uploaded) {
+    count('imágenes subidas', uploaded);
+    listing = options.simulate ? listing : await api.list();
+  }
+
   const listed = new Map(listing.notes.map(n => [n.id, n]));
   const inTrash = new Set(listing.trash);
-  const { items, fresh } = match(entries, scan.files);
 
   // Los enlaces se leen con las rutas de ahora y se escriben con las de después.
   const known = (id: string) => listed.has(id) || fresh.has(id);
@@ -167,16 +236,32 @@ export async function syncOnce(
   const remoteOf = (entry: Entry | undefined, note: ListedNote): RemoteNote | undefined =>
     entry && entry.rev === note.rev ? entry : remotes.get(note.id);
 
-  const read = (item: Item, file: VaultFile, base: string | undefined): Reading => {
+  /** `adopted`: su nota, si no hay nada apuntado. `asNew`: subirá otra vez, como otra nota. */
+  const read = (
+    item: Item,
+    file: VaultFile,
+    { adopted, asNew }: { adopted?: RemoteNote; asNew?: boolean } = {}
+  ): Reading => {
     const { entry } = item;
     const ours = !!file.id || (!!entry && !entry.born);
     const body = ours ? withoutImages(file.body) : file.body;
-    const memory = {
-      content: base ?? entry?.content ?? '',
+    let memory: PictureMemory = { content: '', images: [], pictures: [], waiting: [] };
+    if (adopted) {
+      const { content, images } = adopted;
+      const waiting = pictureTokens(content);
+      memory = { content, images, pictures: pairPictures(body, content), waiting };
+    } else if (entry) {
+      memory = pictureMemory(entry);
+      memory = asNew
+        ? { ...memory, images: [], pictures: [] }
+        : { ...memory, pictures: [...memory.pictures, ...(item.found ?? [])] };
+    }
+    const linkMemory = {
+      ...memory,
       links: new Map(entry?.links),
       open: entry?.open ?? [],
     };
-    const text = fromVaultBody(body, memory, known, target => before.resolve(target));
+    const text = fromVaultBody(body, linkMemory, known, target => before.resolve(target));
     const top = topOf(file.path);
     const same = entry && top === topOf(entry.path);
     let folder: Folder = same ? entry.folder : folders.find(top);
@@ -189,8 +274,8 @@ export async function syncOnce(
     if (outside && entry) {
       folder = entry.folder;
     }
-    if (LOCAL_IMAGE.test(body)) {
-      report.localImages++;
+    if (text.waiting.length) {
+      withLocal.add(file.path);
     }
     return { ...text, body, title: titleOf(file, item.id, entry), folder, outside };
   };
@@ -209,8 +294,6 @@ export async function syncOnce(
   const pathIn = (folderIds: number[], note: ListedNote): string =>
     freePath(folderIds.length ? folders.name(folderIds[0]) : '', note.file, note.id);
 
-  const isQuiet = (file: VaultFile, entry: Entry | undefined) =>
-    file.hash === entry?.hash || Math.abs(now().getTime() - file.changedAt) >= QUIET_MS;
   const isSkipped = (path: string) =>
     scan.skipped.some(s => path === s || path.startsWith(s + '/'));
 
@@ -236,9 +319,7 @@ export async function syncOnce(
     }
     if (entry.born && !note && !inTrash.has(id)) {
       // Se apuntó, pero no llegó a crearse.
-      plans.push(() =>
-        file ? createJob(item, file, read(item, file, undefined)) : forgetJob(entry)
-      );
+      plans.push(() => (file ? createJob(item, file, read(item, file)) : forgetJob(entry)));
       return;
     }
     const remoteNote = note && remoteOf(entry, note);
@@ -246,15 +327,20 @@ export async function syncOnce(
       report.later++;
       return;
     }
+    // Que una imagen haya subido no es un cambio de nadie: se compara como si ya estuviera puesta.
+    const placed = <T extends { content: string }>(text: T): T =>
+      item.found ? { ...text, content: placePictures(text.content, item.found) } : text;
+    const base = placed(entry);
     let remote: Remote;
     if (note && remoteNote) {
-      const edited = remoteNote.title !== entry.title || remoteNote.content !== entry.content;
-      remote = { is: 'here', edited, note: remoteNote, folderIds: note.folderIds };
+      const theirs = placed(remoteNote);
+      const edited = theirs.title !== base.title || theirs.content !== base.content;
+      remote = { is: 'here', edited, note: theirs, folderIds: note.folderIds };
     } else {
       remote = { is: inTrash.has(id) || listing.scope === 'all' ? 'gone' : 'unseen' };
     }
-    const reading = file && read(item, file, undefined);
-    const verdict = decide(entry, reading, remote);
+    const reading = file && read(item, file);
+    const verdict = decide(base, reading, remote);
     switch (verdict.do) {
       case 'forget':
         plans.push(() => forgetJob(entry));
@@ -279,11 +365,18 @@ export async function syncOnce(
         } else {
           plans.push(() => {
             const next: Item = { id: randomUUID(), file, path: file!.path };
-            return held.has(id) ? undefined : createJob(next, file!, reading!, entry);
+            const mine = () => read(item, file!, { asNew: true });
+            return held.has(id) ? undefined : createJob(next, file!, mine(), entry);
           });
         }
         break;
       case 'keep':
+        if (verdict.conflict) {
+          // Gana Olympus tal como está; en la próxima pasada ya se le ponen las imágenes.
+          verdict.note = { ...verdict.note, content: remoteNote!.content };
+        } else if (verdict.note.content !== remoteNote!.content) {
+          verdict.send.content = verdict.note.content;
+        }
         planKept(item, file!, reading!, verdict, note!, remoteNote!);
     }
   };
@@ -292,7 +385,7 @@ export async function syncOnce(
   const planUnknown = (item: Item, file: VaultFile, note: ListedNote | undefined) => {
     const isNew = fresh.has(item.id);
     if (isNew) {
-      plans.push(() => createJob(item, file, read(item, file, undefined)));
+      plans.push(() => createJob(item, file, read(item, file)));
       return;
     }
     if (!note) {
@@ -309,7 +402,7 @@ export async function syncOnce(
       report.later++;
       return;
     }
-    const reading = read(item, file, remoteNote.content);
+    const reading = read(item, file, { adopted: remoteNote });
     const { folder } = reading;
     const same = reading.title === remoteNote.title && reading.content === remoteNote.content;
     const verdict: Kept = {
@@ -406,6 +499,13 @@ export async function syncOnce(
     return target === id || (target === undefined && !pathOf.has(id));
   };
 
+  /** Enseña lo mismo que antes, aunque el archivo cambie de sitio. */
+  const stillShows = (token: string, from: string | undefined, to: string) => {
+    const target = pictureTarget(token)!;
+    const there = pictures.find(target, to);
+    return from === undefined ? there !== undefined : there === pictures.find(target, from);
+  };
+
   /** El archivo que tiene que quedar, y si hace falta escribirlo. */
   const compose = (
     note: RemoteNote,
@@ -419,31 +519,47 @@ export async function syncOnce(
     const sameText = !!reading && reading.content === note.content;
     let body = reading?.body ?? '';
     let links = reading?.links ?? new Map<string, string>();
+    let shownAs = reading?.pictures ?? [];
+    let waiting = reading?.waiting ?? [];
+    const present = new Set(note.images.map(i => i.id));
     const lowered = [...links].map(([link, id]) => [link, id.toLowerCase()] as const);
     if (
       !sameText ||
       lowered.some(([link, id]) => !stillLeads(link, id)) ||
-      linkedIds(body).some(id => pathOf.has(id))
+      linkedIds(body).some(id => pathOf.has(id)) ||
+      shownAs.some(([token]) => !stillShows(token, file?.path, path)) ||
+      markedIds(body).some(id => present.has(id))
     ) {
       const old = [...lowered, ...(entry?.links ?? [])];
-      ({ body, links } = toVaultBody(note.content, id => {
+      const inFile = new Set(shownAs.map(([, id]) => id));
+      const before = (entry?.pictures ?? []).filter(([, id]) => !inFile.has(id));
+      const oldPictures = [...shownAs, ...before].filter(([token]) =>
+        stillShows(token, file?.path, path)
+      );
+      const linkOf = (id: string) => {
         const used = old.find(([link, to]) => to.toLowerCase() === id && stillLeads(link, id));
         const target = pathOf.get(id);
         return used?.[0] ?? (target && known(id) ? linkTo(target, nameOf(id)) : undefined);
-      }));
+      };
+      const made = toVaultBody(note.content, linkOf, note.images, oldPictures);
+      ({ body, links, pictures: shownAs } = made);
+      if (!sameText) {
+        const known = entry ? pictureMemory(entry).waiting : [];
+        const expected = new Set([...waiting, ...known]);
+        waiting = [...new Set(pictureTokens(note.content))].filter(t => expected.has(t));
+      }
     }
+    const marked = new Set(markedIds(note.content));
+    const inText = new Set(shownAs.map(([, id]) => id));
+    const loose = note.images.filter(i => !inText.has(i.id));
     const names = folderIds.map(id => folders.title(id));
-    const shown = JSON.stringify([
-      note.color,
-      names.length > 1 ? names : [],
-      note.images.map(i => i.id),
-    ]);
+    const shown = JSON.stringify([note.color, names.length > 1 ? names : [], loose.map(i => i.id)]);
     const fromName = titleOfPath(path, note.id);
     const extras: Block[] = (file?.extras ?? []).filter(
       b => !OUR_EXTRAS.includes(b.key) || keep.includes(b.key)
     );
     const property = fromName === note.title ? undefined : note.title;
-    const text = writeFile(note, property, names, extras, body);
+    const text = writeFile({ ...note, images: loose }, property, names, extras, body);
     const rewrite =
       !file ||
       (text !== file.text &&
@@ -467,6 +583,12 @@ export async function syncOnce(
         titleProperty: rewrite ? property : file.title,
         links: [...links],
         open: sameText ? reading.open : [],
+        pictures: shownAs,
+        waiting,
+        uploads: (entry?.uploads ?? []).map(
+          (u): Upload => (marked.has(u.id) ? { ...u, step: 'placed' } : u)
+        ),
+        rejected: entry?.rejected,
         keep,
         shown,
       },
@@ -474,10 +596,13 @@ export async function syncOnce(
   };
 
   const triedImages = new Set<string>();
-  const bringImages = async (note: Pick<RemoteNote, 'images'>) => {
-    for (const image of note.images) {
+  /** Solo las que el archivo enseña: de las que puso la persona ya está su original. */
+  const lacking = (note: RemoteNote, text: string) =>
+    note.images.filter(i => !scan.images.has(imageFile(i)) && text.includes(imageFile(i)));
+  const bringImages = async (note: RemoteNote, text: string) => {
+    for (const image of lacking(note, text)) {
       const name = imageFile(image);
-      if (!scan.images.has(name) && !triedImages.has(name)) {
+      if (!triedImages.has(name)) {
         triedImages.add(name);
         const bytes = await api.image(image.id);
         if (bytes) {
@@ -498,7 +623,6 @@ export async function syncOnce(
     kinds: ['bajadas'],
     path: item.path!,
     run: async () => {
-      await bringImages(remoteNote);
       const folder = note.folderIds[0] ?? null;
       const keep = item.entry?.keep ?? [];
       for (;;) {
@@ -511,6 +635,7 @@ export async function syncOnce(
           item.entry,
           keep
         );
+        await bringImages(remoteNote, made.text);
         await begin();
         if (await vault.create(item.path!, made.text)) {
           await store.save({ ...made.entry, folder, hash: hashOf(made.text) });
@@ -588,11 +713,21 @@ export async function syncOnce(
       problem(file.path, why);
       return undefined;
     }
+    if (options.simulate) {
+      const paths = reading.waiting.map(t => pictures.find(pictureTarget(t)!, file.path));
+      const ready = new Set(paths.filter(path => path !== undefined));
+      if (ready.size) {
+        count('imágenes subidas', ready.size);
+      }
+      if (!paths.includes(undefined)) {
+        withLocal.delete(file.path);
+      }
+    }
     return {
       kinds: ['subidas'],
       path: file.path,
       run: async () => {
-        const { title, content, links, open } = reading;
+        const { title, content, links, open, waiting } = reading;
         const folder = await folderId(reading.folder);
         const owned = file.extras.map(b => b.key).filter(key => OUR_EXTRAS.includes(key));
         // Si el archivo ya llevaba un id, esas propiedades las puso el programa.
@@ -613,6 +748,7 @@ export async function syncOnce(
           titleProperty: file.title,
           links: [...links],
           open,
+          waiting,
           keep,
           shown: '',
         };
@@ -638,6 +774,7 @@ export async function syncOnce(
         await begin();
         if (await vault.replace(file.path, file.hash, made.text)) {
           await store.save({ ...made.entry, folder, hash: hashOf(made.text) });
+          again ||= waiting.length > 0;
         } else {
           report.later++;
         }
@@ -670,7 +807,7 @@ export async function syncOnce(
         : listedNote.folderIds;
     const planned = compose(final, listedNote.folderIds, path, file, reading, entry, keep);
     const writes = conflict || planned.rewrite || path !== file.path;
-    const lacksImage = final.images.some(image => !scan.images.has(imageFile(image)));
+    const lacksImage = lacking(final, writes ? planned.text : file.text).length > 0;
     // Con la llave limitada el archivo puede estar donde no toca: se recuerda dónde debería.
     const remembered = reading.outside && entry ? entry.path : path;
     const nothingNew =
@@ -681,8 +818,7 @@ export async function syncOnce(
       entry.path === remembered &&
       entry.titleProperty === planned.entry.titleProperty &&
       entry.shown === planned.entry.shown &&
-      JSON.stringify([entry.links, entry.open]) ===
-        JSON.stringify([planned.entry.links, planned.entry.open]);
+      memoryOf(entry) === memoryOf(planned.entry);
     if (!sends && !writes && !lacksImage && nothingNew) {
       return undefined;
     }
@@ -717,17 +853,21 @@ export async function syncOnce(
           base = {
             ...entry,
             ...(send.title !== undefined && { title: send.title }),
-            ...(send.content !== undefined && {
-              content: send.content,
-              links: [...reading.links],
-              open: reading.open,
-            }),
+            // Si es el de Olympus con las imágenes puestas, lo del archivo sigue como estaba.
+            ...(send.content !== undefined &&
+              send.content === reading.content && {
+                content: send.content,
+                links: [...reading.links],
+                open: reading.open,
+                pictures: reading.pictures,
+                waiting: reading.waiting,
+              }),
             ...(send.move && { folder }),
           };
           await store.save(base);
         }
-        await bringImages(final);
         const made = compose(final, folderIds, path, file, reading, entry, keep);
+        await bringImages(final, conflict || made.rewrite ? made.text : file.text);
         if (conflict) {
           await begin();
           await saveMine(item, file, base, remoteNote, folder);
@@ -750,6 +890,7 @@ export async function syncOnce(
         }
         const hash = rewrites ? hashOf(made.text) : file.hash;
         await store.save({ ...made.entry, path: remembered, folder, hash });
+        again ||= !entry && made.entry.waiting.length > 0;
       },
     };
   };
@@ -819,10 +960,9 @@ export async function syncOnce(
         continue;
       }
     }
-    for (const kind of job.kinds) {
-      report.counts[kind] = (report.counts[kind] ?? 0) + 1;
-    }
+    job.kinds.forEach(kind => count(kind));
   }
+  report.localImages = withLocal.size;
 
   if (!options.simulate) {
     state.folders = listing.folders.map(g => [g.id, g.file]);
@@ -833,8 +973,11 @@ export async function syncOnce(
     };
     await store.saveState();
   }
-  return report;
+  return { report, again };
 }
+
+const memoryOf = ({ links, open, pictures, waiting, uploads }: Omit<Entry, 'folder' | 'hash'>) =>
+  JSON.stringify([links, open, pictures ?? [], waiting, uploads ?? []]);
 
 /** Qué archivo es de qué nota. */
 function match(entries: Map<string, Entry>, files: VaultFile[]) {
@@ -935,16 +1078,18 @@ function stamp(date: Date): string {
 /** Sin títulos ni textos: es lo que queda en el registro del sistema. */
 export function summary(report: Report): string {
   const parts = Object.entries(report.counts).map(
-    ([kind, n]) => `${n} ${n === 1 ? kind.replace(/^(subida|bajada|cambiada)s/, '$1') : kind}`
+    ([kind, n]) =>
+      `${n} ${n === 1 ? kind.replace(/^(subida|bajada|cambiada)s/, '$1').replace('imágenes subidas', 'imagen subida') : kind}`
   );
   if (report.later) {
     parts.push(`${report.later} para la próxima pasada`);
   }
   if (report.localImages) {
-    parts.push(`${report.localImages} con imágenes que solo están en la bóveda`);
+    parts.push(`${report.localImages} con imágenes sin subir (mira: estado)`);
   }
-  if (report.problems.length) {
-    parts.push(`${report.problems.length} sin sincronizar (mira: estado)`);
+  const stuck = report.problems.filter(p => !p.picture).length;
+  if (stuck) {
+    parts.push(`${stuck} sin sincronizar (mira: estado)`);
   }
   return parts.join(', ') || 'Todo al día';
 }

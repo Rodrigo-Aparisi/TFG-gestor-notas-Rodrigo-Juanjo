@@ -2,9 +2,10 @@ import { createHash, randomUUID } from 'node:crypto';
 import { constants, Dirent } from 'node:fs';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import { FileParts, IMAGES_FOLDER, readParts } from './file';
+import { FileParts, IMAGES_FOLDER, PICTURE, readParts } from './file';
 
 export const MARK = '.olympus-boveda';
+const MAX_PICTURE = 10 * 1024 * 1024;
 const TEMP = /^\.olympus-[0-9a-f-]+\.tmp$/;
 /** Discos de red o tarjetas que no saben enlazar archivos. */
 const NO_LINK = ['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EXDEV', 'EMLINK', 'EINVAL'];
@@ -18,7 +19,10 @@ export interface VaultFile extends FileParts {
 }
 export interface Scan {
   files: VaultFile[];
+  /** Los nombres de la carpeta de las imágenes que bajan. */
   images: Set<string>;
+  /** Las rutas de todas las imágenes de la bóveda, también las de la persona. */
+  pictures: string[];
   /** Enlaces simbólicos y archivos que no son texto: están ahí, pero no se leen ni se tocan. */
   skipped: string[];
 }
@@ -52,6 +56,21 @@ export async function writeWhole(file: string, data: string, mode?: number): Pro
     await fs.rm(temp, { force: true });
     throw error;
   }
+}
+
+/** Por lo que hay dentro: el nombre puede mentir. */
+function pictureType(bytes: Buffer): string | undefined {
+  const head = bytes.toString('latin1', 0, 12);
+  if (head.startsWith('\x89PNG\r\n\x1a\n')) {
+    return 'image/png';
+  }
+  if (head.startsWith('\xff\xd8\xff')) {
+    return 'image/jpeg';
+  }
+  if (/^GIF8[79]a/.test(head)) {
+    return 'image/gif';
+  }
+  return /^RIFF[^]{4}WEBP/.test(head) ? 'image/webp' : undefined;
 }
 
 export class Vault {
@@ -110,7 +129,7 @@ export class Vault {
 
   /** Si un archivo no se puede leer, falla entero: uno que falta parecería borrado. */
   async scan(): Promise<Scan> {
-    const found: Scan = { files: [], images: new Set(), skipped: [] };
+    const found: Scan = { files: [], images: new Set(), pictures: [], skipped: [] };
     const walk = async (folder: string) => {
       const entries: Dirent[] = await fs.readdir(path.join(this.root, folder), {
         withFileTypes: true,
@@ -127,8 +146,13 @@ export class Vault {
           await walk(relative);
         } else if (/\.md$/i.test(entry.name)) {
           await this.readInto(found, relative);
-        } else if (folder.normalize('NFC') === IMAGES_FOLDER) {
-          found.images.add(entry.name);
+        } else if (entry.isFile()) {
+          if (folder.normalize('NFC') === IMAGES_FOLDER) {
+            found.images.add(entry.name);
+          }
+          if (PICTURE.test(entry.name)) {
+            found.pictures.push(relative);
+          }
         }
       }
     };
@@ -149,6 +173,43 @@ export class Vault {
     }
     const hash = hashOf(bytes);
     found.files.push({ path: relative, text, hash, changedAt: mtimeMs, ...readParts(text) });
+  }
+
+  /** Qué versión de una imagen es, sin leerla. */
+  async pictureStamp(relative: string): Promise<{ stamp: string; changedAt: number } | undefined> {
+    try {
+      const { size, mtimeMs } = await fs.lstat(await this.inside(relative));
+      return { stamp: `${relative}|${size}|${mtimeMs}`, changedAt: mtimeMs };
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Una imagen de la persona, o por qué no puede subir. Nunca un archivo de fuera de la bóveda. */
+  async readPicture(relative: string): Promise<{ bytes: Buffer; type: string } | { why: string }> {
+    const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK } = constants;
+    let handle: fs.FileHandle | undefined;
+    try {
+      const full = await this.inside(relative);
+      handle = await fs.open(full, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+      const info = await handle.stat();
+      const [real, root] = await Promise.all([fs.realpath(full), fs.realpath(this.root)]);
+      const there = await fs.stat(real);
+      const same = there.dev === info.dev && there.ino === info.ino;
+      if (!info.isFile() || !same || !real.startsWith(path.join(root, path.sep))) {
+        return { why: 'está fuera de la bóveda' };
+      }
+      if (info.size > MAX_PICTURE) {
+        return { why: 'pesa más de 10 MB' };
+      }
+      const bytes = await handle.readFile();
+      const type = pictureType(bytes);
+      return type ? { bytes, type } : { why: 'no es PNG, JPEG, WebP ni GIF' };
+    } catch {
+      return { why: 'no se puede leer' };
+    } finally {
+      await handle?.close();
+    }
   }
 
   private async unchanged(full: string, hash: string): Promise<boolean> {

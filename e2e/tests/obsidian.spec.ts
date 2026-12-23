@@ -7,11 +7,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { expectInsideOf, lowContrastTexts, offStyle } from '../helpers/layout';
+import { png } from '../helpers/images';
+import { openNote } from '../helpers/notes';
 import { apiToken, auth, createUser, loginUI } from '../helpers/users';
 
-/** Entre el programa y Olympus: deja pasar todo y puede perder la respuesta de una nota creada. */
+/** Entre el programa y Olympus: deja pasar todo y puede perder la respuesta de una subida. */
 async function relay(target: string) {
-  const state = { loseNextCreate: false };
+  const state = { lose: null as RegExp | null };
   const server = http.createServer((incoming, outgoing) => {
     const upstream = https.request(
       new URL(incoming.url!, target),
@@ -21,8 +23,8 @@ async function relay(target: string) {
         rejectUnauthorized: false,
       },
       answer => {
-        if (state.loseNextCreate && incoming.method === 'PUT') {
-          state.loseNextCreate = false;
+        if (incoming.method === 'PUT' && state.lose?.test(incoming.url!)) {
+          state.lose = null;
           answer.resume();
           answer.on('end', () => outgoing.destroy());
           return;
@@ -153,7 +155,7 @@ test('la bóveda y las notas se mantienen iguales en los dos sentidos', async ({
     return text;
   };
   /** Escribe como lo haría Obsidian hace un minuto: lo recién tocado espera a la pasada siguiente. */
-  const write = async (file: string, text: string) => {
+  const write = async (file: string, text: string | Buffer) => {
     await writeFile(join(vault, file), text);
     const before = new Date(Date.now() - 60_000);
     await utimes(join(vault, file), before, before);
@@ -216,11 +218,37 @@ test('la bóveda y las notas se mantienen iguales en los dos sentidos', async ({
 
     // La nota llega a Olympus y su respuesta se pierde: la pasada siguiente no la repite
     await write('Cortada.md', 'Una sola vez');
-    state.loseNextCreate = true;
+    state.lose = /\/notes\/[^/]+$/;
     await run(['sincronizar']);
-    expect(state.loseNextCreate).toBe(false);
+    expect(state.lose).toBeNull();
     await sync();
     expect((await notes()).filter(([title]) => title === 'Cortada')).toHaveLength(1);
+
+    // Una imagen pegada en medio del texto sube, aunque se pierda la respuesta, y queda en su sitio
+    await write('foto.png', png('azul').buffer);
+    const written = 'Antes\n\n![[foto.png|300]]\n\nDespués';
+    await write('Con foto.md', written);
+    state.lose = /\/images\/[^/]+$/;
+    await run(['sincronizar']);
+    expect(state.lose).toBeNull();
+    expect((await run(['estado'])).text).toContain('la imagen foto.png no se ha podido enviar');
+    // Tras un corte espera diez minutos, salvo que se vuelva a guardar la foto
+    await utimes(join(vault, 'foto.png'), new Date(), new Date(Date.now() - 30_000));
+    await sync();
+    expect(await sync()).toContain('Todo al día');
+    expect(await read('Con foto.md')).toContain(written);
+    const illustrated = (await (await request.get('/api/notes', { headers })).json()).notes.find(
+      (n: { title: string }) => n.title === 'Con foto'
+    );
+    expect(illustrated.attachments).toHaveLength(1);
+    expect(illustrated.content).toBe(
+      `Antes\n\n![[img:${illustrated.attachments[0].id}]]\n\nDespués`
+    );
+    await page.goto('/notes');
+    const editor = await openNote(page, illustrated.id);
+    await expect(editor.locator('.note-picture img')).toHaveJSProperty('naturalWidth', 16);
+    await expectInsideOf(page, '.note-picture-remove', '.note-picture');
+    await page.screenshot({ path: 'test-results/obsidian-imagen.png' });
 
     // Un disco sin montar parece una bóveda vacía: no se borra nada
     const before = await notes();

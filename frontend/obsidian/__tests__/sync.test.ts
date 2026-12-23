@@ -51,9 +51,11 @@ async function settle(options: Options = {}) {
   expect(olympus.writes).toHaveLength(calls);
   return report;
 }
+/** Lo bastante parecido a un PNG para quien solo mira el principio. */
+const png = (text: string) => Buffer.from(`\x89PNG\r\n\x1a\n${text}`, 'latin1');
 const at = (relative: string) => path.join(root, relative);
 const readFile = (relative: string) => fs.readFile(at(relative), 'utf8');
-async function write(relative: string, text: string) {
+async function write(relative: string, text: string | Buffer) {
   await fs.mkdir(path.dirname(at(relative)), { recursive: true });
   await fs.writeFile(at(relative), text);
 }
@@ -640,6 +642,222 @@ describe('con una llave de algunas carpetas', () => {
   });
 });
 
+describe('imágenes puestas en Obsidian', () => {
+  const only = () => [...olympus.notes.values()].find(n => !n.trashed)!;
+  const mark = (n = 0) => `![[img:${only().images[n].id}]]`;
+  const entryOf = async (id: string) =>
+    (await Store.open(path.join(base, 'estado')))!.entries.get(id)!;
+  const uploads = () => olympus.writes.filter(w => w === 'upload').length;
+
+  it('una nota nueva sube con sus imágenes en su sitio, y el archivo no cambia', async () => {
+    await write('Adjuntos/mi foto.png', png('a'));
+    const text = 'antes ![[mi foto.png|300]] y ![x](Adjuntos/mi%20foto.png) después';
+    await write('Lista.md', text);
+    const report = await settle();
+    expect(report.counts).toEqual({ subidas: 1, 'imágenes subidas': 1, 'cambiadas en Olympus': 1 });
+    expect(report.localImages).toBe(0);
+    expect(only().images).toHaveLength(1);
+    expect(only().content).toBe(`antes ${mark()} y ${mark()} después`);
+    expect((await readFile('Lista.md')).endsWith(text)).toBe(true);
+    expect(await files()).toEqual(['Adjuntos/mi foto.png', 'Lista.md']);
+  });
+
+  it('pegada en una nota conocida sube, y el texto nuevo de Olympus llega sin perderla', async () => {
+    const note = olympus.note({ title: 'Lista', content: 'pan' });
+    await settle();
+    await write('foto.png', png('a'));
+    await edit('Lista.md', 'pan', 'pan ![[foto.png]]');
+    await settle();
+    expect(note.content).toBe(`pan ${mark()}`);
+    olympus.change(note, { content: `${mark()} arriba` });
+    await settle();
+    expect(await readFile('Lista.md')).toMatch(/!\[\[foto\.png\]\] arriba$/);
+    expect(await files()).toEqual(['Lista.md', 'foto.png']);
+  });
+
+  it('las de Olympus van en su sitio del texto, y las demás al final', async () => {
+    const [inside, below] = [1, 2].map((): Image => ({ id: randomUUID(), format: 'png' }));
+    const note = olympus.note({
+      title: 'Lista',
+      content: `a ![[img:${inside.id}]] b`,
+      images: [inside, below],
+    });
+    await settle();
+    const text = await readFile('Lista.md');
+    expect(text).toContain(`a ![[Imágenes/${inside.id}.png]] b`);
+    expect(text.split(inside.id)).toHaveLength(2);
+    expect(text.split(below.id)).toHaveLength(2);
+    await edit('Lista.md', ' b', ' c');
+    await settle();
+    expect(note.content).toBe(`a ![[img:${inside.id}]] c`);
+  });
+
+  it('quitada en Olympus no vuelve a subir, ni al mover la nota', async () => {
+    await write('foto.png', png('a'));
+    await write('Lista.md', '![[foto.png]]');
+    await settle();
+    olympus.change(only(), { images: [] });
+    await settle();
+    await edit('Lista.md', '![[', 'x ![[');
+    await fs.mkdir(at('Casa'));
+    await fs.rename(at('Lista.md'), at('Casa/Lista.md'));
+    await settle();
+    expect(uploads()).toBe(1);
+    expect(only().images).toEqual([]);
+    expect(await readFile('Casa/Lista.md')).toContain('![[foto.png]]');
+  });
+
+  it.each([false, true])('un corte al subir no la repite (había llegado: %s)', async arrived => {
+    const note = olympus.note({ title: 'Lista', content: 'pan' });
+    await settle();
+    await write('foto.png', png('a'));
+    await edit('Lista.md', 'pan', 'pan ![[foto.png]]');
+    const cut: Api = {
+      ...olympus.api,
+      async upload(...args) {
+        if (arrived) {
+          await olympus.api.upload(...args);
+        }
+        throw new Stop('corte');
+      },
+    };
+    await expect(pass({}, cut)).rejects.toThrow('corte');
+    if (arrived) {
+      // Y mientras tanto la han quitado: tampoco vuelve.
+      olympus.change(note, { images: [] });
+    }
+    await settle();
+    expect(uploads()).toBe(1);
+    expect(note.images).toHaveLength(arrived ? 0 : 1);
+    expect(note.content).toMatch(/^pan !\[\[img:[0-9a-f-]{36}\]\]$/);
+  });
+
+  it('si Olympus cambia el texto mientras sube, no hay conflicto', async () => {
+    const note = olympus.note({ title: 'Lista', content: 'pan' });
+    await settle();
+    await write('foto.png', png('a'));
+    await edit('Lista.md', 'pan', 'pan ![[foto.png]]');
+    const cut: Api = { ...olympus.api, change: () => Promise.reject(new Stop('corte')) };
+    await expect(pass({}, cut)).rejects.toThrow('corte');
+    expect(note.images).toHaveLength(1);
+    olympus.change(note, { color: 'red' });
+    expect((await settle()).counts['con dos versiones']).toBeUndefined();
+    expect(note.content).toBe(`pan ${mark()}`);
+    expect(uploads()).toBe(1);
+  });
+
+  it('en un conflicto quedan los dos textos y la imagen', async () => {
+    const note = olympus.note({ title: 'Lista', content: 'pan' });
+    await settle();
+    await write('foto.png', png('a'));
+    await edit('Lista.md', 'pan', 'mío ![[foto.png]]');
+    olympus.change(note, { content: 'suyo' });
+    await pass();
+    await pass();
+    await settle();
+    const contents = [...olympus.notes.values()].map(n => n.content);
+    expect(contents).toContain('suyo');
+    expect(contents.find(c => c.startsWith('mío'))).toMatch(/^mío !\[\[img:/);
+    expect(await fs.readFile(at('foto.png'))).toEqual(png('a'));
+  });
+
+  it('una que no se puede subir no para el texto, y se reintenta más tarde', async () => {
+    const note = olympus.note({ title: 'Lista', content: 'pan' });
+    await settle();
+    await write('foto.png', 'esto no es una imagen');
+    await write('grande.png', png('a'.repeat(10 * 1024 * 1024)));
+    await edit('Lista.md', 'pan', 'leche ![[foto.png]] ![[grande.png]] ![[no está.png]]');
+    const report = await settle();
+    expect(note.content).toBe('leche ![[foto.png]] ![[grande.png]] ![[no está.png]]');
+    expect(report.problems.map(p => p.picture)).toEqual([true, true, true]);
+    expect(report.localImages).toBe(1);
+    expect(uploads()).toBe(0);
+    await write('foto.png', png('b'));
+    await settle();
+    expect(note.content).toBe(`leche ${mark()} ![[grande.png]] ![[no está.png]]`);
+  });
+
+  it('con diez en la nota se dice, y sube cuando hay sitio', async () => {
+    const images = Array.from({ length: 10 }, (): Image => ({ id: randomUUID(), format: 'png' }));
+    const note = olympus.note({ title: 'Lista', content: 'pan', images });
+    await settle();
+    await write('foto.png', png('a'));
+    await edit('Lista.md', 'pan', 'pan ![[foto.png]]');
+    expect((await settle()).problems[0].why).toContain('ya tiene 10');
+    olympus.change(note, { images: images.slice(1) });
+    await settle();
+    expect(uploads()).toBe(0);
+    await settle({ now: () => new Date(Date.now() + 15 * 60_000) });
+    expect(note.images).toHaveLength(10);
+    expect(note.content).toBe(`pan ${mark(9)}`);
+  });
+
+  it('sin red deja de intentarlo, y el resto de la pasada sigue', async () => {
+    const note = olympus.note({ title: 'Lista', content: 'pan' });
+    await settle();
+    await write('a.png', png('a'));
+    await write('b.png', png('b'));
+    await edit('Lista.md', 'pan', 'leche ![[a.png]] ![[b.png]]');
+    const upload = vi.fn(() => Promise.reject(new Refused(503, 'ATTACHMENT_TEMPORARY', 'luego')));
+    expect((await pass({}, { ...olympus.api, upload })).later).toBe(1);
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(note.content).toBe('leche ![[a.png]] ![[b.png]]');
+    await settle();
+    expect(note.content).toBe(`leche ${mark(0)} ${mark(1)}`);
+  });
+
+  it('no sube nada de fuera de la bóveda', async () => {
+    const note = olympus.note({ title: 'Lista', content: 'pan' });
+    await settle();
+    await fs.writeFile(path.join(base, 'fuera.png'), png('a'));
+    await fs.symlink(path.join(base, 'fuera.png'), at('enlace.png'));
+    await edit('Lista.md', 'pan', '![[../fuera.png]] ![[enlace.png]] ![x](/etc/x.png)');
+    await settle();
+    expect(uploads()).toBe(0);
+    expect(note.images).toEqual([]);
+  });
+
+  it('una copia de la nota lleva sus propias imágenes', async () => {
+    await write('foto.png', png('a'));
+    await write('Lista.md', '![[foto.png]]');
+    await settle();
+    await fs.copyFile(at('Lista.md'), at('Copia.md'));
+    await settle();
+    const all = [...olympus.notes.values()];
+    expect(all.map(n => n.images.length)).toEqual([1, 1]);
+    for (const { content, images } of all) {
+      expect(content).toBe(`![[img:${images[0].id}]]`);
+    }
+    expect(all[0].images[0].id).not.toBe(all[1].images[0].id);
+  });
+
+  it('simular lo cuenta sin subir ni apuntar nada', async () => {
+    const note = olympus.note({ title: 'Lista', content: 'pan' });
+    await settle();
+    await write('foto.png', png('a'));
+    await write('Nueva.md', '![[foto.png]]');
+    await edit('Lista.md', 'pan', 'pan ![[foto.png]]');
+    const report = await pass({ simulate: true });
+    expect(report.counts).toEqual({ 'imágenes subidas': 2, 'cambiadas en Olympus': 1, subidas: 1 });
+    expect(report.localImages).toBe(0);
+    expect(olympus.writes).toEqual([]);
+    expect(await entryOf(note.id)).not.toHaveProperty('uploads.0');
+  });
+
+  it('sin nada apuntado, adopta la nota sin repetir sus imágenes', async () => {
+    await write('foto.png', png('a'));
+    await write('Lista.md', 'x ![[foto.png]]');
+    await settle();
+    const { id } = only();
+    await (await Store.open(path.join(base, 'estado')))!.forget(id);
+    await pass({ reconcile: true });
+    await settle();
+    expect(uploads()).toBe(1);
+    expect(only().content).toBe(`x ${mark()}`);
+    expect(await files()).toEqual(['Lista.md', 'foto.png']);
+  });
+});
+
 describe('al azar', () => {
   /** Un reparto repetible: con la misma semilla, los mismos pasos. */
   const dice = (seed: number) => {
@@ -706,6 +924,20 @@ describe('al azar', () => {
         },
         async () => {
           const file = pick(await mine());
+          if (file) {
+            const picture = `foto${random(3)}.png`;
+            await write(picture, png(picture));
+            await write(file, `${await readFile(file)} ![[${picture}|${1 + random(2)}00]]`);
+          }
+        },
+        () => {
+          const note = live().length && pick(live());
+          if (note) {
+            olympus.change(note, { images: note.images.slice(1) });
+          }
+        },
+        async () => {
+          const file = pick(await mine());
           const to = `${pick(places)}${pick(names)} ${random(3)}.md`;
           if (file && !(await new Vault(root).exists(to))) {
             await fs.mkdir(path.dirname(at(to)), { recursive: true });
@@ -733,7 +965,7 @@ describe('al azar', () => {
             }
             throw new Stop('corte');
           };
-        const { list, read, create, change, trash, folder, image } = olympus.api;
+        const { list, read, create, change, trash, folder, upload, image } = olympus.api;
         return {
           list,
           read: cut(read),
@@ -741,6 +973,7 @@ describe('al azar', () => {
           change: cut(change),
           trash: cut(trash),
           folder: cut(folder),
+          upload: cut(upload),
           image,
         };
       };
@@ -772,12 +1005,15 @@ describe('al azar', () => {
           .sort()
       );
       expect([...known.values()].map(e => e.path).sort()).toEqual((await mine()).sort());
-      for (const { id, title, content, folderIds } of live()) {
+      for (const { id, title, content, folderIds, images } of live()) {
         const entry = known.get(id)!;
         expect(entry).toMatchObject({ title, content });
         expect((await readFile(entry.path)).match(token)).toEqual(content.match(token));
         const folder = entry.path.includes('/') ? [olympus.folder(entry.path.split('/')[0])] : [];
         expect(folderIds).toEqual(folder);
+        expect(content, 'todas han subido').not.toContain('foto');
+        const bytes = images.map(i => olympus.uploads.get(i.id)!.bytes);
+        expect(new Set(bytes).size, 'y ninguna dos veces').toBe(bytes.length);
       }
     }
   );

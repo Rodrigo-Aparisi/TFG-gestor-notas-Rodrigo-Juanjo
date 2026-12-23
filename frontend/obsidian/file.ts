@@ -3,6 +3,13 @@
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 /** `[[algo]]`, con `!` delante si es un archivo incrustado: esos no se traducen nunca. */
 const TOKEN = /(!?)\[\[([^[\]\r\n]+)\]\]/g;
+/** Una imagen puesta en el texto: `![[ruta|300]]` o `![texto](ruta "título")`. */
+const EMBED =
+  /!\[\[([^[\]\r\n]+)\]\]|!\[[^[\]\r\n]*\]\((<[^<>[\]\r\n]+>|(?:[^()\s[\]]|\([^()\s[\]]*\))+)(?:[ \t]+"[^"[\]\r\n]*")?\)/g;
+const ONE_EMBED = new RegExp(`^(?:${EMBED.source})$`);
+/** Así se guarda en Olympus: el id de una imagen de la nota. */
+const MARKED = /^!\[\[img:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\]\]$/;
+export const PICTURE = /\.(?:png|jpe?g|gif|webp|avif|svg|bmp)$/i;
 const IMAGES_START = '%% olympus-imagenes %%';
 const IMAGES_END = '%% fin %%';
 export const IMAGES_FOLDER = 'Imágenes';
@@ -28,6 +35,119 @@ export interface FileParts {
 export const isId = (text: string): boolean => UUID.test(text);
 export const imageFile = (image: Image): string =>
   `${image.id}.${image.format === 'jpeg' ? 'jpg' : image.format}`;
+
+const embeds = (text: string): string[] => [...text.matchAll(EMBED)].map(t => t[0]);
+const markedId = (token: string): string | undefined => MARKED.exec(token)?.[1];
+export const markedIds = (text: string): string[] =>
+  embeds(text).flatMap(token => markedId(token) ?? []);
+
+/** El archivo que enseña, si es una imagen de la propia bóveda. */
+export function pictureTarget(token: string): string | undefined {
+  const [, wiki, link] = ONE_EMBED.exec(token) ?? [];
+  let target: string;
+  if (wiki !== undefined) {
+    target = wiki.split('|')[0].replace(/\\$/, '').split('#')[0].trim();
+  } else {
+    try {
+      target = decodeURIComponent((link ?? '').replace(/^<|>$/g, ''));
+    } catch {
+      return undefined;
+    }
+  }
+  return /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(target) || !PICTURE.test(target) ? undefined : target;
+}
+
+/** Las que podrían ser un archivo de la bóveda, tal como están escritas. */
+export const pictureTokens = (text: string): string[] =>
+  embeds(text).filter(token => pictureTarget(token) !== undefined);
+
+/** La copia que baja el programa lleva el id de su imagen en el nombre. */
+function ownPicture(token: string, images: Image[]): string | undefined {
+  const parts = pictureTarget(token)?.normalize('NFC').split('/') ?? [];
+  const inPlace = parts.length === 1 || (parts.length === 2 && parts[0] === IMAGES_FOLDER);
+  return inPlace
+    ? images.find(image => imageFile(image) === parts[parts.length - 1])?.id
+    : undefined;
+}
+
+export interface PictureMemory {
+  /** El último texto conocido: una imagen escrita así en él, y que no esperaba, no se toca. */
+  content: string;
+  /** Las que tiene la nota en Olympus. */
+  images: Image[];
+  /** Cómo está escrita en el archivo cada imagen del texto, por orden. */
+  pictures: [string, string][];
+  /** Las que están en el texto y todavía no han subido. */
+  waiting: string[];
+}
+
+/** Las imágenes del archivo, ya con la marca de Olympus las que han subido. */
+export function readPictures(body: string, memory: PictureMemory) {
+  const literal = new Set(embeds(memory.content).filter(t => !memory.waiting.includes(t)));
+  const remembered = new Map(memory.pictures);
+  const pictures: [string, string][] = [];
+  const waiting = new Set<string>();
+  const content = body.replace(EMBED, token => {
+    if (markedId(token) || literal.has(token)) {
+      return token;
+    }
+    const id = remembered.get(token) ?? ownPicture(token, memory.images);
+    if (id) {
+      pictures.push([token, id]);
+      return `![[img:${id}]]`;
+    }
+    if (pictureTarget(token) !== undefined) {
+      waiting.add(token);
+    }
+    return token;
+  });
+  return { content, pictures, waiting: [...waiting] };
+}
+
+/** Al revés: cada marca, como la escribió la persona o como la copia que baja el programa. */
+function writePictures(content: string, images: Image[], old: [string, string][]) {
+  const literal = new Set(embeds(content));
+  const owner = new Map<string, string>();
+  const seen = new Map<string, number>();
+  const pictures: [string, string][] = [];
+  const body = content.replace(EMBED, token => {
+    const id = markedId(token);
+    if (!id) {
+      return token;
+    }
+    const mine = old.filter(([, to]) => to === id).map(([written]) => written);
+    const turn = seen.get(id) ?? 0;
+    seen.set(id, turn + 1);
+    const image = images.find(i => i.id === id);
+    const written = [
+      mine[turn] ?? mine[mine.length - 1],
+      image && `![[${IMAGES_FOLDER}/${imageFile(image)}]]`,
+    ].find(t => t && !literal.has(t) && (owner.get(t) ?? id) === id);
+    if (!written) {
+      return token;
+    }
+    owner.set(written, id);
+    pictures.push([written, id]);
+    return written;
+  });
+  return { body, pictures };
+}
+
+/** Pone la marca en un texto que todavía tenía la imagen tal como se escribió en Obsidian. */
+export const placePictures = (content: string, found: Map<string, string>): string =>
+  content.replace(EMBED, token => (found.has(token) ? `![[img:${found.get(token)}]]` : token));
+
+/** Sin nada apuntado, las imágenes del archivo son las del texto de Olympus si van a la par. */
+export function pairPictures(body: string, content: string): [string, string][] {
+  const literal = new Set(embeds(content));
+  const tokens = embeds(body).filter(t => pictureTarget(t) !== undefined && !literal.has(t));
+  const ids = markedIds(content);
+  const pairs = tokens.map((token, n): [string, string] => [token, ids[n]]);
+  const owner = new Map(pairs);
+  return tokens.length === ids.length && pairs.every(([token, id]) => owner.get(token) === id)
+    ? pairs
+    : [];
+}
 
 /** Un valor YAML de una línea. Lo que no se entiende no cuenta. */
 function scalar(text: string): string | undefined {
@@ -99,10 +219,15 @@ export const linkedIds = (content: string): string[] =>
   [...content.matchAll(TOKEN)].filter(t => !t[1] && UUID.test(t[2])).map(t => t[2].toLowerCase());
 
 /** `links` guarda cada enlace escrito y su nota: así se puede volver al texto exacto. */
-export function toVaultBody(content: string, linkOf: (id: string) => string | undefined) {
+export function toVaultBody(
+  content: string,
+  linkOf: (id: string) => string | undefined,
+  images: Image[] = [],
+  oldPictures: [string, string][] = []
+) {
   const literal = new Set(plainTokens(content));
   const links = new Map<string, string>();
-  const body = content.replace(TOKEN, (whole, bang: string, inner: string) => {
+  const linked = content.replace(TOKEN, (whole, bang: string, inner: string) => {
     const link = bang || !UUID.test(inner) ? undefined : linkOf(inner.toLowerCase());
     if (!link || literal.has(link) || (links.get(link) ?? inner) !== inner) {
       return whole;
@@ -110,12 +235,11 @@ export function toVaultBody(content: string, linkOf: (id: string) => string | un
     links.set(link, inner);
     return `[[${link}]]`;
   });
-  return { body, links };
+  return { ...writePictures(linked, images, oldPictures), links };
 }
 
-export interface LinkMemory {
-  /** El último texto conocido de la nota: un `[[...]]` que ya estaba así en él no es un enlace. */
-  content: string;
+/** En `content`, un `[[...]]` que ya estaba así no es un enlace. */
+export interface LinkMemory extends PictureMemory {
   links: Map<string, string>;
   /** Los que se escribieron en Obsidian hacia una nota que aún no existía. */
   open: string[];
@@ -131,7 +255,7 @@ export function fromVaultBody(
   const open = new Set<string>();
   const links = new Map<string, string>();
   const literal = new Set(plainTokens(memory.content).filter(t => !memory.open.includes(t)));
-  const content = body.replace(TOKEN, (whole, bang: string, inner: string) => {
+  const linked = body.replace(TOKEN, (whole, bang: string, inner: string) => {
     if (bang || UUID.test(inner) || literal.has(inner)) {
       return whole;
     }
@@ -145,13 +269,14 @@ export function fromVaultBody(
     links.set(inner, id);
     return `[[${id}]]`;
   });
-  return { content, links, open: [...open] };
+  return { ...readPictures(linked, memory), links, open: [...open] };
 }
 
 export interface FileNote {
   id: string;
   color: string | null;
   created: string;
+  /** Las que no están en el texto: van al final. */
   images: Image[];
 }
 

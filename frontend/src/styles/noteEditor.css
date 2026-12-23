@@ -405,6 +405,12 @@
   vertical-align: bottom;
 }
 
+/* El botón de quitar cabe también en una imagen diminuta. */
+.note-picture:has(> img) {
+  min-width: 44px;
+  min-height: 44px;
+}
+
 .note-picture img {
   display: block;
   max-width: 100%;
@@ -433,6 +439,11 @@
 }
 
 @media (max-width: 600px) {
+  .note-picture:has(> img) {
+    min-width: 56px;
+    min-height: 56px;
+  }
+
   .note-picture-remove {
     width: 44px;
     height: 44px;

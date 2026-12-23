@@ -5,6 +5,20 @@ import { Stop } from './api';
 import { Image, isId } from './file';
 import { codeOf, writeWhole } from './vault';
 
+/** Una imagen de la persona que ha subido a esta nota, o que está subiendo. */
+export interface Upload {
+  hash: string;
+  id: string;
+  /** Se apunta antes de mandarla, para repetir con el mismo id. `placed`: el texto ya la lleva. */
+  step: 'sending' | 'done' | 'placed';
+}
+/** Una que no ha podido subir: no se vuelve a probar hasta que cambie o pase un rato. */
+export interface Rejected {
+  stamp: string;
+  why: string;
+  until: number;
+}
+
 /** Lo último que se supo de una nota cuando el archivo y Olympus decían lo mismo. */
 export interface Entry {
   id: string;
@@ -26,6 +40,12 @@ export interface Entry {
   titleProperty?: string;
   links: [string, string][];
   open: string[];
+  /** Cómo está escrita en el archivo cada imagen del texto, por orden. */
+  pictures?: [string, string][];
+  /** Las del texto que todavía no han subido. */
+  waiting?: string[];
+  uploads?: Upload[];
+  rejected?: Rejected[];
   /** Propiedades con un nombre nuestro que ya había puesto la persona. */
   keep: string[];
   /** Con qué enlaces, imágenes, color y carpetas se escribió el archivo. */
@@ -38,6 +58,8 @@ export interface Entry {
 export interface Problem {
   path: string;
   why: string;
+  /** La nota va bien; es una de sus imágenes la que no sube. */
+  picture?: true;
 }
 export interface State {
   vault: string;
