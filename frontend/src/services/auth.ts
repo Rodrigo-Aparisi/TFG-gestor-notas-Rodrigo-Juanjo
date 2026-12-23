@@ -2,7 +2,6 @@ import { acceptMedia } from '../utils/mediaDescriptor';
 import { isRefreshConflict, waitRefreshConflict } from './refreshConflict';
 import axios from 'axios';
 import { User } from '../types';
-import { themeService } from './themeService';
 import { tokenStore, sessionClosedError, isSessionClosedError, trackLogout } from './tokenStore';
 import { createSessionCoordinator } from './sessionCoordinator';
 import { createSessionBridge, ChannelPort } from './sessionBridge';
@@ -160,7 +159,6 @@ export const authService = {
   },
 
   logout: () => {
-    themeService.resetToDefault();
     closeSession();
   },
 
@@ -173,11 +171,9 @@ export const authService = {
         return true;
       } catch {
         console.error('Error parsing user data:');
-        themeService.resetToDefault();
         return false;
       }
     }
-    themeService.resetToDefault();
     return false;
   },
 

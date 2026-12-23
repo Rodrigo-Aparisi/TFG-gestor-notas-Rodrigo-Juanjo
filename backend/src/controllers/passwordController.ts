@@ -59,6 +59,9 @@ export const passwordController = {
           code: 'RESET_INVALID',
         });
       }
+      if (error instanceof AppError && error.code === 'PASSWORD_UNCHANGED') {
+        return res.status(400).json({ error: { message: error.message, code: error.code } });
+      }
       logger.error('reset_confirmacion_no_disponible');
       return res.status(503).json(unavailable);
     }

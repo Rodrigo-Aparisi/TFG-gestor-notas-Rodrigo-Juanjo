@@ -2,7 +2,6 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from '../contexts/AuthContext';
-import { SettingsProvider } from '../contexts/SettingsContext';
 import PrivateRoute from '../components/PrivateRoute';
 import Login from '../pages/Login';
 import Settings from '../pages/settings';
@@ -16,7 +15,7 @@ import { captureResetToken, clearResetToken } from '../services/resetToken';
 
 vi.mock('../services/api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 vi.mock('../services/accountService', () => ({
-  accountService: { getUserSettings: vi.fn(), updateUser: vi.fn() },
+  accountService: { updateUser: vi.fn() },
 }));
 
 const message = 'Contraseña actualizada. Inicia sesión de nuevo.';
@@ -47,12 +46,6 @@ beforeEach(() => {
   vi.spyOn(authService, 'revokeSession').mockResolvedValue(undefined);
   vi.mocked(api.get).mockResolvedValue({ data: {} });
   vi.mocked(api.post).mockResolvedValue({ data: { valid: true } });
-  vi.mocked(accountService.getUserSettings).mockResolvedValue({
-    theme: 'dark',
-    defaultPage: 'notes',
-    defaultNoteSort: 'date',
-    confirmDelete: true,
-  });
   vi.mocked(accountService.updateUser).mockResolvedValue({
     user: storedUser,
     reloginRequired: true,
@@ -68,31 +61,29 @@ it.each(['/settings', '/reset-password'])(
   async path => {
     render(
       <AuthProvider>
-        <SettingsProvider>
-          <MemoryRouter initialEntries={['/notes']}>
-            <Location />
-            <Routes>
-              <Route
-                path="/notes"
-                element={
-                  <PrivateRoute>
-                    <Link to={path}>Cambiar contraseña</Link>
-                  </PrivateRoute>
-                }
-              />
-              <Route
-                path="/settings"
-                element={
-                  <PrivateRoute>
-                    <Settings />
-                  </PrivateRoute>
-                }
-              />
-              <Route path="/reset-password" element={<ResetPassword />} />
-              <Route path="/login" element={<LoginEntry />} />
-            </Routes>
-          </MemoryRouter>
-        </SettingsProvider>
+        <MemoryRouter initialEntries={['/notes']}>
+          <Location />
+          <Routes>
+            <Route
+              path="/notes"
+              element={
+                <PrivateRoute>
+                  <Link to={path}>Cambiar contraseña</Link>
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/settings"
+              element={
+                <PrivateRoute>
+                  <Settings />
+                </PrivateRoute>
+              }
+            />
+            <Route path="/reset-password" element={<ResetPassword />} />
+            <Route path="/login" element={<LoginEntry />} />
+          </Routes>
+        </MemoryRouter>
       </AuthProvider>
     );
     fireEvent.click(await screen.findByRole('link', { name: 'Cambiar contraseña' }));

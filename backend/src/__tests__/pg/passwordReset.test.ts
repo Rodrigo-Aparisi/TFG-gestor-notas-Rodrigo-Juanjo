@@ -112,3 +112,18 @@ it('acceso, media y refresh no sirven como reset aunque compartan usuario', asyn
     });
   }
 });
+it('la contraseña de siempre no vale como nueva y el enlace sigue sirviendo', async () => {
+  const session = await sessions.login(email, password);
+  const reset = (await resets.issue(email))!;
+  await expect(resets.confirm(reset.token, password)).rejects.toMatchObject({
+    code: 'PASSWORD_UNCHANGED',
+  });
+  expect(await resets.validate(reset.token)).toBe(true);
+  await expect(sessions.authorize(readAccess(session.token, now))).resolves.toMatchObject({ id });
+  // Con un enlace que no sirve no se dice nada de la contraseña.
+  await expect(resets.confirm(opaque(), password)).rejects.toMatchObject({ code: 'RESET_INVALID' });
+  await resets.confirm(reset.token, 'Nueva123');
+  await expect(resets.confirm(reset.token, 'Nueva123')).rejects.toMatchObject({
+    code: 'RESET_INVALID',
+  });
+});

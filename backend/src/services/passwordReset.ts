@@ -3,7 +3,7 @@ import { Pool, PoolClient } from 'pg';
 import { pool } from '../database';
 import { AppError, BadRequestError, ServiceUnavailableError } from '../errors/AppError';
 import { digest, opaque, sessionClock } from './sessionCredentials';
-import { revokeUserCredentials } from './sessions';
+import { passwordUnchanged, revokeUserCredentials } from './sessions';
 const invalid = () => new BadRequestError('Enlace inválido o expirado', 'RESET_INVALID');
 const usable = (raw: unknown): raw is string =>
   typeof raw === 'string' && /^[A-Za-z0-9_-]{43}$/.test(raw);
@@ -95,8 +95,12 @@ export function createPasswordResetService(db: Pool, clock: () => Date = () => s
         if (!found) {
           throw invalid();
         }
-        const user = await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [found.user_id]);
-        if (!user.rowCount) {
+        const user = (
+          await c.query<{ password: string }>('SELECT password FROM users WHERE id=$1 FOR UPDATE', [
+            found.user_id,
+          ])
+        ).rows[0];
+        if (!user) {
           throw invalid();
         }
         await c.query('SELECT id FROM auth_sessions WHERE user_id=$1 ORDER BY id FOR UPDATE', [
@@ -113,6 +117,10 @@ export function createPasswordResetService(db: Pool, clock: () => Date = () => s
         );
         if (consumed.rowCount !== 1) {
           throw invalid();
+        }
+        // Después de comprobar el enlace; al deshacerse la transacción, el enlace sigue sin usar.
+        if (await bcrypt.compare(password, user.password)) {
+          throw passwordUnchanged();
         }
         const hash = await bcrypt.hash(password, 10);
         await c.query(

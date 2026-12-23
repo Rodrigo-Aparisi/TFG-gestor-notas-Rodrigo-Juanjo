@@ -138,6 +138,26 @@ it('confirmación 400 sin RESET_INVALID conserva el token y el formulario', asyn
   expect(screen.queryByText('texto del servidor')).toBeNull();
   expect(mockClose).not.toHaveBeenCalled();
 });
+it('enseña los mismos requisitos que al crear la cuenta mientras se escribe', async () => {
+  mount();
+  const field = await screen.findByLabelText('Nueva contraseña');
+  expect(screen.queryByText('Requisitos de seguridad:')).toBeNull();
+  fireEvent.change(field, { target: { value: 'nueva' } });
+  expect(screen.getByText('Requisitos de seguridad:')).toBeInTheDocument();
+  fireEvent.change(field, { target: { value: 'Nueva123' } });
+  expect(screen.getByText('Contraseña válida')).toBeInTheDocument();
+});
+it('avisa si la contraseña nueva es la de siempre y deja probar otra', async () => {
+  mount();
+  await screen.findByText('Crear nueva contraseña');
+  mockPost.mockRejectedValue({ response: { status: 400, data: { code: 'PASSWORD_UNCHANGED' } } });
+  submit();
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'La contraseña nueva debe ser distinta de la actual.'
+  );
+  expect(screen.getByRole('button', { name: 'Actualizar contraseña' })).toBeEnabled();
+  expect(getResetToken()).toBe('sintetico');
+});
 it('rechaza una contraseña sin mayúscula ni número antes de enviar el POST', async () => {
   mount();
   await screen.findByText('Crear nueva contraseña');

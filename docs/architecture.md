@@ -216,14 +216,13 @@ index.tsx
     └── ErrorBoundary
         └── AuthProvider
             ├── ConfirmHost
-            └── SettingsProvider
-                └── Router
-                    ├── SessionGuard
-                    ├── ThemeLoader, Toaster
-                    └── Shell (FoldersProvider, navegación)
-                        └── Routes
-                            ├── Públicas:  /, /login, /forgot-password, /reset-password
-                            └── Privadas:  /notes, /trash, /reminders, /settings, /groups
+            └── Router
+                ├── SessionGuard
+                ├── Toaster
+                └── Shell (FoldersProvider, navegación)
+                    └── Routes
+                        ├── Públicas:  /, /login, /forgot-password, /reset-password
+                        └── Privadas:  /notes, /trash, /reminders, /settings, /groups
 ```
 
 `NotesProvider` se monta dentro de `pages/Notes.tsx`, no a nivel de aplicación.
@@ -236,12 +235,11 @@ index.tsx
 
 ### 4.3 Estado compartido
 
-| Contexto          | Responsabilidad                                  |
-| ----------------- | ------------------------------------------------ |
-| `AuthContext`     | Usuario, sesión y logout                         |
-| `SettingsContext` | Tema, orden, página inicial y confirmar borrado  |
-| `FoldersContext`  | Carpetas personales                              |
-| `NotesContext`    | Estado y acciones de la página de notas          |
+| Contexto         | Responsabilidad                         |
+| ---------------- | --------------------------------------- |
+| `AuthContext`    | Usuario, sesión y logout                |
+| `FoldersContext` | Carpetas personales                     |
+| `NotesContext`   | Estado y acciones de la página de notas |
 
 No se usan librerías de estado externas.
 
@@ -249,12 +247,12 @@ No se usan librerías de estado externas.
 
 - `services/api.ts`: instancia de axios con `baseURL = VITE_API_URL`, `withCredentials` y `X-Requested-With`. Añade el token de acceso y, ante un 401, hace un único refresh coordinado (`sessionCoordinator`); si falla, cierra la sesión y avisa a `SessionGuard`.
 - `services/tokenStore.ts`: el token de acceso vive solo en memoria.
-- `localStorage` guarda datos no secretos, como el usuario, el tema o la vista elegida.
+- `localStorage` guarda datos no secretos, como el usuario o la vista elegida.
 
 ### 4.5 Estilos
 
 - Tailwind CSS 4 junto a ficheros `.css` por página en `styles/`.
-- Hoy solo hay aspecto oscuro: la preferencia de tema se guarda, pero no cambia los colores.
+- Solo hay aspecto oscuro; no existe ajuste de tema.
 
 ### 4.6 Accesibilidad y UX
 

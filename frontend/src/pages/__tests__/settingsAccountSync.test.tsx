@@ -15,7 +15,6 @@ import Settings from '../settings';
 import Navigation from '../../components/Layout/Navigation';
 import { AuthProvider } from '../../contexts/AuthContext';
 import { FoldersProvider } from '../../contexts/FoldersContext';
-import { SettingsProvider } from '../../contexts/SettingsContext';
 import { accountService } from '../../services/accountService';
 import { authService } from '../../services/auth';
 import api from '../../services/api';
@@ -45,7 +44,6 @@ vi.mock('../../services/api', () => ({
 }));
 vi.mock('../../services/accountService', () => ({
   accountService: {
-    getUserSettings: vi.fn(),
     updateUser: vi.fn(),
     previewDeletion: vi.fn(),
     deleteUserAccount: vi.fn(),
@@ -53,7 +51,6 @@ vi.mock('../../services/accountService', () => ({
 }));
 
 const mockRefresh = authService.refreshAccessToken as Mock;
-const mockGetUserSettings = accountService.getUserSettings as Mock;
 const mockUpdateUser = accountService.updateUser as Mock;
 
 const storedUser = {
@@ -67,12 +64,10 @@ const storedUser = {
 const renderApp = () =>
   render(
     <AuthProvider>
-      <SettingsProvider>
-        <FoldersProvider account={null}>
-          <Navigation />
-          <Settings />
-        </FoldersProvider>
-      </SettingsProvider>
+      <FoldersProvider account={null}>
+        <Navigation />
+        <Settings />
+      </FoldersProvider>
     </AuthProvider>
   );
 
@@ -102,12 +97,6 @@ describe('Settings account save and the auth session', () => {
     mockRefresh.mockImplementation(async () => {
       tokenStore.set('access-token');
       return 'access-token';
-    });
-    mockGetUserSettings.mockResolvedValue({
-      theme: 'dark',
-      defaultPage: 'notes',
-      defaultNoteSort: 'date',
-      confirmDelete: true,
     });
     // Respuesta real de PUT /api/account/update: el usuario actualizado.
     mockUpdateUser.mockImplementation(async (data: { username: string; email: string }) => ({

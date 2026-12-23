@@ -1,10 +1,11 @@
-import { getErrorCode } from '../utils/errorMessages';
+import { CODE_MESSAGES, getErrorCode } from '../utils/errorMessages';
 import React, { useState, useEffect, startTransition } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate, Link } from 'react-router-dom';
 import api from '../services/api';
 import { closeSession } from '../services/sessionLifecycle';
 import { getResetToken, clearResetToken } from '../services/resetToken';
+import PasswordStrengthIndicator from '../components/Auth/PasswordStrengthIndicator';
 import '../styles/auth.css';
 
 type FormData = {
@@ -23,6 +24,7 @@ const ResetPassword: React.FC = () => {
     formState: { errors },
     watch,
   } = useForm<FormData>();
+  const newPassword = watch('newPassword') ?? '';
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState('');
   const [isValidToken, setIsValidToken] = useState(true);
@@ -89,6 +91,8 @@ const ResetPassword: React.FC = () => {
         clearResetToken();
         setIsValidToken(false);
         setMessage('');
+      } else if (status === 400 && getErrorCode(error) === 'PASSWORD_UNCHANGED') {
+        setMessage(CODE_MESSAGES.PASSWORD_UNCHANGED);
       } else if (status === 400) {
         setMessage(
           'La contraseña debe tener al menos 8 caracteres e incluir una mayúscula, una minúscula y un número.'
@@ -183,6 +187,7 @@ const ResetPassword: React.FC = () => {
             })}
           />
           {errors.newPassword && <span className="error">{errors.newPassword.message}</span>}
+          <PasswordStrengthIndicator password={newPassword} show={newPassword.length > 0} />
         </div>
 
         <div className="form-group">

@@ -1,8 +1,5 @@
 /**
  * Settings page tests
- *
- * Regresión L-01: abrir Ajustes pedía /account/settings en bucle (miles de peticiones)
- * y agotaba el rate limit de toda la API.
  */
 
 import React from 'react';
@@ -10,7 +7,6 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import toast from 'react-hot-toast';
 import Settings from '../settings';
-import { SettingsProvider } from '../../contexts/SettingsContext';
 import { accountService } from '../../services/accountService';
 import { FieldsError } from '../../utils/errorMessages';
 import { User } from '../../types';
@@ -43,7 +39,7 @@ vi.mock('../../contexts/AuthContext', () => ({
   }),
 }));
 
-// SettingsProvider carga los ajustes con el cliente de la API; sin red en los tests.
+// Sin red en los tests.
 vi.mock('../../services/api', () => ({
   __esModule: true,
   default: { get: vi.fn().mockResolvedValue({ data: {} }) },
@@ -51,28 +47,16 @@ vi.mock('../../services/api', () => ({
 
 vi.mock('../../services/accountService', () => ({
   accountService: {
-    getUserSettings: vi.fn(),
     updateUser: vi.fn(),
     deleteUserAccount: vi.fn(),
     previewDeletion: vi.fn(),
   },
 }));
 
-const mockGetUserSettings = accountService.getUserSettings as Mock;
 const mockUpdateUser = accountService.updateUser as Mock;
 const mockDeleteUserAccount = accountService.deleteUserAccount as Mock;
 
-const renderSettings = () =>
-  render(
-    <SettingsProvider>
-      <Settings />
-    </SettingsProvider>
-  );
-
-// Deja correr efectos y promesas pendientes durante un intervalo fijo. Fuera de act() a
-// propósito: con el bucle, act() no termina nunca y el test acabaría por timeout en vez de
-// fallar en la aserción del número de llamadas.
-const settle = () => new Promise(resolve => setTimeout(resolve, 200));
+const renderSettings = () => render(<Settings />);
 
 // El habilitado: al eliminar la cuenta hay dos currentPassword y el del formulario está deshabilitado.
 const passwordField = (name: string) => {
@@ -89,7 +73,6 @@ const accountField = (name: string) => document.getElementById(`account-${name}`
 describe('Settings page', () => {
   it('las etiquetas identifican los campos de los datos de cuenta', async () => {
     renderSettings();
-    await waitFor(() => expect(mockGetUserSettings).toHaveBeenCalled());
     expect(screen.getByLabelText('Nombre de usuario')).toHaveValue(baseUser.username);
     expect(screen.getByLabelText('Email', { exact: true })).toHaveValue(baseUser.email);
     expect(screen.getByLabelText('Contraseña actual', { exact: true })).toHaveAttribute(
@@ -107,7 +90,6 @@ describe('Settings page', () => {
   });
   it('V5 aviso sin menciones a IA conserva seguridad y almacenamiento', async () => {
     const { container } = renderSettings();
-    await waitFor(() => expect(mockGetUserSettings).toHaveBeenCalled());
     const notice = container.querySelector('.privacy-text')!;
     expect(notice.textContent).not.toMatch(
       /inteligencia artificial|Ollama|Tesseract|funcionalidades de IA/
@@ -122,45 +104,6 @@ describe('Settings page', () => {
     vi.mocked(accountService.previewDeletion).mockResolvedValue({
       pendingGroups: [],
     });
-    mockGetUserSettings.mockReset();
-    mockGetUserSettings.mockResolvedValue({
-      theme: 'dark',
-      defaultPage: 'notes',
-      defaultNoteSort: 'date',
-      confirmDelete: true,
-    });
-  });
-
-  it('loads the user settings a bounded number of times and then stops', async () => {
-    renderSettings();
-    await settle();
-
-    const callsAfterLoad = mockGetUserSettings.mock.calls.length;
-    expect(callsAfterLoad).toBeGreaterThan(0);
-    expect(callsAfterLoad).toBeLessThanOrEqual(2);
-
-    await settle();
-    expect(mockGetUserSettings).toHaveBeenCalledTimes(callsAfterLoad);
-  });
-
-  it('does not reload the settings when the user object changes but the id does not', async () => {
-    const { rerender } = renderSettings();
-    await settle();
-    const callsAfterLoad = mockGetUserSettings.mock.calls.length;
-
-    // Lo que hace updateUserProfile al subir una imagen de perfil: objeto nuevo, mismo id.
-    mockUser = {
-      ...baseUser,
-      profile_image: '/uploads/profile-images/nueva.png',
-    };
-    rerender(
-      <SettingsProvider>
-        <Settings />
-      </SettingsProvider>
-    );
-    await settle();
-
-    expect(mockGetUserSettings).toHaveBeenCalledTimes(callsAfterLoad);
   });
 
   // L-03: el formulario enviaba newPassword vacío y confirmNewPassword, que el esquema
@@ -231,6 +174,22 @@ describe('Settings page', () => {
       );
       await user.type(field, 'A');
       expect(field).toBeValid();
+    });
+
+    it('no deja repetir la contraseña actual como nueva', async () => {
+      const user = userEvent.setup();
+      renderSettings();
+      await user.click(screen.getByRole('button', { name: 'Editar datos' }));
+      for (const name of ['currentPassword', 'newPassword', 'confirmNewPassword']) {
+        await user.type(accountField(name), 'Actual123');
+      }
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+      await waitFor(() => expect(accountField('newPassword')).toBeInvalid());
+      expect(accountField('newPassword')).toHaveAccessibleDescription(
+        'La contraseña nueva debe ser distinta de la actual.'
+      );
+      expect(mockUpdateUser).not.toHaveBeenCalled();
     });
 
     it('un error sin campo propio se avisa aparte', async () => {

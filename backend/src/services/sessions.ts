@@ -4,6 +4,7 @@ import { Pool, PoolClient } from 'pg';
 import { pool } from '../database';
 import {
   AppError,
+  BadRequestError,
   ConflictError,
   NotFoundError,
   UnauthorizedError,
@@ -45,6 +46,8 @@ export interface AccountChange {
   newPassword?: string;
 }
 const denied = () => new UnauthorizedError('Sesión no válida', 'SESSION_REVOKED');
+export const passwordUnchanged = () =>
+  new BadRequestError('La contraseña nueva debe ser distinta de la actual', 'PASSWORD_UNCHANGED');
 // El llamante tiene usuario y sesiones bloqueados, dentro de su transacción.
 export async function revokeUserCredentials(
   c: PoolClient,
@@ -294,6 +297,9 @@ export function createSessionService(db: Pool, clock: () => Date = () => session
         }
         if (!(await bcrypt.compare(input.currentPassword, u.password))) {
           throw new UnauthorizedError('Contraseña actual incorrecta');
+        }
+        if (input.newPassword === input.currentPassword) {
+          throw passwordUnchanged();
         }
         const changed = Boolean(input.newPassword);
         const hash = changed ? await bcrypt.hash(input.newPassword!, 10) : u.password;

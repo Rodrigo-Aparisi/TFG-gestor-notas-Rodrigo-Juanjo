@@ -120,9 +120,7 @@ describe('PasswordStrengthIndicator', () => {
     it('should show help message when password is not empty but not all requirements met', () => {
       render(<PasswordStrengthIndicator password="partial" />);
 
-      expect(
-        screen.getByText('Completa todos los requisitos para registrarte')
-      ).toBeInTheDocument();
+      expect(screen.getByText('Completa todos los requisitos para continuar')).toBeInTheDocument();
     });
 
     it('should not show help message when password is empty', () => {

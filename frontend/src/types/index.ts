@@ -129,14 +129,6 @@ export function getErrorMessage(error: unknown): string {
   return getFriendlyErrorMessage(error, 'Error desconocido');
 }
 
-// Settings type
-export interface UserSettings {
-  defaultNoteSort?: SortType;
-  theme?: 'light' | 'dark';
-  defaultPage?: string;
-  confirmDelete?: boolean;
-}
-
 export type SortType = 'title' | 'date' | 'pinned';
 export type SortDirection = 'asc' | 'desc';
 

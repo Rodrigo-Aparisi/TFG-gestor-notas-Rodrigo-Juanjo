@@ -570,33 +570,6 @@ export const accountService = {
       throw error;
     }
   },
-
-  getUserSettings: async (_userId: string) => {
-    try {
-      const response = await api.get('/account/settings');
-      return response.data;
-    } catch (error) {
-      console.error('Error fetching user settings:');
-      throw error;
-    }
-  },
-
-  updateUserSettings: async (
-    userId: string,
-    settings: Record<string, string | boolean | number>
-  ) => {
-    try {
-      const response = await api.put('/account/settings', {
-        theme: settings.theme,
-        notifications_enabled: settings.notifications_enabled,
-        language: settings.language,
-      });
-      return response.data;
-    } catch (error) {
-      console.error('Error updating user settings:');
-      throw error;
-    }
-  },
 };
 
 export default api;

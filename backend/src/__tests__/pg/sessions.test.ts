@@ -301,3 +301,15 @@ it('un digest anterior al último consumido revoca incluso dentro de 5000 ms', a
     now
   );
 });
+it('no deja poner la misma contraseña ni cierra sesiones por intentarlo', async () => {
+  const a = await login();
+  const claims = readAccess(a.token, now);
+  await expect(
+    svc.updateAccount(claims, { currentPassword: password, newPassword: password })
+  ).rejects.toMatchObject({ statusCode: 400, code: 'PASSWORD_UNCHANGED' });
+  // Sin la contraseña actual correcta, lo que se dice es eso.
+  await expect(
+    svc.updateAccount(claims, { currentPassword: 'Otra1234', newPassword: 'Otra1234' })
+  ).rejects.toMatchObject({ statusCode: 401 });
+  await expect(svc.authorize(claims)).resolves.toBeDefined();
+});

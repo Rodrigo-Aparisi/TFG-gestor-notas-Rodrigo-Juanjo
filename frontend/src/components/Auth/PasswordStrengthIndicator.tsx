@@ -70,7 +70,7 @@ const PasswordStrengthIndicator: React.FC<PasswordStrengthIndicatorProps> = ({
       ))}
 
       {!allMet && password.length > 0 && (
-        <p className="password-strength-help">Completa todos los requisitos para registrarte</p>
+        <p className="password-strength-help">Completa todos los requisitos para continuar</p>
       )}
     </div>
   );

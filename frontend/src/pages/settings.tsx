@@ -1,27 +1,21 @@
 import { attachments, attachmentMessage } from '../services/attachments';
 import { PrivateImage } from '../components/PrivateImage';
-import React, { useState, useEffect, useCallback, useRef, startTransition } from 'react';
+import React, { useState, useEffect, useRef, startTransition } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useLogout } from '../hooks/useLogout';
 import toast from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
-import { useSettings } from '../contexts/SettingsContext';
 import PasswordStrengthIndicator from '../components/Auth/PasswordStrengthIndicator';
 import { AccountDeletion } from '../components/AccountDeletion';
 import { FieldError } from '../components/FieldError';
 import { accountService } from '../services/accountService';
-import { FieldsError } from '../utils/errorMessages';
-import themeService from '../services/themeService';
-import { SettingsState } from '../contexts/SettingsContext';
-import themeConfig from '../config/themeConfig.json';
+import { CODE_MESSAGES, FieldsError } from '../utils/errorMessages';
 import { AiOutlineEye, AiOutlineEyeInvisible, AiOutlineMail, AiOutlineUser } from 'react-icons/ai';
 import '../styles/settings.css';
 import { useProfileImage } from '../hooks/useProfileImage';
 import { tokenStore, isSessionClosedError } from '../services/tokenStore';
 import { closeSession, sessionVersion } from '../services/sessionLifecycle';
-
-type ThemeType = keyof typeof themeConfig.themes;
 
 /** En el orden en que se ven: el primero con error recibe el foco. */
 const accountFields = [
@@ -39,7 +33,6 @@ const Settings = () => {
   const navigate = useNavigate();
   const logout = useLogout();
   const { user, logout: authLogout, updateUserProfile } = useAuth();
-  const { updateSettings } = useSettings();
 
   const { profileImageUrl, imageLoaded, imageError, setImageError, refreshProfileImage } =
     useProfileImage();
@@ -141,83 +134,10 @@ const Settings = () => {
     confirmNewPassword: '',
   });
 
-  // Los efectos de carga dependen del id, no del objeto user: updateUserProfile crea un
-  // objeto nuevo (p. ej. al subir la imagen) y no debe volver a pedir la configuración.
   const userId = user?.id;
-
-  // Carga y aplica la configuración del tema desde la BBDD
-  const loadTheme = useCallback(async () => {
-    try {
-      if (userId) {
-        const savedTheme = localStorage.getItem('userTheme') as ThemeType;
-        if (savedTheme && savedTheme in themeConfig.themes) {
-          themeService.setTheme(savedTheme);
-        }
-
-        const userSettings = await accountService.getUserSettings(userId);
-        const initialTheme = (userSettings?.theme as ThemeType) || 'dark';
-
-        if (initialTheme in themeConfig.themes) {
-          themeService.setTheme(initialTheme);
-          localStorage.setItem('userTheme', initialTheme);
-        }
-      } else {
-        const defaultTheme: ThemeType = 'dark';
-        themeService.setTheme(defaultTheme);
-        localStorage.setItem('userTheme', defaultTheme);
-      }
-    } catch {
-      console.error('Error al cargar configuración:');
-      const defaultTheme: ThemeType = 'dark';
-      themeService.setTheme(defaultTheme);
-      localStorage.setItem('userTheme', defaultTheme);
-    }
-  }, [userId]);
-
-  // Efecto para inicializar configuraciones
   useEffect(() => {
-    const initializeSettings = async () => {
-      if (!userId) {
-        navigate('/login');
-        return;
-      }
-      try {
-        // Cargar tema
-        await loadTheme();
-
-        // Cargar configuraciones
-        const savedSettings = localStorage.getItem('userSettings');
-        if (savedSettings) {
-          const parsedSettings = JSON.parse(savedSettings) as SettingsState;
-          updateSettings(parsedSettings);
-        } else if (userId) {
-          const userSettings = await accountService.getUserSettings(userId);
-          if (userSettings) {
-            const settingsToSave: SettingsState = {
-              theme: userSettings.theme === 'light' ? 'light' : 'dark',
-              defaultPage: ['notes', 'calendar', 'home'].includes(
-                userSettings.defaultPage as string
-              )
-                ? (userSettings.defaultPage as 'notes' | 'calendar' | 'home')
-                : 'notes',
-              defaultNoteSort: ['date', 'title', 'lastModified'].includes(
-                userSettings.defaultNoteSort as string
-              )
-                ? (userSettings.defaultNoteSort as 'date' | 'title' | 'lastModified')
-                : 'date',
-              confirmDelete: Boolean(userSettings.confirmDelete),
-            };
-            updateSettings(settingsToSave);
-            localStorage.setItem('userSettings', JSON.stringify(settingsToSave));
-          }
-        }
-      } catch {
-        console.error('Error initializing settings:');
-      }
-    };
-
-    initializeSettings();
-  }, [userId, navigate, loadTheme, updateSettings]);
+    if (!userId) navigate('/login');
+  }, [userId, navigate]);
 
   const handleMainTabClick = (tab: string) => {
     if (subMenus[tab]) {
@@ -306,6 +226,10 @@ const Settings = () => {
 
       if (userData.newPassword && userData.newPassword !== userData.confirmNewPassword) {
         throw fieldError('confirmNewPassword', 'Las contraseñas nuevas no coinciden');
+      }
+
+      if (userData.newPassword && userData.newPassword === userData.currentPassword) {
+        throw fieldError('newPassword', CODE_MESSAGES.PASSWORD_UNCHANGED);
       }
 
       // El esquema .strict() del backend rechaza confirmNewPassword (solo se valida aquí)

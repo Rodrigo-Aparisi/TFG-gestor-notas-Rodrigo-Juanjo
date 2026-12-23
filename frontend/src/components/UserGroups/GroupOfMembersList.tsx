@@ -77,7 +77,7 @@ const GroupOfMembersList: React.FC<GroupOfMembersListProps> = ({
   return (
     <div className="group-members">
       <h2>Miembros del Grupo</h2>
-      {isOwnerOrAdmin && (
+      {isOwnerOrAdmin && invitations.length > 0 && (
         <section aria-label="Invitaciones pendientes">
           <h3>Invitaciones pendientes</h3>
           <ul>

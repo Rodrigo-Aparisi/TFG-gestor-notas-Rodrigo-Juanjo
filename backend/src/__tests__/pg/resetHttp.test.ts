@@ -290,3 +290,10 @@ it('el correo solo se intenta después del COMMIT visible en otra conexión', as
   expect(mail).toHaveBeenCalledTimes(1);
   expect(seen).toEqual([1]);
 });
+it('repetir la contraseña al recuperarla responde 400 con su código', async () => {
+  await issue();
+  const response = await post('reset', { token: sent[0], newPassword: 'Clave123' });
+  expect(response.status).toBe(400);
+  expect(response.body.error.code).toBe('PASSWORD_UNCHANGED');
+  expect((await confirm(sent[0])).status).toBe(200);
+});

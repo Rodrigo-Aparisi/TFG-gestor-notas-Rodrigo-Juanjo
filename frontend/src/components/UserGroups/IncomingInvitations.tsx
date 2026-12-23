@@ -7,11 +7,11 @@ type Props = {
   onAnswer: (id: string, action: 'accept' | 'reject') => Promise<void>;
 };
 export function IncomingInvitations({ items, busy, error, onAnswer }: Props) {
+  if (!items.length && !error) return null;
   return (
     <section aria-label="Invitaciones recibidas">
       <h2>Invitaciones recibidas</h2>
       {error && <p role="alert">{error}</p>}
-      {!items.length && <p>No tienes invitaciones</p>}
       <ul>
         {items.map(i => (
           <li key={i.id}>

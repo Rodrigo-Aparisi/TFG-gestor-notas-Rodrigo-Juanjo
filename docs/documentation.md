@@ -223,6 +223,8 @@ Los de validación son 400 `VALIDATION_ERROR` e incluyen la lista de campos en `
 | POST   | `/add-note`                | Añadir `{groupId, noteId}` |
 | DELETE | `/:groupId/notes/:noteId`  | Quitar una nota            |
 
+Una persona no puede tener dos carpetas con el mismo nombre, sin distinguir mayúsculas ni espacios en los extremos: crear o renombrar responde 409 con `FOLDER_NAME_TAKEN`.
+
 ### 5.4 Grupos colaborativos (`/api/user-groups`)
 
 | Método        | Ruta                                             | Descripción                        |
@@ -271,7 +273,7 @@ Campos al crear: `title`, `dateTime`, `hasTime`, `sendEmail` y, opcionales, `des
 | POST   | `/deletion-preview` | `{password}`; grupos pendientes de resolver         |
 | DELETE | `/delete`           | `{password}`                                        |
 
-Cambiar la contraseña cierra todas las sesiones.
+Cambiar la contraseña cierra todas las sesiones. Repetir la actual responde `PASSWORD_UNCHANGED`, también al recuperarla por correo. La web ya no usa `/settings`; la ruta se mantiene para las versiones anteriores.
 
 ### 5.7 Recuperación de contraseña (`/api/password`)
 
@@ -327,7 +329,7 @@ Cualquier otra ruta redirige a `/`.
 
 ### 6.2 Contextos
 
-`AuthContext`, `SettingsContext`, `FoldersContext` y `NotesContext` (este último solo en la página de notas).
+`AuthContext`, `FoldersContext` y `NotesContext` (este último solo en la página de notas).
 
 ### 6.3 Hooks destacados
 
@@ -351,7 +353,7 @@ Cualquier otra ruta redirige a `/`.
 
 ### 6.5 Ajustes de usuario
 
-La página de ajustes permite ver los datos de la cuenta, cambiar email y contraseña, consultar la privacidad y eliminar la cuenta. No tiene selector de tema ni de idioma, y hoy solo hay aspecto oscuro. La vista de recordatorios (lista o semana) se recuerda en cada dispositivo.
+La página de ajustes permite ver los datos de la cuenta, cambiar email y contraseña, consultar la privacidad y eliminar la cuenta. No tiene selector de tema ni de idioma: la aplicación solo tiene aspecto oscuro. La vista de recordatorios (lista o semana) se recuerda en cada dispositivo.
 
 ### 6.6 Exportación
 

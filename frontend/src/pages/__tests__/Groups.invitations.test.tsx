@@ -80,6 +80,8 @@ it('la lista muestra revocar solo al gestor', () => {
   expect(revoke).toHaveBeenCalledWith('i');
   view.rerender(<GroupOfMembersList {...props} isOwnerOrAdmin={false} />);
   expect(screen.queryByRole('button', { name: 'Revocar invitación a Bea' })).toBeNull();
+  view.rerender(<GroupOfMembersList {...props} invitations={[]} />);
+  expect(screen.queryByRole('region', { name: 'Invitaciones pendientes' })).toBeNull();
 });
 it('identidad local antigua no habilita controles de gestor', () => {
   localStorage.setItem('user', JSON.stringify({ id: 'antiguo' }));
@@ -151,7 +153,5 @@ it('una invitación aceptada desaparece cuando ya no estás en el grupo', () => 
       <Groups />
     </MemoryRouter>
   );
-  expect(screen.getByRole('region', { name: 'Invitaciones recibidas' })).toHaveTextContent(
-    'No tienes invitaciones'
-  );
+  expect(screen.queryByRole('region', { name: 'Invitaciones recibidas' })).toBeNull();
 });

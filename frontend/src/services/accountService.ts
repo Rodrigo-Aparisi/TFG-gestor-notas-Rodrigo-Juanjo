@@ -1,18 +1,15 @@
-import { FieldsError, getFriendlyErrorMessage, getReasonsByField } from '../utils/errorMessages';
+import {
+  CODE_MESSAGES,
+  FieldsError,
+  getErrorCode,
+  getFriendlyErrorMessage,
+  getReasonsByField,
+} from '../utils/errorMessages';
 import { attachments, Attachment } from './attachments';
-import axios, { AxiosError } from 'axios';
+import axios from 'axios';
 import { User } from '../types';
 import api from './api';
 import { isSessionClosedError } from './tokenStore';
-
-interface UserSettings {
-  theme?: 'light' | 'dark';
-  defaultPage?: 'notes' | 'calendar' | 'home';
-  defaultNoteSort?: 'date' | 'title' | 'lastModified';
-  confirmDelete?: boolean;
-  notifications_enabled?: boolean;
-  language?: string;
-}
 
 interface UpdateUserData {
   username: string;
@@ -27,11 +24,6 @@ interface UpdateResponse {
   message?: string;
 }
 
-interface ApiErrorData {
-  message?: string;
-  error?: string;
-}
-
 export type PendingOwnedGroup = {
   id: string;
   name: string;
@@ -39,73 +31,6 @@ export type PendingOwnedGroup = {
 };
 
 export const accountService = {
-  getUserSettings: async (userId: string): Promise<UserSettings> => {
-    try {
-      const response = await api.get('/account/settings');
-
-      if (!response.data) {
-        throw new Error('No se encontró la configuración');
-      }
-
-      return response.data;
-    } catch (error: unknown) {
-      console.error('Error al obtener la configuración:');
-      const axiosError = error as AxiosError<ApiErrorData>;
-
-      if (axiosError.response?.status === 404) {
-        try {
-          const defaultSettings: UserSettings = {
-            theme: 'dark',
-            defaultPage: 'notes',
-            defaultNoteSort: 'date',
-            confirmDelete: true,
-            notifications_enabled: true,
-            language: 'es',
-          };
-
-          const newSettings = await accountService.updateUserSettings(userId, defaultSettings);
-          return newSettings;
-        } catch {
-          console.error('Error al crear configuración por defecto:');
-          return {
-            theme: 'dark',
-            defaultPage: 'notes',
-            defaultNoteSort: 'date',
-            confirmDelete: true,
-          };
-        }
-      }
-
-      return {
-        theme: 'dark',
-        defaultPage: 'notes',
-        defaultNoteSort: 'date',
-        confirmDelete: true,
-      };
-    }
-  },
-
-  updateUserSettings: async (userId: string, settings: UserSettings): Promise<UserSettings> => {
-    try {
-      const response = await api.put('/account/settings', {
-        theme: settings.theme,
-        notifications_enabled: settings.notifications_enabled,
-        language: settings.language,
-      });
-
-      if (!response.data) {
-        throw new Error('No se recibió respuesta del servidor');
-      }
-
-      return response.data;
-    } catch (error: unknown) {
-      console.error('Error al actualizar la configuración:');
-      throw new Error(
-        getFriendlyErrorMessage(error, 'Error al actualizar la configuración del usuario')
-      );
-    }
-  },
-
   updateUser: async (userData: UpdateUserData): Promise<UpdateResponse> => {
     try {
       const response = await api.put<UpdateResponse>('/account/update', userData);
@@ -120,6 +45,9 @@ export const accountService = {
           throw new FieldsError(text, { currentPassword: text });
         } else if (error.response?.status === 404) {
           throw new Error('Usuario no encontrado');
+        } else if (getErrorCode(error) === 'PASSWORD_UNCHANGED') {
+          const text = CODE_MESSAGES.PASSWORD_UNCHANGED;
+          throw new FieldsError(text, { newPassword: text });
         } else {
           throw new FieldsError(
             getFriendlyErrorMessage(error, 'Error al actualizar el usuario'),

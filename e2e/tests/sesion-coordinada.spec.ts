@@ -34,7 +34,7 @@ test('dos pestañas: bootstrap y varios 401 comparten una renovación por fase',
   let bootstrapIssuedAt = 0;
   const denied = new Set<Page>();
   const retried = new Set<Page>();
-  const settingsRequests = new Map<Page, number>();
+  const folderRequests = new Map<Page, number>();
   await context.route('**/api/auth/refresh', async route => {
     const attempt = ++refreshes;
     await (attempt === 1 ? bootstrap.promise : renewal.promise);
@@ -46,9 +46,9 @@ test('dos pestañas: bootstrap y varios 401 comparten una renovación por fase',
     }
     await route.fulfill({ response });
   });
-  await context.route('**/api/account/settings', async route => {
+  await context.route('**/api/groups', async route => {
     const source = route.request().frame().page();
-    settingsRequests.set(source, (settingsRequests.get(source) || 0) + 1);
+    folderRequests.set(source, (folderRequests.get(source) || 0) + 1);
     if (!denied.has(source)) {
       denied.add(source);
       await unauthorized.promise;
@@ -69,7 +69,7 @@ test('dos pestañas: bootstrap y varios 401 comparten una renovación por fase',
       page.goto('/notes', { waitUntil: 'domcontentloaded' }),
       other.goto('/notes', { waitUntil: 'domcontentloaded' }),
     ]);
-    // SettingsContext espera al bootstrap antes de pedir ajustes.
+    // Las carpetas esperan al bootstrap antes de pedirse.
     await expect.poll(() => refreshes).toBe(1);
     expect(denied.size).toBe(0);
     bootstrap.release();
@@ -82,7 +82,7 @@ test('dos pestañas: bootstrap y varios 401 comparten una renovación por fase',
     await expect.poll(() => refreshes).toBe(2);
     renewal.release();
     await expect.poll(() => retried.size).toBe(2);
-    expect([...settingsRequests.values()]).toEqual([2, 2]);
+    expect([...folderRequests.values()]).toEqual([2, 2]);
     for (const tab of [page, other]) {
       await expect(newNoteButton(tab)).toBeVisible();
       await expect(tab).toHaveURL(/\/notes$/);

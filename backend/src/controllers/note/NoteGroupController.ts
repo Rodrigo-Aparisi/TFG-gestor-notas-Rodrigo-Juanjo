@@ -3,9 +3,31 @@ import * as schema_operations from '../../validation/schemas/operations.schema';
 import { Request, Response, NextFunction } from 'express';
 import { PoolClient } from 'pg';
 import { pool } from '../../database';
-import { NotFoundError, BadRequestError } from '../../errors/AppError';
+import { NotFoundError, BadRequestError, ConflictError } from '../../errors/AppError';
 import { assertOwnedNotes } from '../../utils/ownedNotes';
 import { withTransaction } from '../../utils/db';
+
+/**
+ * Rechaza un nombre que ya lleva otra carpeta de la misma persona, sin mirar mayúsculas.
+ * Bloquea su fila de usuario: dos peticiones a la vez no pueden pasar las dos la comprobación.
+ */
+async function assertFolderNameFree(
+  client: PoolClient,
+  userId: string,
+  name: string,
+  exceptId: string | null = null
+): Promise<void> {
+  await client.query('SELECT 1 FROM users WHERE id = $1 FOR NO KEY UPDATE', [userId]);
+  const taken = await client.query(
+    `SELECT 1 FROM note_groups
+     WHERE user_id = $1 AND lower(btrim(name)) = lower(btrim($2)) AND id IS DISTINCT FROM $3
+     LIMIT 1`,
+    [userId, name, exceptId]
+  );
+  if (taken.rows.length) {
+    throw new ConflictError('Ya tienes una carpeta con ese nombre', 'FOLDER_NAME_TAKEN');
+  }
+}
 
 /**
  * Controller for Note Group operations
@@ -24,6 +46,7 @@ export class NoteGroupController {
       const userId = req.user!.id;
 
       await client.query('BEGIN');
+      await assertFolderNameFree(client, userId, name);
       await assertOwnedNotes(client, userId, noteIds ?? []);
 
       // Get max position
@@ -109,21 +132,17 @@ export class NoteGroupController {
       const { name, color } = req.body;
       const userId = req.user!.id;
 
-      // Verify group exists and belongs to user
-      const checkGroup = await pool.query(
-        'SELECT * FROM note_groups WHERE id = $1 AND user_id = $2',
-        [id, userId]
-      );
-
-      if (checkGroup.rows.length === 0) {
-        return next(new NotFoundError('Grupo no encontrado'));
-      }
-
-      // Update group
-      const result = await pool.query(
-        'UPDATE note_groups SET name = $1, color = $2, updated_at = NOW() WHERE id = $3 AND user_id = $4 RETURNING *',
-        [name, color, id, userId]
-      );
+      const result = await withTransaction(async client => {
+        await assertFolderNameFree(client, userId, name, id);
+        const updated = await client.query(
+          'UPDATE note_groups SET name = $1, color = $2, updated_at = NOW() WHERE id = $3 AND user_id = $4 RETURNING *',
+          [name, color, id, userId]
+        );
+        if (!updated.rows.length) {
+          throw new NotFoundError('Grupo no encontrado');
+        }
+        return updated;
+      });
 
       // Get associated notes
       const notesResult = await pool.query(
