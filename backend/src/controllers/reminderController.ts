@@ -1,209 +1,88 @@
-import { reminderRangeQuery, reminderSearchQuery } from '../validation/schemas/operations.schema';
+import { Request, Response } from 'express';
+import { UnauthorizedError } from '../errors/AppError';
 import { BodyRequest, queryInput } from '../middleware/validate';
-import * as schema_reminder from '../validation/schemas/reminder.schema';
-import { Request, Response, NextFunction } from 'express';
-import { Reminder } from '../models/reminder';
-import { UnauthorizedError, BadRequestError, NotFoundError } from '../errors/AppError';
+import { reminderService } from '../reminders/service';
+import { reminderRangeQuery, reminderSearchQuery } from '../validation/schemas/operations.schema';
+import * as schema from '../validation/schemas/reminder.schema';
+
+// Las rutas validan antes de llegar aquí y `asyncHandler` recoge los errores: esto solo traduce
+// entre HTTP y el servicio.
+
+function userId(req: { user?: Request['user'] }): string {
+  if (!req.user?.id) {
+    throw new UnauthorizedError('Usuario no autenticado');
+  }
+  return req.user.id;
+}
 
 export const reminderController = {
-  async getReminders(req: Request, res: Response, next: NextFunction) {
-    try {
-      if (!req.user?.id) {
-        return next(new UnauthorizedError('Usuario no autenticado'));
-      }
-
-      const range = queryInput(req, reminderRangeQuery);
-      const startDate = new Date(range.startDate);
-      const endDate = new Date(range.endDate);
-
-      if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
-        return next(new BadRequestError('Fechas inválidas'));
-      }
-
-      const reminders = await Reminder.findWithStatus({
-        userId: req.user.id,
-        dateTime: {
-          $gte: startDate,
-          $lt: endDate,
-        },
-      });
-
-      // Transformar los recordatorios antes de enviarlos
-      const transformedReminders = reminders.map(reminder => ({
-        ...reminder,
-        hasTime: reminder.hasTime === true, // Asegurarse de que sea booleano
-      }));
-
-      res.json({ reminders: transformedReminders });
-    } catch (error) {
-      next(error);
-    }
+  async getReminders(req: Request, res: Response) {
+    const user = userId(req);
+    const { startDate, endDate } = queryInput(req, reminderRangeQuery);
+    const reminders = await reminderService.range(user, new Date(startDate), new Date(endDate));
+    res.json({ reminders });
   },
 
-  async createReminder(
-    req: BodyRequest<typeof schema_reminder.createReminderSchema>,
-    res: Response,
-    next: NextFunction
-  ) {
-    try {
-      if (!req.user?.id) {
-        return next(new UnauthorizedError('Usuario no autenticado'));
-      }
+  async getPendingReminders(req: Request, res: Response) {
+    res.json(await reminderService.pending(userId(req)));
+  },
 
-      // Validar campos requeridos
-      if (!req.body.title || !req.body.dateTime) {
-        return next(new BadRequestError('El título y la fecha son requeridos'));
-      }
+  async getDoneReminders(req: Request, res: Response) {
+    const user = userId(req);
+    const { cursor } = queryInput(req, schema.doneRemindersQuery);
+    res.json(await reminderService.done(user, cursor ?? null));
+  },
 
-      // Crear el objeto de datos con los tipos correctos
-      const reminderData = {
-        title: req.body.title,
-        description: req.body.description || '',
-        dateTime: new Date(
-          typeof req.body.dateTime === 'string' ? req.body.dateTime : req.body.dateTime.getTime()
-        ),
-        userId: req.user.id,
-        statusId: req.body.statusId || 1,
-        hasTime: req.body.hasTime || false,
-        sendEmail: req.body.sendEmail || false,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+  async searchReminders(req: Request, res: Response) {
+    const user = userId(req);
+    const { query, startDate, endDate } = queryInput(req, reminderSearchQuery);
+    const reminders = await reminderService.search(
+      user,
+      query,
+      startDate ? new Date(startDate) : undefined,
+      endDate ? new Date(endDate) : undefined
+    );
+    res.json({ success: true, reminders });
+  },
 
-      // Validar fecha válida
-      if (isNaN(reminderData.dateTime.getTime())) {
-        return next(new BadRequestError('Fecha inválida'));
-      }
+  async createReminder(req: BodyRequest<typeof schema.createReminderSchema>, res: Response) {
+    const reminder = await reminderService.create(userId(req), {
+      ...req.body,
+      dateTime: new Date(req.body.dateTime),
+    });
+    res.status(201).json({ reminder });
+  },
 
-      const reminder = await Reminder.create(reminderData);
-      res.status(201).json({ reminder });
-    } catch (error) {
-      next(error);
-    }
+  async updateReminder(req: BodyRequest<typeof schema.updateReminderSchema>, res: Response) {
+    const { dateTime, ...rest } = req.body;
+    res.json(
+      await reminderService.update(userId(req), req.params.id, {
+        ...rest,
+        ...(dateTime !== undefined && { dateTime: new Date(dateTime) }),
+      })
+    );
   },
 
   async updateReminderStatus(
-    req: BodyRequest<typeof schema_reminder.updateReminderStatusSchema>,
-    res: Response,
-    next: NextFunction
+    req: BodyRequest<typeof schema.updateReminderStatusSchema>,
+    res: Response
   ) {
-    try {
-      if (!req.user?.id) {
-        return next(new UnauthorizedError('Usuario no autenticado'));
-      }
-
-      const { id } = req.params;
-      const { statusId } = req.body;
-
-      if (!statusId) {
-        return next(new BadRequestError('El estado es requerido'));
-      }
-
-      const reminder = await Reminder.findOneAndUpdate({ id, userId: req.user.id }, { statusId });
-
-      if (!reminder) {
-        return next(new NotFoundError('Recordatorio no encontrado'));
-      }
-
-      res.json({ reminder });
-    } catch (error) {
-      next(error);
-    }
+    res.json(await reminderService.setStatus(userId(req), req.params.id, req.body.statusId));
   },
 
-  async updateReminder(
-    req: BodyRequest<typeof schema_reminder.updateReminderSchema>,
-    res: Response,
-    next: NextFunction
+  async updateReminderStep(
+    req: BodyRequest<typeof schema.updateReminderStepSchema>,
+    res: Response
   ) {
-    try {
-      if (!req.user?.id) {
-        return next(new UnauthorizedError('Usuario no autenticado'));
-      }
-
-      const { id } = req.params;
-      const updateData = {
-        title: req.body.title,
-        description: req.body.description,
-        dateTime: req.body.dateTime
-          ? new Date(
-              typeof req.body.dateTime === 'string'
-                ? req.body.dateTime
-                : req.body.dateTime.getTime()
-            )
-          : undefined,
-        statusId: req.body.statusId,
-        hasTime: req.body.hasTime,
-        sendEmail: req.body.sendEmail,
-        updatedAt: new Date(),
-      };
-
-      const reminder = await Reminder.findOneAndUpdate({ id, userId: req.user.id }, updateData);
-
-      if (!reminder) {
-        return next(new NotFoundError('Recordatorio no encontrado'));
-      }
-
-      res.json({ reminder });
-    } catch (error) {
-      next(error);
-    }
+    const { id, stepId } = req.params;
+    const reminder = await reminderService.setStep(userId(req), id, stepId, req.body.done);
+    res.json({ reminder });
   },
 
-  async deleteReminder(req: Request, res: Response, next: NextFunction) {
-    try {
-      if (!req.user?.id) {
-        return next(new UnauthorizedError('Usuario no autenticado'));
-      }
-
-      const { id } = req.params;
-      const reminder = await Reminder.findOneAndDelete({
-        id,
-        userId: req.user.id,
-      });
-
-      if (!reminder) {
-        return next(new NotFoundError('Recordatorio no encontrado'));
-      }
-
-      res.json({ message: 'Recordatorio eliminado' });
-    } catch (error) {
-      next(error);
-    }
-  },
-
-  async searchReminders(req: Request, res: Response, next: NextFunction) {
-    try {
-      if (!req.user?.id) {
-        return next(new UnauthorizedError('Usuario no autenticado'));
-      }
-
-      const { query, startDate, endDate } = queryInput(req, reminderSearchQuery);
-
-      if (!query || typeof query !== 'string' || query.trim() === '') {
-        return next(new BadRequestError('El parámetro de búsqueda "query" es requerido'));
-      }
-
-      const parsedStartDate = startDate ? new Date(startDate as string) : undefined;
-      const parsedEndDate = endDate ? new Date(endDate as string) : undefined;
-
-      if (parsedStartDate && isNaN(parsedStartDate.getTime())) {
-        return next(new BadRequestError('startDate inválido'));
-      }
-      if (parsedEndDate && isNaN(parsedEndDate.getTime())) {
-        return next(new BadRequestError('endDate inválido'));
-      }
-
-      const reminders = await Reminder.search(
-        req.user.id,
-        query.trim(),
-        parsedStartDate,
-        parsedEndDate
-      );
-
-      res.json({ success: true, reminders });
-    } catch (error) {
-      next(error);
-    }
+  async deleteReminder(req: Request, res: Response) {
+    const user = userId(req);
+    const { scope } = queryInput(req, schema.deleteReminderQuery);
+    const { next } = await reminderService.remove(user, req.params.id, scope);
+    res.json({ message: 'Recordatorio eliminado', ...(next && { next }) });
   },
 };

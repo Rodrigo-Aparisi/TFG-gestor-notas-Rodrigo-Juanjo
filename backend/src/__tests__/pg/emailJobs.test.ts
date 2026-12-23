@@ -179,22 +179,17 @@ it('fallo al sincronizar cola revierte también el recordatorio', async () => {
     "CREATE FUNCTION c_queue_fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'sintético'; END $$; CREATE TRIGGER c_queue_fail BEFORE INSERT ON email_jobs FOR EACH ROW EXECUTE FUNCTION c_queue_fail()"
   );
   try {
-    const appPool = jest.requireActual('../../database').pool;
-    const client = await db.pool.connect();
-    const connect = jest.spyOn(appPool, 'connect').mockResolvedValueOnce(client);
-    try {
-      await expect(
-        jest.requireActual('../../models/reminder').Reminder.create({
+    await expect(
+      jest
+        .requireActual('../../reminders/service')
+        .createReminderService(db.pool, () => now)
+        .create(user, {
           title: 'Atómica',
-          userId: user,
-          dateTime: '2026-01-15T11:20:00Z',
+          dateTime: new Date(+now + 3600000),
           hasTime: true,
           sendEmail: true,
         })
-      ).rejects.toThrow();
-    } finally {
-      connect.mockRestore();
-    }
+    ).rejects.toThrow('sintético');
     expect((await db.pool.query('SELECT * FROM reminders')).rowCount).toBe(0);
   } finally {
     await db.pool.query('DROP TRIGGER c_queue_fail ON email_jobs; DROP FUNCTION c_queue_fail()');

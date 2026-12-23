@@ -10,8 +10,12 @@ import { authenticateToken } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import {
   createReminderSchema,
+  deleteReminderQuery,
+  doneRemindersQuery,
+  reminderStepParams,
   updateReminderSchema,
   updateReminderStatusSchema,
+  updateReminderStepSchema,
 } from '../validation/schemas/reminder.schema';
 import { asyncHandler } from '../middleware/errorHandler';
 
@@ -21,45 +25,52 @@ const router = express.Router();
 router.use(authenticateToken);
 
 // Rutas para recordatorios
+router.get('/', checkQuery(op.reminderRangeQuery), asyncHandler(reminderController.getReminders));
+
+router.post('/', validate(createReminderSchema), asyncHandler(reminderController.createReminder));
+
+// Las rutas fijas van ANTES de las que llevan /:id, para que Express no lea "search" como un id
+router.get('/pending', asyncHandler(reminderController.getPendingReminders));
+
 router.get(
-  '/',
-  checkQuery(op.reminderRangeQuery),
-  asyncHandler(reminderController.getReminders.bind(reminderController))
+  '/done',
+  checkQuery(doneRemindersQuery),
+  asyncHandler(reminderController.getDoneReminders)
 );
 
-router.post(
-  '/',
-  validate(createReminderSchema),
-  asyncHandler(reminderController.createReminder.bind(reminderController))
-);
-
-// Ruta de búsqueda declarada ANTES de las rutas con parámetro dinámico /:id
-// para que Express no interprete "search" como un id
 router.get(
   '/search',
   checkQuery(op.reminderSearchQuery),
-  asyncHandler(reminderController.searchReminders.bind(reminderController))
+  asyncHandler(reminderController.searchReminders)
 );
 
 router.patch(
   '/:id/status',
   checkParams(op.idParams),
   validate(updateReminderStatusSchema),
-  asyncHandler(reminderController.updateReminderStatus.bind(reminderController))
+  asyncHandler(reminderController.updateReminderStatus)
+);
+
+router.patch(
+  '/:id/steps/:stepId',
+  checkParams(reminderStepParams),
+  validate(updateReminderStepSchema),
+  asyncHandler(reminderController.updateReminderStep)
 );
 
 router.put(
   '/:id',
   checkParams(op.idParams),
   validate(updateReminderSchema),
-  asyncHandler(reminderController.updateReminder.bind(reminderController))
+  asyncHandler(reminderController.updateReminder)
 );
 
 router.delete(
   '/:id',
   checkParams(op.idParams),
+  checkQuery(deleteReminderQuery),
   checkBody(op.emptyBody),
-  asyncHandler(reminderController.deleteReminder.bind(reminderController))
+  asyncHandler(reminderController.deleteReminder)
 );
 
 export default router;
