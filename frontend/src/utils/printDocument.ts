@@ -1,5 +1,6 @@
 import { mediaPath } from './mediaDescriptor';
 import { loadMediaImage } from './loadMediaImage';
+import { noteTitle } from './noteTitle';
 export interface PrintOptions {
   author?: string;
   images?: string[];
@@ -37,15 +38,17 @@ export function buildPrintDocument(
     "default-src 'none'; script-src 'none'; connect-src 'none'; img-src 'self'; style-src 'unsafe-inline'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
   doc.head.appendChild(policy);
   const titleNode = doc.createElement('title');
-  titleNode.textContent = title;
+  titleNode.textContent = noteTitle({ title, content });
   doc.head.appendChild(titleNode);
   const style = doc.createElement('style');
   style.textContent =
     'body{font-family:Arial,sans-serif;line-height:1.6;margin:20px;color:#333}img{max-width:100%;height:auto}h1{border-bottom:1px solid #ddd}';
   doc.head.appendChild(style);
-  const heading = doc.createElement('h1');
-  heading.textContent = title;
-  doc.body.appendChild(heading);
+  if (title.trim()) {
+    const heading = doc.createElement('h1');
+    heading.textContent = title;
+    doc.body.appendChild(heading);
+  }
   if (options.author) {
     const author = doc.createElement('p');
     author.textContent = 'Por: ' + options.author;

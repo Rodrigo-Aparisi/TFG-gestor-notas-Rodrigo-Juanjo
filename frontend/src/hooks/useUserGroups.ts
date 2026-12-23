@@ -15,6 +15,7 @@ import {
 import { getFriendlyErrorMessage } from '../utils/errorMessages';
 import { draftAfterCreate, KEPT_DRAFT_MESSAGE } from '../utils/draftAfterCreate';
 import { exportAsPDF as exportAsPDFHelper } from '../utils/exportHelpers';
+import { noteAsText, noteTitle } from '../utils/noteTitle';
 
 export const useUserGroups = () => {
   // Estados para grupos y miembros
@@ -380,7 +381,7 @@ export const useUserGroups = () => {
       if (!note) return;
 
       if (format === 'pdf') {
-        void exportAsPDFHelper(note.title || 'Sin título', note.content || '', {
+        void exportAsPDFHelper(note.title, note.content || '', {
           author: note.created_by_username || 'Usuario',
           images: note.images,
         });
@@ -393,13 +394,13 @@ export const useUserGroups = () => {
 
   // Función para exportar como TXT
   const exportAsTXT = (note: GroupNote) => {
-    const content = `${note.title || 'Sin título'}\n\nPor: ${note.created_by_username || 'Usuario'}\n\n${note.content || ''}`;
+    const content = noteAsText({ ...note, author: note.created_by_username || 'Usuario' });
     const blob = new Blob([content], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
 
     const element = document.createElement('a');
     element.href = url;
-    element.download = `${note.title || 'nota'}.txt`;
+    element.download = `${noteTitle(note)}.txt`;
     document.body.appendChild(element);
     element.click();
     document.body.removeChild(element);

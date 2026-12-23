@@ -3,13 +3,14 @@ import { lockPrincipals } from '../services/groupLocks';
 import { lockStorage } from '../attachments/repository';
 import { sessionClock } from '../services/sessionCredentials';
 import { withTransaction } from './db';
-import { NotFoundError } from '../errors/AppError';
+import { ConflictError, NotFoundError } from '../errors/AppError';
 export const trashNotice =
   'Enviar a la papelera revoca los permisos. Al restaurar tendrás que compartir de nuevo.';
 export async function mutateOwnedNotes(
   userId: string,
   ids: string[] | undefined,
-  action: 'delete' | 'restore' | 'empty'
+  action: 'delete' | 'trash' | 'restore' | 'empty',
+  confirmShared = false
 ) {
   return withTransaction(async client => {
     await lockPrincipals(client, [userId]);
@@ -30,9 +31,22 @@ export async function mutateOwnedNotes(
     if (action === 'restore' && selected.rows.some(n => n.is_deleted !== true)) {
       throw new NotFoundError('Nota no encontrada en papelera');
     }
-    const all = selected.rows.map(n => n.id);
+    // 'trash' solo mueve: las que ya están en la papelera se dejan como están.
+    const all = selected.rows
+      .filter(n => action !== 'trash' || n.is_deleted !== true)
+      .map(n => n.id);
     if (!all.length) {
       return { notes: [], permanent: false };
+    }
+    if (action === 'trash' && !confirmShared) {
+      // Las notas ya están bloqueadas: nadie puede compartirlas entre esta consulta y el borrado.
+      const shared = await client.query(
+        'SELECT 1 FROM shared_notes WHERE note_id=ANY($1::uuid[]) LIMIT 1',
+        [all]
+      );
+      if (shared.rows.length) {
+        throw new ConflictError('Esta nota está compartida', 'NOTE_SHARED');
+      }
     }
     await client.query('DELETE FROM shared_notes WHERE note_id=ANY($1::uuid[])', [all]);
     if (action === 'restore') {
@@ -42,8 +56,10 @@ export async function mutateOwnedNotes(
       );
       return { notes: restored.rows, permanent: false };
     }
-    const permanent = selected.rows.filter(n => n.is_deleted === true).map(n => n.id);
-    const active = selected.rows.filter(n => n.is_deleted === false).map(n => n.id);
+    const permanent =
+      action === 'trash' ? [] : selected.rows.filter(n => n.is_deleted === true).map(n => n.id);
+    const active =
+      action === 'trash' ? all : selected.rows.filter(n => n.is_deleted === false).map(n => n.id);
     if (permanent.length) {
       await purgeTargets(client, sessionClock.now(), { personal: permanent });
 

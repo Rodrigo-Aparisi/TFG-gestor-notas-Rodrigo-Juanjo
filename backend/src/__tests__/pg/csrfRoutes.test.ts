@@ -11,6 +11,7 @@ const rows: Record<string, string[]> = {
     'password/reset',
     'contact',
     'notes',
+    'notes/trash',
     'notes/bulk-delete',
     'notes/:id/permissions',
     'notes/share',

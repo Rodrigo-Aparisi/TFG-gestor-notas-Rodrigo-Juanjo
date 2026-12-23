@@ -9,7 +9,7 @@ import { Request, Response, NextFunction } from 'express';
 import { pool } from '../../database';
 import { buildOrderByClause } from '../../utils/queryHelpers';
 import { mutateOwnedNotes, trashNotice } from '../../utils/noteLifecycle';
-import { AppError, NotFoundError, BadRequestError } from '../../errors/AppError';
+import { AppError, NotFoundError } from '../../errors/AppError';
 import logger from '../../config/logger';
 
 /**
@@ -26,12 +26,11 @@ export class NoteCrudController {
   /**
    * Crea una nueva nota para el usuario autenticado.
    *
-   * Convierte listas Markdown (`- `, `* `, `1. `) en viñetas (•) antes de guardar.
+   * Guarda el texto tal como llega. El título puede ir vacío si hay texto o adjuntos.
    *
-   * @param req - Request autenticado. Body validado por `createNoteSchema` (title, content?, images?)
+   * @param req - Request autenticado. Body validado por `createNoteSchema` (title?, content?, attachmentIds?)
    * @param res - Express Response
    * @param next - Manejador de errores
-   * @throws {BadRequestError} 400 — Título vacío o ausente
    * @returns 201 con `{ message, note }` — objeto nota completo
    */
   async createNote(
@@ -41,22 +40,14 @@ export class NoteCrudController {
   ): Promise<void> {
     try {
       const { title, content, attachmentIds = [] } = req.body;
-      if (!title || !title.trim()) {
-        next(new BadRequestError('El título es requerido'));
-        return;
-      }
       const actor = req.user!.id,
         repo = attachmentRepository();
       const note = await repo.tx(async c => {
         await repo.target(c, actor, { kind: 'personal' });
-        const processed = content
-          ?.replace(/^- (.+)$/gm, '• $1')
-          .replace(/^\* (.+)$/gm, '• $1')
-          .replace(/^(\d+)\. (.+)$/gm, '$1. $2');
         const n = (
           await c.query('INSERT INTO notes(title,content,user_id) VALUES($1,$2,$3) RETURNING *', [
             title,
-            processed,
+            content,
             actor,
           ])
         ).rows[0];
@@ -215,6 +206,24 @@ export class NoteCrudController {
         message: result.permanent ? 'Nota eliminada permanentemente' : 'Nota movida a la papelera',
         privacyNotice: trashNotice,
       });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Mueve notas a la papelera. Repetirlo no cambia nada: aquí nunca se borra para siempre.
+   * Si alguna está compartida y falta `confirmShared`, responde 409 `NOTE_SHARED` sin mover ninguna.
+   */
+  async trashNotes(
+    req: BodyRequest<typeof schema_operations.trashBody>,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      const { noteIds, confirmShared } = req.body;
+      await mutateOwnedNotes(req.user!.id, noteIds, 'trash', confirmShared);
+      res.json({ success: true, privacyNotice: trashNotice });
     } catch (error) {
       next(error);
     }

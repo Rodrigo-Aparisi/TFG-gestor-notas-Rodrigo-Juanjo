@@ -210,7 +210,7 @@ describe('las razones salen en español', () => {
       { name: '' },
       ['El nombre de la carpeta es requerido'],
     ],
-    ['nota de grupo sin título', groupNoteCreateBody, { title: '' }, ['El título es requerido']],
+    ['nota de grupo sin nada', groupNoteCreateBody, {}, ['Escribe algo o añade una imagen']],
   ])('%s', async (_case, schema, body, expected) => {
     expect(await reasons(schema, body)).toEqual(expect.arrayContaining(expected));
   });

@@ -14,10 +14,8 @@ const personalId = z.union([
   z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   positiveId.transform(Number),
 ]);
-const title = z
-  .string()
-  .min(1, 'El título es requerido')
-  .max(200, 'El título no puede exceder 200 caracteres');
+// El título de una nota puede quedar vacío: la web enseña entonces su primera línea.
+const title = z.string().max(200, 'El título no puede exceder 200 caracteres');
 const content = z.string().max(50000, 'El contenido no puede exceder 50000 caracteres');
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Formato de color inválido (debe ser #RRGGBB)');
 const folderName = z
@@ -31,6 +29,10 @@ const noteIds = z
   .max(1000)
   .refine(ids => new Set(ids).size === ids.length, 'Ids duplicados');
 const nonempty = (data: object) => Object.keys(data).length > 0;
+/** Una nota nueva necesita título, texto o una imagen: con uno basta. */
+export const hasNoteBody = (note: { title: string; content?: string; attachmentIds: string[] }) =>
+  Boolean(note.title.trim() || note.content?.trim() || note.attachmentIds.length);
+export const emptyNoteMessage = 'Escribe algo o añade una imagen';
 export const emptyBody = z.object({}).strict();
 export const idParams = z.object({ id: uuid }).strict();
 export const personalIdParams = z.object({ id: positiveId }).strict();
@@ -68,8 +70,9 @@ export const sharePermissionsBody = z
     'Faltan permisos'
   );
 export const groupNoteCreateBody = z
-  .object({ title, content: content.optional(), attachmentIds })
-  .strict();
+  .object({ title: title.default(''), content: content.optional(), attachmentIds })
+  .strict()
+  .refine(hasNoteBody, emptyNoteMessage);
 export const groupNoteUpdateBody = z
   .object({
     title: title.optional(),
@@ -186,6 +189,13 @@ export const permissionPatchBody = z
     'Faltan permisos'
   );
 
+/** `confirmShared`: quien la manda ya ha dicho que sí a que se deje de compartir. */
+export const trashBody = z
+  .object({
+    noteIds: noteIds.refine(ids => ids.length > 0, 'Faltan notas'),
+    confirmShared: z.boolean().default(false),
+  })
+  .strict();
 export const bulkDeleteBody = z
   .object({ noteIds: noteIds.refine(ids => ids.length > 0, 'Faltan notas') })
   .strict();

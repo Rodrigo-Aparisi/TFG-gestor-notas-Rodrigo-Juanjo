@@ -174,14 +174,22 @@ describe('Note Validation Schemas', () => {
       expect(result.success).toBe(true);
     });
 
-    it('should reject empty title', () => {
-      const invalidData = {
-        title: '',
-        content: 'Note content',
-      };
-
-      const result = createNoteSchema.safeParse(invalidData);
-      expect(result.success).toBe(false);
+    it('el título es opcional, pero una nota sin nada no se crea', () => {
+      const id = '550e8400-e29b-41d4-a716-446655440000';
+      for (const body of [{ content: 'Leche' }, { title: '', content: 'Leche' }]) {
+        expect(createNoteSchema.parse(body)).toEqual({
+          title: '',
+          content: 'Leche',
+          attachmentIds: [],
+        });
+      }
+      expect(createNoteSchema.safeParse({ attachmentIds: [id] }).success).toBe(true);
+      expect(updateNoteSchema.parse({ title: '' })).toEqual({ title: '' });
+      for (const body of [{}, { title: ' ', content: '\n ' }]) {
+        expect(createNoteSchema.safeParse(body).error?.issues[0].message).toBe(
+          'Escribe algo o añade una imagen'
+        );
+      }
     });
 
     it('conserva HTML literal en el título sin interpretarlo', () => {

@@ -6,6 +6,7 @@ import { useGroups } from '../hooks/useNoteGroups';
 import GroupSidebar from '../components/Notes/GroupSidebar';
 import { FaTrash } from 'react-icons/fa';
 import NoteColumns from '../components/Notes/NoteColumns';
+import { noteTitle } from '../utils/noteTitle';
 
 const Trash: React.FC = () => {
   // Hooks personalizados
@@ -37,7 +38,7 @@ const Trash: React.FC = () => {
         {trashNotes.map(note => (
           <div key={note.id} className="note-card trash-note-card">
             <div className="note-content">
-              <h3 className="font-semibold">{note.title}</h3>
+              <h3 className="font-semibold">{noteTitle(note)}</h3>
               <p className="note-text">{note.content}</p>
 
               {note.images && note.images.length > 0 && (

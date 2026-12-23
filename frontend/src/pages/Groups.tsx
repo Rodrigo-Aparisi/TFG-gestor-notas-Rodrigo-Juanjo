@@ -24,6 +24,7 @@ import GroupTabs from '../components/UserGroups/GroupTabs';
 import { useTextareaResize } from '../hooks/useTextareaResize';
 import api from '../services/api';
 import { cancelPrint, exportAsPDF } from '../utils/exportHelpers';
+import { noteAsText, noteTitle } from '../utils/noteTitle';
 
 const Groups: React.FC = () => {
   const location = useLocation();
@@ -362,12 +363,12 @@ const Groups: React.FC = () => {
 
     switch (format) {
       case 'txt':
-        content = `${note.title || 'Sin título'}\n\n${note.content || ''}`;
-        filename = `${note.title || 'nota'}.txt`;
+        content = noteAsText(note);
+        filename = `${noteTitle(note)}.txt`;
         mimeType = 'text/plain';
         break;
       case 'pdf':
-        void exportAsPDF(note.title || 'Sin título', note.content || '', {
+        void exportAsPDF(note.title, note.content || '', {
           author: note.created_by_username || 'Usuario',
           images: note.images,
         });

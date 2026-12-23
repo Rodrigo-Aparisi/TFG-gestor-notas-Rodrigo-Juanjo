@@ -10,6 +10,7 @@ import { noteService } from '../services/api';
 import { authService } from '../services/auth';
 import { Note, DraftNote } from '../types';
 import { cancelPrint, exportAsPDF as exportAsPDFHelper } from '../utils/exportHelpers';
+import { noteTitle } from '../utils/noteTitle';
 import { toApiError } from '../utils/apiError';
 import { getFriendlyErrorMessage } from '../utils/errorMessages';
 import { clientLogger } from '../utils/clientLogger';
@@ -394,14 +395,13 @@ export function useNotes() {
     if (!note) return;
 
     const content = note.content;
-    const title = note.title || 'Nota sin título';
 
     switch (format) {
       case 'pdf':
-        void exportAsPDFHelper(title, content, { images: note.images });
+        void exportAsPDFHelper(note.title, content, { images: note.images });
         break;
       case 'txt':
-        exportAsTXT(title, content);
+        exportAsTXT(noteTitle(note), content);
         break;
       default:
         break;

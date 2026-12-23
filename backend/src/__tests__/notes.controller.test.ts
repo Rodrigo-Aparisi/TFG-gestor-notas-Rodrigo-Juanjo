@@ -166,45 +166,19 @@ describe('Notes Controller', () => {
       );
     });
 
-    it('should call next with error when title is missing', async () => {
-      mockReq.body = { content: 'Content without title' };
-
-      await controller.createNote(mockReq as Request, mockRes as Response, mockNext);
-
-      expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
-    });
-
-    it('should call next with error when title is empty', async () => {
-      mockReq.body = { title: '   ', content: 'Some content' };
-
-      await controller.createNote(mockReq as Request, mockRes as Response, mockNext);
-
-      expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
-    });
-
-    it('should process list markers in content', async () => {
-      const noteData = {
-        title: 'List Note',
-        content: '- Item 1\n* Item 2\n1. Numbered item',
-      };
+    it('guarda el texto tal como llega, sin cambiar las listas', async () => {
+      const noteData = { title: '', content: '- Item 1\n* Item 2\n1. Numbered item' };
       mockReq.body = noteData;
-
-      const mockNote = createTestNote(noteData);
-
       (mockPool.query as jest.Mock).mockResolvedValueOnce({
-        rows: [mockNote],
+        rows: [createTestNote(noteData)],
         rowCount: 1,
       });
 
       await controller.createNote(mockReq as Request, mockRes as Response, mockNext);
 
-      // Verify query was called with processed content
       expect(mockPool.query).toHaveBeenCalledWith(
         expect.any(String),
-        expect.arrayContaining([
-          noteData.title,
-          expect.stringContaining('• Item 1'), // Dash converted to bullet
-        ])
+        expect.arrayContaining(['', noteData.content])
       );
     });
 

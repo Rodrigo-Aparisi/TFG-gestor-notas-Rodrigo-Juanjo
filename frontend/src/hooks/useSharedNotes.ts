@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import { noteService } from '../services/api';
 import { SharedNote } from '../types';
 import { cancelPrint, exportAsPDF as exportAsPDFHelper } from '../utils/exportHelpers';
+import { noteTitle } from '../utils/noteTitle';
 import { getRequestErrorMessage } from '../utils/errorMessages';
 
 export function useSharedNotes() {
@@ -84,14 +85,13 @@ export function useSharedNotes() {
   const exportByFormat = (format: string, note: SharedNote) => {
     // Asegurar que content sea un string
     const content = note.content || '';
-    const title = note.title || 'Nota compartida sin título';
 
     switch (format) {
       case 'pdf':
-        void exportAsPDFHelper(title, content, { images: note.images });
+        void exportAsPDFHelper(note.title, content, { images: note.images });
         break;
       case 'txt':
-        exportAsTXT(title, content);
+        exportAsTXT(noteTitle(note), content);
         break;
       default:
         break;

@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Note, SortType, SortDirection } from '../../types';
 import { noteService } from '../../services/api';
 import { ActionMenu } from '../ActionMenu';
+import { noteTitle } from '../../utils/noteTitle';
 import '../../styles/noteSort.css';
 import DateFilter from './DateFilter';
 export type NoteFilters = {
@@ -38,7 +39,7 @@ export function filterNotes(notes: Note[], filters: NoteFilters): Note[] {
       if (pin) return sortType === 'pinned' && sortDirection === 'asc' ? -pin : pin;
       const comparison =
         sortType === 'title'
-          ? a.title.localeCompare(b.title)
+          ? noteTitle(a).localeCompare(noteTitle(b))
           : new Date(a.updated_at || a.created_at).getTime() -
             new Date(b.updated_at || b.created_at).getTime();
       return sortDirection === 'asc' ? comparison : -comparison;

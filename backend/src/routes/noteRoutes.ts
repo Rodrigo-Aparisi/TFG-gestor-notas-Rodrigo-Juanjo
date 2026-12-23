@@ -22,6 +22,11 @@ router.get('/trash-policy', checkQuery(op.emptyBody), (_req, res) => {
   res.json({ message: trashNotice, restoreIsPrivate: true });
 });
 router.post(
+  '/trash',
+  checkBody(op.trashBody),
+  asyncHandler(noteController.trashNotes.bind(noteController))
+);
+router.post(
   '/bulk-delete',
   checkBody(op.bulkDeleteBody),
   asyncHandler(noteController.deleteMultipleNotes.bind(noteController))

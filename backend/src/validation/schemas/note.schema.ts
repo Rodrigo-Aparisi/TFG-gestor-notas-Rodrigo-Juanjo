@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { emptyNoteMessage, hasNoteBody } from './operations.schema';
 const attachmentIds = z
   .array(z.string().uuid())
   .max(10)
@@ -11,11 +12,8 @@ const attachmentIds = z
  * Conserva el texto literal; los destinos de presentación evitan interpretar HTML.
  */
 
-// Schema de título
-const titleSchema = z
-  .string()
-  .min(1, 'El título es requerido')
-  .max(200, 'El título no puede exceder 200 caracteres');
+// Schema de título (puede quedar vacío: la web enseña entonces la primera línea)
+const titleSchema = z.string().max(200, 'El título no puede exceder 200 caracteres');
 
 // Schema de contenido
 const contentSchema = z
@@ -34,12 +32,13 @@ const colorSchema = z
  */
 export const createNoteSchema = z
   .object({
-    title: titleSchema,
+    title: titleSchema.default(''),
     content: contentSchema,
     color: colorSchema,
     attachmentIds,
   })
-  .strict();
+  .strict()
+  .refine(hasNoteBody, emptyNoteMessage);
 
 /**
  * ACTUALIZAR NOTA

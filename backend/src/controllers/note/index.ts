@@ -30,6 +30,7 @@ export class NoteController {
   getNotes = noteCrudController.getNotes.bind(noteCrudController);
   updateNote = noteCrudController.updateNote.bind(noteCrudController);
   deleteNote = noteCrudController.deleteNote.bind(noteCrudController);
+  trashNotes = noteCrudController.trashNotes.bind(noteCrudController);
   deleteMultipleNotes = noteCrudController.deleteMultipleNotes.bind(noteCrudController);
 
   // Trash Operations
