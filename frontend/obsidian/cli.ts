@@ -84,7 +84,7 @@ async function prepare(argument: string | undefined): Promise<void> {
     const server = serverUrl(await keys.ask('Dirección de Olympus (https://...): '));
     const key = await keys.ask('Llave de Obsidian (no se ve al escribirla): ', true);
     if (!/^olk_[\w-]+$/.test(key)) {
-      throw new Stop('Eso no parece una llave. Se crea en Ajustes, en Llaves de lectura.');
+      throw new Stop('Eso no parece una llave. Se crea en Ajustes, en Conectar otros programas.');
     }
     const listing = await openApi(server, key).list();
 

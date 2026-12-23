@@ -236,6 +236,16 @@ describe('de la bóveda a Olympus', () => {
     expect(await pass({ now: () => new Date() })).toMatchObject({ later: 1, counts: {} });
     expect(olympus.notes.size).toBe(0);
   });
+
+  it('lo que acaba de escribir el programa no cuenta como recién tocado', async () => {
+    const live = { now: () => new Date() };
+    const note = olympus.note({ title: 'Lista', content: 'pan' });
+    await pass(live);
+    expect(await pass(live)).toMatchObject({ later: 0, counts: {} });
+    olympus.change(note, { content: 'pan y té' });
+    expect((await pass(live)).counts).toEqual({ 'cambiadas en la bóveda': 1 });
+    expect(await readFile('Lista.md')).toMatch(/pan y té$/);
+  });
 });
 
 describe('cambios en los dos lados', () => {

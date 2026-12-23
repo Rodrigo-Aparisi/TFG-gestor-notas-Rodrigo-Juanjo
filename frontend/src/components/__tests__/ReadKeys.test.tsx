@@ -16,6 +16,7 @@ const remove = api.delete as Mock;
 const key = {
   id: 'a1',
   name: 'Portátil',
+  purpose: 'asistente',
   allNotes: false,
   folders: [{ id: 7, name: 'Trabajo' }],
   reminders: true,
@@ -59,7 +60,9 @@ it('dice qué puede leer cada llave, cuándo caduca y si se ha usado', async () 
   });
   show();
   const [first, second] = await screen.findAllByRole('listitem');
-  expect(first).toHaveTextContent('Carpeta: Trabajo. También tus recordatorios.');
+  expect(first).toHaveTextContent(
+    'Para un asistente: solo lee. Carpeta: Trabajo. También tus recordatorios.'
+  );
   expect(first).toHaveTextContent('Caduca el 23 de marzo de 2027. Sin usar.');
   expect(second).toHaveTextContent('Ninguna nota: ya no existen sus carpetas.');
   expect(second).toHaveTextContent('Caducó el 23 de marzo de 2027.');
@@ -94,6 +97,7 @@ it('crea una llave limitada a una carpeta y la enseña hasta que se guarda', asy
   const command = await screen.findByLabelText(/Para Claude Code/);
   expect(post).toHaveBeenLastCalledWith('/account/read-keys', {
     name: 'Portátil',
+    purpose: 'asistente',
     days: 90,
     allNotes: false,
     folderIds: [7],
@@ -113,6 +117,37 @@ it('crea una llave limitada a una carpeta y la enseña hasta que se guarda', asy
   await user.click(screen.getByRole('button', { name: 'Ya la he guardado' }));
   expect(screen.queryByDisplayValue(/secreto/)).toBeNull();
   expect(screen.getByRole('listitem')).toHaveTextContent('Portátil');
+});
+
+it('la de Obsidian avisa de lo que puede hacer, no lleva recordatorios y enseña los pasos', async () => {
+  const user = userEvent.setup();
+  const obsidian = { ...key, id: 'o1', name: 'PC', purpose: 'obsidian', allNotes: true };
+  get.mockResolvedValue({ data: { keys: [] } });
+  post.mockResolvedValue({
+    data: { key: { ...obsidian, folders: [], reminders: false }, token: 'olk_secreto' },
+  });
+  show();
+  await user.click(screen.getByRole('button', { name: 'Crear una llave' }));
+  const dialog = within(screen.getByRole('dialog'));
+  // Marcados antes de cambiar de idea: no pueden viajar escondidos, el servidor los rechaza.
+  await user.click(dialog.getByLabelText('También todos mis recordatorios'));
+  expect(dialog.queryByText(/mandarlas a la papelera/)).toBeNull();
+  await user.click(dialog.getByLabelText(/^Obsidian/));
+  expect(dialog.getByText(/mandarlas a la papelera/)).toBeInTheDocument();
+  expect(dialog.queryByLabelText('También todos mis recordatorios')).toBeNull();
+  await user.type(dialog.getByLabelText('Nombre'), 'PC');
+  await user.type(dialog.getByLabelText('Tu contraseña de Olympus'), 'buena');
+  await user.click(dialog.getByRole('button', { name: 'Crear llave' }));
+
+  expect(await screen.findByLabelText('La llave')).toHaveValue('olk_secreto');
+  expect(post.mock.lastCall![1]).toMatchObject({ purpose: 'obsidian', reminders: false });
+  expect(screen.getByLabelText('La dirección')).toHaveValue(window.location.origin);
+  expect(screen.queryByLabelText(/Claude Code/)).toBeNull();
+  // Ninguna orden lleva la llave: quedaría en el historial del terminal.
+  expect(screen.getAllByDisplayValue(/olk_secreto/)).toHaveLength(1);
+
+  await user.click(screen.getByRole('button', { name: 'Quitar la llave PC' }));
+  expect(await screen.findByText(/La bóveda dejará de sincronizarse/)).toBeInTheDocument();
 });
 
 it('si el navegador no deja copiar, deja la llave seleccionada', async () => {

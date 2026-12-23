@@ -15,7 +15,7 @@ import {
 import { LinkIndex, linkTo, stemOf, titleOfPath, topOf } from './links';
 import { decide, Folder, Remote, Verdict } from './plan';
 import { Entry, Problem, Store } from './state';
-import { pathKey, Vault, VaultFile } from './vault';
+import { hashOf, pathKey, Vault, VaultFile } from './vault';
 
 /** Un archivo recién cambiado puede estar a medio escribir. */
 const QUIET_MS = 10_000;
@@ -200,7 +200,8 @@ export async function syncOnce(
   const pathIn = (folderIds: number[], note: ListedNote): string =>
     freePath(folderIds.length ? folders.name(folderIds[0]) : '', note.file, note.id);
 
-  const isQuiet = (file: VaultFile) => Math.abs(now().getTime() - file.changedAt) >= QUIET_MS;
+  const isQuiet = (file: VaultFile, entry: Entry | undefined) =>
+    file.hash === entry?.hash || Math.abs(now().getTime() - file.changedAt) >= QUIET_MS;
   const isSkipped = (path: string) =>
     scan.skipped.some(s => path === s || path.startsWith(s + '/'));
 
@@ -213,7 +214,7 @@ export async function syncOnce(
     const { id, entry, file } = item;
     const note = listed.get(id);
     item.path = file?.path;
-    if (file ? !isQuiet(file) : entry && isSkipped(entry.path)) {
+    if (file ? !isQuiet(file, entry) : entry && isSkipped(entry.path)) {
       report.later++;
       return;
     }
@@ -498,7 +499,7 @@ export async function syncOnce(
         );
         await begin();
         if (await vault.create(item.path!, made.text)) {
-          await store.save({ ...made.entry, folder });
+          await store.save({ ...made.entry, folder, hash: hashOf(made.text) });
           return;
         }
         // Alguien acaba de poner otro archivo ahí.
@@ -621,7 +622,7 @@ export async function syncOnce(
         }
         const made = compose(note, entry.folderIds, file.path, file, reading, undefined, keep);
         if (await vault.replace(file.path, file.hash, made.text)) {
-          await store.save({ ...made.entry, folder });
+          await store.save({ ...made.entry, folder, hash: hashOf(made.text) });
         } else {
           report.later++;
         }
@@ -716,7 +717,8 @@ export async function syncOnce(
           await begin();
           await saveMine(item, file, base, remoteNote, folder);
         }
-        if (conflict || made.rewrite) {
+        const rewrites = conflict || made.rewrite;
+        if (rewrites) {
           await begin();
           if (!(await vault.replace(file.path, file.hash, made.text))) {
             report.later++;
@@ -731,7 +733,8 @@ export async function syncOnce(
           }
           await dropEmptyFolders(file.path);
         }
-        await store.save({ ...made.entry, path: remembered, folder });
+        const hash = rewrites ? hashOf(made.text) : file.hash;
+        await store.save({ ...made.entry, path: remembered, folder, hash });
       },
     };
   };

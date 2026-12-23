@@ -1,15 +1,16 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { KeyFolder, ReadKey, readKeys } from '../services/readKeys';
+import { KeyFolder, KeyPurpose, ReadKey, readKeys } from '../services/readKeys';
 import { isSessionClosedError } from '../services/tokenStore';
 import { getErrorCode, getRequestErrorMessage } from '../utils/errorMessages';
 import { FieldError } from './FieldError';
 
-/** Qué va a ver la llave y cuánto dura. Pide la contraseña porque abre las notas a otro programa. */
+/** Para qué es la llave, qué notas alcanza y cuánto dura. Pide la contraseña porque abre las notas a otro programa. */
 export function ReadKeyForm({
   onCreated,
 }: {
   onCreated: (created: { key: ReadKey; token: string }) => void;
 }) {
+  const [purpose, setPurpose] = useState<KeyPurpose>('asistente');
   const [name, setName] = useState('');
   const [days, setDays] = useState(90);
   const [allNotes, setAllNotes] = useState(true);
@@ -37,6 +38,7 @@ export function ReadKeyForm({
     };
   }, []);
 
+  const obsidian = purpose === 'obsidian';
   const ready = !!name.trim() && !!password && (allNotes || chosen.length > 0);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -47,10 +49,11 @@ export function ReadKeyForm({
     try {
       const created = await readKeys.create({
         name: name.trim(),
+        purpose,
         days,
         allNotes,
         folderIds: allNotes ? [] : chosen,
-        reminders,
+        reminders: !obsidian && reminders,
         password,
       });
       if (live.current) onCreated(created);
@@ -66,12 +69,40 @@ export function ReadKeyForm({
 
   return (
     <form className="read-key-form" onSubmit={submit}>
+      <fieldset>
+        <legend>Para qué es</legend>
+        <label className="read-key-option">
+          <input
+            type="radio"
+            name="read-key-purpose"
+            checked={!obsidian}
+            onChange={() => setPurpose('asistente')}
+          />
+          Un asistente, como Claude: solo lee
+        </label>
+        <label className="read-key-option">
+          <input
+            type="radio"
+            name="read-key-purpose"
+            checked={obsidian}
+            onChange={() => setPurpose('obsidian')}
+          />
+          Obsidian: lee y también cambia
+        </label>
+        {obsidian && (
+          <p className="read-key-warning">
+            Quien tenga esta llave puede crear y cambiar tus notas y mandarlas a la papelera. No
+            puede borrarlas del todo.
+          </p>
+        )}
+      </fieldset>
+
       <label className="read-key-field">
         Nombre
         <input
           value={name}
           maxLength={60}
-          placeholder="Claude en el portátil"
+          placeholder={obsidian ? 'Obsidian en el PC' : 'Claude en el portátil'}
           autoComplete="off"
           data-autofocus
           onChange={e => setName(e.target.value)}
@@ -79,7 +110,7 @@ export function ReadKeyForm({
       </label>
 
       <fieldset>
-        <legend>Qué notas puede leer</legend>
+        <legend>{obsidian ? 'Qué notas van a Obsidian' : 'Qué notas puede leer'}</legend>
         <label className="read-key-option">
           <input
             type="radio"
@@ -102,7 +133,7 @@ export function ReadKeyForm({
             : 'Solo algunas carpetas'}
         </label>
         {!allNotes && (
-          <div className="read-key-folders" role="group" aria-label="Carpetas que puede leer">
+          <div className="read-key-folders" role="group" aria-label="Carpetas elegidas">
             {folders?.map(folder => (
               <label key={folder.id} className="read-key-option">
                 <input
@@ -121,10 +152,16 @@ export function ReadKeyForm({
         )}
       </fieldset>
 
-      <label className="read-key-option">
-        <input type="checkbox" checked={reminders} onChange={e => setReminders(e.target.checked)} />
-        También todos mis recordatorios
-      </label>
+      {!obsidian && (
+        <label className="read-key-option">
+          <input
+            type="checkbox"
+            checked={reminders}
+            onChange={e => setReminders(e.target.checked)}
+          />
+          También todos mis recordatorios
+        </label>
+      )}
 
       <label className="read-key-field">
         Caduca en

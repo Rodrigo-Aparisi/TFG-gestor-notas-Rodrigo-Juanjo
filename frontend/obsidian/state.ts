@@ -30,6 +30,8 @@ export interface Entry {
   keep: string[];
   /** Con qué enlaces, imágenes, color y carpetas se escribió el archivo. */
   shown: string;
+  /** El archivo tal como quedó en la última pasada: si sigue igual, nadie lo está escribiendo. */
+  hash?: string;
   /** Un conflicto a medias: dónde se guarda lo de Obsidian. */
   copy?: { path: string; hash: string };
 }

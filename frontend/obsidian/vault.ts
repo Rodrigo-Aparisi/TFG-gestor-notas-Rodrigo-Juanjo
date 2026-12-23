@@ -28,7 +28,7 @@ export interface Mark {
 }
 
 export const codeOf = (error: unknown) => (error as NodeJS.ErrnoException).code;
-const hashOf = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
+export const hashOf = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex');
 /** Iguales aquí son el mismo archivo donde no se distinguen las mayúsculas. */
 export const pathKey = (text: string): string => text.normalize('NFC').toLowerCase().toUpperCase();
 

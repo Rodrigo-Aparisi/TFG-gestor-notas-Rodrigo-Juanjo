@@ -1,5 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { claudeCommand, readAddress, ReadKey, readKeys } from '../services/readKeys';
+import {
+  claudeCommand,
+  OBSIDIAN_PROGRAM,
+  obsidianCommand,
+  readAddress,
+  ReadKey,
+  readKeys,
+} from '../services/readKeys';
 import { isSessionClosedError } from '../services/tokenStore';
 import { confirmDialog } from '../utils/confirmDialog';
 import { getErrorStatus, getRequestErrorMessage } from '../utils/errorMessages';
@@ -56,7 +63,41 @@ function CopyRow({ label, button, text }: { label: string; button: string; text:
   );
 }
 
-/** Llaves de solo lectura: crearlas, ver cuáles hay y quitarlas. */
+/** Lo que hay que hacer con una llave de Obsidian mientras todavía se puede copiar. */
+const ObsidianSteps = ({ token }: { token: string }) => (
+  <ol className="read-key-steps">
+    <li>
+      <a className="btn" href={`/${OBSIDIAN_PROGRAM}`} download>
+        Descargar el programa
+      </a>
+      <p>Necesita Node 22 o posterior. Abre un terminal en la carpeta donde lo guardes.</p>
+    </li>
+    <li>
+      <CopyRow
+        label="Prepara una carpeta nueva, solo para Olympus. Te pedirá la dirección y la llave"
+        button="Copiar la orden"
+        text={obsidianCommand('preparar')}
+      />
+      <CopyRow label="La dirección" button="Copiar la dirección" text={window.location.origin} />
+      <CopyRow label="La llave" button="Copiar la llave" text={token} />
+    </li>
+    <li>
+      <CopyRow
+        label="Mira qué haría, sin cambiar nada"
+        button="Copiar la prueba"
+        text={obsidianCommand('sincronizar --simular')}
+      />
+      <CopyRow
+        label="Déjalo en marcha, con una pasada cada minuto"
+        button="Copiar la sincronización"
+        text={obsidianCommand('sincronizar --cada 60')}
+      />
+    </li>
+    <li>En Obsidian, elige «Abrir carpeta como bóveda» y abre esa carpeta.</li>
+  </ol>
+);
+
+/** Llaves para otros programas: crearlas, ver cuáles hay y quitarlas. */
 export function ReadKeys() {
   const [keys, setKeys] = useState<ReadKey[] | null>(null);
   const [creating, setCreating] = useState(false);
@@ -88,7 +129,10 @@ export function ReadKeys() {
   const remove = async (key: ReadKey) => {
     const sure = await confirmDialog({
       title: `¿Quitar la llave «${key.name}»?`,
-      message: 'Lo que la use dejará de leer tus notas al momento. No se puede recuperar.',
+      message:
+        key.purpose === 'obsidian'
+          ? 'La bóveda dejará de sincronizarse al momento. Sus archivos y tus notas se quedan como están. No se puede recuperar la llave.'
+          : 'Lo que la use dejará de leer tus notas al momento. No se puede recuperar.',
       confirmText: 'Quitar llave',
       danger: true,
     });
@@ -114,10 +158,19 @@ export function ReadKeys() {
 
   return (
     <>
-      <h3>Conectar un asistente</h3>
+      <h3>Conectar otros programas</h3>
       <p className="read-keys-text">
-        Con una llave, un asistente como Claude puede buscar y leer tus notas. No puede cambiarlas
-        ni borrarlas, y no ve la papelera, las imágenes ni lo que otros comparten contigo.
+        <strong>Un asistente</strong>, como Claude, puede buscar y leer tus notas. No puede
+        cambiarlas ni borrarlas, y no ve la papelera, las imágenes ni lo que otros comparten
+        contigo.
+      </p>
+      <p className="read-keys-text">
+        <strong>Obsidian</strong> trabaja con tus notas como archivos de una carpeta: lo que
+        escribas en un sitio llega al otro. No lleva recordatorios ni lo que otros comparten
+        contigo.{' '}
+        <a href={`/${OBSIDIAN_PROGRAM}`} download>
+          Descargar el programa
+        </a>
       </p>
 
       {fresh && (
@@ -126,18 +179,25 @@ export function ReadKeys() {
             Llave «{fresh.key.name}» creada
           </h4>
           <p>
-            Cópiala ahora: no se puede volver a ver. Quien la tenga puede leer lo que has elegido.
+            Cópiala ahora: no se puede volver a ver. Quien la tenga puede{' '}
+            {fresh.key.purpose === 'obsidian' ? 'leer y cambiar' : 'leer'} lo que has elegido.
           </p>
-          <CopyRow
-            label="Para Claude Code, pega esto en un terminal"
-            button="Copiar la orden"
-            text={claudeCommand(fresh.token)}
-          />
-          <CopyRow
-            label={`Para otro programa, la llave sola. La dirección es ${readAddress()}`}
-            button="Copiar la llave"
-            text={fresh.token}
-          />
+          {fresh.key.purpose === 'obsidian' ? (
+            <ObsidianSteps token={fresh.token} />
+          ) : (
+            <>
+              <CopyRow
+                label="Para Claude Code, pega esto en un terminal"
+                button="Copiar la orden"
+                text={claudeCommand(fresh.token)}
+              />
+              <CopyRow
+                label={`Para otro programa, la llave sola. La dirección es ${readAddress()}`}
+                button="Copiar la llave"
+                text={fresh.token}
+              />
+            </>
+          )}
           <button
             type="button"
             className="btn"
@@ -157,7 +217,12 @@ export function ReadKeys() {
             <li key={key.id}>
               <div>
                 <strong>{key.name}</strong>
-                <p>{scope(key)}</p>
+                <p>
+                  {key.purpose === 'obsidian'
+                    ? 'Para Obsidian: lee y cambia.'
+                    : 'Para un asistente: solo lee.'}{' '}
+                  {scope(key)}
+                </p>
                 <p className={key.expired ? 'read-key-expired' : undefined}>
                   {key.expired ? 'Caducó' : 'Caduca'} el {day(key.expiresAt)}.{' '}
                   {key.lastUsedAt ? `Último uso: ${moment(key.lastUsedAt)}.` : 'Sin usar.'}

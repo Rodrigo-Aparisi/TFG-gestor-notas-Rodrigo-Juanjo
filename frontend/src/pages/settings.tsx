@@ -100,7 +100,7 @@ const Settings = () => {
       { key: 'email', label: 'Email' },
       { key: 'contrasena', label: 'Contraseña' },
       { key: 'notas', label: 'Tus notas' },
-      { key: 'asistente', label: 'Conectar un asistente' },
+      { key: 'asistente', label: 'Conectar otros programas' },
       { key: 'eliminar', label: 'Eliminar cuenta' },
     ],
   };
