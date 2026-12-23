@@ -538,6 +538,21 @@ describe('mover uno que se repite', () => {
     await userEvent.click(button(/^Esta y las siguientes/));
     expect(api.updateReminder.mock.calls[0]![2]).toBeUndefined();
   });
+
+  it('completar con la hora cambiada hace la misma pregunta', async () => {
+    api.getPending.mockResolvedValue({ reminders: [pill], more: false });
+    const once = { ...pill, repeat: null };
+    api.updateReminder.mockResolvedValue({ reminder: once });
+    api.updateReminderStatus.mockResolvedValue({ reminder: { ...once, statusId: 2 } });
+    await show('/reminders?reminder=Pastilla');
+    const dialog = within(await editor('Recordatorio: Pastilla'));
+    await userEvent.selectOptions(dialog.getByRole('combobox', { name: 'Hora' }), '11');
+    await userEvent.click(dialog.getByRole('checkbox', { name: 'Completar: Pastilla' }));
+    expect(api.updateReminder).not.toHaveBeenCalled();
+    await userEvent.click(button(/^Solo esta vez/));
+    expect(api.updateReminder.mock.calls[0]![2]).toBe('one');
+    await waitFor(() => expect(api.updateReminderStatus).toHaveBeenCalledWith('Pastilla', 2));
+  });
 });
 
 describe('ponerse al día', () => {
@@ -570,16 +585,43 @@ describe('ponerse al día', () => {
     expect(await dialog.findByRole('button', { name: 'Dejar solo la última' })).toBeVisible();
   });
 
-  it('si han llegado solo una parte, no ofrece dejar la última', async () => {
+  it('deshacer un cambio de día dice qué fecha espera y, si ya es otra, vuelve a pedir la lista', async () => {
+    const before = { dateTime: new Date(2030, 0, 8, 9), hasTime: true, noticeBefore: null };
+    const saved = { ...before, dateTime: new Date(2030, 0, 11, 9) };
+    const loose = reminder('Dentista', before);
+    api.getPending.mockResolvedValue({ reminders: [loose], more: false });
+    api.batchReminders.mockResolvedValueOnce([{ reminder: { ...loose, ...saved } }]);
+    await show();
+    await userEvent.click(button('Ponerse al día'));
+    await userEvent.click(button('Pasar a mañana'));
+    api.batchReminders.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 409, data: { error: { code: 'REMINDER_CHANGED' } } },
+    });
+    const loads = api.getPending.mock.calls.length;
+    await userEvent.click(await screen.findByRole('button', { name: 'Deshacer' }));
+    expect(api.batchReminders).toHaveBeenLastCalledWith([
+      { id: 'Dentista', ...before, expected: saved },
+    ]);
+    expect(await screen.findByText(/la fecha se ha vuelto a cambiar/)).toBeInTheDocument();
+    await waitFor(() => expect(api.getPending.mock.calls.length).toBeGreaterThan(loads));
+  });
+
+  it('si han llegado solo una parte, no ofrece dejar la última ni al completar una', async () => {
     api.getPending.mockResolvedValue({
       reminders: Array.from({ length: 1000 }, (_, n) =>
-        reminder(`x${n}`, { seriesId: 's', dateTime: new Date(2030, 0, 1, 9, 0, n) })
+        reminder(`x${n}`, {
+          seriesId: n ? 's' : null,
+          dateTime: new Date(2030, 0, 1, 9, 0, n),
+        })
       ),
       more: true,
     });
+    api.updateReminderStatus.mockResolvedValue({ reminder: reminder('x0', { statusId: 2 }) });
     await show();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Completar: x0' }));
     await userEvent.click(button('Ponerse al día'));
-    expect(button('Hechas las 1000')).toBeVisible();
+    expect(button('Hechas las 999')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Dejar solo la última' })).toBeNull();
   });
 });

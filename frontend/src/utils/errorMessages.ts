@@ -26,6 +26,7 @@ export const CODE_MESSAGES: Record<string, string> = {
   MISSING_FIELDS: 'Faltan campos obligatorios.',
   REMINDER_NOT_CURRENT:
     'La serie ya ha pasado a la siguiente vez. Para cambiar la repetición, abre la siguiente.',
+  REMINDER_CHANGED: 'No se ha deshecho: la fecha se ha vuelto a cambiar después.',
   FOLDER_NAME_TAKEN: 'Ya tienes una carpeta con ese nombre.',
   PASSWORD_UNCHANGED: 'La contraseña nueva debe ser distinta de la actual.',
   USER_EXISTS: 'Ese usuario o correo ya está registrado.',

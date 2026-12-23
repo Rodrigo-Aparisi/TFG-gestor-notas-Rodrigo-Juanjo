@@ -44,7 +44,7 @@ interface ReminderEditorProps {
   onSave: (inputFor: InputFor, scope?: 'one') => Promise<void>;
   onDelete?: (scope?: 'one' | 'all') => Promise<void>;
   /** Completa o recupera, y cierra; antes guarda lo que haya cambiado. */
-  onToggle?: (inputFor: InputFor | null) => Promise<void>;
+  onToggle?: (inputFor: InputFor | null, scope?: 'one') => Promise<void>;
   returnFocus?: () => HTMLElement | null;
 }
 
@@ -114,7 +114,7 @@ export function ReminderEditor({
   const [working, setWorking] = useState(false);
   // Al mover uno que se repite sin tocar la repetición no se sabe si es solo esta vez.
   const [ruleTouched, setRuleTouched] = useState(false);
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<'save' | 'toggle' | null>(null);
   if (reminder && original !== reminder) {
     // Lo que llega con el editor abierto no pisa lo que se ha escrito.
     const next = rebase(fields, initial, reminder);
@@ -142,7 +142,7 @@ export function ReminderEditor({
     if (working) return;
     setFields(next);
     setErrors({});
-    setAsking(false);
+    setAsking(null);
   };
   const set = (patch: Partial<ReminderFields>) => change({ ...fields, ...patch });
 
@@ -166,20 +166,25 @@ export function ReminderEditor({
   const save = (event: FormEvent) => {
     event.preventDefault();
     if (before && !dirty) return close();
-    if (!valid()) return;
-    const moved = fields.day !== initial.day || fields.time !== initial.time;
-    if (original?.repeat && pending && fields.repeat && moved && !ruleTouched) setAsking(true);
-    else send(fields);
+    if (valid()) askOr('save');
   };
-  const send = (written: ReminderFields, scope?: 'one') =>
-    void run(() => onSave(inputFor(written, before), scope), 'No se pudo guardar');
   const toggle = () => {
-    if (!dirty || valid())
-      void run(
-        () => onToggle!(dirty ? inputFor(fields, before) : null),
-        'No se pudo cambiar el recordatorio'
-      );
+    if (!dirty) complete(null);
+    else if (valid()) askOr('toggle');
   };
+  /** Completar también guarda lo escrito: la pregunta es la misma. */
+  const askOr = (what: 'save' | 'toggle') => {
+    const moved = fields.day !== initial.day || fields.time !== initial.time;
+    if (original?.repeat && pending && fields.repeat && moved && !ruleTouched) setAsking(what);
+    else send(what, fields);
+  };
+  const send = (what: 'save' | 'toggle', written: ReminderFields, scope?: 'one') => {
+    const input = inputFor(written, before);
+    if (what === 'toggle') complete(input, scope);
+    else void run(() => onSave(input, scope), 'No se pudo guardar');
+  };
+  const complete = (input: Parameters<NonNullable<typeof onToggle>>[0], scope?: 'one') =>
+    void run(() => onToggle!(input, scope), 'No se pudo cambiar el recordatorio');
   const remove = (scope?: 'one' | 'all') =>
     void run(() => onDelete!(scope), 'No se pudo borrar el recordatorio');
 
@@ -445,12 +450,12 @@ export function ReminderEditor({
                   ref={firstAnswer}
                   type="button"
                   disabled={working}
-                  onClick={() => send({ ...fields, repeat: initial.repeat }, 'one')}
+                  onClick={() => send(asking, { ...fields, repeat: initial.repeat }, 'one')}
                 >
                   <strong>Solo esta vez</strong>
                   <span>Las siguientes se quedan en su día.</span>
                 </button>
-                <button type="button" disabled={working} onClick={() => send(fields)}>
+                <button type="button" disabled={working} onClick={() => send(asking, fields)}>
                   <strong>Esta y las siguientes</strong>
                   <span>{moveAllText}</span>
                 </button>

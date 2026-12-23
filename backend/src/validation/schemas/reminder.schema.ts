@@ -128,6 +128,13 @@ export const updateReminderSchema = z
     message: 'La repetición no se puede cambiar solo esta vez',
   });
 
+// Sin exigir fecha futura: deshacer los devuelve a su día.
+const whenSchema = {
+  dateTime: dateTimeFormatSchema,
+  hasTime: z.boolean(),
+  noticeBefore: extrasSchema.noticeBefore,
+};
+
 /**
  * VARIOS A LA VEZ: a cada uno se le cambia el estado o la fecha
  */
@@ -140,10 +147,9 @@ export const batchRemindersSchema = z
           z
             .object({
               id: z.string().uuid(),
-              // Sin exigir fecha futura: deshacer los devuelve a su día.
-              dateTime: dateTimeFormatSchema,
-              hasTime: z.boolean(),
-              noticeBefore: extrasSchema.noticeBefore,
+              ...whenSchema,
+              /** Solo si sigue teniendo esta fecha: deshacer no pisa un cambio posterior. */
+              expected: z.object(whenSchema).strict().optional(),
             })
             .strict(),
         ])

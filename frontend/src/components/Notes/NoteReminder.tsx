@@ -85,8 +85,8 @@ export default function NoteReminder({
         await remove(open, scope);
         leave();
       }}
-      onToggle={async inputFor => {
-        const saved = inputFor ? await save(open, inputFor) : open;
+      onToggle={async (inputFor, scope) => {
+        const saved = inputFor ? await save(open, inputFor, scope) : open;
         leave();
         void toggle(saved);
       }}

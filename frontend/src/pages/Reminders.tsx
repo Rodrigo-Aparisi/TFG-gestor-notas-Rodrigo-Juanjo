@@ -162,6 +162,8 @@ export default function Reminders() {
   const late = useMemo(() => found.filter(reminder => isLate(reminder, now)), [found, now]);
   const [catchingUp, setCatchingUp] = useState(false);
   const catchUp = () => setCatchingUp(true);
+  // Solo llegan los 1000 primeros por fecha: si el último ya es atrasado, puede haber más.
+  const partial = data.cut !== null && isLate(data.cut, now);
   const actions: RowActions = {
     now,
     busy,
@@ -323,10 +325,13 @@ export default function Reminders() {
       {catchingUp && (
         <CatchUp
           groups={lateGroups(late, data.reminders)}
-          // Solo llegan los 1000 primeros: si todos son atrasados, puede haber más.
-          partial={data.more && data.reminders.filter(r => isLate(r, now)).length >= 1000}
+          partial={partial}
           now={now}
-          onBatch={data.batch}
+          onBatch={async (...changed) => {
+            await data.batch(...changed);
+            // Al quitar unos caben otros que no habían llegado.
+            if (partial) await data.reload();
+          }}
           onClose={() => setCatchingUp(false)}
           returnFocus={() => root.current?.querySelector('.view-switch button') ?? null}
         />
@@ -364,8 +369,8 @@ export default function Reminders() {
             await remove(open, scope);
             leave();
           }}
-          onToggle={async inputFor => {
-            const saved = inputFor ? await save(open, inputFor) : open;
+          onToggle={async (inputFor, scope) => {
+            const saved = inputFor ? await save(open, inputFor, scope) : open;
             leave();
             void toggle(saved);
           }}

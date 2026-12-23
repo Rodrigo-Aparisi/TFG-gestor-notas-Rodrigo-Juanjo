@@ -145,6 +145,14 @@ it('completar antes de enviar se relee; borrar durante envío no deja fila', asy
   await expect(jobs.finishEmailJob(job, true)).resolves.toBeUndefined();
   expect(await row(id)).toBeUndefined();
 });
+it('un aviso ya reservado que se da por hecho en silencio no se envía', async () => {
+  const id = await reminder(),
+    job = await jobs.claimEmailJob();
+  expect(await jobs.readReminder(job)).not.toBeNull();
+  await tx(c => jobs.syncReminderJob(c, id, { quiet: true }));
+  expect((await row(id)).send_at).toEqual(job.send_at);
+  expect(await jobs.readReminder(job)).toBeNull();
+});
 it('si SMTP acepta y pierde respuesta se reintenta; borrar en el envío no rompe el proceso', async () => {
   const id = await reminder();
   const send = jest

@@ -197,10 +197,12 @@ export interface ReminderInput {
   restore?: { emailSent: boolean };
 }
 
+type When = Pick<Reminder, 'dateTime' | 'hasTime' | 'noticeBefore'>;
 /** Uno de los que cambian juntos: de estado o de fecha. */
 export type BatchItem =
   | { id: string; statusId: number }
-  | ({ id: string } & Pick<Reminder, 'dateTime' | 'hasTime' | 'noticeBefore'>);
+  /** `expected`: solo si sigue teniendo esta fecha. */
+  | ({ id: string; expected?: When } & When);
 
 export interface ReminderChange {
   reminder: Reminder;

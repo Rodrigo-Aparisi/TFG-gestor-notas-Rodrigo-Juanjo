@@ -55,7 +55,16 @@ export const reminderController = {
 
   async batchReminders(req: BodyRequest<typeof schema.batchRemindersSchema>, res: Response) {
     const items = req.body.items.map(item =>
-      'dateTime' in item ? { ...item, dateTime: new Date(item.dateTime) } : item
+      'dateTime' in item
+        ? {
+            ...item,
+            dateTime: new Date(item.dateTime),
+            expected: item.expected && {
+              ...item.expected,
+              dateTime: new Date(item.expected.dateTime),
+            },
+          }
+        : item
     );
     res.json({ changes: await reminderService.batch(userId(req), items) });
   },

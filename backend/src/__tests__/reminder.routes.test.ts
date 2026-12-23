@@ -210,6 +210,16 @@ describe('POST /batch', () => {
     ]);
   });
 
+  it('la fecha que se espera también llega como instante', async () => {
+    service.batch.mockResolvedValue([]);
+    const { id: _id, ...expected } = move;
+    expect((await post([{ ...move, expected }])).status).toBe(200);
+    const dateTime = new Date(move.dateTime);
+    expect(service.batch).toHaveBeenCalledWith('u-1', [
+      { ...move, dateTime, expected: { ...expected, dateTime } },
+    ]);
+  });
+
   it.each([
     ['vacío', []],
     [

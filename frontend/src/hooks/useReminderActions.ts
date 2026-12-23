@@ -10,6 +10,12 @@ import { getErrorCode, getErrorStatus, getFriendlyErrorMessage } from '../utils/
 const PENDING = 1;
 const DONE = 2;
 
+const whenOf = ({ dateTime, hasTime, noticeBefore }: Reminder) => ({
+  dateTime,
+  hasTime,
+  noticeBefore,
+});
+
 export type Change = Partial<ReminderChange>;
 const listeners = new Set<(change: Change) => void>();
 /** "Deshacer" puede pulsarse con otra página montada: el cambio llega a la que esté. */
@@ -130,27 +136,35 @@ export function useReminderActions(reload: () => Promise<void>) {
         'No se pudieron cambiar los recordatorios',
         async () => {
           const before: BatchItem[] = [];
-          await sendAll(reminders, known => {
+          const changes = await sendAll(reminders, known => {
             for (const item of items) {
               const old = known(item.id) ?? reminders.find(({ id }) => id === item.id);
               if ('statusId' in item) before.push({ id: item.id, statusId: PENDING });
-              else if (old) {
-                const { id, dateTime, hasTime, noticeBefore } = old;
-                before.push({ id, dateTime, hasTime, noticeBefore });
-              }
+              else if (old) before.push({ id: old.id, ...whenOf(old) });
             }
             return calendarService.batchReminders(items);
           });
+          // Una fecha que alguien haya vuelto a cambiar después no se pisa.
+          const moved = new Map(changes.map(({ reminder }) => [reminder.id, whenOf(reminder)]));
+          const back = before.map(item =>
+            'statusId' in item ? item : { ...item, expected: moved.get(item.id) }
+          );
           undoToast({
             id: 'undo-reminder',
             text,
-            undo: async () =>
-              void (await sendAll(reminders, () => calendarService.batchReminders(before))),
+            undo: async () => {
+              try {
+                await sendAll(reminders, () => calendarService.batchReminders(back));
+              } catch (error) {
+                void reload();
+                throw error;
+              }
+            },
             failed: 'No se pudo deshacer',
           });
         }
       ),
-    [quick]
+    [quick, reload]
   );
 
   const toggleStep = useCallback(

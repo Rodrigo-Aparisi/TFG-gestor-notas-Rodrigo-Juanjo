@@ -22,7 +22,7 @@ export function useReminders({ from, to, search, today }: Wanted) {
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [more, setMore] = useState(false);
+  const [cut, setCut] = useState<Reminder | null>(null);
   const [doneNext, setDoneNext] = useState<string | null>(null);
   const [donePages, setDonePages] = useState(0);
 
@@ -67,7 +67,7 @@ export function useReminders({ from, to, search, today }: Wanted) {
       if (seen !== changes.current) return await load();
       const all = [...found, ...done.reminders, ...week, ...pending.reminders];
       setItems(new Map(all.map(reminder => [reminder.id, reminder])));
-      setMore(pending.more);
+      setCut((pending.more && pending.reminders[pending.reminders.length - 1]) || null);
       setDoneNext(done.next);
       setLoaded(true);
       setLoadError('');
@@ -117,7 +117,9 @@ export function useReminders({ from, to, search, today }: Wanted) {
     loaded,
     loading,
     loadError,
-    more,
+    more: cut !== null,
+    /** Si no han llegado todos los pendientes, el último que llegó, como estaba al cargar. */
+    cut,
     /** Los completados se piden al abrirlos. `next`: hay más páginas. */
     done: {
       open: donePages > 0,

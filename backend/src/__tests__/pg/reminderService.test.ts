@@ -592,6 +592,31 @@ describe('varios a la vez', () => {
     ]);
   });
 
+  it('con la fecha que se espera, no pisa un cambio posterior ni deja nada hecho', async () => {
+    const one = await make();
+    const two = await make();
+    const old = { dateTime: one.dateTime, hasTime: true, noticeBefore: null };
+    const moved = { ...today, noticeBefore: null };
+    await service.batch(
+      user,
+      [one, two].map(({ id }) => ({ id, ...moved }))
+    );
+    await service.update(user, one.id, { title: 'Otro' });
+    await service.update(user, two.id, { noticeBefore: 15 });
+    const undo = (ids: string[]) =>
+      service.batch(
+        user,
+        ids.map(id => ({ id, ...old, expected: moved }))
+      );
+    await expect(undo([one.id, two.id])).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'REMINDER_CHANGED',
+    });
+    expect((await service.get(user, one.id)).dateTime).toEqual(today.dateTime);
+    const [undone] = await undo([one.id]);
+    expect(undone.reminder).toMatchObject({ title: 'Otro', dateTime: old.dateTime });
+  });
+
   it('mueve la fecha, y un aviso cuya hora ya pasó no sale ni después', async () => {
     const late = await make({ sendEmail: true, noticeBefore: 60 });
     now = new Date('2026-01-18T16:30:00Z');

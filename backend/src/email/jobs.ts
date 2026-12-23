@@ -137,7 +137,7 @@ export function createEmailJobs(db: Pool, clock: () => Date = () => sessionClock
         `SELECT r.user_id,r.title,r.description,r.date_time AT TIME ZONE 'Europe/Madrid' AS date_time,r.has_time
          FROM reminders r JOIN email_jobs j ON j.reminder_id=r.id
          WHERE j.id=$1 AND j.lease_token=$2 AND j.lease_until>$3 AND j.deadline_at>$3
-           AND r.status_id=1 AND r.send_email IS TRUE`,
+           AND j.sent_at IS NULL AND r.status_id=1 AND r.send_email IS TRUE`,
         [job.id, job.lease_token, clock()]
       );
       return result.rows[0] || null;

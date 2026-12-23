@@ -80,10 +80,12 @@ export interface ReminderChange {
   removedId?: string;
 }
 
+type When = Pick<ReminderInput, 'dateTime' | 'hasTime' | 'noticeBefore'>;
 /** Un cambio de estado o de fecha dentro de un lote. */
 export type ReminderBatchItem = { id: string } & (
   | { statusId: number }
-  | Pick<ReminderInput, 'dateTime' | 'hasTime' | 'noticeBefore'>
+  /** `expected`: solo si sigue teniendo esta fecha. */
+  | (When & { expected?: When })
 );
 
 type Links = { noteId: string | null; folderId: number | null };
@@ -527,6 +529,15 @@ export function createReminderService(db: Pool, clock: () => Date = () => sessio
         const changes: ReminderChange[] = [];
         for (const item of items) {
           const row = await load(c, item.id);
+          const expected = 'statusId' in item ? undefined : item.expected;
+          if (
+            expected &&
+            (+expected.dateTime !== +row.dateTime ||
+              expected.hasTime !== row.hasTime ||
+              (expected.noticeBefore ?? null) !== row.notice)
+          ) {
+            throw new ConflictError('La fecha ha cambiado después', 'REMINDER_CHANGED');
+          }
           const change =
             'statusId' in item
               ? await applyStatus(c, row, item.statusId, true)
