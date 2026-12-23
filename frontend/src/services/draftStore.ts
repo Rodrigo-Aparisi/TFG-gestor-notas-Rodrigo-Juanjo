@@ -47,6 +47,8 @@ let guarding = false;
 const resolve = (key: string) => renamed.get(key) ?? key;
 const pending = (entry: DraftEntry) =>
   Object.keys(entry.fields).length > 0 || entry.state === 'saving';
+/** Falló al crearse: pudo quedar creada, y otro intento la duplicaría. Solo lo repite Reintentar. */
+const uncertain = (entry: DraftEntry) => entry.state === 'error' && isNewNoteId(entry.base.id);
 const beforeUnload = (event: BeforeUnloadEvent) => {
   event.preventDefault();
   event.returnValue = '';
@@ -237,7 +239,7 @@ export const draftStore = {
   /** El borrador en marcha de una nota, o uno nuevo que parte de lo último que se conoce de ella. */
   open(note: DraftNote, key: string): DraftEntry {
     const previous = entries.get(resolve(key));
-    if (previous && (pending(previous) || previous.waiting)) return previous;
+    if (previous && (pending(previous) || previous.waiting || uncertain(previous))) return previous;
     const entry: DraftEntry = {
       key: resolve(key),
       source: note,
@@ -257,9 +259,7 @@ export const draftStore = {
     const entry = this.open(note, key);
     entry.fields[field] = value;
     if (entry.state !== 'saving' && value === (entry.base[field] ?? '')) delete entry.fields[field];
-    // Si falló al crearse, la nota pudo quedar creada: otro intento la duplicaría sin preguntar.
-    const uncertain = entry.state === 'error' && isNewNoteId(entry.base.id);
-    if (entry.state === 'saved' || (entry.state === 'error' && !uncertain)) {
+    if (entry.state === 'saved' || (entry.state === 'error' && !uncertain(entry))) {
       entry.state = 'idle';
       entry.message = '';
     }

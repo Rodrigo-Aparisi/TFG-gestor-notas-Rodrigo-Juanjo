@@ -193,6 +193,29 @@ it('seguir escribiendo tras un fallo al crear no manda otra creación', async ()
   expect(result.current.idOf(blank.id)).toBe('real');
 });
 
+it('borrar el texto y volver a escribir tras un fallo al crear tampoco crea otra nota', async () => {
+  const { result, save, type, answer, fail } = mount({ wait: true });
+  type('Uno');
+  const first = await start(() => result.current.commit(blank));
+  await act(async () => {
+    fail();
+    await first.done;
+  });
+  type('');
+  await act(() => result.current.commit(blank));
+  type('Uno');
+  expect(result.current.state(blank.id)).toBe('error');
+  await act(() => result.current.commit(blank));
+  expect(save).toHaveBeenCalledTimes(1);
+  const retry = await start(() => result.current.retry(blank));
+  await act(async () => {
+    answer();
+    await retry.done;
+  });
+  expect(save).toHaveBeenCalledTimes(2);
+  expect(result.current.idOf(blank.id)).toBe('real');
+});
+
 it('cerrar antes del autoguardado deja Reintentar si no se puede crear', async () => {
   const { result, save, type, close, answer, fail } = mount({ wait: true });
   type('Uno');

@@ -216,7 +216,7 @@ button:disabled {
 .pending-drafts {
   position: fixed;
   right: 1rem;
-  bottom: 1rem;
+  bottom: calc(1rem + var(--bottom-bar));
   z-index: 1100;
   max-width: min(28rem, calc(100vw - 2rem));
   max-height: 50vh;

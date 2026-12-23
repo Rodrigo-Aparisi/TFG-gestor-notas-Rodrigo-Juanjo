@@ -173,7 +173,13 @@
   margin: 0;
 }
 
+/* En la tarjeta la imagen llena un hueco de 16:9; aquí es ella la que da el tamaño */
+.note-editor-images .note-image-container::before {
+  content: none;
+}
+
 .note-editor-images .note-image {
+  position: static;
   display: block;
   width: auto;
   max-width: 100%;

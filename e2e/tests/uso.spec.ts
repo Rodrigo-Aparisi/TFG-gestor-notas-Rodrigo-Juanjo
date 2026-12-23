@@ -1,7 +1,16 @@
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 import { apiToken, auth, createUser, loginUI, TestUser } from '../helpers/users';
-import { cardMenu, editorOf, openNote } from '../helpers/notes';
-import { navLink } from '../helpers/navigation';
+import {
+  cardMenu,
+  closeNote,
+  contentOf,
+  editorOf,
+  imageInput,
+  newNoteButton,
+  openNote,
+} from '../helpers/notes';
+import { png } from '../helpers/images';
+import { navBar, navLink } from '../helpers/navigation';
 
 const TABLET = { width: 820, height: 1180 };
 
@@ -133,6 +142,45 @@ test('en el móvil, una carpeta creada desde la nota la lleva dentro', async ({ 
   await expect(create).toHaveCount(0);
   await editorOf(page).getByRole('button', { name: 'Carpetas', exact: true }).click();
   await expect(page.getByRole('menuitemcheckbox', { name: 'Viajes' })).toBeChecked();
+});
+
+for (const view of ['tablero', 'lista']) {
+  test(`la imagen de una nota abierta desde ${view} se ve y se puede quitar`, async ({
+    page,
+    request,
+  }) => {
+    const user = await createUser(request);
+    const { id } = await createNote(request, user, 'Una');
+    await loginUI(page, user);
+    if (view === 'lista') await page.getByRole('button', { name: /Ver como lista/ }).click();
+    const editor = await openNote(page, id);
+    await imageInput(page).setInputFiles(png('azul'));
+    const image = editor.locator('.note-editor-images img');
+    await expect(image).toHaveClass(/loaded/);
+    const box = (await image.boundingBox())!;
+    expect(box.width).toBeGreaterThan(20);
+    expect(await reachable(image.locator('..'))).toBe(true);
+    const remove = editor.getByTitle('Eliminar imagen');
+    expect(await reachable(remove)).toBe(true);
+    await remove.click();
+    await expect(image).toHaveCount(0);
+  });
+}
+
+test('en el móvil, "Texto sin guardar" no tapa la barra de abajo', async ({ page, request }) => {
+  const user = await createUser(request);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loginUI(page, user);
+  await page.route('**/api/notes', route =>
+    route.request().method() === 'POST' ? route.abort() : route.fallback()
+  );
+  await newNoteButton(page).click();
+  await contentOf(page).fill('Algo que no se guarda');
+  await closeNote(page);
+  await expect(page.getByText('Texto sin guardar')).toBeVisible();
+  const items = await navBar(page).locator('a, button').all();
+  expect(items.length).toBe(5);
+  for (const item of items) expect(await reachable(item)).toBe(true);
 });
 
 test('en tableta, Grupos enseña el contenido sin una pantalla vacía antes', async ({
