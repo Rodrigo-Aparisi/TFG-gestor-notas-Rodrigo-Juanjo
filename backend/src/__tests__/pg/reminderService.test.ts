@@ -141,6 +141,17 @@ describe('crear y leer', () => {
     expect(await service.search(user, 'noche', new Date('2026-01-16T23:00:00Z'))).toEqual([]);
   });
 
+  it('buscar %, _ o \\ encuentra esos signos, no cualquier texto', async () => {
+    await make({ title: 'Rebaja del 50%' });
+    await make({ title: 'copia_final' });
+    await make({ title: 'C:\\fotos' });
+    await make({ title: 'Otra cosa' });
+    const found = async (text: string) => (await service.search(user, text)).map(r => r.title);
+    expect(await found('%')).toEqual(['Rebaja del 50%']);
+    expect(await found('_')).toEqual(['copia_final']);
+    expect(await found('\\')).toEqual(['C:\\fotos']);
+  });
+
   it('los completados se leen por páginas, sin repetir ni saltar', async () => {
     for (const title of ['a', 'b', 'c']) {
       await service.setStatus(user, (await make({ title })).id, 2);

@@ -5,6 +5,7 @@ import { createEmailJobs } from '../email/jobs';
 import { BadRequestError, ConflictError, NotFoundError } from '../errors/AppError';
 import { sessionClock } from '../services/sessionCredentials';
 import { withTransaction } from '../utils/db';
+import { escapeLikeValue } from '../utils/queryHelpers';
 import { isoWeekday, minGapDays, nextDate, RepeatFrequency, RepeatRule } from './repeat';
 
 // Recordatorios y sus series. Cada vez de una serie es una fila normal de `reminders`; la regla
@@ -594,7 +595,7 @@ export function createReminderService(db: Pool, clock: () => Date = () => sessio
          AND ($3::timestamptz IS NULL OR r.date_time >= $3::timestamptz ${MADRID})
          AND ($4::timestamptz IS NULL OR r.date_time < $4::timestamptz ${MADRID})
          ORDER BY r.date_time,r.id`,
-        [userId, `%${text}%`, from ?? null, to ?? null]
+        [userId, `%${escapeLikeValue(text)}%`, from ?? null, to ?? null]
       );
       return rows;
     },
