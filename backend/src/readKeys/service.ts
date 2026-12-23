@@ -9,7 +9,7 @@ import {
 import { reauthenticate } from '../services/groupOperations';
 import { digest, opaque, sessionClock } from '../services/sessionCredentials';
 import { withTransaction } from '../utils/db';
-import { ReadKeyInput } from '../validation/schemas/readKey.schema';
+import { KeyPurpose, ReadKeyInput } from '../validation/schemas/readKey.schema';
 
 export const MAX_READ_KEYS = 10;
 const PREFIX = 'olk_';
@@ -19,6 +19,7 @@ const FORMAT = /^olk_[A-Za-z0-9_-]{43}$/;
 export interface ReadKey {
   id: string;
   name: string;
+  purpose: KeyPurpose;
   allNotes: boolean;
   folders: { id: number; name: string }[];
   reminders: boolean;
@@ -40,7 +41,7 @@ export interface KeyHolder {
   reminders: boolean;
 }
 
-const KEYS = `SELECT k.id,k.name,k.all_notes AS "allNotes",k.reminders,k.created_at AS "createdAt",
+const KEYS = `SELECT k.id,k.name,k.purpose,k.all_notes AS "allNotes",k.reminders,k.created_at AS "createdAt",
   k.expires_at AS "expiresAt",k.last_used_at AS "lastUsedAt",k.expires_at<=$2 AS expired,
   COALESCE((SELECT json_agg(json_build_object('id',g.id,'name',g.name) ORDER BY g.position,g.id)
     FROM read_key_folders f JOIN note_groups g ON g.id=f.folder_id WHERE f.key_id=k.id),'[]') AS folders
@@ -94,8 +95,8 @@ export async function createReadKey(
     const token = PREFIX + opaque();
     const id = (
       await c.query<{ id: string }>(
-        `INSERT INTO read_keys(user_id,name,digest,all_notes,reminders,created_at,expires_at)
-        VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+        `INSERT INTO read_keys(user_id,name,digest,all_notes,reminders,created_at,expires_at,purpose)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
         [
           who.id,
           input.name,
@@ -104,6 +105,7 @@ export async function createReadKey(
           input.reminders,
           now,
           new Date(now.getTime() + input.days * DAY),
+          input.purpose,
         ]
       )
     ).rows[0].id;
@@ -133,8 +135,10 @@ export async function deleteReadKey(
   }
 }
 
+/** Quién presenta la llave, si vale para eso: la de un asistente no abre la puerta de Obsidian. */
 export async function holderOf(
   token: string,
+  purpose: KeyPurpose,
   db: Pick<Pool, 'query'> = pool
 ): Promise<KeyHolder | undefined> {
   if (!FORMAT.test(token)) {
@@ -142,8 +146,8 @@ export async function holderOf(
   }
   const r = await db.query<KeyHolder>(
     `SELECT id AS "keyId",user_id AS "userId",reminders FROM read_keys
-    WHERE digest=$1 AND expires_at>$2`,
-    [digest(token), sessionClock.now()]
+    WHERE digest=$1 AND expires_at>$2 AND purpose=$3`,
+    [digest(token), sessionClock.now(), purpose]
   );
   return r.rows[0];
 }

@@ -1,13 +1,13 @@
 import { PoolClient } from 'pg';
 import {
   AskError,
-  KeyScope,
   listFolders,
   listReminders,
   NoteSearch,
   readNote,
   searchNotes,
 } from '../../mcp/queries';
+import { KeyScope } from '../../noteAccess';
 import { readKeyFixture, ReadKeyFixture } from '../helpers/readKeyFixture';
 
 let f: ReadKeyFixture;

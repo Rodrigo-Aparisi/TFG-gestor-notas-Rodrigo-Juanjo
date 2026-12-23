@@ -1,14 +1,7 @@
 import { PoolClient } from 'pg';
 import { LINK, noteName } from '../export/noteFile';
+import { FOLDER_SEEN, KeyScope, NOTE_SEEN } from '../noteAccess';
 
-/**
- * Lo que una llave de lectura puede ver. $1 es siempre la llave y $2 su cuenta, y el alcance se
- * comprueba dentro de cada consulta: una llave borrada a mitad deja de ver en la siguiente.
- */
-export interface KeyScope {
-  keyId: string;
-  userId: string;
-}
 /** Lo que se lee en lugar de un enlace: el id de una nota que la llave no ve tampoco se da. */
 const UNSEEN = 'nota que esta llave no ve';
 type Db = Pick<PoolClient, 'query'>;
@@ -23,16 +16,6 @@ const FRAGMENT = 240;
 const LEAD = 80;
 const MADRID = "AT TIME ZONE 'Europe/Madrid'";
 
-/** Notas propias, fuera de la papelera, y de una carpeta elegida que siga siendo suya. */
-const NOTE_SEEN = `n.user_id=$2 AND n.is_deleted IS FALSE AND EXISTS (
-  SELECT 1 FROM read_keys k WHERE k.id=$1 AND k.user_id=n.user_id AND (k.all_notes OR EXISTS (
-    SELECT 1 FROM note_group_items i
-    JOIN read_key_folders f ON f.key_id=k.id AND f.folder_id=i.group_id
-    JOIN note_groups g ON g.id=i.group_id AND g.user_id=k.user_id
-    WHERE i.note_id=n.id)))`;
-const FOLDER_SEEN = `g.user_id=$2 AND EXISTS (
-  SELECT 1 FROM read_keys k WHERE k.id=$1 AND k.user_id=g.user_id AND (k.all_notes OR EXISTS (
-    SELECT 1 FROM read_key_folders f WHERE f.key_id=k.id AND f.folder_id=g.id)))`;
 const FOLDERS_OF_NOTE = `COALESCE((SELECT json_agg(x.name ORDER BY x.position,x.id) FROM (
   SELECT g.name,g.position,g.id FROM note_group_items i JOIN note_groups g ON g.id=i.group_id
   WHERE i.note_id=n.id AND ${FOLDER_SEEN} ORDER BY g.position,g.id LIMIT 20) x),'[]')`;

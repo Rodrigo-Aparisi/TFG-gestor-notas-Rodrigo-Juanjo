@@ -41,6 +41,7 @@ it('enseña la llave una vez y guarda solo su huella', async () => {
   expect(r.body.key).toEqual({
     id: expect.any(String),
     name: 'Claude Code',
+    purpose: 'asistente',
     allNotes: true,
     folders: [],
     reminders: true,
@@ -54,12 +55,12 @@ it('enseña la llave una vez y guarda solo su huella', async () => {
   const [row] = await sql('SELECT * FROM read_keys');
   expect(row.digest).toBe(digest(r.body.token));
   expect(JSON.stringify(row)).not.toContain(r.body.token);
-  expect(await keys.holderOf(r.body.token, f.db.pool)).toEqual({
+  expect(await keys.holderOf(r.body.token, 'asistente', f.db.pool)).toEqual({
     keyId: row.id,
     userId: f.ids.Owner,
     reminders: true,
   });
-  expect(await keys.holderOf('olk_' + 'A'.repeat(43), f.db.pool)).toBeUndefined();
+  expect(await keys.holderOf('olk_' + 'A'.repeat(43), 'asistente', f.db.pool)).toBeUndefined();
 });
 
 it('pide la contraseña y rechaza un alcance que no se entiende', async () => {
@@ -77,13 +78,24 @@ it('pide la contraseña y rechaza un alcance que no se entiende', async () => {
   expect(r.body.key.folders).toEqual([{ id: mine, name: 'Mía' }]);
 });
 
+it('la llave de Obsidian y la del asistente no abren la misma puerta', async () => {
+  const obsidian = (await create({ purpose: 'obsidian', reminders: false }).expect(201)).body;
+  expect(obsidian.key.purpose).toBe('obsidian');
+  expect(await keys.holderOf(obsidian.token, 'asistente', f.db.pool)).toBeUndefined();
+  expect(await keys.holderOf(obsidian.token, 'obsidian', f.db.pool)).toBeDefined();
+  const { token } = (await create().expect(201)).body;
+  expect(await keys.holderOf(token, 'obsidian', f.db.pool)).toBeUndefined();
+  await create({ purpose: 'obsidian' }).expect(400);
+  await create({ purpose: 'otra', reminders: false }).expect(400);
+});
+
 it('no deja pasar de diez ni pidiéndolas a la vez', async () => {
   const [{ id: sessionId, auth_version: authVersion }] = await sql(
     'SELECT * FROM auth_sessions WHERE user_id=$1',
     [f.ids.Owner]
   );
   const who = { id: f.ids.Owner, sessionId, authVersion };
-  const input = { ...body, days: 90 as const, folderIds: [] };
+  const input = { ...body, purpose: 'asistente' as const, days: 90 as const, folderIds: [] };
   const all = await Promise.allSettled(
     Array.from({ length: 12 }, () => keys.createReadKey(who, input, f.db.pool))
   );
@@ -94,9 +106,9 @@ it('no deja pasar de diez ni pidiéndolas a la vez', async () => {
 it('borrarla la deja sin valor, y nadie borra la de otra cuenta', async () => {
   const { key, token } = (await create().expect(201)).body;
   await request(f.app).delete(`${URL}/${key.id}`).set(f.headers.Stranger).expect(404);
-  expect(await keys.holderOf(token, f.db.pool)).toBeDefined();
+  expect(await keys.holderOf(token, 'asistente', f.db.pool)).toBeDefined();
   await request(f.app).delete(`${URL}/${key.id}`).set(f.headers.Owner).expect(204);
-  expect(await keys.holderOf(token, f.db.pool)).toBeUndefined();
+  expect(await keys.holderOf(token, 'asistente', f.db.pool)).toBeUndefined();
 });
 
 it('caduca, y sigue en la lista como caducada', async () => {
@@ -104,7 +116,7 @@ it('caduca, y sigue en la lista como caducada', async () => {
   await sql(
     "UPDATE read_keys SET created_at=created_at-interval '30 days',expires_at='2030-01-01T00:00:00Z'"
   );
-  expect(await keys.holderOf(token, f.db.pool)).toBeUndefined();
+  expect(await keys.holderOf(token, 'asistente', f.db.pool)).toBeUndefined();
   expect((await list())[0].expired).toBe(true);
 });
 
@@ -118,7 +130,7 @@ it('cerrar la sesión no toca las llaves; cambiar la contraseña las borra', asy
     .set(f.headers.Owner)
     .send({ currentPassword: PASSWORD, newPassword: 'Otra-sintetica-99' })
     .expect(200);
-  expect(await keys.holderOf(token, f.db.pool)).toBeUndefined();
+  expect(await keys.holderOf(token, 'asistente', f.db.pool)).toBeUndefined();
   expect(await sql('SELECT 1 FROM read_keys')).toHaveLength(1);
 });
 

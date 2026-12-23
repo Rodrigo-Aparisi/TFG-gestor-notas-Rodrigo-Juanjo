@@ -28,7 +28,7 @@ const needKey: RequestHandler = async (req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
   const token = /^Bearer +(\S+) *$/i.exec(req.headers.authorization ?? '')?.[1];
   try {
-    const holder = token && (await holderOf(token));
+    const holder = token && (await holderOf(token, 'asistente'));
     if (!holder) {
       res.set('WWW-Authenticate', 'Bearer');
       refuse(res, 401, 'READ_KEY_INVALID', 'Esta llave no vale o ha caducado');
