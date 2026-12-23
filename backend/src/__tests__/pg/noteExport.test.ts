@@ -242,6 +242,82 @@ it('una copia por cuenta, y quien se va a medias deja el sitio libre', async () 
   }
 });
 
+it('si la sesión se cierra mientras salen las notas, la copia no se termina', async () => {
+  const { randomBytes } = await import('crypto');
+  for (let n = 0; n < 200; n++) {
+    await note(`Grande ${n}`, randomBytes(24_000).toString('base64'));
+  }
+  const { Spool } = await import('../../export/spool');
+  const read = Spool.prototype.read;
+  let sent = 0;
+  const spy = jest.spyOn(Spool.prototype, 'read').mockImplementation(function (this: never, part) {
+    sent++;
+    return read.call(this, part);
+  });
+  const server = http.createServer(f.app).listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  const { port } = server.address() as AddressInfo;
+  try {
+    const paused = await new Promise<http.IncomingMessage>((resolve, reject) => {
+      http
+        .get({ port, path: URL, headers: { Cookie: f.cookies.Owner } }, resolve)
+        .on('error', reject);
+    });
+    await sql('UPDATE auth_sessions SET revoked_at=now() WHERE user_id=$1', [f.ids.Owner]);
+    const complete = await new Promise(resolve => {
+      paused.on('error', () => undefined);
+      paused.on('close', () => resolve(paused.complete));
+      paused.resume();
+    });
+    expect(complete).toBe(false);
+    expect(sent).toBeLessThan(200);
+  } finally {
+    spy.mockRestore();
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+it('quien se va mientras se recogen las notas detiene la recogida', async () => {
+  for (let n = 0; n < 250; n++) {
+    await note(`Nota ${n}`, 'texto');
+  }
+  const { Spool } = await import('../../export/spool');
+  const write = Spool.prototype.write;
+  const close = jest.spyOn(Spool.prototype, 'close');
+  const server = http.createServer(f.app).listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  const { port } = server.address() as AddressInfo;
+  const asked = http.get({ port, path: URL, headers: { Cookie: f.cookies.Owner } });
+  asked.on('error', () => undefined);
+  let written = 0;
+  const spy = jest.spyOn(Spool.prototype, 'write').mockImplementation(async function (
+    this: never,
+    text
+  ) {
+    if (++written === 1) {
+      asked.destroy();
+      await new Promise(resolve => setTimeout(resolve, 200));
+    }
+    return write.call(this, text);
+  });
+  try {
+    for (let n = 0; n < 100 && close.mock.calls.length < 2; n++) {
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    // Los dos temporales cerrados sin haber pasado de la primera página de notas.
+    expect(close).toHaveBeenCalledTimes(2);
+    expect(written).toBeGreaterThan(0);
+    expect(written).toBeLessThan(250);
+    expect((await get('Owner', URL + '/summary')).status).toBe(200);
+  } finally {
+    spy.mockRestore();
+    close.mockRestore();
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
 it('sin cookie de medios no hay copia, y la undécima de la hora espera', async () => {
   expect((await request(f.app).get(URL)).status).toBe(401);
   for (let n = 0; n < 10; n++) {

@@ -111,7 +111,8 @@ async function findImages(
   client: PoolClient,
   user: string,
   now: Date,
-  items: Item[]
+  items: Item[],
+  limit?: AbortSignal
 ): Promise<(ExportImage & { bytes: number })[]> {
   const { rows } = await client.query<{ id: string }>(
     `SELECT note_id AS id FROM note_attachments WHERE note_id=ANY($1::uuid[])
@@ -121,6 +122,7 @@ async function findImages(
   const withImages = new Set(rows.map(row => row.id));
   const found: (ExportImage & { bytes: number })[] = [];
   for (const item of items.filter(i => withImages.has(i.id))) {
+    limit?.throwIfAborted();
     const kind = kindOf(item);
     const images: MediaRow[] = await visibleAttachments(client, user, kind, item.id, now);
     images.forEach((image, n) => {
@@ -173,15 +175,23 @@ export const summarize = (db: Pool, user: string, now: Date) =>
     };
   });
 
-/** Una sola foto de los datos. Al volver ya no ocupa ninguna conexión ni guarda el texto en memoria. */
-export async function collect(db: Pool, user: string, now: Date): Promise<Snapshot> {
+/**
+ * Una sola foto de los datos. Al volver ya no ocupa ninguna conexión ni guarda el texto en memoria.
+ * `limit` la corta entre consultas; cada consulta tiene su propio tope en `readOnly`.
+ */
+export async function collect(
+  db: Pool,
+  user: string,
+  now: Date,
+  limit: AbortSignal
+): Promise<Snapshot> {
   const text = await Spool.open();
   let json: Spool | undefined;
   try {
     const manifest = (json = await Spool.open());
     return await readOnly(db, async client => {
       const { folders, items } = await index(client, user);
-      const images = (await findImages(client, user, now, items)).map(
+      const images = (await findImages(client, user, now, items, limit)).map(
         ({ bytes: _bytes, ...image }) => image
       );
       const byId = new Map(items.map(item => [item.id, item]));
@@ -197,6 +207,7 @@ export async function collect(db: Pool, user: string, now: Date): Promise<Snapsh
       for (const table of ['notes', 'group_notes'] as const) {
         const rows = items.filter(item => item.table === table);
         for (let at = 0; at < rows.length; at += PAGE) {
+          limit.throwIfAborted();
           const page = rows.slice(at, at + PAGE);
           const contents = new Map(
             (
@@ -244,6 +255,7 @@ export async function collect(db: Pool, user: string, now: Date): Promise<Snapsh
       await text.write('# Recordatorios\n');
       let section = '';
       for (let at = 0; ; at += PAGE) {
+        limit.throwIfAborted();
         const { rows } = await client.query<ExportReminder & { note?: unknown; userId?: string }>(
           `${REMINDERS_OF_USER}
            ORDER BY COALESCE(r.status_id,1), r.date_time, r.id LIMIT ${PAGE} OFFSET $2`,

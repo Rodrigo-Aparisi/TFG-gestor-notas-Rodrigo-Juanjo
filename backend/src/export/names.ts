@@ -28,7 +28,8 @@ export class PathBook {
   /** La ruta libre para ese nombre en esa carpeta: con « (2)» y siguientes si ya está cogida. */
   take(folder: string, name: string, extension = ''): string {
     const base = folder ? `${folder}/${name}` : name;
-    const key = (path: string) => path.normalize('NFC').toLowerCase();
+    // Pasar por mayúsculas junta también las letras con dos minúsculas, como «σ» y «ς».
+    const key = (path: string) => path.normalize('NFC').toLowerCase().toUpperCase();
     const first = key(base + extension);
     for (let n = this.next.get(first) ?? 1; ; n++) {
       const path = (n === 1 ? base : `${base} (${n})`) + extension;

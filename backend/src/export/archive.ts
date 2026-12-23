@@ -31,14 +31,16 @@ ${
 }`;
 
 /**
- * Envía la copia según la va haciendo: en memoria nunca hay más de un trozo. `openImage` devuelve
- * null si esa imagen ya no está o ya no se puede ver. Con cualquier otro fallo corta `output`, para
- * que un ZIP a medias no parezca bueno.
+ * Envía la copia según la va haciendo: en memoria nunca hay más de un trozo. `checkSession` falla si
+ * la sesión se ha cerrado y se mira antes de cada archivo. `openImage` devuelve null si esa imagen ya
+ * no está o ya no se puede ver. Con cualquier otro fallo corta `output`, para que un ZIP a medias no
+ * parezca bueno.
  */
 export async function sendArchive(
   output: Writable,
   day: string,
   snapshot: Snapshot,
+  checkSession: () => Promise<void>,
   openImage: (image: ExportImage) => Promise<FileHandle | null>,
   limit: AbortSignal
 ): Promise<void> {
@@ -51,6 +53,7 @@ export async function sendArchive(
 
   const add = async (path: string, stream: Readable, modified: Date, size?: number) => {
     try {
+      await checkSession();
       zip.addReadStream(stream, `Olympus ${day}/${path}`, {
         mtime: modified,
         compress: size === undefined,
@@ -85,6 +88,7 @@ export async function sendArchive(
       }
     }
     await add('LÉEME.md', Readable.from([Buffer.from(readme(day, snapshot, missing))]), now);
+    await checkSession();
     zip.end();
   } catch (error) {
     failed.abort(error);

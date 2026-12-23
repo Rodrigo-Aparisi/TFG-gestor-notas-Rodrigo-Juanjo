@@ -18,12 +18,15 @@ const TOTAL_MS = 3_600_000;
 const running = new Set<string>();
 const busy = (user: string) => running.has(user) || running.size >= MAX_AT_ONCE;
 
+async function checkSession(claims: MediaClaims) {
+  if (!(await mediaSessionOpen(pool, claims, sessionClock.now()))) {
+    throw new Error('MEDIA_CLOSED');
+  }
+}
+
 /** Se vuelve a mirar el permiso justo antes de enviar cada imagen. */
 async function openImage(claims: MediaClaims, image: ExportImage) {
   const now = sessionClock.now();
-  if (!(await mediaSessionOpen(pool, claims, now))) {
-    throw new Error('MEDIA_CLOSED');
-  }
   const visible = await visibleAttachments(pool, claims.id, image.kind, image.noteId, now);
   const row = visible.find(a => a.id === image.attachmentId);
   if (!row) {
@@ -35,11 +38,18 @@ async function openImage(claims: MediaClaims, image: ExportImage) {
     }
     return null;
   });
-  if (file && (await file.stat()).size !== Number(row.bytes)) {
-    await file.close();
+  if (!file) {
     return null;
   }
-  return file;
+  let intact = false;
+  try {
+    intact = (await file.stat()).size === Number(row.bytes);
+  } finally {
+    if (!intact) {
+      await file.close();
+    }
+  }
+  return intact ? file : null;
 }
 
 router.use(exportLimiter);
@@ -64,10 +74,18 @@ router.get('/', async (_req, res) => {
     return;
   }
   running.add(claims.id);
+  // Quien se va mientras se recogen las notas tampoco sigue ocupando el sitio.
+  const gone = new AbortController();
+  res.once('close', () => {
+    if (!res.writableFinished) {
+      gone.abort();
+    }
+  });
+  const limit = AbortSignal.any([gone.signal, AbortSignal.timeout(TOTAL_MS)]);
   let snapshot: Snapshot | undefined;
   try {
     const now = sessionClock.now();
-    snapshot = await collect(pool, claims.id, now);
+    snapshot = await collect(pool, claims.id, now, limit);
     const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(now);
     // Un navegador que deja de leer no puede ocupar el sitio de los demás.
     res.setTimeout(IDLE_MS, () => res.destroy());
@@ -79,8 +97,9 @@ router.get('/', async (_req, res) => {
       res,
       day,
       snapshot,
+      () => checkSession(claims),
       image => openImage(claims, image),
-      AbortSignal.timeout(TOTAL_MS)
+      limit
     );
   } catch {
     logger.warn('Una copia de las notas no se ha terminado de enviar');

@@ -37,6 +37,8 @@ it('no repite rutas aunque solo cambien las mayúsculas o el número ya exista',
     'Notas/CASA (4).md',
   ]);
   expect(book.take('Papelera', 'Casa', '.md')).toBe('Papelera/Casa.md');
+  // Windows también junta las dos sigmas minúsculas.
+  expect(['λόγοσ', 'λόγος'].map(take)).toEqual(['Notas/λόγοσ.md', 'Notas/λόγος (2).md']);
 });
 
 it('una nota sin título se llama como su primera línea con texto', () => {

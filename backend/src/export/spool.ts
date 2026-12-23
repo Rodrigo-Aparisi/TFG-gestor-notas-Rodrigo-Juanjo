@@ -15,10 +15,15 @@ export class Spool {
 
   static async open(): Promise<Spool> {
     const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'olympus-export-'));
+    let file: FileHandle | undefined;
     try {
-      return new Spool(await fs.open(path.join(folder, 'spool'), 'wx+', 0o600));
-    } finally {
+      file = await fs.open(path.join(folder, 'spool'), 'wx+', 0o600);
+      await fs.rm(folder, { recursive: true });
+      return new Spool(file);
+    } catch (error) {
+      await file?.close();
       await fs.rm(folder, { recursive: true, force: true });
+      throw error;
     }
   }
 
