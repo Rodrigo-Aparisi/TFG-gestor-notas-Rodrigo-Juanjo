@@ -33,72 +33,108 @@ beforeEach(() => {
   api.defaults.adapter = captureAdapter;
 });
 
-describe('calendarService.updateReminder', () => {
-  const editedReminder = {
+describe('calendarService', () => {
+  const at = '2026-12-24T09:00:00.000Z';
+  const wire = (id: string) => ({
+    id,
     title: 'Dentista',
-    description: 'Revisión',
-    dateTime: '2020-01-01T10:00:00.000Z',
-    statusId: 2,
+    description: '',
+    dateTime: at,
     hasTime: true,
     sendEmail: false,
-  };
+    statusId: 1,
+    noticeBefore: null,
+    folderId: null,
+    noteId: null,
+    note: null,
+    steps: [],
+    seriesId: null,
+    repeat: null,
+    createdAt: at,
+    updatedAt: at,
+  });
+  const parsed = (id: string) => ({
+    ...wire(id),
+    dateTime: new Date(at),
+    createdAt: new Date(at),
+    updatedAt: new Date(at),
+  });
+  const base = 'http://api.test/api/reminders';
 
-  // Lo que devuelve Reminder.findOneAndUpdate (alias camelCase) serializado a JSON.
-  const savedReminder = {
-    id: 'r-1',
-    title: 'Dentista',
-    description: 'Revisión',
-    dateTime: '2020-01-01T10:00:00.000Z',
-    userId: 'u-1',
-    statusId: 2,
-    hasTime: true,
-    sendEmail: false,
-    createdAt: '2019-12-01T10:00:00.000Z',
-    updatedAt: '2026-12-07T10:00:00.000Z',
-  };
+  it('asks for the pending ones, a page of the done ones, a range and a search', async () => {
+    responseData = { reminders: [wire('a')], more: false, next: '2026_x' };
 
-  it('sends the camelCase body that the backend validates', async () => {
-    responseData = { reminder: savedReminder };
+    expect((await calendarService.getPending()).reminders).toEqual([parsed('a')]);
+    expect(await calendarService.getDone('2025 y')).toMatchObject({
+      reminders: [parsed('a')],
+      next: '2026_x',
+    });
+    await calendarService.getDone();
+    const range = { startDate: new Date(at), endDate: new Date(at) };
+    expect(await calendarService.getReminders(range)).toEqual([parsed('a')]);
+    expect(await calendarService.searchReminders('a b')).toEqual([parsed('a')]);
 
-    await calendarService.updateReminder('r-1', editedReminder);
-
-    expect(sent).toEqual([
-      {
-        method: 'put',
-        url: 'http://api.test/api/reminders/r-1',
-        body: {
-          title: 'Dentista',
-          description: 'Revisión',
-          dateTime: '2020-01-01T10:00:00.000Z',
-          statusId: 2,
-          hasTime: true,
-          sendEmail: false,
-        },
-      },
+    expect(sent.map(request => request.url)).toEqual([
+      `${base}/pending`,
+      `${base}/done?cursor=2025+y`,
+      `${base}/done`,
+      `${base}?startDate=${at}&endDate=${at}`,
+      `${base}/search?query=a+b`,
     ]);
   });
 
-  it('maps the camelCase reminder returned by the backend', async () => {
-    responseData = { reminder: savedReminder };
-
-    const result = await calendarService.updateReminder('r-1', editedReminder);
-
-    expect(result.reminder.dateTime).toEqual(new Date('2020-01-01T10:00:00.000Z'));
-    expect(result.reminder).toMatchObject({
-      id: 'r-1',
-      statusId: 2,
+  it('sends every field of a new reminder', async () => {
+    responseData = { reminder: wire('a') };
+    const input = {
+      title: 'Dentista',
+      description: 'Revisión',
+      dateTime: new Date(at),
       hasTime: true,
-      sendEmail: false,
-    });
-  });
-});
+      sendEmail: true,
+      noticeBefore: 60,
+      folderId: 3,
+      noteId: 'n-1',
+      steps: [{ id: 's', text: 'Llamar', done: false }],
+      repeat: { freq: 'weekly' as const, every: 2, days: [1, 4], until: null },
+    };
 
-describe('calendarService.updateReminderStatus', () => {
-  it('uses PATCH /reminders/:id/status, the route the backend declares', async () => {
-    await calendarService.updateReminderStatus('r-1', 2);
+    expect(await calendarService.createReminder(input)).toEqual(parsed('a'));
+    expect(sent).toEqual([{ method: 'post', url: base, body: { ...input, dateTime: at } }]);
+  });
+
+  it('an update sends only what changes and returns the next one of the series', async () => {
+    responseData = { reminder: wire('a'), next: wire('b'), removedId: 'c' };
+
+    const change = await calendarService.updateReminder('a', { title: 'Otro', repeat: null });
 
     expect(sent).toEqual([
-      { method: 'patch', url: 'http://api.test/api/reminders/r-1/status', body: { statusId: 2 } },
+      { method: 'put', url: `${base}/a`, body: { title: 'Otro', repeat: null } },
+    ]);
+    expect(change).toEqual({ reminder: parsed('a'), next: parsed('b'), removedId: 'c' });
+  });
+
+  it('changes the status and one step', async () => {
+    responseData = { reminder: wire('a'), next: wire('b') };
+
+    expect(await calendarService.updateReminderStatus('a', 2)).toEqual({
+      reminder: parsed('a'),
+      next: parsed('b'),
+    });
+    expect(await calendarService.setStep('a', 's', true)).toEqual(parsed('a'));
+    expect(sent).toEqual([
+      { method: 'patch', url: `${base}/a/status`, body: { statusId: 2 } },
+      { method: 'patch', url: `${base}/a/steps/s`, body: { done: true } },
+    ]);
+  });
+
+  it('deletes one on its own or says how much of a series', async () => {
+    responseData = { message: 'ok' };
+    expect(await calendarService.deleteReminder('a')).toEqual({});
+    responseData = { message: 'ok', next: wire('b') };
+    expect(await calendarService.deleteReminder('a', 'one')).toEqual({ next: parsed('b') });
+    expect(sent.map(request => [request.method, request.url])).toEqual([
+      ['delete', `${base}/a`],
+      ['delete', `${base}/a?scope=one`],
     ]);
   });
 });

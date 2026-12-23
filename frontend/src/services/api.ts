@@ -3,7 +3,7 @@ import { getFriendlyErrorMessage } from '../utils/errorMessages';
 import { acceptMedia } from '../utils/mediaDescriptor';
 import axios, { InternalAxiosRequestConfig } from 'axios';
 import { authService } from './auth';
-import { User, UpdateReminderData, CreateReminderData } from '../types';
+import type { Reminder, ReminderChange, ReminderInput, User } from '../types';
 import { authEvents, emitSessionExpired, PRIVATE_SESSION_CLOSED_EVENT } from '../utils/authEvents';
 import { isSessionClosedError, sessionClosedError, tokenStore } from './tokenStore';
 import { sessionVersion, synchronizeSession } from './sessionLifecycle';
@@ -431,84 +431,93 @@ export const noteService = {
 };
 
 // Servicios de calendario
+type Wire<T> = Omit<T, 'dateTime' | 'createdAt' | 'updatedAt'> &
+  Record<'dateTime' | 'createdAt' | 'updatedAt', string>;
+type WireReminder = Wire<Reminder>;
+
+/** Las fechas llegan como texto ISO. */
+const toReminder = (wire: WireReminder): Reminder => ({
+  ...wire,
+  dateTime: new Date(wire.dateTime),
+  createdAt: new Date(wire.createdAt),
+  updatedAt: new Date(wire.updatedAt),
+});
+const toChange = (data: {
+  reminder: WireReminder;
+  next?: WireReminder;
+  removedId?: string;
+}): ReminderChange => ({
+  reminder: toReminder(data.reminder),
+  ...(data.next && { next: toReminder(data.next) }),
+  ...(data.removedId && { removedId: data.removedId }),
+});
+
 export const calendarService = {
-  getReminders: async ({ startDate, endDate }: { startDate: Date; endDate: Date }) => {
-    try {
-      const response = await api.get('/reminders', {
-        params: {
-          startDate: startDate.toISOString(),
-          endDate: endDate.toISOString(),
-        },
-      });
-      return response.data;
-    } catch (error) {
-      console.error('Error en getReminders:');
-      throw error;
-    }
+  /** Todos los pendientes, atrasados incluidos. `more`: hay más de los que caben. */
+  getPending: async (): Promise<{ reminders: Reminder[]; more: boolean }> => {
+    const { data } = await api.get<{ reminders: WireReminder[]; more: boolean }>(
+      '/reminders/pending'
+    );
+    return { reminders: data.reminders.map(toReminder), more: data.more };
   },
 
-  createReminder: async (data: CreateReminderData) => {
-    try {
-      const reminderData = {
-        ...data,
-        dateTime: data.dateTime.toISOString(),
-        hasTime: data.hasTime,
-        sendEmail: data.sendEmail,
-      };
-
-      const response = await api.post('/reminders', reminderData);
-      return response.data;
-    } catch (error) {
-      console.error('Error creating reminder:');
-      throw error;
-    }
+  /** Una página de completados, del último al primero. */
+  getDone: async (
+    cursor?: string | null
+  ): Promise<{ reminders: Reminder[]; next: string | null }> => {
+    const { data } = await api.get<{ reminders: WireReminder[]; next: string | null }>(
+      '/reminders/done',
+      { params: cursor ? { cursor } : {} }
+    );
+    return { reminders: data.reminders.map(toReminder), next: data.next };
   },
 
-  updateReminderStatus: async (id: string, statusId: number) => {
-    try {
-      const response = await api.patch(`/reminders/${id}/status`, { statusId });
-      return response.data;
-    } catch (error) {
-      console.error('Error updating reminder status:');
-      throw error;
-    }
+  getReminders: async ({
+    startDate,
+    endDate,
+  }: {
+    startDate: Date;
+    endDate: Date;
+  }): Promise<Reminder[]> => {
+    const { data } = await api.get<{ reminders: WireReminder[] }>('/reminders', {
+      params: { startDate: startDate.toISOString(), endDate: endDate.toISOString() },
+    });
+    return data.reminders.map(toReminder);
   },
 
-  updateReminder: async (id: string, data: UpdateReminderData) => {
-    try {
-      const response = await api.put(`/reminders/${id}`, {
-        title: data.title,
-        description: data.description,
-        dateTime: data.dateTime,
-        statusId: data.statusId,
-        hasTime: data.hasTime,
-        sendEmail: data.sendEmail,
-      });
-
-      // El backend ya responde en camelCase; solo la fecha llega como cadena ISO.
-      if (response.data?.reminder) {
-        return {
-          reminder: {
-            ...response.data.reminder,
-            dateTime: new Date(response.data.reminder.dateTime),
-          },
-        };
-      }
-      return response.data;
-    } catch (error) {
-      console.error('Error updating reminder:');
-      throw error;
-    }
+  searchReminders: async (query: string): Promise<Reminder[]> => {
+    const { data } = await api.get<{ reminders: WireReminder[] }>('/reminders/search', {
+      params: { query },
+    });
+    return data.reminders.map(toReminder);
   },
 
-  deleteReminder: async (id: string) => {
-    try {
-      const response = await api.delete(`/reminders/${id}`);
-      return response.data;
-    } catch (error) {
-      console.error('Error deleting reminder:');
-      throw error;
-    }
+  createReminder: async (input: ReminderInput): Promise<Reminder> => {
+    const { data } = await api.post<{ reminder: WireReminder }>('/reminders', input);
+    return toReminder(data.reminder);
+  },
+
+  /** Solo cambia los campos que se envían. */
+  updateReminder: async (id: string, patch: Partial<ReminderInput>): Promise<ReminderChange> =>
+    toChange((await api.put(`/reminders/${id}`, patch)).data),
+
+  updateReminderStatus: async (id: string, statusId: number): Promise<ReminderChange> =>
+    toChange((await api.patch(`/reminders/${id}/status`, { statusId })).data),
+
+  setStep: async (id: string, stepId: string, done: boolean): Promise<Reminder> => {
+    const { data } = await api.patch<{ reminder: WireReminder }>(
+      `/reminders/${id}/steps/${stepId}`,
+      { done }
+    );
+    return toReminder(data.reminder);
+  },
+
+  /** En una serie, `one` salta esta vez y `all` borra todas las que quedan. */
+  deleteReminder: async (id: string, scope?: 'one' | 'all'): Promise<{ next?: Reminder }> => {
+    const { data } = await api.delete<{ next?: WireReminder }>(`/reminders/${id}`, {
+      params: scope ? { scope } : {},
+    });
+    return data.next ? { next: toReminder(data.next) } : {};
   },
 };
 

@@ -1,0 +1,102 @@
+import type { Reminder } from '../../../types';
+import type { RepeatRule } from '../repeat';
+import {
+  addDays,
+  atTime,
+  byDate,
+  dayName,
+  dayOf,
+  inSections,
+  isDay,
+  isLate,
+  longDay,
+  monthStart,
+  nextTimes,
+  repeatText,
+  weekName,
+  weekStart,
+} from '../reminderDates';
+
+const today = '2026-12-23';
+const now = atTime(today, '12:30');
+const reminder = (id: string, day: string, time?: string, more: Partial<Reminder> = {}) =>
+  ({
+    id,
+    title: id,
+    dateTime: atTime(day, time),
+    hasTime: !!time,
+    statusId: 1,
+    repeat: null,
+    ...more,
+  }) as Reminder;
+const weekly: RepeatRule = { freq: 'weekly', every: 1, days: [4, 1], anchorDay: 23, until: null };
+
+it('suma días por el calendario, también al cambiar la hora o el año', () => {
+  expect(addDays('2026-10-24', 1)).toBe('2026-10-25');
+  expect(addDays('2026-10-25', 1)).toBe('2026-10-26');
+  expect(addDays('2026-12-28', 6)).toBe('2027-01-03');
+  expect(weekStart('2026-12-27')).toBe('2026-12-21');
+  expect(monthStart('2026-12-31', 2)).toBe('2027-02-01');
+});
+
+it('solo admite días que existen', () => {
+  expect(isDay('2026-12-23')).toBe(true);
+  expect(isDay('2026-02-30')).toBe(false);
+  expect(isDay('hoy')).toBe(false);
+  expect(isDay(null)).toBe(false);
+});
+
+it('dice los días como se dicen', () => {
+  expect(dayName(today, today)).toBe('Hoy');
+  expect(dayName('2026-12-22', today)).toBe('Ayer');
+  expect(dayName('2026-12-26', today)).toBe('sáb 26 dic');
+  expect(dayName('2027-01-02', today)).toBe('sáb 2 ene 2027');
+  expect(longDay(today)).toBe('Miércoles 23 de diciembre');
+  expect(weekName('2026-12-21')).toBe('21 a 27 de diciembre');
+  expect(weekName('2026-12-28')).toBe('28 dic a 3 ene');
+});
+
+it('dice la repetición en una frase', () => {
+  expect(repeatText({ ...weekly, freq: 'daily', days: null }, today)).toBe('Cada día');
+  expect(repeatText({ ...weekly, until: '2026-12-31' }, today)).toBe(
+    'Cada semana: lunes y jueves, hasta el 31 dic'
+  );
+  expect(repeatText({ ...weekly, every: 2, days: [3] }, today)).toBe('Cada 2 semanas');
+});
+
+it('con hora se atrasa al llegar su hora; todo el día, al acabar el día', () => {
+  expect(isLate(reminder('a', today, '12:30'), now)).toBe(true);
+  expect(isLate(reminder('b', today, '12:31'), now)).toBe(false);
+  expect(isLate(reminder('c', today), now)).toBe(false);
+  expect(isLate(reminder('d', '2026-12-22'), now)).toBe(true);
+  expect(isLate(reminder('e', '2026-12-22', undefined, { statusId: 2 }), now)).toBe(false);
+});
+
+it('reparte los pendientes en sus apartados, en orden', () => {
+  const all = [
+    reminder('lejos', '2026-12-28'),
+    reminder('tarde', today, '20:00'),
+    reminder('todo el día', today),
+    reminder('atrasado', today, '09:00'),
+    reminder('mañana', '2026-12-24'),
+    reminder('domingo', '2026-12-27'),
+    reminder('hecho', today, '20:00', { statusId: 2 }),
+  ];
+  const sections = inSections(all, now);
+  expect(Object.values(sections).map(list => list.map(({ id }) => id))).toEqual([
+    ['atrasado'],
+    ['todo el día', 'tarde'],
+    ['mañana'],
+    ['domingo'],
+    ['lejos'],
+  ]);
+  expect([...all].sort(byDate)[0].id).toBe('todo el día');
+});
+
+it('calcula las próximas veces dentro de una semana, sin la que ya existe', () => {
+  const live = reminder('serie', '2026-12-24', '10:00', { repeat: weekly });
+  expect(nextTimes(live, '2026-12-21', '2026-12-27')).toEqual([]);
+  expect(nextTimes(live, '2026-12-28', '2027-01-03')).toEqual(['2026-12-28', '2026-12-31']);
+  expect(nextTimes(reminder('suelta', today), today, '2027-12-31')).toEqual([]);
+  expect(dayOf(live.dateTime)).toBe('2026-12-24');
+});

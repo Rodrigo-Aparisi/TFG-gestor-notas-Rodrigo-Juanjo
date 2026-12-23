@@ -1,3 +1,4 @@
+import type { RepeatFrequency, RepeatRule } from '../components/Reminders/repeat';
 import { getFriendlyErrorMessage } from '../utils/errorMessages';
 import type { Attachment } from '../services/attachments';
 export interface User {
@@ -150,81 +151,62 @@ export interface SortPreferencesResponse {
   error?: string | { message?: string; code?: string };
 }
 
+export interface ReminderStep {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+/** `statusId`: 1 pendiente, 2 completado, 3 cancelado (ya no se ofrece, pero puede haberlos). */
 export interface Reminder {
   id: string;
   title: string;
-  description?: string;
+  description: string | null;
   dateTime: Date;
-  userId: string;
+  hasTime: boolean;
+  sendEmail: boolean;
   statusId: number;
-  statusName?: string;
+  /** Con hora, minutos antes; todo el día, días antes. null: el aviso de siempre. */
+  noticeBefore: number | null;
+  folderId: number | null;
+  noteId: string | null;
+  note: { id: string; title: string | null; content: string | null; isDeleted: boolean } | null;
+  steps: ReminderStep[];
+  seriesId: string | null;
+  /** Solo en la vez viva de la serie: la que toca. */
+  repeat: RepeatRule | null;
   createdAt: Date;
   updatedAt: Date;
-  focused?: boolean;
-  hasTime: boolean;
-  sendEmail?: boolean;
 }
 
-export interface NewReminder {
-  title: string;
-  description: string;
-  date: Date;
-  time: string;
-  statusId?: number;
-  hasTime: boolean;
-  sendEmail?: boolean;
+export interface RepeatInput {
+  freq: RepeatFrequency;
+  every: number;
+  days?: number[] | null;
+  until?: string | null;
 }
 
-export interface ReminderStatus {
-  id: number;
-  name: string;
-}
-
-export interface ReminderRecurrence {
-  id: string;
-  reminder_id: string;
-  frequency: 'daily' | 'weekly' | 'monthly' | 'yearly';
-  interval_value: number;
-  end_date?: Date;
-  created_at: Date;
-  updated_at: Date;
-}
-
-// Añadir interfaces para las consultas
-export interface ReminderConditions {
-  userId: string;
-  dateTime: {
-    $gte: Date;
-    $lt: Date;
-  };
-}
-
-// Interface para la creación de recordatorios
-export interface CreateReminderData {
+export interface ReminderInput {
   title: string;
   description?: string;
   dateTime: Date;
+  hasTime: boolean;
+  sendEmail?: boolean;
   statusId?: number;
-  hasTime: boolean;
-  sendEmail?: boolean;
+  noticeBefore?: number | null;
+  folderId?: number | null;
+  noteId?: string | null;
+  steps?: ReminderStep[];
+  /** Sin poner: no se toca. null: deja de repetirse. */
+  repeat?: RepeatInput | null;
 }
 
-// Interface para la actualización de recordatorios (mismo contrato camelCase que el backend)
-export interface UpdateReminderData {
-  title: string;
-  description: string;
-  dateTime: string;
-  statusId: number;
-  hasTime: boolean;
-  sendEmail?: boolean;
-}
-
-export interface EditingReminder {
-  title: string;
-  description: string;
-  dateTime: Date;
-  hasTime: boolean;
-  sendEmail?: boolean;
+export interface ReminderChange {
+  reminder: Reminder;
+  /** La vez siguiente de la serie, si el cambio la ha creado. */
+  next?: Reminder;
+  /** La vez siguiente que deshacer un completado ha quitado. */
+  removedId?: string;
 }
 
 export interface Group {

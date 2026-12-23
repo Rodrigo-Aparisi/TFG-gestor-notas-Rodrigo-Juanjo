@@ -1,0 +1,141 @@
+import type { Reminder } from '../../types';
+import { isoWeekday, nextDate, RepeatFrequency, RepeatRule } from './repeat';
+
+// Un día es siempre 'YYYY-MM-DD' en la hora del aparato: se compara y se ordena como texto.
+
+const two = (value: number) => String(value).padStart(2, '0');
+
+export const dayOf = (date: Date): string =>
+  `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+/** El instante de un día a una hora; sin hora, a mediodía, para que ninguna zona lo mueva de día. */
+export const atTime = (day: string, time = '12:00'): Date => {
+  const [year, month, date] = day.split('-').map(Number);
+  const [hours, minutes] = time.split(':').map(Number);
+  return new Date(year, month - 1, date, hours, minutes);
+};
+export const timeOf = (date: Date): string => `${two(date.getHours())}:${two(date.getMinutes())}`;
+export const addDays = (day: string, days: number): string => {
+  const date = atTime(day);
+  date.setDate(date.getDate() + days);
+  return dayOf(date);
+};
+export const weekStart = (day: string): string => addDays(day, 1 - isoWeekday(day));
+/** El primer día del mes que está `months` meses después del de `day`. */
+export const monthStart = (day: string, months = 0): string => {
+  const [year, month] = day.split('-').map(Number);
+  return dayOf(new Date(year, month - 1 + months, 1, 12));
+};
+export const isDay = (text: string | null): text is string =>
+  !!text && /^\d{4}-\d{2}-\d{2}$/.test(text) && dayOf(atTime(text)) === text;
+
+export const WEEKDAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+const MONTHS = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
+const parts = (day: string) => {
+  const [year, month, date] = day.split('-').map(Number);
+  return { year, month: MONTHS[month - 1], date, weekday: WEEKDAYS[isoWeekday(day) - 1] };
+};
+const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
+
+/** "3 feb", con el año si no es el de `today`. */
+export const shortDay = (day: string, today: string): string => {
+  const { year, month, date } = parts(day);
+  return `${date} ${month.slice(0, 3)}${day.slice(0, 4) === today.slice(0, 4) ? '' : ` ${year}`}`;
+};
+/** "Hoy", "Mañana", "Ayer" o "lun 21 dic". */
+export const dayName = (day: string, today: string): string => {
+  if (day === today) return 'Hoy';
+  if (day === addDays(today, 1)) return 'Mañana';
+  if (day === addDays(today, -1)) return 'Ayer';
+  return `${parts(day).weekday.slice(0, 3)} ${shortDay(day, today)}`;
+};
+/** "Miércoles 23 de diciembre". */
+export const longDay = (day: string): string => {
+  const { weekday, date, month } = parts(day);
+  return `${capital(weekday)} ${date} de ${month}`;
+};
+/** "diciembre 2026". */
+export const monthName = (day: string): string => `${parts(day).month} ${parts(day).year}`;
+/** "21 a 27 de diciembre" o "28 dic a 3 ene". */
+export const weekName = (start: string): string => {
+  const from = parts(start);
+  const to = parts(addDays(start, 6));
+  return from.month === to.month
+    ? `${from.date} a ${to.date} de ${to.month}`
+    : `${from.date} ${from.month.slice(0, 3)} a ${to.date} ${to.month.slice(0, 3)}`;
+};
+
+const EACH: Record<RepeatFrequency, [string, string]> = {
+  daily: ['Cada día', 'días'],
+  weekly: ['Cada semana', 'semanas'],
+  monthly: ['Cada mes', 'meses'],
+  yearly: ['Cada año', 'años'],
+};
+const listed = (words: string[]) =>
+  words.length < 2
+    ? words.join('')
+    : `${words.slice(0, -1).join(', ')} y ${words[words.length - 1]}`;
+
+/** "Cada semana: lunes y jueves, hasta el 3 feb". */
+export const repeatText = (rule: RepeatRule, today: string): string => {
+  const [one, many] = EACH[rule.freq];
+  const days = rule.freq === 'weekly' && rule.days && rule.days.length > 1 ? rule.days : [];
+  return [
+    rule.every === 1 ? one : `Cada ${rule.every} ${many}`,
+    days.length ? `: ${listed([...days].sort().map(day => WEEKDAYS[day - 1]))}` : '',
+    rule.until ? `, hasta el ${shortDay(rule.until, today)}` : '',
+  ].join('');
+};
+
+/** Las próximas veces de una serie entre dos días, sin contar la que ya existe. */
+export const nextTimes = (reminder: Reminder, from: string, to: string): string[] => {
+  const days: string[] = [];
+  let day = reminder.repeat && nextDate(reminder.repeat, dayOf(reminder.dateTime));
+  while (reminder.repeat && day && day <= to) {
+    if (day >= from) days.push(day);
+    day = nextDate(reminder.repeat, day);
+  }
+  return days;
+};
+
+export const isPending = (reminder: Reminder): boolean => reminder.statusId === 1;
+/** Con hora, vence al llegar; todo el día, al acabar el día. */
+export const isLate = (reminder: Reminder, now: Date): boolean =>
+  isPending(reminder) &&
+  (reminder.hasTime ? reminder.dateTime <= now : dayOf(reminder.dateTime) < dayOf(now));
+
+/** Por día y, dentro del día, los de todo el día antes que los que llevan hora. */
+export const byDate = (a: Reminder, b: Reminder): number =>
+  dayOf(a.dateTime).localeCompare(dayOf(b.dateTime)) ||
+  Number(a.hasTime) - Number(b.hasTime) ||
+  +a.dateTime - +b.dateTime ||
+  a.id.localeCompare(b.id);
+
+export type ReminderSections = Record<'late' | 'today' | 'tomorrow' | 'week' | 'later', Reminder[]>;
+export const inSections = (reminders: Reminder[], now: Date): ReminderSections => {
+  const sections: ReminderSections = { late: [], today: [], tomorrow: [], week: [], later: [] };
+  const today = dayOf(now);
+  const tomorrow = addDays(today, 1);
+  const sunday = addDays(weekStart(today), 6);
+  for (const reminder of reminders.filter(isPending).sort(byDate)) {
+    const day = dayOf(reminder.dateTime);
+    if (isLate(reminder, now)) sections.late.push(reminder);
+    else if (day === today) sections.today.push(reminder);
+    else if (day === tomorrow) sections.tomorrow.push(reminder);
+    else if (day <= sunday) sections.week.push(reminder);
+    else sections.later.push(reminder);
+  }
+  return sections;
+};
