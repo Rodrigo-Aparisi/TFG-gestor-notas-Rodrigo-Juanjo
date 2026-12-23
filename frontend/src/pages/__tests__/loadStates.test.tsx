@@ -1,7 +1,4 @@
 import React from 'react';
-import userEvent from '@testing-library/user-event';
-import { ConfirmHost } from '../../components/ConfirmHost';
-import WeekViewPopup from '../../components/Reminders/WeekViewPopup';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Notes from '../Notes';
@@ -29,7 +26,12 @@ vi.mock('../../services/api', () => ({
     getSharedNotes: vi.fn(),
     getUserSortPreferences: vi.fn(),
   },
-  calendarService: { getReminders: vi.fn() },
+  calendarService: {
+    getPending: vi.fn(),
+    getDone: vi.fn(),
+    getReminders: vi.fn(),
+    searchReminders: vi.fn(),
+  },
 }));
 beforeEach(() => {
   vi.mocked(noteService.getNotes).mockResolvedValue({ notes: [] });
@@ -37,30 +39,7 @@ beforeEach(() => {
   vi.mocked(noteService.getSharedNotes).mockResolvedValue({ sharedNotes: [] });
   vi.mocked(noteService.getUserSortPreferences).mockResolvedValue({});
   vi.mocked(api.get).mockResolvedValue({ data: { groups: [] } });
-  vi.mocked(calendarService.getReminders).mockResolvedValue({ reminders: [] });
-});
-
-it('Escape pregunta por el borrador y conserva la semana al cancelar', async () => {
-  const close = vi.fn();
-  render(
-    <MemoryRouter>
-      <WeekViewPopup onClose={close} />
-      <ConfirmHost />
-    </MemoryRouter>
-  );
-  expect(screen.getByRole('dialog', { name: 'Vista Semanal' })).toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: 'Nuevo recordatorio' }));
-  await userEvent.type(
-    screen.getByRole('textbox', { name: 'Título del recordatorio' }),
-    'Pendiente'
-  );
-  screen.getByRole('combobox', { name: 'Estado' }).focus();
-  await userEvent.keyboard('{Escape}');
-  expect(await screen.findByRole('dialog', { name: 'Descartar recordatorio' })).toBeVisible();
-  await userEvent.keyboard('{Escape}');
-  expect(screen.queryByRole('dialog', { name: 'Descartar recordatorio' })).toBeNull();
-  expect(close).not.toHaveBeenCalled();
-  expect(screen.getByRole('textbox', { name: 'Título del recordatorio' })).toHaveValue('Pendiente');
+  vi.mocked(calendarService.getPending).mockResolvedValue({ reminders: [], more: false });
 });
 
 it.each(['notas', 'compartidas', 'grupos', 'recordatorios', 'carpetas'])(
@@ -79,8 +58,8 @@ it.each(['notas', 'compartidas', 'grupos', 'recordatorios', 'carpetas'])(
             ? vi.mocked(api.get)
             : kind === 'carpetas'
               ? vi.mocked(noteService.getGroups)
-              : vi.mocked(calendarService.getReminders);
-    request.mockReturnValueOnce(pending);
+              : vi.mocked(calendarService.getPending);
+    request.mockClear().mockReturnValueOnce(pending);
     render(
       <MemoryRouter>
         <FoldersProvider account="u">
@@ -97,6 +76,7 @@ it.each(['notas', 'compartidas', 'grupos', 'recordatorios', 'carpetas'])(
     const label =
       kind === 'compartidas' ? 'notas compartidas' : kind === 'carpetas' ? 'carpetas' : kind;
     expect(screen.getByRole('status', { name: `Carga de ${label}` })).toHaveTextContent('Cargando');
+    await waitFor(() => expect(request).toHaveBeenCalled());
     await act(async () => {
       reject(new Error('Network Error'));
     });
@@ -137,58 +117,6 @@ it('recuperar contraseña presenta error objeto como texto', async () => {
   });
   fireEvent.submit(screen.getByRole('button', { name: /Enviar/ }).closest('form')!);
   expect(await screen.findByText('No se pudo enviar')).toBeInTheDocument();
-});
-
-it('la vista semanal no enseña una semana vacía si no pudo cargarla', async () => {
-  vi.mocked(calendarService.getReminders).mockRejectedValueOnce(new Error('Network Error'));
-  render(
-    <MemoryRouter>
-      <WeekViewPopup onClose={() => {}} />
-    </MemoryRouter>
-  );
-  expect(await screen.findByRole('alert')).toHaveTextContent(
-    'No se pudieron cargar los recordatorios'
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Reintentar recordatorios' }));
-  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-  expect(calendarService.getReminders).toHaveBeenCalledTimes(2);
-});
-
-it('la ventana semanal conserva el formulario y el foco mientras carga otra semana', async () => {
-  render(
-    <MemoryRouter>
-      <WeekViewPopup onClose={() => {}} />
-    </MemoryRouter>
-  );
-  await waitFor(() => expect(screen.queryByText('Cargando calendario...')).toBeNull());
-  fireEvent.click(screen.getByRole('button', { name: 'Nuevo recordatorio' }));
-  const date = screen.getByLabelText('Fecha del recordatorio') as HTMLInputElement;
-  date.focus();
-  vi.mocked(calendarService.getReminders).mockReturnValueOnce(new Promise(() => {}));
-  fireEvent.change(date, { target: { value: '2027-03-01' } });
-  expect(screen.getByText('Cargando calendario...')).toBeInTheDocument();
-  // La semana no se quita mientras tanto: si se quitara, el formulario saltaría de sitio
-  expect(document.querySelector('.weekdays-header')).not.toBeNull();
-  expect(document.activeElement).toBe(date);
-  expect(date).toHaveValue('2027-03-01');
-});
-it('la ventana semanal no tapa la semana cargada con el fallo de la anterior', async () => {
-  let failFirst!: (reason: unknown) => void;
-  vi.mocked(calendarService.getReminders).mockReturnValueOnce(
-    new Promise<never>((_, fail) => {
-      failFirst = fail;
-    })
-  );
-  const { baseElement } = render(
-    <MemoryRouter>
-      <WeekViewPopup onClose={() => {}} />
-    </MemoryRouter>
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Semana siguiente' }));
-  await waitFor(() => expect(baseElement.querySelector('.weekdays-header')).not.toBeNull());
-  await act(async () => failFirst(new Error('Network Error')));
-  expect(screen.queryByRole('alert')).toBeNull();
-  expect(baseElement.querySelector('.weekdays-header')).not.toBeNull();
 });
 
 const plainNote = {

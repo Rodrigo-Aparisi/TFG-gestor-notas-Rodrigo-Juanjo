@@ -1,4 +1,4 @@
-import { useCallback, useState, useSyncExternalStore } from 'react';
+import { useCallback, useState } from 'react';
 
 export type NoteView = 'board' | 'list';
 const KEY = 'notesView';
@@ -25,13 +25,5 @@ export function useNoteView(): [NoteView, (view: NoteView) => void] {
   return [view, choose];
 }
 
-const WIDE = '(min-width: 1024px)';
-const watchWidth = (changed: () => void) => {
-  const query = window.matchMedia?.(WIDE);
-  query?.addEventListener?.('change', changed);
-  return () => query?.removeEventListener?.('change', changed);
-};
-const isWide = () => !!window.matchMedia?.(WIDE)?.matches;
-
 /** Cabe la nota abierta al lado de la lista. */
-export const useRoomForPanel = () => useSyncExternalStore(watchWidth, isWide);
+export { useWide as useRoomForPanel } from './useWide';

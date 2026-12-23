@@ -9,10 +9,11 @@ const UNDER_MORE: Record<string, string> = { '/trash': 'Papelera', '/settings': 
 export function BottomBar({
   page,
   onNewNote,
-  onWeek,
+  onNewReminder,
   onLogout,
-}: BarProps & { onLogout: () => void }) {
+}: BarProps & { onNewReminder: () => void; onLogout: () => void }) {
   const navigate = useNavigate();
+  const inReminders = page === '/reminders';
   const current = (path: string) => (page === path ? 'page' : undefined);
   return (
     <nav className="bottom-bar" aria-label="Principal, en el móvil">
@@ -27,8 +28,8 @@ export function BottomBar({
       <button
         type="button"
         className="btn-primary bottom-new"
-        aria-label="Nueva nota"
-        onClick={onNewNote}
+        aria-label={inReminders ? 'Nuevo recordatorio' : 'Nueva nota'}
+        onClick={inReminders ? onNewReminder : onNewNote}
       >
         <FaPlus aria-hidden />
       </button>
@@ -47,7 +48,7 @@ export function BottomBar({
             </>
           }
           items={[
-            { label: 'Semana', onSelect: onWeek },
+            { label: 'Semana', onSelect: () => navigate('/reminders?view=semana') },
             { label: 'Papelera', onSelect: () => navigate('/trash') },
             { label: 'Mi cuenta', onSelect: () => navigate('/settings') },
             { label: 'Cerrar sesión', onSelect: onLogout },

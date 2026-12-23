@@ -10,7 +10,7 @@ import { PrivateImage } from '../PrivateImage';
 import type { BarProps } from './Navigation';
 
 /** La barra lateral del ordenador: tus notas y carpetas, lo compartido y tu cuenta. */
-export function Sidebar({ page, onNewNote, onWeek, weekOpen }: BarProps) {
+export function Sidebar({ page, onNewNote, week }: BarProps) {
   const { user } = useAuth();
   const { groups, activeGroup, newFolder } = useFolders();
   const { profileImageUrl, imageLoaded, imageError } = useProfileImage();
@@ -75,20 +75,18 @@ export function Sidebar({ page, onNewNote, onWeek, weekOpen }: BarProps) {
           <FaUsers aria-hidden />
           <span className="nav-name">Compartido</span>
         </Link>
-        <Link to="/reminders" className="nav-item" aria-current={current(page === '/reminders')}>
+        <Link
+          to="/reminders"
+          className="nav-item"
+          aria-current={current(page === '/reminders' && !week)}
+        >
           <FaBell aria-hidden />
           <span className="nav-name">Recordatorios</span>
         </Link>
-        <button
-          type="button"
-          className="nav-item"
-          aria-haspopup="dialog"
-          aria-expanded={weekOpen}
-          onClick={onWeek}
-        >
+        <Link to="/reminders?view=semana" className="nav-item" aria-current={current(week)}>
           <FaCalendarWeek aria-hidden />
           <span className="nav-name">Semana</span>
-        </button>
+        </Link>
         <Link to="/trash" className="nav-item" aria-current={current(page === '/trash')}>
           <FaTrash aria-hidden />
           <span className="nav-name">Papelera</span>

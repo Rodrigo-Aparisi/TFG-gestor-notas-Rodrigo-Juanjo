@@ -85,7 +85,7 @@ export function useReminders({ from, to, search, today }: Wanted) {
       setLoadError('');
     } catch (error) {
       if (!current() || isSessionClosedError(error)) return;
-      setLoadError(getFriendlyErrorMessage(error, 'No se pudieron cargar los recordatorios'));
+      setLoadError('No se pudieron cargar los recordatorios');
     }
     if (current()) setLoading(false);
   }, []);

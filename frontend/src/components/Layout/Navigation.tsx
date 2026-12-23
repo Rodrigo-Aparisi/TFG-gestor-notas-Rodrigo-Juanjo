@@ -1,17 +1,17 @@
-import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useLogout } from '../../hooks/useLogout';
+import { NEW_REMINDER } from '../../hooks/useOpenReminder';
+import { asksForWeek } from '../../hooks/useRemindersView';
 import { newNoteId } from '../../services/draftStore';
-import WeekViewPopup from '../Reminders/WeekViewPopup';
 import { BottomBar } from './BottomBar';
 import { Sidebar } from './Sidebar';
 import '../../styles/navigation.css';
 
 export interface BarProps {
   page: string;
-  weekOpen: boolean;
+  /** Los recordatorios, abiertos por "Semana". */
+  week: boolean;
   onNewNote: () => void;
-  onWeek: () => void;
 }
 
 /**
@@ -22,7 +22,6 @@ export default function Navigation() {
   const location = useLocation();
   const navigate = useNavigate();
   const logout = useLogout();
-  const [weekOpen, setWeekOpen] = useState(false);
 
   // La nota nueva se abre en las notas; si ya estás en una carpeta, dentro de ella.
   const newNote = () => {
@@ -38,17 +37,24 @@ export default function Navigation() {
     );
   };
 
+  const newReminder = () => {
+    const params = new URLSearchParams(location.search);
+    params.set('reminder', NEW_REMINDER);
+    navigate(
+      { pathname: '/reminders', search: `?${params.toString()}` },
+      { state: { openedReminder: true } }
+    );
+  };
+
   const bar: BarProps = {
     page: location.pathname,
-    weekOpen,
+    week: location.pathname === '/reminders' && asksForWeek(location.search),
     onNewNote: newNote,
-    onWeek: () => setWeekOpen(true),
   };
   return (
     <>
       <Sidebar {...bar} />
-      <BottomBar {...bar} onLogout={() => void logout()} />
-      {weekOpen && <WeekViewPopup onClose={() => setWeekOpen(false)} />}
+      <BottomBar {...bar} onNewReminder={newReminder} onLogout={() => void logout()} />
     </>
   );
 }

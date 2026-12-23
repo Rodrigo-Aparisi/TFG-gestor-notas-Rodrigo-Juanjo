@@ -1,61 +1,47 @@
-import React, { useState } from 'react';
+import { useCallback } from 'react';
 import toast from 'react-hot-toast';
+import { useNow } from '../../hooks/useNow';
+import type { OpenReminder } from '../../hooks/useOpenReminder';
 import { calendarService } from '../../services/api';
-import { tokenStore } from '../../services/tokenStore';
-import { NewReminder } from '../../types';
-import { getFriendlyErrorMessage } from '../../utils/errorMessages';
-import ReminderForm from '../Reminders/ReminderForm';
-import { reminderDateTime } from '../Reminders/ReminderUtils';
+import type { ReminderInput } from '../../types';
+import { dayOf } from '../Reminders/reminderDates';
+import { ReminderEditor } from '../Reminders/ReminderEditor';
 
-/** Crear un recordatorio desde una nota, con su nombre ya puesto. */
-const NoteReminder: React.FC<{ title: string; onClose: () => void }> = ({ title, onClose }) => {
-  const [reminder, setReminder] = useState<NewReminder>(() => ({
-    title,
-    description: '',
-    date: new Date(),
-    time: '',
-    statusId: 1,
-    hasTime: false,
-    sendEmail: false,
-  }));
-  const [status, setStatus] = useState(1);
-
-  const create = async () => {
-    if (!reminder.title.trim()) {
-      toast.error('Por favor ingresa un título');
-      return;
-    }
-    const epoch = tokenStore.epoch();
-    try {
-      await calendarService.createReminder({
-        title: reminder.title,
-        description: reminder.description,
-        dateTime: reminderDateTime(reminder),
-        statusId: status,
-        hasTime: reminder.hasTime,
-        sendEmail: reminder.sendEmail,
-      });
-      if (epoch !== tokenStore.epoch()) return;
-      toast.success('Recordatorio creado');
-      onClose();
-    } catch (error) {
-      if (epoch !== tokenStore.epoch()) return;
-      toast.error(getFriendlyErrorMessage(error, 'No se pudo crear el recordatorio'));
-    }
-  };
-
+/** Crear un recordatorio desde una nota, con su nombre puesto y la nota enlazada. */
+export default function NoteReminder({
+  opened,
+  noteId,
+  title,
+}: {
+  opened: OpenReminder;
+  noteId: string;
+  title: string;
+}) {
+  const now = useNow();
+  const { dirty, close, leave } = opened;
+  const onDirty = useCallback(
+    (changed: boolean) => {
+      dirty.current = changed;
+    },
+    [dirty]
+  );
   return (
-    <ReminderForm
-      newReminder={reminder}
-      selectedDate={reminder.date}
-      selectedStatus={status}
-      setNewReminder={setReminder}
-      setSelectedStatus={setStatus}
-      handleCreateReminder={create}
-      handleDateSelect={date => setReminder(previous => ({ ...previous, date }))}
-      onCancel={onClose}
+    <ReminderEditor
+      reminder={null}
+      draft={{
+        day: dayOf(now),
+        title: title.slice(0, 200),
+        note: { id: noteId, title, isDeleted: false },
+      }}
+      now={now}
+      onDirty={onDirty}
+      onClose={() => void close()}
+      onSave={async input => {
+        // Uno nuevo se envía entero.
+        await calendarService.createReminder(input as ReminderInput);
+        toast.success('Recordatorio creado');
+        leave();
+      }}
     />
   );
-};
-
-export default NoteReminder;
+}

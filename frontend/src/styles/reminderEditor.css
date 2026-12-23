@@ -1,0 +1,686 @@
+/* El editor de un recordatorio, y las piezas que comparte con la página de recordatorios */
+
+/* Botón de un solo icono */
+.round-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-muted);
+}
+
+.round-button:hover:not(:disabled) {
+  background-color: var(--color-line);
+  color: var(--color-ink);
+}
+
+.round-button:disabled {
+  opacity: 0.4;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 18px;
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.pill:hover {
+  border-color: var(--color-field);
+}
+
+.pill[aria-pressed='true'] {
+  border-color: var(--color-chosen);
+  background-color: var(--color-chosen);
+  color: var(--color-gold);
+}
+
+/* El círculo que completa: la zona que se pulsa es más grande que el dibujo */
+.reminder-check {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.reminder-check:hover {
+  background: transparent;
+}
+
+.reminder-check > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--color-field);
+  border-radius: 50%;
+  color: transparent;
+  font-size: 11px;
+}
+
+.reminder-check:hover > span {
+  border-color: var(--color-gold);
+}
+
+.reminder-check[aria-checked='true'] > span {
+  border-color: var(--color-gold);
+  background-color: var(--color-gold);
+  color: var(--color-on-gold);
+}
+
+/* El mes */
+.month {
+  width: 100%;
+}
+
+.month-head {
+  display: flex;
+  align-items: center;
+}
+
+.month-name {
+  flex: 1;
+  font-weight: 600;
+}
+
+.month-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.month-week > [role='columnheader'] {
+  padding: 6px 0;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.month-day {
+  position: relative;
+  width: 100%;
+  height: 38px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.month-day:hover:not(:disabled) {
+  background-color: var(--color-line);
+}
+
+.month-day:disabled {
+  color: var(--color-muted);
+  opacity: 0.5;
+}
+
+.month-day[aria-current='date'] {
+  color: var(--color-gold);
+  font-weight: 600;
+}
+
+.month-day[data-marked]::after {
+  content: '';
+  position: absolute;
+  bottom: 3px;
+  left: calc(50% - 2.5px);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background-color: var(--color-gold);
+}
+
+[aria-selected='true'] > .month-day,
+[aria-selected='true'] > .month-day:hover:not(:disabled) {
+  background-color: var(--color-gold);
+  color: var(--color-on-gold);
+  opacity: 1;
+}
+
+[aria-selected='true'] > .month-day::after {
+  background-color: var(--color-on-gold);
+}
+
+/* Un día en una píldora, con el mes que se abre debajo */
+.day-pill {
+  position: relative;
+}
+
+.popover-outside {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+}
+
+.day-popover {
+  position: absolute;
+  z-index: 11;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 290px;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--color-field);
+  border-radius: 12px;
+  background-color: var(--color-panel);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+/* Dentro del editor se abre en su sitio y empuja lo de debajo: así nunca queda cortado */
+.reminder-editor .day-pill:has(.day-popover) {
+  flex-basis: 100%;
+}
+
+.reminder-editor .day-popover {
+  position: relative;
+  top: 0;
+  width: 100%;
+  max-width: 320px;
+  margin-top: 8px;
+  box-shadow: none;
+}
+
+.reminder-editor {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  max-height: 100%;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background-color: var(--color-card);
+  color: var(--color-ink);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.reminder-editor:focus,
+.day-popover:focus {
+  outline: none;
+}
+
+.reminder-editor form {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.editor-bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px 0;
+}
+
+.editor-bar .action-menu-button {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-muted);
+}
+
+.editor-bar .action-menu-button:hover {
+  background-color: var(--color-line);
+  color: var(--color-ink);
+}
+
+.editor-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 4px 26px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.editor-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+/* El círculo queda alineado con el borde del texto y a la altura de la primera línea */
+.editor-title .reminder-check {
+  margin-left: -9px;
+}
+
+.reminder-editor .editor-title textarea,
+.reminder-editor .editor-details {
+  width: 100%;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  field-sizing: content;
+  resize: none;
+}
+
+.reminder-editor .editor-title textarea {
+  min-height: 40px;
+  padding: 3px 0;
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 34px;
+}
+
+.reminder-editor .editor-details {
+  min-height: 84px;
+  margin: 4px 0 8px;
+  padding: 6px 0;
+  line-height: 1.5;
+}
+
+.reminder-editor .editor-main > .quiet-text {
+  margin: 8px 0;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  gap: 6px 12px;
+  align-items: start;
+  padding: 7px 0;
+  border-top: 1px solid var(--color-line);
+}
+
+.field-row > :first-child {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  line-height: 38px;
+}
+
+.field-values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 38px;
+}
+
+.field-values > p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.field-values select {
+  width: auto;
+  max-width: 100%;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background-color: var(--color-page);
+  color: var(--color-ink);
+}
+
+.field-values select:hover {
+  border-color: var(--color-field);
+}
+
+.time-fields {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.all-day {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  margin-right: 8px;
+  cursor: pointer;
+}
+
+.all-day input,
+.reminder-steps input,
+.step-edit input[type='checkbox'] {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--color-gold);
+  cursor: pointer;
+}
+
+.repeat-every {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background-color: var(--color-page);
+}
+
+.repeat-every .round-button {
+  width: 36px;
+  height: 36px;
+  font-size: 0.75rem;
+}
+
+.repeat-every output {
+  min-width: 24px;
+  text-align: center;
+}
+
+.repeat-days {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.repeat-days button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--color-line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+
+.repeat-days button:hover {
+  border-color: var(--color-field);
+}
+
+.repeat-days button[aria-pressed='true'] {
+  border-color: var(--color-gold);
+  background-color: var(--color-gold);
+  color: var(--color-on-gold);
+  font-weight: 600;
+}
+
+/* Lista de pasos */
+.steps-editor {
+  margin-bottom: 10px;
+}
+
+.step-edit {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+}
+
+.step-edit input:not([type='checkbox']) {
+  flex: 1;
+  min-width: 0;
+  margin-left: 6px;
+  padding: 6px 8px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.step-edit input:not([type='checkbox']):hover,
+.step-edit input:not([type='checkbox']):focus {
+  border-color: var(--color-line);
+}
+
+.step-edit .round-button {
+  width: 32px;
+  height: 36px;
+  font-size: 0.8rem;
+}
+
+.add-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 8px 0 2px;
+  border: none;
+  background: transparent;
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+.add-step:hover {
+  background: transparent;
+  color: var(--color-ink);
+}
+
+/* Nota enlazada */
+.linked-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  padding-left: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  color: var(--color-muted);
+}
+
+.linked-note > svg {
+  flex-shrink: 0;
+}
+
+.linked-note > a,
+.linked-note > span {
+  overflow: hidden;
+  color: var(--color-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linked-note > a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.linked-note .round-button {
+  width: 36px;
+  height: 36px;
+}
+
+.note-search {
+  width: 100%;
+}
+
+.note-search-bar {
+  display: flex;
+  gap: 4px;
+}
+
+.note-search-bar input {
+  flex: 1;
+  min-width: 0;
+}
+
+.note-search ul {
+  max-height: 220px;
+  margin: 6px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.note-search li > button {
+  width: 100%;
+  min-height: 40px;
+  overflow: hidden;
+  border: none;
+  background: transparent;
+  font-weight: 400;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-search li > button:hover {
+  background-color: var(--color-line);
+}
+
+.note-search li.quiet-text {
+  padding: 8px 16px;
+}
+
+/* El día y la hora, a la derecha */
+.quick-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.editor-day {
+  margin: 12px 0 4px;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.editor-when .month {
+  margin-bottom: 8px;
+}
+
+.editor-foot {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  padding: 10px 26px 20px;
+}
+
+.editor-foot .field-error {
+  margin: 0;
+}
+
+.editor-foot .btn-primary {
+  min-width: 130px;
+  min-height: 42px;
+  border-radius: 8px;
+}
+
+@media (min-width: 1024px) {
+  .reminder-editor {
+    max-width: 880px;
+  }
+
+  .editor-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 30px;
+  }
+
+  .editor-main .field-row {
+    grid-template-columns: 84px minmax(0, 1fr);
+  }
+}
+
+/* En el móvil es una página entera, con Guardar siempre a mano */
+@media (max-width: 768px) {
+  .dialog-backdrop.reminder-backdrop {
+    padding: 0;
+  }
+
+  .reminder-editor {
+    max-width: none;
+    height: 100%;
+    border: none;
+    border-radius: 0;
+    background-color: var(--color-page);
+  }
+
+  .editor-bar {
+    padding: 8px 8px 0;
+  }
+
+  .editor-body {
+    padding: 4px 16px 12px;
+  }
+
+  .editor-foot {
+    flex-wrap: wrap;
+    padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-line);
+  }
+
+  .editor-foot .btn-primary {
+    width: 100%;
+    min-height: 46px;
+  }
+
+  .round-button,
+  .reminder-check,
+  .editor-bar .action-menu-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .editor-title .reminder-check {
+    margin-top: -2px;
+    margin-left: -11px;
+  }
+
+  .pill,
+  .add-step,
+  .all-day,
+  .note-search li > button {
+    min-height: 44px;
+  }
+
+  .pill {
+    border-radius: 22px;
+  }
+
+  .field-row > :first-child {
+    line-height: 44px;
+  }
+
+  .field-values {
+    min-height: 44px;
+  }
+
+  .field-values select,
+  .month-day,
+  .linked-note .round-button,
+  .repeat-every .round-button,
+  .step-edit .round-button {
+    height: 44px;
+  }
+
+  .step-edit .round-button {
+    width: 36px;
+  }
+
+  .repeat-days {
+    gap: 4px;
+  }
+
+  .repeat-days button {
+    flex: 1 1 0;
+    width: auto;
+    max-width: 44px;
+    height: 44px;
+    border-radius: 22px;
+  }
+
+  .reminder-editor .day-popover {
+    max-width: none;
+  }
+}

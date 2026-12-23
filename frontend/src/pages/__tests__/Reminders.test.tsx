@@ -1,283 +1,341 @@
-import * as confirmDialogs from '../../utils/confirmDialog';
-import React from 'react';
-import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, it, expect, vi } from 'vitest';
+/** La página de recordatorios con su editor: solo la API es de mentira. */
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Toaster } from 'react-hot-toast';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import Reminders from '../Reminders';
-import api, { calendarService } from '../../services/api';
-import toast from 'react-hot-toast';
 import { ConfirmHost } from '../../components/ConfirmHost';
-import { tokenStore } from '../../services/tokenStore';
+import type { RepeatRule } from '../../components/Reminders/repeat';
+import { FoldersProvider } from '../../contexts/FoldersContext';
+import { calendarService, noteService } from '../../services/api';
+import type { Reminder } from '../../types';
+
 vi.mock('../../services/api', () => ({
-  default: { get: vi.fn() },
+  noteService: { getGroups: vi.fn(), getNotes: vi.fn() },
   calendarService: {
+    getPending: vi.fn(),
+    getDone: vi.fn(),
     getReminders: vi.fn(),
+    searchReminders: vi.fn(),
     createReminder: vi.fn(),
     updateReminder: vi.fn(),
+    updateReminderStatus: vi.fn(),
+    setStep: vi.fn(),
     deleteReminder: vi.fn(),
   },
 }));
-vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }));
-vi.mock('../../components/Reminders/WeekView', () => ({
-  default: ({
-    onShowMore,
-    onReminderClick,
-    reminders,
-  }: {
-    onShowMore: (d: Date) => void;
-    onReminderClick: (r: unknown, e: React.MouseEvent) => void;
-    reminders: unknown[];
-  }) => (
-    <>
-      <button onClick={() => onShowMore(new Date(2030, 0, 31))}>Abrir día</button>
-      <button onClick={e => onReminderClick(reminders[0], e)}>Abrir detalle</button>
-    </>
-  ),
-}));
-const reminder = {
-  id: 'r',
-  title: 'Reunión',
-  description: 'Texto',
-  dateTime: new Date(2030, 0, 31, 12),
-  statusId: 2,
-  hasTime: false,
+const api = vi.mocked(calendarService);
+
+// Miércoles, 9 de enero de 2030, a las diez.
+const NOW = new Date(2030, 0, 9, 10);
+const reminder = (id: string, more: Partial<Reminder> = {}): Reminder => ({
+  id,
+  title: id,
+  description: null,
+  dateTime: new Date(2030, 0, 10, 9),
+  hasTime: true,
   sendEmail: true,
-};
-beforeEach(() => {
-  vi.mocked(calendarService.getReminders).mockResolvedValue({ reminders: [reminder] });
-  vi.mocked(calendarService.createReminder).mockResolvedValue({ reminder });
-  vi.mocked(calendarService.updateReminder).mockResolvedValue({ reminder });
-  vi.mocked(calendarService.deleteReminder).mockResolvedValue({});
-  vi.spyOn(confirmDialogs, 'confirmDialog').mockResolvedValue(true);
+  statusId: 1,
+  noticeBefore: 60,
+  folderId: null,
+  noteId: null,
+  note: null,
+  steps: [],
+  seriesId: null,
+  repeat: null,
+  createdAt: new Date(2029, 0, 1),
+  updatedAt: new Date(2029, 0, 1),
+  ...more,
 });
-const mount = (url = '/reminders') =>
+const daily: RepeatRule = { freq: 'daily', every: 1, days: null, until: null, anchorDay: 9 };
+
+let here: ReturnType<typeof useLocation>;
+let go: ReturnType<typeof useNavigate>;
+const Here = () => {
+  here = useLocation();
+  go = useNavigate();
+  return null;
+};
+const show = async (path = '/reminders', before: string[] = []) => {
   render(
-    <MemoryRouter initialEntries={[url]}>
-      <Reminders />
+    <MemoryRouter initialEntries={[...before, path]}>
+      <FoldersProvider account="u">
+        <Reminders />
+      </FoldersProvider>
+      <Here />
+      <ConfirmHost />
+      <Toaster />
     </MemoryRouter>
   );
-const openForm = () => {
-  const button = screen.getByRole('button', { name: 'Nuevo recordatorio' });
-  button.focus();
-  fireEvent.click(button);
+  await waitFor(() =>
+    expect(screen.queryByRole('status', { name: 'Carga de recordatorios' })).toBeNull()
+  );
 };
-const title = () => screen.getByLabelText('Título del recordatorio');
-const create = () => fireEvent.click(screen.getByRole('button', { name: 'Crear Recordatorio' }));
-it('el formulario se abre con el día elegido y el cursor en el título', async () => {
-  mount('/reminders?date=2030-01-31');
-  await screen.findByText('Abrir día');
-  expect(screen.queryByLabelText('Título del recordatorio')).toBeNull();
-  openForm();
-  expect(title()).toHaveFocus();
-  expect(screen.getByLabelText('Fecha del recordatorio')).toHaveValue('2030-01-31');
-  expect(screen.getByRole('dialog', { name: 'Nuevo recordatorio' })).toBeVisible();
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const editor = (name: string | RegExp = 'Nuevo recordatorio') =>
+  screen.findByRole('dialog', { name });
+const section = (name: string) => within(screen.getByRole('region', { name }));
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  localStorage.clear();
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+  vi.mocked(noteService.getGroups).mockResolvedValue({ groups: [] });
+  api.getPending.mockResolvedValue({ reminders: [], more: false });
+  api.getDone.mockResolvedValue({ reminders: [], next: null });
+  api.getReminders.mockResolvedValue([]);
+  api.searchReminders.mockResolvedValue([]);
 });
-it('crear cierra el formulario y el siguiente empieza limpio', async () => {
-  mount();
-  openForm();
-  fireEvent.change(title(), { target: { value: 'Primero' } });
-  fireEvent.change(screen.getByLabelText('Estado'), { target: { value: '3' } });
-  create();
-  await waitFor(() => expect(screen.queryByLabelText('Título del recordatorio')).toBeNull());
-  expect(calendarService.createReminder).toHaveBeenCalledWith(
-    expect.objectContaining({ title: 'Primero', statusId: 3 })
+afterEach(() => vi.useRealTimers());
+
+it('reparte los pendientes por secciones y deja fuera lo completado', async () => {
+  api.getPending.mockResolvedValue({
+    reminders: [
+      reminder('Vencido', { dateTime: new Date(2030, 0, 8, 9) }),
+      reminder('Comer', { dateTime: new Date(2030, 0, 9, 14) }),
+      reminder('Dentista'),
+      reminder('Cena', { dateTime: new Date(2030, 0, 12, 21) }),
+      reminder('Viaje', { dateTime: new Date(2030, 1, 20, 9) }),
+    ],
+    more: false,
+  });
+  await show();
+  for (const [name, title] of [
+    ['Atrasados', 'Vencido'],
+    ['Hoy', 'Comer'],
+    ['Mañana', 'Dentista'],
+    ['Esta semana', 'Cena'],
+    ['Más adelante', 'Viaje'],
+  ])
+    expect(section(name).getAllByRole('checkbox')).toEqual([
+      section(name).getByRole('checkbox', { name: `Completar: ${title}` }),
+    ]);
+  expect(screen.queryByRole('region', { name: 'Completados' })).toBeNull();
+});
+
+describe('crear rápido', () => {
+  it('Intro lo guarda de todo el día, sin correo, y deja el campo listo', async () => {
+    api.createReminder.mockImplementation(async input =>
+      reminder('n', { title: input.title, dateTime: input.dateTime, hasTime: false })
+    );
+    await show();
+    const field = screen.getByRole('textbox', { name: 'Nuevo recordatorio' });
+    await userEvent.type(field, '  Comprar pan {Enter}');
+    expect(api.createReminder).toHaveBeenCalledWith({
+      title: 'Comprar pan',
+      dateTime: new Date(2030, 0, 9, 12),
+      hasTime: false,
+      sendEmail: false,
+    });
+    expect(
+      await section('Hoy').findByRole('checkbox', { name: 'Completar: Comprar pan' })
+    ).toBeVisible();
+    expect(field).toHaveValue('');
+    expect(field).toHaveFocus();
+  });
+
+  it('si falla, lo escrito sigue ahí', async () => {
+    api.createReminder.mockRejectedValue({});
+    await show();
+    const field = screen.getByRole('textbox', { name: 'Nuevo recordatorio' });
+    await userEvent.type(field, 'Comprar pan{Enter}');
+    expect(await screen.findByText('No se pudo crear el recordatorio')).toBeInTheDocument();
+    expect(field).toHaveValue('Comprar pan');
+  });
+
+  it('«Más opciones» lleva al editor lo escrito, y cancelar no lo pierde', async () => {
+    await show();
+    const field = screen.getByRole('textbox', { name: 'Nuevo recordatorio' });
+    await userEvent.type(field, 'Comprar pan');
+    await userEvent.click(button('Más opciones'));
+    await editor();
+    expect(screen.getByLabelText('Título del recordatorio')).toHaveValue('Comprar pan');
+    // Lo traído del campo rápido no cuenta como cambio: cierra sin preguntar.
+    await userEvent.click(button('Cerrar'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(field).toHaveValue('Comprar pan');
+  });
+});
+
+describe('el editor', () => {
+  const openRow = async (name: string) => {
+    await userEvent.click(button(new RegExp(`^${name}`)));
+    return editor(`Recordatorio: ${name}`);
+  };
+
+  it('sin título lo dice, no envía nada y vuelve al título', async () => {
+    await show('/reminders?reminder=nuevo');
+    await editor();
+    await userEvent.click(within(await editor()).getByRole('button', { name: 'Guardar' }));
+    const title = screen.getByLabelText('Título del recordatorio');
+    expect(title).toBeInvalid();
+    expect(title).toHaveFocus();
+    expect(api.createReminder).not.toHaveBeenCalled();
+  });
+
+  it('guarda solo lo que cambia, se cierra y devuelve el foco a la fila', async () => {
+    api.getPending.mockResolvedValue({ reminders: [reminder('Dentista')], more: false });
+    api.updateReminder.mockResolvedValue({
+      reminder: reminder('Dentista', { description: 'Calle Mayor' }),
+    });
+    await show();
+    const dialog = await openRow('Dentista');
+    expect(here.search).toBe('?reminder=Dentista');
+    await userEvent.type(screen.getByLabelText('Detalles'), 'Calle Mayor');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.updateReminder).toHaveBeenCalledWith('Dentista', { description: 'Calle Mayor' });
+    expect(here.search).toBe('');
+    await waitFor(() => expect(button(/^Dentista/)).toHaveFocus());
+    expect(screen.getByText('Calle Mayor')).toBeVisible();
+  });
+
+  it('si guardar falla, sigue abierto con lo escrito', async () => {
+    api.getPending.mockResolvedValue({ reminders: [reminder('Dentista')], more: false });
+    api.updateReminder.mockRejectedValue({});
+    await show();
+    const dialog = await openRow('Dentista');
+    await userEvent.type(screen.getByLabelText('Detalles'), 'Calle Mayor');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('No se pudo guardar');
+    expect(screen.getByLabelText('Detalles')).toHaveValue('Calle Mayor');
+    expect(within(dialog).getByRole('button', { name: 'Guardar' })).toBeEnabled();
+  });
+
+  it('«atrás» con cambios pregunta: seguir lo conserva y descartar lo cierra', async () => {
+    api.getPending.mockResolvedValue({ reminders: [reminder('Dentista')], more: false });
+    await show();
+    await openRow('Dentista');
+    await userEvent.type(screen.getByLabelText('Detalles'), 'Calle Mayor');
+    act(() => go(-1));
+    let question = await screen.findByRole('dialog', { name: 'Descartar cambios' });
+    await userEvent.click(within(question).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(question).not.toBeInTheDocument());
+    expect(screen.getByLabelText('Detalles')).toHaveValue('Calle Mayor');
+    expect(here.search).toBe('?reminder=Dentista');
+
+    act(() => go(-1));
+    question = await screen.findByRole('dialog', { name: 'Descartar cambios' });
+    await userEvent.click(within(question).getByRole('button', { name: 'Descartar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(here.pathname + here.search).toBe('/reminders');
+    expect(api.updateReminder).not.toHaveBeenCalled();
+  });
+
+  it('desde un enlace, cerrar se queda en Recordatorios', async () => {
+    api.getPending.mockResolvedValue({ reminders: [reminder('Dentista')], more: false });
+    await show('/reminders?reminder=Dentista', ['/notes']);
+    await editor('Recordatorio: Dentista');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(here.pathname + here.search).toBe('/reminders');
+  });
+
+  it('un enlace a uno que ya no existe se limpia solo', async () => {
+    await show('/reminders?reminder=perdido');
+    await waitFor(() => expect(here.search).toBe(''));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('completar desde dentro guarda antes lo escrito', async () => {
+    api.getPending.mockResolvedValue({ reminders: [reminder('Dentista')], more: false });
+    const saved = reminder('Dentista', { description: 'Hecho ya' });
+    api.updateReminder.mockResolvedValue({ reminder: saved });
+    api.updateReminderStatus.mockResolvedValue({ reminder: { ...saved, statusId: 2 } });
+    await show();
+    const dialog = await openRow('Dentista');
+    await userEvent.type(screen.getByLabelText('Detalles'), 'Hecho ya');
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Completar: Dentista' }));
+    await waitFor(() => expect(api.updateReminderStatus).toHaveBeenCalledWith('Dentista', 2));
+    expect(api.updateReminder.mock.invocationCallOrder[0]).toBeLessThan(
+      api.updateReminderStatus.mock.invocationCallOrder[0]
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('al borrar uno que se repite deja elegir solo esta vez o todas', async () => {
+    api.getPending.mockResolvedValue({
+      reminders: [reminder('Pastilla', { repeat: daily, seriesId: 's' })],
+      more: false,
+    });
+    api.deleteReminder.mockResolvedValue({
+      next: reminder('Pastilla 2', { title: 'Pastilla', repeat: daily, seriesId: 's' }),
+    });
+    await show();
+    const dialog = await openRow('Pastilla');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Borrar' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Saltar solo esta vez' }));
+    await waitFor(() => expect(api.deleteReminder).toHaveBeenCalledWith('Pastilla', 'one'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('los pasos se escriben seguidos con Intro y se quitan con Retroceso', async () => {
+    api.createReminder.mockResolvedValue(reminder('n'));
+    await show('/reminders?reminder=nuevo');
+    const dialog = await editor();
+    await userEvent.type(screen.getByLabelText('Título del recordatorio'), 'Maleta');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Añadir un paso' }));
+    await userEvent.keyboard('Ropa{Enter}Cargador{Enter}{Backspace}');
+    expect(screen.getByLabelText('Paso 2')).toHaveFocus();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Subir Cargador' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(api.createReminder).toHaveBeenCalled());
+    expect(api.createReminder.mock.calls[0][0].steps?.map(step => step.text)).toEqual([
+      'Cargador',
+      'Ropa',
+    ]);
+  });
+});
+
+it('al completar con el teclado el foco pasa a la fila siguiente', async () => {
+  const [a, b] = [reminder('Uno'), reminder('Dos', { dateTime: new Date(2030, 0, 10, 11) })];
+  api.getPending.mockResolvedValue({ reminders: [a, b], more: false });
+  api.updateReminderStatus.mockResolvedValue({ reminder: { ...a, statusId: 2 } });
+  await show();
+  screen.getByRole('checkbox', { name: 'Completar: Uno' }).focus();
+  await userEvent.keyboard(' ');
+  await waitFor(() =>
+    expect(screen.queryByRole('checkbox', { name: 'Completar: Uno' })).toBeNull()
   );
-  expect(screen.getByRole('button', { name: 'Nuevo recordatorio' })).toHaveFocus();
-  openForm();
-  expect(title()).toHaveValue('');
-  expect(screen.getByLabelText('Estado')).toHaveValue('1');
+  expect(screen.getByRole('checkbox', { name: 'Completar: Dos' })).toHaveFocus();
 });
-it('si crear falla, el formulario sigue abierto con lo escrito', async () => {
-  vi.mocked(calendarService.createReminder).mockRejectedValue(new Error('Sin conexión'));
-  mount();
-  openForm();
-  create();
-  await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Por favor ingresa un título'));
-  fireEvent.change(title(), { target: { value: 'No se pierde' } });
-  create();
-  await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Sin conexión'));
-  expect(title()).toHaveValue('No se pierde');
-});
-it('cancelar sin haber escrito cierra sin preguntar', async () => {
-  mount();
-  openForm();
-  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
-  await waitFor(() => expect(screen.queryByLabelText('Título del recordatorio')).toBeNull());
-  expect(confirmDialogs.confirmDialog).not.toHaveBeenCalled();
-});
-it('cancelar con algo escrito pregunta y, si no se acepta, lo conserva', async () => {
-  vi.mocked(confirmDialogs.confirmDialog).mockResolvedValue(false);
-  mount();
-  openForm();
-  fireEvent.change(title(), { target: { value: 'Me lo quedo' } });
-  await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+it('el buscador mira también pasos y notas, sin tildes, y suma lo que tiene el servidor', async () => {
+  api.getPending.mockResolvedValue({
+    reminders: [
+      reminder('Viaje', { steps: [{ id: '1', text: 'Reservar avión', done: false }] }),
+      reminder('Otra cosa'),
+    ],
+    more: false,
   });
-  expect(confirmDialogs.confirmDialog).toHaveBeenCalledTimes(1);
-  expect(title()).toHaveValue('Me lo quedo');
-});
-it('cancelar cierra el formulario sin crear nada', async () => {
-  mount();
-  openForm();
-  fireEvent.change(title(), { target: { value: 'No quiero' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
-  await waitFor(() => expect(screen.queryByLabelText('Título del recordatorio')).toBeNull());
-  expect(calendarService.createReminder).not.toHaveBeenCalled();
-  expect(screen.getByRole('button', { name: 'Nuevo recordatorio' })).toHaveFocus();
-});
-it('la semana sigue a la vista mientras se carga otra vez, aunque esté vacía', async () => {
-  vi.mocked(calendarService.getReminders).mockResolvedValue({ reminders: [] });
-  mount();
-  await screen.findByText('Abrir día');
-  vi.mocked(calendarService.getReminders).mockReturnValue(new Promise(() => {}));
-  fireEvent.click(screen.getByRole('button', { name: 'Mes siguiente' }));
-  expect(screen.getByRole('status', { name: 'Carga de recordatorios' })).toBeInTheDocument();
-  expect(screen.getByText('Abrir día')).toBeInTheDocument();
-});
-it('R1 R11 dos creaciones conservan el día visible y avisan', async () => {
-  mount();
-  await screen.findByText('Abrir día');
-  openForm();
-  fireEvent.change(screen.getByLabelText('Fecha del recordatorio'), {
-    target: { value: '2030-01-31' },
-  });
-  for (const text of ['Primero', 'Segundo']) {
-    fireEvent.change(title(), { target: { value: text } });
-    create();
-    await waitFor(() => expect(screen.queryByLabelText('Título del recordatorio')).toBeNull());
-    openForm();
-    expect(title()).toHaveValue('');
-  }
+  api.searchReminders.mockResolvedValue([reminder('Avión de papel', { statusId: 2 })]);
+  await show();
+  await userEvent.type(screen.getByLabelText('Buscar en recordatorios'), 'avion');
   expect(
-    vi.mocked(calendarService.createReminder).mock.calls.map(([r]) => r.dateTime.getDate())
-  ).toEqual([31, 31]);
-  expect(toast.success).toHaveBeenCalledTimes(2);
-});
-it('R8 URL abre el día solicitado', async () => {
-  mount('/reminders?date=2030-01-31');
-  expect(await screen.findByRole('dialog', { name: 'Recordatorios del día' })).toHaveTextContent(
-    'jueves, 31 de enero'
-  );
-  openForm();
-  expect(screen.getByLabelText('Fecha del recordatorio')).toHaveValue('2030-01-31');
-});
-it('R9 R10 editar desde el día conserva estado y correo', async () => {
-  mount();
-  fireEvent.click(await screen.findByText('Abrir día'));
-  fireEvent.click(
-    within(screen.getByRole('dialog', { name: 'Recordatorios del día' })).getByText('Editar')
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
-  await waitFor(() =>
-    expect(calendarService.updateReminder).toHaveBeenCalledWith(
-      'r',
-      expect.objectContaining({ statusId: 2, sendEmail: true })
-    )
-  );
-  expect(toast.success).toHaveBeenCalled();
-});
-it('R4 eliminar desde el día confirma una sola vez', async () => {
-  mount();
-  fireEvent.click(await screen.findByText('Abrir día'));
-  fireEvent.click(
-    within(screen.getByRole('dialog', { name: 'Recordatorios del día' })).getByText('Eliminar')
-  );
-  await waitFor(() => expect(calendarService.deleteReminder).toHaveBeenCalledOnce());
-  expect(confirmDialogs.confirmDialog).toHaveBeenCalledOnce();
-  expect(toast.success).toHaveBeenCalled();
-});
-it('R2 eliminar el detalle devuelve el desplazamiento', async () => {
-  mount();
-  fireEvent.click(await screen.findByText('Abrir detalle'));
-  expect(document.body.style.overflow).toBe('hidden');
-  fireEvent.click(
-    within(screen.getByRole('dialog', { name: 'Detalle del recordatorio' })).getByText('Eliminar')
-  );
-  await waitFor(() => expect(document.body.style.overflow).toBe(''));
+    await screen.findByRole('checkbox', { name: 'Completar: Avión de papel' })
+  ).toBeInTheDocument();
+  expect(screen.getByRole('checkbox', { name: 'Completar: Viaje' })).toBeInTheDocument();
+  expect(screen.queryByRole('checkbox', { name: 'Completar: Otra cosa' })).toBeNull();
+  await userEvent.keyboard('{Escape}');
+  expect(screen.getByLabelText('Buscar en recordatorios')).toHaveValue('');
+  expect(await screen.findByRole('checkbox', { name: 'Completar: Otra cosa' })).toBeVisible();
 });
 
-it('Escape cancela la confirmación y mantiene el detalle del recordatorio', async () => {
-  vi.mocked(confirmDialogs.confirmDialog).mockRestore();
-  render(<ConfirmHost />);
-  mount();
-  fireEvent.click(await screen.findByText('Abrir detalle'));
-  const detail = screen.getByRole('dialog', { name: 'Detalle del recordatorio' });
-  fireEvent.click(within(detail).getByRole('button', { name: 'Eliminar recordatorio' }));
-  fireEvent.keyDown(screen.getByRole('button', { name: 'Cancelar' }), { key: 'Escape' });
-  await waitFor(() =>
-    expect(screen.queryByRole('dialog', { name: 'Eliminar recordatorio' })).toBeNull()
-  );
-  expect(detail).toBeVisible();
-  expect(document.body.style.overflow).toBe('hidden');
-  expect(calendarService.deleteReminder).not.toHaveBeenCalled();
-});
+describe('lista o semana', () => {
+  it('el botón se recuerda en el aparato', async () => {
+    await show();
+    await userEvent.click(button('Semana'));
+    expect(button('Semana')).toHaveAttribute('aria-pressed', 'true');
+    expect(localStorage.getItem('remindersView')).toBe('week');
+    expect(screen.getByRole('group', { name: 'Días de la semana' })).toBeInTheDocument();
+  });
 
-it('Escape no descarta los cambios del recordatorio al cancelar la pregunta', async () => {
-  vi.mocked(confirmDialogs.confirmDialog).mockRestore();
-  render(<ConfirmHost />);
-  mount();
-  fireEvent.click(await screen.findByText('Abrir detalle'));
-  fireEvent.click(screen.getByRole('button', { name: 'Editar recordatorio' }));
-  const field = screen.getByRole('textbox', { name: 'Título del recordatorio' });
-  fireEvent.change(field, { target: { value: 'Cambios pendientes' } });
-  field.focus();
-  fireEvent.keyDown(field, { key: 'Escape' });
-  const question = await screen.findByRole('dialog', { name: 'Descartar cambios' });
-  fireEvent.keyDown(within(question).getByRole('button', { name: 'Cancelar' }), { key: 'Escape' });
-  expect(screen.getByRole('textbox', { name: 'Título del recordatorio' })).toHaveValue(
-    'Cambios pendientes'
-  );
-  expect(field).toHaveFocus();
-  expect(calendarService.updateReminder).not.toHaveBeenCalled();
-});
-
-it('no elimina si cambia la sesión durante la pregunta', async () => {
-  let answer!: (value: boolean) => void;
-  vi.mocked(confirmDialogs.confirmDialog).mockImplementation(
-    () =>
-      new Promise(resolve => {
-        answer = resolve;
-      })
-  );
-  mount();
-  fireEvent.click(await screen.findByText('Abrir detalle'));
-  fireEvent.click(screen.getByRole('button', { name: 'Eliminar recordatorio' }));
-  await act(async () => {
-    tokenStore.clear();
-    answer(true);
+  it('«Semana» del menú la enseña sin cambiar la recordada', async () => {
+    await show('/reminders?view=semana');
+    expect(button('Semana')).toHaveAttribute('aria-pressed', 'true');
+    expect(localStorage.getItem('remindersView')).toBeNull();
+    await userEvent.click(button('Lista'));
+    expect(here.search).toBe('');
+    expect(button('Lista')).toHaveAttribute('aria-pressed', 'true');
   });
-  expect(calendarService.deleteReminder).not.toHaveBeenCalled();
-});
-it('R3 V3 crear con error estructurado muestra castellano', async () => {
-  vi.mocked(calendarService.createReminder).mockRejectedValue({
-    response: { data: { error: { code: 'REMINDER_IN_PAST', message: 'Esa hora ya ha pasado' } } },
-  });
-  mount();
-  openForm();
-  fireEvent.change(title(), { target: { value: 'Pasado' } });
-  create();
-  await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Esa hora ya ha pasado'));
-});
-it('R3 fallo de borrar avisa y conserva el detalle', async () => {
-  vi.mocked(calendarService.deleteReminder).mockRejectedValue(new Error('fallo'));
-  mount();
-  fireEvent.click(await screen.findByText('Abrir detalle'));
-  fireEvent.click(within(screen.getByRole('dialog')).getByText('Eliminar'));
-  await waitFor(() => expect(toast.error).toHaveBeenCalled());
-  expect(screen.getByRole('dialog')).toBeVisible();
-});
-it('R7 buscador consulta todo el servidor', async () => {
-  vi.mocked(api.get).mockResolvedValue({
-    data: { reminders: [{ ...reminder, title: 'Lejano', dateTime: '2040-01-01T12:00:00Z' }] },
-  });
-  mount();
-  await screen.findByText('Abrir día');
-  fireEvent.change(screen.getByPlaceholderText(/Buscar/), { target: { value: 'Lejano' } });
-  await waitFor(() =>
-    expect(api.get).toHaveBeenCalledWith(
-      '/reminders/search',
-      expect.objectContaining({ params: { query: 'Lejano' } })
-    )
-  );
-  expect(await screen.findByText('Lejano')).toBeVisible();
 });

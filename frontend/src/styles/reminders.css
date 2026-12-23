@@ -1,1272 +1,670 @@
-.calendar-container {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  width: 100%;
-  max-width: 1400px;
-  margin: 0 auto;
-  padding: 24px;
+/* Página de recordatorios: la lista y la semana. Lo que comparte con el editor está en reminderEditor.css */
+.reminders-page {
+  padding: 18px 26px 26px;
 }
-.reminders-header {
+
+.reminders-page ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reminders-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 10px 16px;
+  margin-bottom: 14px;
 }
-.reminders-header h1 {
+
+.reminders-head h1 {
   margin: 0;
-  font-size: 1.75rem;
+  font-size: 1.3125rem;
+  font-weight: 600;
 }
-/* Con sitio reservado: el aviso de carga no mueve la semana */
-.reminders-status {
-  min-height: 1.5rem;
+
+.view-switch {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background-color: var(--color-card);
+}
+
+.view-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 7px 14px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
   color: var(--color-muted);
 }
-.reminders-status p {
-  margin: 0;
-  line-height: 1.5rem;
-}
-/* El mes pequeño y, a su lado, la lista; si no caben los dos, uno debajo del otro */
-.month-and-list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-@media (min-width: 1201px) {
-  .month-and-list {
-    grid-template-columns: minmax(280px, 1fr) minmax(0, 3fr);
-  }
-}
 
-/* La semana: siete columnas iguales; en el móvil, un día debajo de otro */
-:where(.calendar-container, .week-view-popup) .week-view-container {
-  width: 100%;
-}
-
-:where(.calendar-container, .week-view-popup) .weekdays-header {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 8px;
-  /* Lo que mide el día más lleno (dos recordatorios y "+N más"): la semana mide siempre igual */
-  min-height: 209px;
-}
-
-:where(.calendar-container, .week-view-popup) .weekday-header-item {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 8px;
-  background-color: var(--color-card);
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-:where(.calendar-container, .week-view-popup) .weekday-header-item.today {
-  background-color: var(--color-chosen);
-}
-
-:where(.calendar-container, .week-view-popup) .weekday-header-top {
-  width: 100%;
-  padding: 4px 0;
-  border-top: 0;
-  border-left: 0;
-  border-right: 0;
-  border-radius: 0;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--color-line);
+.view-switch button:hover {
   color: var(--color-ink);
-  font-size: 1.1rem;
-  font-weight: bold;
+}
+
+.view-switch button[aria-pressed='true'] {
+  background-color: var(--color-chosen);
+  color: var(--color-gold);
+}
+
+.reminder-search {
+  position: relative;
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 360px;
+}
+
+.reminder-search > svg {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  color: var(--color-muted);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.reminder-search input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 44px 8px 40px;
+}
+
+.reminder-search .round-button {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.week-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.week-nav > .pill {
+  margin-right: 8px;
+}
+
+.week-nav > span {
+  min-width: 190px;
   text-align: center;
 }
 
-:where(.calendar-container, .week-view-popup) .reminders-container {
+.reminders-error {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-danger);
+  border-radius: 8px;
 }
 
-:where(.calendar-container, .week-view-popup) .no-reminders-indicator {
-  display: none;
+.reminders-error p {
+  flex: 1 1 200px;
+  margin: 0;
 }
 
-:where(.calendar-container, .week-view-popup) .reminder-pill {
+.empty-reminders {
+  margin: 0;
+  padding: 40px 12px;
+  color: var(--color-muted);
+  text-align: center;
+}
+
+/* Lista */
+.reminders-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 34px;
+  align-items: start;
+  max-width: 1010px;
+}
+
+@media (min-width: 1024px) {
+  .reminders-page.list .reminders-columns {
+    grid-template-columns: minmax(0, 1fr) 290px;
+  }
+
+  .reminders-columns > aside {
+    position: sticky;
+    top: 18px;
+  }
+}
+
+.quick-add {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 6px;
+  margin-bottom: 18px;
+  padding: 6px;
   border: 1px solid var(--color-line);
-  border-radius: 4px;
-  color: var(--color-ink);
+  border-radius: 12px;
+  background-color: var(--color-card);
+}
+
+.quick-add:focus-within {
+  border-color: var(--color-gold);
+}
+
+/* El borde dorado de la caja ya dice dónde está el foco */
+.quick-add > input,
+.quick-add > input:focus {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 10px;
+  border: none;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+.quick-add > .btn-primary {
+  min-height: 42px;
+  padding: 10px 16px;
+  border-radius: 8px;
+}
+
+.quick-add > .btn-primary > svg {
+  display: none;
+}
+
+.reminder-section {
+  margin-bottom: 24px;
+}
+
+.reminder-section h2 {
+  margin: 0 0 4px;
   font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.reminder-section h2 > span {
+  margin-left: 4px;
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+.reminder-section.late h2,
+.reminder-when.late {
+  color: var(--color-danger);
+}
+
+.reminder-section > .quiet-text {
+  margin: 0;
+  padding: 10px 0;
+}
+
+.day-filter {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.day-filter h2 {
+  margin: 0;
+}
+
+.reminder-row,
+.next-time {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.reminder-row {
+  padding: 4px 6px 4px 0;
+}
+
+.reminder-row:hover,
+.next-time:hover {
+  background-color: var(--color-panel);
+}
+
+.reminder-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.reminder-open {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 0;
+  border: none;
+  background: transparent;
+  font-weight: 400;
   text-align: left;
 }
 
-:where(.calendar-container, .week-view-popup) .reminder-pill .reminder-time {
-  padding: 0;
-  border: none;
-  background: none;
+.reminder-open:hover {
+  background: transparent;
 }
 
-:where(.calendar-container, .week-view-popup) .reminder-pill .reminder-title {
-  flex: 1;
+.reminder-text {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+}
+
+.reminder-title {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.reminder-detail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+/* La descripción, en dos líneas como mucho: entera está al abrirlo */
+.reminder-title + .reminder-detail:not(:has(> span)) {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.reminder-detail > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.reminder-detail svg,
+.reminder-when svg {
+  font-size: 0.7rem;
+}
+
+.folder-dot {
+  flex-shrink: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.reminder-when {
+  flex-shrink: 0;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  line-height: 1.5rem;
+}
+
+.reminder-row.done .reminder-title,
+.week-card.done .reminder-title {
+  color: var(--color-muted);
+  text-decoration: line-through;
+}
+
+.reminder-extras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding-bottom: 6px;
+}
+
+.reminder-extra {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 2px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+  text-decoration: none;
+}
+
+.reminder-extra:hover {
+  border-color: var(--color-field);
+  color: var(--color-ink);
+}
+
+.reminder-extra > svg {
+  flex-shrink: 0;
+}
+
+.reminder-extra > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-:where(.calendar-container, .week-view-popup) .show-more-reminders {
-  padding: 4px 6px;
-  border: none;
-  border-radius: 4px;
-  background: var(--color-chosen);
-  color: var(--color-ink);
-  font-size: 0.85rem;
-  font-weight: 600;
+.reminders-page .reminder-steps {
+  padding-bottom: 8px;
+}
+
+.reminder-steps label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
   cursor: pointer;
+  overflow-wrap: anywhere;
 }
 
-/* Columnas estrechas: la hora encima del título */
-@media screen and (min-width: 769px) and (max-width: 1280px) {
-  :where(.calendar-container, .week-view-popup) .reminder-pill {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0;
-  }
+.reminder-steps input:checked + span {
+  color: var(--color-muted);
+  text-decoration: line-through;
 }
 
-@media screen and (max-width: 768px) {
-  :where(.calendar-container, .week-view-popup) .weekdays-header {
-    grid-template-columns: minmax(0, 1fr);
-    min-height: 0;
+.next-time {
+  padding: 4px 6px 4px 48px;
+}
+
+.next-time .reminder-title {
+  color: var(--color-muted);
+}
+
+.show-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 0;
+  border: none;
+  background: transparent;
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+.show-done:hover {
+  background: transparent;
+  color: var(--color-ink);
+}
+
+/* Semana: siete columnas; con menos sitio, una tira de días y la lista del elegido */
+.week-board {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  min-height: 480px;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+}
+
+.week-day {
+  min-width: 0;
+  padding: 8px;
+}
+
+.week-day + .week-day {
+  border-left: 1px solid var(--color-line);
+}
+
+.week-day.today {
+  background-color: color-mix(in srgb, var(--color-chosen) 30%, var(--color-page));
+}
+
+.week-day > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  margin-bottom: 6px;
+}
+
+.week-day h2 {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.week-day h2 strong {
+  margin-left: 2px;
+  color: var(--color-ink);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.week-day.past h2 strong {
+  color: var(--color-muted);
+}
+
+.week-day.today h2,
+.week-day.today h2 strong {
+  color: var(--color-gold);
+}
+
+.week-day > header .round-button {
+  width: 32px;
+  height: 32px;
+}
+
+.week-day > ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.week-card {
+  display: flex;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background-color: var(--color-card);
+}
+
+.week-card:hover {
+  background-color: var(--color-line);
+}
+
+.week-card .reminder-check {
+  width: 30px;
+  height: 34px;
+}
+
+.week-card .reminder-check > span {
+  width: 17px;
+  height: 17px;
+  font-size: 9px;
+}
+
+.week-card .reminder-open {
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  min-height: 34px;
+  justify-content: flex-start;
+  padding: 7px 8px 7px 0;
+}
+
+.week-card .reminder-when {
+  font-size: 0.78rem;
+  line-height: 1.25rem;
+}
+
+.week-card .reminder-title {
+  font-size: 0.85rem;
+  line-height: 1.25rem;
+}
+
+.week-card .reminder-title > svg {
+  display: inline;
+  margin-left: 4px;
+  color: var(--color-muted);
+  font-size: 0.65rem;
+}
+
+.week-card.next {
+  border: 1px dashed var(--color-line);
+  background: transparent;
+}
+
+.week-card.next .reminder-open {
+  padding: 7px 8px;
+}
+
+.week-card.next .reminder-title {
+  color: var(--color-muted);
+}
+
+.week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 18px;
+}
+
+.week-strip button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 70px;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--color-muted);
+}
+
+.week-strip button:hover {
+  background-color: var(--color-card);
+}
+
+.week-strip span {
+  font-size: 0.75rem;
+}
+
+.week-strip strong {
+  color: var(--color-ink);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.week-strip .past strong {
+  color: var(--color-muted);
+}
+
+.week-strip .today strong {
+  color: var(--color-gold);
+}
+
+.week-strip i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+
+.week-strip i[data-some] {
+  background-color: var(--color-gold);
+}
+
+.week-strip button[aria-pressed='true'],
+.week-strip button[aria-pressed='true'] strong {
+  background-color: var(--color-gold);
+  color: var(--color-on-gold);
+}
+
+.week-strip button[aria-pressed='true'] i[data-some] {
+  background-color: var(--color-on-gold);
+}
+
+@media (max-width: 768px) {
+  .reminders-page {
+    padding: 12px 14px 18px;
   }
 
-  /* Aquí cada día mide lo que tiene: el mes sale cuando la semana ya ocupa su sitio */
-  .month-and-list.pending {
-    visibility: hidden;
+  .reminders-head {
+    gap: 8px;
+    margin-bottom: 10px;
   }
 
-  :where(.calendar-container, .week-view-popup) .weekday-header-item {
-    flex-direction: row;
-    align-items: baseline;
+  /* El menú de abajo ya dice dónde se está; el título queda para el lector de pantalla */
+  .reminders-head h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
-  :where(.calendar-container, .week-view-popup) .weekday-header-top {
-    flex: 0 0 6.5rem;
-    padding-bottom: 0;
-    border-bottom: none;
-    font-size: 1rem;
-    text-align: left;
+  .view-switch button {
+    min-height: 38px;
+    padding: 7px 10px;
   }
 
-  :where(.calendar-container, .week-view-popup) .weekday-reminders-wrapper {
+  .reminder-search {
+    flex-basis: 120px;
+  }
+
+  .reminder-search input {
+    min-height: 44px;
+  }
+
+  .week-nav {
+    flex-basis: 100%;
+    margin: 0;
+  }
+
+  .week-nav > span {
     flex: 1;
     min-width: 0;
   }
 
-  :where(.calendar-container, .week-view-popup) .no-reminders-indicator {
-    display: block;
-    color: var(--color-muted);
-    font-size: 0.9rem;
-  }
-}
-
-:where(.calendar-container, .week-view-popup, .dialog) .reminder-form {
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
-  width: 100%;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-:where(.calendar-container, .week-view-popup, .dialog) .reminder-form-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-/* Si no caben en una fila, cada uno ocupa la suya entera */
-@media (max-width: 480px) {
-  :where(.calendar-container, .week-view-popup, .dialog) .reminder-form-actions > button {
-    flex: 1 1 auto;
-  }
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-time {
-  color: var(--color-ink);
-  font-size: 0.9rem;
-  font-weight: 600;
-  padding: 4px 8px;
-  background: var(--color-card);
-  border: 1px solid var(--color-line);
-  border-radius: 4px;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-pill.status-1 {
-  /* Pendiente */
-  border-left: 3px solid var(--color-line);
-  background-color: var(--color-chosen);
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-pill.status-2 {
-  /* Completado */
-  border-left: 3px solid var(--color-ok);
-  background-color: var(--color-card);
-  opacity: 0.7;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-pill.status-3 {
-  /* Cancelado */
-  border-left: 3px solid var(--color-danger);
-  background-color: var(--color-card);
-  opacity: 0.7;
-  text-decoration: line-through;
-}
-
-/* Ajustar el tamaño de los días para acomodar los recordatorios */
-
-:where(.calendar-container, .week-view-popup) .reminder-card {
-  background: var(--color-card);
-  padding: 8px;
-  border-radius: 4px;
-  margin-bottom: 10px;
-  font-size: 0.9em;
-}
-
-:where(.calendar-container, .week-view-popup, .dialog) .reminder-form input,
-:where(.calendar-container, .week-view-popup, .dialog) .reminder-form textarea {
-  margin-bottom: 15px;
-}
-
-:where(.calendar-container, .week-view-popup, .dialog) .reminder-form textarea {
-  min-height: 100px;
-  resize: none;
-}
-
-:where(.calendar-container, .week-view-popup, .dialog) .reminder-form input[type='text'],
-:where(.calendar-container, .week-view-popup, .dialog) .reminder-form textarea,
-:where(.calendar-container, .week-view-popup, .dialog) .reminder-form input[type='date'],
-:where(.calendar-container, .week-view-popup, .dialog) .reminder-form input[type='time'],
-:where(.calendar-container, .week-view-popup, .dialog) .reminder-form select {
-  width: 100%;
-  padding: 10px;
-}
-
-:where(.calendar-container, .week-view-popup, .dialog) .reminder-form input[type='date'],
-:where(.calendar-container, .week-view-popup, .dialog) .reminder-form input[type='time'],
-:where(.calendar-container, .week-view-popup) .reminder-edit-content input[type='date'],
-:where(.calendar-container, .week-view-popup) .reminder-edit-content input[type='time'] {
-  width: 100%;
-  padding: 10px;
-  height: 40px;
-}
-
-/* Estilos para el popup */
-:where(.calendar-container, .week-view-popup) .reminder-popup-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 1000;
-  background: rgba(0, 0, 0, 0.7);
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-popup-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 1000;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-popup {
-  background: var(--color-page);
-  border-radius: 8px;
-  padding: 20px;
-  min-width: 400px;
-  max-width: 700px;
-  max-height: 85vh;
-  overflow-y: auto;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-popup-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--color-line);
-  margin-bottom: 20px;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-popup-header h3 {
-  color: var(--color-ink);
-  font-size: 1.5em;
-  margin: 0;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-popup-header button {
-  background: none;
-  border: none;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-popup-content {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-popup-item {
-  background: var(--color-card);
-  border: 1px solid var(--color-line);
-  border-radius: 8px;
-  padding: 20px;
-  margin-bottom: 15px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-popup-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 15px;
-  padding-top: 15px;
-  border-top: 1px solid var(--color-line);
-  gap: 20px;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-info {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 1;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-actions {
-  display: flex;
-  gap: 10px;
-  margin-left: auto;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-actions button {
-  padding: 6px 16px;
-  min-width: 100px;
-}
-
-/* Estilos específicos para cada estado */
-:where(.calendar-container, .week-view-popup) .reminder-popup-item.status-1 {
-  border-left: 3px solid var(--color-line);
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-popup-item.status-2 {
-  border-left: 3px solid var(--color-ok);
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-popup-item.status-3 {
-  border-left: 3px solid var(--color-danger);
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-status {
-  color: var(--color-ink);
-  padding: 4px 8px;
-  border-radius: 4px;
-  font-size: 0.9em;
-  background: var(--color-chosen);
-  border: 1px solid var(--color-line);
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-popup-details {
-  flex: 1;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-popup-title {
-  color: var(--color-ink);
-  font-size: 1.2em;
-  font-weight: bold;
-  margin-bottom: 10px;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-popup-description {
-  color: var(--color-ink);
-  line-height: 1.5;
-  margin-bottom: 15px;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-popup-item .edit-button {
-  padding: 8px 16px;
-  align-self: flex-end;
-  width: 30%;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-popup-actions {
-  display: flex;
-  gap: 10px;
-  width: 100%;
-  justify-content: space-between;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-popup-actions button {
-  flex: 1;
-  padding: 10px;
-}
-
-/* Mini Calendar */
-
-:where(.calendar-container, .week-view-popup) .mini-calendar-container {
-  width: 100%;
-  max-width: 400px;
-  padding: 12px;
-  border-radius: 8px;
-  background: var(--color-card);
-  color: var(--color-ink);
-}
-
-:where(.calendar-container, .week-view-popup) .mini-calendar-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-}
-
-:where(.calendar-container, .week-view-popup) .mini-calendar-header span {
-  font-weight: bold;
-}
-
-:where(.calendar-container, .week-view-popup) .mini-calendar-header .nav-button {
-  min-width: 40px;
-  height: 32px;
-  padding: 4px 12px;
-}
-
-:where(.calendar-container, .week-view-popup) .mini-calendar-weekdays {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 2px;
-  margin-bottom: 4px;
-  text-align: center;
-}
-
-:where(.calendar-container, .week-view-popup) .mini-weekday {
-  font-size: 0.9rem;
-  color: var(--color-muted);
-  padding: 4px 0;
-}
-
-:where(.calendar-container, .week-view-popup) .mini-calendar-days {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 2px;
-  padding: 4px;
-}
-
-:where(.calendar-container, .week-view-popup) .mini-day {
-  aspect-ratio: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  border-radius: 4px;
-  font-size: 1em;
-  padding: 4px;
-  min-height: 28px;
-}
-
-:where(.calendar-container, .week-view-popup) .mini-day:hover {
-  background: var(--color-chosen);
-  color: var(--color-ink);
-}
-
-:where(.calendar-container, .week-view-popup) .mini-day.other-month {
-  color: var(--color-muted);
-}
-
-:where(.calendar-container, .week-view-popup) .mini-day.today {
-  border: 1px solid var(--color-line);
-}
-
-:where(.calendar-container, .week-view-popup) .mini-day.selected {
-  background-color: var(--color-chosen);
-  color: var(--color-gold);
-  font-weight: bold;
-}
-
-:where(.calendar-container, .week-view-popup) .mini-day.has-reminders {
-  background: var(--color-chosen);
-  font-weight: bold;
-}
-
-/* Fecha y hora van en una línea si caben enteras; si no, la hora baja */
-:where(.calendar-container, .week-view-popup, .dialog) .date-input {
-  flex: 1 1 170px;
-}
-
-:where(.calendar-container, .week-view-popup, .dialog) .time-checkbox-container {
-  display: flex;
-  flex: 1 1 240px;
-  align-items: center;
-  gap: 10px;
-}
-
-:where(.calendar-container, .week-view-popup, .dialog) .time-checkbox-container .checkbox-label {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-/* La regla general de los campos del formulario les da todo el ancho */
-:where(.calendar-container, .week-view-popup, .dialog)
-  .time-checkbox-container
-  .checkbox-label
-  input[type='checkbox'] {
-  width: auto;
-  margin: 0;
-}
-
-:where(.calendar-container, .week-view-popup, .dialog) .checkbox-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--color-ink);
-  cursor: pointer;
-}
-
-:where(.calendar-container, .week-view-popup, .dialog) .date-time-container {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 15px;
-  width: 100%;
-  align-items: center;
-}
-
-:where(.calendar-container, .week-view-popup) .time-input-group {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-:where(.calendar-container, .week-view-popup) .time-input-group label {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--color-ink);
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-card.focused {
-  background: var(--color-page);
-  border: 1px solid var(--color-gold);
-  border-radius: 8px;
-  padding: 30px;
-  width: min(500px, 90vw);
-  max-height: 90vh;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  z-index: 1001;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-card.focused h3 {
-  color: var(--color-gold);
-  font-size: 1.5em;
-  text-align: center;
-  margin-bottom: 5px;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-card.focused p {
-  font-size: 1.2em;
-  color: var(--color-ink);
-  line-height: 1.6;
-  padding: 20px;
-  background: var(--color-card);
-  border-radius: 8px;
-  margin-bottom: 20px;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-card.focused .edit-button {
-  background: var(--color-chosen);
-  color: var(--color-gold);
-  width: 100%;
-  margin-top: 20px;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-card.focused .reminder-popup-actions {
-  display: flex;
-  gap: 10px;
-}
-
-/* Estilos para los inputs en el popup */
-:where(.calendar-container, .week-view-popup) .reminder-card.focused input,
-:where(.calendar-container, .week-view-popup) .reminder-card.focused textarea {
-  width: 100%;
-  padding: 12px;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-card.focused input {
-  margin-bottom: 15px;
-  text-align: center;
-  font-weight: 500;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-card.focused textarea {
-  min-height: 150px;
-  resize: none;
-  line-height: 1.5;
-  margin-bottom: 20px;
-}
-
-/* Estilos para los botones */
-
-:where(.calendar-container, .week-view-popup) .reminder-popup-actions button:last-child {
-  background: transparent;
-}
-
-/* Estilos para el modo visualización */
-:where(.calendar-container, .week-view-popup) .reminder-view-content {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
-  max-height: calc(90vh - 60px);
-  overflow-y: auto;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-view-content h3 {
-  color: var(--color-ink);
-  font-size: 1.8em;
-  text-align: center;
-  margin-bottom: 10px;
-  width: 100%;
-  padding: 10px;
-  border-bottom: 1px solid var(--color-line);
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-view-content .reminder-description {
-  background: var(--color-card);
-  border: 1px solid var(--color-line);
-  border-radius: 4px;
-  padding: 15px;
-  color: var(--color-ink);
-  line-height: 1.6;
-  overflow-y: auto;
-  white-space: pre-wrap;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-view-content .edit-button {
-  padding: 12px 24px;
-  width: 100%;
-  max-width: 200px;
-  margin-top: 10px;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-view-content .delete-button {
-  position: absolute;
-  bottom: 20px;
-  right: 20px;
-  padding: 10px 20px;
-  z-index: 2;
-}
-
-/* Estilos para el modo edición */
-:where(.calendar-container, .week-view-popup) .reminder-edit-content {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-edit-content input,
-:where(.calendar-container, .week-view-popup) .reminder-edit-content textarea {
-  width: 100%;
-  padding: 12px;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-edit-content input {
-  width: 100%;
-  padding: 12px;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-edit-content textarea {
-  width: 100%;
-  min-height: 100px;
-  max-height: calc(70vh - 200px);
-  resize: vertical;
-  padding: 12px;
-  line-height: 1.5;
-  overflow-y: auto;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-datetime {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 4px;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-date {
-  padding: 5px 10px;
-  background: var(--color-card);
-  border: 1px solid var(--color-line);
-  border-radius: 4px;
-}
-
-:where(.calendar-container, .week-view-popup) .reminder-date,
-:where(.calendar-container, .week-view-popup) .reminder-time {
-  padding: 5px 10px;
-  background: var(--color-card);
-  border: 1px solid var(--color-line);
-  border-radius: 4px;
-  color: var(--color-ink);
-}
-
-/* Estilo para el selector de estado */
-:where(.calendar-container, .week-view-popup, .dialog) .status-selector {
-  width: 100%;
-  padding: 10px;
-  height: 40px;
-}
-
-:where(.calendar-container, .week-view-popup, .dialog) .status-selector option {
-  background: var(--color-card);
-  color: var(--color-ink);
-}
-
-/* Estilos para el checkbox de notificación por email */
-:where(.calendar-container, .week-view-popup, .dialog) .form-check.email-notification-check {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  padding: 10px;
-  background: var(--color-card);
-  border: 1px solid var(--color-line);
-  border-radius: 4px;
-}
-
-:where(.calendar-container, .week-view-popup, .dialog)
-  .form-check.email-notification-check
-  input[type='checkbox'] {
-  margin: 0;
-  accent-color: var(--color-gold);
-  height: 18px;
-  width: 18px;
-  cursor: pointer;
-}
-
-:where(.calendar-container, .week-view-popup, .dialog) .form-check.email-notification-check label {
-  color: var(--color-ink);
-  cursor: pointer;
-  font-weight: 500;
-  margin: 0;
-}
-
-/* Estilos para el indicador de estado de notificación */
-:where(.calendar-container, .week-view-popup) .reminder-notification-status {
-  display: flex;
-  align-items: center;
-  margin: 15px 0;
-  padding: 10px;
-  border-radius: 4px;
-  background: var(--color-card);
-  border: 1px solid var(--color-line);
-}
-
-:where(.calendar-container, .week-view-popup) .email-notification-active {
-  color: var(--color-ok);
-  font-weight: 500;
-  display: flex;
-  align-items: center;
-}
-
-:where(.calendar-container, .week-view-popup) .email-notification-active::before {
-  content: '✓';
-  margin-right: 8px;
-  font-weight: bold;
-  color: var(--color-ok);
-}
-
-:where(.calendar-container, .week-view-popup) .email-notification-inactive {
-  color: var(--color-muted);
-  font-weight: 500;
-  display: flex;
-  align-items: center;
-}
-
-:where(.calendar-container, .week-view-popup) .email-notification-inactive::before {
-  content: '✗';
-  margin-right: 8px;
-  font-weight: bold;
-  color: var(--color-muted);
-}
-
-/* Estilos para la vista de recordatorio en el popup */
-:where(.calendar-container, .week-view-popup) .reminder-pill .notification-indicator {
-  width: 8px;
-  height: 8px;
-  background-color: var(--color-card);
-  border-radius: 50%;
-  margin-left: 5px;
-  display: inline-block;
-}
-
-/* Indicador de notificación en el título del popup */
-:where(.calendar-container, .week-view-popup) .reminder-popup-title .notification-indicator {
-  width: 8px;
-  height: 8px;
-  background-color: var(--color-card);
-  border-radius: 50%;
-  margin-left: 8px;
-  display: inline-block;
-  vertical-align: middle;
-}
-
-/* Estilos para el dashboard de recordatorios */
-
-:where(.calendar-container, .week-view-popup) .reminder-dashboard {
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
-  width: 100%;
-  min-width: 0;
-  padding: 16px;
-  border-radius: 8px;
-  background: var(--color-card);
-}
-:where(.calendar-container, .week-view-popup) .dashboard-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-:where(.calendar-container, .week-view-popup) .dashboard-table-container {
-  overflow-x: auto;
-  max-height: 400px;
-  overflow-y: auto;
-}
-
-:where(.calendar-container, .week-view-popup) .dashboard-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-:where(.calendar-container, .week-view-popup) .dashboard-table th {
-  background: var(--color-card);
-  color: var(--color-ink);
-  font-weight: 600;
-  padding: 12px 15px;
-  text-align: left;
-  cursor: pointer;
-  border-bottom: 2px solid var(--color-line);
-}
-
-:where(.calendar-container, .week-view-popup) .dashboard-table th:hover {
-  background: var(--color-chosen);
-}
-
-:where(.calendar-container, .week-view-popup) .dashboard-table td {
-  padding: 10px 15px;
-  border-bottom: 1px solid var(--color-line);
-  color: var(--color-ink);
-}
-
-:where(.calendar-container, .week-view-popup) .dashboard-row {
-  cursor: pointer;
-}
-
-:where(.calendar-container, .week-view-popup) .dashboard-row:hover {
-  background: var(--color-chosen);
-}
-
-:where(.calendar-container, .week-view-popup) .dashboard-row.status-1 {
-  border-left: 3px solid var(--color-line);
-}
-
-:where(.calendar-container, .week-view-popup) .dashboard-row.status-2 {
-  border-left: 3px solid var(--color-ok);
-  opacity: 0.7;
-}
-
-:where(.calendar-container, .week-view-popup) .dashboard-row.status-3 {
-  border-left: 3px solid var(--color-danger);
-  opacity: 0.7;
-  text-decoration: line-through;
-}
-
-:where(.calendar-container, .week-view-popup) .dashboard-time {
-  display: block;
-  font-size: 0.85em;
-  color: var(--color-muted);
-  margin-top: 3px;
-}
-
-:where(.calendar-container, .week-view-popup) .dashboard-title {
-  overflow-wrap: anywhere;
-}
-
-:where(.calendar-container, .week-view-popup) .dashboard-status {
-  padding: 4px 8px;
-  border-radius: 4px;
-  font-size: 0.85em;
-  display: inline-block;
-  white-space: nowrap;
-}
-
-:where(.calendar-container, .week-view-popup) .dashboard-status.status-1 {
-  background: var(--color-chosen);
-  color: var(--color-ink);
-}
-
-:where(.calendar-container, .week-view-popup) .dashboard-status.status-2 {
-  background: var(--color-card);
-  color: var(--color-ok);
-}
-
-:where(.calendar-container, .week-view-popup) .dashboard-status.status-3 {
-  background: var(--color-card);
-  color: var(--color-danger);
-}
-
-:where(.calendar-container, .week-view-popup) .no-reminders {
-  text-align: center;
-  padding: 20px;
-  color: var(--color-muted);
-}
-
-/* Estilos para el encabezado fijo */
-:where(.calendar-container, .week-view-popup) .sticky-header {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  background-color: var(--color-card);
-  border-left: 3px solid var(--color-line);
-}
-
-:where(.calendar-container, .week-view-popup) .sticky-header th {
-  position: sticky;
-  top: 0;
-  background-color: var(--color-card);
-}
-
-/* Estilos para el filtro de fecha con el prefijo rd- */
-
-:where(.calendar-container, .week-view-popup) .rd-filter-badge {
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  width: 8px;
-  height: 8px;
-  background-color: var(--color-gold);
-  border-radius: 50%;
-}
-
-:where(.calendar-container, .week-view-popup) .rd-mini-calendar-dropdown {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  z-index: 100;
-  width: 270px;
-  margin-top: 5px;
-  padding: 10px;
-  border: 1px solid var(--color-line);
-  border-radius: 4px;
-  background-color: var(--color-card);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-}
-
-:where(.calendar-container, .week-view-popup) .rd-mini-calendar-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 10px;
-  color: var(--color-ink);
-}
-
-:where(.calendar-container, .week-view-popup) .rd-nav-button {
-  background: none;
-  border: none;
-}
-
-:where(.calendar-container, .week-view-popup) .rd-mini-calendar-weekdays {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  text-align: center;
-  font-weight: bold;
-  margin-bottom: 5px;
-}
-
-:where(.calendar-container, .week-view-popup) .rd-mini-calendar-days {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 2px;
-}
-
-:where(.calendar-container, .week-view-popup) .rd-mini-day {
-  padding: 0;
-  width: 100%;
-  height: 30px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  border-radius: 4px;
-  color: var(--color-ink);
-}
-
-:where(.calendar-container, .week-view-popup) .rd-mini-day:hover {
-  background-color: var(--color-chosen);
-}
-
-:where(.calendar-container, .week-view-popup) .rd-mini-day.rd-other-month {
-  color: var(--color-muted);
-}
-
-:where(.calendar-container, .week-view-popup) .rd-mini-day.rd-today {
-  font-weight: bold;
-  border: 1px solid var(--color-line);
-}
-
-:where(.calendar-container, .week-view-popup) .rd-mini-day.rd-start-date,
-:where(.calendar-container, .week-view-popup) .rd-mini-day.rd-end-date {
-  background-color: var(--color-chosen);
-  color: var(--color-gold);
-}
-
-:where(.calendar-container, .week-view-popup) .rd-mini-day.rd-in-range {
-  background-color: var(--color-chosen);
-}
-
-:where(.calendar-container, .week-view-popup) .rd-date-range-info {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--color-line);
-  color: var(--color-ink);
-}
-
-:where(.calendar-container, .week-view-popup) .rd-clear-filter-btn {
-  background: none;
-  border: none;
-  color: var(--color-danger);
-}
-
-:where(.calendar-container, .week-view-popup) .rd-mini-weekday {
-  text-align: center;
-  font-size: 12px;
-  color: var(--color-ink);
-}
-
-/* Media Queries para dispositivos móviles */
-@media screen and (max-width: 768px) {
-  /* Contenedor principal */
-  .calendar-container {
-    padding: 12px 10px;
+  .week-nav > .pill {
+    order: 1;
+    margin: 0 0 0 8px;
   }
 
-  /* Popup de recordatorios */
-  :where(.calendar-container, .week-view-popup) .reminder-popup {
-    min-width: 90%;
-    max-width: 95%;
-    padding: 15px;
+  .quick-add {
+    gap: 4px;
   }
 
-  :where(.calendar-container, .week-view-popup) .reminder-popup-header h3 {
-    font-size: 1.2em;
-  }
-
-  /* Formulario de recordatorios */
-
-  :where(.calendar-container, .week-view-popup, .dialog) .date-time-container {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  :where(.calendar-container, .week-view-popup, .dialog) .date-input,
-  :where(.calendar-container, .week-view-popup, .dialog) .time-checkbox-container {
-    flex: none;
-    width: 100%;
-  }
-
-  /* Dashboard de recordatorios */
-  :where(.calendar-container, .week-view-popup) .dashboard-header {
-    flex-direction: column;
-    align-items: stretch;
-  }
-}
-
-/* Ajustes para la vista de día expandida */
-@media screen and (max-width: 480px) {
-  :where(.calendar-container, .week-view-popup) .reminder-popup-item {
+  .quick-add > .btn-primary {
+    width: 44px;
+    min-height: 44px;
     padding: 10px;
   }
 
-  :where(.calendar-container, .week-view-popup) .reminder-popup-actions {
-    flex-direction: column;
-    gap: 8px;
+  .quick-add > .btn-primary > span {
+    display: none;
   }
 
-  :where(.calendar-container, .week-view-popup) .reminder-popup-actions button {
-    width: 100%;
+  .quick-add > .btn-primary > svg {
+    display: block;
+    margin: auto;
   }
 
-  /* Ajustes para el detalle de recordatorio */
-  :where(.calendar-container, .week-view-popup) .reminder-card.focused {
-    width: 95vw;
-    padding: 15px;
-  }
-}
-
-@media screen and (max-width: 480px) {
-  /* Ajustes para el dashboard en móvil */
-  :where(.calendar-container, .week-view-popup) .dashboard-table {
-    font-size: 0.9rem;
+  .reminder-open {
+    min-height: 44px;
+    padding: 10px 0;
   }
 
-  :where(.calendar-container, .week-view-popup) .dashboard-table th,
-  :where(.calendar-container, .week-view-popup) .dashboard-table td {
-    padding: 8px 6px;
+  .next-time {
+    padding-left: 52px;
   }
 
-  /* Ajustar tamaño de los días en el mini calendario */
-  :where(.calendar-container, .week-view-popup) .mini-day {
-    min-height: 24px;
-    font-size: 0.9em;
-  }
-}
-
-/* Estilos para reorganizar el dashboard */
-
-:where(.calendar-container, .week-view-popup) .dashboard-filter-container {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-:where(.calendar-container, .week-view-popup) .dashboard-search-container {
-  flex: 1;
-  min-width: 200px;
-  max-width: 400px;
-}
-
-:where(.calendar-container, .week-view-popup) .dashboard-filter {
-  padding: 8px 12px;
-  border-radius: 4px;
-  border: 1px solid var(--color-line);
-  background: var(--color-card);
-  color: var(--color-ink);
-  min-width: 150px;
-}
-
-:where(.calendar-container, .week-view-popup) .dashboard-search {
-  padding: 8px 12px;
-  border-radius: 4px;
-  border: 1px solid var(--color-line);
-  background: var(--color-card);
-  color: var(--color-ink);
-  width: 100%;
-}
-
-/* Ajustes para dispositivos móviles */
-@media screen and (max-width: 768px) {
-  :where(.calendar-container, .week-view-popup) .dashboard-filter-container {
-    width: 100%;
-    justify-content: space-between;
+  .reminder-extra {
+    min-height: 36px;
+    padding: 2px 12px;
+    border-radius: 18px;
   }
 
-  :where(.calendar-container, .week-view-popup) .dashboard-search-container {
-    width: 100%;
-    max-width: none;
-  }
-
-  :where(.calendar-container, .week-view-popup) .dashboard-filter {
-    flex: 1;
-  }
-}
-
-/* Estilos específicos para pantallas pequeñas */
-@media screen and (max-width: 480px) {
-  :where(.calendar-container, .week-view-popup) .dashboard-filter-container {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  :where(.calendar-container, .week-view-popup) .rd-date-filter-container {
-    width: 100%;
-    display: flex;
-    justify-content: center;
-  }
-
-  :where(.calendar-container, .week-view-popup) .rd-date-filter-button {
-    width: 100%;
+  .reminder-steps label {
     min-height: 44px;
   }
-}
-
-/* Ajustes para el filtro de fecha y el calendario */
-:where(.calendar-container, .week-view-popup) .rd-date-filter-container {
-  position: relative;
-  display: inline-block;
-}
-
-:where(.calendar-container, .week-view-popup) .rd-date-filter-button {
-  background-color: transparent;
-  padding: 8px 12px;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-:where(.calendar-container, .week-view-popup) .rd-date-filter-button i {
-  margin-right: 5px;
-}
-
-:where(.calendar-container, .week-view-popup) .rd-date-filter-button.rd-active {
-  background-color: var(--color-chosen);
-}
-
-/* Con la lista estrecha no cabe hacia la derecha: el calendario se abre hacia dentro */
-@media screen and (max-width: 1279px) {
-  :where(.calendar-container, .week-view-popup) .rd-mini-calendar-dropdown {
-    right: 0;
-    left: auto;
-  }
-}
-
-/* En dispositivos móviles, ajustar la posición del dropdown */
-@media screen and (max-width: 480px) {
-  :where(.calendar-container, .week-view-popup) .rd-mini-calendar-dropdown {
-    left: 50%;
-    transform: translateX(-50%);
-    width: 90%;
-    max-width: 300px;
-  }
-}
-
-:where(.calendar-container, .week-view-popup) .dashboard-table :is(th, .dashboard-title) button {
-  width: 100%;
-  padding: 4px 0;
-  text-align: left;
-  border-color: transparent;
-  color: inherit;
-  overflow-wrap: anywhere;
 }

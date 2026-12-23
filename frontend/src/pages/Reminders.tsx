@@ -1,507 +1,291 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
-import { getFriendlyErrorMessage } from '../utils/errorMessages';
-import { confirmDialog } from '../utils/confirmDialog';
-import { tokenStore } from '../services/tokenStore';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { calendarService } from '../services/api';
-import { Reminder, NewReminder, EditingReminder, UpdateReminderData } from '../types';
+import { FaCalendarWeek, FaListUl, FaSearch, FaTimes } from 'react-icons/fa';
+import { useLocation } from 'react-router-dom';
+import { Month } from '../components/Reminders/Month';
+import { plain } from '../components/Reminders/plain';
+import { EMPTY_DRAFT, QuickAdd } from '../components/Reminders/QuickAdd';
+import {
+  addDays,
+  dayOf,
+  isDay,
+  isPending,
+  nextTimes,
+  weekStart,
+} from '../components/Reminders/reminderDates';
+import { ReminderEditor } from '../components/Reminders/ReminderEditor';
+import type { ReminderDraft } from '../components/Reminders/reminderForm';
+import type { RowActions } from '../components/Reminders/ReminderRow';
+import { RemindersList } from '../components/Reminders/RemindersList';
+import { RemindersWeek, WeekNav } from '../components/Reminders/RemindersWeek';
+import { useFolders } from '../contexts/FoldersContext';
+import { useKeepFocus } from '../hooks/useKeepFocus';
+import { useNow } from '../hooks/useNow';
+import { NEW_REMINDER, useOpenReminder } from '../hooks/useOpenReminder';
+import { useReminders } from '../hooks/useReminders';
+import { useRemindersView } from '../hooks/useRemindersView';
+import { useWide } from '../hooks/useWide';
+import type { Reminder } from '../types';
+import { noteTitle } from '../utils/noteTitle';
 import '../styles/reminders.css';
 
-// Importar componentes
-import ReminderForm from '../components/Reminders/ReminderForm';
-import ReminderDetail from '../components/Reminders/ReminderDetail';
-import ReminderPopup from '../components/Reminders/ReminderPopup';
-import MiniCalendar from '../components/Reminders/MiniCalendar';
-import WeekView from '../components/Reminders/WeekView';
-import ReminderDashboard from '../components/Reminders/ReminderDashboard';
-import { getWeekStart, reminderDateTime } from '../components/Reminders/ReminderUtils';
+const contains = (reminder: Reminder, query: string) =>
+  plain(
+    [
+      reminder.title,
+      reminder.description,
+      ...reminder.steps.map(step => step.text),
+      reminder.note && !reminder.note.isDeleted && noteTitle(reminder.note),
+    ]
+      .filter(Boolean)
+      .join('\n')
+  ).includes(query);
 
-const Reminders: React.FC = () => {
+export default function Reminders() {
+  const now = useNow();
+  const today = dayOf(now);
+  const wide = useWide();
   const location = useLocation();
-  const requestedDate = new URLSearchParams(location.search).get('date');
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
-  const [hasLoaded, setHasLoaded] = useState(false);
-  const [showForm, setShowForm] = useState(false);
-  const [loadAttempt, setLoadAttempt] = useState(0);
-  const [selectedDate, setSelectedDate] = useState(new Date());
-  const [reminders, setReminders] = useState<Reminder[]>([]);
-  const [selectedStatus, setSelectedStatus] = useState<number>(1);
-  const [expandedDay, setExpandedDay] = useState<Date | null>(null);
-  const [focusedReminder, setFocusedReminder] = useState<Reminder | null>(null);
-  const [editingReminder, setEditingReminder] = useState<EditingReminder | null>(null);
-  const [editingStatus, setEditingStatus] = useState<number>(focusedReminder?.statusId || 1);
-  const [isFromPopup, setIsFromPopup] = useState(false);
-  const [newReminder, setNewReminder] = useState<NewReminder>({
-    title: '',
-    description: '',
-    date: new Date(),
-    time: '',
-    statusId: 1,
-    hasTime: false,
-    sendEmail: false,
+  const [view, chooseView] = useRemindersView();
+  const [asked] = useState(() => {
+    const date = new URLSearchParams(location.search).get('date');
+    return isDay(date) ? date : null;
   });
-  const current = useRef({
-    focusedReminder,
-    editingReminder,
-    editingStatus,
-    expandedDay,
-    reminders,
-    location,
-    newReminder,
-    live: true,
-  });
-  current.current = {
-    focusedReminder,
-    editingReminder,
-    editingStatus,
-    expandedDay,
-    reminders,
-    location,
-    newReminder,
-    live: true,
-  };
+  // En la lista, null es "todos"; en la semana, "hoy".
+  const [day, setDay] = useState(asked);
+  const [weekDay, setWeekDay] = useState(asked);
+  const [search, setSearch] = useState('');
+  const query = plain(search.trim());
+  const lookedAt = weekDay ?? today;
+  const range =
+    view === 'week'
+      ? { from: weekStart(lookedAt), to: addDays(weekStart(lookedAt), 6) }
+      : day
+        ? { from: day, to: day }
+        : {};
+
+  const data = useReminders({ ...range, search, today });
+  const { reminders, byId, loaded, busy, toggle, toggleStep, save, remove } = data;
+  const { groups } = useFolders();
+  const folders = useMemo(() => new Map(groups.map(group => [group.id, group])), [groups]);
+
+  const opened = useOpenReminder();
+  const [quick, setQuick] = useState(EMPTY_DRAFT);
+  const [draft, setDraft] = useState<{ fields: ReminderDraft; quick: boolean } | null>(null);
+  const isNew = opened.id === NEW_REMINDER;
   useEffect(() => {
-    current.current.live = true;
-    return () => {
-      current.current.live = false;
-    };
-  }, []);
+    if (opened.id === null) setDraft(null);
+  }, [opened.id]);
+  const openNew = (fields: ReminderDraft, fromQuick = false) => {
+    setDraft({ fields, quick: fromQuick });
+    opened.open(NEW_REMINDER);
+  };
+  const addDay = day && day > today ? day : today;
 
-  const [currentMonth, setCurrentMonth] = useState(() => {
-    const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), 1);
-  });
-
+  // El abierto sigue en pantalla aunque salga de la lista (al borrarlo, o al cambiar de semana).
+  const shown = useRef<Reminder | null>(null);
+  const current = opened.id === null || isNew ? null : byId.get(opened.id);
+  if (current) shown.current = current;
+  else if (shown.current?.id !== opened.id) shown.current = null;
+  const open = shown.current;
+  const { leave, dirty, id: openId } = opened;
   useEffect(() => {
-    let active = true;
-    const loadReminders = async () => {
-      setLoading(true);
-      setLoadError('');
-      try {
-        // Obtener el primer día de la semana actual
-        const weekStart = getWeekStart(selectedDate);
-        const weekEnd = new Date(weekStart);
-        weekEnd.setDate(weekStart.getDate() + 6);
+    if (loaded && openId !== null && openId !== NEW_REMINDER && !open) leave();
+  }, [loaded, openId, open, leave]);
+  const onDirty = useCallback(
+    (changed: boolean) => {
+      dirty.current = changed;
+    },
+    [dirty]
+  );
 
-        // Obtener el primer y último día del mes visible
-        const monthStart = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
-        const monthEnd = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0);
-
-        // Calcular el rango más amplio que incluya tanto la semana como el mes
-        const startDate = new Date(Math.min(weekStart.getTime(), monthStart.getTime()));
-        startDate.setDate(startDate.getDate() - 7); // Una semana extra antes
-
-        const endDate = new Date(Math.max(weekEnd.getTime(), monthEnd.getTime()));
-        endDate.setDate(endDate.getDate() + 7); // Una semana extra después
-
-        const response = await calendarService.getReminders({
-          startDate,
-          endDate,
-        });
-
-        if (response && response.reminders) {
-          const transformedReminders = response.reminders.map((reminder: Reminder) => ({
-            ...reminder,
-            dateTime: new Date(reminder.dateTime),
-          }));
-
-          if (active) {
-            setReminders(transformedReminders);
-            setHasLoaded(true);
-          }
-        }
-      } catch {
-        if (active) setLoadError('No se pudieron cargar los recordatorios');
-      } finally {
-        if (active) setLoading(false);
+  const root = useRef<HTMLDivElement>(null);
+  useKeepFocus(root, '.reminder-check');
+  const searchInput = useRef<HTMLInputElement>(null);
+  const clearSearch = () => {
+    setSearch('');
+    searchInput.current?.focus();
+  };
+  const marked = useCallback(
+    (from: string, to: string) => {
+      const days = new Set<string>();
+      for (const reminder of reminders.filter(isPending)) {
+        const own = dayOf(reminder.dateTime);
+        if (own >= from && own <= to) days.add(own);
+        nextTimes(reminder, from, to).forEach(next => days.add(next));
       }
-    };
-
-    loadReminders();
-    return () => {
-      active = false;
-    };
-  }, [currentMonth, selectedDate, loadAttempt]);
-
-  useEffect(() => {
-    if (!requestedDate || !/^\d{4}-\d{2}-\d{2}$/.test(requestedDate)) return;
-    const date = new Date(`${requestedDate}T12:00:00`);
-    if (!Number.isFinite(date.getTime())) return;
-    setSelectedDate(date);
-    setNewReminder(previous => ({ ...previous, date }));
-    setCurrentMonth(new Date(date.getFullYear(), date.getMonth(), 1));
-    setExpandedDay(date);
-  }, [requestedDate]);
-
-  // Restaurar overflow al desmontar para evitar que el scroll quede bloqueado
-  useEffect(() => {
-    return () => {
-      document.body.style.overflow = '';
-    };
-  }, []);
-
-  useEffect(() => {
-    if (editingReminder) {
-      const textarea = document.querySelector(
-        '.reminder-edit-content textarea'
-      ) as HTMLTextAreaElement;
-      if (textarea) {
-        textarea.style.height = 'auto';
-        textarea.style.height = `${textarea.scrollHeight}px`;
-      }
-    }
-  }, [editingReminder]);
-
-  const closeForm = () => {
-    setNewReminder({
-      title: '',
-      description: '',
-      date: selectedDate,
-      time: '',
-      statusId: 1,
-      hasTime: false,
-      sendEmail: false,
-    });
-    setSelectedStatus(1);
-    setShowForm(false);
+      return days;
+    },
+    [reminders]
+  );
+  const found = useMemo(
+    () => (query ? reminders.filter(reminder => contains(reminder, query)) : reminders),
+    [reminders, query]
+  );
+  const actions: RowActions = {
+    now,
+    busy,
+    folders,
+    onToggle: reminder => void toggle(reminder),
+    onToggleStep: (reminder, stepId, done) => void toggleStep(reminder, stepId, done),
+    onOpen: opened.open,
   };
-
-  const cancelForm = async () => {
-    const epoch = tokenStore.epoch();
-    const asked = current.current.newReminder;
-    if (
-      (asked.title.trim() || asked.description.trim()) &&
-      !(await confirmDialog({
-        title: 'Descartar recordatorio',
-        message: '¿Descartar el recordatorio? Se perderá lo que has escrito.',
-        confirmText: 'Descartar',
-        danger: true,
-      }))
-    )
-      return;
-    if (
-      !current.current.live ||
-      epoch !== tokenStore.epoch() ||
-      asked !== current.current.newReminder
-    )
-      return;
-    closeForm();
+  const choose = (next: typeof view) => {
+    if (next === view) return;
+    if (next === 'week' && day) setWeekDay(day);
+    if (next === 'list') setDay(null);
+    chooseView(next);
   };
-
-  const handleCreateReminder = async () => {
-    try {
-      if (!newReminder.title) {
-        toast.error('Por favor ingresa un título');
-        return;
-      }
-
-      const dateTime = reminderDateTime(newReminder);
-
-      const reminderData = {
-        title: newReminder.title,
-        description: newReminder.description,
-        dateTime: dateTime,
-        statusId: selectedStatus,
-        hasTime: newReminder.hasTime,
-        sendEmail: newReminder.sendEmail,
-      };
-
-      const response = await calendarService.createReminder(reminderData);
-
-      if (response.reminder) {
-        setReminders(previous => [
-          ...previous,
-          { ...response.reminder, dateTime: new Date(response.reminder.dateTime) },
-        ]);
-        toast.success('Recordatorio creado');
-        closeForm();
-      }
-    } catch (error) {
-      console.error('Error:');
-      toast.error(getFriendlyErrorMessage(error, 'No se pudo crear el recordatorio'));
-    }
-  };
-
-  const handleDeleteReminder = async (id: string) => {
-    const epoch = tokenStore.epoch();
-    const asked = current.current;
-    const accepted = await confirmDialog({
-      title: 'Eliminar recordatorio',
-      message: '¿Eliminar este recordatorio? Esta acción no se puede deshacer.',
-      confirmText: 'Eliminar',
-      danger: true,
-    });
-    if (
-      !accepted ||
-      epoch !== tokenStore.epoch() ||
-      !current.current.live ||
-      current.current.location !== asked.location ||
-      current.current.focusedReminder?.id !== asked.focusedReminder?.id ||
-      current.current.editingReminder !== asked.editingReminder ||
-      current.current.expandedDay?.getTime() !== asked.expandedDay?.getTime() ||
-      !(
-        current.current.reminders.some(reminder => reminder.id === id) ||
-        current.current.focusedReminder?.id === id
-      )
-    ) {
-      return;
-    }
-    try {
-      await calendarService.deleteReminder(id);
-      setReminders(prev => prev.filter(reminder => reminder.id !== id));
-      // Cerrar el popup o modal
-      setFocusedReminder(null);
-      setEditingReminder(null);
-      document.body.style.overflow = '';
-      toast.success('Recordatorio eliminado');
-    } catch (error) {
-      toast.error(getFriendlyErrorMessage(error, 'No se pudo eliminar el recordatorio'));
-    }
-  };
-
-  const handleDateSelect = (date: Date) => {
-    setSelectedDate(date);
-    setNewReminder(prev => ({
-      ...prev,
-      date: date,
-    }));
-
-    if (
-      date.getMonth() !== currentMonth.getMonth() ||
-      date.getFullYear() !== currentMonth.getFullYear()
-    ) {
-      setCurrentMonth(new Date(date.getFullYear(), date.getMonth(), 1));
-    }
-  };
-
-  const handleReminderClick = (reminder: Reminder, e: React.MouseEvent) => {
-    e.stopPropagation();
-    setFocusedReminder(reminder);
-    setEditingReminder(null);
-    setEditingStatus(reminder.statusId || 1);
-    document.body.style.overflow = 'hidden';
-  };
-
-  const handleSaveReminder = async () => {
-    if (!focusedReminder || !editingReminder) return;
-
-    try {
-      if (!Number.isFinite(editingReminder.dateTime.getTime()))
-        throw new Error('Elige una fecha válida');
-      const changedDate =
-        editingReminder.dateTime.getTime() !== new Date(focusedReminder.dateTime).getTime() ||
-        editingReminder.hasTime !== focusedReminder.hasTime;
-      if (
-        changedDate &&
-        editingReminder.hasTime &&
-        editingReminder.dateTime.getTime() <= Date.now()
-      )
-        throw new Error('Esa hora ya ha pasado');
-      const updatePayload: UpdateReminderData = {
-        title: editingReminder.title,
-        description: editingReminder.description,
-        dateTime: editingReminder.dateTime.toISOString(),
-        statusId: editingStatus,
-        hasTime: editingReminder.hasTime,
-        sendEmail: editingReminder.sendEmail,
-      };
-
-      const response = await calendarService.updateReminder(focusedReminder.id, updatePayload);
-
-      if (response?.reminder) {
-        // Actualizar el estado local
-        setReminders(prev =>
-          prev.map(reminder =>
-            reminder.id === focusedReminder.id
-              ? response.reminder // ya mapeado por calendarService.updateReminder
-              : reminder
-          )
-        );
-
-        toast.success('Recordatorio guardado');
-        setEditingReminder(null);
-        setFocusedReminder(null);
-        document.body.style.overflow = '';
-      }
-    } catch (error) {
-      toast.error(getFriendlyErrorMessage(error, 'No se pudo guardar el recordatorio'));
-    }
-  };
-
-  const handleCloseReminder = async (keepDetail = false) => {
-    const epoch = tokenStore.epoch();
-    const asked = current.current;
-    if (
-      focusedReminder &&
-      editingReminder &&
-      (editingReminder.title !== focusedReminder.title ||
-        editingReminder.description !== (focusedReminder.description ?? '') ||
-        editingReminder.dateTime.getTime() !== new Date(focusedReminder.dateTime).getTime() ||
-        editingReminder.hasTime !== focusedReminder.hasTime ||
-        editingReminder.sendEmail !== (focusedReminder.sendEmail ?? false) ||
-        editingStatus !== focusedReminder.statusId)
-    ) {
-      if (
-        !(await confirmDialog({
-          title: 'Descartar cambios',
-          message: '¿Descartar los cambios del recordatorio? Se perderá lo que has escrito.',
-          confirmText: 'Descartar',
-          danger: true,
-        }))
-      )
-        return;
-    }
-    if (
-      !current.current.live ||
-      epoch !== tokenStore.epoch() ||
-      current.current.location !== asked.location ||
-      current.current.focusedReminder !== asked.focusedReminder ||
-      current.current.editingReminder !== asked.editingReminder ||
-      current.current.editingStatus !== asked.editingStatus
-    )
-      return;
-    if (!keepDetail) setFocusedReminder(null);
-    setEditingReminder(null);
-    setIsFromPopup(false);
-    if (!keepDetail) document.body.style.overflow = '';
-  };
-
-  const showReminders = (hasLoaded && !loadError) || reminders.length > 0;
-
-  const pending = loading && reminders.length === 0;
 
   return (
-    <div className="calendar-container">
-      <div className="reminders-header">
+    <div ref={root} className={`reminders-page ${view}`}>
+      <header className="reminders-head">
         <h1>Recordatorios</h1>
-        <button
-          type="button"
-          className="btn-primary"
-          onClick={() => {
-            setExpandedDay(null);
-            setShowForm(true);
-          }}
-        >
-          Nuevo recordatorio
-        </button>
-      </div>
-
-      {showForm && (
-        <ReminderForm
-          newReminder={newReminder}
-          selectedDate={selectedDate}
-          selectedStatus={selectedStatus}
-          setNewReminder={setNewReminder}
-          setSelectedStatus={setSelectedStatus}
-          handleCreateReminder={handleCreateReminder}
-          handleDateSelect={handleDateSelect}
-          onCancel={() => void cancelForm()}
-        />
-      )}
-
-      {/* Con sitio reservado: cargar otro mes no mueve la página */}
-      <div className="reminders-status">
-        {loading && (
-          <p role="status" aria-label="Carga de recordatorios">
-            Cargando recordatorios...
-          </p>
+        <div className="view-switch" role="group" aria-label="Cómo verlos">
+          <button type="button" aria-pressed={view === 'list'} onClick={() => choose('list')}>
+            <FaListUl aria-hidden /> Lista
+          </button>
+          <button type="button" aria-pressed={view === 'week'} onClick={() => choose('week')}>
+            <FaCalendarWeek aria-hidden /> Semana
+          </button>
+        </div>
+        <div className="reminder-search">
+          <FaSearch aria-hidden />
+          <input
+            ref={searchInput}
+            type="text"
+            enterKeyHint="search"
+            placeholder="Buscar..."
+            aria-label="Buscar en recordatorios"
+            value={search}
+            onChange={event => setSearch(event.target.value)}
+            onKeyDown={event => {
+              if (event.key !== 'Escape' || !search) return;
+              event.preventDefault();
+              clearSearch();
+            }}
+          />
+          {search && (
+            <button
+              type="button"
+              className="round-button"
+              aria-label="Limpiar búsqueda"
+              onClick={clearSearch}
+            >
+              <FaTimes aria-hidden />
+            </button>
+          )}
+        </div>
+        {view === 'week' && !query && (
+          <WeekNav day={lookedAt} today={today} onSelect={setWeekDay} />
         )}
-        {!loading && !loadError && reminders.length === 0 && (
-          <p>No hay recordatorios para mostrar</p>
-        )}
-      </div>
-      {loadError && (
-        <div role="alert">
-          <p>{loadError}</p>
+      </header>
+
+      {data.loadError && (
+        <div role="alert" className="reminders-error">
+          <p>{data.loadError}</p>
           <button
             type="button"
             aria-label="Reintentar recordatorios"
-            onClick={() => setLoadAttempt(n => n + 1)}
+            disabled={data.loading}
+            onClick={() => void data.reload()}
           >
             Reintentar
           </button>
         </div>
       )}
-
-      {/* También mientras carga, vacía: si no, el mes bajaría al llegar la respuesta */}
-      {(!loadError || reminders.length > 0) && (
-        <WeekView
-          selectedDate={selectedDate}
-          currentMonth={currentMonth}
+      {!loaded ? (
+        !data.loadError && (
+          <p role="status" aria-label="Carga de recordatorios" className="empty-reminders">
+            Cargando recordatorios...
+          </p>
+        )
+      ) : view === 'week' && !query ? (
+        <RemindersWeek
           reminders={reminders}
-          pending={pending}
-          focusedReminder={focusedReminder}
-          onDateSelect={handleDateSelect}
-          onReminderClick={handleReminderClick}
-          onShowMore={setExpandedDay}
+          day={lookedAt}
+          wide={wide}
+          onSelect={setWeekDay}
+          onAdd={date => openNew({ day: date })}
+          actions={actions}
         />
+      ) : (
+        <div className="reminders-columns">
+          <div className="reminders-main">
+            {view === 'list' && (
+              <QuickAdd
+                draft={quick}
+                day={addDay}
+                today={today}
+                onChange={setQuick}
+                onSave={input => save(null, input)}
+                onMore={() =>
+                  openNew({ title: quick.title.trim(), day: quick.day ?? addDay }, true)
+                }
+              />
+            )}
+            <RemindersList
+              data={data}
+              reminders={found}
+              searching={!!query}
+              day={view === 'list' ? day : null}
+              onClearDay={() => setDay(null)}
+              actions={actions}
+            />
+          </div>
+          {wide && view === 'list' && (
+            <aside aria-label="Calendario">
+              <Month
+                selected={day}
+                today={today}
+                marked={marked}
+                onSelect={next => setDay(next === day ? null : next)}
+              />
+            </aside>
+          )}
+        </div>
       )}
 
-      <div className={`month-and-list${pending ? ' pending' : ''}`}>
-        <MiniCalendar
-          currentMonth={currentMonth}
-          selectedDate={selectedDate}
-          reminders={reminders}
-          onDateSelect={handleDateSelect}
-          onMonthChange={setCurrentMonth}
-        />
-        {showReminders && (
-          <ReminderDashboard
-            reminders={reminders}
-            onReminderClick={handleReminderClick}
-            selectedDate={selectedDate}
-          />
-        )}
-      </div>
-
-      {expandedDay && (
-        <ReminderPopup
-          date={expandedDay}
-          reminders={reminders.filter(reminder => {
-            const reminderDate = new Date(reminder.dateTime);
-            return (
-              reminderDate.getDate() === expandedDay.getDate() &&
-              reminderDate.getMonth() === expandedDay.getMonth() &&
-              reminderDate.getFullYear() === expandedDay.getFullYear()
-            );
-          })}
-          onClose={() => setExpandedDay(null)}
-          onEditReminder={reminder => {
-            setFocusedReminder(reminder);
-            setEditingReminder({
-              title: reminder.title,
-              description: reminder.description ?? '',
-              dateTime: new Date(reminder.dateTime),
-              hasTime: reminder.hasTime,
-              sendEmail: reminder.sendEmail || false,
-            });
-            setEditingStatus(reminder.statusId);
-            setIsFromPopup(true);
+      {isNew && (
+        <ReminderEditor
+          key={NEW_REMINDER}
+          reminder={null}
+          draft={draft?.fields ?? { day: addDay }}
+          now={now}
+          onDirty={onDirty}
+          onClose={() => void opened.close()}
+          onSave={async input => {
+            await save(null, input);
+            if (draft?.quick) setQuick(EMPTY_DRAFT);
+            toast.success('Recordatorio creado');
+            leave();
           }}
-          onDeleteReminder={handleDeleteReminder}
-          setIsFromPopup={setIsFromPopup}
         />
       )}
-
-      {focusedReminder && (
-        <ReminderDetail
-          focusedReminder={focusedReminder}
-          editingReminder={editingReminder}
-          editingStatus={editingStatus}
-          setEditingReminder={setEditingReminder}
-          setEditingStatus={setEditingStatus}
-          handleSaveReminder={handleSaveReminder}
-          handleDeleteReminder={handleDeleteReminder}
-          handleCloseReminder={() => void handleCloseReminder()}
-          handleCancelEdit={() => void handleCloseReminder(!isFromPopup)}
-          isFromPopup={isFromPopup}
-          setIsFromPopup={setIsFromPopup}
+      {open && (
+        <ReminderEditor
+          key={open.id}
+          reminder={open}
+          draft={{ day: today }}
+          now={now}
+          onDirty={onDirty}
+          onClose={() => void opened.close()}
+          onSave={async input => {
+            await save(open.id, input);
+            toast.success('Recordatorio guardado');
+            leave();
+          }}
+          onDelete={async scope => {
+            await remove(open, scope);
+            leave();
+          }}
+          onToggle={async input => {
+            const saved = input ? await save(open.id, input) : open;
+            leave();
+            void toggle(saved);
+          }}
         />
       )}
     </div>
   );
-};
-
-export default Reminders;
+}

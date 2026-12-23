@@ -15,7 +15,10 @@ import { useNoteView, useRoomForPanel } from '../hooks/useNoteView';
 import { useNotes } from '../hooks/useNotes';
 import { useOpenedNote } from '../hooks/useOpenedNote';
 import { useOpenNote } from '../hooks/useOpenNote';
+import { NEW_REMINDER, useOpenReminder } from '../hooks/useOpenReminder';
+import { isNewNoteId } from '../services/draftStore';
 import { Note } from '../types';
+import { noteTitle } from '../utils/noteTitle';
 
 const blankNote = (id: string): Note => ({
   id,
@@ -97,7 +100,8 @@ const Notes: React.FC = () => {
   }, [folderFor, handleCreateGroup, handleSaveGroup]);
 
   const [sharingNoteId, setSharingNoteId] = useState<string | null>(null);
-  const [remindTitle, setRemindTitle] = useState<string | null>(null);
+  const [remindName, setRemindName] = useState<string | null>(null);
+  const openReminder = useOpenReminder();
 
   const opened = useOpenedNote({
     openNote,
@@ -204,7 +208,10 @@ const Notes: React.FC = () => {
               openNote.close();
               if (!markedNotes.includes(id)) void handleToggleMark(id);
             }}
-            onRemind={setRemindTitle}
+            onRemind={name => {
+              setRemindName(name);
+              openReminder.open(NEW_REMINDER);
+            }}
             onExport={handleExportNote}
             onDelete={id => void handleDeleteNote(id)}
           />
@@ -218,8 +225,12 @@ const Notes: React.FC = () => {
           onClose={() => setSharingNoteId(null)}
         />
       )}
-      {remindTitle !== null && (
-        <NoteReminder title={remindTitle} onClose={() => setRemindTitle(null)} />
+      {openReminder.id === NEW_REMINDER && opened && !isNewNoteId(opened.id) && (
+        <NoteReminder
+          opened={openReminder}
+          noteId={opened.id}
+          title={remindName ?? noteTitle(opened)}
+        />
       )}
     </NotesProvider>
   );

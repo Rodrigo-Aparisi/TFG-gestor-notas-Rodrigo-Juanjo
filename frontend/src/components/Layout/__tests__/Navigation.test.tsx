@@ -21,8 +21,6 @@ vi.mock('../../../contexts/AuthContext', () => ({
 }));
 vi.mock('../../../services/api', () => ({
   noteService: { getGroups: vi.fn() },
-  // La ventana de la semana pide los recordatorios al abrirse
-  calendarService: { getReminders: vi.fn().mockResolvedValue({ reminders: [] }) },
 }));
 
 let here: ReturnType<typeof useLocation>;
@@ -107,11 +105,22 @@ describe('nueva nota', () => {
   });
 });
 
-it('la semana se abre una sola vez, desde las dos barras', async () => {
-  const { baseElement } = await show('/notes');
-  await userEvent.click(side().getByRole('button', { name: 'Semana' }));
-  expect(await screen.findByRole('heading', { name: 'Vista Semanal' })).toBeInTheDocument();
-  expect(baseElement.querySelectorAll('.week-view-popup-container')).toHaveLength(1);
+it('«Semana» lleva a los recordatorios con la semana puesta, desde las dos barras', async () => {
+  await show('/notes');
+  expect(side().getByRole('link', { name: 'Semana' })).toHaveAttribute(
+    'href',
+    '/reminders?view=semana'
+  );
+  await openMenu('Más');
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Semana' }));
+  await waitFor(() => expect(here.pathname + here.search).toBe('/reminders?view=semana'));
+});
+
+it('en Recordatorios, el «+» del móvil crea un recordatorio', async () => {
+  await show('/reminders?view=semana');
+  await userEvent.click(bottom().getByRole('button', { name: 'Nuevo recordatorio' }));
+  expect(here.pathname + here.search).toBe('/reminders?view=semana&reminder=nuevo');
+  expect(here.state).toEqual({ openedReminder: true });
 });
 
 it('«Más» lleva a la papelera, a la cuenta y a la semana', async () => {
