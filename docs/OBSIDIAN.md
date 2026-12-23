@@ -116,3 +116,5 @@ Los archivos tocados hace menos de diez segundos esperan a la pasada siguiente, 
 - Para cortar el acceso, quita la llave en Ajustes. Los archivos de la bóveda se quedan.
 - Si la llave caduca o la cambias, crea otra y repite `preparar` con la misma carpeta.
 - Tras restaurar una copia de la bóveda, o al llevarla a otro equipo, la primera pasada debe ser con `--reconciliar`.
+  Si el programa ya no recuerda nada (un equipo nuevo), da por hecho que las imágenes de un texto que no ha cambiado
+  son las mismas y van en el mismo orden.

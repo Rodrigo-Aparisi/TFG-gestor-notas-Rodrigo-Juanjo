@@ -856,6 +856,88 @@ describe('imágenes puestas en Obsidian', () => {
     expect(only().content).toBe(`x ${mark()}`);
     expect(await files()).toEqual(['Lista.md', 'foto.png']);
   });
+
+  /** La bóveda y lo apuntado dejan de ser del mismo momento, como con una copia restaurada. */
+  const restored = async () => {
+    const vault = new Vault(root);
+    await vault.writeMark({ ...(await vault.readMark())!, counter: 0 });
+  };
+
+  it('--reconciliar no toma una imagen por otra: quedan las dos versiones', async () => {
+    await write('a.png', png('a'));
+    await write('Lista.md', 'x ![[a.png]]');
+    await settle();
+    const note = only();
+    const before = note.content;
+    await write('b.png', png('b'));
+    await edit('Lista.md', 'a.png', 'b.png');
+    await restored();
+    expect((await pass({ reconcile: true })).counts['con dos versiones']).toBe(1);
+    await settle();
+    expect(note.content).toBe(before);
+    const other = [...olympus.notes.values()].find(n => n.id !== note.id)!;
+    expect(other.content).toBe(`x ![[img:${other.images[0].id}]]`);
+    expect(olympus.uploads.get(other.images[0].id)!.bytes).toBe(png('b').toString());
+  });
+
+  it('--reconciliar ve que en Olympus las han cambiado de orden', async () => {
+    await write('a.png', png('a'));
+    await write('b.png', png('b'));
+    await write('Lista.md', '![[a.png]] ![[b.png]]');
+    await settle();
+    const note = only();
+    olympus.change(note, { content: `${mark(1)} ${mark(0)}` });
+    await restored();
+    expect((await pass({ reconcile: true })).counts['con dos versiones']).toBe(1);
+    expect(await readFile('Lista.md')).toMatch(/!\[\[b\.png\]\] !\[\[a\.png\]\]$/);
+  });
+
+  it('sin nada apuntado, las copias de Olympus se reconocen por su nombre, no por el orden', async () => {
+    const images = [1, 2].map((): Image => ({ id: randomUUID(), format: 'png' }));
+    const [one, two] = images.map(({ id }) => `![[img:${id}]]`);
+    const note = olympus.note({ title: 'Lista', content: `${one} ${two}`, images });
+    await settle();
+    await (await Store.open(path.join(base, 'estado')))!.forget(note.id);
+    olympus.change(note, { content: `${two} ${one}` });
+    expect((await pass({ reconcile: true })).counts['con dos versiones']).toBe(1);
+  });
+
+  it('al mover la nota junto a otra imagen con el mismo nombre, sube la que se ve ahora', async () => {
+    await write('Casa/foto.png', png('a'));
+    await write('Trabajo/foto.png', png('b'));
+    await write('Casa/Lista.md', 'x ![[./foto.png]]');
+    await settle();
+    await fs.rename(at('Casa/Lista.md'), at('Trabajo/Lista.md'));
+    await settle();
+    const shown = /img:([0-9a-f-]+)/.exec(only().content)![1];
+    expect(olympus.uploads.get(shown)!.bytes).toBe(png('b').toString());
+    expect(uploads()).toBe(2);
+  });
+
+  it('al mover la nota con su imagen no se repite', async () => {
+    await write('Casa/foto.png', png('a'));
+    await write('Casa/Lista.md', 'x ![[./foto.png]]');
+    await settle();
+    await fs.mkdir(at('Trabajo'));
+    await fs.rename(at('Casa/Lista.md'), at('Trabajo/Lista.md'));
+    await fs.rename(at('Casa/foto.png'), at('Trabajo/foto.png'));
+    await settle();
+    expect(uploads()).toBe(1);
+    expect(only().content).toBe(`x ${mark()}`);
+  });
+
+  it('la copia que baja de Olympus no vuelve a subir, se escriba como se escriba su ruta', async () => {
+    const image: Image = { id: randomUUID(), format: 'png' };
+    const folderIds = [olympus.folder('Casa')];
+    const note = olympus.note({ title: 'Lista', content: 'pan', images: [image], folderIds });
+    await settle();
+    await edit('Casa/Lista.md', 'pan', `pan ![[../Imágenes/${image.id}.png]]`);
+    await settle();
+    expect(uploads()).toBe(0);
+    expect(note.content).toBe(`pan ${mark()}`);
+    await restored();
+    expect((await settle({ reconcile: true })).counts['con dos versiones']).toBeUndefined();
+  });
 });
 
 describe('al azar', () => {

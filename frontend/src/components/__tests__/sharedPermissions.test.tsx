@@ -88,6 +88,15 @@ function Harness() {
     </>
   );
 }
+it('una imagen puesta en el texto se ve en su sitio, no como quitada ni otra vez debajo', () => {
+  const id = '22222222-2222-4222-8222-222222222222';
+  const images = [`/api/media/shared/n/attachments/${id}`];
+  const shown = { ...note, content: `antes ![[img:${id}]] después`, images };
+  render(<Open note={shown} />, { wrapper: MemoryRouter });
+  expect(document.querySelector('.note-picture img')).toBeTruthy();
+  expect(screen.queryByText('Imagen quitada')).toBeNull();
+  expect(document.querySelector('.note-editor-images img')).toBeNull();
+});
 it('el editor ve imágenes pero solo guarda título y contenido', async () => {
   render(<Open note={note} />, { wrapper: MemoryRouter });
   expect(document.querySelector('.note-editor-images img')).toBeTruthy();

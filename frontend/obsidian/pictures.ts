@@ -1,9 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { Api, ListedNote, Refused } from './api';
-import { PictureMemory, pictureTarget, pictureTokens, readPictures, withoutImages } from './file';
+import {
+  Image,
+  imageFile,
+  IMAGES_FOLDER,
+  PictureMemory,
+  pictureTarget,
+  pictureTokens,
+  readPictures,
+  withoutImages,
+} from './file';
 import { PictureIndex } from './links';
 import { Entry, Rejected, Upload } from './state';
-import { hashOf, Vault, VaultFile } from './vault';
+import { hashOf, pathKey, Vault, VaultFile } from './vault';
 
 const MINUTE = 60_000;
 /** Las demás, en la próxima pasada: los textos no esperan a que suba un álbum entero. */
@@ -30,12 +39,36 @@ interface Work {
   uploaded(): void;
 }
 
-export const pictureMemory = (entry: Entry): PictureMemory => ({
+/** Lo apuntado de sus imágenes, leído desde donde está ahora el archivo. */
+export const pictureMemory = (entry: Entry, index: PictureIndex, path: string): PictureMemory => ({
   content: entry.content,
   images: entry.images,
-  pictures: entry.pictures ?? [],
+  pictures: (entry.pictures ?? []).filter(([token]) => {
+    // Escrita igual, pero en el sitio nuevo de la nota enseña otro archivo: es otra imagen.
+    const target = pictureTarget(token)!;
+    const was = index.find(target, entry.path);
+    const is = index.find(target, path);
+    return was === undefined || is === undefined || was === is;
+  }),
   waiting: entry.waiting ?? pictureTokens(entry.content),
 });
+
+/** La imagen de la nota que el programa bajó a ese archivo. */
+const copyAt = (path: string, images: Image[]): string | undefined =>
+  images.find(image => pathKey(`${IMAGES_FOLDER}/${imageFile(image)}`) === pathKey(path))?.id;
+
+/** Las copias que bajó el programa, como quiera que esté escrita su ruta. */
+export const copiesIn = (
+  body: string,
+  images: Image[],
+  index: PictureIndex,
+  notePath: string
+): [string, string][] =>
+  pictureTokens(body).flatMap((token): [string, string][] => {
+    const path = index.find(pictureTarget(token)!, notePath);
+    const id = path === undefined ? undefined : copyAt(path, images);
+    return id ? [[token, id]] : [];
+  });
 
 /** Sube las imágenes que hay en el texto de las notas ya conocidas. */
 export async function uploadPictures(
@@ -48,7 +81,8 @@ export async function uploadPictures(
   for (const { item, note } of targets) {
     const entry = item.entry!;
     const file = item.file!;
-    const { waiting } = readPictures(withoutImages(file.body), pictureMemory(entry));
+    const memory = pictureMemory(entry, index, file.path);
+    const { waiting } = readPictures(withoutImages(file.body), memory);
     if (!waiting.length) {
       continue;
     }
@@ -76,6 +110,11 @@ export async function uploadPictures(
       const path = index.find(target, file.path);
       if (!path) {
         say('no está en la bóveda, o hay varias con ese nombre');
+        continue;
+      }
+      const copy = copyAt(path, entry.images);
+      if (copy && (await isPresent(copy))) {
+        found.set(token, copy);
         continue;
       }
       const version = await vault.pictureStamp(path);

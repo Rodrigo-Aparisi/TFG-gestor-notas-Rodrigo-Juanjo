@@ -137,16 +137,23 @@ function writePictures(content: string, images: Image[], old: [string, string][]
 export const placePictures = (content: string, found: Map<string, string>): string =>
   content.replace(EMBED, token => (found.has(token) ? `![[img:${found.get(token)}]]` : token));
 
-/** Sin nada apuntado, las imágenes del archivo son las del texto de Olympus si van a la par. */
-export function pairPictures(body: string, content: string): [string, string][] {
+/**
+ * Sin nada apuntado, las imágenes del archivo son las del texto de Olympus si van a la par.
+ * `proven`: las que se sabe cuáles son. Si una no está en su puesto, el orden no dice nada.
+ */
+export function pairPictures(
+  body: string,
+  content: string,
+  proven: [string, string][]
+): [string, string][] {
   const literal = new Set(embeds(content));
   const tokens = embeds(body).filter(t => pictureTarget(t) !== undefined && !literal.has(t));
   const ids = markedIds(content);
   const pairs = tokens.map((token, n): [string, string] => [token, ids[n]]);
-  const owner = new Map(pairs);
+  const owner = new Map([...pairs, ...proven]);
   return tokens.length === ids.length && pairs.every(([token, id]) => owner.get(token) === id)
     ? pairs
-    : [];
+    : proven;
 }
 
 /** Un valor YAML de una línea. Lo que no se entiende no cuenta. */

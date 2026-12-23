@@ -189,3 +189,15 @@ it('una llave borrada mientras llega la imagen no la pone, y un envío cortado s
     await new Promise(done => server.close(done));
   }
 });
+
+it('si la quitan de la otra nota entre medias, ya no se puede llevar', async () => {
+  const note = await f.addNote('Copia');
+  const { startVaultImage, placeVaultImage } = await import('../../obsidian/images');
+  const scope = await f.addKey({ purpose: 'obsidian' });
+  expect(await startVaultImage(scope, note, f.noteImage.id)).toBe('stored');
+  await sql('DELETE FROM note_attachments WHERE attachment_id=$1', [f.noteImage.id]);
+  await expect(placeVaultImage(scope, note, f.noteImage.id)).rejects.toMatchObject({
+    code: 'IMAGE_ID_TAKEN',
+  });
+  expect(await imagesOf(note)).toEqual([]);
+});

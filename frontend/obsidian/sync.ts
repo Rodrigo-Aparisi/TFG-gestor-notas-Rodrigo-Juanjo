@@ -19,7 +19,7 @@ import {
   writeFile,
 } from './file';
 import { LinkIndex, linkTo, PictureIndex, stemOf, titleOfPath, topOf } from './links';
-import { pictureMemory, uploadPictures } from './pictures';
+import { copiesIn, pictureMemory, uploadPictures } from './pictures';
 import { decide, Folder, Remote, Verdict } from './plan';
 import { Entry, Problem, Store, Upload } from './state';
 import { hashOf, pathKey, Vault, VaultFile } from './vault';
@@ -140,6 +140,7 @@ async function onePass(
     throw new Stop(GONE);
   }
 
+  const remembered = new Map(store.entries);
   if (!options.simulate) {
     state.account = listing.account;
     state.counter = Math.max(mark.counter, inStep ? 0 : state.counter);
@@ -175,7 +176,7 @@ async function onePass(
     await begin();
   }
 
-  const entries = options.reconcile ? new Map<string, Entry>() : new Map(store.entries);
+  const entries = options.reconcile ? new Map<string, Entry>() : new Map(remembered);
   const { items, fresh } = match(entries, scan.files);
   const isRecent = (changedAt: number) => Math.abs(now().getTime() - changedAt) < QUIET_MS;
   const isQuiet = (file: VaultFile, entry: Entry | undefined) =>
@@ -249,9 +250,16 @@ async function onePass(
     if (adopted) {
       const { content, images } = adopted;
       const waiting = pictureTokens(content);
-      memory = { content, images, pictures: pairPictures(body, content), waiting };
+      const old = remembered.get(item.id);
+      const copies = copiesIn(body, images, pictures, file.path);
+      // Con --reconciliar solo se cree lo que se apuntó; el orden, cuando no hay nada apuntado.
+      const pairs =
+        old && !old.born
+          ? [...copies, ...pictureMemory(old, pictures, file.path).pictures]
+          : pairPictures(body, content, copies);
+      memory = { content, images, pictures: pairs, waiting };
     } else if (entry) {
-      memory = pictureMemory(entry);
+      memory = pictureMemory(entry, pictures, file.path);
       memory = asNew
         ? { ...memory, images: [], pictures: [] }
         : { ...memory, pictures: [...memory.pictures, ...(item.found ?? [])] };
@@ -544,7 +552,7 @@ async function onePass(
       const made = toVaultBody(note.content, linkOf, note.images, oldPictures);
       ({ body, links, pictures: shownAs } = made);
       if (!sameText) {
-        const known = entry ? pictureMemory(entry).waiting : [];
+        const known = entry ? (entry.waiting ?? pictureTokens(entry.content)) : [];
         const expected = new Set([...waiting, ...known]);
         waiting = [...new Set(pictureTokens(note.content))].filter(t => expected.has(t));
       }

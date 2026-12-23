@@ -193,7 +193,9 @@ export class Vault {
       const full = await this.inside(relative);
       handle = await fs.open(full, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
       const info = await handle.stat();
-      const [real, root] = await Promise.all([fs.realpath(full), fs.realpath(this.root)]);
+      // La ruta de lo que se ha abierto de verdad: entre medias pueden haber cambiado una carpeta.
+      const opened = fs.readlink(`/proc/self/fd/${handle.fd}`).catch(() => fs.realpath(full));
+      const [real, root] = await Promise.all([opened, fs.realpath(this.root)]);
       const there = await fs.stat(real);
       const same = there.dev === info.dev && there.ino === info.ino;
       if (!info.isFile() || !same || !real.startsWith(path.join(root, path.sep))) {

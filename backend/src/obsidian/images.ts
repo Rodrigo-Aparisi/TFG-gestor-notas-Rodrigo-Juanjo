@@ -24,6 +24,16 @@ async function placedBefore(
   return seen.rows.length ? (seen.rows[0].attached ? 'attached' : 'removed') : undefined;
 }
 
+/** Está en una nota que la llave ve: de ahí se puede llevar a otra. */
+const inSight = async (c: PoolClient, scope: KeyScope, imageId: string): Promise<boolean> =>
+  (
+    await c.query(
+      `SELECT 1 FROM note_attachments a JOIN notes n ON n.id=a.note_id
+      WHERE a.attachment_id=$3 AND ${NOTE_SEEN} LIMIT 1`,
+      [scope.keyId, scope.userId, imageId]
+    )
+  ).rows.length > 0;
+
 /**
  * Qué falta para que la imagen esté en la nota: nada, solo ponerla (ya está guardada) o recibirla.
  * El id lo elige el programa: si la respuesta se pierde, repetir la petición no guarda otra.
@@ -60,15 +70,8 @@ export const startVaultImage = (scope: KeyScope, noteId: string, imageId: string
     ) {
       return 'stored';
     }
-    if (image.state === 'active') {
-      const elsewhere = await c.query(
-        `SELECT 1 FROM note_attachments a JOIN notes n ON n.id=a.note_id
-        WHERE a.attachment_id=$3 AND ${NOTE_SEEN} LIMIT 1`,
-        [scope.keyId, scope.userId, imageId]
-      );
-      if (elsewhere.rows.length) {
-        return 'stored';
-      }
+    if (image.state === 'active' && (await inSight(c, scope, imageId))) {
+      return 'stored';
     }
     throw taken();
   });
@@ -82,6 +85,12 @@ export const placeVaultImage = (scope: KeyScope, noteId: string, imageId: string
     const before = await placedBefore(c, noteId, imageId);
     if (before) {
       return before;
+    }
+    // Desde la primera mirada han podido quitarla de la otra nota.
+    const image = (await c.query('SELECT state FROM attachments WHERE id=$1 FOR UPDATE', [imageId]))
+      .rows[0];
+    if (image?.state === 'active' && !(await inSight(c, scope, imageId))) {
+      throw taken();
     }
     await repo.addLocked(c, scope.userId, target, imageId);
     await c.query('INSERT INTO obsidian_images(note_id,image_id) VALUES($1,$2)', [noteId, imageId]);
