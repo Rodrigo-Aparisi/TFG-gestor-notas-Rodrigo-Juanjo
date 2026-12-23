@@ -528,6 +528,7 @@ const Groups: React.FC = () => {
                 invitations={invitations.managed}
                 onRevokeInvitation={invitations.revoke}
                 invitationBusy={invitations.busy}
+                invitationError={invitations.error}
                 members={selectedGroup.members || []}
                 currentUserId={user?.id || ''}
                 isOwnerOrAdmin={isOwnerOrAdmin}

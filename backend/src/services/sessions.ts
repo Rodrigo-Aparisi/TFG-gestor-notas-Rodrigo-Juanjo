@@ -298,7 +298,8 @@ export function createSessionService(db: Pool, clock: () => Date = () => session
         if (!(await bcrypt.compare(input.currentPassword, u.password))) {
           throw new UnauthorizedError('Contraseña actual incorrecta');
         }
-        if (input.newPassword === input.currentPassword) {
+        // Contra el hash, como al recuperarla: bcrypt solo mira los primeros 72 bytes.
+        if (input.newPassword && (await bcrypt.compare(input.newPassword, u.password))) {
           throw passwordUnchanged();
         }
         const changed = Boolean(input.newPassword);

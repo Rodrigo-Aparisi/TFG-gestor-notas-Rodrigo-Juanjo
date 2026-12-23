@@ -82,6 +82,9 @@ it('la lista muestra revocar solo al gestor', () => {
   expect(screen.queryByRole('button', { name: 'Revocar invitación a Bea' })).toBeNull();
   view.rerender(<GroupOfMembersList {...props} invitations={[]} />);
   expect(screen.queryByRole('region', { name: 'Invitaciones pendientes' })).toBeNull();
+  // Si no se pudieron cargar, se dice en vez de esconder la sección.
+  view.rerender(<GroupOfMembersList {...props} invitations={[]} invitationError="No cargaron" />);
+  expect(screen.getByRole('alert')).toHaveTextContent('No cargaron');
 });
 it('identidad local antigua no habilita controles de gestor', () => {
   localStorage.setItem('user', JSON.stringify({ id: 'antiguo' }));

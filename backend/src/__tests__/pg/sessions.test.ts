@@ -301,6 +301,17 @@ it('un digest anterior al último consumido revoca incluso dentro de 5000 ms', a
     now
   );
 });
+it('una contraseña larga que bcrypt no distingue de la actual cuenta como la misma', async () => {
+  const long = 'Aa1' + 'x'.repeat(77);
+  await db.pool.query('UPDATE users SET password=$1', [await bcrypt.hash(long, 4)]);
+  const a = await svc.login('ana@example.test', long);
+  await expect(
+    svc.updateAccount(readAccess(a.token, now), {
+      currentPassword: long,
+      newPassword: `${long}!`,
+    })
+  ).rejects.toMatchObject({ statusCode: 400, code: 'PASSWORD_UNCHANGED' });
+});
 it('no deja poner la misma contraseña ni cierra sesiones por intentarlo', async () => {
   const a = await login();
   const claims = readAccess(a.token, now);

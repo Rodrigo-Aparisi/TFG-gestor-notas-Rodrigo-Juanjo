@@ -7,6 +7,7 @@ interface GroupOfMembersListProps {
   invitations?: GroupInvitation[];
   onRevokeInvitation?: (id: string) => Promise<void>;
   invitationBusy?: boolean;
+  invitationError?: string;
 
   members: GroupMember[];
   currentUserId: string;
@@ -26,6 +27,7 @@ const GroupOfMembersList: React.FC<GroupOfMembersListProps> = ({
   invitations = [],
   onRevokeInvitation,
   invitationBusy = false,
+  invitationError = '',
 }) => {
   // Estado para controlar qué miembro está siendo editado
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
@@ -77,9 +79,10 @@ const GroupOfMembersList: React.FC<GroupOfMembersListProps> = ({
   return (
     <div className="group-members">
       <h2>Miembros del Grupo</h2>
-      {isOwnerOrAdmin && invitations.length > 0 && (
+      {isOwnerOrAdmin && (invitations.length > 0 || invitationError) && (
         <section aria-label="Invitaciones pendientes">
           <h3>Invitaciones pendientes</h3>
+          {invitationError && <p role="alert">{invitationError}</p>}
           <ul>
             {invitations.map(i => (
               <li key={i.id}>

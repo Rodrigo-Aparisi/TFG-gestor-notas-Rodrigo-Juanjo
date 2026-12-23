@@ -195,11 +195,11 @@ Los de validación son 400 `VALIDATION_ERROR` e incluyen la lista de campos en `
 | GET    | `/`                                   | Lista (`page`, `limit` hasta 100, `paginate`) |
 | POST   | `/`                                   | Crear                              |
 | PUT    | `/:id`                                | Editar (con `version`)             |
-| DELETE | `/:id`                                | Enviar a la papelera               |
+| DELETE | `/:id`                                | Enviar a la papelera; si ya estaba en ella, la borra para siempre |
 | PATCH  | `/:id/pin`, `/:id/mark`               | Fijar y marcar                     |
 | POST   | `/unmark-all`, `/bulk-delete`         | Acciones en lote                   |
 | GET    | `/trash`, `/trash-policy`             | Papelera y plazo                   |
-| POST   | `/trash`, `/trash/:id/restore`        | Enviar varias y restaurar          |
+| POST   | `/trash`, `/trash/:id/restore`        | Enviar varias (nunca borra del todo) y restaurar |
 | DELETE | `/trash/empty`                        | Vaciar                             |
 | GET    | `/users?query=`                       | Buscar usuario por nombre exacto   |
 | POST   | `/share`                              | Compartir                          |
