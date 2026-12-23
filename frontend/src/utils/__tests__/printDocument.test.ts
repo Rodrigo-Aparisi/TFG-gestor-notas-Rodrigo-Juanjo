@@ -63,7 +63,9 @@ it('imprime cada imagen en su sitio del texto y al final las que no lo tienen', 
   const doc = document.implementation.createHTMLDocument('');
   const mark = (n: string) => `![[img:${media(n).split('/').pop()}]]`;
   const content = `Antes ${mark('2')} después\n${mark('9')}\n${mark('2')}`;
-  const { images } = buildPrintDocument(doc, 'Plano', content, { images: [media('1'), media('2')] });
+  const { images } = buildPrintDocument(doc, 'Plano', content, {
+    images: [media('1'), media('2')],
+  });
   expect(images.map(({ url }) => url)).toEqual([media('2'), media('2'), media('1')]);
   const shown = [...doc.querySelectorAll('img')];
   expect(shown).toEqual(images.map(({ image }) => image));
