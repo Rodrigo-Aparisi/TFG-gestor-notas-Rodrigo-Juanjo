@@ -217,6 +217,7 @@ export default function Reminders() {
                 draft={quick}
                 day={addDay}
                 today={today}
+                wide={wide}
                 onChange={setQuick}
                 onSave={input => save(null, input)}
                 onMore={() =>

@@ -6,6 +6,7 @@ import {
   longDay,
   monthName,
   monthStart,
+  LETTERS,
   WEEKDAYS,
   weekStart,
 } from './reminderDates';
@@ -20,7 +21,6 @@ interface MonthProps {
   onSelect: (day: string) => void;
 }
 
-const LETTERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const monthEnd = (day: string) => addDays(monthStart(day, 1), -1);
 /** El mismo día de otro mes, o el último si no lo tiene. */
 const inMonth = (day: string, months: number) => {

@@ -1,7 +1,7 @@
 import { FaMinus, FaPlus } from 'react-icons/fa';
 import type { Reminder } from '../../types';
 import { DayPill } from './DayPill';
-import { shortDay, WEEKDAYS } from './reminderDates';
+import { LETTERS, shortDay, WEEKDAYS } from './reminderDates';
 import { ReminderFields, ruleOf, setEvery, setFrequency, toggleWeekday } from './reminderForm';
 import { RepeatFrequency, upcomingDates } from './repeat';
 
@@ -11,7 +11,6 @@ const FREQUENCIES: [RepeatFrequency, string, string, string][] = [
   ['monthly', 'Cada mes', 'mes', 'meses'],
   ['yearly', 'Cada año', 'año', 'años'],
 ];
-const LETTERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const SHOWN = 3;
 
 /** Cada cuánto se repite y hasta cuándo. */

@@ -7,6 +7,7 @@ import {
   dayOf,
   isLate,
   isPending,
+  LETTERS,
   longDay,
   nextTimes,
   timeOf,
@@ -78,14 +79,26 @@ function WeekCard({ reminder, next, actions }: Card & { actions: RowActions }) {
   const isBusy = actions.busy.has(reminder.id);
   const done = isPending(reminder) === isBusy;
   const time = reminder.hasTime && timeOf(reminder.dateTime);
+  const again = reminder.repeat && (
+    <FaRedo role="img" aria-label={next ? 'Próxima vez' : 'Se repite'} />
+  );
+  const title = (
+    <span className="reminder-title">
+      {reminder.title}
+      {!time && again}
+    </span>
+  );
   if (next)
     return (
       <li className="week-card next">
         <button type="button" className="reminder-open" onClick={() => actions.onOpen(reminder.id)}>
-          <span className="reminder-when">
-            <FaRedo aria-hidden /> Próxima vez{time && `, ${time}`}
-          </span>
-          <span className="reminder-title">{reminder.title}</span>
+          {time && (
+            <span className="reminder-when">
+              {time}
+              {again}
+            </span>
+          )}
+          {title}
         </button>
       </li>
     );
@@ -96,12 +109,10 @@ function WeekCard({ reminder, next, actions }: Card & { actions: RowActions }) {
         {time && (
           <span className={`reminder-when ${isLate(reminder, actions.now) && !done ? 'late' : ''}`}>
             {time}
+            {again}
           </span>
         )}
-        <span className="reminder-title">
-          {reminder.title}
-          {reminder.repeat && <FaRedo role="img" aria-label="Se repite" />}
-        </span>
+        {title}
       </button>
     </li>
   );
@@ -166,7 +177,7 @@ export function RemindersWeek({
   return (
     <>
       <div className="week-strip" role="group" aria-label="Días de la semana">
-        {days.map(({ name, date }) => {
+        {days.map(({ date }, index) => {
           const cards = cardsOf(reminders, date);
           const left = cards.filter(card => isPending(card.reminder)).length;
           return (
@@ -179,7 +190,7 @@ export function RemindersWeek({
               aria-label={`${longDay(date)}, ${left === 1 ? '1 pendiente' : `${left} pendientes`}`}
               onClick={() => onSelect(date)}
             >
-              <span>{name[0].toUpperCase()}</span>
+              <span>{LETTERS[index]}</span>
               <strong>{atTime(date).getDate()}</strong>
               <i data-some={left > 0 || undefined} />
             </button>

@@ -29,6 +29,8 @@ export const isDay = (text: string | null): text is string =>
   !!text && /^\d{4}-\d{2}-\d{2}$/.test(text) && dayOf(atTime(text)) === text;
 
 export const WEEKDAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+/** Las iniciales de la semana, con la X del miércoles. */
+export const LETTERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const MONTHS = [
   'enero',
   'febrero',
@@ -49,10 +51,12 @@ const parts = (day: string) => {
 };
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 
-/** "3 feb", con el año si no es el de `today`. */
+const daysApart = (a: string, b: string): number =>
+  Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
+/** "3 feb", con el año si es otro y queda a más de medio año. */
 export const shortDay = (day: string, today: string): string => {
   const { year, month, date } = parts(day);
-  return `${date} ${month.slice(0, 3)}${day.slice(0, 4) === today.slice(0, 4) ? '' : ` ${year}`}`;
+  return `${date} ${month.slice(0, 3)}${day.slice(0, 4) === today.slice(0, 4) || daysApart(day, today) < 180 ? '' : ` ${year}`}`;
 };
 /** "Hoy", "Mañana", "Ayer" o "lun 21 dic". */
 export const dayName = (day: string, today: string): string => {

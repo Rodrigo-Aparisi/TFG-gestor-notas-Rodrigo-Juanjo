@@ -50,7 +50,8 @@ it('dice los días como se dicen', () => {
   expect(dayName(today, today)).toBe('Hoy');
   expect(dayName('2026-12-22', today)).toBe('Ayer');
   expect(dayName('2026-12-26', today)).toBe('sáb 26 dic');
-  expect(dayName('2027-01-02', today)).toBe('sáb 2 ene 2027');
+  expect(dayName('2027-01-02', today)).toBe('sáb 2 ene');
+  expect(dayName('2027-12-26', today)).toBe('dom 26 dic 2027');
   expect(longDay(today)).toBe('Miércoles 23 de diciembre');
   expect(weekName('2026-12-21')).toBe('21 a 27 de diciembre');
   expect(weekName('2026-12-28')).toBe('28 dic a 3 ene');

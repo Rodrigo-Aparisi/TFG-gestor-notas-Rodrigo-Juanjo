@@ -397,7 +397,7 @@
 .week-board {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  min-height: 480px;
+  min-height: max(480px, calc(100dvh - 140px));
   overflow: hidden;
   border: 1px solid var(--color-line);
   border-radius: 12px;
@@ -499,6 +499,7 @@
   line-height: 1.25rem;
 }
 
+.week-card .reminder-when > svg,
 .week-card .reminder-title > svg {
   display: inline;
   margin-left: 4px;

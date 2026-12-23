@@ -18,13 +18,14 @@ interface QuickAddProps {
   draft: QuickDraft;
   day: string;
   today: string;
+  wide: boolean;
   onChange: (draft: QuickDraft) => void;
   onSave: (input: ReminderInput) => Promise<unknown>;
   onMore: () => void;
 }
 
 /** Escribir y dar a Intro: un recordatorio de todo el día. Lo demás, en "Más opciones". */
-export function QuickAdd({ draft, day, today, onChange, onSave, onMore }: QuickAddProps) {
+export function QuickAdd({ draft, day, today, wide, onChange, onSave, onMore }: QuickAddProps) {
   const [saving, setSaving] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const chosen = draft.day ?? day;
@@ -52,7 +53,7 @@ export function QuickAdd({ draft, day, today, onChange, onSave, onMore }: QuickA
       <input
         ref={input}
         aria-label="Nuevo recordatorio"
-        placeholder="Nuevo recordatorio..."
+        placeholder={wide ? 'Nuevo recordatorio...' : 'Añadir...'}
         enterKeyHint="done"
         maxLength={200}
         value={draft.title}
