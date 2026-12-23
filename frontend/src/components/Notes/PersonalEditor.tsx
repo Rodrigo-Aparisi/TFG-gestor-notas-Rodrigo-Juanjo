@@ -26,6 +26,8 @@ interface PersonalEditorProps {
   onRemind: (title: string) => void;
   onExport: (format: string, id: string) => void;
   onDelete: (id: string) => void;
+  /** Al recuperar una versión del historial. */
+  onRestored: (note: Note) => void;
 }
 
 /** Una nota propia, abierta. */
@@ -46,6 +48,7 @@ const PersonalEditor: React.FC<PersonalEditorProps> = ({
   onRemind,
   onExport,
   onDelete,
+  onRestored,
 }) => {
   const [uploading, setUploading] = React.useState(false);
   const { id } = note;
@@ -84,6 +87,7 @@ const PersonalEditor: React.FC<PersonalEditorProps> = ({
         pinned={note.is_pinned}
         onTogglePin={saved ? () => onTogglePin(id) : undefined}
         onShare={saved ? () => onShare(id) : undefined}
+        history={saved ? { path: `notes/${id}`, onNote: onRestored } : undefined}
         folderMenu={saved ? folderMenu : undefined}
         menu={
           saved

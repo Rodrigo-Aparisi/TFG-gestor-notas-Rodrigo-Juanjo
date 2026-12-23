@@ -1,0 +1,239 @@
+/* El historial de una nota: las versiones y, al lado o en su lugar si no cabe, la que se mira */
+.note-editor[hidden] {
+  display: none;
+}
+
+.note-history {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  container: note-history / inline-size;
+}
+
+.note-history:focus {
+  outline: none;
+}
+
+.note-history h2,
+.note-history h3,
+.note-history p {
+  margin: 0;
+}
+
+.history-side,
+.history-detail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.history-side {
+  flex: 0 0 240px;
+  border-right: 1px solid var(--color-line);
+}
+
+.history-detail {
+  flex: 1 1 0;
+}
+
+.history-head {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 57px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.history-head h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.history-to-list {
+  display: none;
+}
+
+.history-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 12px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.history-list > p,
+.history-list > [role='alert'] {
+  padding: 0 8px;
+}
+
+.history-list h3 {
+  padding: 0 8px 4px;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.history-list h3::first-letter {
+  text-transform: uppercase;
+}
+
+.history-list ul {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.history-version {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.history-version small {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.history-version:hover {
+  background: var(--color-panel);
+}
+
+.history-version[aria-current] {
+  background: var(--color-chosen);
+}
+
+.history-version:focus-visible,
+.history-body:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: -2px;
+}
+
+.history-mode {
+  display: flex;
+  border: 1px solid var(--color-field);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.history-mode button {
+  min-height: 38px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.history-mode button[aria-pressed='true'] {
+  background: var(--color-chosen);
+  color: var(--color-ink);
+}
+
+.history-mode button:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: -2px;
+}
+
+.history-restore {
+  margin-left: auto;
+}
+
+.history-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 16px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.history-title,
+.history-content {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.history-body .history-title {
+  margin-bottom: 8px;
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.history-content {
+  line-height: 1.6;
+}
+
+.history-body .history-note {
+  margin-bottom: 12px;
+  color: var(--color-muted);
+}
+
+.history-body ins {
+  border-radius: 3px;
+  background: #2c3a20;
+  color: #d5efc0;
+  text-decoration: none;
+}
+
+.history-body del {
+  border-radius: 3px;
+  background: #44211d;
+  color: #ffb9b1;
+}
+
+.history-foot {
+  flex-shrink: 0;
+  padding: 10px 20px;
+  border-top: 1px solid var(--color-line);
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+/* No caben las dos: se ve la lista y, al elegir una versión, la versión */
+@container note-history (max-width: 600px) {
+  .history-side {
+    flex: 1 1 auto;
+    border-right: none;
+  }
+
+  .note-history:not(.seeing) .history-detail,
+  .note-history.seeing .history-side {
+    display: none;
+  }
+
+  .history-to-list {
+    display: flex;
+  }
+
+  .history-mode button {
+    min-height: 44px;
+  }
+
+  .history-restore {
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+
+  .history-body {
+    padding: 12px 16px;
+  }
+}

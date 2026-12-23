@@ -20,6 +20,8 @@ interface GroupEditorProps {
   onTogglePin: (id: string) => void;
   onExport: (format: string, id: string) => void;
   onDelete: (id: string) => void;
+  /** Al recuperar una versión del historial. */
+  onRestored: (note: GroupNote) => void;
 }
 
 /** Una nota de un grupo, abierta. Sin permiso para editarla, solo se lee. */
@@ -35,6 +37,7 @@ const GroupEditor: React.FC<GroupEditorProps> = ({
   onTogglePin,
   onExport,
   onDelete,
+  onRestored,
 }) => {
   const [uploading, setUploading] = useState(false);
   const saved = !isNewNoteId(note.id);
@@ -76,6 +79,11 @@ const GroupEditor: React.FC<GroupEditorProps> = ({
         uploading={uploading}
         pinned={note.is_pinned}
         onTogglePin={saved && editable ? () => onTogglePin(note.id) : undefined}
+        history={
+          saved && editable
+            ? { path: `user-groups/${note.group_id}/notes/${note.id}`, onNote: onRestored }
+            : undefined
+        }
         menu={saved ? groupNoteMenu(note, onExport, onDelete) : []}
       />
     </NoteEditorHost>

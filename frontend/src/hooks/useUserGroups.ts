@@ -221,7 +221,22 @@ export const useUserGroups = () => {
 
   // Cada guardado va al grupo desde el que se escribió, aunque mientras tanto se elija otro
   const groupId = selectedGroup?.id;
-  const saveGroupNote = async (id: string, fields: DraftFields): Promise<GroupNote> => {
+  /** Pone en la lista lo que ha devuelto el servidor, si sigue elegido el grupo de la nota. */
+  const showSaved = (saved: GroupNote) => {
+    if (selectedId.current !== groupId) return;
+    setGroupNotes(previous =>
+      previous.map(note =>
+        note.id === saved.id
+          ? { ...note, ...saved, attachments: saved.attachments ?? note.attachments }
+          : note
+      )
+    );
+  };
+  const saveGroupNote = async (
+    id: string,
+    fields: DraftFields,
+    version?: number
+  ): Promise<GroupNote> => {
     if (!groupId) throw new Error('Selecciona un grupo');
     const epoch = draftStore.epoch();
     const shown = () => epoch === draftStore.epoch() && selectedId.current === groupId;
@@ -238,19 +253,11 @@ export const useUserGroups = () => {
         setGroupNotes(previous => [note, ...previous.filter(other => other.id !== note.id)]);
       return note;
     }
-    const response = await api.put(`/user-groups/${groupId}/notes/${id}`, fields);
-    if (shown())
-      setGroupNotes(previous =>
-        previous.map(note =>
-          note.id === id
-            ? {
-                ...note,
-                ...response.data.note,
-                attachments: response.data.note.attachments ?? note.attachments,
-              }
-            : note
-        )
-      );
+    const response = await api.put(`/user-groups/${groupId}/notes/${id}`, {
+      ...fields,
+      ...(version === undefined ? {} : { version }),
+    });
+    if (epoch === draftStore.epoch()) showSaved(response.data.note);
     return response.data.note;
   };
   const drafts = useNoteDrafts(saveGroupNote, `group:${groupId ?? ''}`);
@@ -377,6 +384,7 @@ export const useUserGroups = () => {
     addGroupMember,
     removeGroupMember,
     drafts,
+    showSaved,
     closing,
     handleAddImage,
     deleteGroupNote,

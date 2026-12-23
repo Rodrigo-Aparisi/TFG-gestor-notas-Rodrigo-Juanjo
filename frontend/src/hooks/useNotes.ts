@@ -94,6 +94,15 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
       )
     );
 
+  /** Pone en la lista lo que ha devuelto el servidor al guardar o recuperar una nota. */
+  const showSaved = (saved: Note) =>
+    setNotes(previous =>
+      previous.map(note =>
+        note.id === saved.id
+          ? { ...note, ...saved, attachments: saved.attachments ?? note.attachments }
+          : note
+      )
+    );
   /** El primer guardado de una nota nueva la crea; los demás la cambian. */
   const saveNote = async (id: string, fields: DraftFields, version?: number): Promise<Note> => {
     const epoch = draftStore.epoch();
@@ -115,18 +124,7 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
       ...fields,
       ...(version === undefined ? {} : { version }),
     });
-    if (epoch === draftStore.epoch())
-      setNotes(previous =>
-        previous.map(note =>
-          note.id === id
-            ? {
-                ...note,
-                ...response.note,
-                attachments: response.note.attachments ?? note.attachments,
-              }
-            : note
-        )
-      );
+    if (epoch === draftStore.epoch()) showSaved(response.note);
     return response.note;
   };
   const drafts = useNoteDrafts(saveNote);
@@ -431,6 +429,7 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
     trashError,
     drafts,
     saveNote,
+    showSaved,
     closing: { hasImages, trash: discardEmpty },
     handleAddImage,
     handleDeleteImage,

@@ -1,10 +1,12 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import toast from 'react-hot-toast';
 import { CloseNote, DraftNote, isNewNoteId } from '../../services/draftStore';
 import { NoteDrafts } from '../../hooks/useNoteDrafts';
 import { asBullet, continueList, TextEdit, toggleList } from '../../utils/noteList';
 import { ActionMenu, ActionMenuItem } from '../ActionMenu';
 import { LocalIcon } from '../LocalIcon';
 import { NoteTitle } from '../NoteTitle';
+import type { NoteHistory } from './NoteHistory';
 import NoteImage from './NoteImage';
 import SaveStatus from './SaveStatus';
 
@@ -32,6 +34,8 @@ interface NoteEditorProps<T extends DraftNote> {
   pinned?: boolean;
   onTogglePin?: () => void;
   onShare?: () => void;
+  /** Dónde está el historial de la nota y qué hacer con la que sale de recuperar una versión. */
+  history?: { path: string; onNote: (note: T) => void };
   /** Carpetas con casilla: en cuáles está la nota. */
   folderMenu?: ActionMenuItem[];
   menu?: ActionMenuItem[];
@@ -57,6 +61,7 @@ export function NoteEditor<T extends DraftNote>({
   pinned = false,
   onTogglePin,
   onShare,
+  history,
   folderMenu = [],
   menu = [],
 }: NoteEditorProps<T>) {
@@ -111,11 +116,32 @@ export function NoteEditor<T extends DraftNote>({
     area.focus({ preventScroll: true });
   };
 
-  return (
+  // El historial se carga al abrirlo. Mientras, el editor sigue montado y escondido: así no se
+  // cierra el borrador ni se pierde por dónde se iba.
+  const [History, setHistory] = useState<typeof NoteHistory | null>(null);
+  const historyButton = useRef<HTMLButtonElement>(null);
+  const wasInHistory = useRef(false);
+  const inHistory = !!(History && history);
+  useLayoutEffect(() => {
+    if (wasInHistory.current && !inHistory) historyButton.current?.focus({ preventScroll: true });
+    wasInHistory.current = inHistory;
+  }, [inHistory]);
+  const openHistory = async () => {
+    save();
+    try {
+      const module = await import('./NoteHistory');
+      setHistory(() => module.NoteHistory);
+    } catch {
+      toast.error('No se ha podido abrir el historial. Recarga la página e inténtalo de nuevo.');
+    }
+  };
+
+  const editor = (
     <div
       className="note-editor"
+      hidden={inHistory}
       tabIndex={-1}
-      data-autofocus={startInText ? undefined : ''}
+      data-autofocus={startInText || inHistory ? undefined : ''}
       onKeyDown={event => {
         if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return;
         event.preventDefault();
@@ -137,6 +163,18 @@ export function NoteEditor<T extends DraftNote>({
             onClick={onTogglePin}
           >
             <LocalIcon className="fas fa-thumbtack" />
+          </button>
+        )}
+        {history && (
+          <button
+            ref={historyButton}
+            type="button"
+            className="note-tool"
+            aria-label="Historial"
+            title="Historial"
+            onClick={() => void openHistory()}
+          >
+            <LocalIcon className="fas fa-history" />
           </button>
         )}
         {folderMenu.length > 0 && (
@@ -181,7 +219,7 @@ export function NoteEditor<T extends DraftNote>({
           className="note-editor-text"
           aria-label="Contenido de la nota"
           data-note-content=""
-          data-autofocus={startInText ? '' : undefined}
+          data-autofocus={startInText && !inHistory ? '' : undefined}
           placeholder={readOnly ? '' : 'Escribe aquí'}
           readOnly={readOnly}
           value={content}
@@ -272,5 +310,22 @@ export function NoteEditor<T extends DraftNote>({
         </div>
       )}
     </div>
+  );
+  return (
+    <>
+      {History && history && (
+        <History<T>
+          path={history.path}
+          blocked={['error', 'conflict'].includes(drafts.state(note.id))}
+          flush={() => {
+            clearTimeout(timer.current);
+            return drafts.commit(note);
+          }}
+          onNote={history.onNote}
+          onBack={() => setHistory(null)}
+        />
+      )}
+      {editor}
+    </>
   );
 }

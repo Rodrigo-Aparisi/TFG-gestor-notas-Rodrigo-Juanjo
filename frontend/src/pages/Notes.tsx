@@ -63,6 +63,7 @@ const Notes: React.FC = () => {
   const {
     notes,
     drafts,
+    showSaved,
     closing,
     markedNotes,
     isFetching: notesFetching,
@@ -212,6 +213,7 @@ const Notes: React.FC = () => {
               setRemindName(name);
               openReminder.open(NEW_REMINDER);
             }}
+            onRestored={showSaved}
             onExport={handleExportNote}
             onDelete={id => void handleDeleteNote(id)}
           />

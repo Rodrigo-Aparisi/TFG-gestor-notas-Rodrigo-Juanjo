@@ -63,6 +63,8 @@ export interface GroupMember {
 }
 
 export interface GroupNote {
+  /** Sube con cada guardado: así no se pisa lo que haya escrito otra persona. */
+  version?: number;
   can_edit?: boolean;
   attachments?: Attachment[];
   id: string;

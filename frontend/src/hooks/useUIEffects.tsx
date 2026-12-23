@@ -48,7 +48,8 @@ export function useLayerFocus(
         ),
       ].filter(
         element =>
-          !element.closest('[hidden], [inert]') && getComputedStyle(element).display !== 'none'
+          !element.closest('[hidden], [inert]') &&
+          (element.checkVisibility?.() ?? getComputedStyle(element).display !== 'none')
       );
     const focus = () =>
       (root.querySelector<HTMLElement>('[data-autofocus]') ?? available()[0] ?? root).focus({

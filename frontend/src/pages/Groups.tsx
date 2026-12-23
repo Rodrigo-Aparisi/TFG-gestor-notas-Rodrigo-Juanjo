@@ -74,6 +74,7 @@ const Groups: React.FC = () => {
     setShowCreateGroupModal,
     setShowAddMemberModal,
     drafts,
+    showSaved,
     closing,
     handleAddImage,
   } = useUserGroups();
@@ -578,6 +579,7 @@ const Groups: React.FC = () => {
           onAddImage={handleAddImage}
           onDeleteImage={handleDeleteNoteImage}
           onTogglePin={id => void handleTogglePinNote(id)}
+          onRestored={showSaved}
           onExport={handleExportNote}
           onDelete={id => void handleDeleteNote(id)}
         />
