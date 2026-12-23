@@ -12,6 +12,14 @@ async function createNote(request: APIRequestContext, user: TestUser, title: str
   return (await response.json()).note as { id: string };
 }
 
+async function createReminder(request: APIRequestContext, user: TestUser, title: string) {
+  const response = await request.post('/api/reminders', {
+    data: { title, dateTime: new Date(Date.now() + 864e5).toISOString() },
+    headers: auth(await apiToken(request, user)),
+  });
+  expect(response.status()).toBe(201);
+}
+
 const card = (page: Page, id: string) => page.locator(`.note-card[data-note-id="${id}"]`);
 
 const scrolled = (page: Page) =>
@@ -35,6 +43,7 @@ for (const [link, heading] of [
   test(`${link} abre la página desde arriba`, async ({ page, request }) => {
     const user = await createUser(request);
     for (let i = 0; i < 12; i++) await createNote(request, user, `Nota ${i}`);
+    for (let i = 0; i < 6; i++) await createReminder(request, user, `Recordatorio ${i}`);
     // Ventana baja: la página de destino también tiene desplazamiento
     await page.setViewportSize({ width: 1280, height: 400 });
     await loginUI(page, user);

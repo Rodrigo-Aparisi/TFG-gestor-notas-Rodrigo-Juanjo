@@ -114,6 +114,11 @@ it('el código final conserva inventario previo y distingue retirada de tabla au
     expect(r.metricas.objetos_ausentes).toBe(0);
     expect(r.metricas.errores_bd).toBe(0);
     expect(encodeReport(r)).not.toMatch(/sintetico|example\.test/);
+    // El índice que quita la 016 solo se da por bueno mientras exista el único que lo sustituye.
+    await withClient(db.connection, c =>
+      c.query('ALTER TABLE reminder_recurrence DROP CONSTRAINT reminder_recurrence_reminder_id_key')
+    );
+    expect((await inspect()).metricas.objetos_ausentes).toBe(1);
   } finally {
     await db.drop();
   }

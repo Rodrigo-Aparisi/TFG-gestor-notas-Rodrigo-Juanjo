@@ -170,6 +170,13 @@ export async function inspectPreflight(
         if (retired && retiredObject(key, expected[section][key])) {
           continue;
         }
+        // La 016 quita este índice porque su restricción UNIQUE ya crea otro sobre la misma columna.
+        if (
+          key === 'idx_reminder_recurrence_reminder_id' &&
+          'reminder_recurrence_reminder_id_key' in actual.indexes
+        ) {
+          continue;
+        }
         if (!(key in actual[section])) {
           absent++;
         }
