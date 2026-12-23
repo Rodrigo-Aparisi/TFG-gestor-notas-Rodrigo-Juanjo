@@ -25,6 +25,8 @@ test('dos pestañas: bootstrap y varios 401 comparten una renovación por fase',
   expect(cookie.sameSite).toBe('Strict');
   expect(cookie.path).toBe('/api/auth');
   expect(await page.evaluate(() => Boolean(navigator.locks && window.BroadcastChannel))).toBe(true);
+  // Antes de contar: lo que aún pida la carga anterior no es de este arranque.
+  await Promise.all([page.goto('about:blank'), other.goto('about:blank')]);
   const bootstrap = latch();
   const unauthorized = latch();
   const renewal = latch();
@@ -63,7 +65,6 @@ test('dos pestañas: bootstrap y varios 401 comparten una renovación por fase',
     }
   });
   try {
-    await Promise.all([page.goto('about:blank'), other.goto('about:blank')]);
     await Promise.all([
       page.goto('/notes', { waitUntil: 'domcontentloaded' }),
       other.goto('/notes', { waitUntil: 'domcontentloaded' }),

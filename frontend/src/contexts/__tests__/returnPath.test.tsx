@@ -87,6 +87,20 @@ it('la sesión caducada no lleva a otra cuenta a la nota de la anterior', async 
   at('/notes');
 });
 
+it.each([
+  ['la misma cuenta vuelve a la nota', 'a', '/notes?note=n1'],
+  ['otra cuenta no', 'b', '/notes'],
+])('recargar con la sesión ya caducada: %s', async (_name, id, path) => {
+  localStorage.setItem('user', JSON.stringify({ id: 'a', username: 'a', email: 'a@example.test' }));
+  vi.mocked(authService.refreshAccessToken).mockRejectedValue(new Error('caducada'));
+  await act(async () => {
+    start('/notes?note=n1');
+  });
+  at('/login');
+  await enter(id);
+  at(path);
+});
+
 it('cerrar sesión a propósito no recuerda la página', async () => {
   start('/notes?note=n1');
   await enter('a');

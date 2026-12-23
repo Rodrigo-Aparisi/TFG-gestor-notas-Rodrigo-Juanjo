@@ -65,32 +65,20 @@ export function useSharedNotes() {
     return note;
   };
 
-  const handleExportSharedNote = (format: string, noteData: string | SharedNote) => {
-    // Si recibimos un string (ID), buscar la nota en el estado
-    if (typeof noteData === 'string') {
-      const noteId = noteData;
-      const note = sharedNotes.find(n => n.id === noteId);
-      if (!note) return;
+  const handleExportSharedNote = (format: string, noteId: string) => {
+    const note = sharedNotes.find(n => n.id === noteId);
+    if (!note) return;
 
-      exportByFormat(format, note);
-    }
-    // Si recibimos un objeto nota completo, usarlo directamente
-    else {
-      exportByFormat(format, noteData);
-    }
-  };
-
-  // Actualizar esta función también
-  const exportByFormat = (format: string, note: SharedNote) => {
-    // Asegurar que content sea un string
-    const content = note.content || '';
+    // Lo que se ve, también si aún no se ha guardado
+    const title = draftStore.value(note, `shared:${noteId}`, 'title');
+    const content = draftStore.value(note, `shared:${noteId}`, 'content');
 
     switch (format) {
       case 'pdf':
-        void exportAsPDFHelper(note.title, content, { images: note.images });
+        void exportAsPDFHelper(title, content, { images: note.images });
         break;
       case 'txt':
-        exportAsTXT(noteTitle(note), content);
+        exportAsTXT(noteTitle({ title, content }), content);
         break;
       default:
         break;

@@ -1,6 +1,12 @@
 import { useNoteDrafts } from './useNoteDrafts';
 import { draftStore, DraftFields, isNewNoteId } from '../services/draftStore';
-import { addNoteImage, imagesSaved, waitingImages } from '../services/noteImages';
+import {
+  addNoteImage,
+  hasNoteImages,
+  imageRemoved,
+  imagesSaved,
+  waitingImages,
+} from '../services/noteImages';
 import { onNotesRestored, undoTrash } from '../services/undoTrash';
 import { Attachment, attachments, attachmentMessage } from '../services/attachments';
 import { isSessionClosedError, tokenStore } from '../services/tokenStore';
@@ -98,7 +104,7 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
         content: fields.content ?? '',
         attachmentIds,
       })) as { note: Note };
-      imagesSaved(id, attachmentIds);
+      imagesSaved(id, attachmentIds, note.id);
       if (epoch === draftStore.epoch()) {
         setNotes(previous => [note, ...previous.filter(other => other.id !== note.id)]);
         onCreated?.(id, note);
@@ -126,7 +132,7 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
   const drafts = useNoteDrafts(saveNote);
 
   const hasImages = (id: string) =>
-    !!current.current.notes.find(note => note.id === id)?.images?.length;
+    hasNoteImages(id) || !!current.current.notes.find(note => note.id === id)?.images?.length;
   /** Una nota recién creada que se cierra vacía: nadie la ha visto, así que no se pregunta. */
   const discardEmpty = async (id: string) => {
     try {
@@ -150,6 +156,7 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
   const handleDeleteImage = async (noteId: string, attachmentId: string) => {
     try {
       await attachments.remove({ kind: 'personal', id: noteId }, attachmentId);
+      imageRemoved(noteId, attachmentId);
       setNotes(ns =>
         ns.map(n => {
           if (n.id !== noteId) return n;
@@ -193,7 +200,8 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
         await noteService.trashNotes(ids, true);
       }
       if (epoch !== tokenStore.epoch()) return;
-      ids.forEach(id => draftStore.discard(drafts.keyOf(id)));
+      // Lo escrito después de guardar sigue como texto sin guardar.
+      ids.forEach(id => draftStore.forget(drafts.keyOf(id)));
       setNotes(rows => rows.filter(note => !ids.includes(note.id)));
       setMarkedNotes(rows => rows.filter(id => !ids.includes(id)));
       undoTrash(ids);

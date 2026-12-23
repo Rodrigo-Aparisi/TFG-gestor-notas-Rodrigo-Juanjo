@@ -221,6 +221,11 @@ export const draftStore = {
       emit();
     }
   },
+  /** Como `discard`, pero conserva el texto que aún no se ha guardado. */
+  forget(key: string) {
+    const entry = this.get(key);
+    if (entry && !pending(entry)) this.discard(key);
+  },
   value(note: DraftNote, key: string, field: 'title' | 'content'): string {
     const entry = this.get(key);
     return (
@@ -252,7 +257,9 @@ export const draftStore = {
     const entry = this.open(note, key);
     entry.fields[field] = value;
     if (entry.state !== 'saving' && value === (entry.base[field] ?? '')) delete entry.fields[field];
-    if (entry.state === 'saved' || entry.state === 'error') {
+    // Si falló al crearse, la nota pudo quedar creada: otro intento la duplicaría sin preguntar.
+    const uncertain = entry.state === 'error' && isNewNoteId(entry.base.id);
+    if (entry.state === 'saved' || (entry.state === 'error' && !uncertain)) {
       entry.state = 'idle';
       entry.message = '';
     }
@@ -302,6 +309,7 @@ export const draftStore = {
         if (!fresh) await trash(entry.base.id);
         return;
       }
+      entry.again = () => this.commit(note, key, save, { retry: true });
       await write(entry, note, save, epoch);
       entry.born = false;
       entry.closing = false;

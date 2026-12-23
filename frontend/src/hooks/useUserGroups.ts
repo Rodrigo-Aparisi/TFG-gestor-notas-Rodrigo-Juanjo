@@ -7,7 +7,7 @@ import toast from 'react-hot-toast';
 import api from '../services/api';
 import { UserGroup, GroupNote, CreateGroupData, AddGroupMemberData } from '../types';
 import { getFriendlyErrorMessage } from '../utils/errorMessages';
-import { addNoteImage, imagesSaved, waitingImages } from '../services/noteImages';
+import { addNoteImage, hasNoteImages, imagesSaved, waitingImages } from '../services/noteImages';
 import { attachmentMessage } from '../services/attachments';
 
 export const useUserGroups = () => {
@@ -233,7 +233,7 @@ export const useUserGroups = () => {
         attachmentIds,
       });
       const note = response.data.note as GroupNote;
-      imagesSaved(id, attachmentIds);
+      imagesSaved(id, attachmentIds, note.id);
       if (shown())
         setGroupNotes(previous => [note, ...previous.filter(other => other.id !== note.id)]);
       return note;
@@ -256,8 +256,7 @@ export const useUserGroups = () => {
   const drafts = useNoteDrafts(saveGroupNote, `group:${groupId ?? ''}`);
   const closing = {
     hasImages: (id: string) =>
-      waitingImages(id).length > 0 ||
-      groupNotes.some(note => note.id === id && !!note.attachments?.length),
+      hasNoteImages(id) || groupNotes.some(note => note.id === id && !!note.attachments?.length),
     trash: async (id: string) => {
       await api.delete(`/user-groups/${groupId}/notes/${id}`);
       if (selectedId.current === groupId)

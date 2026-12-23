@@ -3,6 +3,7 @@ import { getFriendlyErrorMessage } from '../utils/errorMessages';
 import { useGroupInvitations } from '../hooks/useGroupInvitations';
 import { IncomingInvitations } from '../components/UserGroups/IncomingInvitations';
 import { attachments, attachmentMessage } from '../services/attachments';
+import { imageRemoved } from '../services/noteImages';
 import { isSessionClosedError, tokenStore } from '../services/tokenStore';
 import { confirmDialog } from '../utils/confirmDialog';
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
@@ -243,6 +244,7 @@ const Groups: React.FC = () => {
         { kind: 'group', groupId: selectedGroup.id, id: noteId },
         attachmentId
       );
+      imageRemoved(noteId, attachmentId);
       await selectGroup(selectedGroup.id);
       toast.success('Imagen eliminada');
     } catch (e) {
@@ -320,8 +322,15 @@ const Groups: React.FC = () => {
   const handleExportNote = (format: string, noteId?: string) => {
     if (!noteId) return;
 
-    const note = groupNotes.find(n => n.id === noteId);
-    if (!note) return;
+    const saved = groupNotes.find(n => n.id === noteId);
+    if (!saved) return;
+
+    // Lo que se ve, también si aún no se ha guardado
+    const note = {
+      ...saved,
+      title: drafts.valueOf(saved, 'title'),
+      content: drafts.valueOf(saved, 'content'),
+    };
 
     let content = '';
     let filename = '';

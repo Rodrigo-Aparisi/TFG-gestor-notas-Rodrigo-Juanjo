@@ -7,6 +7,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import Groups from '../Groups';
 import { MemoryRouter } from 'react-router-dom';
 const mockExportAsPDF = vi.fn();
+let mockUnsaved: Record<string, string> = {};
 vi.mock('../../utils/exportHelpers', () => ({
   cancelPrint: vi.fn(),
   exportAsPDF: (...args: unknown[]) => mockExportAsPDF(...args),
@@ -28,7 +29,10 @@ vi.mock('../../hooks/useUserGroups', () => ({
     loading: false,
     selectGroup: vi.fn(),
     newUserGroup: { name: '', description: '' },
-    drafts: { idOf: (id: string) => id },
+    drafts: {
+      idOf: (id: string) => id,
+      valueOf: (note: Record<string, string>, field: string) => mockUnsaved[field] ?? note[field],
+    },
   }),
 }));
 vi.mock('../../components/UserGroups/GroupNotesGrid', async () => {
@@ -42,6 +46,7 @@ vi.mock('../../components/UserGroups/GroupNotesGrid', async () => {
 vi.mock('../../components/UserGroups/GroupOfMembersList', () => ({ default: () => null }));
 vi.mock('../../components/UserGroups/GroupTabs', () => ({ default: () => null }));
 beforeEach(() => {
+  mockUnsaved = {};
   vi.mocked(useAuth).mockReturnValue({ user: { id: 'u' } } as ReturnType<typeof useAuth>);
   vi.mocked(useGroupInvitations).mockReturnValue({
     incoming: [],
@@ -64,4 +69,18 @@ it('el callback entregado por Groups al menú usa impresión segura', () => {
     author: 'Autor',
     images: [],
   });
+});
+it('exporta también lo escrito que aún no se ha guardado', () => {
+  mockUnsaved = { content: 'recién escrito' };
+  render(
+    <MemoryRouter initialEntries={['/groups?group=g']}>
+      <Groups />
+    </MemoryRouter>
+  );
+  fireEvent.click(screen.getByText('PDF de grupo'));
+  expect(mockExportAsPDF).toHaveBeenLastCalledWith(
+    '<script>t</script>',
+    'recién escrito',
+    expect.anything()
+  );
 });
