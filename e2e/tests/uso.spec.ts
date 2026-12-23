@@ -196,29 +196,6 @@ test('en tableta, Grupos enseña el contenido sin una pantalla vacía antes', as
   expect((await main.boundingBox())!.y).toBeLessThan(TABLET.height / 2);
 });
 
-test('la fecha y la hora de un recordatorio se leen enteras', async ({ page, request }) => {
-  const user = await createUser(request);
-  await loginUI(page, user);
-  await page.goto('/reminders');
-  await page.getByRole('button', { name: 'Nuevo recordatorio' }).click();
-  await page.getByLabel('Fecha del recordatorio', { exact: true }).fill('2030-12-22');
-  await page.getByLabel('Incluir hora').check();
-  for (const id of ['Fecha del recordatorio', 'Hora del recordatorio']) {
-    // Lo que falta para el ancho que pide el propio campo con su letra y su relleno
-    const missing = await page.getByLabel(id, { exact: true }).evaluate((el: HTMLInputElement) => {
-      const copy = el.cloneNode(true) as HTMLInputElement;
-      copy.removeAttribute('id');
-      copy.style.cssText =
-        'position:absolute;width:max-content;min-width:0;max-width:none;flex:none';
-      el.parentElement!.append(copy);
-      const wanted = copy.offsetWidth;
-      copy.remove();
-      return wanted - el.offsetWidth;
-    });
-    expect(missing, id).toBeLessThanOrEqual(0);
-  }
-});
-
 test('de tableta a escritorio nada se sale por la derecha y el nombre no se corta a medias', async ({
   page,
   request,

@@ -19,6 +19,8 @@ interface MonthProps {
   /** Los días con algo, entre dos fechas. */
   marked?: (from: string, to: string) => ReadonlySet<string>;
   onSelect: (day: string) => void;
+  /** Al abrirse en una ventana propia, se empieza en el día elegido. */
+  startOnDay?: boolean;
 }
 
 const monthEnd = (day: string) => addDays(monthStart(day, 1), -1);
@@ -52,7 +54,7 @@ const moveBy = (event: KeyboardEvent, day: string): string | null => {
 };
 
 /** Un mes para elegir día, con el ratón o con las flechas. */
-export function Month({ selected, today, min, marked, onSelect }: MonthProps) {
+export function Month({ selected, today, min, marked, onSelect, startOnDay }: MonthProps) {
   const from = (day: string) => (min && day < min ? min : day);
   const [active, setActive] = useState(() => from(selected ?? today));
   const [seen, setSeen] = useState(selected);
@@ -133,6 +135,7 @@ export function Month({ selected, today, min, marked, onSelect }: MonthProps) {
                     aria-current={day === today ? 'date' : undefined}
                     disabled={!!min && day < min}
                     tabIndex={day === active ? 0 : -1}
+                    data-autofocus={(startOnDay && day === active) || undefined}
                     onClick={() => {
                       setActive(day);
                       onSelect(day);

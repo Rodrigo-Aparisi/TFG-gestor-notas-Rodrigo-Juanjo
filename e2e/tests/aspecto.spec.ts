@@ -12,7 +12,7 @@ import {
 import { setup } from '../helpers/invitations';
 import { cardMenu, contentOf, editorOf, openNote, titleOf } from '../helpers/notes';
 import { apiToken, auth, createUser, loginUI, TestUser } from '../helpers/users';
-import { navLink, weekButton } from '../helpers/navigation';
+import { navLink } from '../helpers/navigation';
 
 // Una dirección pegada en el título: no tiene espacios por donde partirse
 const LONG = 'https://ejemplo.es/una-direccion-larga-que-no-cabe-en-una-sola-linea';
@@ -400,132 +400,66 @@ async function createReminders(request: APIRequestContext, user: TestUser, title
   }
 }
 
-// De lunes a domingo, enteros; en el móvil, cada día debajo del anterior
-async function expectWholeWeek(page: Page, container: string, width: number) {
-  const days = page.locator(`${container} .weekday-header-item`);
-  await expect(days).toHaveCount(7);
-  await expect(days.last()).toContainText('DOM');
-  await expectInsideScreen(page, `${container} .weekday-header-item`);
-  await expectInsideOf(page, '.weekday-header-item', container);
-  await expectNoOverlap(page, `${container} .weekday-header-item`);
-  await expectTextInsideOf(page, `${container} .weekday-header-item`);
-  const lefts = await days.evaluateAll(all => all.map(day => day.getBoundingClientRect().left));
-  expect(new Set(lefts.map(Math.round)).size).toBe(width <= 768 ? 1 : 7);
-}
-
-test('semana: se ven los siete días en la página de recordatorios', async ({ page, request }) => {
-  const user = await createUser(request);
-  await createReminders(request, user, ['Comprar entradas', LONG, 'Tercero']);
-  await loginUI(page, user);
-  await page.goto('/reminders');
-  await expect(page.locator('.week-view-container .reminder-pill').first()).toBeVisible();
-
-  await atEveryWidth(page, async width => {
-    await expectWholeWeek(page, '.week-view-container', width);
-    await expectTextInsideOf(page, '.nav-button');
-  });
-});
-
-test('semana: la ventana enseña los siete días y todos sus botones', async ({ page, request }) => {
-  const user = await createUser(request);
-  await createReminders(request, user, ['Comprar entradas', LONG, 'Tercero']);
-  await loginUI(page, user);
-  await weekButton(page).click();
-  await expect(page.locator('.week-view-popup .reminder-pill').first()).toBeVisible();
-
-  await atEveryWidth(page, async width => {
-    await expectWholeWeek(page, '.week-view-popup-content .week-view-container', width);
-    await expectNoOverlap(page, '.week-view-popup-header :is(button, h2)');
-    await expectTextInsideOf(page, '.week-view-popup-footer button');
-    await expect(page.locator('.week-view-popup .reminder-title').first()).toHaveCSS(
-      'text-align',
-      'left'
-    );
-    // Los botones de arriba y de abajo están siempre en pantalla, sin mover la página
-    for (const name of ['Cerrar', 'Semana siguiente', 'Ver recordatorios', 'Nuevo recordatorio'])
-      await expect(page.locator('.week-view-popup').getByRole('button', { name })).toBeInViewport({
-        ratio: 1,
-      });
-  });
-});
-
-test('semana: elegir un día de otra semana no mueve el formulario', async ({ page, request }) => {
-  const user = await createUser(request);
-  await loginUI(page, user);
-  await weekButton(page).click();
-  const popup = page.locator('.week-view-popup');
-  await popup.getByRole('button', { name: 'Nuevo recordatorio' }).click();
-  const field = page.getByLabel('Fecha del recordatorio', { exact: true });
-  await expect(field).toBeVisible();
-  await settled(page);
-  const top = () => field.evaluate(el => el.getBoundingClientRect().top);
-  const before = await top();
-
-  // La semana siguiente se queda cargando hasta que se mide
-  let answer = () => {};
-  const waiting = new Promise<void>(resolve => (answer = resolve));
-  await page.route('**/api/reminders*', async route => {
-    await waiting;
-    await route.continue();
-  });
-  await field.fill('2027-03-01');
-  await expect(popup.getByText('Cargando calendario...')).toBeVisible();
-  expect(await top()).toBe(before);
-  answer();
-  await expect(popup.getByText('Cargando calendario...')).toBeHidden();
-  expect(await top()).toBe(before);
-});
-
-test('recordatorios: la semana arriba y debajo el mes y la lista enteros', async ({
+test('semana: los siete días caben, en columnas o en la tira del móvil', async ({
   page,
   request,
 }) => {
   const user = await createUser(request);
   await createReminders(request, user, ['Comprar entradas', LONG, 'Tercero']);
   await loginUI(page, user);
-  await page.goto('/reminders');
-  await expect(page.locator('.dashboard-row')).toHaveCount(3);
-  const box = (selector: string) =>
-    page.locator(selector).evaluate(el => el.getBoundingClientRect().toJSON() as DOMRect);
+  await page.goto('/reminders?view=semana');
+  await expect(page.getByText('Comprar entradas')).toBeVisible();
 
-  await atEveryWidth(page, async width => {
-    const week = await box('.week-view-container');
-    const month = await box('.mini-calendar-container');
-    const list = await box('.reminder-dashboard');
-    expect(week.bottom).toBeLessThanOrEqual(month.top);
-    if (width > 1200) {
-      expect(Math.abs(list.top - month.top)).toBeLessThanOrEqual(1);
-      expect(list.left).toBeGreaterThanOrEqual(month.right);
-      expect(list.width).toBeGreaterThan(month.width);
-    } else expect(list.top).toBeGreaterThanOrEqual(month.bottom);
-
-    const parts = '.reminders-header, .mini-calendar-container, .reminder-dashboard';
-    await expectInsideScreen(page, parts);
-    // Título, estado y fecha de cada fila, sin tener que mover la tabla de lado
-    await expectInsideOf(page, '.dashboard-table :is(th, td)', '.dashboard-table-container');
-    await expectInsideOf(page, '.dashboard-header :is(input, select, button)', '.dashboard-header');
-    await expectTextInsideOf(page, '.dashboard-table :is(th, td)');
-    await expectTextInsideOf(page, '.mini-calendar-container');
-  });
-  await expect(page.locator('.mini-calendar-header')).toHaveText(/^\W*[a-z]+ de \d{4}\W*$/);
-  await expect(page.locator('.weekday-header-top').first()).toHaveCSS('text-transform', 'none');
-});
-
-test('recordatorios: el formulario cabe y sus campos se leen enteros', async ({
-  page,
-  request,
-}) => {
-  await loginUI(page, await createUser(request));
-  await page.goto('/reminders');
-  await page.getByRole('button', { name: 'Nuevo recordatorio' }).click();
-  await page.getByLabel('Incluir hora').check();
   await atEveryWidth(page, async () => {
-    const fields = '.reminder-form :is(input, textarea, select, button)';
-    await expectInsideOf(page, fields, '.reminder-form');
-    await expectInsideScreen(page, '.dialog, .dialog-close');
-    await expectNoOverlap(page, fields);
+    const board = page.locator('.week-board, .week-strip');
+    await expect(board).toHaveCount(1);
+    const wide = (await board.getAttribute('class')) === 'week-board';
+    const [days, container] = wide
+      ? ['.week-day', '.week-board']
+      : ['.week-strip button', '.week-strip'];
+    await expect(page.locator(days)).toHaveCount(7);
+    await expectInsideScreen(page, `${days}, .reminders-head :is(h1, button, input)`);
+    await expectNoOverlap(page, days);
+    await expectTextInsideOf(page, container);
+    await expectNoOverlap(page, '.reminders-head :is(h1, button, input)');
+    if (wide) await expectInsideOf(page, '.week-card', '.week-day');
   });
-  expect((await page.locator('.dialog').boundingBox())!.width).toBeLessThanOrEqual(700);
+});
+
+test('recordatorios: la lista se lee entera a cualquier ancho', async ({ page, request }) => {
+  const user = await createUser(request);
+  await createReminders(request, user, ['Comprar entradas', LONG, 'Tercero']);
+  await loginUI(page, user);
+  await page.goto('/reminders?view=lista');
+  await expect(page.locator('.reminder-row')).toHaveCount(3);
+
+  await atEveryWidth(page, async () => {
+    await expectInsideScreen(page, '.reminders-head > *, .quick-add, .reminder-row, .month');
+    await expectNoOverlap(page, '.quick-add > *');
+    await expectInsideOf(page, '.reminder-check, .reminder-open', '.reminder-row');
+    await expectTextInsideOf(page, '.reminder-row');
+  });
+});
+
+test('recordatorios: el editor cabe y sus campos se leen enteros', async ({ page, request }) => {
+  await loginUI(page, await createUser(request));
+  await page.goto('/reminders?view=lista');
+  await page.getByRole('button', { name: 'Más opciones' }).click();
+  const editor = page.getByRole('dialog', { name: 'Nuevo recordatorio' });
+  await editor.getByRole('checkbox', { name: 'Todo el día' }).uncheck();
+  await editor.getByRole('combobox', { name: 'Repetir' }).selectOption('weekly');
+  await editor.getByRole('combobox', { name: 'Termina' }).selectOption('day');
+  await editor.getByRole('button', { name: 'Añadir un paso' }).click();
+  await editor.getByRole('textbox', { name: 'Paso 1' }).fill(LONG);
+  await atEveryWidth(page, async () => {
+    const fields = '.reminder-editor :is(input, textarea, select, button)';
+    await expectInsideScreen(page, `.reminder-editor, ${fields}`);
+    // El cuerpo se desplaza y se recorta en su borde: se comparan sus campos, y las tres zonas
+    await expectNoOverlap(page, '.editor-body :is(input, textarea, select, button)');
+    await expectNoOverlap(page, '.editor-bar, .editor-body, .editor-foot');
+    await expect(editor.getByRole('button', { name: 'Guardar' })).toBeInViewport({ ratio: 1 });
+  });
+  expect(await lowContrastTexts(page, '.reminder-editor')).toEqual([]);
 });
 
 test('registro: con todos los errores a la vista no se corta nada', async ({ page, request }) => {
@@ -656,20 +590,13 @@ test('filtro de fecha: el calendario y su explicación se ven enteros', async ({
 }) => {
   const user = await createUser(request);
   await createNotes(request, user, ['Primera']);
-  await createReminders(request, user, ['Comprar entradas']);
   await loginUI(page, user);
-  for (const [path, calendar] of [
-    ['/notes', '.mini-calendar-dropdown'],
-    ['/reminders', '.rd-mini-calendar-dropdown'],
-  ]) {
-    await page.goto(path);
-    await page.getByTitle('Filtrar por fecha').click();
-    await expect(page.locator(calendar)).toBeVisible();
-    await atEveryWidth(page, async () => {
-      await expectInsideScreen(page, calendar);
-      await expectTextInsideOf(page, calendar);
-    });
-  }
+  await page.getByTitle('Filtrar por fecha').click();
+  await expect(page.locator('.mini-calendar-dropdown')).toBeVisible();
+  await atEveryWidth(page, async () => {
+    await expectInsideScreen(page, '.mini-calendar-dropdown');
+    await expectTextInsideOf(page, '.mini-calendar-dropdown');
+  });
 });
 
 test('estilo: cada página de la cuenta se ve igual vengas de donde vengas', async ({

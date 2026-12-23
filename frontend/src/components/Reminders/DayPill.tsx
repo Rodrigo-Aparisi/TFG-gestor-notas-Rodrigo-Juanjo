@@ -52,6 +52,7 @@ export function DayPill({ label, day, today, min = today, onSelect, children }: 
       {open && (
         <DayPopover label={`Elegir ${label.toLowerCase()}`} onClose={() => setOpen(false)}>
           <Month
+            startOnDay
             selected={day}
             today={today}
             min={min}

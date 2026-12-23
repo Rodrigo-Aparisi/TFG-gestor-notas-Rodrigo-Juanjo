@@ -84,20 +84,27 @@ test('un recordatorio a 45 minutos llega por correo una sola vez', async ({ page
     await loginUI(page, user);
     await page.goto('/reminders');
     // Fecha y hora del mismo instante futuro: también funciona al cruzar medianoche en Madrid.
-    const when = new Date(Date.now() + 45 * 60_000);
+    // A minutos de cinco en cinco, como los ofrece el editor.
+    const when = new Date(Math.ceil((Date.now() + 40 * 60_000) / 300_000) * 300_000);
     const day = madridDate(when);
     const time = madridTime(when);
-    await page.getByRole('button', { name: 'Nuevo recordatorio' }).click();
-    await page.getByLabel('Título del recordatorio', { exact: true }).fill('Aviso de fiabilidad');
-    await page.getByLabel('Descripción', { exact: true }).fill('Entrega única');
-    await page.getByLabel('Fecha del recordatorio', { exact: true }).fill(day);
-    await page.getByLabel('Incluir hora').check();
-    await page.getByLabel('Hora del recordatorio', { exact: true }).fill(time);
-    await page.getByLabel('Recibir recordatorio por email').check();
+    await page.getByRole('button', { name: 'Más opciones' }).click();
+    const editor = page.getByRole('dialog', { name: 'Nuevo recordatorio' });
+    await editor
+      .getByRole('textbox', { name: 'Título del recordatorio' })
+      .fill('Aviso de fiabilidad');
+    await editor.getByRole('textbox', { name: 'Detalles' }).fill('Entrega única');
+    if (day !== madridDate(new Date()))
+      await editor.getByRole('button', { name: 'Mañana', exact: true }).click();
+    await editor.getByRole('checkbox', { name: 'Todo el día' }).uncheck();
+    const [hour, minute] = time.split(':');
+    await editor.getByRole('combobox', { name: 'Hora' }).selectOption(hour);
+    await editor.getByRole('combobox', { name: 'Minutos' }).selectOption(minute);
+    await editor.getByRole('combobox', { name: 'Correo' }).selectOption('60');
     const created = page.waitForResponse(
       r => r.url().endsWith('/api/reminders') && r.request().method() === 'POST'
     );
-    await page.getByRole('button', { name: 'Crear Recordatorio' }).click();
+    await editor.getByRole('button', { name: 'Guardar' }).click();
     const response = await created;
     expect(response.status()).toBe(201);
     const stored = new Date((await response.json()).reminder.dateTime);

@@ -1,7 +1,7 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 import { cardOf, contentOf, editorOf, newNoteButton, titleOf } from '../helpers/notes';
 import { apiToken, auth, createUser, loginUI } from '../helpers/users';
-import { navLink, weekButton } from '../helpers/navigation';
+import { navLink } from '../helpers/navigation';
 
 // Los recorridos parten del foco real. No se usa focus(), click() ni fill() para llegar a un control.
 async function tabTo(page: Page, target: Locator) {
@@ -110,72 +110,65 @@ test('crear, compartir y borrar una nota solo con teclado; Escape cierra una cap
   await expect(page.getByRole('main')).toBeFocused();
 });
 
-test('ordenar recordatorios, abrir la semana y conservar un formulario con teclado', async ({
+test('recordatorios con teclado: completar, abrir, conservar lo escrito y elegir otro día', async ({
   page,
   request,
 }) => {
   const user = await createUser(request);
   const headers = auth(await apiToken(request, user));
-  for (const title of ['Zeta', 'Alfa']) {
+  for (const title of ['Alfa', 'Zeta']) {
     const response = await request.post('/api/reminders', {
       headers,
-      data: {
-        title,
-        description: '',
-        dateTime: new Date().toISOString(),
-        statusId: 1,
-        hasTime: false,
-        sendEmail: false,
-      },
+      data: { title, dateTime: new Date().toISOString(), hasTime: false, sendEmail: false },
     });
     expect(response.status()).toBe(201);
   }
   await loginUI(page, user);
   await activate(page, navLink(page, 'Recordatorios'));
-  const table = page.locator('.dashboard-table');
-  const title = table.getByRole('columnheader', { name: /Título/ });
-  await activate(page, title.getByRole('button'));
-  await expect(title).toHaveAttribute('aria-sort', 'ascending');
-  await expect(table.locator('tbody tr').first()).toContainText('Alfa');
+
+  // Al completar uno, el foco pasa al siguiente y no se pierde
+  await tabTo(page, page.getByRole('checkbox', { name: 'Completar: Alfa' }));
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('checkbox', { name: 'Completar: Alfa' })).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: 'Completar: Zeta' })).toBeFocused();
+
+  const row = page.getByRole('button', { name: /^Zeta/ });
+  await activate(page, row);
+  const editor = page.getByRole('dialog', { name: 'Recordatorio: Zeta' });
+  const details = editor.getByRole('textbox', { name: 'Detalles' });
+  const question = page.getByRole('dialog', { name: 'Descartar cambios' });
+  await tabTo(page, details);
+  await page.keyboard.type('Sin guardar');
+  await page.keyboard.press('Escape');
+  await expect(question).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(question).toHaveCount(0);
+  await expect(details).toHaveValue('Sin guardar');
+  await expect(details).toBeFocused();
+  await page.keyboard.press('Escape');
+  await activate(page, question.getByRole('button', { name: 'Descartar', exact: true }));
+  await expect(editor).toHaveCount(0);
+  await expect(row).toBeFocused();
+
+  // El día se cambia con las flechas; Escape cierra solo el mes
+  await activate(page, page.getByRole('button', { name: 'Más opciones' }));
+  const fresh = page.getByRole('dialog', { name: 'Nuevo recordatorio' });
+  await expect(fresh.getByRole('textbox', { name: 'Título del recordatorio' })).toBeFocused();
+  await page.keyboard.type('Con el teclado');
+  await page.setViewportSize({ width: 900, height: 800 });
+  const pill = fresh.getByRole('button', { name: /^Fecha: / });
+  await activate(page, pill);
+  const month = page.getByRole('dialog', { name: 'Elegir fecha' });
+  await expect(month).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(month).toHaveCount(0);
+  await expect(pill).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(title).toHaveAttribute('aria-sort', 'descending');
-  await expect(table.locator('tbody tr').first()).toContainText('Zeta');
-  await expect(page.getByRole('combobox', { name: 'Filtrar por estado' })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Buscar recordatorios' })).toBeVisible();
-
-  await activate(page, page.getByRole('button', { name: 'Nuevo recordatorio', exact: true }));
-  const form = page.getByRole('dialog', { name: 'Nuevo recordatorio' });
-  const draft = form.getByRole('textbox', { name: 'Título del recordatorio' });
-  const question = page.getByRole('dialog', { name: 'Descartar recordatorio' });
-  await page.keyboard.type('Borrador de la página');
-  await page.keyboard.press('Escape');
-  await expect(question).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(question).toHaveCount(0);
-  await expect(draft).toHaveValue('Borrador de la página');
-  await page.keyboard.press('Escape');
-  await activate(page, question.getByRole('button', { name: 'Descartar', exact: true }));
-  await expect(form).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Nuevo recordatorio', exact: true })).toBeFocused();
-
-  await activate(page, weekButton(page));
-  const week = page.getByRole('dialog', { name: 'Vista Semanal' });
-  await expect(week.getByRole('button', { name: 'Semana anterior' })).toBeFocused();
-  await activate(page, week.getByRole('button', { name: 'Semana siguiente' }));
-  await activate(page, week.getByRole('button', { name: 'Nuevo recordatorio', exact: true }));
-  await expect(draft).toBeFocused();
-  await page.keyboard.type('Borrador de la ventana');
-  await page.keyboard.press('Escape');
-  await expect(question).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(question).toHaveCount(0);
-  await expect(draft).toHaveValue('Borrador de la ventana');
-  await expect(draft).toBeFocused();
-  await page.keyboard.press('Escape');
-  await activate(page, question.getByRole('button', { name: 'Descartar', exact: true }));
-  await expect(form).toHaveCount(0);
-  await expect(week).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(week).toHaveCount(0);
-  await expect(weekButton(page)).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(month).toHaveCount(0);
+  await activate(page, fresh.getByRole('button', { name: 'Guardar' }));
+  await expect(
+    page.getByRole('region', { name: 'Mañana' }).getByText('Con el teclado')
+  ).toBeVisible();
 });

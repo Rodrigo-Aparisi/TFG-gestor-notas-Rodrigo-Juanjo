@@ -69,11 +69,15 @@ export function useOpenReminder() {
     if (await mayLeave()) leave();
   }, [mayLeave, leave]);
 
+  // Al ir "atrás" con cambios primero vuelve la dirección: navegar cancela cualquier pregunta.
+  const returning = useRef(false);
   useEffect(() => {
-    if (asked === id) return;
-    if (id !== null && dirty.current) {
+    if (asked === id) {
+      if (returning.current) void close();
+      returning.current = false;
+    } else if (id !== null && dirty.current) {
+      returning.current = true;
       open(id);
-      void close();
     } else setId(asked);
   }, [asked, id, open, close]);
   useEffect(() => {

@@ -6,9 +6,6 @@ export const navBar = (page: Page): Locator => page.getByRole('navigation', { na
 export const navLink = (page: Page, name: string): Locator =>
   navBar(page).getByRole('link', { name, exact: true });
 
-export const weekButton = (page: Page): Locator =>
-  navBar(page).getByRole('button', { name: 'Semana', exact: true });
-
 export async function logoutUI(page: Page) {
   await page.goto('/settings');
   await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();

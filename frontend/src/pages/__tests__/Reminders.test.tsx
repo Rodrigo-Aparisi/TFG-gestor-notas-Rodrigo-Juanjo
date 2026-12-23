@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { Toaster } from 'react-hot-toast';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import Reminders from '../Reminders';
-import { ConfirmHost } from '../../components/ConfirmHost';
+import { CancelConfirmOnNavigation, ConfirmHost } from '../../components/ConfirmHost';
 import type { RepeatRule } from '../../components/Reminders/repeat';
 import { FoldersProvider } from '../../contexts/FoldersContext';
 import { calendarService, noteService } from '../../services/api';
@@ -59,6 +59,7 @@ const Here = () => {
 const show = async (path = '/reminders', before: string[] = []) => {
   render(
     <MemoryRouter initialEntries={[...before, path]}>
+      <CancelConfirmOnNavigation />
       <FoldersProvider account="u">
         <Reminders />
       </FoldersProvider>

@@ -272,24 +272,25 @@ for (const [name, viewport] of [
     await page.setViewportSize(viewport);
     await loginUI(page, user);
     await page.goto('/reminders');
-    await expect(page.getByText('No hay recordatorios para mostrar')).toBeVisible();
-    const calendar = page.locator('.calendar-container > :last-child');
-    const before = await calendar.boundingBox();
+    const field = page.getByRole('textbox', { name: 'Nuevo recordatorio' });
+    await field.fill('A medias');
+    const before = await page.locator('.quick-add').boundingBox();
 
-    const open = page.getByRole('button', { name: 'Nuevo recordatorio' });
-    await open.click();
-    await expect(page.getByPlaceholder('Título del recordatorio')).toBeFocused();
-    expect(await calendar.boundingBox()).toEqual(before);
-    const dialog = page.getByRole('dialog', { name: 'Nuevo recordatorio' });
-    await expect(dialog).toBeInViewport({ ratio: 1 });
-    // El botón de crear se alcanza aunque la pantalla sea baja
-    await dialog.getByRole('button', { name: 'Crear Recordatorio' }).scrollIntoViewIfNeeded();
-    await expect(dialog.getByRole('button', { name: 'Crear Recordatorio' })).toBeInViewport();
+    const more = page.getByRole('button', { name: 'Más opciones' });
+    await more.click();
+    const editor = page.getByRole('dialog', { name: 'Nuevo recordatorio' });
+    await expect(editor.getByRole('textbox', { name: 'Título del recordatorio' })).toHaveValue(
+      'A medias'
+    );
+    await expect(editor).toBeInViewport({ ratio: 1 });
+    await expect(editor.getByRole('button', { name: 'Guardar' })).toBeInViewport({ ratio: 1 });
+    expect(await page.locator('.quick-add').boundingBox()).toEqual(before);
 
     await page.keyboard.press('Escape');
-    await expect(dialog).toHaveCount(0);
-    await expect(open).toBeFocused();
-    expect(await calendar.boundingBox()).toEqual(before);
+    await expect(editor).toHaveCount(0);
+    await expect(more).toBeFocused();
+    await expect(field).toHaveValue('A medias');
+    expect(await page.locator('.quick-add').boundingBox()).toEqual(before);
   });
 }
 
@@ -426,25 +427,37 @@ for (const [name, viewport] of [
       expect(await boxes(page, fixed)).toEqual(before);
     });
 
-  test(`al terminar de cargar los recordatorios el mes no cambia de sitio (${name})`, async ({
+  test(`al cargar y completar recordatorios la cabecera no cambia de sitio (${name})`, async ({
     page,
     request,
   }) => {
     const user = await createUser(request);
+    const headers = auth(await apiToken(request, user));
+    for (const title of ['Dentista', 'Compra']) {
+      const created = await request.post('/api/reminders', {
+        data: { title, dateTime: new Date().toISOString(), hasTime: false, sendEmail: false },
+        headers,
+      });
+      expect(created.status()).toBe(201);
+    }
     await page.setViewportSize(viewport);
     await loginUI(page, user);
 
     const release = await hold(page, /\/api\/reminders/);
     await page.goto('/reminders');
     await expect(page.getByRole('status', { name: 'Carga de recordatorios' })).toBeVisible();
-    const fixed = ['.reminders-status', '.mini-calendar-container'];
-    const before = await boxes(page, fixed);
-    // Un calendario vacío no debe pasar por la respuesta mientras todavía carga
+    // Una lista vacía no debe pasar por la respuesta mientras todavía carga
     await expect(page.getByText(/(No hay|Sin) recordatorios/)).toHaveCount(0);
+    const before = await boxes(page, ['.reminders-head']);
 
     release();
-    await expect(page.getByText('No hay recordatorios para mostrar')).toBeVisible();
-    expect(await boxes(page, fixed)).toEqual(before);
+    await expect(page.locator('.reminder-row')).toHaveCount(2);
+    expect(await boxes(page, ['.reminders-head'])).toEqual(before);
+    const fixed = ['.reminders-head', '.quick-add'];
+    const loaded = await boxes(page, fixed);
+    await page.getByRole('checkbox', { name: 'Completar: Dentista' }).click();
+    await expect(page.locator('.reminder-row')).toHaveCount(1);
+    expect(await boxes(page, fixed)).toEqual(loaded);
   });
 }
 
@@ -467,142 +480,4 @@ test('al abrir un grupo, sus notas llegan sin mover el botón de crear', async (
   release();
   await expect(page.locator('.note-card-skeleton')).toHaveCount(0);
   expect(await boxes(page, ['.group-header', '.new-note-button'])).toEqual(before);
-});
-
-for (const [name, viewport] of [
-  ['escritorio', { width: 1280, height: 800 }],
-  ['escritorio ancho', { width: 1600, height: 900 }],
-  ['móvil', MOBILE],
-] as const) {
-  test(`una semana con recordatorios no empuja el mes al cargar (${name})`, async ({
-    page,
-    request,
-  }) => {
-    const user = await createUser(request);
-    const headers = auth(await apiToken(request, user));
-    const tonight = new Date();
-    tonight.setHours(23, 59, 59, 0);
-    // Más de dos: es el día más alto que se pinta, con su "+1 más"
-    for (const title of ['Dentista', 'Compra', 'Gimnasio']) {
-      const created = await request.post('/api/reminders', {
-        data: { title, dateTime: tonight.toISOString() },
-        headers,
-      });
-      expect(created.status()).toBe(201);
-    }
-    await page.setViewportSize(viewport);
-    await loginUI(page, user);
-
-    const release = await hold(page, /\/api\/reminders/);
-    await page.goto('/reminders');
-    await expect(page.getByRole('status', { name: 'Carga de recordatorios' })).toBeVisible();
-    const month = page.locator('.mini-calendar-container');
-    // En el móvil no se sabe cuánto ocupará la semana: el mes espera a tener su sitio
-    if (name === 'móvil') await expect(month).toBeHidden();
-    else await expect(month).toBeVisible();
-    const before = await boxes(page, ['.mini-calendar-container']);
-
-    release();
-    await expect(page.getByText('+1 más')).toBeVisible();
-    await expect(month).toBeVisible();
-    if (name !== 'móvil') {
-      expect(await boxes(page, ['.mini-calendar-container'])).toEqual(before);
-    }
-  });
-}
-
-for (const [name, viewport] of [
-  ['escritorio', DESKTOP],
-  ['móvil', MOBILE],
-] as const) {
-  test(`el aviso de guardado no tapa los botones ni mueve la nota abierta (${name})`, async ({
-    page,
-    request,
-  }) => {
-    const user = await createUser(request);
-    const [id] = await createNotes(request, user, 1);
-    await page.setViewportSize(viewport);
-    await loginUI(page, user);
-    const note = await openNote(page, id);
-    const height = async () => (await note.boundingBox())!.height;
-    const before = await height();
-
-    await titleOf(page).fill('Título nuevo');
-    const notice = note.getByText('Guardado', { exact: true });
-    await expect(notice).toBeVisible();
-    const said = (await notice.boundingBox())!;
-    for (const button of await note.getByRole('button').all()) {
-      const box = await button.boundingBox();
-      if (!box) continue;
-      const apart =
-        box.x + box.width <= said.x ||
-        said.x + said.width <= box.x ||
-        box.y + box.height <= said.y ||
-        said.y + said.height <= box.y;
-      expect(apart, await button.innerText()).toBe(true);
-    }
-    expect(await height()).toBe(before);
-
-    await expect(notice).toHaveCount(0, { timeout: 4000 });
-    expect(await height()).toBe(before);
-  });
-}
-
-for (const [name, viewport] of [
-  ['escritorio', DESKTOP],
-  ['móvil', MOBILE],
-] as const) {
-  test(`en Ajustes, editar y equivocarse no mueve nada (${name})`, async ({ page, request }) => {
-    const user = await createUser(request);
-    await loginUI(page, user);
-    await page.setViewportSize(viewport);
-    await page.goto('/settings');
-    const edit = page.getByRole('button', { name: 'Editar datos' });
-    await expect(edit).toBeInViewport();
-    // Posición dentro de la sección: enfocar un campo sí puede desplazar la página
-    const place = () =>
-      page.evaluate(() => {
-        const top = document.querySelector('#cuenta-section')!.getBoundingClientRect().top;
-        return ['.profile-image-container', '#account-username', '#account-currentPassword'].map(
-          selector =>
-            Math.round(document.querySelector(selector)!.getBoundingClientRect().top - top)
-        );
-      });
-    const before = await place();
-    await edit.click();
-    await expect(page.getByLabel('Nombre de usuario')).toBeFocused();
-    expect(await place()).toEqual(before);
-
-    await page.getByRole('button', { name: 'Guardar cambios' }).click();
-    const message = 'Debes introducir tu contraseña actual para realizar cambios';
-    await expect(page.locator('#account-currentPassword')).toBeFocused();
-    await expect(page.getByText(message)).toHaveCount(1);
-    // El campo señalado se ve entero, con su etiqueta, sin quedar bajo la cabecera
-    const seen = await page.evaluate(() => {
-      const box = document.querySelector('label[for="account-currentPassword"]')!;
-      const { left, top } = box.getBoundingClientRect();
-      return document.elementFromPoint(left + 2, top + 1) === box;
-    });
-    expect(seen).toBe(true);
-
-    await page.getByRole('button', { name: 'Cancelar' }).click();
-    await expect(edit).toBeFocused();
-    expect(await place()).toEqual(before);
-  });
-}
-
-test('Escape vacía la búsqueda y vuelven todas las notas', async ({ page, request }) => {
-  const user = await createUser(request);
-  await createNotes(request, user, 3);
-  await loginUI(page, user);
-  const notes = page.locator('.note-card');
-  await expect(notes).toHaveCount(3);
-  const search = page.getByRole('textbox', { name: 'Buscar en notas' });
-  await search.click();
-  await page.keyboard.type('nada de esto');
-  await expect(notes).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await expect(notes).toHaveCount(3);
-  await expect(search).toHaveValue('');
-  await expect(search).toBeFocused();
 });

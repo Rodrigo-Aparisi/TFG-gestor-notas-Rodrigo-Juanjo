@@ -1,169 +1,238 @@
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
-import { apiToken, auth, createUser, loginUI } from '../helpers/users';
-import { weekButton } from '../helpers/navigation';
+import { navLink } from '../helpers/navigation';
+import { editorMenu } from '../helpers/notes';
+import { apiToken, auth, createUser, loginUI, TestUser } from '../helpers/users';
 
+const DAY = 86_400_000;
 const TZ = 'Europe/Madrid';
 // Fecha (AAAA-MM-DD) y hora (HH:MM) de un instante en la hora de Madrid
 const madridDate = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);
 const madridTime = (d: Date) =>
   new Intl.DateTimeFormat('es-ES', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(d);
+const inDays = (days: number) => new Date(Date.now() + days * DAY);
 
-async function storedReminder(request: APIRequestContext, token: string, id: string) {
-  const now = Date.now();
-  const response = await request.get('/api/reminders', {
-    params: {
-      startDate: new Date(now - 7 * 86400000).toISOString(),
-      endDate: new Date(now + 14 * 86400000).toISOString(),
-    },
-    headers: auth(token),
+async function create(request: APIRequestContext, user: TestUser, data: object) {
+  const response = await request.post('/api/reminders', {
+    data: { hasTime: false, sendEmail: false, ...data },
+    headers: auth(await apiToken(request, user)),
   });
-  expect(response.status()).toBe(200);
-  const { reminders } = await response.json();
-  return reminders.find((r: { id: string }) => r.id === id);
+  expect(response.status(), await response.text()).toBe(201);
+  return (await response.json()).reminder;
 }
 
-test('recordatorio: crear, editar y completar; la hora mostrada es la guardada', async ({
+const saved = (page: Page, method: string) =>
+  page.waitForResponse(
+    r => /\/api\/reminders(\/[^/]+)?$/.test(r.url()) && r.request().method() === method
+  );
+const section = (page: Page, name: string) => page.getByRole('region', { name });
+const row = (page: Page, title: string) =>
+  page.getByRole('button', { name: new RegExp(`^${title}`) });
+const check = (page: Page | Locator, title: string) =>
+  page.getByRole('checkbox', { name: `Completar: ${title}` });
+
+test('recordatorio: crear deprisa, editar y volver a leer lo guardado', async ({
   page,
   request,
 }) => {
-  const user = await createUser(request);
-  const token = await apiToken(request, user);
-  await loginUI(page, user);
+  await loginUI(page, await createUser(request));
   await page.goto('/reminders');
 
-  const title = `Recordatorio e2e ${Date.now() % 100000}`;
-  const day = madridDate(new Date(Date.now() + 86400000)); // mañana
-  await page.getByRole('button', { name: 'Nuevo recordatorio' }).click();
-  await page.getByLabel('Título del recordatorio', { exact: true }).fill(title);
-  await page.getByLabel('Descripción', { exact: true }).fill('Creado por Playwright');
-  await page.getByLabel('Fecha del recordatorio', { exact: true }).fill(day);
-  await page.getByLabel('Incluir hora').check();
-  await page.getByLabel('Hora del recordatorio', { exact: true }).fill('10:30');
-  const created = page.waitForResponse(
-    r => r.url().endsWith('/api/reminders') && r.request().method() === 'POST'
-  );
-  await page.getByRole('button', { name: 'Crear Recordatorio' }).click();
-  const createdResponse = await created;
-  expect(createdResponse.status()).toBe(201);
-  const { id } = (await createdResponse.json()).reminder;
+  await page.getByRole('textbox', { name: 'Nuevo recordatorio' }).fill('Llamar al banco');
+  const created = saved(page, 'POST');
+  await page.keyboard.press('Enter');
+  const first = (await (await created).json()).reminder;
+  expect(madridDate(new Date(first.dateTime))).toBe(madridDate(new Date()));
+  expect(first.hasTime).toBe(false);
+  await expect(section(page, 'Hoy').getByText('Llamar al banco')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Nuevo recordatorio' })).toHaveValue('');
 
-  // Lo guardado es mañana a las 10:30 en Madrid y la semana lo muestra igual
-  let stored = await storedReminder(request, token, id);
-  expect(madridDate(new Date(stored.dateTime))).toBe(day);
-  expect(madridTime(new Date(stored.dateTime))).toBe('10:30');
-  const pill = page.locator(`.weekdays-header .reminder-pill[title="${title}"]`);
-  await expect(pill.locator('.reminder-time')).toHaveText('10:30');
-
-  // Editar: nueva hora y estado Completado
-  await pill.click();
-  await page.getByRole('button', { name: 'Editar recordatorio' }).click();
-  const edit = page.locator('.reminder-edit-content');
-  await edit.locator('input[type="time"]').fill('11:45');
-  await edit.locator('select.status-selector').selectOption({ label: 'Completado' });
-  const updated = page.waitForResponse(
-    r => r.url().endsWith(`/api/reminders/${id}`) && r.request().method() === 'PUT'
-  );
-  await edit.getByRole('button', { name: 'Guardar' }).click();
-  expect((await updated).status()).toBe(200);
-
-  stored = await storedReminder(request, token, id);
-  expect(madridTime(new Date(stored.dateTime))).toBe('11:45');
-  expect(Number(stored.statusId)).toBe(2);
+  // El editor: otro día, con hora, detalles y un paso
+  await row(page, 'Llamar al banco').click();
+  const editor = page.getByRole('dialog', { name: 'Recordatorio: Llamar al banco' });
+  await editor.getByRole('button', { name: 'Mañana', exact: true }).click();
+  await editor.getByRole('checkbox', { name: 'Todo el día' }).uncheck();
+  await editor.getByRole('combobox', { name: 'Hora' }).selectOption('10');
+  await editor.getByRole('combobox', { name: 'Minutos' }).selectOption('30');
+  await editor.getByRole('textbox', { name: 'Detalles' }).fill('Preguntar por la tarjeta');
+  await editor.getByRole('button', { name: 'Añadir un paso' }).click();
+  await editor.getByRole('textbox', { name: 'Paso 1' }).fill('Buscar el contrato');
+  const updated = saved(page, 'PUT');
+  await editor.getByRole('button', { name: 'Guardar' }).click();
+  const { reminder } = await (await updated).json();
+  expect(madridDate(new Date(reminder.dateTime))).toBe(madridDate(inDays(1)));
+  expect(madridTime(new Date(reminder.dateTime))).toBe('10:30');
+  await expect(editor).toHaveCount(0);
 
   await page.reload();
-  await page.getByRole('button', { name: 'Nuevo recordatorio' }).click();
-  await page.getByLabel('Fecha del recordatorio', { exact: true }).fill(day);
-  await expect(pill.locator('.reminder-time')).toHaveText('11:45');
-  await expect(pill).toHaveClass(/status-2/);
+  const tomorrow = section(page, 'Mañana');
+  await expect(tomorrow.getByText('Llamar al banco')).toBeVisible();
+  await expect(tomorrow.getByText('10:30')).toBeVisible();
+  await expect(tomorrow.getByText('Preguntar por la tarjeta')).toBeVisible();
 });
 
-// El año se teclea cifra a cifra. Es la última parte del campo en español y en inglés, y el
-// Chromium de las pruebas pinta mes/día/año aunque el contexto esté en español
-async function typeDate(page: Page, field: Locator, day: string) {
-  const [y, m, d] = day.split('-');
-  await field.fill(`${Number(y) + 1}-${m}-${d}`);
-  const typeYear = async (year: string) => {
-    await field.blur();
-    await field.focus();
-    await page.keyboard.press('ArrowRight');
-    await page.keyboard.press('ArrowRight');
-    await page.keyboard.type(year, { delay: 60 });
-  };
-  // Con una cifra de más no se rompe la página: lo dice y deja corregirlo
-  await typeYear(`${y}6`);
-  await expect(page.getByText('Elige una fecha válida')).toBeVisible();
-  await typeYear(y);
-  await expect(field).toHaveValue(day);
-  await expect(page.getByText('Elige una fecha válida')).toHaveCount(0);
-}
+test('recordatorio que se repite: se crea, se completa, pasa al siguiente y se deshace', async ({
+  page,
+  request,
+}) => {
+  await loginUI(page, await createUser(request));
+  await page.goto('/reminders');
+  await page.getByRole('button', { name: 'Más opciones' }).click();
+  const editor = page.getByRole('dialog', { name: 'Nuevo recordatorio' });
+  await editor.getByRole('textbox', { name: 'Título del recordatorio' }).fill('Regar');
+  await editor.getByRole('combobox', { name: 'Repetir' }).selectOption('daily');
+  await editor.getByRole('button', { name: 'Más días' }).click();
+  await expect(editor.getByText('2 días', { exact: true })).toBeVisible();
+  const created = saved(page, 'POST');
+  await editor.getByRole('button', { name: 'Guardar' }).click();
+  expect((await created).status()).toBe(201);
+  await expect(section(page, 'Hoy').getByText('Regar')).toBeVisible();
 
-test('recordatorio: la fecha se puede escribir con el teclado al crear y al editar', async ({
+  const completed = page.waitForResponse(r => r.url().endsWith('/status'));
+  await check(page, 'Regar').click();
+  const { next } = await (await completed).json();
+  expect(madridDate(new Date(next.dateTime))).toBe(madridDate(inDays(2)));
+  await expect(check(section(page, 'Hoy'), 'Regar')).toHaveCount(0);
+  await expect(check(page, 'Regar')).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect(section(page, 'Hoy').getByText('Regar')).toBeVisible();
+  await expect(check(page, 'Regar')).toHaveCount(1);
+  await page.reload();
+  await expect(section(page, 'Hoy').getByText('Regar')).toBeVisible();
+  await expect(check(page, 'Regar')).toHaveCount(1);
+
+  // Saltar una vez deja la serie; borrar las que quedan la termina
+  await row(page, 'Regar').click();
+  const open = page.getByRole('dialog', { name: 'Recordatorio: Regar' });
+  await open.getByRole('button', { name: 'Borrar', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Saltar solo esta vez' }).click();
+  await expect(open).toHaveCount(0);
+  await expect(check(section(page, 'Hoy'), 'Regar')).toHaveCount(0);
+  await expect(check(page, 'Regar')).toHaveCount(1);
+  await row(page, 'Regar').click();
+  await open.getByRole('button', { name: 'Borrar', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Borrar todas las que quedan' }).click();
+  await expect(check(page, 'Regar')).toHaveCount(0);
+});
+
+test('recordatorio atrasado: sale aparte, y al completarlo pasa a completados', async ({
   page,
   request,
 }) => {
   const user = await createUser(request);
-  const token = await apiToken(request, user);
+  await create(request, user, { title: 'Devolver el libro', dateTime: inDays(1).toISOString() });
+  await loginUI(page, user);
+  // El servidor no deja crear en el pasado: el navegador vive tres días después
+  await page.clock.setFixedTime(inDays(3));
+  await page.goto('/reminders');
+  const late = section(page, 'Atrasados');
+  await expect(late.getByText('Devolver el libro')).toBeVisible();
+  await check(page, 'Devolver el libro').click();
+  await expect(late).toHaveCount(0);
+  await page.getByRole('button', { name: 'Ver completados' }).click();
+  await expect(section(page, 'Completados').getByText('Devolver el libro')).toBeVisible();
+});
+
+test('recordatorio desde una nota: la enlaza y desde él se vuelve a ella', async ({
+  page,
+  request,
+}) => {
+  const user = await createUser(request);
+  const headers = auth(await apiToken(request, user));
+  const response = await request.post('/api/notes', {
+    data: { title: 'Contrato del piso', content: 'IBAN del casero' },
+    headers,
+  });
+  const { note } = await response.json();
+  await loginUI(page, user);
+  await page.goto(`/notes?note=${note.id}`);
+  await editorMenu(page, 'Poner recordatorio');
+  const editor = page.getByRole('dialog', { name: 'Nuevo recordatorio' });
+  await expect(editor.getByRole('textbox', { name: 'Título del recordatorio' })).toHaveValue(
+    'Contrato del piso'
+  );
+
+  // Escape cierra solo el recordatorio; la nota sigue abierta y con el foco dentro
+  await page.keyboard.press('Escape');
+  await expect(editor).toHaveCount(0);
+  await expect(page.locator('.note-editor')).toBeVisible();
+  await expect(page.locator('.note-editor :focus')).toHaveCount(1);
+
+  await editorMenu(page, 'Poner recordatorio');
+  const created = saved(page, 'POST');
+  await editor.getByRole('button', { name: 'Guardar' }).click();
+  expect((await (await created).json()).reminder.noteId).toBe(note.id);
+  await expect(editor).toHaveCount(0);
+  await expect(page.locator('.note-editor')).toBeVisible();
+
+  await page.goto('/reminders');
+  await page.getByRole('link', { name: /Contrato del piso/ }).click();
+  await expect(page.locator('.note-editor')).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`note=${note.id}`));
+});
+
+test('semana: el menú la abre, se recuerda y enseña las próximas veces', async ({
+  page,
+  request,
+}) => {
+  const user = await createUser(request);
+  await create(request, user, {
+    title: 'Pastilla',
+    dateTime: inDays(1).toISOString(),
+    repeat: { freq: 'daily', every: 1, days: null, until: null },
+  });
+  await loginUI(page, user);
+  await navLink(page, 'Semana').click();
+  await expect(page).toHaveURL(/\/reminders\?view=semana/);
+  await expect(page.locator('.week-day')).toHaveCount(7);
+
+  // Toda la semana siguiente tiene su vez, y ninguna se puede completar aún salvo la primera
+  await page.getByRole('button', { name: 'Semana siguiente' }).click();
+  await expect(row(page, 'Pastilla')).toHaveCount(7);
+  await page.getByRole('button', { name: 'Hoy', exact: true }).click();
+  await page
+    .getByRole('button', { name: /^Añadir el / })
+    .first()
+    .click();
+  const editor = page.getByRole('dialog', { name: 'Nuevo recordatorio' });
+  await editor.getByRole('textbox', { name: 'Título del recordatorio' }).fill('Para hoy');
+  await editor.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.locator('.week-day.today').getByText('Para hoy')).toBeVisible();
+
+  // El menú es un atajo: solo el botón cambia la vista que recuerda este aparato
+  await page.goto('/reminders');
+  await expect(page.locator('.week-day')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Semana', exact: true }).click();
+  await expect(page.locator('.week-day')).toHaveCount(7);
+  await page.reload();
+  await expect(page.locator('.week-day')).toHaveCount(7);
+});
+
+test('en el móvil, "atrás" cierra el recordatorio y avisa si hay algo sin guardar', async ({
+  page,
+  request,
+}) => {
+  const user = await createUser(request);
+  await create(request, user, { title: 'Dentista', dateTime: inDays(1).toISOString() });
+  await page.setViewportSize({ width: 390, height: 844 });
   await loginUI(page, user);
   await page.goto('/reminders');
+  const editor = page.getByRole('dialog', { name: 'Recordatorio: Dentista' });
+  await row(page, 'Dentista').click();
+  await expect(editor).toBeVisible();
+  await page.goBack();
+  await expect(editor).toHaveCount(0);
+  await expect(page).toHaveURL(/\/reminders/);
 
-  const title = `Fecha a mano ${Date.now() % 100000}`;
-  await page.getByRole('button', { name: 'Nuevo recordatorio' }).click();
-  await page.getByLabel('Título del recordatorio', { exact: true }).fill(title);
-
-  // Un error anterior se va al escribir una fecha válida
-  await page.getByLabel('Fecha del recordatorio', { exact: true }).fill('');
-  await expect(page.getByText('Elige una fecha válida')).toBeVisible();
-  const day = madridDate(new Date(Date.now() + 2 * 86400000));
-  await typeDate(page, page.getByLabel('Fecha del recordatorio', { exact: true }), day);
-  await expect(page.getByText('Elige una fecha válida')).toHaveCount(0);
-  const created = page.waitForResponse(
-    r => r.url().endsWith('/api/reminders') && r.request().method() === 'POST'
-  );
-  await page.getByRole('button', { name: 'Crear Recordatorio' }).click();
-  const response = await created;
-  expect(response.status()).toBe(201);
-  const { id } = (await response.json()).reminder;
-  expect(madridDate(new Date((await storedReminder(request, token, id)).dateTime))).toBe(day);
-
-  await page.locator(`.weekdays-header .reminder-pill[title="${title}"]`).click();
-  await page.getByRole('button', { name: 'Editar recordatorio' }).click();
-  const edit = page.locator('.reminder-edit-content');
-  const nextDay = madridDate(new Date(Date.now() + 3 * 86400000));
-  await typeDate(page, edit.locator('input[type="date"]'), nextDay);
-  const updated = page.waitForResponse(
-    r => r.url().endsWith(`/api/reminders/${id}`) && r.request().method() === 'PUT'
-  );
-  await edit.getByRole('button', { name: 'Guardar' }).click();
-  expect((await updated).status()).toBe(200);
-  expect(madridDate(new Date((await storedReminder(request, token, id)).dateTime))).toBe(nextDay);
-});
-
-test('recordatorio: en la ventana semanal la fecha también se escribe con el teclado', async ({
-  page,
-  request,
-}) => {
-  const user = await createUser(request);
-  const token = await apiToken(request, user);
-  await loginUI(page, user);
-  await weekButton(page).click();
-  const popup = page.locator('.week-view-popup');
-  await popup.getByRole('button', { name: 'Nuevo recordatorio' }).click();
-  const form = page.getByRole('dialog', { name: 'Nuevo recordatorio' });
-  await form.getByLabel('Título del recordatorio', { exact: true }).fill('Desde la ventana');
-
-  // Al cambiar el día se carga su semana; el campo sigue ahí y no pierde el foco
-  const field = form.getByLabel('Fecha del recordatorio', { exact: true });
-  const day = madridDate(new Date(Date.now() + 9 * 86400000));
-  await typeDate(page, field, day);
-  await expect(field).toBeFocused();
-
-  const created = page.waitForResponse(
-    r => r.url().endsWith('/api/reminders') && r.request().method() === 'POST'
-  );
-  await form.getByRole('button', { name: 'Crear Recordatorio' }).click();
-  const response = await created;
-  expect(response.status()).toBe(201);
-  const { id } = (await response.json()).reminder;
-  expect(madridDate(new Date((await storedReminder(request, token, id)).dateTime))).toBe(day);
-  await expect(popup.locator('.reminder-pill[title="Desde la ventana"]')).toBeVisible();
+  await row(page, 'Dentista').click();
+  const details = editor.getByRole('textbox', { name: 'Detalles' });
+  await details.fill('Llevar la tarjeta');
+  await page.goBack();
+  const question = page.getByRole('dialog', { name: 'Descartar cambios' });
+  await question.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(details).toHaveValue('Llevar la tarjeta');
+  await page.goBack();
+  await question.getByRole('button', { name: 'Descartar' }).click();
+  await expect(editor).toHaveCount(0);
+  await expect(page.getByText('Llevar la tarjeta')).toHaveCount(0);
 });
