@@ -1,0 +1,392 @@
+import { randomUUID } from 'crypto';
+import { createTestDb, TestDb } from '../helpers/testDb';
+import { createReminderService, ReminderInput, ReminderService } from '../../reminders/service';
+
+let db: TestDb, service: ReminderService, now: Date, user: string, stranger: string;
+
+beforeAll(async () => {
+  db = await createTestDb();
+  service = createReminderService(db.pool, () => now);
+});
+afterAll(async () => {
+  await db?.drop();
+});
+beforeEach(async () => {
+  await db.pool.query('TRUNCATE users CASCADE');
+  now = new Date('2026-01-15T10:00:00Z'); // jueves, 11:00 en Madrid
+  user = await newUser('dueno');
+  stranger = await newUser('ajeno');
+});
+
+async function newUser(name: string): Promise<string> {
+  const { rows } = await db.pool.query(
+    "INSERT INTO users(username,email,password) VALUES($1,$2,'x') RETURNING id",
+    [name, `${name}@example.test`]
+  );
+  return rows[0].id;
+}
+const newNote = async (owner: string, title = 'Nota') =>
+  (
+    await db.pool.query(
+      "INSERT INTO notes(title,content,user_id) VALUES($1,'Texto',$2) RETURNING id",
+      [title, owner]
+    )
+  ).rows[0].id as string;
+const newFolder = async (owner: string) =>
+  (
+    await db.pool.query("INSERT INTO note_groups(name,user_id) VALUES('Casa',$1) RETURNING id", [
+      owner,
+    ])
+  ).rows[0].id as number;
+
+const daily = { freq: 'daily' as const, every: 1, days: null, until: null };
+const make = (over: Partial<ReminderInput> = {}) =>
+  service.create(user, {
+    title: 'Regar',
+    dateTime: new Date('2026-01-15T17:00:00Z'), // 18:00 en Madrid
+    hasTime: true,
+    sendEmail: false,
+    ...over,
+  });
+const rows = async () =>
+  (
+    await db.pool.query(
+      `SELECT r.id, to_char(date_time,'MM-DD HH24:MI') AS at, status_id AS status, rr.id IS NOT NULL AS live
+       FROM reminders r LEFT JOIN reminder_recurrence rr ON rr.reminder_id=r.id ORDER BY date_time, r.created_at`
+    )
+  ).rows as { id: string; at: string; status: number; live: boolean }[];
+const brief = async () => (await rows()).map(r => `${r.at} ${r.status}${r.live ? ' viva' : ''}`);
+const rules = async () =>
+  (await db.pool.query('SELECT count(*)::int AS n FROM reminder_recurrence')).rows[0].n as number;
+
+describe('crear y leer', () => {
+  it('guarda la hora de Madrid y devuelve el mismo instante, con todo lo elegido', async () => {
+    const noteId = await newNote(user, 'Plantas');
+    const folderId = await newFolder(user);
+    const steps = [{ id: 'a', text: 'Balcón', done: true }];
+    const created = await make({
+      noticeBefore: 15,
+      noteId,
+      folderId,
+      steps,
+      repeat: { ...daily, freq: 'weekly', days: [1, 4] },
+    });
+    expect(created).toMatchObject({
+      title: 'Regar',
+      dateTime: new Date('2026-01-15T17:00:00Z'),
+      hasTime: true,
+      statusId: 1,
+      noticeBefore: 15,
+      folderId,
+      steps,
+      repeat: { freq: 'weekly', every: 1, days: [1, 4], until: null, anchorDay: 15 },
+      note: { id: noteId, title: 'Plantas', content: 'Texto', isDeleted: false },
+    });
+    expect(created.seriesId).not.toBeNull();
+    expect(await brief()).toEqual(['01-15 18:00 1 viva']);
+    expect((await service.pending(user)).reminders).toEqual([created]);
+    expect((await service.pending(stranger)).reminders).toEqual([]);
+  });
+
+  it.each([
+    ['nota ajena', async () => ({ noteId: await newNote(stranger) })],
+    ['carpeta ajena', async () => ({ folderId: await newFolder(stranger) })],
+    ['nota que no existe', async () => ({ noteId: randomUUID() })],
+    [
+      'nota en la papelera',
+      async () => {
+        const noteId = await newNote(user);
+        await db.pool.query('UPDATE notes SET is_deleted=true, deleted_at=now() WHERE id=$1', [
+          noteId,
+        ]);
+        return { noteId };
+      },
+    ],
+    ['fin anterior a la fecha', async () => ({ repeat: { ...daily, until: '2026-01-14' } })],
+    ['aviso de días en uno con hora', async () => ({ noticeBefore: 7 })],
+    ['aviso de minutos en uno de todo el día', async () => ({ hasTime: false, noticeBefore: 60 })],
+    [
+      'aviso que no cabe entre dos veces',
+      async () => ({ hasTime: false, sendEmail: true, noticeBefore: 1, repeat: daily }),
+    ],
+  ])('rechaza %s sin guardar nada', async (_name, input) => {
+    await expect(make(await input())).rejects.toMatchObject({ statusCode: 400 });
+    expect(await rows()).toEqual([]);
+  });
+
+  it('el rango y la búsqueda usan la hora de Madrid', async () => {
+    await make({ title: 'Medianoche', dateTime: new Date('2026-01-15T23:00:00Z'), hasTime: false });
+    const day = (from: string, to: string) => service.range(user, new Date(from), new Date(to));
+    expect(await day('2026-01-14T23:00:00Z', '2026-01-15T23:00:00Z')).toEqual([]);
+    expect(await day('2026-01-15T23:00:00Z', '2026-01-16T23:00:00Z')).toHaveLength(1);
+    expect(await service.search(user, 'noche')).toHaveLength(1);
+    expect(await service.search(user, 'noche', new Date('2026-01-16T23:00:00Z'))).toEqual([]);
+  });
+
+  it('los completados se leen por páginas, sin repetir ni saltar', async () => {
+    for (const title of ['a', 'b', 'c']) {
+      await service.setStatus(user, (await make({ title })).id, 2);
+    }
+    const first = await service.done(user, null, 2);
+    const second = await service.done(user, first.next, 2);
+    expect([...first.reminders, ...second.reminders].map(r => r.title)).toEqual(['c', 'b', 'a']);
+    expect(second.next).toBeNull();
+  });
+});
+
+describe('avanzar', () => {
+  it('completar crea la siguiente con los pasos sin marcar y deja la anterior suelta', async () => {
+    const first = await make({ steps: [{ id: 'a', text: 'Balcón', done: true }], repeat: daily });
+    const { reminder, next } = await service.setStatus(user, first.id, 2);
+    expect(reminder).toMatchObject({ id: first.id, statusId: 2, repeat: null });
+    expect(next).toMatchObject({
+      dateTime: new Date('2026-01-16T17:00:00Z'),
+      statusId: 1,
+      steps: [{ id: 'a', text: 'Balcón', done: false }],
+      seriesId: first.seriesId,
+      repeat: { freq: 'daily' },
+    });
+    expect(await brief()).toEqual(['01-15 18:00 2', '01-16 18:00 1 viva']);
+  });
+
+  it('dos pulsaciones a la vez, y la tarea a la vez, crean una sola siguiente', async () => {
+    const { id } = await make({ repeat: daily });
+    now = new Date('2026-01-15T17:00:00Z');
+    await Promise.all([
+      service.setStatus(user, id, 2),
+      service.setStatus(user, id, 2),
+      service.advanceDue(),
+      service.advanceDue(),
+    ]);
+    expect(await brief()).toEqual(['01-15 18:00 2', '01-16 18:00 1 viva']);
+  });
+
+  it('tras una caída salen todas las perdidas y ningún correo caducado', async () => {
+    await make({ sendEmail: true, noticeBefore: 60, repeat: daily });
+    now = new Date('2026-01-18T08:00:00Z');
+    await service.advanceDue();
+    expect(await brief()).toEqual([
+      '01-15 18:00 1',
+      '01-16 18:00 1',
+      '01-17 18:00 1',
+      '01-18 18:00 1 viva',
+    ]);
+    const jobs = await db.pool.query(
+      'SELECT send_at FROM email_jobs WHERE next_attempt_at IS NOT NULL ORDER BY deadline_at'
+    );
+    // El primero ya estaba en la cola; el proceso de correo lo descarta por caducado.
+    expect(jobs.rows.map(r => r.send_at.toISOString())).toEqual([
+      '2026-01-15T16:00:00.000Z',
+      '2026-01-18T16:00:00.000Z',
+    ]);
+  });
+
+  it('el de todo el día vence al acabar el día en Madrid', async () => {
+    await make({ hasTime: false, dateTime: new Date('2026-01-14T23:00:00Z'), repeat: daily });
+    now = new Date('2026-01-15T22:59:00Z');
+    await service.advanceDue();
+    expect(await rows()).toHaveLength(1);
+    now = new Date('2026-01-15T23:00:00Z');
+    await service.advanceDue();
+    expect(await brief()).toEqual(['01-15 00:00 1', '01-16 00:00 1 viva']);
+  });
+
+  it('conserva la hora de Madrid al cambiar la hora', async () => {
+    now = new Date('2026-03-28T08:00:00Z');
+    const { id } = await make({ dateTime: new Date('2026-03-28T17:00:00Z'), repeat: daily });
+    const { next } = await service.setStatus(user, id, 2);
+    expect(next?.dateTime).toEqual(new Date('2026-03-29T16:00:00Z'));
+  });
+
+  it('al pasar del fin la serie termina', async () => {
+    const { id } = await make({ repeat: { ...daily, until: '2026-01-15' } });
+    const { next } = await service.setStatus(user, id, 2);
+    expect(next).toBeUndefined();
+    expect(await rules()).toBe(0);
+  });
+
+  it('una serie que falla no detiene a las demás', async () => {
+    await make({ title: 'Rota', repeat: daily });
+    await make({ title: 'Buena', dateTime: new Date('2026-01-15T18:00:00Z'), repeat: daily });
+    await db.pool.query(
+      `CREATE FUNCTION rota() RETURNS trigger AS $$ BEGIN
+         IF NEW.title='Rota' THEN RAISE EXCEPTION 'rota'; END IF; RETURN NEW; END $$ LANGUAGE plpgsql`
+    );
+    await db.pool.query(
+      'CREATE TRIGGER rota BEFORE INSERT ON reminders FOR EACH ROW EXECUTE FUNCTION rota()'
+    );
+    try {
+      now = new Date('2026-01-15T19:00:00Z');
+      await service.advanceDue();
+      expect(await brief()).toEqual(['01-15 18:00 1 viva', '01-15 19:00 1', '01-16 19:00 1 viva']);
+    } finally {
+      await db.pool.query('DROP FUNCTION rota() CASCADE');
+    }
+  });
+
+  it('no se bloquea con el borrado de la nota, la carpeta o la cuenta', async () => {
+    const noteId = await newNote(user);
+    const folderId = await newFolder(user);
+    const { id } = await make({ noteId, folderId, repeat: daily });
+    await Promise.all([
+      service.setStatus(user, id, 2),
+      db.pool.query('DELETE FROM note_groups WHERE id=$1', [folderId]),
+      db.pool.query('DELETE FROM notes WHERE id=$1', [noteId]),
+    ]);
+    expect(await brief()).toEqual(['01-15 18:00 2', '01-16 18:00 1 viva']);
+    now = new Date('2026-01-20T08:00:00Z');
+    await Promise.all([
+      service.advanceDue(),
+      db.pool.query('DELETE FROM users WHERE id=$1', [user]),
+    ]);
+    expect(await rows()).toEqual([]);
+    expect(await rules()).toBe(0);
+  });
+});
+
+describe('deshacer un completado', () => {
+  it('quita la siguiente y la serie vuelve a la anterior', async () => {
+    const { id } = await make({ repeat: daily });
+    const { next } = await service.setStatus(user, id, 2);
+    const undone = await service.setStatus(user, id, 1);
+    expect(undone.removedId).toBe(next?.id);
+    expect(undone.reminder.repeat).toMatchObject({ freq: 'daily' });
+    expect(await brief()).toEqual(['01-15 18:00 1 viva']);
+  });
+
+  it.each([
+    [
+      'si ya se tocó la siguiente',
+      async (next: string) => void (await service.update(user, next, { title: 'Otro' })),
+    ],
+    [
+      'si la completada ya ha vencido',
+      async () => {
+        now = new Date('2026-01-15T17:30:00Z');
+      },
+    ],
+  ])('%s, vuelve suelta y no se borra nada', async (_name, change) => {
+    const { id } = await make({ repeat: daily });
+    const { next } = await service.setStatus(user, id, 2);
+    await change(next!.id);
+    const undone = await service.setStatus(user, id, 1);
+    expect(undone.removedId).toBeUndefined();
+    expect(await brief()).toEqual(['01-15 18:00 1', '01-16 18:00 1 viva']);
+  });
+});
+
+describe('editar', () => {
+  it('sin repeat no toca la serie; con null la quita', async () => {
+    const { id } = await make({ repeat: daily });
+    expect((await service.update(user, id, { title: 'Nuevo' })).reminder.repeat).not.toBeNull();
+    const loose = (await service.update(user, id, { repeat: null })).reminder;
+    expect(loose).toMatchObject({ repeat: null, seriesId: null });
+    expect(await rules()).toBe(0);
+  });
+
+  it('uno suelto puede empezar a repetirse', async () => {
+    const { id } = await make();
+    const { reminder } = await service.update(user, id, { repeat: daily });
+    expect(reminder.repeat).toMatchObject({ freq: 'daily', anchorDay: 15 });
+    expect(reminder.seriesId).not.toBeNull();
+  });
+
+  it('el 31 se conserva en febrero y solo cambia al mover la fecha', async () => {
+    const monthly = { ...daily, freq: 'monthly' as const };
+    const { id } = await make({ dateTime: new Date('2026-01-31T17:00:00Z'), repeat: monthly });
+    const { next } = await service.setStatus(user, id, 2);
+    expect(next?.dateTime).toEqual(new Date('2026-02-28T17:00:00Z'));
+    const same = await service.update(user, next!.id, {
+      title: 'Alquiler',
+      dateTime: next!.dateTime,
+      repeat: monthly,
+    });
+    expect(same.reminder.repeat?.anchorDay).toBe(31);
+    const moved = await service.update(user, next!.id, {
+      dateTime: new Date('2026-02-20T17:00:00Z'),
+    });
+    expect(moved.reminder.repeat?.anchorDay).toBe(20);
+  });
+
+  it('una vez que dejó de ser la viva se edita sola y no admite repeat', async () => {
+    const { id } = await make({ repeat: daily });
+    now = new Date('2026-01-15T17:00:00Z');
+    await service.advanceDue();
+    await expect(service.update(user, id, { title: 'x', repeat: daily })).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'REMINDER_NOT_CURRENT',
+    });
+    await service.update(user, id, { title: 'Solo esta' });
+    expect((await service.pending(user)).reminders.map(r => r.title)).toEqual([
+      'Solo esta',
+      'Regar',
+    ]);
+  });
+
+  it('la viva no se mueve al pasado, pero una atrasada suelta sí se puede guardar', async () => {
+    const past = { dateTime: new Date('2026-01-14T17:00:00Z') };
+    const live = await make({ repeat: daily });
+    await expect(service.update(user, live.id, past)).rejects.toMatchObject({
+      code: 'REMINDER_IN_PAST',
+    });
+    const loose = await make();
+    await service.update(user, loose.id, past);
+    await expect(service.update(user, loose.id, { repeat: daily })).rejects.toMatchObject({
+      code: 'REMINDER_IN_PAST',
+    });
+  });
+
+  it('pasar a todo el día suelta el aviso de minutos', async () => {
+    const { id } = await make({ noticeBefore: 15 });
+    expect((await service.update(user, id, { hasTime: false })).reminder.noticeBefore).toBeNull();
+  });
+
+  it('una pestaña antigua que completa con el formulario también avanza', async () => {
+    const { id } = await make({ repeat: daily });
+    const { reminder, next } = await service.update(user, id, { title: 'Hecho', statusId: 2 });
+    expect(reminder).toMatchObject({ title: 'Hecho', statusId: 2 });
+    expect(next?.title).toBe('Hecho');
+  });
+
+  it('marcar un paso no pisa los otros', async () => {
+    const step = (id: string) => ({ id, text: id, done: false });
+    const { id } = await make({ steps: [step('a'), step('b')] });
+    await Promise.all([service.setStep(user, id, 'a', true), service.setStep(user, id, 'b', true)]);
+    expect((await service.pending(user)).reminders[0].steps.every(s => s.done)).toBe(true);
+    await expect(service.setStep(user, id, 'c', true)).rejects.toMatchObject({ statusCode: 404 });
+  });
+});
+
+describe('borrar', () => {
+  it('la viva pide elegir; una salta a la siguiente y todas quita la serie', async () => {
+    const { id } = await make({ repeat: daily });
+    await expect(service.remove(user, id)).rejects.toMatchObject({ statusCode: 400 });
+    const { next } = await service.remove(user, id, 'one');
+    expect(await brief()).toEqual(['01-16 18:00 1 viva']);
+    now = new Date('2026-01-16T17:00:00Z');
+    await service.advanceDue();
+    const last = (await rows()).find(r => r.live)!;
+    await service.remove(user, last.id, 'all');
+    expect((await rows()).map(r => r.id)).toEqual([next!.id]);
+    expect(await rules()).toBe(0);
+  });
+
+  it('"todas" sobre una que ya no es la viva avisa en vez de borrar solo una', async () => {
+    const { id } = await make({ repeat: daily });
+    now = new Date('2026-01-15T17:00:00Z');
+    await service.advanceDue();
+    await expect(service.remove(user, id, 'all')).rejects.toMatchObject({
+      code: 'REMINDER_NOT_CURRENT',
+    });
+  });
+});
+
+it('nadie toca los de otra cuenta', async () => {
+  const { id } = await make({ steps: [{ id: 'a', text: 'a', done: false }] });
+  const notFound = { statusCode: 404 };
+  await expect(service.update(stranger, id, { title: 'x' })).rejects.toMatchObject(notFound);
+  await expect(service.setStatus(stranger, id, 2)).rejects.toMatchObject(notFound);
+  await expect(service.setStep(stranger, id, 'a', true)).rejects.toMatchObject(notFound);
+  await expect(service.remove(stranger, id)).rejects.toMatchObject(notFound);
+  expect(await brief()).toEqual(['01-15 18:00 1']);
+});

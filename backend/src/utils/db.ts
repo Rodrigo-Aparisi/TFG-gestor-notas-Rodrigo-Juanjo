@@ -1,4 +1,4 @@
-import { PoolClient } from 'pg';
+import { Pool, PoolClient } from 'pg';
 import { pool } from '../database';
 
 export const executeQuery = async (query: string, params?: any[]) => {
@@ -19,6 +19,7 @@ export const executeQuery = async (query: string, params?: any[]) => {
  * cliente se libera siempre (también ante error), evitando fugas del pool.
  *
  * @param fn - Callback que recibe el `PoolClient` de la transacción y devuelve un valor.
+ * @param db - Pool del que sale el cliente; las pruebas pasan el suyo.
  * @returns El valor devuelto por `fn`.
  *
  * @example
@@ -27,8 +28,11 @@ export const executeQuery = async (query: string, params?: any[]) => {
  *   await client.query('DELETE ...');
  * });
  */
-export async function withTransaction<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
-  const client = await pool.connect();
+export async function withTransaction<T>(
+  fn: (client: PoolClient) => Promise<T>,
+  db: Pick<Pool, 'connect'> = pool
+): Promise<T> {
+  const client = await db.connect();
   try {
     await client.query('BEGIN');
     const result = await fn(client);
