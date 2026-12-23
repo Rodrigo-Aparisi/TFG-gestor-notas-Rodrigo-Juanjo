@@ -9,9 +9,11 @@ import { reminderController } from '../controllers/reminderController';
 import { authenticateToken } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import {
+  batchRemindersSchema,
   createReminderSchema,
   deleteReminderQuery,
   doneRemindersQuery,
+  reminderNoteParams,
   reminderStepParams,
   updateReminderSchema,
   updateReminderStatusSchema,
@@ -42,6 +44,18 @@ router.get(
   '/search',
   checkQuery(op.reminderSearchQuery),
   asyncHandler(reminderController.searchReminders)
+);
+
+router.get(
+  '/note/:noteId',
+  checkParams(reminderNoteParams),
+  asyncHandler(reminderController.getNoteReminders)
+);
+
+router.post(
+  '/batch',
+  validate(batchRemindersSchema),
+  asyncHandler(reminderController.batchReminders)
 );
 
 router.get('/:id', checkParams(op.idParams), asyncHandler(reminderController.getReminder));

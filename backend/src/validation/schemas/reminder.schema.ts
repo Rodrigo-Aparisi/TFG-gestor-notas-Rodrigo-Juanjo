@@ -119,6 +119,41 @@ export const updateReminderSchema = z
     sendEmail: z.boolean().optional(),
     statusId: z.number().int().min(1).max(3).optional(), // 1=pendiente, 2=completado, 3=cancelado
     ...extrasSchema,
+    /** En la que toca de una serie: el cambio es solo de esta vez y las siguientes no se mueven. */
+    scope: z.literal('one').optional(),
+  })
+  .strict()
+  .refine(data => !data.scope || data.repeat === undefined, {
+    path: ['scope'],
+    message: 'La repetición no se puede cambiar solo esta vez',
+  });
+
+/**
+ * VARIOS A LA VEZ: a cada uno se le cambia el estado o la fecha
+ */
+export const batchRemindersSchema = z
+  .object({
+    items: z
+      .array(
+        z.union([
+          z.object({ id: z.string().uuid(), statusId: z.number().int().min(1).max(3) }).strict(),
+          z
+            .object({
+              id: z.string().uuid(),
+              // Sin exigir fecha futura: deshacer los devuelve a su día.
+              dateTime: dateTimeFormatSchema,
+              hasTime: z.boolean(),
+              noticeBefore: extrasSchema.noticeBefore,
+            })
+            .strict(),
+        ])
+      )
+      .min(1)
+      .max(1000)
+      .refine(
+        items => new Set(items.map(item => item.id.toLowerCase())).size === items.length,
+        'Recordatorios repetidos'
+      ),
   })
   .strict();
 
@@ -141,6 +176,7 @@ export const updateReminderStatusSchema = z
 export const reminderStepParams = z
   .object({ id: z.string().uuid(), stepId: stepIdSchema })
   .strict();
+export const reminderNoteParams = z.object({ noteId: z.string().uuid() }).strict();
 export const updateReminderStepSchema = z.object({ done: z.boolean() }).strict();
 
 /**

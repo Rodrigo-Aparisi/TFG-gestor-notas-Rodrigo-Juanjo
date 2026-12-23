@@ -19,6 +19,8 @@ jest.mock('../reminders/service', () => ({
   reminderService: {
     create: jest.fn(),
     update: jest.fn(),
+    batch: jest.fn(),
+    ofNote: jest.fn(),
     setStatus: jest.fn(),
     setStep: jest.fn(),
     remove: jest.fn(),
@@ -123,11 +125,25 @@ describe('cambios', () => {
       .send({ title: 'Dentista', dateTime: '2020-01-01T10:00:00.000Z', statusId: 2 });
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ reminder: { id }, next: { id: note } });
-    expect(service.update).toHaveBeenCalledWith('u-1', id, {
-      title: 'Dentista',
-      dateTime: new Date('2020-01-01T10:00:00.000Z'),
-      statusId: 2,
-    });
+    expect(service.update).toHaveBeenCalledWith(
+      'u-1',
+      id,
+      {
+        title: 'Dentista',
+        dateTime: new Date('2020-01-01T10:00:00.000Z'),
+        statusId: 2,
+      },
+      undefined
+    );
+  });
+
+  it('PUT solo esta vez lo dice aparte y no admite cambiar la repetición', async () => {
+    service.update.mockResolvedValue({ reminder: { id } } as never);
+    const put = (body: object) => request(app).put(`${base}/${id}`).send(body);
+    expect((await put({ title: 'x', scope: 'one' })).status).toBe(200);
+    expect(service.update).toHaveBeenCalledWith('u-1', id, { title: 'x' }, 'one');
+    expect((await put({ repeat: null, scope: 'one' })).status).toBe(400);
+    expect((await put({ title: 'x', scope: 'all' })).status).toBe(400);
   });
 
   it('PUT distingue quitar la repetición de no tocarla', async () => {
@@ -175,7 +191,52 @@ describe('cambios', () => {
   });
 });
 
+describe('POST /batch', () => {
+  const other = '750e8400-e29b-41d4-a716-446655440000';
+  const move = { id: other, dateTime: '2020-01-01T10:00:00.000Z', hasTime: true, noticeBefore: 15 };
+  const post = (items: unknown) =>
+    request(app)
+      .post(base + '/batch')
+      .send({ items });
+
+  it('pasa estados y fechas, también pasadas, y devuelve los cambios', async () => {
+    service.batch.mockResolvedValue([{ reminder: { id } }] as never);
+    const res = await post([{ id, statusId: 2 }, move]);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ changes: [{ reminder: { id } }] });
+    expect(service.batch).toHaveBeenCalledWith('u-1', [
+      { id, statusId: 2 },
+      { ...move, dateTime: new Date(move.dateTime) },
+    ]);
+  });
+
+  it.each([
+    ['vacío', []],
+    [
+      'repetidos, aunque cambien las mayúsculas',
+      [
+        { id, statusId: 2 },
+        { id: id.toUpperCase(), statusId: 1 },
+      ],
+    ],
+    ['estado y fecha a la vez', [{ ...move, statusId: 2 }]],
+    ['otros campos', [{ id, statusId: 2, title: 'x' }]],
+    ['más de mil', Array.from({ length: 1001 }, () => ({ id, statusId: 2 }))],
+  ])('rechaza %s', async (_name, items) => {
+    expect((await post(items)).status).toBe(400);
+    expect(service.batch).not.toHaveBeenCalled();
+  });
+});
+
 describe('lecturas', () => {
+  it('los de una nota, que ha de ser un id', async () => {
+    service.ofNote.mockResolvedValue([{ id }] as never);
+    const res = await request(app).get(`${base}/note/${note}`);
+    expect(res.body).toEqual({ reminders: [{ id }] });
+    expect(service.ofNote).toHaveBeenCalledWith('u-1', note);
+    expect((await request(app).get(`${base}/note/x`)).status).toBe(400);
+  });
+
   it('uno solo, por su id', async () => {
     service.get.mockResolvedValue({ id } as never);
     expect((await request(app).get(`${base}/${id}`)).body).toEqual({ reminder: { id } });

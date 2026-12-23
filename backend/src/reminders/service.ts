@@ -80,6 +80,14 @@ export interface ReminderChange {
   removedId?: string;
 }
 
+/** Un cambio de estado o de fecha dentro de un lote. */
+export type ReminderBatchItem = { id: string } & (
+  | { statusId: number }
+  | Pick<ReminderInput, 'dateTime' | 'hasTime' | 'noticeBefore'>
+);
+
+type Links = { noteId: string | null; folderId: number | null };
+
 /** Una fila bloqueada, con lo que hace falta para decidir. */
 interface Row {
   id: string;
@@ -121,6 +129,8 @@ const expired = (now: string) => `CASE WHEN r.has_time IS TRUE THEN r.date_time 
   ELSE r.date_time::date < (${now}::timestamptz ${MADRID})::date END`;
 
 const notFound = () => new NotFoundError('Recordatorio no encontrado');
+const inPast = () =>
+  new BadRequestError('La fecha del recordatorio ya ha pasado', 'REMINDER_IN_PAST');
 const notCurrent = () =>
   new ConflictError(
     'Este recordatorio ya no es el que toca en su serie. Vuelve a cargar la página.',
@@ -184,25 +194,29 @@ export function createReminderService(db: Pool, clock: () => Date = () => sessio
     c: PoolClient,
     userId: string,
     links: Pick<ReminderInput, 'noteId' | 'folderId'>,
-    old: { noteId: string | null; folderId: number | null } = { noteId: null, folderId: null }
+    old: Links[] = []
   ): Promise<void> {
     const notes = await c.query<{ id: string; usable: boolean }>(
       `SELECT id, user_id=$2 AND is_deleted IS NOT TRUE AS usable
        FROM notes WHERE id=ANY($1::uuid[]) ORDER BY id FOR KEY SHARE`,
-      [[old.noteId, links.noteId].filter(Boolean), userId]
+      [[...old.map(o => o.noteId), links.noteId].filter(Boolean), userId]
     );
     const folders = await c.query<{ id: number; usable: boolean }>(
       `SELECT id, user_id=$2 AS usable
        FROM note_groups WHERE id=ANY($1::int[]) ORDER BY id FOR KEY SHARE`,
-      [[old.folderId, links.folderId].filter(id => id !== null && id !== undefined), userId]
+      [[...old.map(o => o.folderId), links.folderId].filter(id => typeof id === 'number'), userId]
     );
     const { noteId, folderId } = links;
-    if (noteId && noteId !== old.noteId && !notes.rows.some(n => n.id === noteId && n.usable)) {
+    if (
+      noteId &&
+      !old.some(o => o.noteId === noteId) &&
+      !notes.rows.some(n => n.id === noteId && n.usable)
+    ) {
       throw new BadRequestError('Esa nota no existe o está en la papelera');
     }
     if (
       typeof folderId === 'number' &&
-      folderId !== old.folderId &&
+      !old.some(o => o.folderId === folderId) &&
       !folders.rows.some(f => f.id === folderId && f.usable)
     ) {
       throw new BadRequestError('Esa carpeta no existe');
@@ -226,34 +240,44 @@ export function createReminderService(db: Pool, clock: () => Date = () => sessio
     return rows[0];
   }
 
-  /** Bloquea el recordatorio en el orden de arriba; null si ya no existe o es de otra cuenta. */
+  /** Bloquea los recordatorios en el orden de arriba; false si alguno ya no existe o es de otra cuenta. */
+  async function lockAll(
+    c: PoolClient,
+    userId: string,
+    ids: string[],
+    links: Pick<ReminderInput, 'noteId' | 'folderId'> = {}
+  ): Promise<boolean> {
+    if (!(await lockUser(c, userId))) {
+      return false;
+    }
+    const mine = 'FROM reminders r WHERE r.id=ANY($1::uuid[]) AND r.user_id=$2';
+    const old = await c.query<Links>(
+      `SELECT r.note_id AS "noteId", r.folder_id AS "folderId" ${mine}`,
+      [ids, userId]
+    );
+    if (old.rowCount !== ids.length) {
+      return false;
+    }
+    await lockLinks(c, userId, links, old.rows);
+    const locked = await c.query(`SELECT 1 ${mine} ORDER BY r.id FOR UPDATE OF r`, [ids, userId]);
+    if (locked.rowCount !== ids.length) {
+      return false;
+    }
+    await c.query(
+      `SELECT 1 FROM reminder_recurrence
+       WHERE id IN (SELECT series_id FROM reminders WHERE id=ANY($1::uuid[])) ORDER BY id FOR UPDATE`,
+      [ids]
+    );
+    return true;
+  }
+
   async function lock(
     c: PoolClient,
     userId: string,
     id: string,
-    links: Pick<ReminderInput, 'noteId' | 'folderId'> = {}
+    links?: Pick<ReminderInput, 'noteId' | 'folderId'>
   ): Promise<Row | null> {
-    if (!(await lockUser(c, userId))) {
-      return null;
-    }
-    const mine = 'FROM reminders r WHERE r.id=$1 AND r.user_id=$2';
-    const old = await c.query(`SELECT r.note_id AS "noteId", r.folder_id AS "folderId" ${mine}`, [
-      id,
-      userId,
-    ]);
-    if (!old.rows[0]) {
-      return null;
-    }
-    await lockLinks(c, userId, links, old.rows[0]);
-    if (!(await c.query(`SELECT 1 ${mine} FOR UPDATE OF r`, [id, userId])).rowCount) {
-      return null;
-    }
-    await c.query(
-      `SELECT 1 FROM reminder_recurrence WHERE id=(SELECT series_id FROM reminders WHERE id=$1)
-       FOR UPDATE`,
-      [id]
-    );
-    return load(c, id);
+    return (await lockAll(c, userId, [id], links)) ? load(c, id) : null;
   }
 
   async function lockOrFail(...args: Parameters<typeof lock>): Promise<Row> {
@@ -263,6 +287,9 @@ export function createReminderService(db: Pool, clock: () => Date = () => sessio
     }
     return row;
   }
+
+  const freshSteps = (row: Row) =>
+    JSON.stringify(row.steps.map(step => ({ ...step, done: false })));
 
   /** Crea la vez siguiente a la viva y le pasa la regla; sin siguiente, la serie termina. */
   async function advance(c: PoolClient, row: Row): Promise<string | null> {
@@ -277,7 +304,7 @@ export function createReminderService(db: Pool, clock: () => Date = () => sessio
        SELECT user_id,title,description,$2::date+date_time::time,has_time,send_email,${PENDING},
          notice_before,folder_id,note_id,series_id,$3::jsonb
        FROM reminders WHERE id=$1 RETURNING id`,
-      [row.id, day, JSON.stringify(row.steps.map(step => ({ ...step, done: false })))]
+      [row.id, day, freshSteps(row)]
     );
     await c.query('UPDATE reminder_recurrence SET reminder_id=$2 WHERE id=$1', [
       row.seriesId,
@@ -287,17 +314,28 @@ export function createReminderService(db: Pool, clock: () => Date = () => sessio
     return rows[0].id;
   }
 
-  /** Deshacer un completado: si la siguiente sigue intacta, se quita y la serie vuelve a esta. */
+  /**
+   * Deshacer un completado: si la siguiente es justo la que saldría de esta, se quita y la serie
+   * vuelve a esta. Si no (la movieron o la cambiaron solo a ella), la siguiente se queda.
+   */
   async function takeBack(c: PoolClient, row: Row): Promise<string | null> {
     if (!row.rule || !row.currentId || row.live || row.expired) {
       return null;
     }
-    const { rows } = await c.query<{ day: string }>(
-      `SELECT to_char(date_time,'YYYY-MM-DD') AS day FROM reminders
-       WHERE id=$1 AND updated_at=created_at AND status_id=${PENDING} FOR UPDATE`,
-      [row.currentId]
+    const copied = (t: string) =>
+      `(${t}.date_time::time,${t}.has_time,${t}.title,${t}.description,${t}.send_email,
+        ${t}.notice_before,${t}.folder_id,${t}.note_id)`;
+    const { rows } = await c.query<{ day: string; steps: ReminderStep[] }>(
+      `SELECT to_char(n.date_time,'YYYY-MM-DD') AS day, n.steps
+       FROM reminders n JOIN reminders r ON r.id=$2
+       WHERE n.id=$1 AND n.updated_at=n.created_at AND n.status_id=${PENDING}
+         AND ${copied('n')} IS NOT DISTINCT FROM ${copied('r')} FOR UPDATE OF n`,
+      [row.currentId, row.id]
     );
-    if (rows[0]?.day !== nextDate(row.rule, row.day)) {
+    if (
+      rows[0]?.day !== nextDate(row.rule, row.day) ||
+      JSON.stringify(rows[0]?.steps) !== freshSteps(row)
+    ) {
       return null;
     }
     // Primero la regla: borrar la fila a la que apunta se la llevaría en cascada.
@@ -312,13 +350,14 @@ export function createReminderService(db: Pool, clock: () => Date = () => sessio
   async function applyStatus(
     c: PoolClient,
     row: Row,
-    status: number
+    status: number,
+    quiet = false
   ): Promise<{ nextId?: string | null; removedId?: string | null }> {
     if (status === row.status) {
       return {};
     }
     await c.query('UPDATE reminders SET status_id=$2 WHERE id=$1', [row.id, status]);
-    await syncReminderJob(c, row.id);
+    await syncReminderJob(c, row.id, { quiet });
     if (status === PENDING) {
       return { removedId: await takeBack(c, row) };
     }
@@ -358,8 +397,64 @@ export function createReminderService(db: Pool, clock: () => Date = () => sessio
     );
   }
 
-  const inPast = () =>
-    new BadRequestError('La fecha del recordatorio ya ha pasado', 'REMINDER_IN_PAST');
+  /** Cambia una fila ya bloqueada; si es la viva, los cambios valen para su serie. */
+  async function edit(
+    c: PoolClient,
+    before: Row,
+    patch: Partial<ReminderInput>,
+    quiet = false
+  ): ReturnType<typeof applyStatus> {
+    const { repeat } = patch;
+    if (repeat !== undefined && before.seriesId && !before.live) {
+      throw notCurrent();
+    }
+    if (repeat && before.status !== PENDING) {
+      throw new BadRequestError('Solo se puede repetir un recordatorio pendiente');
+    }
+    // El mismo instante no se vuelve a escribir: una hora que no existe por el cambio de hora
+    // se guardaría una hora más tarde.
+    const moved = patch.dateTime !== undefined && +patch.dateTime !== +before.dateTime;
+    const hasTime = patch.hasTime ?? before.hasTime;
+    const newKind = hasTime !== before.hasTime;
+    const notice =
+      patch.noticeBefore !== undefined ? patch.noticeBefore : newKind ? null : before.notice;
+    await c.query(
+      `UPDATE reminders SET title=COALESCE($2,title), description=COALESCE($3,description),
+         date_time=COALESCE($4::timestamptz ${MADRID},date_time), has_time=$5,
+         send_email=COALESCE($6,send_email), notice_before=$7,
+         folder_id=CASE WHEN $8 THEN $9 ELSE folder_id END,
+         note_id=CASE WHEN $10 THEN $11::uuid ELSE note_id END,
+         steps=COALESCE($12::jsonb,steps)
+       WHERE id=$1`,
+      [
+        before.id,
+        patch.title,
+        patch.description,
+        moved ? patch.dateTime : null,
+        hasTime,
+        patch.sendEmail,
+        notice,
+        patch.folderId !== undefined,
+        patch.folderId ?? null,
+        patch.noteId !== undefined,
+        patch.noteId ?? null,
+        patch.steps && JSON.stringify(patch.steps),
+      ]
+    );
+    const row = await load(c, before.id);
+    checkNotice(row);
+    const repeats = repeat === undefined ? before.live && before.rule : repeat;
+    if (repeats) {
+      if (row.expired && (moved || newKind || !before.live)) {
+        throw inPast();
+      }
+      await saveRule(c, row, buildRule(repeats, before, row.day));
+    } else if (before.live) {
+      await c.query('DELETE FROM reminder_recurrence WHERE id=$1', [before.seriesId]);
+    }
+    await syncReminderJob(c, before.id, { quiet });
+    return applyStatus(c, await load(c, before.id), patch.statusId ?? before.status, quiet);
+  }
 
   return {
     get: (userId: string, id: string): Promise<Reminder> => read(db, userId, id),
@@ -398,66 +493,47 @@ export function createReminderService(db: Pool, clock: () => Date = () => sessio
           }
           await saveRule(c, row, buildRule(input.repeat, null, row.day));
         }
-        await syncReminderJob(c, row.id, input.restore?.emailSent);
+        await syncReminderJob(c, row.id, { alreadySent: input.restore?.emailSent });
         await applyStatus(c, await load(c, row.id), input.statusId ?? PENDING);
         return read(c, userId, row.id);
       });
     },
 
-    update(userId: string, id: string, patch: Partial<ReminderInput>): Promise<ReminderChange> {
+    /** Con `one`, la vez siguiente se crea antes y en su día: lo que cambie es solo de esta. */
+    update(
+      userId: string,
+      id: string,
+      patch: Partial<ReminderInput>,
+      scope?: 'one'
+    ): Promise<ReminderChange> {
       return transaction(async c => {
         const before = await lockOrFail(c, userId, id, patch);
-        const { repeat } = patch;
-        if (repeat !== undefined && before.seriesId && !before.live) {
-          throw notCurrent();
+        if (scope !== 'one' || !before.live) {
+          return result(c, userId, id, await edit(c, before, patch));
         }
-        if (repeat && before.status !== PENDING) {
-          throw new BadRequestError('Solo se puede repetir un recordatorio pendiente');
+        const nextId = await advance(c, before);
+        await edit(c, await load(c, id), patch);
+        return result(c, userId, id, { nextId });
+      });
+    },
+
+    /** Varios a la vez, todo o nada. Un aviso cuya hora ya pasó no se manda: serían decenas de golpe. */
+    batch(userId: string, items: ReminderBatchItem[]): Promise<ReminderChange[]> {
+      return transaction(async c => {
+        const ids = items.map(item => item.id);
+        if (!(await lockAll(c, userId, ids))) {
+          throw notFound();
         }
-        // El mismo instante no se vuelve a escribir: una hora que no existe por el cambio de hora
-        // se guardaría una hora más tarde.
-        const moved = patch.dateTime !== undefined && +patch.dateTime !== +before.dateTime;
-        const hasTime = patch.hasTime ?? before.hasTime;
-        const newKind = hasTime !== before.hasTime;
-        const notice =
-          patch.noticeBefore !== undefined ? patch.noticeBefore : newKind ? null : before.notice;
-        await c.query(
-          `UPDATE reminders SET title=COALESCE($2,title), description=COALESCE($3,description),
-             date_time=COALESCE($4::timestamptz ${MADRID},date_time), has_time=$5,
-             send_email=COALESCE($6,send_email), notice_before=$7,
-             folder_id=CASE WHEN $8 THEN $9 ELSE folder_id END,
-             note_id=CASE WHEN $10 THEN $11::uuid ELSE note_id END,
-             steps=COALESCE($12::jsonb,steps)
-           WHERE id=$1`,
-          [
-            id,
-            patch.title,
-            patch.description,
-            moved ? patch.dateTime : null,
-            hasTime,
-            patch.sendEmail,
-            notice,
-            patch.folderId !== undefined,
-            patch.folderId ?? null,
-            patch.noteId !== undefined,
-            patch.noteId ?? null,
-            patch.steps && JSON.stringify(patch.steps),
-          ]
-        );
-        const row = await load(c, id);
-        checkNotice(row);
-        const repeats = repeat === undefined ? before.live && before.rule : repeat;
-        if (repeats) {
-          if (row.expired && (moved || newKind || !before.live)) {
-            throw inPast();
-          }
-          await saveRule(c, row, buildRule(repeats, before, row.day));
-        } else if (before.live) {
-          await c.query('DELETE FROM reminder_recurrence WHERE id=$1', [before.seriesId]);
+        const changes: ReminderChange[] = [];
+        for (const item of items) {
+          const row = await load(c, item.id);
+          const change =
+            'statusId' in item
+              ? await applyStatus(c, row, item.statusId, true)
+              : await edit(c, row, item, true);
+          changes.push(await result(c, userId, item.id, change));
         }
-        await syncReminderJob(c, id);
-        const change = await applyStatus(c, await load(c, id), patch.statusId ?? before.status);
-        return result(c, userId, id, change);
+        return changes;
       });
     },
 
@@ -578,6 +654,16 @@ export function createReminderService(db: Pool, clock: () => Date = () => sessio
         reminders: rows.slice(0, limit).map(({ cursor: _cursor, ...reminder }) => reminder),
         next,
       };
+    },
+
+    /** Los pendientes de una nota. */
+    async ofNote(userId: string, noteId: string): Promise<Reminder[]> {
+      const { rows } = await db.query<Reminder>(
+        `${SELECT} AND r.note_id=$2 AND COALESCE(r.status_id,1)=${PENDING}
+         ORDER BY r.date_time,r.id LIMIT ${PENDING_LIMIT}`,
+        [userId, noteId]
+      );
+      return rows;
     },
 
     async range(userId: string, from: Date, to: Date): Promise<Reminder[]> {

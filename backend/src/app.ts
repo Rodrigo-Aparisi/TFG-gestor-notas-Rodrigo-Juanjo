@@ -102,6 +102,8 @@ export function createApp(
     })
   );
 
+  // Mover mil recordatorios de una vez no cabe en los 100 KiB de los demás.
+  app.use('/api/reminders/batch', express.json({ limit: '256kb' }));
   app.use(express.json());
   app.use(cookieParser());
 

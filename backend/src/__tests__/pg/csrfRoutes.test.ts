@@ -32,6 +32,7 @@ const rows: Record<string, string[]> = {
     'user-groups/:id/transfer-ownership',
     'account/deletion-preview',
     'reminders',
+    'reminders/batch',
     'notes/upload-image',
     'account/upload-profile-image',
     'user-groups/:groupId/notes/upload-image',

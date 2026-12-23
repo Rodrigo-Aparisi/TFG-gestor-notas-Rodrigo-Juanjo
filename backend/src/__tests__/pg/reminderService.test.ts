@@ -449,6 +449,182 @@ describe('borrar', () => {
   });
 });
 
+describe('mover solo esta vez', () => {
+  const at = (iso: string) => new Date(iso);
+  it.each([
+    ['diaria', daily, '2026-01-15T17:00:00Z', '01-16 18:00 1 viva'],
+    [
+      'semanal de varios días',
+      { ...daily, freq: 'weekly' as const, days: [1, 4] },
+      '2026-01-15T17:00:00Z',
+      '01-19 18:00 1 viva',
+    ],
+    [
+      'mensual del 31',
+      { ...daily, freq: 'monthly' as const },
+      '2026-01-31T17:00:00Z',
+      '02-28 18:00 1 viva',
+    ],
+  ])('%s: la siguiente sigue en su día y a su hora', async (_name, repeat, start, following) => {
+    const { id } = await make({ dateTime: at(start), repeat });
+    const change = await service.update(user, id, { dateTime: at('2026-01-15T19:30:00Z') }, 'one');
+    expect(change.reminder).toMatchObject({ id, repeat: null, statusId: 1 });
+    expect(change.next?.repeat).toMatchObject({ freq: repeat.freq });
+    expect(await brief()).toEqual(['01-15 20:30 1', following]);
+  });
+
+  it('el 31 no se pierde aunque la vez movida sea la de febrero', async () => {
+    const { id } = await make({
+      dateTime: at('2026-01-31T17:00:00Z'),
+      repeat: { ...daily, freq: 'monthly' },
+    });
+    const { next } = await service.setStatus(user, id, 2);
+    await service.update(user, next!.id, { dateTime: at('2026-03-02T17:00:00Z') }, 'one');
+    expect(await brief()).toEqual(['01-31 18:00 2', '03-02 18:00 1', '03-31 18:00 1 viva']);
+  });
+
+  it('la última de la serie se mueve y la serie termina', async () => {
+    const { id } = await make({ repeat: { ...daily, until: '2026-01-15' } });
+    const change = await service.update(user, id, { dateTime: at('2026-01-17T17:00:00Z') }, 'one');
+    expect(change.next).toBeUndefined();
+    expect(await brief()).toEqual(['01-17 18:00 1']);
+    expect(await rules()).toBe(0);
+  });
+
+  it('en una que ya no es la viva, o en una suelta, es un cambio normal', async () => {
+    const { id } = await make({ repeat: daily });
+    now = at('2026-01-15T17:00:00Z');
+    await service.advanceDue();
+    const change = await service.update(user, id, { dateTime: at('2026-01-15T19:00:00Z') }, 'one');
+    expect(change.next).toBeUndefined();
+    expect(await brief()).toEqual(['01-15 20:00 1', '01-16 18:00 1 viva']);
+  });
+
+  it('si el cambio no vale, tampoco nace la siguiente', async () => {
+    const { id } = await make({ repeat: daily });
+    await expect(service.update(user, id, { noticeBefore: 7 }, 'one')).rejects.toMatchObject({
+      statusCode: 400,
+    });
+    expect(await brief()).toEqual(['01-15 18:00 1 viva']);
+  });
+
+  it('completar y deshacer una movida de hora no se lleva la siguiente', async () => {
+    const { id } = await make({ repeat: daily });
+    await service.update(user, id, { dateTime: at('2026-01-15T19:00:00Z') }, 'one');
+    await service.setStatus(user, id, 2);
+    expect((await service.setStatus(user, id, 1)).removedId).toBeUndefined();
+    expect(await brief()).toEqual(['01-15 20:00 1', '01-16 18:00 1 viva']);
+  });
+});
+
+describe('varios a la vez', () => {
+  const statuses = (ids: string[], statusId: number) => ids.map(id => ({ id, statusId }));
+  const today = { dateTime: new Date('2026-01-18T17:00:00Z'), hasTime: true };
+  /** Tres días sin hacer nada: 15, 16 y 17 atrasados y el 18 vivo. */
+  const behind = async (over: Parameters<typeof make>[0] = {}) => {
+    await make({ repeat: daily, ...over });
+    now = new Date('2026-01-18T08:00:00Z');
+    await service.advanceDue();
+    return (await rows()).slice(0, 3).map(r => r.id);
+  };
+
+  it('completa los atrasados sin tocar la que toca, y otro lote lo deshace', async () => {
+    const ids = await behind();
+    const changes = await service.batch(user, statuses(ids, 2));
+    expect(changes.map(c => [c.reminder.id, c.reminder.statusId])).toEqual(ids.map(id => [id, 2]));
+    expect(await brief()).toEqual([
+      '01-15 18:00 2',
+      '01-16 18:00 2',
+      '01-17 18:00 2',
+      '01-18 18:00 1 viva',
+    ]);
+    await service.batch(user, statuses(ids, 1));
+    expect((await brief()).map(r => r.slice(12))).toEqual(['1', '1', '1', '1 viva']);
+  });
+
+  it('completar la viva en el lote crea su siguiente y la devuelve', async () => {
+    const { id } = await make({ repeat: daily });
+    const other = await make();
+    const changes = await service.batch(user, statuses([id, other.id], 2));
+    expect(changes[0].next?.repeat).toMatchObject({ freq: 'daily' });
+    expect(changes[1].next).toBeUndefined();
+    const [undone] = await service.batch(user, statuses([id], 1));
+    expect(undone.removedId).toBe(changes[0].next?.id);
+  });
+
+  it('todo o nada: uno ajeno, uno que no existe o uno que no vale no dejan nada hecho', async () => {
+    const ids = await behind();
+    const foreign = await service.create(stranger, {
+      title: 'Ajeno',
+      dateTime: now,
+      hasTime: false,
+      sendEmail: false,
+    });
+    const before = await brief();
+    for (const bad of [foreign.id, randomUUID()]) {
+      await expect(service.batch(user, statuses([...ids, bad], 2))).rejects.toMatchObject({
+        statusCode: 404,
+      });
+    }
+    await expect(
+      service.batch(user, [
+        ...statuses(ids.slice(0, 2), 2),
+        { id: ids[2], ...today, noticeBefore: 7 },
+      ])
+    ).rejects.toMatchObject({ statusCode: 400 });
+    expect(await brief()).toEqual(before);
+  });
+
+  it('dos lotes a la vez en orden contrario, y la tarea a la vez, no se bloquean', async () => {
+    const ids = await behind();
+    now = new Date('2026-01-18T18:00:00Z');
+    await Promise.all([
+      service.batch(user, statuses(ids, 2)),
+      service.batch(user, statuses([...ids].reverse(), 2)),
+      service.advanceDue(),
+    ]);
+    expect(await brief()).toEqual([
+      '01-15 18:00 2',
+      '01-16 18:00 2',
+      '01-17 18:00 2',
+      '01-18 18:00 1',
+      '01-19 18:00 1 viva',
+    ]);
+  });
+
+  it('mueve la fecha, y un aviso cuya hora ya pasó no sale ni después', async () => {
+    const late = await make({ sendEmail: true, noticeBefore: 60 });
+    now = new Date('2026-01-18T16:30:00Z');
+    const jobs = async () =>
+      (
+        await db.pool.query(
+          `SELECT sent_at IS NOT NULL AS told, next_attempt_at IS NOT NULL AS waiting FROM email_jobs`
+        )
+      ).rows;
+    // A las 18:00, con aviso una hora antes: tocaba a las 17:00 y son las 17:30.
+    await service.batch(user, [{ id: late.id, ...today, noticeBefore: 60 }]);
+    expect(await jobs()).toEqual([{ told: true, waiting: false }]);
+    await service.update(user, late.id, { title: 'Otro' });
+    await service.setStatus(user, late.id, 2);
+    await service.setStatus(user, late.id, 1);
+    expect(await jobs()).toEqual([{ told: true, waiting: false }]);
+    // Uno que aún no ha llegado sí sale.
+    const tomorrow = { ...today, dateTime: new Date('2026-01-19T17:00:00Z') };
+    await service.batch(user, [{ id: late.id, ...tomorrow, noticeBefore: 60 }]);
+    expect(await jobs()).toEqual([{ told: false, waiting: true }]);
+  });
+});
+
+it('los de una nota: pendientes, por fecha y solo los propios', async () => {
+  const noteId = await newNote(user);
+  const second = await make({ noteId, dateTime: new Date('2026-01-16T17:00:00Z') });
+  const first = await make({ noteId });
+  await make({ noteId, statusId: 2 });
+  await make();
+  expect((await service.ofNote(user, noteId)).map(r => r.id)).toEqual([first.id, second.id]);
+  expect(await service.ofNote(stranger, noteId)).toEqual([]);
+});
+
 it('nadie toca los de otra cuenta', async () => {
   const { id } = await make({ steps: [{ id: 'a', text: 'a', done: false }] });
   const notFound = { statusCode: 404 };

@@ -49,6 +49,17 @@ export const reminderController = {
     res.json({ reminder: await reminderService.get(userId(req), req.params.id) });
   },
 
+  async getNoteReminders(req: Request, res: Response) {
+    res.json({ reminders: await reminderService.ofNote(userId(req), req.params.noteId) });
+  },
+
+  async batchReminders(req: BodyRequest<typeof schema.batchRemindersSchema>, res: Response) {
+    const items = req.body.items.map(item =>
+      'dateTime' in item ? { ...item, dateTime: new Date(item.dateTime) } : item
+    );
+    res.json({ changes: await reminderService.batch(userId(req), items) });
+  },
+
   async createReminder(req: BodyRequest<typeof schema.createReminderSchema>, res: Response) {
     const reminder = await reminderService.create(userId(req), {
       ...req.body,
@@ -58,13 +69,9 @@ export const reminderController = {
   },
 
   async updateReminder(req: BodyRequest<typeof schema.updateReminderSchema>, res: Response) {
-    const { dateTime, ...rest } = req.body;
-    res.json(
-      await reminderService.update(userId(req), req.params.id, {
-        ...rest,
-        ...(dateTime !== undefined && { dateTime: new Date(dateTime) }),
-      })
-    );
+    const { dateTime, scope, ...rest } = req.body;
+    const patch = { ...rest, ...(dateTime !== undefined && { dateTime: new Date(dateTime) }) };
+    res.json(await reminderService.update(userId(req), req.params.id, patch, scope));
   },
 
   async updateReminderStatus(
