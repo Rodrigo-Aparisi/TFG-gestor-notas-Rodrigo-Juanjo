@@ -164,6 +164,7 @@ it('reset usa la clave y el destino almacenado', async () => {
   }
 });
 it('edición parcial conserva identidad y compara contraseña literal', async () => {
+  (bcrypt.compare as jest.Mock).mockImplementation(async (plain: string) => plain === ' vieja ');
   q.mockResolvedValueOnce({ rows: [oldUser] })
     .mockResolvedValueOnce({ rows: [live] })
     .mockResolvedValueOnce({ rows: [oldUser] })

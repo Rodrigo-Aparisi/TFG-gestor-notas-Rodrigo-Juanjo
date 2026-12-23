@@ -36,6 +36,10 @@ it.each(['createGroup', 'addNoteToGroup'] as const)(
       if (sql.includes('MAX(position)')) {
         return { rows: [{ max_position: 0 }] };
       }
+      // Ninguna otra carpeta lleva ese nombre.
+      if (sql.includes('lower(btrim(name))')) {
+        return { rows: [] };
+      }
       return { rows: [{ id: 1 }] };
     });
     const release = jest.fn();
