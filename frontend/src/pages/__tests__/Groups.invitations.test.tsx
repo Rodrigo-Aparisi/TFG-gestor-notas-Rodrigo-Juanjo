@@ -12,6 +12,7 @@ import { openGroupMenu } from '../../components/__tests__/openMenu';
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../hooks/useUserGroups', () => ({ useUserGroups: vi.fn() }));
 vi.mock('../../hooks/useGroupInvitations', () => ({ useGroupInvitations: vi.fn() }));
+vi.mock('../../components/Notes/SharedNotes', () => ({ default: () => null }));
 const answer = vi.fn(),
   revoke = vi.fn();
 const item = {
@@ -37,6 +38,7 @@ beforeEach(() => {
     newUserGroup: { name: '', description: '' },
     drafts: { idOf: (id: string) => id },
     fetchUserGroups: vi.fn(),
+    selectGroup: vi.fn(),
   } as unknown as ReturnType<typeof useUserGroups>);
   vi.mocked(useGroupInvitations).mockReturnValue({
     incoming: [item],
@@ -84,6 +86,7 @@ it('identidad local antigua no habilita controles de gestor', () => {
   const current = vi.mocked(useUserGroups)();
   vi.mocked(useUserGroups).mockReturnValue({
     ...current,
+    userGroups: [{ id: 'g', name: 'Grupo', members: [] }],
     selectedGroup: {
       id: 'g',
       name: 'Grupo',
@@ -93,9 +96,9 @@ it('identidad local antigua no habilita controles de gestor', () => {
         { id: 'm2', user_id: 'actual', username: 'Ahora', role: 'member' },
       ],
     },
-  } as ReturnType<typeof useUserGroups>);
+  } as unknown as ReturnType<typeof useUserGroups>);
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={['/groups?group=g']}>
       <Groups />
     </MemoryRouter>
   );

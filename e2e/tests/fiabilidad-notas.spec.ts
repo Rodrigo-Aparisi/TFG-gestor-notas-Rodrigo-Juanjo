@@ -1,6 +1,7 @@
 import { APIRequestContext, Page, expect, test } from '@playwright/test';
 import { contentOf, openNote } from '../helpers/notes';
 import { apiToken, auth, createUser, loginUI } from '../helpers/users';
+import { navLink } from '../helpers/navigation';
 
 async function personalNote(request: APIRequestContext) {
   const user = await createUser(request);
@@ -30,7 +31,7 @@ for (const choice of ['Usar la mía', 'Quedarme con la otra']) {
       await loginUI(page, user);
       const readerPage = await other.newPage();
       await loginUI(readerPage, reader);
-      await readerPage.getByRole('tab', { name: 'Notas Compartidas' }).click();
+      await navLink(readerPage, 'Compartido').click();
       const ownerEditor = await openNote(page, note.id);
       const readerEditor = await openNote(readerPage, note.id);
       await expect(contentOf(readerPage)).toHaveValue('Texto inicial');

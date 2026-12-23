@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { apiToken, auth, loginUI, XRW } from '../helpers/users';
 import { mediaFixture, openPrint } from '../helpers/media';
 import { editorOf, openNote } from '../helpers/notes';
-import { logoutUI } from '../helpers/navigation';
+import { logoutUI, navLink } from '../helpers/navigation';
 
 test('medios: cookie HTTPS host-only y logout revoca la copia anterior', async ({
   page,
@@ -164,16 +164,12 @@ test('medios: permiso denegado con sesión válida no entra en bucle', async ({
     ).toBe(204);
     await route.continue();
   });
-  const initialSharedNotes = page.waitForResponse(
-    r => r.url().endsWith('/api/notes/shared-notes') && r.request().method() === 'GET'
-  );
   await loginUI(page, f.reader);
-  await initialSharedNotes;
-  const refreshedSharedNotes = page.waitForResponse(
+  const sharedNotes = page.waitForResponse(
     r => r.url().endsWith('/api/notes/shared-notes') && r.request().method() === 'GET'
   );
-  await page.getByRole('tab', { name: 'Notas Compartidas' }).click();
-  await refreshedSharedNotes;
+  await navLink(page, 'Compartido').click();
+  await sharedNotes;
   releaseImage();
   await expect(page.getByText('Imagen no disponible').first()).toBeVisible();
   expect(checks).toBe(1);
@@ -331,7 +327,7 @@ for (const kind of ['compartida', 'grupo'] as const)
           external++;
       });
       await loginUI(page, kind === 'compartida' ? f.reader : f.owner);
-      if (kind === 'compartida') await page.getByRole('tab', { name: 'Notas Compartidas' }).click();
+      if (kind === 'compartida') await navLink(page, 'Compartido').click();
       else await page.goto('/groups?group=' + f.group);
       const id = kind === 'compartida' ? f.note : f.groupNote,
         url = kind === 'compartida' ? f.url : f.groupUrl;

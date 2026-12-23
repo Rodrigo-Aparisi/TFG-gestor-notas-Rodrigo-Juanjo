@@ -126,7 +126,8 @@ export const useUserGroups = () => {
   }, [fetchUserGroups]);
 
   // Crear un nuevo grupo
-  const createGroup = useCallback(async () => {
+  /** Devuelve el id del grupo creado; quien lo pide decide si lo abre. */
+  const createGroup = useCallback(async (): Promise<string | false> => {
     if (!newUserGroup.name.trim()) {
       toast.error('El nombre del grupo es obligatorio');
       return false;
@@ -138,17 +139,10 @@ export const useUserGroups = () => {
       const response = await api.post('/user-groups', newUserGroup);
       const { group } = response.data;
       setUserGroups(prev => [...prev, group]);
-      // El grupo nuevo se abre solo, y sin las notas del que estuviera abierto.
-      selectedId.current = group.id;
-      notesRequest.current++;
-      setSelectedGroup(group);
-      setGroupNotes([]);
-      setNotesLoading(false);
-      setNotesError('');
       setUserNewGroup({ name: '', description: '' });
       setShowCreateGroupModal(false);
       toast.success('Grupo creado correctamente');
-      return true;
+      return group.id;
     } catch (err: unknown) {
       const message = getFriendlyErrorMessage(err, 'Error al crear el grupo');
       setError(message);
@@ -339,19 +333,21 @@ export const useUserGroups = () => {
     }
   }, []);
 
-  // Seleccionar un grupo y cargar sus notas
+  // Seleccionar un grupo y cargar sus notas; con null no queda ninguno elegido
   const selectGroup = useCallback(
-    async (groupId: string) => {
+    async (groupId: string | null) => {
       const group = userGroups.find(g => g.id === groupId) || null;
       if (selectedId.current !== groupId) setGroupNotes([]);
       selectedId.current = group?.id ?? null;
       notesRequest.current++;
       setSelectedGroup(group);
       if (group) {
-        await fetchGroupNotes(groupId);
+        await fetchGroupNotes(group.id);
       } else {
         setGroupNotes([]);
-        toast.error('Este grupo no existe o ya no formas parte de él');
+        setNotesLoading(false);
+        setNotesError('');
+        if (groupId) toast.error('Este grupo no existe o ya no formas parte de él');
       }
     },
     [userGroups, fetchGroupNotes]

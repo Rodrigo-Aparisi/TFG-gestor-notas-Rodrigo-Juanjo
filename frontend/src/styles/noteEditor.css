@@ -65,6 +65,10 @@
   font-size: 0.875rem;
 }
 
+.note-editor-info .edit-indicator::before {
+  content: ' · ';
+}
+
 .note-editor-info p {
   margin: 0;
 }

@@ -23,7 +23,6 @@ const setup = (id: string | null, first: { ids: string[]; ready: boolean }, real
         notes: ids.map(row => ({ id: row })),
         blank: row => ({ id: row }),
         ready,
-        elsewhere: row => row === 'ajena',
       }),
     { initialProps: first }
   );
@@ -42,12 +41,6 @@ it('si se borra estando abierta, se cierra sin avisar', () => {
   rerender({ ids: [], ready: true });
   expect(close).toHaveBeenCalled();
   expect(error).not.toHaveBeenCalled();
-});
-
-it('una nota de otra lista no se da por perdida', () => {
-  const { result } = setup('ajena', { ids: [], ready: true });
-  expect(result.current).toBeUndefined();
-  expect(close).not.toHaveBeenCalled();
 });
 
 it('una nota nueva empieza en blanco y al crearse la dirección toma su id', () => {

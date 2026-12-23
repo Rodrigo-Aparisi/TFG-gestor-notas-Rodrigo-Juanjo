@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { cardMenu, cardOf, contentOf, openNote, titleOf } from '../helpers/notes';
 import { apiToken, auth, createUser, loginUI } from '../helpers/users';
+import { navLink } from '../helpers/navigation';
 
 test('compartir una nota con otro usuario en solo lectura', async ({ page, browser, request }) => {
   const owner = await createUser(request);
@@ -25,7 +26,7 @@ test('compartir una nota con otro usuario en solo lectura', async ({ page, brows
   await panel.locator('.share-button').click();
   expect((await shared).ok()).toBe(true);
 
-  // El destinatario la ve en "Notas Compartidas" sin poder editarla
+  // El destinatario la ve en "Compartido" sin poder editarla
   const { baseURL, ignoreHTTPSErrors, locale, timezoneId } = test.info().project.use;
   const readerContext = await browser.newContext({
     baseURL,
@@ -36,7 +37,7 @@ test('compartir una nota con otro usuario en solo lectura', async ({ page, brows
   try {
     const readerPage = await readerContext.newPage();
     await loginUI(readerPage, reader);
-    await readerPage.getByRole('tab', { name: 'Notas Compartidas' }).click();
+    await navLink(readerPage, 'Compartido').click();
     const sharedCard = cardOf(readerPage, note.id);
     await expect(sharedCard).toContainText(`Compartida por: ${owner.username}`);
     await openNote(readerPage, note.id);

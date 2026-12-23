@@ -5,17 +5,17 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import Groups from '../Groups';
-import { useLocation } from 'react-router-dom';
-vi.mock('react-router-dom', () => ({ useLocation: vi.fn(), useNavigate: () => vi.fn() }));
+import { MemoryRouter } from 'react-router-dom';
 const mockAdd = vi.fn<(_data: unknown) => Promise<boolean>>();
 const mockClose = vi.fn();
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../hooks/useUserGroups', () => ({
   useUserGroups: () => ({
-    userGroups: [],
+    userGroups: [{ id: 'g', name: 'Sintético', members: [] }],
     selectedGroup: { id: 'g', name: 'Sintético', members: [] },
     groupNotes: [],
     loading: false,
+    selectGroup: vi.fn(),
     newUserGroup: { name: '', description: '' },
     drafts: { idOf: (id: string) => id },
     showAddMemberModal: true,
@@ -36,7 +36,6 @@ vi.mock('../../components/UserGroups/AddMemberModal', async () => {
   };
 });
 vi.mock('../../components/UserGroups/GroupNotesGrid', () => ({ default: () => null }));
-vi.mock('../../components/UserGroups/UserGroupSidebar', () => ({ default: () => null }));
 vi.mock('../../components/UserGroups/GroupOfMembersList', () => ({ default: () => null }));
 vi.mock('../../components/UserGroups/GroupTabs', () => ({ default: () => null }));
 beforeEach(() => {
@@ -50,19 +49,15 @@ beforeEach(() => {
     revoke: vi.fn().mockResolvedValue(undefined),
     reload: vi.fn(),
   });
-
-  vi.mocked(useLocation).mockReturnValue({
-    pathname: '/groups',
-    search: '',
-    hash: '',
-    state: null,
-    key: 'test',
-  });
   mockAdd.mockReset().mockResolvedValue(true);
   mockClose.mockClear();
 });
 it('Groups pasa ámbito y recipientUserId y espera éxito antes de cerrar', async () => {
-  render(<Groups />);
+  render(
+    <MemoryRouter initialEntries={['/groups?group=g']}>
+      <Groups />
+    </MemoryRouter>
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar g' }));
   await waitFor(() =>
     expect(mockAdd).toHaveBeenCalledWith({ groupId: 'g', recipientUserId: 'recipient' })

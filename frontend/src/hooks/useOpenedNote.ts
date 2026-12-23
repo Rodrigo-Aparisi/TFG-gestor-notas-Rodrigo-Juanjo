@@ -8,11 +8,10 @@ interface Options<T> {
   /** El id del servidor de una nota recién creada. */
   idOf: (id: string) => string;
   notes: T[];
-  blank: (id: string) => T;
-  /** Todas las listas donde podría estar han llegado. */
+  /** Sin ella, aquí no se crean notas. */
+  blank?: (id: string) => T;
+  /** La lista donde podría estar ha llegado. */
   ready: boolean;
-  /** Está abierta, pero es de otra lista. */
-  elsewhere?: (id: string) => boolean;
 }
 
 /** La nota que dice la dirección. Si ya no existe, el editor se cierra. */
@@ -22,12 +21,11 @@ export function useOpenedNote<T extends { id: string }>({
   notes,
   blank,
   ready,
-  elsewhere,
 }: Options<T>): T | undefined {
   const { id, close, rename } = openNote;
   const real = id && idOf(id);
   const fresh = useMemo(
-    () => (id && isNewNoteId(id) ? blank(id) : undefined),
+    () => (id && isNewNoteId(id) ? blank?.(id) : undefined),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- una nota en blanco por id
     [id]
   );
@@ -41,7 +39,7 @@ export function useOpenedNote<T extends { id: string }>({
   }, [created, id, real, rename]);
 
   const seen = useRef<string | null>(null);
-  const present = !!note || (!!real && !!elsewhere?.(real));
+  const present = !!note;
   useEffect(() => {
     if (!real) {
       seen.current = null;

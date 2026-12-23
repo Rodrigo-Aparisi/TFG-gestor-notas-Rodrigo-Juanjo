@@ -73,7 +73,7 @@ function Harness() {
   const shared = useSharedNotes();
   return (
     <>
-      <span data-testid="has">{String(shared.hasSharedNotes)}</span>
+      <span data-testid="has">{String(shared.sharedNotes.length > 0)}</span>
       <button onClick={() => void shared.loadSharedNotes()}>Recargar</button>
       {shared.sharedNotes.map(n => (
         <SharedNoteCard

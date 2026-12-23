@@ -10,6 +10,7 @@ import { useUserGroups } from '../../hooks/useUserGroups';
 import { openGroupMenu } from '../../components/__tests__/openMenu';
 vi.mock('../../services/api', () => ({
   default: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() },
+  noteService: { getSharedNotes: vi.fn().mockResolvedValue({ sharedNotes: [] }) },
 }));
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'me' } }) }));
 vi.mock('../../hooks/useGroupInvitations', () => ({
@@ -54,16 +55,17 @@ it('G2 G3 V2 edita el grupo pulsado con una petición y conserva el fallo', asyn
   expect(api.put).toHaveBeenCalledTimes(1);
   expect(screen.getByLabelText('Nombre del grupo')).toHaveValue('B nuevo');
 });
-it('G8 G9 la URL selecciona una vez y crear sigue visible', async () => {
+it('G8 G9 la URL selecciona el grupo y desde la portada se crea o se abre otro', async () => {
   render(
     <MemoryRouter initialEntries={['/groups?group=A']}>
       <Groups />
     </MemoryRouter>
   );
   await screen.findByRole('heading', { name: 'A' });
-  fireEvent.click(screen.getByRole('button', { name: 'B' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Volver a Compartido' }));
+  expect(screen.getByRole('button', { name: 'Crear grupo' })).toBeVisible();
+  fireEvent.click(screen.getByRole('link', { name: 'B' }));
   await screen.findByRole('heading', { name: 'B' });
-  expect(screen.getByRole('button', { name: /Crear Nuevo Grupo/ })).toBeVisible();
 });
 it('G11 ignora notas tardías de otro grupo', async () => {
   let finish!: (v: unknown) => void;
@@ -152,7 +154,8 @@ it('no retira un miembro si cambia el grupo mientras se confirma', async () => {
   await screen.findByRole('heading', { name: 'A' });
   fireEvent.click(screen.getByText('Miembros'));
   fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
-  fireEvent.click(screen.getByRole('button', { name: 'B' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Volver a Compartido' }));
+  fireEvent.click(screen.getByRole('link', { name: 'B' }));
   await screen.findByRole('heading', { name: 'B' });
   await act(async () => answer(true));
   expect(api.delete).not.toHaveBeenCalled();

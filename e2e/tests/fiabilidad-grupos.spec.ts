@@ -50,8 +50,8 @@ test('la propietaria cede y sale con su contraseña', async ({ page, request }) 
   );
   await dialog.getByRole('button', { name: 'Ceder y salir' }).click();
   expect((await left).status()).toBe(200);
-  await expect(page.getByText('Selecciona un grupo o crea uno nuevo')).toBeVisible();
-  await expect(page.locator('.group-item').filter({ hasText: 'Grupo de fiabilidad' })).toHaveCount(
+  await expect(page.getByRole('heading', { name: 'Grupos', exact: true })).toBeVisible();
+  await expect(page.locator('.group-card').filter({ hasText: 'Grupo de fiabilidad' })).toHaveCount(
     0
   );
   const current = await request.get(`/api/user-groups/${f.group}`, { headers: f.memberHeaders });
@@ -80,8 +80,8 @@ test('un miembro sale y deja de tener acceso', async ({ page, request }) => {
     .getByRole('button', { name: 'Salir del grupo', exact: true })
     .click();
   expect((await left).status()).toBe(200);
-  await expect(page.getByText('Selecciona un grupo o crea uno nuevo')).toBeVisible();
-  await expect(page.locator('.group-item').filter({ hasText: 'Grupo de fiabilidad' })).toHaveCount(
+  await expect(page.getByRole('heading', { name: 'Grupos', exact: true })).toBeVisible();
+  await expect(page.locator('.group-card').filter({ hasText: 'Grupo de fiabilidad' })).toHaveCount(
     0
   );
   expect(
@@ -114,7 +114,7 @@ test('una persona expulsada mientras mira el grupo recibe el aviso', async ({ pa
   expect((await rejected).status()).toBe(403);
   await expect(page.getByText('Ya no formas parte de este grupo', { exact: true })).toBeVisible();
   await expect(card).toHaveCount(0);
-  await expect(page.getByText('Selecciona un grupo o crea uno nuevo')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Grupos', exact: true })).toBeVisible();
 });
 
 test('la nota ajena es de solo lectura y permite exportar sin eliminar', async ({

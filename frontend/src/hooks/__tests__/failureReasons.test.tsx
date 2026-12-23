@@ -231,13 +231,19 @@ it('no elimina un grupo si la selección cambia durante la pregunta', async () =
   expect(noteService.deleteGroup).not.toHaveBeenCalled();
 });
 
-it('un grupo compartido recién creado queda abierto y sin notas de otro', async () => {
+it('crear un grupo devuelve su id, y al abrirlo no quedan notas de otro', async () => {
   const result = await openTeam();
   expect(result.current.groupNotes).toHaveLength(1);
   const created = { ...shared, id: 'nuevo', name: 'Obra' };
   vi.mocked(api.post).mockResolvedValueOnce({ data: { group: created } });
+  let id: string | false = false;
   await act(async () => {
-    await result.current.createGroup();
+    id = await result.current.createGroup();
+  });
+  expect(id).toBe('nuevo');
+  vi.mocked(api.get).mockResolvedValueOnce({ data: { notes: [] } });
+  await act(async () => {
+    await result.current.selectGroup('nuevo');
   });
   expect(result.current.selectedGroup?.id).toBe('nuevo');
   expect(result.current.groupNotes).toEqual([]);

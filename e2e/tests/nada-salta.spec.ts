@@ -382,7 +382,7 @@ for (const [name, viewport] of [
     await page.reload();
     const gaps = page.locator('.note-card-skeleton');
     await expect(gaps.first()).toBeVisible();
-    const fixed = ['.tabs', '.active-group-header', '.note-sort-container'];
+    const fixed = ['.active-group-header', '.note-sort-container'];
     const before = await boxes(page, fixed);
     const gap = (await gaps.first().boundingBox())!;
 
@@ -414,14 +414,14 @@ for (const [name, viewport] of [
 
       const release = await hold(page, /\/api\/user-groups/);
       await page.goto('/groups');
-      const fixed = ['.create-group-btn', '.no-group-selected'];
+      const fixed = ['.shared-title', '.create-group-btn'];
       await expect(page.getByRole('status', { name: 'Carga de grupos' })).toHaveCount(1);
       const before = await boxes(page, fixed);
 
       release();
       await expect(page.getByRole('status', { name: 'Carga de grupos' })).toHaveCount(0);
       await expect(
-        groups ? page.getByText('Equipo 2') : page.getByText('No hay grupos para mostrar')
+        groups ? page.getByText('Equipo 2') : page.getByText(/^No hay grupos para mostrar/)
       ).toBeVisible();
       expect(await boxes(page, fixed)).toEqual(before);
     });
@@ -461,7 +461,7 @@ test('al abrir un grupo, sus notas llegan sin mover el botón de crear', async (
   await page.goto('/groups');
 
   const release = await hold(page, /\/api\/user-groups\/[^/]+\/notes/);
-  await page.getByRole('button', { name: 'Equipo', exact: true }).click();
+  await page.getByRole('link', { name: 'Equipo', exact: true }).click();
   await expect(page.locator('.note-card-skeleton').first()).toBeVisible();
   const before = await boxes(page, ['.group-header', '.new-note-button']);
   release();

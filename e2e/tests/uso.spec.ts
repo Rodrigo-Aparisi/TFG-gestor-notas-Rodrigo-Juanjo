@@ -1,6 +1,7 @@
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 import { apiToken, auth, createUser, loginUI, TestUser } from '../helpers/users';
 import { cardMenu, editorOf, openNote } from '../helpers/notes';
+import { navLink } from '../helpers/navigation';
 
 const TABLET = { width: 820, height: 1180 };
 
@@ -67,7 +68,7 @@ test('una nota recibida se abre en grande centrada', async ({ page, request }) =
   expect(shared.ok(), await shared.text()).toBe(true);
 
   await loginUI(page, editor);
-  await page.getByRole('tab', { name: 'Notas Compartidas' }).click();
+  await navLink(page, 'Compartido').click();
   await openNote(page, id);
   const { width, height } = page.viewportSize()!;
   await expect

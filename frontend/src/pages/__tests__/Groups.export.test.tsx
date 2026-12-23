@@ -5,8 +5,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import Groups from '../Groups';
-import { useLocation } from 'react-router-dom';
-vi.mock('react-router-dom', () => ({ useLocation: vi.fn(), useNavigate: () => vi.fn() }));
+import { MemoryRouter } from 'react-router-dom';
 const mockExportAsPDF = vi.fn();
 vi.mock('../../utils/exportHelpers', () => ({
   cancelPrint: vi.fn(),
@@ -27,6 +26,7 @@ vi.mock('../../hooks/useUserGroups', () => ({
       },
     ],
     loading: false,
+    selectGroup: vi.fn(),
     newUserGroup: { name: '', description: '' },
     drafts: { idOf: (id: string) => id },
   }),
@@ -39,7 +39,6 @@ vi.mock('../../components/UserGroups/GroupNotesGrid', async () => {
       createElement('button', { onClick: () => props.onExport('pdf', 'n') }, 'PDF de grupo'),
   };
 });
-vi.mock('../../components/UserGroups/UserGroupSidebar', () => ({ default: () => null }));
 vi.mock('../../components/UserGroups/GroupOfMembersList', () => ({ default: () => null }));
 vi.mock('../../components/UserGroups/GroupTabs', () => ({ default: () => null }));
 beforeEach(() => {
@@ -53,17 +52,13 @@ beforeEach(() => {
     revoke: vi.fn().mockResolvedValue(undefined),
     reload: vi.fn(),
   });
-
-  vi.mocked(useLocation).mockReturnValue({
-    pathname: '/groups',
-    search: '',
-    hash: '',
-    state: null,
-    key: 'test',
-  });
 });
 it('el callback entregado por Groups al menú usa impresión segura', () => {
-  render(<Groups />);
+  render(
+    <MemoryRouter initialEntries={['/groups?group=g']}>
+      <Groups />
+    </MemoryRouter>
+  );
   fireEvent.click(screen.getByText('PDF de grupo'));
   expect(mockExportAsPDF).toHaveBeenCalledWith('<script>t</script>', 'contador = 0', {
     author: 'Autor',

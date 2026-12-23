@@ -5,17 +5,19 @@ import { IncomingInvitations } from '../components/UserGroups/IncomingInvitation
 import { attachments, attachmentMessage } from '../services/attachments';
 import { isSessionClosedError, tokenStore } from '../services/tokenStore';
 import { confirmDialog } from '../utils/confirmDialog';
-import React, { useState, useEffect, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import '../styles/groups.css';
 import { useAuth } from '../contexts/AuthContext';
+import { LocalIcon } from '../components/LocalIcon';
 import { useHeldOrder } from '../hooks/useHeldOrder';
 import { useOpenedNote } from '../hooks/useOpenedNote';
 import { useOpenNote } from '../hooks/useOpenNote';
 import { useUserGroups } from '../hooks/useUserGroups';
 import { GroupNote } from '../types';
-import UserGroupSidebar from '../components/UserGroups/UserGroupSidebar';
+import GroupList from '../components/UserGroups/GroupList';
+import SharedNotes from '../components/Notes/SharedNotes';
 import GroupNotesGrid from '../components/UserGroups/GroupNotesGrid';
 import NotesSkeleton from '../components/Notes/NotesSkeleton';
 import GroupOfMembersList from '../components/UserGroups/GroupOfMembersList';
@@ -43,11 +45,13 @@ const blankGroupNote = (id: string): GroupNote => ({
 });
 
 const Groups: React.FC = () => {
-  const location = useLocation();
+  /** El grupo abierto lo dice la dirección; sin él, se ve la portada. */
+  const groupId = new URLSearchParams(useLocation().search).get('group');
+  const navigate = useNavigate();
   const { user } = useAuth();
   const {
     userGroups = [],
-    selectedGroup,
+    selectedGroup: chosen,
     groupNotes = [],
     groupsLoading,
     groupsError,
@@ -72,6 +76,7 @@ const Groups: React.FC = () => {
     closing,
     handleAddImage,
   } = useUserGroups();
+  const selectedGroup = chosen && chosen.id === groupId ? chosen : null;
   const current = useRef({ group: selectedGroup, notes: groupNotes, live: true });
   current.current = { group: selectedGroup, notes: groupNotes, live: true };
   useEffect(() => {
@@ -82,24 +87,44 @@ const Groups: React.FC = () => {
   }, []);
   useEffect(() => () => cancelPrint(), [selectedGroup?.id]);
 
-  const entered = useRef(false);
+  const asked = useRef<string | null>(null);
+  const entered = useRef<string | null>(null);
   useEffect(() => {
-    if (entered.current || groupsLoading || groupsError) return;
-    entered.current = true;
-    const id = new URLSearchParams(location.search).get('group');
-    if (id) void selectGroup(id);
-  }, [location.search, selectGroup, groupsLoading, groupsError]);
+    if (groupsLoading || groupsError) return;
+    if (asked.current !== groupId) {
+      asked.current = groupId;
+      entered.current = null;
+      void selectGroup(groupId);
+      // Quien lo elige ya ha avisado de que no existe.
+      if (groupId && !userGroups.some(group => group.id === groupId))
+        navigate('/groups', { replace: true });
+    } else if (selectedGroup) {
+      entered.current = selectedGroup.id;
+    } else if (groupId && entered.current === groupId) {
+      // He salido, me han retirado o ya no existe.
+      navigate('/groups', { replace: true });
+    }
+  }, [groupId, selectedGroup, userGroups, selectGroup, navigate, groupsLoading, groupsError]);
+
+  // Al entrar o salir de un grupo desaparece el enlace pulsado: el foco va al título nuevo.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const place = groupId ? (selectedGroup?.id ?? null) : '';
+  const placed = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (place === null || placed.current === place) return;
+    if (placed.current !== null && document.activeElement === document.body)
+      heading.current?.focus();
+    placed.current = place;
+  }, [place]);
 
   // La nota abierta es del grupo elegido: sin grupo no hay nota que enseñar.
   const openNote = useOpenNote();
-  const waitingGroup =
-    groupsLoading || (!selectedGroup && new URLSearchParams(location.search).has('group'));
   const opened = useOpenedNote({
-    openNote,
+    openNote: groupId ? openNote : { ...openNote, id: null },
     idOf: drafts.idOf,
     notes: selectedGroup ? groupNotes : [],
     blank: blankGroupNote,
-    ready: !waitingGroup && !groupsError && !notesLoading && !notesError,
+    ready: !!selectedGroup && !groupsError && !notesLoading && !notesError,
   });
   const shownNotes = useHeldOrder(
     groupNotes,
@@ -111,9 +136,11 @@ const Groups: React.FC = () => {
 
   const [transferRequest, setTransferRequest] = useState(0);
   const [transferTarget, setTransferTarget] = useState<string | null>(null);
-  useEffect(() => setTransferTarget(null), [selectedGroup?.id]);
-
   const [activeTab, setActiveTab] = useState<'notes' | 'members'>('notes');
+  useEffect(() => {
+    setTransferTarget(null);
+    setActiveTab('notes');
+  }, [selectedGroup?.id]);
 
   // Estados para los modales y campos de edición
   const [showRenameModal, setShowRenameModal] = useState(false);
@@ -146,6 +173,12 @@ const Groups: React.FC = () => {
     isOwnerOrAdmin,
     fetchUserGroups
   );
+
+  const handleCreateGroup = async () => {
+    const id = await createGroup();
+    if (id && current.current.live) navigate(`/groups?group=${encodeURIComponent(id)}`);
+    return !!id;
+  };
 
   const handleAddMember = async (recipientUserId: string) => {
     if (!selectedGroup) return false;
@@ -364,32 +397,31 @@ const Groups: React.FC = () => {
 
   return (
     <div className="groups-layout">
-      {!selectedGroup && <h1 className="sr-only">Grupos</h1>}
-      <UserGroupSidebar
-        groups={userGroups || []}
-        activeGroup={selectedGroup?.id || ''}
-        onGroupSelect={selectGroup}
-        onEditGroup={handleEditGroup}
-        canEditGroup={canEditGroup}
-        loaded={!groupsLoading && !groupsError}
-      />
-
       <div className="groups-main">
-        <button
-          className="create-group-btn btn-primary"
-          onClick={() => setShowCreateGroupModal(true)}
-        >
-          + Crear Nuevo Grupo
-        </button>
-        <IncomingInvitations
-          // Una aceptada solo cuenta mientras sigues en el grupo.
-          items={invitations.incoming.filter(
-            i => i.state !== 'aceptada' || userGroups.some(g => g.id === i.group_id)
-          )}
-          busy={invitations.busy}
-          error={invitations.error}
-          onAnswer={invitations.answer}
-        />
+        {groupId ? (
+          <>
+            <Link to="/groups" className="back-link">
+              <LocalIcon className="fas fa-chevron-left" />
+              Volver a Compartido
+            </Link>
+            {!selectedGroup && <h1 className="sr-only">Compartido</h1>}
+          </>
+        ) : (
+          <>
+            <h1 ref={heading} tabIndex={-1} className="shared-title">
+              Compartido
+            </h1>
+            <IncomingInvitations
+              // Una aceptada solo cuenta mientras sigues en el grupo.
+              items={invitations.incoming.filter(
+                i => i.state !== 'aceptada' || userGroups.some(g => g.id === i.group_id)
+              )}
+              busy={invitations.busy}
+              error={invitations.error}
+              onAnswer={invitations.answer}
+            />
+          </>
+        )}
 
         {groupsLoading && (
           <p role="status" className="sr-only" aria-label="Carga de grupos">
@@ -408,12 +440,12 @@ const Groups: React.FC = () => {
             </button>
           </div>
         )}
-        {notesLoading && (
+        {selectedGroup && notesLoading && (
           <p role="status" className="sr-only" aria-label="Carga de notas del grupo">
             Cargando notas del grupo...
           </p>
         )}
-        {notesError && (
+        {selectedGroup && notesError && (
           <div role="alert">
             <p>{notesError}</p>
             <button
@@ -428,11 +460,13 @@ const Groups: React.FC = () => {
           </div>
         )}
 
-        {selectedGroup ? (
+        {selectedGroup && (
           <>
             <div className="group-header">
               <div>
-                <h1>{selectedGroup.name}</h1>
+                <h1 ref={heading} tabIndex={-1}>
+                  {selectedGroup.name}
+                </h1>
                 {selectedGroup.description && <p>{selectedGroup.description}</p>}
               </div>
 
@@ -497,14 +531,29 @@ const Groups: React.FC = () => {
               />
             )}
           </>
-        ) : (
-          <div className="no-group-selected">
-            <h2>Selecciona un grupo o crea uno nuevo</h2>
-            <p>En un grupo puedes compartir notas con otras personas.</p>
-            <button type="button" onClick={() => setShowCreateGroupModal(true)}>
-              Crear grupo
-            </button>
-          </div>
+        )}
+        {!groupId && (
+          <>
+            <div className="shared-part">
+              <div className="shared-part-title">
+                <h2>Grupos</h2>
+                <button
+                  type="button"
+                  className="create-group-btn btn-primary"
+                  onClick={() => setShowCreateGroupModal(true)}
+                >
+                  Crear grupo
+                </button>
+              </div>
+              <GroupList
+                groups={userGroups}
+                canEditGroup={canEditGroup}
+                onEditGroup={handleEditGroup}
+                loaded={!groupsLoading && !groupsError}
+              />
+            </div>
+            <SharedNotes />
+          </>
         )}
       </div>
 
@@ -530,7 +579,7 @@ const Groups: React.FC = () => {
           newUserGroup={newUserGroup}
           setUserNewGroup={setUserNewGroup}
           onClose={() => setShowCreateGroupModal(false)}
-          onCreateGroup={createGroup}
+          onCreateGroup={handleCreateGroup}
         />
       )}
       {showAddMemberModal && (

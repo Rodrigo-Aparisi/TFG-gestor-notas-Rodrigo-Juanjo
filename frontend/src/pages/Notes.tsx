@@ -5,7 +5,6 @@ import NoteReminder from '../components/Notes/NoteReminder';
 import NotesContent from '../components/Notes/NotesContent';
 import { filterNotes, initialNoteFilters } from '../components/Notes/NoteSort';
 import PersonalEditor from '../components/Notes/PersonalEditor';
-import SharedEditor from '../components/Notes/SharedEditor';
 import ShareNote from '../components/Notes/ShareNote';
 import { useFolders } from '../contexts/FoldersContext';
 import { NotesProvider } from '../contexts/NotesContext';
@@ -13,12 +12,10 @@ import { useGroupActions } from '../hooks/useGroupActions';
 import { useHeldOrder } from '../hooks/useHeldOrder';
 import { useNoteFolders } from '../hooks/useNoteFolders';
 import { useNoteView, useRoomForPanel } from '../hooks/useNoteView';
-import { useNoteDrafts } from '../hooks/useNoteDrafts';
 import { useNotes } from '../hooks/useNotes';
 import { useOpenedNote } from '../hooks/useOpenedNote';
 import { useOpenNote } from '../hooks/useOpenNote';
-import { useSharedNotes } from '../hooks/useSharedNotes';
-import { Note, SharedNote } from '../types';
+import { Note } from '../types';
 
 const blankNote = (id: string): Note => ({
   id,
@@ -79,20 +76,6 @@ const Notes: React.FC = () => {
     handleExportNote,
   } = useNotes((newId, note) => void noteFolders.placeCreated(newId, note));
 
-  const {
-    activeTab,
-    hasSharedNotes,
-    sharedNotes,
-    isLoading: sharedLoading,
-    loadError: sharedError,
-    loadSharedNotes,
-    handleTabChange,
-    handleLeaveSharedNote,
-    handleExportSharedNote,
-    saveSharedNote,
-  } = useSharedNotes();
-  const sharedDrafts = useNoteDrafts<SharedNote>(saveSharedNote, 'shared');
-
   const { handleSaveGroup, handleAddNotesToGroup, handleRemoveNotesFromGroup } = useGroupActions({
     markedNotes,
     setMarkedNotes,
@@ -116,21 +99,18 @@ const Notes: React.FC = () => {
   const [sharingNoteId, setSharingNoteId] = useState<string | null>(null);
   const [remindTitle, setRemindTitle] = useState<string | null>(null);
 
-  const sharedOpen = sharedNotes.find(note => note.id === openNote.id);
   const opened = useOpenedNote({
     openNote,
     idOf: drafts.idOf,
     notes,
     blank: blankNote,
-    ready: !notesFetching && !notesError && !sharedLoading && !sharedError,
-    elsewhere: id => sharedNotes.some(note => note.id === id),
+    ready: !notesFetching && !notesError,
   });
 
-  const mine = activeTab === 'my-notes';
   const [view, setView] = useNoteView();
   const room = useRoomForPanel();
   /** En la lista del escritorio la nota se abre al lado, con la lista a la vista. */
-  const beside = view === 'list' && room && mine;
+  const beside = view === 'list' && room;
 
   const [filters, setFilters] = useState(initialNoteFilters);
   const groupNotes = useMemo(
@@ -180,9 +160,6 @@ const Notes: React.FC = () => {
     <NotesProvider value={contextValue}>
       <div className="notes-layout">
         <NotesContent
-          activeTab={activeTab}
-          hasSharedNotes={hasSharedNotes}
-          onTabChange={tab => handleTabChange(tab, loadNotes)}
           activeGroup={activeGroup}
           groups={groups}
           markedNotes={markedNotes}
@@ -191,10 +168,9 @@ const Notes: React.FC = () => {
           onDeleteMarkedNotes={handleDeleteMarkedNotes}
           onAddToGroup={handleAddNotesToGroup}
           onRemoveFromGroup={handleRemoveNotesFromGroup}
-          onOpen={open}
-          listLoading={mine ? notesFetching : sharedLoading}
-          loadError={mine ? notesError : sharedError}
-          onRetry={mine ? loadNotes : loadSharedNotes}
+          listLoading={notesFetching}
+          loadError={notesError}
+          onRetry={loadNotes}
           notes={groupNotes}
           filteredNotes={filteredNotes}
           filters={filters}
@@ -202,9 +178,6 @@ const Notes: React.FC = () => {
           view={view}
           onViewChange={setView}
           currentId={beside ? opened?.id : undefined}
-          sharedNotes={sharedNotes}
-          handleLeaveSharedNote={handleLeaveSharedNote}
-          handleExportSharedNote={handleExportSharedNote}
           showGroupModal={showGroupModal}
           newNoteGroup={newNoteGroup}
           setNoteNewGroup={setNoteNewGroup}
@@ -238,15 +211,6 @@ const Notes: React.FC = () => {
         )}
       </div>
 
-      {!opened && sharedOpen && (
-        <SharedEditor
-          note={sharedOpen}
-          drafts={sharedDrafts}
-          onClose={openNote.close}
-          onLeave={handleLeaveSharedNote}
-          onExport={handleExportSharedNote}
-        />
-      )}
       {sharingNoteId && notes.some(note => note.id === sharingNoteId) && (
         <ShareNote
           key={sharingNoteId}

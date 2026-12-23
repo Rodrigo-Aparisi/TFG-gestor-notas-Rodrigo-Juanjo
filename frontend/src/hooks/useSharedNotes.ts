@@ -8,10 +8,8 @@ import { noteTitle } from '../utils/noteTitle';
 import { getRequestErrorMessage } from '../utils/errorMessages';
 
 export function useSharedNotes() {
-  const [activeTab, setActiveTab] = useState<string>('my-notes');
-  useEffect(() => () => cancelPrint(), [activeTab]);
+  useEffect(() => () => cancelPrint(), []);
   const [sharedNotes, setSharedNotes] = useState<SharedNote[]>([]);
-  const hasSharedNotes = sharedNotes.length > 0;
   const requestVersion = useRef(0);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -41,7 +39,6 @@ export function useSharedNotes() {
       if (version === requestVersion.current) setIsLoading(false);
     }
   }, []);
-  const checkSharedNotes = loadSharedNotes;
   const handleLeaveSharedNote = async (noteId: string): Promise<boolean> => {
     try {
       await noteService.leaveSharedNote(noteId);
@@ -67,18 +64,6 @@ export function useSharedNotes() {
       );
     return note;
   };
-
-  const handleTabChange = useCallback(
-    (tabId: string, loadNotes: () => void) => {
-      setActiveTab(tabId);
-      if (tabId === 'my-notes') {
-        loadNotes();
-      } else if (tabId === 'shared-notes') {
-        loadSharedNotes();
-      }
-    },
-    [loadSharedNotes]
-  );
 
   const handleExportSharedNote = (format: string, noteData: string | SharedNote) => {
     // Si recibimos un string (ID), buscar la nota en el estado
@@ -123,25 +108,19 @@ export function useSharedNotes() {
     document.body.removeChild(element);
   };
 
-  // Verificar notas compartidas al inicio
   useEffect(() => {
-    void checkSharedNotes();
+    void loadSharedNotes();
     return () => {
       requestVersion.current += 1;
       inFlight.current = false;
     };
-  }, [checkSharedNotes]);
+  }, [loadSharedNotes]);
 
   return {
-    activeTab,
-    hasSharedNotes,
     sharedNotes,
     isLoading,
     loadError,
-    setActiveTab,
     loadSharedNotes,
-    checkSharedNotes,
-    handleTabChange,
     saveSharedNote,
     handleLeaveSharedNote,
     handleExportSharedNote,

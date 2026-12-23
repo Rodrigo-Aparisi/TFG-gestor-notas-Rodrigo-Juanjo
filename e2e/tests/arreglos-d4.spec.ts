@@ -29,7 +29,7 @@ test('la ventana de compartir se usa sin abrir la nota en grande', async ({ page
 });
 
 for (const [link, heading] of [
-  ['Compartido', 'Selecciona un grupo o crea uno nuevo'],
+  ['Compartido', 'Compartido'],
   ['Recordatorios', 'Recordatorios'],
 ]) {
   test(`${link} abre la página desde arriba`, async ({ page, request }) => {
@@ -54,12 +54,11 @@ for (const [link, heading] of [
   });
 }
 
-test('Grupos vacío cabe en la pantalla y deja crear el primero', async ({ page, request }) => {
+test('Compartido vacío cabe en la pantalla y deja crear el primero', async ({ page, request }) => {
   await loginUI(page, await createUser(request));
   await page.goto('/groups');
-  await expect(
-    page.getByRole('heading', { name: 'Selecciona un grupo o crea uno nuevo' })
-  ).toBeVisible();
+  await expect(page.getByText(/^No hay grupos para mostrar/)).toBeVisible();
+  await expect(page.getByText('No tienes notas compartidas')).toBeVisible();
   const extra = await page.evaluate(() =>
     Math.max(
       ...[document.body, document.documentElement].map(el => el.scrollHeight - el.clientHeight)
@@ -67,7 +66,7 @@ test('Grupos vacío cabe en la pantalla y deja crear el primero', async ({ page,
   );
   expect(extra).toBeLessThanOrEqual(1);
 
-  await page.locator('.no-group-selected').getByRole('button', { name: 'Crear grupo' }).click();
+  await page.getByRole('button', { name: 'Crear grupo' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
 });
 

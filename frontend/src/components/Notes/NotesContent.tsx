@@ -1,10 +1,7 @@
 import React from 'react';
-import { Note, Group, SharedNote } from '../../types';
-import NoteTabs from './NoteTabs';
+import { Note, Group } from '../../types';
 import BulkActionsMenu from './BulkActionsMenu';
 import NotesGrid from './NotesGrid';
-import NotesSkeleton from './NotesSkeleton';
-import SharedNotesGrid from './SharedNotesGrid';
 import NoteSort, { NoteFilters } from './NoteSort';
 import { FolderMenu } from './FolderMenu';
 import { FolderStrip } from './FolderStrip';
@@ -13,11 +10,6 @@ import { LocalIcon } from '../LocalIcon';
 import { NoteView } from '../../hooks/useNoteView';
 
 interface NotesContentProps {
-  // Tab state
-  activeTab: string;
-  hasSharedNotes: boolean;
-  onTabChange: (tabId: string) => void;
-
   // Group state
   activeGroup: string;
   groups: Group[];
@@ -29,8 +21,6 @@ interface NotesContentProps {
   onDeleteMarkedNotes: () => Promise<void>;
   onAddToGroup: (groupId: string) => Promise<void>;
   onRemoveFromGroup: (groupId: string) => Promise<void>;
-
-  onOpen: (id: string) => void;
 
   // Carga
   listLoading: boolean;
@@ -47,11 +37,6 @@ interface NotesContentProps {
   /** La nota que se ve al lado de la lista. */
   currentId?: string;
 
-  // Shared notes
-  sharedNotes: SharedNote[];
-  handleLeaveSharedNote: (noteId: string) => Promise<boolean>;
-  handleExportSharedNote: (format: string, noteData: string | SharedNote) => void;
-
   // Modal state
   showGroupModal: boolean;
   newNoteGroup: { name: string; color: string };
@@ -62,13 +47,9 @@ interface NotesContentProps {
 
 /**
  * NotesContent - Main content area of the Notes page
- * Contains tabs, note grids, and group modal
+ * Contains the note grid and the folder modal
  */
 const NotesContent: React.FC<NotesContentProps> = ({
-  // Tab state
-  activeTab,
-  hasSharedNotes,
-  onTabChange,
   // Group state
   activeGroup,
   groups,
@@ -79,7 +60,6 @@ const NotesContent: React.FC<NotesContentProps> = ({
   onDeleteMarkedNotes,
   onAddToGroup,
   onRemoveFromGroup,
-  onOpen,
   listLoading,
   loadError,
   onRetry,
@@ -91,10 +71,6 @@ const NotesContent: React.FC<NotesContentProps> = ({
   view,
   onViewChange,
   currentId,
-  // Shared notes
-  sharedNotes,
-  handleLeaveSharedNote,
-  handleExportSharedNote,
   // Modal
   showGroupModal,
   newNoteGroup,
@@ -123,29 +99,18 @@ const NotesContent: React.FC<NotesContentProps> = ({
   return (
     <div className="notes-main">
       {listLoading && (
-        <p
-          role="status"
-          className="sr-only"
-          aria-label={`Carga de ${activeTab === 'my-notes' ? 'notas' : 'notas compartidas'}`}
-        >
-          Cargando {activeTab === 'my-notes' ? 'notas' : 'notas compartidas'}...
+        <p role="status" className="sr-only" aria-label="Carga de notas">
+          Cargando notas...
         </p>
       )}
       {loadError && (
         <div role="alert">
           <p>{loadError}</p>
-          <button
-            type="button"
-            aria-label={`Reintentar ${activeTab === 'my-notes' ? 'notas' : 'notas compartidas'}`}
-            onClick={() => void onRetry()}
-          >
+          <button type="button" aria-label="Reintentar notas" onClick={() => void onRetry()}>
             Reintentar
           </button>
         </div>
       )}
-
-      {/* Tabs */}
-      <NoteTabs activeTab={activeTab} hasSharedNotes={hasSharedNotes} onTabChange={onTabChange} />
 
       <FolderStrip />
 
@@ -166,49 +131,37 @@ const NotesContent: React.FC<NotesContentProps> = ({
         onRemoveFromGroup={onRemoveFromGroup}
       />
 
-      {/* Create and search (only for my-notes tab) */}
-      {activeTab === 'my-notes' && (
-        <div className="note-tools-container">
-          <NoteSort notes={notes} filters={filters} onFiltersChange={onFiltersChange}>
-            <button
-              type="button"
-              className="view-button"
-              aria-label={view === 'list' ? 'Ver como tablero' : 'Ver como lista'}
-              title={view === 'list' ? 'Ver como tablero' : 'Ver como lista'}
-              onClick={() => onViewChange(view === 'list' ? 'board' : 'list')}
-            >
-              <LocalIcon className={`fas fa-${view === 'list' ? 'th-large' : 'list'}`} />
-            </button>
-          </NoteSort>
-        </div>
-      )}
+      {/* Search and view */}
+      <div className="note-tools-container">
+        <NoteSort notes={notes} filters={filters} onFiltersChange={onFiltersChange}>
+          <button
+            type="button"
+            className="view-button"
+            aria-label={view === 'list' ? 'Ver como tablero' : 'Ver como lista'}
+            title={view === 'list' ? 'Ver como tablero' : 'Ver como lista'}
+            onClick={() => onViewChange(view === 'list' ? 'board' : 'list')}
+          >
+            <LocalIcon className={`fas fa-${view === 'list' ? 'th-large' : 'list'}`} />
+          </button>
+        </NoteSort>
+      </div>
 
       {/* Notes grid */}
-      {activeTab !== 'my-notes' && listLoading && sharedNotes.length === 0 && <NotesSkeleton />}
-      {activeTab === 'my-notes'
-        ? (!loadError || notes.length > 0) && (
-            <NotesGrid
-              notes={getNotesForGroup(filteredNotes)}
-              isLoading={listLoading && notes.length === 0}
-              view={view}
-              currentId={currentId}
-              emptyText={
-                getNotesForGroup(notes).length > 0
-                  ? 'Ninguna nota coincide con la búsqueda o los filtros'
-                  : activeGroup === 'main'
-                    ? undefined
-                    : 'Esta carpeta no tiene notas'
-              }
-            />
-          )
-        : ((!listLoading && !loadError) || sharedNotes.length > 0) && (
-            <SharedNotesGrid
-              sharedNotes={sharedNotes}
-              onOpen={onOpen}
-              onLeave={handleLeaveSharedNote}
-              onExport={handleExportSharedNote}
-            />
-          )}
+      {(!loadError || notes.length > 0) && (
+        <NotesGrid
+          notes={getNotesForGroup(filteredNotes)}
+          isLoading={listLoading && notes.length === 0}
+          view={view}
+          currentId={currentId}
+          emptyText={
+            getNotesForGroup(notes).length > 0
+              ? 'Ninguna nota coincide con la búsqueda o los filtros'
+              : activeGroup === 'main'
+                ? undefined
+                : 'Esta carpeta no tiene notas'
+          }
+        />
+      )}
 
       {/* Group modal */}
       {showGroupModal && (

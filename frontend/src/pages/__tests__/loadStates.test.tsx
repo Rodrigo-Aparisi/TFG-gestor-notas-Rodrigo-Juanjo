@@ -84,14 +84,16 @@ it.each(['notas', 'compartidas', 'grupos', 'recordatorios', 'carpetas'])(
     render(
       <MemoryRouter>
         <FoldersProvider account="u">
-          {kind === 'grupos' ? <Groups /> : kind === 'recordatorios' ? <Reminders /> : <Notes />}
+          {kind === 'grupos' || kind === 'compartidas' ? (
+            <Groups />
+          ) : kind === 'recordatorios' ? (
+            <Reminders />
+          ) : (
+            <Notes />
+          )}
         </FoldersProvider>
       </MemoryRouter>
     );
-    if (kind === 'compartidas') {
-      // La carga inicial ya está en curso: cambiar de pestaña no debe duplicarla.
-      fireEvent.click(screen.getByRole('tab', { name: 'Notas Compartidas' }));
-    }
     const label =
       kind === 'compartidas' ? 'notas compartidas' : kind === 'carpetas' ? 'carpetas' : kind;
     expect(screen.getByRole('status', { name: `Carga de ${label}` })).toHaveTextContent('Cargando');
@@ -113,7 +115,7 @@ it.each(['notas', 'compartidas', 'grupos', 'recordatorios', 'carpetas'])(
         : kind === 'compartidas'
           ? 'No tienes notas compartidas'
           : kind === 'grupos'
-            ? 'No hay grupos para mostrar'
+            ? /^No hay grupos para mostrar/
             : kind === 'carpetas'
               ? 'No hay carpetas'
               : 'No hay recordatorios para mostrar';

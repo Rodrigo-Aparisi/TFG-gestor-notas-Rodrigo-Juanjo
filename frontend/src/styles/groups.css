@@ -4,17 +4,6 @@
   width: 100%;
 }
 
-/* === SIDEBAR DE GRUPOS === */
-
-.groups-layout .create-group-btn {
-  display: inline-flex;
-  align-self: flex-start;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 24px;
-  padding: 10px 16px;
-}
-
 /* === CONTENIDO PRINCIPAL === */
 .groups-layout .groups-main {
   flex: 1;
@@ -211,34 +200,117 @@
   align-items: center;
 }
 
-/* === ESTADO SIN GRUPO SELECCIONADO === */
-.groups-layout .no-group-selected {
+/* === PORTADA: GRUPOS Y NOTAS COMPARTIDAS === */
+.groups-layout h1:focus {
+  outline: none;
+}
+
+.groups-layout .shared-title {
+  margin: 0 0 20px;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.groups-layout .shared-part {
+  margin-bottom: 32px;
+}
+
+.groups-layout .shared-part h2 {
+  margin-bottom: 14px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.groups-layout .shared-part-title {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  gap: 8px 16px;
   align-items: center;
-  justify-content: center;
-  height: 100%;
-  padding: 60px 20px;
-  text-align: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
 }
 
-.groups-layout .no-group-selected h2 {
-  color: var(--color-ink);
-  font-size: 1.8rem;
-  margin-bottom: 16px;
+.groups-layout .shared-part-title h2 {
+  margin: 0;
 }
 
-.groups-layout .no-group-selected p {
-  color: var(--color-muted);
-  margin-bottom: 30px;
-  max-width: 500px;
+.groups-layout .group-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: 12px;
 }
 
-.groups-layout .no-group-selected button {
-  padding: 12px 24px;
+/* Toda la tarjeta abre el grupo; el lápiz queda por encima */
+.groups-layout .group-card {
+  position: relative;
   display: flex;
-  align-items: center;
   gap: 8px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background-color: var(--color-card);
+}
+
+.groups-layout .group-card:hover {
+  border-color: var(--color-muted);
+}
+
+.groups-layout .group-card:focus-within:has(a:focus-visible) {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
+.groups-layout .group-card-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.groups-layout .group-card a {
+  display: block;
+  padding: 2px 0;
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.groups-layout .group-card a:focus-visible {
+  outline: none;
+}
+
+.groups-layout .group-card a::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.groups-layout .group-card p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--color-muted);
+  font-size: 14px;
+}
+
+.groups-layout .group-card .action-menu-button {
+  position: relative;
+  z-index: 1;
+  margin: -4px -8px 0 0;
+}
+
+.groups-layout .back-link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  min-height: 36px;
+  margin-bottom: 10px;
+  color: var(--color-muted);
+}
+
+.groups-layout .back-link:hover {
+  color: var(--color-ink);
 }
 
 /* === MODAL === */

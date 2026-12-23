@@ -14,7 +14,6 @@ vi.mock('../../services/api', () => ({
   noteService: {
     getNotes: vi.fn(),
     getGroups: vi.fn(),
-    getSharedNotes: vi.fn(),
     getUserSortPreferences: vi.fn(),
     createNote: vi.fn(),
     updateNote: vi.fn(),
@@ -60,7 +59,6 @@ beforeEach(() => {
   vi.mocked(noteService.getGroups).mockResolvedValue({
     groups: [folder('1', 'Casa', ['a']), folder('2', 'Trabajo', ['a'])],
   } as never);
-  vi.mocked(noteService.getSharedNotes).mockResolvedValue({ sharedNotes: [] });
   vi.mocked(noteService.getUserSortPreferences).mockResolvedValue({
     success: true,
     preferences: { sortType: 'date', sortDirection: 'desc' },
