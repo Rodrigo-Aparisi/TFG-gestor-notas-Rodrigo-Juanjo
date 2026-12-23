@@ -105,9 +105,14 @@ describe('seguir enlaces', () => {
   });
 
   it('desde una nota abierta por su dirección, cerrar no sale de Notas', () => {
-    const hook = start('/reminders', '/notes?note=a');
+    const hook = start('/reminders', '/notes?group=g1&note=a');
     act(() => hook.current.note.follow('b'));
+    act(() => hook.current.note.follow('c'));
     act(() => hook.current.note.close());
-    expect(url(hook)).toBe('/notes');
+    expect(url(hook)).toBe('/notes?group=g1');
+    expect(hook.current.note.id).toBeNull();
+    // Ninguna de las que se han cerrado queda detrás.
+    act(() => hook.current.go(-1));
+    expect(url(hook)).toBe('/reminders');
   });
 });

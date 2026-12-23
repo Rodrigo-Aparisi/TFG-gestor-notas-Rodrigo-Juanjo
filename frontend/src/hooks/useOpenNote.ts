@@ -30,13 +30,19 @@ export function useOpenOwnNote() {
 export function useOpenNote() {
   const location = useLocation();
   const navigate = useNavigate();
-  const id = new URLSearchParams(location.search).get('note');
+  // Al cerrar se pasa un instante por la primera de las notas enlazadas: no llega a abrirse.
+  const leaving = useRef(false);
+  const id = leaving.current ? null : new URLSearchParams(location.search).get('note');
   const now = useRef({ location, id });
   now.current = { location, id };
   const closed = useRef<string | null>(null);
   useEffect(() => {
     closed.current = null;
-  }, [location.key]);
+    if (!leaving.current) return;
+    leaving.current = false;
+    const { location: at } = now.current;
+    navigate({ pathname: at.pathname, search: withNote(at.search, null) }, { replace: true });
+  }, [location.key, navigate]);
   // Una nota recién creada cambia de id con el editor abierto: su clave no, para no perder el foco.
   const alias = useRef<{ id: string; key: string } | null>(null);
 
@@ -74,7 +80,12 @@ export function useOpenNote() {
     closed.current = at.key;
     const { openedNote, followed = 0 } = (at.state as NoteState | null) ?? {};
     if (openedNote) navigate(-1 - followed);
-    else navigate({ pathname: at.pathname, search: withNote(at.search, null) }, { replace: true });
+    else if (followed) {
+      // La primera se abrió por su dirección: se vuelve a ella y se quita, o "atrás" las reabriría.
+      leaving.current = true;
+      navigate(-followed);
+    } else
+      navigate({ pathname: at.pathname, search: withNote(at.search, null) }, { replace: true });
   }, [navigate]);
   const rename = useCallback(
     (from: string, to: string) => {

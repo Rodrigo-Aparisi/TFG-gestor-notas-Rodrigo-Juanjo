@@ -12,12 +12,17 @@ export interface NoteLink {
   text: string;
 }
 export type LinkReader = (id: string) => NoteLink;
-/** Las notas por su nombre. */
-export type NoteNames = ReadonlyMap<string, string>;
+/** Una nota sin título se llama como su primera línea, que puede llevar enlaces a otras. */
+export interface NoteName {
+  /** De dónde sale: si no cambia, el nombre solo cambia con el de las notas que enlaza. */
+  source: string;
+  read: (links: LinkReader) => string;
+}
+export type NoteNames = ReadonlyMap<string, NoteName>;
 
 interface Known {
   state: 'own' | 'trash';
-  name: string;
+  name: NoteName;
 }
 
 /** Lo que tiene ahora la lista de notas: manda sobre lo consultado. */
@@ -30,9 +35,17 @@ let stale = false;
 let age = 0;
 let version = 0;
 let ask = () => {};
+/** Falta saber a qué lleva algún enlace, quizá uno que está dentro de un nombre ya leído. */
+let wanted = false;
+/** Los nombres ya leídos, hasta el próximo cambio. */
+const read = new Map<string, string>();
+/** Los que se están leyendo: si uno vuelve a aparecer, los enlaces dan la vuelta. */
+const reading = new Set<string>();
+const DEEPEST = 50;
 const listeners = new Set<() => void>();
 const changed = () => {
   version += 1;
+  read.clear();
   listeners.forEach(listener => listener());
 };
 
@@ -42,7 +55,7 @@ const outdate = () => {
 };
 
 const same = (a: NoteNames, b: NoteNames) =>
-  a.size === b.size && [...a].every(([id, name]) => b.get(id) === name);
+  a.size === b.size && [...a].every(([id, name]) => b.get(id)?.source === name.source);
 
 export const noteLinks = {
   subscribe: (listener: () => void) => {
@@ -78,6 +91,7 @@ export const noteLinks = {
       ...[...notes].map(([id, name]) => [id, { state: 'own', name }] as const),
     ]);
     consulted = true;
+    wanted = false;
     stale = asked !== age;
     changed();
   },
@@ -89,22 +103,36 @@ export const noteLinks = {
   clear: () => {
     own = new Map();
     seen = new Map();
-    consulted = stale = false;
+    consulted = stale = wanted = false;
     changed();
   },
 };
 authEvents.addEventListener(PRIVATE_SESSION_CLOSED_EVENT, noteLinks.clear);
 
+const unread = 'Nota enlazada';
+const textOf = (id: string, name: NoteName): string => {
+  const known = read.get(id);
+  if (known !== undefined) return known;
+  if (reading.has(id) || reading.size >= DEEPEST) return unread;
+  reading.add(id);
+  try {
+    const text = name.read(readLink);
+    read.set(id, text);
+    return text;
+  } finally {
+    reading.delete(id);
+  }
+};
+
 export const readLink: LinkReader = id => {
   const name = own.get(id);
-  if (name !== undefined) return { id, state: 'own', text: name };
-  if (stale || !consulted) ask();
+  if (name === undefined && (stale || !consulted)) wanted = true;
+  if (wanted) ask();
+  if (name !== undefined) return { id, state: 'own', text: textOf(id, name) };
   const known = seen.get(id);
-  if (known?.state === 'own') return { id, state: 'own', text: known.name };
-  if (known) return { id, state: 'trash', text: `${known.name} (en la papelera)` };
-  return consulted
-    ? { id, state: 'missing', text: 'Nota no disponible' }
-    : { id, state: 'unknown', text: 'Nota enlazada' };
+  if (known?.state === 'own') return { id, state: 'own', text: textOf(id, known.name) };
+  if (known) return { id, state: 'trash', text: `${textOf(id, known.name)} (en la papelera)` };
+  return consulted ? { id, state: 'missing', text: 'Nota no disponible' } : unreadLink(id);
 };
-/** Para dar nombre a la nota enlazada: sus propios enlaces no se siguen, que podrían volver a ella. */
-export const unreadLink: LinkReader = id => ({ id, state: 'unknown', text: 'Nota enlazada' });
+/** Un enlace sin mirar a dónde lleva. */
+export const unreadLink: LinkReader = id => ({ id, state: 'unknown', text: unread });

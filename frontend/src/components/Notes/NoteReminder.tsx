@@ -54,7 +54,7 @@ export default function NoteReminder({
           title: title.slice(0, 200),
           day: dayOf(now),
           ...draft,
-          note: { id: noteId, title, isDeleted: false },
+          note: { id: noteId, title, content: null, isDeleted: false },
         }}
         now={now}
         onDirty={onDirty}

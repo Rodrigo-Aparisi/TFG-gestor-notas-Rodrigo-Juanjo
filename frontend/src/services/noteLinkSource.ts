@@ -1,19 +1,20 @@
 import type { Note } from '../types';
-import { noteTitle } from '../utils/noteTitle';
+import { nameSource, noteTitle } from '../utils/noteTitle';
 import { noteService } from './api';
-import { NoteNames, noteLinks, unreadLink } from './noteLinks';
+import { NoteName, NoteNames, noteLinks } from './noteLinks';
 import { tokenStore } from './tokenStore';
 
 const RETRY_MS = 30_000;
 let asking = false;
 let failedAt = -Infinity;
 
-const namesOf = (notes: Note[]): NoteNames =>
-  new Map(
-    notes.filter(note => !note.is_deleted).map(note => [note.id, noteTitle(note, unreadLink)])
-  );
+const nameOf = (note: Note): NoteName => {
+  const source = nameSource(note);
+  return { source: JSON.stringify(source), read: links => noteTitle(source, links) };
+};
 const trashNamesOf = (notes: Note[]): NoteNames =>
-  new Map(notes.map(note => [note.id, noteTitle(note, unreadLink)]));
+  new Map(notes.map(note => [note.id, nameOf(note)]));
+const namesOf = (notes: Note[]) => trashNamesOf(notes.filter(note => !note.is_deleted));
 
 /** Las notas propias que hay en la página, para que sus enlaces lleven el nombre al día. */
 export const linkNotes = (notes: Note[]) => noteLinks.setOwn(namesOf(notes));

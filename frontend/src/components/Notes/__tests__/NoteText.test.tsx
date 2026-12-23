@@ -2,7 +2,9 @@ import { createRef, useState } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { linkNotes } from '../../../services/noteLinkSource';
 import { noteLinks } from '../../../services/noteLinks';
+import type { Note } from '../../../types';
 import {
   noteCursor,
   noteText,
@@ -153,7 +155,8 @@ it('si se pierde el permiso con la nota abierta, las casillas dejan de poder toc
 
 describe('enlaces a otras notas', () => {
   const id = '11111111-1111-4111-8111-111111111111';
-  beforeEach(() => noteLinks.setOwn(new Map([[id, 'Lista de la compra']])));
+  const named = (title: string) => ({ id, title, content: '' }) as Note;
+  beforeEach(() => linkNotes([named('Lista de la compra')]));
   afterEach(() => noteLinks.clear());
 
   it('se leen con el nombre de la nota, se abren al tocarlos y el texto no cambia', async () => {
@@ -161,7 +164,7 @@ describe('enlaces a otras notas', () => {
     expect(container.querySelector('.cm-line')).toHaveTextContent('Ver Lista de la compra luego');
     await userEvent.click(screen.getByRole('button', { name: 'Abrir nota: Lista de la compra' }));
     expect(onOpenLink).toHaveBeenCalledWith(id);
-    act(() => noteLinks.setOwn(new Map([[id, 'Compra']])));
+    act(() => linkNotes([named('Compra')]));
     expect(screen.getByRole('button', { name: 'Abrir nota: Compra' })).toBeInTheDocument();
     expect(noteValue()).toBe(`Ver [[${id}]] luego`);
     expect(onChange).not.toHaveBeenCalled();
@@ -174,7 +177,7 @@ describe('enlaces a otras notas', () => {
   });
 
   it('la que está en la papelera se lee, pero no se abre', () => {
-    act(() => noteLinks.setOwn(new Map()));
+    act(() => linkNotes([]));
     const { container } = show(`[[${id}]]`);
     expect(container.querySelector('.note-link.trash')).toHaveTextContent(
       'Lista de la compra (en la papelera)'

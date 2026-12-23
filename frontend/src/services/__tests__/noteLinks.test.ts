@@ -18,12 +18,13 @@ const answer = (notes: Note[], trash: Note[] = []) => {
   getNotes.mockResolvedValue({ notes } as never);
   getTrash.mockResolvedValue({ notes: trash } as never);
 };
+let clock = 0;
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
 beforeEach(() => {
   vi.useFakeTimers();
-  // Lo de antes no cuenta: tampoco el rato de espera tras un fallo.
-  vi.advanceTimersByTime(60_000);
+  // Lo de antes no cuenta: tampoco el rato de espera tras un fallo. El reloj empieza cada vez en cero.
+  vi.advanceTimersByTime((clock += 60_000));
   noteLinks.clear();
   getNotes.mockReset();
   getTrash.mockReset();
@@ -92,11 +93,47 @@ describe('a qué lleva cada enlace', () => {
     expect(readLink(A).state).toBe('own');
   });
 
+  it('una nota sin título se llama igual en sus enlaces que en su tarjeta', async () => {
+    const a = note(A, '', `Ver ${linkTo(B)}`);
+    linkNotes([a, note(B, 'Maleta')]);
+    expect(readLink(A).text).toBe('Ver Maleta');
+    expect(readLink(A).text).toBe(noteTitle(a));
+    linkNotes([a, note(B, 'Equipaje')]);
+    expect(readLink(A).text).toBe('Ver Equipaje');
+
+    answer([a], [note(B, 'Equipaje')]);
+    linkNotes([a]);
+    readLink(A);
+    await settle();
+    expect(readLink(A).text).toBe('Ver Equipaje (en la papelera)');
+    expect(readLink(A).text).toBe(noteTitle(a));
+  });
+
+  it('si falla la consulta de un enlace que está dentro de un nombre, también se repite', async () => {
+    getNotes.mockRejectedValueOnce(new Error('red'));
+    linkNotes([note(A, '', `Ver ${linkTo(B)}`)]);
+    expect(readLink(A).text).toBe('Ver Nota enlazada');
+    await settle();
+    answer([], [note(B, 'Vieja')]);
+    vi.advanceTimersByTime(31_000);
+    readLink(A);
+    await settle();
+    expect(readLink(A).text).toBe('Ver Vieja (en la papelera)');
+  });
+
+  // Sin guardar los nombres ya resueltos, esta prueba no acaba nunca.
+  it('muchas notas que se enlazan todas entre sí también tienen nombre', () => {
+    const ids = Array.from({ length: 20 }, (_, i) => A.slice(0, -2) + String(i + 10));
+    const all = ids.map(id => note(id, '', ids.map(linkTo).join('')));
+    linkNotes(all);
+    all.forEach(one => expect(noteTitle(one)).toMatch(/^Nota enlazada/));
+  });
+
   it('dos notas que se enlazan y se llaman como su enlace no dan vueltas', () => {
     const a = note(A, '', `Ver ${linkTo(B)}`);
     const b = note(B, '', `Ver ${linkTo(A)}`);
     linkNotes([a, b]);
-    expect(noteTitle(a)).toBe('Ver Ver Nota enlazada');
+    expect(noteTitle(a)).toMatch(/^(Ver )+Nota enlazada$/);
     expect(noteExcerpt(note(C, 'x', linkTo(A)))).toBe(linkTo(A));
   });
 });

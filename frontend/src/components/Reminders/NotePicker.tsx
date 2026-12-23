@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FaStickyNote, FaTimes } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
+import { useNoteLinks } from '../../hooks/useNoteLinks';
 import { noteTitle } from '../../utils/noteTitle';
 import { NoteSearch } from '../Notes/NoteSearch';
 import type { ReminderFields } from './reminderForm';
@@ -16,6 +17,7 @@ export function NotePicker({
   openable: boolean;
   onChange: (note: ReminderFields['note']) => void;
 }) {
+  useNoteLinks();
   const [searching, setSearching] = useState(false);
   if (searching)
     return (
@@ -23,7 +25,8 @@ export function NotePicker({
         onCancel={() => setSearching(false)}
         onPick={picked => {
           setSearching(false);
-          onChange({ id: picked.id, title: noteTitle(picked), isDeleted: false });
+          const { id, title, content } = picked;
+          onChange({ id, title, content, isDeleted: false });
         }}
       />
     );
@@ -33,7 +36,7 @@ export function NotePicker({
         <FaStickyNote aria-hidden /> Enlazar una nota
       </button>
     );
-  const name = noteTitle({ title: note.title });
+  const name = noteTitle(note);
   return (
     <div className="linked-note">
       <FaStickyNote aria-hidden />

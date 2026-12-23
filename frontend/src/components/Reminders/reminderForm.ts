@@ -13,7 +13,7 @@ export interface ReminderFields {
   /** Minutos antes con hora, días antes si es de todo el día; null: sin correo. */
   notice: number | null;
   folderId: number | null;
-  note: { id: string; title: string; isDeleted: boolean } | null;
+  note: Reminder['note'];
   steps: ReminderStep[];
 }
 export type ReminderDraft = Partial<ReminderFields> & { day: string };
@@ -47,11 +47,7 @@ export const fieldsOf = (reminder: Reminder): ReminderFields => {
     // Sin elegir, el correo sale una hora antes o el día antes.
     notice: reminder.sendEmail ? (reminder.noticeBefore ?? (hasTime ? 60 : 1)) : null,
     folderId: reminder.folderId,
-    note: note && {
-      id: note.id,
-      title: note.title || note.content || '',
-      isDeleted: note.isDeleted,
-    },
+    note,
     steps: reminder.steps,
   };
 };

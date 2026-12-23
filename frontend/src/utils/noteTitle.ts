@@ -1,4 +1,4 @@
-import type { LinkReader } from '../services/noteLinks';
+import { LinkReader, unreadLink } from '../services/noteLinks';
 import { clip, nameLinks, plainLine } from './noteMarkdown';
 
 const MAX_LENGTH = 80;
@@ -27,6 +27,14 @@ export function noteTitle(
     return letters.length > MAX_LENGTH ? letters.slice(0, MAX_LENGTH).join('') + '…' : text;
   }
   return EMPTY_NOTE;
+}
+
+/** Lo que da nombre a una nota: el título o, si no tiene, la línea que hace de título, sin leer. */
+export function nameSource(note: { title?: string | null; content?: string | null }) {
+  const title = note.title?.trim();
+  if (title) return { title };
+  const line = (note.content ?? '').split('\n').find(text => textOf(text, unreadLink));
+  return { content: clip(line ?? '', 1000) };
 }
 
 /** El principio del texto para una tarjeta. Sin título, su primera línea ya hace de nombre y no se repite. */
