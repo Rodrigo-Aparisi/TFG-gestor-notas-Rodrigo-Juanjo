@@ -21,10 +21,19 @@ export function createEmailJobs(db: Pool, clock: () => Date = () => sessionClock
       await c.query(
         `WITH schedule AS (
           SELECT r.*,
-            CASE WHEN has_time IS TRUE THEN (date_time AT TIME ZONE 'Europe/Madrid') - interval '1 hour'
-              ELSE (date_time::date - 1 + time '09:00') AT TIME ZONE 'Europe/Madrid' END AS send_at,
-            CASE WHEN has_time IS TRUE THEN date_time AT TIME ZONE 'Europe/Madrid'
-              ELSE (date_time::date + 1)::timestamp AT TIME ZONE 'Europe/Madrid' END AS deadline_at
+            CASE
+              WHEN has_time IS NOT TRUE THEN
+                (date_time::date - COALESCE(notice_before,1) + time '09:00') AT TIME ZONE 'Europe/Madrid'
+              -- Un día antes es a la misma hora de Madrid, también la noche del cambio de hora.
+              WHEN notice_before=1440 THEN (date_time - interval '1 day') AT TIME ZONE 'Europe/Madrid'
+              ELSE (date_time AT TIME ZONE 'Europe/Madrid') - make_interval(mins => COALESCE(notice_before,60))
+            END AS send_at,
+            CASE
+              WHEN has_time IS NOT TRUE THEN (date_time::date + 1)::timestamp AT TIME ZONE 'Europe/Madrid'
+              -- "A la hora" necesita margen: sin él caducaría en el mismo instante en que toca salir.
+              WHEN notice_before=0 THEN (date_time AT TIME ZONE 'Europe/Madrid') + interval '1 hour'
+              ELSE date_time AT TIME ZONE 'Europe/Madrid'
+            END AS deadline_at
           FROM reminders r WHERE id=$1 AND user_id IS NOT NULL
             AND (send_email IS TRUE OR EXISTS (SELECT 1 FROM email_jobs WHERE reminder_id=r.id))
         )

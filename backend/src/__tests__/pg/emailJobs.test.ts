@@ -65,6 +65,28 @@ it.each([
   expect(j.send_at.toISOString()).toBe(send);
   expect(j.deadline_at.toISOString()).toBe(deadline);
 });
+it.each([
+  // Con hora: minutos antes. "A la hora" deja una hora de margen para que salga.
+  [true, 0, '2026-01-20T17:00:00.000Z', '2026-01-20T18:00:00.000Z'],
+  [true, 15, '2026-01-20T16:45:00.000Z', '2026-01-20T17:00:00.000Z'],
+  [true, 60, '2026-01-20T16:00:00.000Z', '2026-01-20T17:00:00.000Z'],
+  [true, 1440, '2026-01-19T17:00:00.000Z', '2026-01-20T17:00:00.000Z'],
+  // Todo el día: días antes, a las 9:00 de Madrid.
+  [false, 0, '2026-01-20T08:00:00.000Z', '2026-01-20T23:00:00.000Z'],
+  [false, 1, '2026-01-19T08:00:00.000Z', '2026-01-20T23:00:00.000Z'],
+  [false, 7, '2026-01-13T08:00:00.000Z', '2026-01-20T23:00:00.000Z'],
+])('respeta el aviso elegido: con hora %s, %s antes', async (timed, notice, send, deadline) => {
+  const id = await reminder('2026-01-20 18:00:00', timed as boolean);
+  await change(id, `notice_before=${notice}`);
+  const j = await row(id);
+  expect(j.send_at.toISOString()).toBe(send);
+  expect(j.deadline_at.toISOString()).toBe(deadline);
+});
+it('un día antes conserva la hora de Madrid aunque cambie el horario esa noche', async () => {
+  const id = await reminder('2026-03-29 18:00:00');
+  await change(id, 'notice_before=1440');
+  expect((await row(id)).send_at.toISOString()).toBe('2026-03-28T17:00:00.000Z');
+});
 it('dentro de 20 minutos sale ahora; dos procesos solo reservan una vez', async () => {
   const id = await reminder();
   expect((await row(id)).next_attempt_at).toEqual(now);
