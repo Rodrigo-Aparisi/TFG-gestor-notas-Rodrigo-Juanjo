@@ -36,6 +36,8 @@
     "@types/node-schedule": "^2.1.7",
     "@types/pg": "^8.10.9",
     "@types/supertest": "^6.0.3",
+    "@types/yauzl": "3.4.0",
+    "@types/yazl": "3.3.1",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.5",
@@ -49,7 +51,8 @@
     "ts-jest": "^29.4.9",
     "ts-node": "^10.9.2",
     "typescript": "^5.7.3",
-    "typescript-eslint": "^8.75.0"
+    "typescript-eslint": "^8.75.0",
+    "yauzl": "3.4.0"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
@@ -67,6 +70,7 @@
     "pg": "^8.11.3",
     "sharp": "0.35.6",
     "winston": "^3.19.0",
+    "yazl": "3.3.1",
     "zod": "4.1.13"
   },
   "description": "",

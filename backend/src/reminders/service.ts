@@ -109,7 +109,7 @@ interface Row {
 }
 
 // $1 es siempre el usuario en las lecturas públicas.
-const SELECT = `
+export const REMINDERS_OF_USER = `
   SELECT r.id, r.user_id AS "userId", r.title, r.description,
     r.date_time ${MADRID} AS "dateTime", r.has_time IS TRUE AS "hasTime",
     r.send_email IS TRUE AS "sendEmail", COALESCE(r.status_id,1) AS "statusId",
@@ -177,7 +177,7 @@ export function createReminderService(db: Pool, clock: () => Date = () => sessio
   const transaction = <T>(fn: (c: PoolClient) => Promise<T>) => withTransaction(fn, db);
 
   async function read(c: Pool | PoolClient, userId: string, id: string): Promise<Reminder> {
-    const { rows } = await c.query<Reminder>(`${SELECT} AND r.id=$2`, [userId, id]);
+    const { rows } = await c.query<Reminder>(`${REMINDERS_OF_USER} AND r.id=$2`, [userId, id]);
     if (!rows[0]) {
       throw notFound();
     }
@@ -639,7 +639,7 @@ export function createReminderService(db: Pool, clock: () => Date = () => sessio
     /** Todos los pendientes, atrasados incluidos. */
     async pending(userId: string): Promise<{ reminders: Reminder[]; more: boolean }> {
       const { rows } = await db.query<Reminder>(
-        `${SELECT} AND COALESCE(r.status_id,1)=${PENDING}
+        `${REMINDERS_OF_USER} AND COALESCE(r.status_id,1)=${PENDING}
          ORDER BY r.date_time,r.id LIMIT ${PENDING_LIMIT + 1}`,
         [userId]
       );
@@ -655,7 +655,7 @@ export function createReminderService(db: Pool, clock: () => Date = () => sessio
       const [at, id] = cursor?.split('_') ?? [null, null];
       const { rows } = await db.query<Reminder & { cursor?: string }>(
         `SELECT p.*, to_char(p."updatedAt",'YYYY-MM-DD"T"HH24:MI:SS.US')||'_'||p.id AS cursor
-         FROM (${SELECT} AND r.status_id IN (2,3)
+         FROM (${REMINDERS_OF_USER} AND r.status_id IN (2,3)
            AND ($2::timestamp IS NULL OR (r.updated_at,r.id)<($2::timestamp,$3::uuid))) p
          ORDER BY p."updatedAt" DESC,p.id DESC LIMIT $4`,
         [userId, at, id, limit + 1]
@@ -670,7 +670,7 @@ export function createReminderService(db: Pool, clock: () => Date = () => sessio
     /** Los pendientes de una nota. */
     async ofNote(userId: string, noteId: string): Promise<Reminder[]> {
       const { rows } = await db.query<Reminder>(
-        `${SELECT} AND r.note_id=$2 AND COALESCE(r.status_id,1)=${PENDING}
+        `${REMINDERS_OF_USER} AND r.note_id=$2 AND COALESCE(r.status_id,1)=${PENDING}
          ORDER BY r.date_time,r.id LIMIT ${PENDING_LIMIT}`,
         [userId, noteId]
       );
@@ -679,7 +679,7 @@ export function createReminderService(db: Pool, clock: () => Date = () => sessio
 
     async range(userId: string, from: Date, to: Date): Promise<Reminder[]> {
       const { rows } = await db.query<Reminder>(
-        `${SELECT} AND r.date_time >= $2::timestamptz ${MADRID}
+        `${REMINDERS_OF_USER} AND r.date_time >= $2::timestamptz ${MADRID}
          AND r.date_time < $3::timestamptz ${MADRID} ORDER BY r.date_time,r.id`,
         [userId, from, to]
       );
@@ -688,7 +688,7 @@ export function createReminderService(db: Pool, clock: () => Date = () => sessio
 
     async search(userId: string, text: string, from?: Date, to?: Date): Promise<Reminder[]> {
       const { rows } = await db.query<Reminder>(
-        `${SELECT} AND (r.title ILIKE $2 OR r.description ILIKE $2)
+        `${REMINDERS_OF_USER} AND (r.title ILIKE $2 OR r.description ILIKE $2)
          AND ($3::timestamptz IS NULL OR r.date_time >= $3::timestamptz ${MADRID})
          AND ($4::timestamptz IS NULL OR r.date_time < $4::timestamptz ${MADRID})
          ORDER BY r.date_time,r.id`,

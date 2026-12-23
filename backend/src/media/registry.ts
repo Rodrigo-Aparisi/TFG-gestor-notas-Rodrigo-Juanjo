@@ -1,4 +1,4 @@
-import { Pool } from 'pg';
+import { Pool, PoolClient } from 'pg';
 export type MediaKind = 'notes' | 'group-notes' | 'profiles' | 'pending';
 export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export interface MediaRow {
@@ -38,7 +38,7 @@ const permission: Record<MediaKind, string> = {
       SELECT 1 FROM group_members m WHERE m.group_id=s.group_id AND m.user_id=$1)))`,
 };
 export async function visibleAttachments(
-  db: Pool,
+  db: Pool | PoolClient,
   user: string,
   kind: MediaKind,
   context: string,

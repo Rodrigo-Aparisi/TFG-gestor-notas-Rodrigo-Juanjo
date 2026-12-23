@@ -95,6 +95,9 @@ export function createLimiters(
     uploadsLimiter: bucket(c.RATE_LIMIT_UPLOADS_MAX, c.RATE_LIMIT_MINUTE_MS, (_req, res) =>
       digest(String(res.locals.media?.id || 'anonymous'))
     ),
+    exportLimiter: bucket(10, c.RATE_LIMIT_HOUR_MS, (req, res) =>
+      digest(`${req.path}:${res.locals.media?.id || 'anonymous'}`)
+    ),
     attachmentLimiter: bucket(c.RATE_LIMIT_ATTACHMENT_MAX, c.RATE_LIMIT_UPLOAD_MS, actor),
     loginLimiter: chain(
       bucket(c.RATE_LIMIT_LOGIN_IP_MAX, c.RATE_LIMIT_LOGIN_MS, ip, true),
@@ -149,6 +152,7 @@ export const loginLimiter = use('loginLimiter'),
   strictApiLimiter = use('strictApiLimiter'),
   contactLimiter = use('contactLimiter'),
   uploadsLimiter = use('uploadsLimiter'),
+  exportLimiter = use('exportLimiter'),
   attachmentLimiter = use('attachmentLimiter'),
   ipLimiter = use('ipLimiter');
 export const authenticatedLimits: RequestHandler = (req, res, next) => {

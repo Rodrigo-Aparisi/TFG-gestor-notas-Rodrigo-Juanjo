@@ -1,0 +1,252 @@
+import fs from 'fs/promises';
+import http from 'http';
+import { AddressInfo } from 'net';
+import path from 'path';
+import request from 'supertest';
+import { mediaFixture, MediaFixture, syntheticPng } from '../helpers/mediaFixture';
+import { unzip } from '../helpers/unzip';
+
+const URL = '/api/media/export';
+const ROOT = 'Olympus 2030-01-01/';
+let f: MediaFixture;
+beforeEach(async () => {
+  f = await mediaFixture();
+});
+afterEach(() => f.close());
+
+const sql = async (text: string, values: unknown[] = []) =>
+  (await f.db.pool.query(text, values)).rows;
+const get = (who: string, url = URL) => request(f.app).get(url).set('Cookie', f.cookies[who]);
+const binary: Parameters<request.Test['parse']>[0] = (res, done) => {
+  const pieces: Buffer[] = [];
+  res.on('data', piece => pieces.push(Buffer.from(piece)));
+  res.on('end', () => done(null, Buffer.concat(pieces)));
+  res.on('error', error => done(error, null));
+};
+async function download(who: string) {
+  const r = await get(who).buffer(true).parse(binary);
+  expect(r.status).toBe(200);
+  expect(r.headers).toMatchObject({
+    'cache-control': 'private, no-store',
+    'content-type': 'application/zip',
+    'content-disposition': 'attachment; filename="Olympus 2030-01-01.zip"',
+    'x-content-type-options': 'nosniff',
+  });
+  const files = await unzip(r.body as Buffer);
+  const text = (name: string) => files.get(ROOT + name)?.toString();
+  return {
+    files,
+    text,
+    names: [...files.keys()].map(name => name.slice(ROOT.length)).sort(),
+    json: JSON.parse(text('olympus.json')!),
+  };
+}
+const note = async (title: string, content: string, who = 'Owner'): Promise<string> =>
+  (
+    await sql('INSERT INTO notes(title,content,user_id) VALUES($1,$2,$3) RETURNING id', [
+      title,
+      content,
+      f.ids[who],
+    ])
+  )[0].id;
+
+it('lleva cada nota a su carpeta, con enlaces, imágenes, papelera, grupos y recordatorios', async () => {
+  const [folder] = await sql(
+    "INSERT INTO note_groups(name,user_id) VALUES('Casa / jardín',$1) RETURNING id",
+    [f.ids.Owner]
+  );
+  const recipe = await note('Receta', `Sigue [[${f.note}]] y [[${f.groupNote}]]`);
+  await sql('INSERT INTO note_group_items(group_id,note_id,owner_id) VALUES($1,$2,$3)', [
+    folder.id,
+    recipe,
+    f.ids.Owner,
+  ]);
+  const trashed = await note('Receta', 'Vieja');
+  await sql('UPDATE notes SET is_deleted=true,deleted_at=now() WHERE id=$1', [trashed]);
+  const foreign = await note('Secreta', 'De otra persona', 'Stranger');
+  await note('', `# Compra\nver [[${foreign}]]`);
+  await sql(
+    `INSERT INTO reminders(user_id,title,date_time,has_time,status_id,note_id,steps)
+     VALUES($1,'Regar','2030-02-01 09:30',true,1,$2,'[{"text":"Llenar","done":true}]'),
+           ($1,'Pagar','2030-01-15 00:00',false,2,null,'[]')`,
+    [f.ids.Owner, recipe]
+  );
+
+  const zip = await download('Owner');
+  expect(zip.names).toEqual(
+    [
+      'Grupos/Grupo/Sintética.md',
+      `Imágenes/${f.groupNote}-1.png`,
+      `Imágenes/${f.note}-1.png`,
+      'LÉEME.md',
+      'Notas/Casa jardín/Receta.md',
+      'Notas/Compra.md',
+      'Notas/Sintética.md',
+      'Papelera/Receta.md',
+      'Recordatorios.md',
+      'olympus.json',
+    ]
+      .map(name =>
+        name.startsWith('Grupos') ? zip.names.find(n => n.startsWith('Grupos'))! : name
+      )
+      .sort()
+  );
+  const group = zip.names.find(n => n.startsWith('Grupos'))!;
+  expect(zip.files.get(`${ROOT}Imágenes/${f.note}-1.png`)).toEqual(syntheticPng);
+  expect(zip.text('Notas/Casa jardín/Receta.md')).toContain(
+    `---\nSigue [[Notas/Sintética|Sintética]] y [[${group.slice(0, -3)}|Sintética]]\n`
+  );
+  expect(zip.text('Notas/Casa jardín/Receta.md')).toContain('folders: ["Casa / jardín"]');
+  expect(zip.text('Notas/Sintética.md')).toContain(`![](../Im%C3%A1genes/${f.note}-1.png)`);
+  expect(zip.text('Notas/Compra.md')).toContain('ver nota que no está en esta copia');
+  expect(zip.text('Recordatorios.md')).toBe(
+    '# Recordatorios\n\n## Pendientes\n\n- [ ] 2030-02-01 09:30 **Regar** ' +
+      '[[Notas/Casa jardín/Receta|Receta]]\n  - [x] Llenar\n' +
+      '\n## Completados\n\n- [x] 2030-01-15 **Pagar**\n'
+  );
+  expect(zip.text('LÉEME.md')).toContain('5 notas y 2 imágenes');
+  expect(zip.text('LÉEME.md')).not.toContain('Imágenes que faltan');
+
+  const entry = zip.json.notes.find((n: { id: string }) => n.id === recipe);
+  expect(entry).toMatchObject({
+    path: 'Notas/Casa jardín/Receta.md',
+    folderIds: [folder.id],
+    content: `Sigue [[${f.note}]] y [[${f.groupNote}]]`,
+  });
+  expect(zip.json.notes).toHaveLength(5);
+  expect(zip.json.notes.find((n: { id: string }) => n.id === f.note)).not.toHaveProperty('content');
+  expect(zip.json.reminders.map((r: { title: string }) => r.title)).toEqual(['Regar', 'Pagar']);
+  const everything = [...zip.files.values()].map(String).join('\n');
+  expect(everything).not.toContain('Secreta');
+  expect(everything).not.toContain('example.test');
+  expect(everything).not.toContain(f.ids.Owner);
+
+  expect((await get('Owner', URL + '/summary')).body).toEqual({
+    notes: 5,
+    images: 2,
+    imageBytes: 2 * syntheticPng.length,
+  });
+});
+
+it('quien recibe una nota no se lleva los datos que la web no le enseña', async () => {
+  const [folder] = await sql(
+    "INSERT INTO note_groups(name,user_id) VALUES('Carpeta privada',$1) RETURNING id",
+    [f.ids.Owner]
+  );
+  await sql('INSERT INTO note_group_items(group_id,note_id,owner_id) VALUES($1,$2,$3)', [
+    folder.id,
+    f.note,
+    f.ids.Owner,
+  ]);
+  const reader = await download('Reader');
+  const shared = reader.text('Compartidas conmigo/Sintética.md')!;
+  expect(shared).toContain('author: "Owner"');
+  expect(shared).toMatch(/^shared: "/m);
+  expect(shared).not.toMatch(/^(folders|pinned|created|updated):/m);
+  expect(shared).toContain(`${f.note}-1.png`);
+  expect([...reader.files.values()].map(String).join('\n')).not.toContain('Carpeta privada');
+
+  // A Editor se la comparten sin imágenes; Stranger y Revoked no reciben nada.
+  await sql('UPDATE shared_notes SET include_images=false WHERE shared_with_id=$1', [f.ids.Editor]);
+  expect((await download('Editor')).names).toEqual([
+    'Compartidas conmigo/Sintética.md',
+    'LÉEME.md',
+    'Recordatorios.md',
+    'olympus.json',
+  ]);
+  for (const who of ['Stranger', 'Revoked']) {
+    expect((await download(who)).names).toEqual(['LÉEME.md', 'Recordatorios.md', 'olympus.json']);
+  }
+});
+
+it('una imagen perdida o cambiada se apunta y las demás siguen', async () => {
+  const second = await f.object(f.personal);
+  await sql('INSERT INTO note_attachments VALUES($1,$2,1)', [f.note, second.id]);
+  await fs.writeFile(path.join(f.root, 'objects', f.noteImage.key), 'otro tamaño');
+  const zip = await download('Owner');
+  expect(zip.files.has(`${ROOT}Imágenes/${f.note}-1.png`)).toBe(false);
+  expect(zip.files.has(`${ROOT}Imágenes/${f.note}-2.png`)).toBe(true);
+  expect(zip.text('LÉEME.md')).toContain(`- \`Imágenes/${f.note}-1.png\``);
+  expect(zip.text('LÉEME.md')).toContain('2 notas y 2 imágenes');
+});
+
+it.each(['permiso', 'sesión', 'disco'])(
+  'si cambia %s mientras se envía, se respeta',
+  async change => {
+    const files = await import('../../media/files');
+    const open = files.openCanonical;
+    const spy = jest.spyOn(files, 'openCanonical').mockImplementationOnce(async (root, key) => {
+      if (change === 'disco') {
+        throw Object.assign(new Error('EIO'), { code: 'EIO' });
+      }
+      await sql(
+        change === 'permiso'
+          ? 'DELETE FROM group_members WHERE user_id=$1'
+          : 'UPDATE auth_sessions SET revoked_at=now() WHERE user_id=$1',
+        [f.ids.Reader]
+      );
+      return open(root, key);
+    });
+    try {
+      if (change === 'permiso') {
+        const zip = await download('Reader');
+        expect(zip.files.has(`${ROOT}Imágenes/${f.groupNote}-1.png`)).toBe(false);
+        expect(zip.text('LÉEME.md')).toContain(`${f.groupNote}-1.png`);
+      } else {
+        // La conexión se corta: el navegador lo da por descarga fallida.
+        await expect(get('Reader').buffer(true).parse(binary)).rejects.toThrow();
+      }
+    } finally {
+      spy.mockRestore();
+    }
+  }
+);
+
+it('una copia por cuenta, y quien se va a medias deja el sitio libre', async () => {
+  // Más de lo que cabe en los búferes de la conexión, y que no se pueda comprimir.
+  const { randomBytes } = await import('crypto');
+  for (let n = 0; n < 200; n++) {
+    await note(`Grande ${n}`, randomBytes(24_000).toString('base64'));
+  }
+  const server = http.createServer(f.app).listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  const { port } = server.address() as AddressInfo;
+  try {
+    const paused = await new Promise<http.IncomingMessage>((resolve, reject) => {
+      http
+        .get({ port, path: URL, headers: { Cookie: f.cookies.Owner } }, resolve)
+        .on('error', reject);
+    });
+    expect(paused.statusCode).toBe(200);
+    const busy = await get('Owner');
+    expect(busy.status).toBe(409);
+    expect(busy.body.code).toBe('EXPORT_BUSY');
+    expect((await get('Owner', URL + '/summary')).status).toBe(409);
+    expect((await get('Reader', URL + '/summary')).status).toBe(200);
+
+    paused.on('error', () => undefined);
+    paused.destroy();
+    let status = 409;
+    for (let n = 0; n < 50 && status === 409; n++) {
+      await new Promise(resolve => setTimeout(resolve, 50));
+      status = (await get('Owner', URL + '/summary')).status;
+      if (status === 429) {
+        break;
+      }
+    }
+    expect([200, 429]).toContain(status);
+    expect((await download('Owner')).names.length).toBeGreaterThan(200);
+  } finally {
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+it('sin cookie de medios no hay copia, y la undécima de la hora espera', async () => {
+  expect((await request(f.app).get(URL)).status).toBe(401);
+  for (let n = 0; n < 10; n++) {
+    expect((await get('Stranger', URL + '/summary')).status).toBe(200);
+  }
+  expect((await get('Stranger', URL + '/summary')).status).toBe(429);
+  expect((await get('Reader', URL + '/summary')).status).toBe(200);
+});

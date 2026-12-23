@@ -149,6 +149,8 @@ export function codedError(code: string) {
     MEDIA_RENEW: 'Es necesario renovar el acceso a la imagen',
     MEDIA_CLOSED: 'La sesión de imágenes ha terminado',
     MEDIA_UNAVAILABLE: 'Imágenes temporalmente no disponibles',
+    EXPORT_BUSY: 'Ya se está preparando una copia. Espera a que termine e inténtalo otra vez.',
+    EXPORT_UNAVAILABLE: 'No se pudo preparar la copia. Inténtalo más tarde.',
     NOT_FOUND: 'Recurso no encontrado',
     FORBIDDEN: 'Acceso denegado',
   };

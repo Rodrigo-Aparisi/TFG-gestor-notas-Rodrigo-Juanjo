@@ -19,9 +19,13 @@ export async function openCanonical(root: string, key: string): Promise<FileHand
       throw new Error('MEDIA_NOT_FOUND');
     }
     return file;
-  } catch {
+  } catch (error) {
     await file?.close();
-    throw new Error('MEDIA_NOT_FOUND');
+    // Un disco que falla o la falta de descriptores no significan que la imagen no exista.
+    const code = (error as NodeJS.ErrnoException).code;
+    throw code && !['ENOENT', 'ELOOP', 'ENOTDIR'].includes(code)
+      ? error
+      : new Error('MEDIA_NOT_FOUND');
   } finally {
     await objects?.close();
     await base.close();

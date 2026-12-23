@@ -1,0 +1,90 @@
+/** Los datos de una nota que van en las propiedades del principio de su archivo. */
+export interface NoteProperties {
+  id: string;
+  title: string;
+  color: string | null;
+  /** Solo en las que escribió otra persona o son de un grupo. */
+  author?: string;
+  /** Cuándo la compartieron. De una nota recibida no se dice nada más de su dueño. */
+  shared?: Date;
+  folders?: string[];
+  pinned?: boolean;
+  created?: Date;
+  updated?: Date;
+}
+
+const LINK = /\[\[([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\]\]/gi;
+export const NOT_INCLUDED = 'nota que no está en esta copia';
+const EMPTY_NOTE = 'Nota vacía';
+
+/** El título o, si no tiene, su primera línea con texto. `titleOf` da el título de las que enlaza. */
+export function noteName(
+  note: { title: string; content: string },
+  titleOf: (id: string) => string | undefined
+): string {
+  const title = note.title.trim();
+  if (title) {
+    return title;
+  }
+  for (const line of note.content.split('\n')) {
+    const text = line
+      .slice(0, 1000)
+      .replace(/^(?:#{1,3}|[ \t]*[-*+•](?:[ \t]+\[[ xX]\])?)(?:[ \t]+|$)/, '')
+      .replace(LINK, (_, id: string) => titleOf(id.toLowerCase())?.trim() || 'Nota enlazada')
+      .replace(/\*/g, '')
+      .trim();
+    if (text) {
+      return text;
+    }
+  }
+  return EMPTY_NOTE;
+}
+
+/** El cuerpo como está guardado, con los enlaces por ruta: así funcionan en Obsidian. */
+export const linkedBody = (
+  content: string,
+  linkOf: (id: string) => { path: string; name: string } | undefined
+): string =>
+  content.replace(LINK, (_, id: string) => {
+    const link = linkOf(id.toLowerCase());
+    if (!link) {
+      return NOT_INCLUDED;
+    }
+    const name = link.name.replace(/[[\]|\s\p{Cc}]+/gu, ' ').trim();
+    return `[[${link.path.replace(/\.md$/, '')}${name && `|${name}`}]]`;
+  });
+
+/** El archivo entero. `body` ya lleva los enlaces e `images` son rutas desde la raíz de la copia. */
+export function noteFile(
+  note: NoteProperties,
+  path: string,
+  body: string,
+  images: string[]
+): string {
+  const properties = {
+    olympus_id: note.id,
+    title: note.title.trim() ? note.title : undefined,
+    author: note.author,
+    shared: note.shared,
+    folders: note.folders,
+    color: note.color ?? undefined,
+    pinned: note.pinned,
+    created: note.created,
+    updated: note.updated,
+  };
+  const up = '../'.repeat(path.split('/').length - 1);
+  const head = Object.entries(properties)
+    .filter(([, value]) => value !== undefined)
+    .map(([key, value]) => `${key}: ${yaml(value)}`)
+    .join('\n');
+  const pictures = images.map(image => `![](${up}${encodeURI(image)})`).join('\n');
+  return `---\n${head}\n---\n${body}${pictures && `\n\n${pictures}`}\n`;
+}
+
+/** JSON es YAML válido: ningún título puede añadir propiedades. Se escapan además los separadores
+ * de línea que YAML 1.1 cuenta como salto y JSON deja tal cual. */
+const yaml = (value: unknown): string =>
+  JSON.stringify(value).replace(
+    /[\u007f-\u009f\u2028\u2029\ufeff]/g,
+    char => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0')
+  );
