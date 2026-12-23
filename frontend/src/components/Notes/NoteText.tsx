@@ -1,6 +1,14 @@
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
-import { Annotation, Compartment, EditorState, Prec, Range, StateCommand } from '@codemirror/state';
+import {
+  Annotation,
+  Compartment,
+  EditorState,
+  Prec,
+  Range,
+  StateCommand,
+  Transaction,
+} from '@codemirror/state';
 import {
   Decoration,
   DecorationSet,
@@ -283,7 +291,8 @@ export const NoteText = forwardRef<NoteTextHandle, NoteTextProps>(
         same++;
       editor.dispatch({
         changes: { from, to: now.length - same, insert: next.slice(from, next.length - same) },
-        annotations: fromOutside.of(true),
+        // Ctrl+Z deshace lo que se escribe aquí, no lo que ha llegado.
+        annotations: [fromOutside.of(true), Transaction.addToHistory.of(false)],
       });
     }, [value]);
 

@@ -111,6 +111,16 @@ it('un texto que llega de fuera se enseña sin mover el cursor ni volver a guard
   expect(onChange).not.toHaveBeenCalled();
 });
 
+it('Ctrl+Z deshace lo escrito aquí, no lo que llegó de fuera', () => {
+  const { receive } = show('uno');
+  typeInNote(' más');
+  receive('uno más\nde fuera');
+  pressInNote('z', { ctrlKey: true });
+  expect(noteValue()).toBe('uno\nde fuera');
+  pressInNote('z', { ctrlKey: true });
+  expect(noteValue()).toBe('uno\nde fuera');
+});
+
 it('sin permiso se lee con formato, pero ni el teclado ni las casillas cambian nada', () => {
   const { onChange } = show('- [ ] pan', true);
   expect(noteText()).toHaveAttribute('tabindex', '0');
