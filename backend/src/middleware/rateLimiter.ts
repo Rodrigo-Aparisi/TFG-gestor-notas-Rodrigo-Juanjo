@@ -101,6 +101,10 @@ export function createLimiters(
     mcpLimiter: bucket(60, c.RATE_LIMIT_MINUTE_MS, (_req, res) =>
       digest(String(res.locals.readKey?.keyId || 'anonymous'))
     ),
+    // La primera copia baja y sube cientos de notas e imágenes, de una en una.
+    obsidianLimiter: bucket(600, c.RATE_LIMIT_MINUTE_MS, (_req, res) =>
+      digest(String(res.locals.readKey?.keyId || 'anonymous'))
+    ),
     attachmentLimiter: bucket(c.RATE_LIMIT_ATTACHMENT_MAX, c.RATE_LIMIT_UPLOAD_MS, actor),
     loginLimiter: chain(
       bucket(c.RATE_LIMIT_LOGIN_IP_MAX, c.RATE_LIMIT_LOGIN_MS, ip, true),
@@ -157,6 +161,7 @@ export const loginLimiter = use('loginLimiter'),
   uploadsLimiter = use('uploadsLimiter'),
   exportLimiter = use('exportLimiter'),
   mcpLimiter = use('mcpLimiter'),
+  obsidianLimiter = use('obsidianLimiter'),
   attachmentLimiter = use('attachmentLimiter'),
   ipLimiter = use('ipLimiter');
 export const authenticatedLimits: RequestHandler = (req, res, next) => {

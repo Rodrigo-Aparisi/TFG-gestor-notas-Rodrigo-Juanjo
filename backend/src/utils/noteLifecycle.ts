@@ -1,3 +1,4 @@
+import { PoolClient } from 'pg';
 import { purgeTargets } from '../attachments/purge';
 import { lockPrincipals } from '../services/groupLocks';
 import { lockStorage } from '../attachments/repository';
@@ -6,11 +7,13 @@ import { withTransaction } from './db';
 import { ConflictError, NotFoundError } from '../errors/AppError';
 export const trashNotice =
   'Enviar a la papelera revoca los permisos. Al restaurar tendrás que compartir de nuevo.';
+/** `check` se llama con todo ya bloqueado: si falla, no se toca nada. */
 export async function mutateOwnedNotes(
   userId: string,
   ids: string[] | undefined,
   action: 'delete' | 'trash' | 'restore' | 'empty',
-  confirmShared = false
+  confirmShared = false,
+  check?: (client: PoolClient) => Promise<void>
 ) {
   return withTransaction(async client => {
     await lockPrincipals(client, [userId]);
@@ -31,6 +34,7 @@ export async function mutateOwnedNotes(
     if (action === 'restore' && selected.rows.some(n => n.is_deleted !== true)) {
       throw new NotFoundError('Nota no encontrada en papelera');
     }
+    await check?.(client);
     // 'trash' solo mueve: las que ya están en la papelera se dejan como están.
     const all = selected.rows
       .filter(n => action !== 'trash' || n.is_deleted !== true)

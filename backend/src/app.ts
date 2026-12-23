@@ -16,6 +16,7 @@ import contactRoutes from './routes/contact';
 import passwordRoutes from './routes/passwordRoutes';
 import healthRoutes from './routes/healthRoutes';
 import mcpRoutes from './mcp/route';
+import obsidianRoutes from './obsidian/route';
 import { createLimiters, ipLimiter } from './middleware/rateLimiter';
 import { requireXRequestedWith, csrfOrigins } from './middleware/csrf';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
@@ -102,6 +103,10 @@ export function createApp(
       allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
     })
   );
+
+  // Antes del lector de los demás: una nota entera no cabe en sus 100 KiB, y aquí la llave se
+  // comprueba antes de leer nada. Tampoco valen las cookies, así que no hay defensa CSRF.
+  app.use('/api/obsidian', ipLimiter, obsidianRoutes);
 
   // Mover mil recordatorios de una vez no cabe en los 100 KiB de los demás.
   app.use('/api/reminders/batch', express.json({ limit: '256kb' }));

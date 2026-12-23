@@ -3,31 +3,10 @@ import * as schema_operations from '../../validation/schemas/operations.schema';
 import { Request, Response, NextFunction } from 'express';
 import { PoolClient } from 'pg';
 import { pool } from '../../database';
-import { NotFoundError, BadRequestError, ConflictError } from '../../errors/AppError';
+import { NotFoundError, BadRequestError } from '../../errors/AppError';
 import { assertOwnedNotes } from '../../utils/ownedNotes';
 import { withTransaction } from '../../utils/db';
-
-/**
- * Rechaza un nombre que ya lleva otra carpeta de la misma persona, sin mirar mayúsculas.
- * Bloquea su fila de usuario: dos peticiones a la vez no pueden pasar las dos la comprobación.
- */
-async function assertFolderNameFree(
-  client: PoolClient,
-  userId: string,
-  name: string,
-  exceptId: string | null = null
-): Promise<void> {
-  await client.query('SELECT 1 FROM users WHERE id = $1 FOR NO KEY UPDATE', [userId]);
-  const taken = await client.query(
-    `SELECT 1 FROM note_groups
-     WHERE user_id = $1 AND lower(btrim(name)) = lower(btrim($2)) AND id IS DISTINCT FROM $3
-     LIMIT 1`,
-    [userId, name, exceptId]
-  );
-  if (taken.rows.length) {
-    throw new ConflictError('Ya tienes una carpeta con ese nombre', 'FOLDER_NAME_TAKEN');
-  }
-}
+import { addFolder, assertFolderNameFree } from '../../utils/ownedFolders';
 
 /**
  * Controller for Note Group operations
@@ -49,21 +28,8 @@ export class NoteGroupController {
       await assertFolderNameFree(client, userId, name);
       await assertOwnedNotes(client, userId, noteIds ?? []);
 
-      // Get max position
-      const positionResult = await client.query(
-        'SELECT COALESCE(MAX(position), -1) as max_position FROM note_groups WHERE user_id = $1',
-        [userId]
-      );
-
-      const nextPosition = positionResult.rows[0].max_position + 1;
-
-      // Create group
-      const groupResult = await client.query(
-        'INSERT INTO note_groups (name, color, user_id, position) VALUES ($1, $2, $3, $4) RETURNING *',
-        [name, color, userId, nextPosition]
-      );
-
-      const groupId = groupResult.rows[0].id;
+      const group = await addFolder(client, userId, name, color);
+      const groupId = group.id;
 
       // Add notes to group
       if (noteIds && noteIds.length > 0) {
@@ -79,7 +45,7 @@ export class NoteGroupController {
       await client.query('COMMIT');
 
       const completeGroup = {
-        ...groupResult.rows[0],
+        ...group,
         note_ids: noteIds || [],
       };
 
