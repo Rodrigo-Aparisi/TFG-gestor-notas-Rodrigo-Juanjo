@@ -75,10 +75,18 @@ test('el título completo de la nota abierta cabe en móvil y el foco es visible
   expect(clipped.horizontal).toBeLessThanOrEqual(1);
   expect(clipped.vertical).toBeLessThanOrEqual(1);
   await title.focus();
-  // El texto de la nota marca el foco con el cursor; los botones, con el borde.
+  // El texto de la nota marca el foco con el cursor; el recordatorio nuevo, con el marco de su
+  // caja; los botones, con el borde.
   await page.keyboard.press('Tab');
   await expect(contentOf(page)).toBeFocused();
   await page.keyboard.press('Tab');
+  await expect(page.getByLabel('Nuevo recordatorio')).toBeFocused();
+  await expect(page.locator('.note-reminders .quick-add')).toHaveCSS(
+    'border-color',
+    'rgb(255, 198, 0)'
+  );
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: /^Día:/ })).toBeFocused();
   const outline = await page.evaluate(() => {
     const style = getComputedStyle(document.activeElement!);
     return { width: style.outlineWidth, style: style.outlineStyle, color: style.outlineColor };
