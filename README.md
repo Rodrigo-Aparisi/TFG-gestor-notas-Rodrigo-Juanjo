@@ -222,6 +222,7 @@ TFG-gestor-notas-Rodrigo-Juanjo/
 │   ├── architecture.md      # Arquitectura técnica y decisiones de diseño
 │   ├── documentation.md     # Referencia de la API REST y guía funcional
 │   ├── despliegue.md        # Despliegue, copias y restauración
+│   ├── OBSIDIAN.md          # Guía para tener las notas en Obsidian
 │   └── pending-tasks.md     # Tareas pendientes y deuda técnica
 └── docker-compose.yml       # postgres, migrate, uploads-perms, backend y frontend
 ```
@@ -249,6 +250,7 @@ Despliegue en el servidor, copias y restauración: [docs/despliegue.md](docs/des
 - [Referencia de la API y guía funcional](docs/documentation.md)
 - [Tareas pendientes y deuda técnica](docs/pending-tasks.md)
 - [Despliegue, copias y restauración](docs/despliegue.md)
+- [Tus notas en Obsidian](docs/OBSIDIAN.md)
 - [Cómo contribuir](CONTRIBUTING.md)
 - [Política de seguridad](SECURITY.md)
 

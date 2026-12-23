@@ -917,7 +917,9 @@ function stamp(date: Date): string {
 
 /** Sin títulos ni textos: es lo que queda en el registro del sistema. */
 export function summary(report: Report): string {
-  const parts = Object.entries(report.counts).map(([kind, n]) => `${n} ${kind}`);
+  const parts = Object.entries(report.counts).map(
+    ([kind, n]) => `${n} ${n === 1 ? kind.replace(/^(subida|bajada|cambiada)s/, '$1') : kind}`
+  );
   if (report.later) {
     parts.push(`${report.later} para la próxima pasada`);
   }

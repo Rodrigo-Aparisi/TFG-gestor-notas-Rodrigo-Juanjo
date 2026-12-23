@@ -165,7 +165,7 @@ test('la bóveda y las notas se mantienen iguales en los dos sentidos', async ({
   try {
     const prepared = await run(['preparar', vault], `${url}\n${token}\n`);
     expect(prepared.code, prepared.text).toBe(0);
-    expect(prepared.text).toContain('La llave ve 2 notas y 1 carpetas.');
+    expect(prepared.text).toContain('La llave ve 2 notas y 1 carpeta.');
     expect(prepared.text).not.toContain(token);
 
     // De Olympus a la bóveda

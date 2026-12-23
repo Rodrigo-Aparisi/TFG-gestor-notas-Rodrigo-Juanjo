@@ -102,8 +102,10 @@ async function prepare(argument: string | undefined): Promise<void> {
       await Store.create(stateFolder(mark.id), fresh(mark.id, -1, undefined));
     }
     await writeConfig({ server, key, folder, vault: mark.id });
+    const notes = listing.notes.length;
+    const folders = listing.folders.length;
     say(
-      `Preparada. La llave ve ${listing.notes.length} notas y ${listing.folders.length} carpetas.`
+      `Preparada. La llave ve ${notes} ${notes === 1 ? 'nota' : 'notas'} y ${folders} ${folders === 1 ? 'carpeta' : 'carpetas'}.`
     );
     say('Para ver qué hará:  sincronizar --simular');
   } finally {
