@@ -276,6 +276,19 @@ describe('cambios en los dos lados', () => {
     expect(mine).toMatchObject({ title: 'Compra: mía', content: 'pan y sal' });
   });
 
+  it('también si en Olympus le han puesto ese mismo título', async () => {
+    const note = olympus.note({ title: 'Lista', content: 'pan' });
+    await settle();
+    olympus.change(note, { title: 'Compra', content: 'pan y té' });
+    await edit('Lista.md', '---\n', '---\ntitle: Compra\n');
+    await edit('Lista.md', '\npan', '\npan y sal');
+    await pass();
+    await settle();
+    expect(olympus.notes.get(note.id)).toMatchObject({ title: 'Compra', content: 'pan y té' });
+    const mine = [...olympus.notes.values()].find(n => n.id !== note.id)!;
+    expect(mine).toMatchObject({ title: 'Compra', content: 'pan y sal' });
+  });
+
   it('título en uno y texto en otro: se juntan', async () => {
     const note = olympus.note({ title: 'Lista', content: 'pan' });
     await settle();
@@ -511,6 +524,30 @@ describe('cortes y equivocaciones', () => {
     await settle();
     expect(await files()).toEqual(['Dos.md', 'Uno.md']);
     expect(olympus.writes).toEqual([]);
+  });
+
+  it('si la bóveda cambia mientras se sube una nota, no se escribe en la que hay ahora', async () => {
+    await settle();
+    await write('Nueva.md', 'texto');
+    const other = `${root}-otra`;
+    const { read } = olympus.api;
+    const swapped: Api = {
+      ...olympus.api,
+      read: async ids => {
+        await fs.rename(root, `${root}-disco`);
+        await fs.mkdir(other);
+        await fs.writeFile(`${other}/Nueva.md`, 'texto');
+        await fs.symlink(other, root);
+        return read(ids);
+      },
+    };
+    await expect(pass({}, swapped)).rejects.toThrow('desaparecido');
+    expect(await fs.readFile(`${other}/Nueva.md`, 'utf8')).toBe('texto');
+    await fs.rm(root);
+    await fs.rename(`${root}-disco`, root);
+    await settle();
+    expect([...olympus.notes.values()].map(n => n.content)).toEqual(['texto']);
+    expect(await files()).toEqual(['Nueva.md']);
   });
 
   it('una copia vieja restaurada para, y --reconciliar no borra ni pierde nada', async () => {

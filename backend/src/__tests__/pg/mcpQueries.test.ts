@@ -209,6 +209,22 @@ it('un enlace escrito en un título o en un recordatorio tampoco enseña su id',
   expect(JSON.stringify([notes, read, reminders])).not.toContain(hidden);
 });
 
+it('una nota sin título no enseña el id del enlace que el corte deja a medias', async () => {
+  const hidden = await f.addNote('Escondida');
+  const link = `[[${hidden}]]`;
+  // El nombre sale de los primeros 1.000 caracteres de la línea, y la línea de los primeros 2.000.
+  const first = await f.addNote(' ', { content: `${'x'.repeat(962)}${link}` });
+  const second = await f.addNote(' ', { content: `${link.repeat(49)}yy${link}` });
+  const both = `[[${first}]] [[${second}]]`;
+  const source = await f.addNote('Índice', { content: both });
+  const work = await f.addFolder('Trabajo', [first, second, source]);
+  const key = await f.addKey({ folders: [work] });
+  const { notes } = await searchNotes(db, key, {});
+  expect(notes).toHaveLength(3);
+  const read = await Promise.all([first, second, source].map(id => readNote(db, key, id)));
+  expect(JSON.stringify([notes, read])).not.toContain(hidden);
+});
+
 it('lista recordatorios por fecha y estado sin nombrar la nota o carpeta que no ve', async () => {
   const hidden = await f.addNote('Escondida');
   const work = await f.addFolder('Trabajo', [f.note]);

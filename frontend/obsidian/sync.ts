@@ -635,6 +635,7 @@ export async function syncOnce(
           return;
         }
         const made = compose(note, entry.folderIds, file.path, file, reading, undefined, keep);
+        await begin();
         if (await vault.replace(file.path, file.hash, made.text)) {
           await store.save({ ...made.entry, folder, hash: hashOf(made.text) });
         } else {
@@ -765,7 +766,7 @@ export async function syncOnce(
       return;
     }
     // El título puesto a mano en las propiedades es parte de lo escrito; el del archivo ya va en el nombre.
-    const typed = ![entry?.titleProperty, remoteNote.title].includes(file.title);
+    const typed = file.title !== (entry ? entry.titleProperty : remoteNote.title);
     const text = copyFile(file, entry?.keep ?? [], typed ? file.title : undefined);
     const dir = file.path.slice(0, file.path.lastIndexOf('/') + 1);
     for (let n = 1; ; n++) {

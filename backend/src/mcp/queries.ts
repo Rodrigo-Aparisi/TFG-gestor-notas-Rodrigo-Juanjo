@@ -88,6 +88,11 @@ export interface NoteFound {
   changed: string | null;
 }
 
+/** Un enlace que un corte dejó a medias, al final. */
+const CUT_LINK = /\[{1,2}[0-9a-f-]{0,36}\]?$/i;
+/** Lo que se lee de una nota para sacar su nombre. */
+const START = 2000;
+
 /** Un trozo de nota sin los ids de sus enlaces, tampoco los que el corte dejó a medias. */
 function fragmentOf(n: { fragment: string | null; before: boolean; after: boolean }): string {
   let text = (n.fragment ?? '').replace(LINK, ELSEWHERE);
@@ -95,7 +100,7 @@ function fragmentOf(n: { fragment: string | null; before: boolean; after: boolea
     text = text.replace(/^\[?[0-9a-f-]{0,36}\]{1,2}/i, '');
   }
   if (n.after) {
-    text = text.replace(/\[{1,2}[0-9a-f-]{0,36}\]?$/i, '');
+    text = text.replace(CUT_LINK, '');
   }
   return `${n.before ? '…' : ''}${text}${n.after ? '…' : ''}`;
 }
@@ -104,17 +109,17 @@ function fragmentOf(n: { fragment: string | null; before: boolean; after: boolea
 const nameOf = (
   note: { title: string; content: string },
   titleOf: (id: string) => string | undefined = () => undefined
-): string =>
-  noteName(
-    {
-      ...note,
-      title: note.title.replace(
-        LINK,
-        (_, id: string) => titleOf(id.toLowerCase()) ?? 'Nota enlazada'
-      ),
-    },
+): string => {
+  const named = (text: string) =>
+    text.replace(LINK, (_, id: string) => titleOf(id.toLowerCase()) ?? 'Nota enlazada');
+  // Antes de que `noteName` corte la línea: un enlace a medias ya no se reconoce.
+  const start = note.content.slice(0, START);
+  const whole = note.content.length < START;
+  return noteName(
+    { title: named(note.title), content: named(whole ? start : start.replace(CUT_LINK, '')) },
     titleOf
   );
+};
 const withoutLinks = (text: string): string => text.replace(LINK, ELSEWHERE);
 
 const IMAGES = `(SELECT count(*)::int FROM note_attachments na
@@ -150,7 +155,7 @@ export async function searchNotes(
         WHERE strpos(h.t,words.w)=0)
       ORDER BY v.at DESC,v.id DESC LIMIT ${PAGE + 1})
     SELECT n.id,n.title,to_char(found.at,'YYYY-MM-DD HH24:MI:SS.US') AS at,
-      left(n.content,2000) AS start,substr(n.content,p.first,${FRAGMENT}) AS fragment,
+      left(n.content,${START}) AS start,substr(n.content,p.first,${FRAGMENT}) AS fragment,
       p.first>1 AS before,length(n.content)>=p.first+${FRAGMENT} AS after,
       ${FOLDERS_OF_NOTE} AS folders,${IMAGES} AS images,
       ${moment('n.created_at')} AS created,${moment('n.updated_at')} AS changed
@@ -212,7 +217,7 @@ export async function readNote(db: Db, scope: KeyScope, id: string): Promise<Not
   const seen = ids.length
     ? (
         await db.query<{ id: string; title: string; content: string }>(
-          `SELECT n.id,n.title,left(COALESCE(n.content,''),2000) AS content
+          `SELECT n.id,n.title,left(COALESCE(n.content,''),${START}) AS content
           FROM notes n WHERE ${NOTE_SEEN} AND n.id=ANY($3::uuid[])`,
           [scope.keyId, scope.userId, ids]
         )
@@ -294,7 +299,7 @@ export async function listReminders(
       s.name AS state,r.steps,
       (SELECT g.name FROM note_groups g WHERE g.id=r.folder_id AND ${FOLDER_SEEN}) AS folder,
       (SELECT json_build_object('id',n.id,'title',n.title,
-        'content',left(COALESCE(n.content,''),2000))
+        'content',left(COALESCE(n.content,''),${START}))
         FROM notes n WHERE n.id=r.note_id AND ${NOTE_SEEN}) AS note,
       (SELECT json_build_object('freq',rr.frequency,'every',rr.interval_value,'days',rr.weekdays,
         'until',to_char(rr.end_date,'YYYY-MM-DD'))
