@@ -9,6 +9,7 @@ import { useAuth } from '../contexts/AuthContext';
 import PasswordStrengthIndicator from '../components/Auth/PasswordStrengthIndicator';
 import { AccountDeletion } from '../components/AccountDeletion';
 import { NotesExport } from '../components/NotesExport';
+import { ReadKeys } from '../components/ReadKeys';
 import { FieldError } from '../components/FieldError';
 import { accountService } from '../services/accountService';
 import { CODE_MESSAGES, FieldsError } from '../utils/errorMessages';
@@ -99,6 +100,7 @@ const Settings = () => {
       { key: 'email', label: 'Email' },
       { key: 'contrasena', label: 'Contraseña' },
       { key: 'notas', label: 'Tus notas' },
+      { key: 'asistente', label: 'Conectar un asistente' },
       { key: 'eliminar', label: 'Eliminar cuenta' },
     ],
   };
@@ -615,6 +617,10 @@ const Settings = () => {
 
             <div id="cuenta-notas" className="account-section">
               <NotesExport />
+            </div>
+
+            <div id="cuenta-asistente" className="account-section">
+              {user && <ReadKeys key={user.id} />}
             </div>
 
             {/* Sección para eliminar la cuenta */}
