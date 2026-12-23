@@ -298,6 +298,10 @@
   }
 
   /* El dedo necesita más sitio que el dibujo de la casilla */
+  .note-editor-text .note-item:has(.note-task) {
+    padding-block: 0.25rem;
+  }
+
   .note-editor-text .note-task {
     width: 24px;
     height: 24px;

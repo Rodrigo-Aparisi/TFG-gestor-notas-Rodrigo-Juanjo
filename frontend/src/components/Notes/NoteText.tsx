@@ -113,6 +113,7 @@ class Checkbox extends WidgetType {
     box.addEventListener('mousedown', event => event.preventDefault());
     box.addEventListener('click', event => {
       event.preventDefault();
+      if (view.state.readOnly) return;
       const done = toggleTask(view.state.doc.toString(), view.posAtDOM(box));
       if (done)
         view.dispatch({
@@ -130,7 +131,7 @@ const lineLook = (className: string) => Decoration.line({ class: className });
 const looks = {
   heading: [1, 2, 3].map(level => lineLook(`note-heading note-heading-${level}`)),
   item: lineLook('note-item'),
-  done: lineLook('note-item note-done'),
+  done: Decoration.mark({ class: 'note-done' }),
   strong: Decoration.mark({ tagName: 'strong' }),
   em: Decoration.mark({ tagName: 'em' }),
 };
@@ -159,7 +160,8 @@ function decorate(view: EditorView): { all: DecorationSet; marks: DecorationSet 
         all.push(looks.heading[level - 1].range(line.from));
         if (!touched(line.from, line.to)) all.push(hidden.range(line.from, start));
       } else if (kind !== 'text') {
-        all.push((checked ? looks.done : looks.item).range(line.from));
+        all.push(looks.item.range(line.from));
+        if (checked && text) all.push(looks.done.range(start, line.to));
         const box = line.from + indent.length;
         // El espacio de detrás se queda: es donde se pone el cursor.
         const end = box + prefix.slice(indent.length).trimEnd().length;
@@ -193,7 +195,11 @@ const look = ViewPlugin.fromClass(
     }
     update(update: ViewUpdate) {
       const { docChanged, selectionSet, viewportChanged, focusChanged, view, changes } = update;
-      if (!(docChanged || selectionSet || viewportChanged || focusChanged || this.late)) return;
+      const modeChanged = update.startState.readOnly !== update.state.readOnly;
+      if (
+        !(docChanged || selectionSet || viewportChanged || focusChanged || modeChanged || this.late)
+      )
+        return;
       // A medio componer (teclado del móvil, acentos) solo se mueve lo que había: cambiarlo cortaría la palabra.
       this.late = view.composing;
       this.shown = view.composing

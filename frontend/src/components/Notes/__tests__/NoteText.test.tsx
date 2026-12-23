@@ -130,3 +130,11 @@ it('sin permiso se lee con formato, pero ni el teclado ni las casillas cambian n
   expect(noteValue()).toBe('- [ ] pan');
   expect(onChange).not.toHaveBeenCalled();
 });
+
+it('si se pierde el permiso con la nota abierta, las casillas dejan de poder tocarse', () => {
+  const props = { value: '- [ ] pan', onChange: vi.fn(), onBlur: vi.fn(), autofocus: false };
+  const { rerender } = render(<NoteText {...props} readOnly={false} />);
+  expect(screen.getByRole('checkbox', { name: 'pan' })).toBeEnabled();
+  rerender(<NoteText {...props} readOnly />);
+  expect(screen.getByRole('checkbox', { name: 'pan' })).toBeDisabled();
+});

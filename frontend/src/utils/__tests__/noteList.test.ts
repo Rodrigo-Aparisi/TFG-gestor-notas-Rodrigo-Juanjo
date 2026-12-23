@@ -88,9 +88,21 @@ describe('negrita y cursiva', () => {
     ['un |', 'un **|**'],
     ['un **|**', 'un |'],
     ['- |uno\n- dos|', '- |**uno**\n- **dos**|'],
+    ['- |**uno**\n- **dos**|', '- |uno\n- dos|'],
+    ['|- [ ] uno|', '- [ ] **|uno|**'],
+    ['|- **uno**|', '- |uno|'],
+    ['|a  \nb|', '|**a**  \n**b**|'],
+    ['|a\n\nb|', '|**a**\n\n**b**|'],
+    ['**x|**', '**x**|'],
+    ['**x |**', '**x** |'],
+    ['un **pa|n** hoy', 'un pa|n hoy'],
+    ['**pan y |leche|**', 'pan y |leche|'],
+    ['**pan |y** leche|', '**pan |y leche|**'],
+    ['|un **pan** hoy|', '**|un pan hoy|**'],
   ])('negrita: %j', (before, after) => expect(run(before, bold)).toBe(after));
   it('la cursiva no se confunde con la negrita', () => {
     expect(run('**|pan|**', italic)).toBe('***|pan|***');
     expect(run('***|pan|***', italic)).toBe('**|pan|**');
+    expect(run('***pan|***', italic)).toBe('***pan***|');
   });
 });

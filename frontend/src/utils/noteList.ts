@@ -1,4 +1,4 @@
-import { parseLine } from './noteMarkdown';
+import { emphasis, parseLine } from './noteMarkdown';
 
 /** Un cambio en el texto y qué queda elegido después. */
 export interface TextEdit {
@@ -103,41 +103,107 @@ export function toggleTask(text: string, at: number): TextEdit | null {
   return { from: box, to: box + 1, insert: checked ? ' ' : 'x', select: [at, at] };
 }
 
-/** Pone o quita las marcas alrededor de lo elegido. Sin nada elegido, deja el cursor entre ellas. */
-export function toggleMark(text: string, from: number, to: number, mark: '**' | '*'): TextEdit {
-  // Las marcas van pegadas a la letra: los espacios de los bordes se quedan fuera.
-  const chosen = text.slice(from, to);
-  const start = from + (chosen.trim() ? chosen.length - chosen.trimStart().length : 0);
-  const end = chosen.trim() ? to - (chosen.length - chosen.trimEnd().length) : to;
+/** Ctrl+B sin nada elegido: abre la marca, sale de ella por el final o la quita si se está en medio. */
+function markAtCursor(text: string, cursor: number, mark: '**' | '*'): TextEdit {
+  const { start, prefix, text: rest } = lineAt(text, cursor);
+  const base = start + prefix.length;
+  const at = Math.max(cursor, base) - base;
   const size = mark.length;
-  const stars = (at: number, step: 1 | -1) => {
-    let count = 0;
-    while (text[step === 1 ? at + count : at - 1 - count] === '*') count++;
-    return count;
-  };
+  const before = /\**$/.exec(rest.slice(0, at))?.[0].length ?? 0;
+  const after = /^\**/.exec(rest.slice(at))?.[0].length ?? 0;
   const has = (count: number) => (size === 2 ? count >= 2 : count % 2 === 1);
-  if (has(stars(start, -1)) && has(stars(end, 1)))
-    return {
-      from: start - size,
-      to: end + size,
-      insert: text.slice(start, end),
-      select: [start - size, end - size],
-    };
-  const inner = text.slice(start, end);
-  // Una marca no puede cruzar de una línea a otra: va en cada una, detrás de la viñeta.
-  const insert = inner
-    .split('\n')
-    .map((line, index) => {
-      const { prefix, text: rest } = index ? parseLine(line) : { prefix: '', text: line };
-      return rest.trim() || !inner ? `${prefix}${mark}${rest.trimEnd()}${mark}` : line;
-    })
-    .join('\n');
-  return {
-    from: start,
-    to: end,
+  const edit = (from: number, to: number, insert: string, select: number): TextEdit => ({
+    from: base + from,
+    to: base + to,
     insert,
-    select: inner.includes('\n')
-      ? [start, start + insert.length]
-      : [start + size, start + insert.length - size],
-  };
+    select: [base + select, base + select],
+  });
+  if (has(before) && has(after)) return edit(at - size, at + size, '', at - size);
+
+  // Al salir, el espacio recién escrito también sale: pegado por dentro, la marca no cerraría.
+  const kept = rest.slice(0, at).trimEnd();
+  const gap = rest.slice(kept.length, at);
+  const stars = rest.slice(at, at + after);
+  const closed = emphasis(kept + stars + gap + rest.slice(at + after)).find(
+    span => span.size === size && span.to > kept.length && span.to <= kept.length + after
+  );
+  if (closed) {
+    const out = closed.to - kept.length;
+    return gap
+      ? edit(kept.length, at + out, stars.slice(0, out) + gap, at + out)
+      : edit(at, at, '', at + out);
+  }
+  const inside = emphasis(rest).find(
+    span => span.size === size && span.from < at && at < span.to - size
+  );
+  if (inside) {
+    const { from, to } = inside;
+    const cursorAt = Math.max(from, at - size);
+    return edit(from, to, rest.slice(from + size, to - size), cursorAt);
+  }
+  return edit(at, at, mark + mark, at + size);
+}
+
+/**
+ * Pone la marca en lo elegido o, si ya la tiene todo, la quita. No puede cruzar de una línea a otra:
+ * va en cada una, detrás de la viñeta y pegada a la letra.
+ */
+export function toggleMark(text: string, from: number, to: number, mark: '**' | '*'): TextEdit {
+  const size = mark.length;
+  const parts: { start: number; end: number; spans: { from: number; to: number }[] }[] = [];
+  for (let line = lineStart(text, from); line <= to; line = lineEnd(text, line) + 1) {
+    const { prefix, text: rest } = lineAt(text, line);
+    const base = line + prefix.length;
+    const start = Math.max(from, base);
+    const chosen = text.slice(start, Math.max(start, Math.min(to, base + rest.length)));
+    if (!chosen.trim()) continue;
+    parts.push({
+      start: start + chosen.length - chosen.trimStart().length,
+      end: start + chosen.trimEnd().length,
+      spans: emphasis(rest)
+        .filter(span => span.size === size)
+        .map(span => ({ from: base + span.from, to: base + span.to })),
+    });
+  }
+  if (!parts.length) return markAtCursor(text, to, mark);
+
+  const cuts: { at: number; drop: number; add: string }[] = [];
+  const unmark = (span: { from: number; to: number }) =>
+    cuts.push({ at: span.from, drop: size, add: '' }, { at: span.to - size, drop: size, add: '' });
+  const around = ({ start, end, spans }: (typeof parts)[number]) =>
+    spans.find(span => span.from <= start && span.to >= end);
+  const remove = parts.every(around);
+  for (const part of parts) {
+    const marked = around(part);
+    if (remove && marked) unmark(marked);
+    if (remove || marked) continue;
+    // Lo que ya estaba marcado a medias se une a lo elegido, sin marcas repetidas dentro.
+    const joined = part.spans.filter(span => span.from < part.end && span.to > part.start);
+    joined.forEach(unmark);
+    cuts.push(
+      { at: Math.min(part.start, ...joined.map(span => span.from)), drop: 0, add: mark },
+      { at: Math.max(part.end, ...joined.map(span => span.to)), drop: 0, add: mark }
+    );
+  }
+  cuts.sort((a, b) => a.at - b.at);
+
+  const first = parts[0].start;
+  const last = parts[parts.length - 1].end;
+  const begin = Math.min(first, cuts[0].at);
+  let insert = '';
+  let done = begin;
+  for (const { at, drop, add } of cuts) {
+    insert += text.slice(done, Math.max(done, at)) + add;
+    done = Math.max(done, at + drop);
+  }
+  const finish = Math.max(last, done);
+  insert += text.slice(done, finish);
+  const moved = (place: number, past: boolean) =>
+    cuts.reduce(
+      (now, { at, drop, add }) =>
+        at < place || (past && at === place) ? now + add.length - Math.min(drop, place - at) : now,
+      place
+    );
+  const single = parts.length === 1;
+  return { from: begin, to: finish, insert, select: [moved(first, single), moved(last, !single)] };
 }
