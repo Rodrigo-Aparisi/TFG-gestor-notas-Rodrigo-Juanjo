@@ -9,7 +9,8 @@ const silent = () => undefined;
 const quiet = { debug: silent, info: silent, warn: silent, error: silent, log: silent };
 
 const mcp = createMcpHandler(
-  ({ authInfo }) => createReadServer(authInfo?.extra?.holder as KeyHolder),
+  ({ authInfo }) =>
+    createReadServer(authInfo?.extra?.holder as KeyHolder, authInfo?.extra?.gone as AbortSignal),
   {
     responseMode: 'json',
     maxSubscriptions: 0,
@@ -69,7 +70,12 @@ const answer: RequestHandler = async (req, res) => {
   try {
     await noteUse(holder.keyId);
     const reply = await mcp.fetch(asWebRequest(req, gone.signal), {
-      authInfo: { token: '', clientId: holder.keyId, scopes: [], extra: { holder } },
+      authInfo: {
+        token: '',
+        clientId: holder.keyId,
+        scopes: [],
+        extra: { holder, gone: gone.signal },
+      },
       parsedBody: req.body,
     });
     const body = Buffer.from(await reply.arrayBuffer());

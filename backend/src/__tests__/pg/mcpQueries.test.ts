@@ -148,9 +148,36 @@ it('de los enlaces de una nota solo nombra los que la llave ve', async () => {
     content: `[[${visible}]] [[${hidden}]] [[${trashed}]] [[${visible}]]`,
   });
   const work = await f.addFolder('Trabajo', [visible, source, trashed]);
-  const read = await readNote(db, await f.addKey({ folders: [work] }), source);
+  const key = await f.addKey({ folders: [work] });
+  const read = await readNote(db, key, source);
   expect(read.links).toEqual([{ id: visible, title: 'Visible' }]);
+  const unseen = 'nota que esta llave no ve';
+  expect(read.content).toBe(`[[${visible}]] ${unseen} ${unseen} [[${visible}]]`);
   expect(JSON.stringify(read)).not.toMatch(/Escondida|Tirada/);
+});
+
+it('el fragmento de una búsqueda no enseña ids, tampoco los que quedan cortados', async () => {
+  const hidden = await f.addNote('Escondida');
+  // El enlace va pasando por los dos bordes del fragmento.
+  for (let gap = 0; gap < 400; gap += 7) {
+    const space = '. '.repeat(gap).slice(0, gap);
+    await f.addNote(`Hueco ${gap}`, {
+      content: `${'. '.repeat(200)}[[${hidden}]]${space}aguja${space}[[${hidden}]]${' .'.repeat(200)}`,
+    });
+  }
+  const key = await f.addKey();
+  let cursor: string | undefined;
+  let seen = 0;
+  do {
+    const page = await searchNotes(db, key, { words: 'aguja', cursor });
+    for (const { fragment } of page.notes) {
+      seen++;
+      expect(fragment).toContain('aguja');
+      expect(fragment.replace(/aguja|\(enlace a otra nota\)/g, '')).toMatch(/^[. …]*$/);
+    }
+    cursor = page.next ?? undefined;
+  } while (cursor);
+  expect(seen).toBe(58);
 });
 
 it('lista recordatorios por fecha y estado sin nombrar la nota o carpeta que no ve', async () => {

@@ -28,12 +28,14 @@ Las fechas y horas son de Madrid.`;
 async function reading<T>(
   holder: KeyHolder,
   work: (db: PoolClient) => Promise<T>,
-  db: Pick<Pool, 'connect'>
+  db: Pick<Pool, 'connect'>,
+  gone?: AbortSignal
 ): Promise<T> {
-  return turn(holder.userId, async () => {
+  const read = async () => {
     const client = await db.connect();
     let broken = false;
     try {
+      gone?.throwIfAborted();
       await client.query('BEGIN READ ONLY');
       await client.query(`SET LOCAL statement_timeout=${STATEMENT_MS}`);
       return await work(client);
@@ -43,7 +45,8 @@ async function reading<T>(
       });
       client.release(broken);
     }
-  });
+  };
+  return turn(holder.userId, read, gone);
 }
 
 const said = (value: unknown): CallToolResult => ({
@@ -98,7 +101,11 @@ const FREQUENCY: Record<string, string> = {
 };
 
 /** Un servidor por petición, con las herramientas que permite la llave que la firma. */
-export function createReadServer(holder: KeyHolder, db: Pick<Pool, 'connect'> = pool): McpServer {
+export function createReadServer(
+  holder: KeyHolder,
+  gone?: AbortSignal,
+  db: Pick<Pool, 'connect'> = pool
+): McpServer {
   const server = new McpServer(
     { name: 'olympus-scribe', title: 'Olympus Scribe', version: '1.0.0' },
     { instructions: INSTRUCTIONS }
@@ -131,7 +138,7 @@ export function createReadServer(holder: KeyHolder, db: Pick<Pool, 'connect'> = 
       },
       async ask => {
         try {
-          return said(await reading(holder, client => work(client, ask as T), db));
+          return said(await reading(holder, client => work(client, ask as T), db, gone));
         } catch (error) {
           return failure(name, error);
         }

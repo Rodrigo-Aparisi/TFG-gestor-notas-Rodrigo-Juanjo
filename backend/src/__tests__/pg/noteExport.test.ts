@@ -326,3 +326,27 @@ it('sin cookie de medios no hay copia, y la undécima de la hora espera', async 
   expect((await get('Stranger', URL + '/summary')).status).toBe(429);
   expect((await get('Reader', URL + '/summary')).status).toBe(200);
 });
+
+it('quien se va mientras se hace el índice no espera a las consultas que quedan', async () => {
+  const { collect } = await import('../../export/collect');
+  const gone = new AbortController();
+  const asked: string[] = [];
+  const pool = f.db.pool;
+  const client = await pool.connect();
+  const query = client.query.bind(client) as (...args: unknown[]) => unknown;
+  const spy = jest.spyOn(client, 'query').mockImplementation(((...args: unknown[]) => {
+    asked.push(String(args[0]));
+    if (asked[asked.length - 1].includes('FROM note_groups WHERE')) {
+      gone.abort();
+    }
+    return query(...args);
+  }) as never);
+  client.release();
+  try {
+    await expect(collect(pool, f.ids.Owner, new Date(), gone.signal)).rejects.toThrow();
+  } finally {
+    spy.mockRestore();
+  }
+  const selects = asked.filter(text => /^\s*(SELECT|WITH)/i.test(text));
+  expect(selects).toHaveLength(1);
+});

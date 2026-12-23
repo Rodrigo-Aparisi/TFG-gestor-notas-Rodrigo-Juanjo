@@ -26,7 +26,8 @@ export function createTurns(total: number, waitMs: number, maxWaiting = 30) {
     }
   };
 
-  const enter = (who: string): Promise<void> => {
+  const enter = (who: string, gone?: AbortSignal): Promise<void> => {
+    gone?.throwIfAborted();
     if (free(who)) {
       busy.add(who);
       return Promise.resolve();
@@ -38,21 +39,29 @@ export function createTurns(total: number, waitMs: number, maxWaiting = 30) {
       const waiter: Waiter = {
         who,
         start: () => {
-          clearTimeout(timer);
+          stop();
           busy.add(who);
           resolve();
         },
       };
-      const timer = setTimeout(() => {
+      const leave = () => {
+        stop();
         waiting.splice(waiting.indexOf(waiter), 1);
         reject(new BusyError());
-      }, waitMs);
+      };
+      const timer = setTimeout(leave, waitMs);
+      const stop = () => {
+        clearTimeout(timer);
+        gone?.removeEventListener('abort', leave);
+      };
+      gone?.addEventListener('abort', leave);
       waiting.push(waiter);
     });
   };
 
-  return async <T>(who: string, work: () => Promise<T>): Promise<T> => {
-    await enter(who);
+  /** Quien se va (`gone`) deja la cola y ya no consulta nada. */
+  return async <T>(who: string, work: () => Promise<T>, gone?: AbortSignal): Promise<T> => {
+    await enter(who, gone);
     try {
       return await work();
     } finally {

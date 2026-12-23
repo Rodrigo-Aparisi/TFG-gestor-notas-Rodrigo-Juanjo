@@ -9,6 +9,8 @@ export interface KeyScope {
   keyId: string;
   userId: string;
 }
+/** Lo que se lee en lugar de un enlace: el id de una nota que la llave no ve tampoco se da. */
+const UNSEEN = 'nota que esta llave no ve';
 type Db = Pick<PoolClient, 'query'>;
 
 /** Un argumento que no vale. Su texto es fijo y se le puede decir al asistente. */
@@ -102,6 +104,18 @@ export interface NoteFound {
   changed: string | null;
 }
 
+/** Un trozo de nota sin los ids de sus enlaces, tampoco los que el corte dejó a medias. */
+function fragmentOf(n: { fragment: string | null; before: boolean; after: boolean }): string {
+  let text = (n.fragment ?? '').replace(LINK, '(enlace a otra nota)');
+  if (n.before) {
+    text = text.replace(/^\[?[0-9a-f-]{0,36}\]{1,2}/i, '');
+  }
+  if (n.after) {
+    text = text.replace(/\[{1,2}[0-9a-f-]{0,36}\]?$/i, '');
+  }
+  return `${n.before ? '…' : ''}${text}${n.after ? '…' : ''}`;
+}
+
 const IMAGES = `(SELECT count(*)::int FROM note_attachments na
   JOIN attachments a ON a.id=na.attachment_id WHERE na.note_id=n.id AND a.state='active')`;
 
@@ -159,7 +173,7 @@ export async function searchNotes(
     notes: rows.map(n => ({
       id: n.id,
       title: noteName({ title: n.title, content: n.start ?? '' }, () => undefined),
-      fragment: `${n.before ? '…' : ''}${n.fragment ?? ''}${n.after ? '…' : ''}`,
+      fragment: fragmentOf(n),
       folders: n.folders,
       images: n.images,
       created: n.created,
@@ -193,9 +207,7 @@ export async function readNote(db: Db, scope: KeyScope, id: string): Promise<Not
   if (!note) {
     throw new AskError('Esa nota no existe o esta llave no la ve.');
   }
-  const ids = [
-    ...new Set([...note.content.matchAll(LINK)].map(found => found[1].toLowerCase())),
-  ].slice(0, MAX_LINKS);
+  const ids = [...new Set([...note.content.matchAll(LINK)].map(found => found[1].toLowerCase()))];
   const seen = ids.length
     ? (
         await db.query<{ id: string; title: string; content: string }>(
@@ -209,10 +221,15 @@ export async function readNote(db: Db, scope: KeyScope, id: string): Promise<Not
   return {
     ...note,
     title: noteName(note, link => titles.get(link)),
-    links: ids.flatMap(link => {
-      const title = titles.get(link);
-      return title === undefined ? [] : [{ id: link, title }];
-    }),
+    content: note.content.replace(LINK, (link, to: string) =>
+      titles.has(to.toLowerCase()) ? link : UNSEEN
+    ),
+    links: ids
+      .flatMap(link => {
+        const title = titles.get(link);
+        return title === undefined ? [] : [{ id: link, title }];
+      })
+      .slice(0, MAX_LINKS),
   };
 }
 

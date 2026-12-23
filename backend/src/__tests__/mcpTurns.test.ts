@@ -41,3 +41,21 @@ it('quien espera demasiado o no cabe en la cola se va, y un fallo devuelve el tu
   await expect(turn('a', () => Promise.reject(new Error('roto')))).rejects.toThrow('roto');
   await expect(turn('a', () => Promise.resolve(7))).resolves.toBe(7);
 });
+
+it('quien se va deja la cola en el momento y no llega a consultar', async () => {
+  const turn = createTurns(1, 60_000, 1);
+  const long = job();
+  const first = turn('a', long.work);
+  const gone = new AbortController();
+  const left = job();
+  const waiting = turn('b', left.work, gone.signal);
+  gone.abort();
+  await expect(waiting).rejects.toThrow(BusyError);
+  // Su sitio en la cola queda libre para otro.
+  const next = turn('c', () => Promise.resolve(7));
+  long.end();
+  await first;
+  await expect(next).resolves.toBe(7);
+  await expect(turn('b', left.work, gone.signal)).rejects.toThrow();
+  expect(left.work).not.toHaveBeenCalled();
+});

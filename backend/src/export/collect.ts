@@ -148,18 +148,20 @@ const readOnly = <T>(db: Pool, fn: (client: PoolClient) => Promise<T>): Promise<
     return fn(client);
   }, db);
 
-async function index(client: PoolClient, user: string) {
+async function index(client: PoolClient, user: string, limit?: AbortSignal) {
+  limit?.throwIfAborted();
   const folders = (
     await client.query<Folder>(
       'SELECT id,name,color FROM note_groups WHERE user_id=$1 ORDER BY position,id',
       [user]
     )
   ).rows;
-  const [own, shared, group] = [
-    (await client.query<Row>(OWN, [user])).rows,
-    (await client.query<Row>(SHARED, [user])).rows,
-    (await client.query<GroupRow>(GROUP, [user])).rows,
-  ];
+  limit?.throwIfAborted();
+  const own = (await client.query<Row>(OWN, [user])).rows;
+  limit?.throwIfAborted();
+  const shared = (await client.query<Row>(SHARED, [user])).rows;
+  limit?.throwIfAborted();
+  const group = (await client.query<GroupRow>(GROUP, [user])).rows;
   return { folders, items: place(folders, own, shared, group) };
 }
 
@@ -190,7 +192,7 @@ export async function collect(
   try {
     const manifest = (json = await Spool.open());
     return await readOnly(db, async client => {
-      const { folders, items } = await index(client, user);
+      const { folders, items } = await index(client, user, limit);
       const images = (await findImages(client, user, now, items, limit)).map(
         ({ bytes: _bytes, ...image }) => image
       );

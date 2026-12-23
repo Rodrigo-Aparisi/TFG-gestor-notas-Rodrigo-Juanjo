@@ -148,11 +148,13 @@ export async function holderOf(
   return r.rows[0];
 }
 
-/** Apunta el último uso, como mucho una vez por minuto. */
+/** Apunta el último uso, como mucho una vez por minuto. Si otra petición tiene la llave, no espera. */
 export async function noteUse(keyId: string, db: Pick<Pool, 'query'> = pool): Promise<void> {
   await db.query(
-    `UPDATE read_keys SET last_used_at=$2::timestamptz WHERE id=$1
-    AND (last_used_at IS NULL OR last_used_at<$2::timestamptz-interval '1 minute')`,
+    `UPDATE read_keys SET last_used_at=$2::timestamptz WHERE id IN (
+      SELECT id FROM read_keys WHERE id=$1
+      AND (last_used_at IS NULL OR last_used_at<$2::timestamptz-interval '1 minute')
+      FOR NO KEY UPDATE SKIP LOCKED)`,
     [keyId, sessionClock.now()]
   );
 }

@@ -134,6 +134,27 @@ it('apunta el último uso como mucho una vez por minuto', async () => {
   expect((await list())[0].lastUsedAt).toBe('2030-01-01T00:00:00.000Z');
 });
 
+it('apuntar el uso no espera a quien tiene la llave bloqueada', async () => {
+  const { key } = (await create().expect(201)).body;
+  const other = await f.db.pool.connect();
+  try {
+    await other.query('BEGIN');
+    await other.query('SELECT 1 FROM read_keys WHERE id=$1 FOR UPDATE', [key.id]);
+    const impatient = await f.db.pool.connect();
+    try {
+      await impatient.query("SET lock_timeout='200ms'");
+      await keys.noteUse(key.id, impatient as unknown as typeof f.db.pool);
+      await impatient.query('RESET lock_timeout');
+    } finally {
+      impatient.release();
+    }
+  } finally {
+    await other.query('ROLLBACK');
+    other.release();
+  }
+  expect((await list())[0].lastUsedAt).toBeNull();
+});
+
 it('borrar la cuenta borra sus llaves', async () => {
   const mine = await folder('Mía');
   await create({ allNotes: false, folderIds: [mine] }, 'Owner').expect(201);

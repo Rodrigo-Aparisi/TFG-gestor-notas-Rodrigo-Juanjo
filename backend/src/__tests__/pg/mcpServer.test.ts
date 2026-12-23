@@ -121,3 +121,54 @@ it('una llave no abre ninguna otra ruta', async () => {
     .set({ ...f.headers.Owner, Authorization: `Bearer ${token}` })
     .expect(403);
 });
+
+it.each([
+  [true, 0],
+  [false, 1],
+])('una petición en cola consulta solo si sigue ahí (se va: %s)', async (leaves, reads) => {
+  const { token } = await f.addKey();
+  const ask = {
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'tools/call',
+    params: { name: 'buscar_notas', arguments: {} },
+  };
+  const send = (signal?: AbortSignal) =>
+    fetch(`${base}/api/mcp`, {
+      method: 'POST',
+      signal,
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(ask),
+    }).then(r => r.text());
+  const settle = () => new Promise(done => setTimeout(done, 300));
+  const { pool } = await import('../../database'); // El de la web, no el de la prueba.
+  const blocker = await f.db.pool.connect();
+  let taken = 0;
+  const count = () => taken++;
+  try {
+    await blocker.query('BEGIN');
+    await blocker.query('LOCK TABLE notes IN ACCESS EXCLUSIVE MODE');
+    const first = send();
+    await settle();
+    const gone = new AbortController();
+    const second = send(gone.signal).catch(() => 'se fue');
+    await settle();
+    if (leaves) {
+      gone.abort();
+      await settle();
+    }
+    pool.on('acquire', count);
+    await blocker.query('ROLLBACK');
+    expect(await first).toContain('notas');
+    expect((await second) === 'se fue').toBe(leaves);
+    await settle();
+    expect(taken).toBe(reads);
+  } finally {
+    pool.off('acquire', count);
+    blocker.release();
+  }
+});
