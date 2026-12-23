@@ -72,7 +72,10 @@ for (const [name, viewport] of Object.entries({
     await expect(key).toContainText('Último uso:');
     await expect(section.getByLabel(/la llave sola/)).toHaveCount(0);
 
-    await key.getByRole('button', { name: 'Quitar la llave Claude en el portátil' }).click();
+    const quit = key.getByRole('button', { name: 'Quitar la llave Claude en el portátil' });
+    // El texto cabe en su botón: la caja puede estar en su sitio y el texto salirse.
+    expect(await quit.evaluate(b => b.scrollWidth - b.clientWidth)).toBeLessThanOrEqual(0);
+    await quit.click();
     await page.getByRole('button', { name: 'Quitar llave' }).click();
     await expect(key).toHaveCount(0);
     expect((await search(request, token)).status()).toBe(401);

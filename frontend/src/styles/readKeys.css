@@ -24,6 +24,10 @@
   overflow-wrap: anywhere;
 }
 
+.read-keys-list li > .btn {
+  flex-shrink: 0;
+}
+
 .read-keys-list p {
   margin: 4px 0 0;
   color: var(--color-muted);
