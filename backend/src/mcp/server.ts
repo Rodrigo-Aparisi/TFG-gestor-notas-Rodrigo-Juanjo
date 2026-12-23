@@ -57,22 +57,20 @@ const failed = (text: string): CallToolResult => ({
   isError: true,
 });
 
-/** Lo que se le dice al asistente. Al registro solo va el tipo de fallo, nunca su texto. */
-function failure(tool: string, error: unknown): CallToolResult {
+/** Lo que se le dice al asistente. Al registro solo van textos fijos, nunca datos del fallo. */
+function failure(error: unknown): CallToolResult {
   if (error instanceof AskError) {
     return failed(error.message);
   }
   if (error instanceof BusyError) {
-    logger.warn('[MCP] Sin turno', { tool });
+    logger.warn('[MCP] Sin turno');
     return failed('Hay demasiadas consultas a la vez. Prueba en unos segundos.');
   }
-  const code = (error as { code?: unknown } | null)?.code;
-  const sqlstate = typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code) ? code : undefined;
-  if (sqlstate === '57014') {
-    logger.warn('[MCP] Consulta demasiado larga', { tool });
+  if ((error as { code?: unknown } | null)?.code === '57014') {
+    logger.warn('[MCP] Consulta demasiado larga');
     return failed('La consulta tarda demasiado. Acótala con una carpeta o una fecha.');
   }
-  logger.error('[MCP] Consulta fallida', { tool, sqlstate });
+  logger.error('[MCP] Consulta fallida');
   return failed('No se ha podido consultar. Prueba otra vez dentro de un momento.');
 }
 
@@ -140,7 +138,7 @@ export function createReadServer(
         try {
           return said(await reading(holder, client => work(client, ask as T), db, gone));
         } catch (error) {
-          return failure(name, error);
+          return failure(error);
         }
       }
     );
