@@ -84,7 +84,7 @@ export async function createReadKey(
     if (!user || user.auth_version !== who.authVersion || !open.rowCount) {
       throw new UnauthorizedError('Sesión no válida', 'SESSION_REVOKED');
     }
-    await reauthenticate(user.password, input.password);
+    await reauthenticate(who.id, user.password, input.password);
     const held = await c.query('SELECT 1 FROM read_keys WHERE user_id=$1', [who.id]);
     if ((held.rowCount ?? 0) >= MAX_READ_KEYS) {
       throw new ConflictError(

@@ -5,6 +5,8 @@ const root = path.resolve(__dirname, '../../..');
 const safe: Record<string, string[]> = {
   'backend/src/index.ts': [
     'result.rowCount',
+    // Nombres de las variables de entorno que no valen, nunca sus valores.
+    'invalid',
     'env.PORT',
     'uploadsDir',
     'env.NODE_ENV',

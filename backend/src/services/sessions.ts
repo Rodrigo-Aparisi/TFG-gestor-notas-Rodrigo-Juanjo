@@ -2,6 +2,7 @@ import bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
 import { Pool, PoolClient } from 'pg';
 import { pool } from '../database';
+import { checkPassword } from './passwordAttempts';
 import {
   AppError,
   BadRequestError,
@@ -297,7 +298,7 @@ export function createSessionService(db: Pool, clock: () => Date = () => session
         if (!valid(s, u, now) || p.ver !== u.auth_version) {
           throw denied();
         }
-        if (!(await bcrypt.compare(input.currentPassword, u.password))) {
+        if (!(await checkPassword(u.id, () => bcrypt.compare(input.currentPassword, u.password)))) {
           throw new UnauthorizedError('Contraseña actual incorrecta');
         }
         // Contra el hash, como al recuperarla: bcrypt solo mira los primeros 72 bytes.

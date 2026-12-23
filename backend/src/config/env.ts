@@ -196,11 +196,22 @@ export type DbEnv = z.infer<typeof dbEnvSchema>;
 export type MailEnv = z.infer<typeof mailEnvSchema>;
 export type RateLimitEnv = z.infer<typeof rateLimitEnvSchema>;
 
+/** Lleva aparte los nombres de las variables que fallan: el mensaje puede citar valores. */
+export class InvalidEnvError extends Error {
+  constructor(
+    message: string,
+    readonly names: string[]
+  ) {
+    super(message);
+  }
+}
+
 function parse<T>(schema: z.ZodType<T, unknown>, source: NodeJS.ProcessEnv): T {
   const result = schema.safeParse(source);
   if (!result.success) {
     const errors = result.error.issues.map(e => `  ${e.path.join('.')}: ${e.message}`).join('\n');
-    throw new Error(`Invalid environment variables:\n${errors}`);
+    const names = result.error.issues.map(e => String(e.path[0] ?? '')).filter(Boolean);
+    throw new InvalidEnvError(`Invalid environment variables:\n${errors}`, [...new Set(names)]);
   }
   return result.data;
 }

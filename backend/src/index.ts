@@ -5,7 +5,7 @@ import { attachmentRepository } from './attachments/runtime';
 // cargan después de validar, porque database.ts construye el pool al importarse.
 import './config/loadEnv';
 import { logger } from './config/logger';
-import { AppEnv, startupWarnings, validateEnv } from './config/env';
+import { AppEnv, InvalidEnvError, startupWarnings, validateEnv } from './config/env';
 import { ensureUploadDirs, getUploadsDir } from './config/uploads';
 import type { ScheduledTask } from './utils/shutdown';
 
@@ -19,7 +19,8 @@ async function main(): Promise<void> {
   try {
     env = validateEnv();
   } catch (err) {
-    logger.error('[STARTUP] Configuración de entorno inválida');
+    const invalid = err instanceof InvalidEnvError ? err.names.join(', ') : 'desconocida';
+    logger.error(`[STARTUP] Configuración de entorno inválida: ${invalid}`);
     process.exit(1);
   }
   for (const warning of startupWarnings(env)) {

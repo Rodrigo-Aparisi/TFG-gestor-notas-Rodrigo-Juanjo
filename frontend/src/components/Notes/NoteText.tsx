@@ -55,6 +55,8 @@ interface NoteTextProps {
   autofocus: boolean;
   /** Las imágenes de la nota: las que tienen sitio en el texto se ven en él. */
   images?: { id: string; url: string }[];
+  /** Quien la comparte no enseña sus imágenes: las del texto faltan por eso, no por quitadas. */
+  imagesHidden?: boolean;
   onOpenLink: (id: string) => void;
   /** Se ha escrito `[[`: quien escribe quiere enlazar una nota. */
   onWantLink?: () => void;
@@ -69,6 +71,8 @@ const linksChanged = StateEffect.define<null>();
 const openLink = Facet.define<(id: string) => void>();
 /** De id a dirección. */
 const pictures = Facet.define<ReadonlyMap<string, string>>();
+/** Lo que se dice donde va una imagen que no ha llegado con la nota. */
+const missingPicture = Facet.define<string>();
 
 type Editing = (text: string, from: number, to: number) => TextEdit | null;
 const command =
@@ -170,12 +174,13 @@ class LinkName extends WidgetType {
 class Picture extends WidgetType {
   constructor(
     readonly url: string | undefined,
+    readonly missing: string,
     readonly readOnly: boolean
   ) {
     super();
   }
-  eq({ url, readOnly }: Picture) {
-    return url === this.url && readOnly === this.readOnly;
+  eq({ url, missing, readOnly }: Picture) {
+    return url === this.url && missing === this.missing && readOnly === this.readOnly;
   }
   toDOM(view: EditorView) {
     const place = document.createElement('span');
@@ -200,7 +205,7 @@ class Picture extends WidgetType {
         }
         view.requestMeasure();
       });
-    } else say('Imagen quitada');
+    } else say(this.missing);
     if (!this.readOnly) {
       const remove = document.createElement('button');
       remove.type = 'button';
@@ -286,7 +291,11 @@ function decorate(view: EditorView): { all: DecorationSet; marks: DecorationSet 
       for (const { from, to, id } of imagesIn(line.text))
         mark(
           Decoration.replace({
-            widget: new Picture(state.facet(pictures)[0]?.get(id), state.readOnly),
+            widget: new Picture(
+              state.facet(pictures)[0]?.get(id),
+              state.facet(missingPicture)[0],
+              state.readOnly
+            ),
           }).range(line.from + from, line.from + to)
         );
       if (text.length > LONG_LINE) continue;
@@ -313,7 +322,8 @@ const look = ViewPlugin.fromClass(
       const { docChanged, selectionSet, viewportChanged, focusChanged, view, changes } = update;
       const modeChanged =
         update.startState.readOnly !== update.state.readOnly ||
-        update.startState.facet(pictures) !== update.state.facet(pictures);
+        update.startState.facet(pictures) !== update.state.facet(pictures) ||
+        update.startState.facet(missingPicture)[0] !== update.state.facet(missingPicture)[0];
       const renamed = update.transactions.some(({ effects }) =>
         effects.some(effect => effect.is(linksChanged))
       );
@@ -333,8 +343,14 @@ const look = ViewPlugin.fromClass(
   }
 );
 
-const mode = (readOnly: boolean, autofocus: boolean, shown: ReadonlyMap<string, string>) => [
+const mode = (
+  readOnly: boolean,
+  autofocus: boolean,
+  shown: ReadonlyMap<string, string>,
+  hidden: boolean
+) => [
   pictures.of(shown),
+  missingPicture.of(hidden ? 'Imagen no compartida' : 'Imagen quitada'),
   EditorState.readOnly.of(readOnly),
   EditorView.editable.of(!readOnly),
   placeholder(readOnly ? '' : 'Escribe aquí'),
@@ -362,7 +378,20 @@ const wantsLink = ({ docChanged, state, transactions }: ViewUpdate) => {
 
 /** El texto de la nota: se escribe Markdown y se ve con formato. Guarda exactamente lo escrito. */
 export const NoteText = forwardRef<NoteTextHandle, NoteTextProps>(
-  ({ value, onChange, onBlur, readOnly, autofocus, images = [], onOpenLink, onWantLink }, ref) => {
+  (
+    {
+      value,
+      onChange,
+      onBlur,
+      readOnly,
+      autofocus,
+      images = [],
+      imagesHidden = false,
+      onOpenLink,
+      onWantLink,
+    },
+    ref
+  ) => {
     const place = useRef<HTMLDivElement>(null);
     const view = useRef<EditorView>();
     const modes = useRef(new Compartment()).current;
@@ -371,7 +400,7 @@ export const NoteText = forwardRef<NoteTextHandle, NoteTextProps>(
     // La lista llega nueva en cada pintado: solo cuenta si cambia lo que dice.
     const listed = JSON.stringify(images.map(({ id, url }) => [id.toLowerCase(), url]));
     const shown = useMemo(() => new Map(JSON.parse(listed) as [string, string][]), [listed]);
-    const initial = useRef({ value, readOnly, autofocus, shown }).current;
+    const initial = useRef({ value, readOnly, autofocus, shown, imagesHidden }).current;
 
     useLayoutEffect(() => {
       const editor = new EditorView({
@@ -397,7 +426,9 @@ export const NoteText = forwardRef<NoteTextHandle, NoteTextProps>(
             EditorView.lineWrapping,
             openLink.of(id => calls.current.onOpenLink(id)),
             look,
-            modes.of(mode(initial.readOnly, initial.autofocus, initial.shown)),
+            modes.of(
+              mode(initial.readOnly, initial.autofocus, initial.shown, initial.imagesHidden)
+            ),
             EditorView.updateListener.of(update => {
               if (
                 update.docChanged &&
@@ -415,8 +446,10 @@ export const NoteText = forwardRef<NoteTextHandle, NoteTextProps>(
     }, [initial, modes]);
 
     useLayoutEffect(() => {
-      view.current?.dispatch({ effects: modes.reconfigure(mode(readOnly, autofocus, shown)) });
-    }, [modes, readOnly, autofocus, shown]);
+      view.current?.dispatch({
+        effects: modes.reconfigure(mode(readOnly, autofocus, shown, imagesHidden)),
+      });
+    }, [modes, readOnly, autofocus, shown, imagesHidden]);
 
     const links = useNoteLinks();
     useLayoutEffect(() => {

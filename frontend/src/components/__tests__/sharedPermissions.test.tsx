@@ -97,6 +97,17 @@ it('una imagen puesta en el texto se ve en su sitio, no como quitada ni otra vez
   expect(screen.queryByText('Imagen quitada')).toBeNull();
   expect(document.querySelector('.note-editor-images img')).toBeNull();
 });
+it('una imagen del texto que no se comparte lo dice, y no que la hayan quitado', () => {
+  const id = '22222222-2222-4222-8222-222222222222';
+  const hidden = { ...note, content: `antes ![[img:${id}]]`, images: [], include_images: false };
+  const view = render(<Open note={hidden} />, { wrapper: MemoryRouter });
+  expect(screen.getByText('Imagen no compartida')).toBeTruthy();
+  expect(screen.queryByText('Imagen quitada')).toBeNull();
+  // Compartidas ya las imágenes, si sigue faltando es que la han quitado.
+  view.rerender(<Open note={{ ...hidden, include_images: true }} />);
+  expect(screen.getByText('Imagen quitada')).toBeTruthy();
+  expect(screen.queryByText('Imagen no compartida')).toBeNull();
+});
 it('el editor ve imágenes pero solo guarda título y contenido', async () => {
   render(<Open note={note} />, { wrapper: MemoryRouter });
   expect(document.querySelector('.note-editor-images img')).toBeTruthy();

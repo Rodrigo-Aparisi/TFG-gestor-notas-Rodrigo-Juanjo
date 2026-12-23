@@ -50,6 +50,7 @@ const SharedEditor: React.FC<SharedEditorProps> = ({
         readOnly={note.can_edit !== true}
         caption={sharedCaption(note)}
         images={sharedImages(note).map(url => ({ id: url.slice(url.lastIndexOf('/') + 1), url }))}
+        imagesHidden={!note.include_images}
         menu={sharedMenu(note, onLeave, onExport)}
       />
     </NoteEditorHost>

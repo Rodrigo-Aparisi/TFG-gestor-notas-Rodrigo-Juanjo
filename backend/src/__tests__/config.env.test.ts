@@ -71,6 +71,16 @@ describe('validateEnv', () => {
     const { validateEnv } = jest.requireActual('../config/env');
     expect(() => validateEnv()).toThrow('Invalid environment variables');
   });
+
+  it('lleva los nombres de las que fallan, sin repetir y sin sus valores', () => {
+    let names: string[] = [];
+    try {
+      validateEnv({ DB_USER: 'u', DB_PASSWORD: 'p', DB_NAME: 'n', JWT_SECRET: 'corto-secreto' });
+    } catch (e) {
+      names = (e as { names: string[] }).names;
+    }
+    expect(names.sort()).toEqual(['DB_HOST', 'JWT_SECRET']);
+  });
 });
 
 describe('validateEnv: variables del arranque (K-11, K-20, K-88)', () => {

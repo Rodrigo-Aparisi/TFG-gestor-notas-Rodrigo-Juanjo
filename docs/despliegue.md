@@ -334,7 +334,7 @@ for k in ALLOWED_ORIGINS APP_URL API_URL; do if grep -q "^$k=." .env; then echo 
 
 Retirar o revisar cada RATE_LIMIT_* configurada frente a B15; ya actúan en todos los entornos. Estos son los máximos y ventanas predeterminados, no valores del servidor. Los máximos vacíos usan el predeterminado; las ventanas son milisegundos positivos y no admiten vacío:
 
-- RATE_LIMIT_LOGIN_MAX (10 por cuenta normalizada) y RATE_LIMIT_LOGIN_IP_MAX (100 por IP): fallos de login (401 o abortos), con RATE_LIMIT_LOGIN_MS (15 min).
+- RATE_LIMIT_LOGIN_MAX (10 por cuenta normalizada) y RATE_LIMIT_LOGIN_IP_MAX (100 por IP): fallos de login (401 o abortos), con RATE_LIMIT_LOGIN_MS (15 min). El mismo máximo por cuenta y la misma ventana, contados aparte, limitan las contraseñas falladas con la sesión abierta (cambiar la cuenta o darla de baja, ceder, dejar o eliminar un grupo y crear una llave).
 - RATE_LIMIT_PASSWORD_RESET_MAX (3 por cuenta normalizada) y RATE_LIMIT_RESET_IP_MAX (100 por IP): solicitudes de recuperación, con RATE_LIMIT_RESET_MS (1 h).
 - RATE_LIMIT_PASSWORD_VALIDATE_MAX y RATE_LIMIT_PASSWORD_RESET_CONFIRM_MAX (30 cada uno por IP): validaciones del enlace y confirmaciones de contraseña, contadas por separado con RATE_LIMIT_LOGIN_MS (15 min).
 - RATE_LIMIT_GENERAL_MAX (300 peticiones API por usuario), RATE_LIMIT_STRICT_MAX (30 operaciones sensibles en users/search-users por usuario), RATE_LIMIT_UPLOADS_MAX (120 peticiones de medios por usuario) y RATE_LIMIT_IP_MAX (6000 peticiones API por IP, salvo salud): con RATE_LIMIT_MINUTE_MS (1 min).

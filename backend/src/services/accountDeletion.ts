@@ -23,7 +23,7 @@ async function inspectLocked(
   if (!u) {
     throw new NotFoundError('Usuario no encontrado');
   }
-  await reauthenticate(u.password, password);
+  await reauthenticate(userId, u.password, password);
   return (
     await c.query<{ id: string; name: string }>(
       'SELECT id,name FROM user_groups WHERE owner_id=$1 ORDER BY id',

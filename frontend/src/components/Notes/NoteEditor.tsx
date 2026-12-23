@@ -31,6 +31,8 @@ interface NoteEditorProps<T extends DraftNote> {
   /** De quién es o en qué carpeta está. */
   caption?: React.ReactNode;
   images?: EditorImage[];
+  /** Quien la comparte no enseña sus imágenes. */
+  imagesHidden?: boolean;
   onAddImage?: (file: File) => void;
   onDeleteImage?: (id: string) => void;
   uploading?: boolean;
@@ -64,6 +66,7 @@ export function NoteEditor<T extends DraftNote>({
   readOnly = false,
   caption,
   images = [],
+  imagesHidden,
   onAddImage,
   onDeleteImage,
   uploading = false,
@@ -218,6 +221,7 @@ export function NoteEditor<T extends DraftNote>({
           readOnly={readOnly}
           autofocus={startInText && !inHistory}
           images={images}
+          imagesHidden={imagesHidden}
           onOpenLink={onOpenLink}
           onWantLink={canLink ? () => setLinking(true) : undefined}
         />

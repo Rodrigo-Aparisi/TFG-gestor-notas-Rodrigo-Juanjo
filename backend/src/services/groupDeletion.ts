@@ -13,7 +13,7 @@ export async function deleteGroupSafely(
     if (role !== 'owner' || owner !== actor) {
       throw new ForbiddenError('Solo el propietario puede eliminar el grupo');
     }
-    await reauthenticate(hash, password);
+    await reauthenticate(actor, hash, password);
     if (confirmed !== true) {
       throw new BadRequestError('Confirma que se elimina el contenido de todos los miembros');
     }

@@ -2,13 +2,14 @@ import bcrypt from 'bcrypt';
 import { PoolClient } from 'pg';
 import { attachmentRepository } from '../attachments/runtime';
 import { lockPrincipals } from './groupLocks';
+import { checkPassword } from './passwordAttempts';
 import { TextChange, saveNoteText } from './noteHistory';
 import { BadRequestError, ForbiddenError, NotFoundError, ConflictError } from '../errors/AppError';
-export async function reauthenticate(hash: string, password: unknown) {
+export async function reauthenticate(userId: string, hash: string, password: unknown) {
   if (typeof password !== 'string' || password.length === 0) {
     throw new BadRequestError('La contraseña actual es obligatoria');
   }
-  if (!(await bcrypt.compare(password, hash))) {
+  if (!(await checkPassword(userId, () => bcrypt.compare(password, hash)))) {
     throw new ForbiddenError('Contraseña incorrecta', 'REAUTH_FAILED');
   }
 }
@@ -50,7 +51,7 @@ export async function transferGroup(
     if (role !== 'owner' || owner !== actor) {
       throw new ForbiddenError('Solo el propietario puede transferir la propiedad');
     }
-    await reauthenticate(hash, password);
+    await reauthenticate(actor, hash, password);
     if (
       !(
         await c.query('SELECT 1 FROM group_members WHERE group_id=$1 AND user_id=$2', [
@@ -93,7 +94,7 @@ export async function leaveGroup(
         if (successor.id === actor) {
           throw new BadRequestError('Selecciona otro miembro activo');
         }
-        await reauthenticate(hash, successor.password);
+        await reauthenticate(actor, hash, successor.password);
         if (
           !(
             await c.query('SELECT 1 FROM group_members WHERE group_id=$1 AND user_id=$2', [
