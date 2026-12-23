@@ -99,16 +99,15 @@ it.each(['mía', 'otra'])('el conflicto conserva lo mío hasta elegir %s', async
   }
 });
 
-it('el título vacío permanece y el contenido sí se guarda', async () => {
+it('el título se puede dejar vacío', async () => {
   const { result, save } = mount();
   act(() => {
     result.current.setField(note, 'title', '');
     result.current.setField(note, 'content', 'Contenido');
   });
   await act(() => result.current.commit(note));
-  expect(result.current.valueOf(note, 'title')).toBe('');
-  expect(save).toHaveBeenCalledWith('n', { content: 'Contenido' }, 1);
-  expect(result.current.message(note.id)).toBe('El título no puede estar vacío');
+  expect(save).toHaveBeenCalledExactlyOnceWith('n', { title: '', content: 'Contenido' }, 1);
+  expect(result.current.state(note.id)).toBe('saved');
 });
 
 it('caducar y volver a entrar conserva la versión; otra cuenta nunca ve el texto', async () => {

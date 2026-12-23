@@ -8,6 +8,16 @@ export type SaveNote<T extends DraftNote> = (
   fields: DraftFields,
   version?: number
 ) => Promise<T>;
+/**
+ * Una nota que aún no existe en el servidor. Su primer guardado la crea: `save` recibe este id
+ * provisional y devuelve la nota con el suyo.
+ */
+export const newNoteId = () => `new:${crypto.randomUUID()}`;
+export const isNewNoteId = (id: string) => id.startsWith('new:');
+export interface CloseNote {
+  hasImages: (id: string) => boolean;
+  trash: (id: string) => Promise<void>;
+}
 export interface DraftEntry {
   key: string;
   base: DraftNote;
@@ -18,15 +28,23 @@ export interface DraftEntry {
   savedAt?: number;
   other?: DraftNote;
   queue: Promise<void>;
+  waiting: number;
+  /** Creada desde el editor que sigue abierto: si se cierra vacía, va a la papelera. */
+  born?: boolean;
+  closing?: boolean;
+  again?: () => Promise<void>;
 }
 const entries = new Map<string, DraftEntry>();
-const mountedCards = new Map<string, Set<symbol>>();
+const mountedCards = new Map<symbol, string>();
+/** De la clave provisional de una nota nueva a la definitiva. */
+const renamed = new Map<string, string>();
 const listeners = new Set<() => void>();
 let owner: string | null = null;
 let active = false;
 let revision = 0;
 let generation = 0;
 let guarding = false;
+const resolve = (key: string) => renamed.get(key) ?? key;
 const pending = (entry: DraftEntry) =>
   Object.keys(entry.fields).length > 0 || entry.state === 'saving';
 const beforeUnload = (event: BeforeUnloadEvent) => {
@@ -51,6 +69,92 @@ function current(note: DraftNote, entry?: DraftEntry): DraftNote {
     ? entry.base
     : note;
 }
+const isBlank = ({ fields, base }: DraftEntry) =>
+  !(fields.title ?? base.title ?? '').trim() && !(fields.content ?? base.content ?? '').trim();
+function rename(entry: DraftEntry, from: string, to: string) {
+  const key = entry.key.slice(0, -from.length) + to;
+  // Si la nota ya se abrió desde la lista y tiene su propio borrador, ese no se pisa.
+  const other = entries.get(key);
+  if (other && pending(other)) return;
+  entries.delete(entry.key);
+  renamed.set(entry.key, key);
+  entry.key = key;
+  entries.set(key, entry);
+}
+const isLive = (entry: DraftEntry, epoch: number) =>
+  active && epoch === generation && entries.get(entry.key) === entry;
+/** Una sola petición a la vez por nota: cada paso espera al anterior. */
+function enqueue(entry: DraftEntry, step: () => Promise<void>): Promise<void> {
+  entry.waiting++;
+  const run = async () => {
+    try {
+      await step();
+    } finally {
+      entry.waiting--;
+    }
+  };
+  entry.queue = entry.queue.then(run, run);
+  return entry.queue;
+}
+async function write<T extends DraftNote>(
+  entry: DraftEntry,
+  note: T,
+  save: SaveNote<T>,
+  epoch: number,
+  { retry = false, force = false } = {}
+): Promise<void> {
+  const fresh = isNewNoteId(entry.base.id);
+  if (!isLive(entry, epoch) || (!retry && (entry.state === 'error' || entry.state === 'conflict')))
+    return;
+  const fields = { ...entry.fields };
+  for (const field of ['title', 'content'] as const) {
+    if (fields[field] === (entry.base[field] ?? '')) {
+      delete fields[field];
+      delete entry.fields[field];
+    }
+  }
+  entry.message = '';
+  if (fresh ? !force && isBlank(entry) : !Object.keys(fields).length) {
+    entry.state = 'idle';
+    emit();
+    return;
+  }
+  entry.state = 'saving';
+  emit();
+  try {
+    const saved = await save(entry.base.id, fields, entry.base.version);
+    if (!isLive(entry, epoch)) return;
+    if (!saved?.id || (!fresh && saved.id !== entry.base.id))
+      throw new Error('Respuesta de guardado inválida');
+    entry.base = saved;
+    if (fresh) {
+      entry.born = true;
+      rename(entry, note.id, saved.id);
+    }
+    for (const field of ['title', 'content'] as const) {
+      if (fields[field] !== undefined && entry.fields[field] === fields[field])
+        delete entry.fields[field];
+    }
+    entry.other = undefined;
+    entry.state = Object.keys(entry.fields).length ? 'idle' : 'saved';
+    entry.savedAt = performance.now(); // no depende de la hora del equipo
+  } catch (error) {
+    if (!isLive(entry, epoch)) return;
+    const data = error as { note?: DraftNote; response?: { data?: { note?: DraftNote } } };
+    const other = data.note ?? data.response?.data?.note;
+    if (getErrorCode(error) === 'NOTE_CONFLICT' && other) {
+      entry.other = other;
+      entry.state = 'conflict';
+      entry.message = 'La nota ha cambiado. Tu texto sigue aquí.';
+    } else {
+      entry.state = 'error';
+      entry.message = [403, 404].includes(getErrorStatus(error) ?? 0)
+        ? 'La nota ya no está disponible. Puedes copiar tu texto o descartar el borrador.'
+        : 'No se ha guardado';
+    }
+  }
+  emit();
+}
 
 export const draftStore = {
   subscribe(fn: () => void) {
@@ -64,6 +168,7 @@ export const draftStore = {
   activate(account: string) {
     if (owner !== account) {
       entries.clear();
+      renamed.clear();
       mountedCards.clear();
       generation++;
     }
@@ -80,11 +185,13 @@ export const draftStore = {
         entry.state = 'error';
         entry.message = 'No se ha guardado. Inicia sesión para reintentar.';
         entry.queue = Promise.resolve();
+        entry.closing = false;
       }
     emit();
   },
   clear() {
     entries.clear();
+    renamed.clear();
     mountedCards.clear();
     owner = null;
     active = false;
@@ -96,22 +203,21 @@ export const draftStore = {
   mountCard(key: string) {
     if (!active) return () => {};
     const token = Symbol();
-    const cards = mountedCards.get(key) ?? new Set<symbol>();
-    cards.add(token);
-    mountedCards.set(key, cards);
+    mountedCards.set(token, key);
     emit();
     return () => {
-      cards.delete(token);
-      if (!cards.size && mountedCards.get(key) === cards) mountedCards.delete(key);
+      mountedCards.delete(token);
       emit();
     };
   },
-  isCardMounted: (key: string) => mountedCards.has(key),
-  get: (key: string) => (active ? entries.get(key) : undefined),
-  savedAt: (key: string) => (active ? entries.get(key)?.savedAt : undefined),
+  isCardMounted: (key: string) =>
+    Array.from(mountedCards.values()).some(mounted => resolve(mounted) === resolve(key)),
+  resolve,
+  get: (key: string) => (active ? entries.get(resolve(key)) : undefined),
+  savedAt: (key: string) => (active ? entries.get(resolve(key))?.savedAt : undefined),
   discard(key: string) {
     if (active) {
-      entries.delete(key);
+      entries.delete(resolve(key));
       emit();
     }
   },
@@ -123,22 +229,27 @@ export const draftStore = {
       ''
     );
   },
+  /** El borrador en marcha de una nota, o uno nuevo que parte de lo último que se conoce de ella. */
+  open(note: DraftNote, key: string): DraftEntry {
+    const previous = entries.get(resolve(key));
+    if (previous && (pending(previous) || previous.waiting)) return previous;
+    const entry: DraftEntry = {
+      key: resolve(key),
+      source: note,
+      base: current(note, previous),
+      fields: {},
+      state: 'idle',
+      message: '',
+      queue: Promise.resolve(),
+      waiting: 0,
+      born: previous?.born,
+    };
+    entries.set(entry.key, entry);
+    return entry;
+  },
   set(note: DraftNote, key: string, field: 'title' | 'content', value: string) {
     if (!active) return;
-    let entry = entries.get(key);
-    if (!entry || !pending(entry)) {
-      const base = current(note, entry);
-      entry = {
-        key,
-        source: note,
-        base,
-        fields: {},
-        state: 'idle',
-        message: '',
-        queue: Promise.resolve(),
-      };
-      entries.set(key, entry);
-    }
+    const entry = this.open(note, key);
     entry.fields[field] = value;
     if (entry.state !== 'saving' && value === (entry.base[field] ?? '')) delete entry.fields[field];
     if (entry.state === 'saved' || entry.state === 'error') {
@@ -151,62 +262,52 @@ export const draftStore = {
     note: T,
     key: string,
     save: SaveNote<T>,
-    retry = false
+    { retry = false, force = false } = {}
   ): Promise<void> {
     const entry = this.get(key);
     if (!entry) return Promise.resolve();
     const epoch = generation;
-    const valid = () => active && epoch === generation && entries.get(key) === entry;
-    const run = async () => {
-      if (!valid() || (!retry && (entry.state === 'error' || entry.state === 'conflict'))) return;
-      const fields = { ...entry.fields };
-      for (const field of ['title', 'content'] as const) {
-        if (fields[field] === (entry.base[field] ?? '')) {
-          delete fields[field];
-          delete entry.fields[field];
-        }
-      }
-      const emptyTitle = fields.title !== undefined && !fields.title.trim();
-      if (emptyTitle) delete fields.title;
-      entry.message = emptyTitle ? 'El título no puede estar vacío' : '';
-      if (!Object.keys(fields).length) {
-        entry.state = emptyTitle ? 'error' : 'idle';
+    entry.again = () => this.commit(note, key, save, { retry: true, force });
+    const run = () => write(entry, note, save, epoch, { retry, force });
+    return enqueue(entry, run);
+  },
+  /** Crea ya una nota nueva, aunque no tenga texto. Devuelve su id, o nada si no se pudo. */
+  async create<T extends DraftNote>(note: T, key: string, save: SaveNote<T>) {
+    if (!active) return undefined;
+    const entry = this.open(note, key);
+    await this.commit(note, key, save, { retry: true, force: isNewNoteId(entry.base.id) });
+    return isNewNoteId(entry.base.id) ? undefined : entry.base.id;
+  },
+  /**
+   * Guarda lo último al cerrar el editor. Espera su turno: si la nota se está creando, decide
+   * cuando ya existe. Una nota nueva que se queda vacía se descarta o va a la papelera.
+   */
+  close<T extends DraftNote>(
+    note: T,
+    key: string,
+    save: SaveNote<T>,
+    { hasImages, trash }: CloseNote
+  ): Promise<void> {
+    const entry = this.get(key);
+    if (!entry) return Promise.resolve();
+    const epoch = generation;
+    entry.closing = true;
+    emit();
+    const finish = async () => {
+      if (!isLive(entry, epoch)) return;
+      const fresh = isNewNoteId(entry.base.id);
+      if (isBlank(entry) && (fresh || (entry.born && !hasImages(entry.base.id)))) {
+        entries.delete(entry.key);
         emit();
+        if (!fresh) await trash(entry.base.id);
         return;
       }
-      entry.state = 'saving';
-      emit();
-      try {
-        const saved = await save(note.id, fields, entry.base.version);
-        if (!valid()) return;
-        if (!saved || saved.id !== note.id) throw new Error('Respuesta de guardado inválida');
-        entry.base = saved;
-        for (const field of ['title', 'content'] as const) {
-          if (fields[field] !== undefined && entry.fields[field] === fields[field])
-            delete entry.fields[field];
-        }
-        entry.other = undefined;
-        entry.state = emptyTitle ? 'error' : Object.keys(entry.fields).length ? 'idle' : 'saved';
-        entry.savedAt = performance.now(); // no depende de la hora del equipo
-      } catch (error) {
-        if (!valid()) return;
-        const data = error as { note?: DraftNote; response?: { data?: { note?: DraftNote } } };
-        const other = data.note ?? data.response?.data?.note;
-        if (getErrorCode(error) === 'NOTE_CONFLICT' && other) {
-          entry.other = other;
-          entry.state = 'conflict';
-          entry.message = 'La nota ha cambiado. Tu texto sigue aquí.';
-        } else {
-          entry.state = 'error';
-          entry.message = [403, 404].includes(getErrorStatus(error) ?? 0)
-            ? 'La nota ya no está disponible. Puedes copiar tu texto o descartar el borrador.'
-            : 'No se ha guardado';
-        }
-      }
+      await write(entry, note, save, epoch);
+      entry.born = false;
+      entry.closing = false;
       emit();
     };
-    entry.queue = entry.queue.then(run, run);
-    return entry.queue;
+    return enqueue(entry, finish);
   },
   useMine<T extends DraftNote>(note: T, key: string, save: SaveNote<T>) {
     const entry = this.get(key);
@@ -214,7 +315,7 @@ export const draftStore = {
     entry.base = entry.other;
     entry.other = undefined;
     entry.state = 'idle';
-    return this.commit(note, key, save, true);
+    return this.commit(note, key, save, { retry: true });
   },
   takeOther(key: string) {
     const entry = this.get(key);

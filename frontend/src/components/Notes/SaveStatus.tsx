@@ -68,7 +68,11 @@ export default function SaveStatus<T extends DraftNote>({
 
 export function PendingDrafts() {
   useSyncExternalStore(draftStore.subscribe, draftStore.snapshot);
-  const entries = draftStore.pending().filter(entry => !draftStore.isCardMounted(entry.key));
+  const entries = draftStore
+    .pending()
+    .filter(
+      entry => !entry.closing && entry.state !== 'saving' && !draftStore.isCardMounted(entry.key)
+    );
   if (!entries.length) return null;
   return (
     <details className="pending-drafts">
@@ -79,6 +83,7 @@ export function PendingDrafts() {
           <input
             aria-label="Título del borrador"
             readOnly
+            placeholder="Sin título"
             value={entry.fields.title ?? entry.base.title}
           />
           <textarea
@@ -86,6 +91,11 @@ export function PendingDrafts() {
             readOnly
             value={entry.fields.content ?? entry.base.content ?? ''}
           />
+          {entry.state === 'error' && entry.again && (
+            <button type="button" onClick={() => void entry.again?.()}>
+              Reintentar
+            </button>
+          )}
           <button type="button" onClick={() => draftStore.discard(entry.key)}>
             Descartar borrador
           </button>
