@@ -86,7 +86,7 @@ const BulkActionsMenu: React.FC<BulkActionsMenuProps> = ({
           title="Eliminar notas seleccionadas"
         >
           <LocalIcon className="fas fa-trash" />
-          Eliminar seleccionadas
+          Eliminar
         </button>
       </div>
     </div>

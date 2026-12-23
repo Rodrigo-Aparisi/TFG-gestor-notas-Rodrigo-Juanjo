@@ -1,0 +1,121 @@
+import { Link } from 'react-router-dom';
+import { AiOutlineUser } from 'react-icons/ai';
+import { FaBell, FaCalendarWeek, FaPlus, FaStickyNote, FaTrash, FaUsers } from 'react-icons/fa';
+import { useAuth } from '../../contexts/AuthContext';
+import { useFolders } from '../../contexts/FoldersContext';
+import { useProfileImage } from '../../hooks/useProfileImage';
+import { FolderMenu, ownFolders } from '../Notes/FolderMenu';
+import { FoldersStatus } from '../Notes/FoldersStatus';
+import { PrivateImage } from '../PrivateImage';
+import type { BarProps } from './Navigation';
+
+/** La barra lateral del ordenador: tus notas y carpetas, lo compartido y tu cuenta. */
+export function Sidebar({ page, onNewNote, onWeek, weekOpen }: BarProps) {
+  const { user } = useAuth();
+  const { groups, activeGroup, newFolder } = useFolders();
+  const { profileImageUrl, imageLoaded, imageError } = useProfileImage();
+  const own = ownFolders(groups);
+  const current = (here: boolean) => (here ? 'page' : undefined);
+
+  return (
+    <nav className="sidebar" aria-label="Principal">
+      <Link to="/" className="sidebar-logo" aria-label="Ir a la página principal">
+        <img src="/sandalias_aladas.svg" alt="" />
+        <span>Olympus Scribe</span>
+      </Link>
+      <button type="button" className="btn-primary sidebar-new" onClick={onNewNote}>
+        <FaPlus aria-hidden />
+        Nueva nota
+      </button>
+
+      <Link
+        to="/notes"
+        className="nav-item"
+        aria-current={current(page === '/notes' && activeGroup === 'main')}
+      >
+        <FaStickyNote aria-hidden />
+        <span className="nav-name">Todas las notas</span>
+      </Link>
+
+      <div className="sidebar-section">
+        <h2>Carpetas</h2>
+        <button
+          type="button"
+          className="sidebar-add"
+          aria-label="Nueva carpeta"
+          title="Nueva carpeta"
+          onClick={newFolder}
+        >
+          <FaPlus aria-hidden />
+        </button>
+      </div>
+      <FoldersStatus />
+      {own.length > 0 && (
+        <ul className="sidebar-folders" aria-label="Carpetas de notas">
+          {own.map(folder => (
+            <li key={folder.id}>
+              <Link
+                to={`/notes?group=${encodeURIComponent(folder.id)}`}
+                className="nav-item"
+                aria-current={current(activeGroup === folder.id)}
+              >
+                <span className="nav-dot" style={{ backgroundColor: folder.color }} />
+                <span className="nav-name" title={folder.name}>
+                  {folder.name}
+                </span>
+              </Link>
+              <FolderMenu folder={folder} />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="sidebar-rest">
+        <Link to="/groups" className="nav-item" aria-current={current(page === '/groups')}>
+          <FaUsers aria-hidden />
+          <span className="nav-name">Compartido</span>
+        </Link>
+        <Link to="/reminders" className="nav-item" aria-current={current(page === '/reminders')}>
+          <FaBell aria-hidden />
+          <span className="nav-name">Recordatorios</span>
+        </Link>
+        <button
+          type="button"
+          className="nav-item"
+          aria-haspopup="dialog"
+          aria-expanded={weekOpen}
+          onClick={onWeek}
+        >
+          <FaCalendarWeek aria-hidden />
+          <span className="nav-name">Semana</span>
+        </button>
+        <Link to="/trash" className="nav-item" aria-current={current(page === '/trash')}>
+          <FaTrash aria-hidden />
+          <span className="nav-name">Papelera</span>
+        </Link>
+      </div>
+
+      <Link
+        to="/settings"
+        className="nav-item sidebar-account"
+        aria-label="Mi cuenta"
+        title={user?.username}
+        aria-current={current(page === '/settings')}
+      >
+        {profileImageUrl && !imageError ? (
+          <PrivateImage
+            src={profileImageUrl}
+            alt=""
+            className={`header-profile-image ${imageLoaded ? 'loaded' : ''}`}
+          />
+        ) : (
+          <AiOutlineUser aria-hidden />
+        )}
+        <span className="nav-account">
+          <span>Mi cuenta</span>
+          <span className="user-name">{user?.username}</span>
+        </span>
+      </Link>
+    </nav>
+  );
+}

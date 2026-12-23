@@ -30,7 +30,7 @@ body {
   flex-direction: column;
 }
 
-.app > *:not(header) {
+.app > main {
   flex: 1;
   width: 100%;
 }
@@ -84,53 +84,9 @@ body {
   gap: 2rem;
 }
 
-.nav-icons {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.icon-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 0.5rem 0.75rem;
-  border-color: transparent;
-  font-size: 1rem;
-  white-space: nowrap;
-}
-
-.icon-button[aria-current='page'],
-.week-view-button[aria-expanded='true'] {
-  background-color: var(--color-chosen);
-  color: var(--color-gold);
-}
-
-/* Menú de la cuenta */
-.auth-container,
-.user-menu-container {
-  position: relative;
-}
-
-.user-menu-trigger {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 8px;
-  border-color: transparent;
-}
-
-.user-menu-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  overflow: hidden;
-}
-
+/* Foto de la cuenta */
 .header-profile-image {
+  flex-shrink: 0;
   width: 32px;
   height: 32px;
   border-radius: 50%;
@@ -140,41 +96,6 @@ body {
 
 .header-profile-image.loaded {
   opacity: 1;
-}
-
-.user-name {
-  max-width: clamp(110px, 100vw - 1000px, 280px);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dropdown-menu {
-  visibility: hidden;
-  opacity: 0;
-  position: absolute;
-  top: calc(100% + 0.5rem);
-  right: 0;
-  min-width: 180px;
-  padding: 4px;
-  background-color: var(--color-panel);
-  border: 1px solid var(--color-line);
-  border-radius: 8px;
-  z-index: 1001;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-}
-
-.dropdown-menu.show {
-  visibility: visible;
-  opacity: 1;
-}
-
-.dropdown-menu button {
-  display: block;
-  width: 100%;
-  padding: 0.6rem 0.8rem;
-  border-color: transparent;
-  text-align: left;
 }
 
 /* Contenido principal */
@@ -192,32 +113,6 @@ body {
   flex: 1;
   width: 100%;
   height: 100%;
-}
-
-.mobile-menu-toggle {
-  display: none;
-}
-
-/* Tableta: con el texto al lado de cada icono el menú no cabe; va debajo */
-@media screen and (max-width: 1200px) {
-  .header nav {
-    padding: 0 1rem;
-  }
-
-  .nav-left {
-    gap: 1rem;
-  }
-
-  .nav-icons {
-    gap: 0.25rem;
-  }
-
-  .icon-button {
-    flex-direction: column;
-    gap: 2px;
-    padding: 0.4rem 0.6rem;
-    font-size: 0.8rem;
-  }
 }
 
 @media screen and (max-width: 768px) {
@@ -239,17 +134,11 @@ body {
     font-size: 14px;
   }
 
-  .user-name {
-    max-width: 120px;
-    font-size: 0.8rem;
-  }
-
   .main-content {
     padding: 10px;
   }
 }
 
-/* Móvil: el menú se abre con el botón de las tres rayas */
 @media screen and (max-width: 767px) {
   .header nav {
     position: relative;
@@ -261,34 +150,6 @@ body {
     gap: 0.5rem;
   }
 
-  .mobile-menu-toggle {
-    display: block;
-    padding: 0.5rem;
-    border-color: transparent;
-    font-size: 1.4rem;
-  }
-
-  .nav-icons {
-    display: none;
-  }
-
-  .nav-icons.mobile-active {
-    display: flex;
-    position: absolute;
-    top: var(--header-height);
-    left: 0;
-    right: 0;
-    justify-content: space-around;
-    padding: 0.5rem 0;
-    background-color: var(--color-panel);
-    border-bottom: 1px solid var(--color-line);
-  }
-
-  .nav-icons.mobile-active .icon-button {
-    padding: 0.4rem;
-    font-size: 0.75rem;
-  }
-
   .login-button {
     font-size: 0.85rem;
     white-space: nowrap;
@@ -298,14 +159,6 @@ body {
 @media screen and (max-width: 480px) {
   :root {
     --header-height: 52px;
-  }
-
-  .user-menu-trigger {
-    padding: 4px;
-  }
-
-  .user-name {
-    max-width: 84px;
   }
 }
 

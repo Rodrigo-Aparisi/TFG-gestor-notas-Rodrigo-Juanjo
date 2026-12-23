@@ -1,5 +1,6 @@
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 import { apiToken, auth, createUser, loginUI } from '../helpers/users';
+import { weekButton } from '../helpers/navigation';
 
 const TZ = 'Europe/Madrid';
 // Fecha (AAAA-MM-DD) y hora (HH:MM) de un instante en la hora de Madrid
@@ -144,7 +145,7 @@ test('recordatorio: en la ventana semanal la fecha también se escribe con el te
   const user = await createUser(request);
   const token = await apiToken(request, user);
   await loginUI(page, user);
-  await page.locator('.week-view-button').click();
+  await weekButton(page).click();
   const popup = page.locator('.week-view-popup');
   await popup.getByRole('button', { name: 'Nuevo recordatorio' }).click();
   const form = page.getByRole('dialog', { name: 'Nuevo recordatorio' });

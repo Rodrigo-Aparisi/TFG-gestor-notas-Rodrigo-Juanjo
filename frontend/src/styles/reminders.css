@@ -27,14 +27,14 @@
   margin: 0;
   line-height: 1.5rem;
 }
-/* El mes pequeño y, a su lado, la lista; en el móvil, uno debajo del otro */
+/* El mes pequeño y, a su lado, la lista; si no caben los dos, uno debajo del otro */
 .month-and-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
-@media (min-width: 769px) {
+@media (min-width: 1201px) {
   .month-and-list {
     grid-template-columns: minmax(280px, 1fr) minmax(0, 3fr);
   }
@@ -1245,7 +1245,7 @@
 }
 
 /* Con la lista estrecha no cabe hacia la derecha: el calendario se abre hacia dentro */
-@media screen and (max-width: 1023px) {
+@media screen and (max-width: 1279px) {
   :where(.calendar-container, .week-view-popup) .rd-mini-calendar-dropdown {
     right: 0;
     left: auto;

@@ -1,0 +1,59 @@
+import { Link, useNavigate } from 'react-router-dom';
+import { FaBell, FaEllipsisH, FaPlus, FaStickyNote, FaUsers } from 'react-icons/fa';
+import { ActionMenu } from '../ActionMenu';
+import type { BarProps } from './Navigation';
+
+const UNDER_MORE: Record<string, string> = { '/trash': 'Papelera', '/settings': 'Mi cuenta' };
+
+/** La barra inferior del móvil: lo de cada día al alcance del pulgar y el resto en "Más". */
+export function BottomBar({
+  page,
+  onNewNote,
+  onWeek,
+  onLogout,
+}: BarProps & { onLogout: () => void }) {
+  const navigate = useNavigate();
+  const current = (path: string) => (page === path ? 'page' : undefined);
+  return (
+    <nav className="bottom-bar" aria-label="Principal, en el móvil">
+      <Link to="/notes" className="bottom-item" aria-current={current('/notes')}>
+        <FaStickyNote aria-hidden />
+        <span>Notas</span>
+      </Link>
+      <Link to="/reminders" className="bottom-item" aria-current={current('/reminders')}>
+        <FaBell aria-hidden />
+        <span>Recordatorios</span>
+      </Link>
+      <button
+        type="button"
+        className="btn-primary bottom-new"
+        aria-label="Nueva nota"
+        onClick={onNewNote}
+      >
+        <FaPlus aria-hidden />
+      </button>
+      <Link to="/groups" className="bottom-item" aria-current={current('/groups')}>
+        <FaUsers aria-hidden />
+        <span>Compartido</span>
+      </Link>
+      <div className={`bottom-more ${UNDER_MORE[page] ? 'here' : ''}`}>
+        <ActionMenu
+          label="Más"
+          chosen={UNDER_MORE[page]}
+          icon={
+            <>
+              <FaEllipsisH aria-hidden />
+              <span>Más</span>
+            </>
+          }
+          items={[
+            { label: 'Semana', onSelect: onWeek },
+            { label: 'Papelera', onSelect: () => navigate('/trash') },
+            { label: 'Mi cuenta', onSelect: () => navigate('/settings') },
+            { label: 'Cerrar sesión', onSelect: onLogout },
+          ]}
+        />
+      </div>
+    </nav>
+  );
+}

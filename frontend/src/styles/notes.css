@@ -366,11 +366,11 @@
 /* Flota abajo: aparece sin empujar la lista y se ve desde cualquier punto de la página */
 :where(.notes-layout, .groups-layout) .bulk-actions-menu {
   position: fixed;
-  bottom: calc(16px + env(safe-area-inset-bottom));
-  left: 50%;
+  bottom: calc(16px + max(var(--bottom-bar), env(safe-area-inset-bottom)));
+  left: calc(50% + var(--side-width) / 2);
   transform: translateX(-50%);
   width: max-content;
-  max-width: calc(100vw - 20px);
+  max-width: calc(100vw - var(--side-width) - 20px);
   background-color: var(--color-panel);
   border: 1px solid var(--color-line);
   border-radius: 8px;

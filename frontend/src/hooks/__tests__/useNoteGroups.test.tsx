@@ -18,12 +18,10 @@ it.each(['handleAddNotesToGroup', 'handleRemoveNotesFromGroup'] as const)(
         setMarkedNotes,
         loadNotes: vi.fn(),
         handleCreateGroup: vi.fn(),
-        handleUpdateGroup: vi.fn(),
         handleAddNoteToGroup: operation,
         handleRemoveNoteFromGroup: operation,
         setShowGroupModal: vi.fn(),
         setNoteNewGroup: vi.fn(),
-        newNoteGroup: { name: '', color: '' },
       })
     );
     await act(async () => {
@@ -47,12 +45,10 @@ it('G9 un resultado completo no anuncia fallos inexistentes', async () => {
       setMarkedNotes: vi.fn(),
       loadNotes: vi.fn(),
       handleCreateGroup: vi.fn(),
-      handleUpdateGroup: vi.fn(),
       handleAddNoteToGroup: vi.fn().mockResolvedValue(true),
       handleRemoveNoteFromGroup: vi.fn(),
       setShowGroupModal: vi.fn(),
       setNoteNewGroup: vi.fn(),
-      newNoteGroup: { name: '', color: '' },
     })
   );
   await act(async () => {
@@ -75,12 +71,10 @@ it.each([
       setMarkedNotes: vi.fn(),
       loadNotes: vi.fn(),
       handleCreateGroup: vi.fn(),
-      handleUpdateGroup: vi.fn(),
       handleAddNoteToGroup: add,
       handleRemoveNoteFromGroup: vi.fn(),
       setShowGroupModal: vi.fn(),
       setNoteNewGroup: vi.fn(),
-      newNoteGroup: { name: '', color: '' },
     })
   );
   await act(async () => {

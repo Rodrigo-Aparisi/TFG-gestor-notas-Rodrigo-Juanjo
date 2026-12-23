@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { apiToken, auth, loginUI, XRW } from '../helpers/users';
 import { mediaFixture, openPrint } from '../helpers/media';
 import { editorOf, openNote } from '../helpers/notes';
+import { logoutUI } from '../helpers/navigation';
 
 test('medios: cookie HTTPS host-only y logout revoca la copia anterior', async ({
   page,
@@ -42,8 +43,7 @@ test('medios: anónimo, ajeno, concesión y revocación usan el registro', async
   expect((await request.get(f.url)).status()).toBe(401);
   await loginUI(page, f.stranger);
   expect((await context.request.get(f.url)).status()).toBe(404);
-  await page.getByRole('button', { name: 'Menú de usuario' }).click();
-  await page.getByRole('menuitem', { name: 'Cerrar Sesión' }).click();
+  await logoutUI(page);
   await expect(page).toHaveURL(/\/login$/);
   await loginUI(page, f.reader);
   expect((await context.request.get(f.url)).status()).toBe(200);

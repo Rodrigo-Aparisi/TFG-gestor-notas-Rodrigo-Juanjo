@@ -12,6 +12,7 @@ import {
 import { setup } from '../helpers/invitations';
 import { cardMenu, contentOf, editorOf, openNote, titleOf } from '../helpers/notes';
 import { apiToken, auth, createUser, loginUI, TestUser } from '../helpers/users';
+import { navLink, weekButton } from '../helpers/navigation';
 
 // Una dirección pegada en el título: no tiene espacios por donde partirse
 const LONG = 'https://ejemplo.es/una-direccion-larga-que-no-cabe-en-una-sola-linea';
@@ -132,11 +133,13 @@ test('notas: buscador, filtros y botones caben y no se pisan', async ({ page, re
   await page.getByRole('button', { name: 'Buscar en notas' }).click();
   await expect(page.locator('.search-input')).toBeVisible();
 
+  const bars = '.sidebar-new, .bottom-new';
   const tools =
-    '.new-note-button, .search-input, .sort-dropdown .action-menu-button, .date-filter-button, .search-button';
+    '.search-input, .sort-dropdown .action-menu-button, .date-filter-button, .search-button';
   await atEveryWidth(page, async width => {
     await expect(async () => {
-      await expectInsideScreen(page, `${tools}, .note-card, .note-card button`);
+      await expectInsideScreen(page, `${bars}, ${tools}, .note-card, .note-card button`);
+      // Las barras están fijas: las notas pasan por debajo al desplazarse
       await expectNoOverlap(page, `${tools}, .note-card`);
       await expectNoOverlap(page, '.note-card button');
       await expectInsideOf(page, 'button', '.note-card');
@@ -219,25 +222,24 @@ test('compartir: la ventana cabe en la pantalla y sus textos se leen', async ({
   });
 });
 
-test('cabecera: el nombre de la web, el menú y la cuenta no se pisan', async ({
-  page,
-  request,
-}) => {
+test('navegación: la barra cabe entera y sus partes no se pisan', async ({ page, request }) => {
   await loginUI(page, await createUser(request));
   await page.goto('/notes');
-  const parts = '.logo-text, .nav-icons .icon-button, .mobile-menu-toggle, .user-menu-trigger';
+  const parts =
+    '.sidebar-logo, .sidebar-new, .sidebar .nav-item, .sidebar-add, .bottom-item, .bottom-new, .bottom-more';
   const check = async () => {
     await expectInsideScreen(page, parts);
     await expectNoOverlap(page, parts);
   };
   await atEveryWidth(page, check);
-  // Entre móvil y tableta tampoco: ahí el menú se abre con el botón de las tres rayas
+  // Entre móvil y tableta, la barra de abajo
   await page.setViewportSize({ width: 601, height: 900 });
   await settled(page);
   await check();
 
-  await page.locator('.user-menu-trigger').click();
-  await atEveryWidth(page, () => expectInsideScreen(page, '.dropdown-menu, .dropdown-menu button'));
+  await page.getByRole('button', { name: 'Más', exact: true }).click();
+  await expect(page.getByRole('menuitem')).not.toHaveCount(0);
+  await expectInsideScreen(page, '[role=menu], [role=menuitem]');
 });
 
 test('grupo: sus notas y sus botones caben', async ({ page, request }) => {
@@ -307,10 +309,7 @@ test('grupo: los botones de cada miembro caben en su fila', async ({ page, reque
   });
 });
 
-test('grupos de notas: la lista cabe y el menú de cada grupo sale entero', async ({
-  page,
-  request,
-}) => {
+test('carpetas: la lista cabe y el menú de cada una sale entero', async ({ page, request }) => {
   const user = await createUser(request);
   const headers = auth(await apiToken(request, user));
   const names = ['Trabajo', 'Casa', 'Recetas de la familia y otras cosas de comer', 'Viajes', LONG];
@@ -322,24 +321,41 @@ test('grupos de notas: la lista cabe y el menú de cada grupo sale entero', asyn
     expect(created.status(), await created.text()).toBe(201);
   }
   await loginUI(page, user);
-  const rows = page.locator('.group-item');
-  await expect(rows).toHaveCount(names.length + 2);
+  const rows = page.locator('.sidebar-folders li');
+  const strip = page.locator('.folder-strip a');
+  await expect(rows).toHaveCount(names.length);
+  const menuFits = async (name: string) => {
+    await page.getByRole('button', { name: `Acciones de ${name}`, exact: true }).click();
+    await expect(page.getByRole('menuitem')).not.toHaveCount(0);
+    await expectInsideScreen(page, '[role=menu], [role=menuitem]');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+  };
   await atEveryWidth(page, async width => {
-    const tops = await rows.evaluateAll(items => items.map(i => i.getBoundingClientRect().top));
-    // En el móvil, una sola fila que se desliza; con más sitio, un grupo debajo de otro
-    expect(new Set(tops).size).toBe(width <= 768 ? 1 : names.length + 2);
-    await expectNoOverlap(page, '.group-item');
-    await expectInsideOf(page, 'button, .group-name', '.group-item');
-    for (const name of [names[0], LONG]) {
-      await page.getByRole('button', { name: `Acciones de ${name}`, exact: true }).click();
-      await expect(page.getByRole('menuitem')).not.toHaveCount(0);
-      await expectInsideScreen(page, '[role=menu], [role=menuitem]');
-      await page.keyboard.press('Escape');
-      await expect(page.getByRole('menu')).toHaveCount(0);
+    // En el móvil, una sola fila que se desliza; con más sitio, una carpeta debajo de otra
+    const shown = width <= 768 ? strip : rows;
+    const tops = await shown.evaluateAll(items => items.map(i => i.getBoundingClientRect().top));
+    expect(new Set(tops).size).toBe(width <= 768 ? 1 : names.length);
+    if (width > 768) {
+      await expectNoOverlap(page, '.sidebar-folders li');
+      await expectInsideOf(page, 'button, .nav-name', '.sidebar-folders li');
+      for (const name of [names[0], LONG]) await menuFits(name);
+    } else {
+      await expectNoOverlap(page, '.folder-strip a');
+      await expectInsideOf(page, '.nav-name', '.folder-strip a');
     }
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     ).toBeLessThanOrEqual(0);
+  });
+  // En el móvil, el menú va junto al nombre de la carpeta abierta
+  await page.setViewportSize({ width: 390, height: 844 });
+  await strip.filter({ hasText: LONG }).click();
+  await atEveryWidth(page, async width => {
+    if (width > 768) return;
+    await expectInsideScreen(page, '.folder-header .action-menu-button');
+    await expectInsideOf(page, '.active-group-header, button', '.folder-header');
+    await menuFits(LONG);
   });
 });
 
@@ -415,7 +431,7 @@ test('semana: la ventana enseña los siete días y todos sus botones', async ({ 
   const user = await createUser(request);
   await createReminders(request, user, ['Comprar entradas', LONG, 'Tercero']);
   await loginUI(page, user);
-  await page.locator('.week-view-button').click();
+  await weekButton(page).click();
   await expect(page.locator('.week-view-popup .reminder-pill').first()).toBeVisible();
 
   await atEveryWidth(page, async width => {
@@ -437,7 +453,7 @@ test('semana: la ventana enseña los siete días y todos sus botones', async ({ 
 test('semana: elegir un día de otra semana no mueve el formulario', async ({ page, request }) => {
   const user = await createUser(request);
   await loginUI(page, user);
-  await page.locator('.week-view-button').click();
+  await weekButton(page).click();
   const popup = page.locator('.week-view-popup');
   await popup.getByRole('button', { name: 'Nuevo recordatorio' }).click();
   const field = page.getByLabel('Fecha del recordatorio', { exact: true });
@@ -478,7 +494,7 @@ test('recordatorios: la semana arriba y debajo el mes y la lista enteros', async
     const month = await box('.mini-calendar-container');
     const list = await box('.reminder-dashboard');
     expect(week.bottom).toBeLessThanOrEqual(month.top);
-    if (width > 768) {
+    if (width > 1200) {
       expect(Math.abs(list.top - month.top)).toBeLessThanOrEqual(1);
       expect(list.left).toBeGreaterThanOrEqual(month.right);
       expect(list.width).toBeGreaterThan(month.width);
@@ -587,7 +603,7 @@ test('portada: después de pasar por ella, permisos y propiedad se ven', async (
   await expect(page.getByRole('region', { name: 'Permisos de la nota' })).toHaveCSS('opacity', '1');
   await page.keyboard.press('Escape');
 
-  await page.getByRole('button', { name: 'Ir a grupos' }).click();
+  await navLink(page, 'Compartido').click();
   await page.getByText('Olimpo').first().click();
   await expect(page.getByRole('region', { name: 'Propiedad del grupo' })).toHaveCSS('opacity', '1');
 });

@@ -2,8 +2,6 @@ import { PrivateImage } from '../components/PrivateImage';
 import React, { useEffect } from 'react';
 import '../styles/notes.css';
 import { useNotes } from '../hooks/useNotes';
-import { useGroups } from '../hooks/useNoteGroups';
-import GroupSidebar from '../components/Notes/GroupSidebar';
 import { FaTrash } from 'react-icons/fa';
 import NoteColumns from '../components/Notes/NoteColumns';
 import { noteTitle } from '../utils/noteTitle';
@@ -19,8 +17,6 @@ const Trash: React.FC = () => {
     handleRestoreNote,
     handleEmptyTrash,
   } = useNotes();
-
-  const { groups, activeGroup, handleGroupSelect, handleDeleteGroup } = useGroups();
 
   // Cargar las notas de la papelera cuando se monta el componente
   useEffect(() => {
@@ -74,14 +70,6 @@ const Trash: React.FC = () => {
 
   return (
     <div className="notes-layout">
-      {/* Sidebar */}
-      <GroupSidebar
-        groups={groups}
-        activeGroup={activeGroup}
-        onGroupSelect={handleGroupSelect}
-        onDeleteGroup={handleDeleteGroup}
-      />
-
       {/* Contenido principal */}
       <div className="notes-main">
         {/* Encabezado de la papelera */}

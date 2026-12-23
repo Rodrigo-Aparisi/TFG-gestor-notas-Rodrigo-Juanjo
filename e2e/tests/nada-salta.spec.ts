@@ -328,7 +328,7 @@ test('escribir una nota nueva en un grupo no mueve las demás', async ({ page, r
   await page.goto(`/groups?group=${group}`);
   await expect(page.locator('.note-card')).toHaveCount(1);
   const before = await places(page);
-  await newNoteButton(page).click();
+  await page.getByRole('button', { name: 'Nueva nota del grupo' }).click();
   await titleOf(page).fill('Otra');
   await contentOf(page).fill('Texto');
   await expect(editorOf(page)).toContainText('Guardado');
@@ -382,7 +382,7 @@ for (const [name, viewport] of [
     await page.reload();
     const gaps = page.locator('.note-card-skeleton');
     await expect(gaps.first()).toBeVisible();
-    const fixed = ['.tabs', '.active-group-header', '.new-note-button', '.note-sort-container'];
+    const fixed = ['.tabs', '.active-group-header', '.note-sort-container'];
     const before = await boxes(page, fixed);
     const gap = (await gaps.first().boundingBox())!;
 

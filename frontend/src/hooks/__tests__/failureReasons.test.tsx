@@ -1,7 +1,7 @@
 import * as confirmDialogs from '../../utils/confirmDialog';
 import React from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import toast from 'react-hot-toast';
 import api, { noteService } from '../../services/api';
@@ -77,7 +77,7 @@ const personal: [string, keyof typeof noteService, string, (h: Personal) => Prom
   ['borrar', 'deleteGroup', 'No se pudo eliminar la carpeta', h => h.handleDeleteGroup('1')],
 ];
 it.each(personal)('carpeta: %s dice el motivo del fallo', async (_n, call, text, run) => {
-  const { result } = renderHook(() => useGroups(), { wrapper });
+  const { result } = renderHook(() => useGroups('u'), { wrapper });
   await waitFor(() => expect(result.current.groups).toHaveLength(3));
   act(() => result.current.setNoteNewGroup({ name: 'Casa', color: '#f1c40f' }));
   for (const [failure, expected] of [
@@ -93,7 +93,7 @@ it.each(personal)('carpeta: %s dice el motivo del fallo', async (_n, call, text,
 });
 
 it('una carpeta no se puede guardar sin nombre', async () => {
-  const { result } = renderHook(() => useGroups(), { wrapper });
+  const { result } = renderHook(() => useGroups('u'), { wrapper });
   await waitFor(() => expect(result.current.groups).toHaveLength(3));
   vi.mocked(noteService.updateGroup).mockClear();
   await act(async () => {
@@ -194,7 +194,7 @@ it.each([
 });
 
 it('borrar una carpeta avisa de que las notas se conservan', async () => {
-  const { result } = renderHook(() => useGroups(), { wrapper });
+  const { result } = renderHook(() => useGroups('u'), { wrapper });
   await waitFor(() => expect(result.current.groups).toHaveLength(3));
   vi.mocked(confirmDialogs.confirmDialog).mockResolvedValue(false);
   await act(async () => {
@@ -208,7 +208,9 @@ it('borrar una carpeta avisa de que las notas se conservan', async () => {
 });
 
 it('no elimina un grupo si la selección cambia durante la pregunta', async () => {
-  const { result } = renderHook(() => useGroups(), { wrapper });
+  const { result } = renderHook(() => ({ ...useGroups('u'), navigate: useNavigate() }), {
+    wrapper,
+  });
   await waitFor(() => expect(result.current.groups).toHaveLength(3));
   let answer!: (value: boolean) => void;
   vi.mocked(confirmDialogs.confirmDialog).mockImplementation(
@@ -221,7 +223,7 @@ it('no elimina un grupo si la selección cambia durante la pregunta', async () =
   act(() => {
     pending = result.current.handleDeleteGroup('1');
   });
-  act(() => result.current.handleGroupSelect('2'));
+  act(() => result.current.navigate('/notes?group=2'));
   await act(async () => {
     answer(true);
     await pending;

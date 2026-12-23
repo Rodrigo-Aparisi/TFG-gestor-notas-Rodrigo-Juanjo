@@ -28,12 +28,6 @@ const mockDelete = vi.fn(async (_id: string) => {});
 const mockMove = vi.fn(async (_ids: string[], _confirmShared?: boolean) => {});
 const mockRestore = vi.fn(async (_id: string) => ({ note }));
 const mockEmpty = vi.fn(async () => ({}));
-const mockGroups = vi.fn(() => ({
-  groups: [],
-  activeGroup: 'main',
-  handleGroupSelect: () => {},
-  handleDeleteGroup: async () => {},
-}));
 const mockSort = vi.fn(() => null);
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', () => ({
@@ -50,7 +44,6 @@ vi.mock('../../services/api', () => ({
     emptyTrash: () => mockEmpty(),
   },
 }));
-vi.mock('../../hooks/useNoteGroups', () => ({ useGroups: () => mockGroups() }));
 vi.mock('../../components/Notes/NoteSort', () => ({
   __esModule: true,
   default: () => mockSort(),
@@ -65,12 +58,6 @@ beforeEach(() => {
   mockMove.mockReset().mockResolvedValue(undefined);
   mockRestore.mockReset().mockResolvedValue({ note });
   mockEmpty.mockReset().mockResolvedValue({});
-  mockGroups.mockReset().mockImplementation(() => ({
-    groups: [],
-    activeGroup: 'main',
-    handleGroupSelect: () => {},
-    handleDeleteGroup: async () => {},
-  }));
   mockSort.mockReset().mockReturnValue(null);
   mockNavigate.mockReset().mockImplementation(() => undefined);
   vi.spyOn(confirmDialogs, 'confirmDialog').mockResolvedValue(true);

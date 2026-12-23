@@ -5,6 +5,7 @@ import WeekViewPopup from '../../components/Reminders/WeekViewPopup';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Notes from '../Notes';
+import { FoldersProvider } from '../../contexts/FoldersContext';
 import Groups from '../Groups';
 import Reminders from '../Reminders';
 import ForgotPassword from '../ForgotPassword';
@@ -82,7 +83,9 @@ it.each(['notas', 'compartidas', 'grupos', 'recordatorios', 'carpetas'])(
     request.mockReturnValueOnce(pending);
     render(
       <MemoryRouter>
-        {kind === 'grupos' ? <Groups /> : kind === 'recordatorios' ? <Reminders /> : <Notes />}
+        <FoldersProvider account="u">
+          {kind === 'grupos' ? <Groups /> : kind === 'recordatorios' ? <Reminders /> : <Notes />}
+        </FoldersProvider>
       </MemoryRouter>
     );
     if (kind === 'compartidas') {
@@ -204,7 +207,9 @@ it('con un filtro sin resultados no dice que no haya notas', async () => {
   vi.mocked(noteService.getNotes).mockResolvedValue({ notes: [plainNote] });
   render(
     <MemoryRouter>
-      <Notes />
+      <FoldersProvider account="u">
+        <Notes />
+      </FoldersProvider>
     </MemoryRouter>
   );
   await screen.findByRole('button', { name: 'Lista de la compra' });
@@ -220,7 +225,9 @@ it('sin notas invita a crear la primera', async () => {
   vi.mocked(noteService.getNotes).mockResolvedValue({ notes: [] });
   render(
     <MemoryRouter>
-      <Notes />
+      <FoldersProvider account="u">
+        <Notes />
+      </FoldersProvider>
     </MemoryRouter>
   );
   expect(await screen.findByText('Crea la primera con el botón Nueva nota.')).toBeInTheDocument();

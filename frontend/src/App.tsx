@@ -20,7 +20,9 @@ import themeService from './services/themeService';
 import themeConfig from './config/themeConfig.json';
 import { authEvents, SESSION_EXPIRED_EVENT } from './utils/authEvents';
 import { clientLogger } from './utils/clientLogger';
+import { FoldersProvider } from './contexts/FoldersContext';
 import Header from './components/Layout/Header';
+import Navigation from './components/Layout/Navigation';
 import PrivateRoute from './components/PrivateRoute';
 import { ToastLimit } from './components/ToastLimit';
 import { lazyPage } from './lazyPage';
@@ -121,6 +123,20 @@ function ScrollToTopOnNavigation() {
   return null;
 }
 
+/** Con sesión, la barra de navegación; sin ella, la cabecera con el botón de entrar. */
+function Shell({ children }: { children: React.ReactNode }) {
+  const { user, isAuthenticated, loading } = useAuth();
+  // Hasta que el arranque confirma la sesión no se piden las carpetas.
+  return (
+    <FoldersProvider account={loading ? null : (user?.id ?? null)}>
+      <div className={`app ${isAuthenticated ? 'app-signed' : ''}`}>
+        {isAuthenticated ? <Navigation /> : <Header />}
+        {children}
+      </div>
+    </FoldersProvider>
+  );
+}
+
 function App() {
   return (
     <ErrorBoundary>
@@ -161,8 +177,7 @@ function App() {
                   }}
                 />
                 <ToastLimit />
-                <div className="app">
-                  <Header />
+                <Shell>
                   <main className="main-content">
                     <PendingDrafts />
                     <Suspense fallback={<PageLoader />}>
@@ -224,7 +239,7 @@ function App() {
                       </Routes>
                     </Suspense>
                   </main>
-                </div>
+                </Shell>
               </ThemeLoader>
             </SessionGuard>
           </Router>

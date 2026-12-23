@@ -3,10 +3,13 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import Notes from '../Notes';
+import Navigation from '../../components/Layout/Navigation';
+import { FoldersProvider } from '../../contexts/FoldersContext';
 import { noteService } from '../../services/api';
 import { draftStore } from '../../services/draftStore';
 import { Note } from '../../types';
 
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u' } }) }));
 vi.mock('../../services/api', () => ({
   noteService: {
     getNotes: vi.fn(),
@@ -74,12 +77,17 @@ afterEach(() => {
 const show = async (at = '/notes') => {
   const view = render(
     <MemoryRouter initialEntries={[at]}>
-      <Notes />
+      <FoldersProvider account="u">
+        <Navigation />
+        <Notes />
+      </FoldersProvider>
     </MemoryRouter>
   );
   await screen.findByRole('button', { name: 'Nota a' });
   return view;
 };
+const sidebar = () => within(screen.getByRole('navigation', { name: 'Principal' }));
+const newNote = () => fireEvent.click(sidebar().getByRole('button', { name: 'Nueva nota' }));
 const card = (container: HTMLElement, id: string) =>
   within(container.querySelector<HTMLElement>(`.note-card[data-note-id="${id}"]`)!);
 const write = async (text: string) => {
@@ -161,7 +169,7 @@ it('una carpeta nueva creada desde la nota la lleva dentro, y no las seleccionad
 
 it('una nota creada dentro de una carpeta entra en ella', async () => {
   await show('/notes?group=1');
-  fireEvent.click(screen.getByRole('button', { name: 'Nueva nota' }));
+  newNote();
   expect(within(screen.getByRole('dialog')).getByText('Casa')).toBeInTheDocument();
   await write('Pan');
   await waitFor(() => expect(noteService.addNoteToGroup).toHaveBeenCalledWith('1', 'nueva'));
@@ -170,7 +178,7 @@ it('una nota creada dentro de una carpeta entra en ella', async () => {
 
 it('fuera de una carpeta, la nota nueva no entra en ninguna', async () => {
   await show();
-  fireEvent.click(screen.getByRole('button', { name: 'Nueva nota' }));
+  newNote();
   await write('Pan');
   await waitFor(() => expect(noteService.createNote).toHaveBeenCalledOnce());
   expect(noteService.addNoteToGroup).not.toHaveBeenCalled();
@@ -180,7 +188,7 @@ it('si la nota nueva no entra en la carpeta, queda guardada y se avisa', async (
   vi.mocked(noteService.addNoteToGroup).mockRejectedValue(new Error('red'));
   vi.spyOn(console, 'error').mockImplementation(() => {});
   await show('/notes?group=1');
-  fireEvent.click(screen.getByRole('button', { name: 'Nueva nota' }));
+  newNote();
   await write('Pan');
   await waitFor(() =>
     expect(toast.error).toHaveBeenCalledWith(

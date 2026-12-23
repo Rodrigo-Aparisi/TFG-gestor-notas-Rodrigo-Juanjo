@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { loginUI } from '../helpers/users';
 import { mediaFixture, openPrint } from '../helpers/media';
 import { newNoteButton } from '../helpers/notes';
+import { logoutUI } from '../helpers/navigation';
 test('logout remoto cancela imágenes e impresión y el cambio de cuenta no las recupera', async ({
   page,
   context,
@@ -67,8 +68,7 @@ test('logout remoto cancela imágenes e impresión y el cambio de cuenta no las 
       false
     );
     const sent = page.waitForRequest(req => req.url().endsWith('/api/auth/logout'));
-    await page.getByRole('button', { name: 'Menú de usuario' }).click();
-    await page.getByRole('menuitem', { name: 'Cerrar Sesión' }).click();
+    await logoutUI(page);
     expect((await sent).headers()['x-requested-with']).toBe('XMLHttpRequest');
     await expect(other).toHaveURL(/\/login$/, { timeout: 2000 });
     await expect(frame).toHaveCount(0);

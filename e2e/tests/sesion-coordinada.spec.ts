@@ -140,7 +140,8 @@ test('un segundo 401 no vuelve a renovar ni a repetir cada original', async ({
   await loginUI(page, user);
   const other = await context.newPage();
   await other.goto('/notes');
-  await expect(newNoteButton(other)).toBeVisible();
+  // Con las notas ya cargadas: una petición de esta primera carga se contaría abajo
+  await expect(other.getByText('Crea la primera con el botón Nueva nota.')).toBeVisible();
   const requests = new Map<Page, number>();
   let refreshes = 0;
   const both = latch();

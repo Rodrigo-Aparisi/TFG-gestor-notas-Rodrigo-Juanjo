@@ -3,6 +3,7 @@ import { PrivateImage } from '../components/PrivateImage';
 import React, { useState, useEffect, useCallback, useRef, startTransition } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import { useLogout } from '../hooks/useLogout';
 import toast from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
 import { useSettings } from '../contexts/SettingsContext';
@@ -36,6 +37,7 @@ const fieldError = (field: AccountField, text: string) => new FieldsError(text, 
 
 const Settings = () => {
   const navigate = useNavigate();
+  const logout = useLogout();
   const { user, logout: authLogout, updateUserProfile } = useAuth();
   const { updateSettings } = useSettings();
 
@@ -700,6 +702,11 @@ const Settings = () => {
                   }}
                 />
               )}
+            </div>
+            <div className="settings-logout">
+              <button type="button" onClick={() => void logout()}>
+                Cerrar sesión
+              </button>
             </div>
           </section>
 

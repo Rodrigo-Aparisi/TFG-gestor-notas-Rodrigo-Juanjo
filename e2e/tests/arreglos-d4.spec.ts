@@ -1,6 +1,7 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { apiToken, auth, createUser, loginUI, TestUser } from '../helpers/users';
 import { cardMenu, editorOf } from '../helpers/notes';
+import { navLink } from '../helpers/navigation';
 
 async function createNote(request: APIRequestContext, user: TestUser, title: string) {
   const response = await request.post('/api/notes', {
@@ -27,11 +28,11 @@ test('la ventana de compartir se usa sin abrir la nota en grande', async ({ page
   await expect(editorOf(page)).toHaveCount(0);
 });
 
-for (const [button, heading] of [
-  ['Ir a grupos', 'Selecciona un grupo o crea uno nuevo'],
-  ['Ir a recordatorios', 'Recordatorios'],
+for (const [link, heading] of [
+  ['Compartido', 'Selecciona un grupo o crea uno nuevo'],
+  ['Recordatorios', 'Recordatorios'],
 ]) {
-  test(`${button} abre la página desde arriba`, async ({ page, request }) => {
+  test(`${link} abre la página desde arriba`, async ({ page, request }) => {
     const user = await createUser(request);
     for (let i = 0; i < 12; i++) await createNote(request, user, `Nota ${i}`);
     // Ventana baja: la página de destino también tiene desplazamiento
@@ -42,7 +43,7 @@ for (const [button, heading] of [
     await page.mouse.wheel(0, 100);
     await expect.poll(() => scrolled(page)).toBeGreaterThan(50);
 
-    await page.getByRole('button', { name: button }).click();
+    await navLink(page, link).click();
     await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
     await expect
       .poll(() =>
@@ -109,10 +110,7 @@ test('una nota marcada vuelve de la papelera sin marcar', async ({ page, request
   await expect(page.locator('.bulk-actions-menu')).toHaveCount(0);
 });
 
-test('un grupo personal vacío no invita a crear una nota que no iría al grupo', async ({
-  page,
-  request,
-}) => {
+test('una carpeta vacía dice que no tiene notas', async ({ page, request }) => {
   const user = await createUser(request);
   const { id } = await createNote(request, user, 'La del grupo');
   const headers = auth(await apiToken(request, user));
@@ -121,7 +119,7 @@ test('un grupo personal vacío no invita a crear una nota que no iría al grupo'
   expect((await request.delete(`/api/notes/${id}`, { headers })).ok()).toBe(true);
   await loginUI(page, user);
   await expect(page.getByText('Crea la primera con el botón Nueva nota.')).toBeVisible();
-  await page.locator('.notes-sidebar').getByText('Casa', { exact: true }).click();
-  await expect(page.getByText('Este grupo no tiene notas')).toBeVisible();
+  await navLink(page, 'Casa').click();
+  await expect(page.getByText('Esta carpeta no tiene notas')).toBeVisible();
   await expect(page.getByText('Crea la primera con el botón Nueva nota.')).toHaveCount(0);
 });

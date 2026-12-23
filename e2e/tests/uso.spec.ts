@@ -177,7 +177,6 @@ test('de tableta a escritorio nada se sale por la derecha y el nombre no se cort
   const user = await createUser(request);
   await createNote(request, user, 'Una');
   await loginUI(page, user);
-  // 1201 es el primer ancho con el menú de escritorio
   for (const [path, width] of [
     ['/notes', TABLET.width],
     ['/reminders', TABLET.width],
@@ -185,7 +184,7 @@ test('de tableta a escritorio nada se sale por la derecha y el nombre no se cort
   ] as const) {
     await page.setViewportSize({ ...TABLET, width });
     await page.goto(path);
-    const menu = page.locator('.user-menu-trigger');
+    const menu = page.locator('.sidebar-account');
     await expect(menu).toBeVisible();
     expect(await overflowX(page), path).toBeLessThanOrEqual(0);
     const box = (await menu.boundingBox())!;

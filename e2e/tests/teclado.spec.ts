@@ -1,6 +1,7 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 import { cardOf, contentOf, editorOf, newNoteButton, titleOf } from '../helpers/notes';
 import { apiToken, auth, createUser, loginUI } from '../helpers/users';
+import { navLink, weekButton } from '../helpers/navigation';
 
 // Los recorridos parten del foco real. No se usa focus(), click() ni fill() para llegar a un control.
 async function tabTo(page: Page, target: Locator) {
@@ -130,7 +131,7 @@ test('ordenar recordatorios, abrir la semana y conservar un formulario con tecla
     expect(response.status()).toBe(201);
   }
   await loginUI(page, user);
-  await activate(page, page.getByRole('button', { name: 'Ir a recordatorios' }));
+  await activate(page, navLink(page, 'Recordatorios'));
   const table = page.locator('.dashboard-table');
   const title = table.getByRole('columnheader', { name: /Título/ });
   await activate(page, title.getByRole('button'));
@@ -157,7 +158,7 @@ test('ordenar recordatorios, abrir la semana y conservar un formulario con tecla
   await expect(form).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Nuevo recordatorio', exact: true })).toBeFocused();
 
-  await activate(page, page.getByRole('button', { name: 'Vista semanal', exact: true }));
+  await activate(page, weekButton(page));
   const week = page.getByRole('dialog', { name: 'Vista Semanal' });
   await expect(week.getByRole('button', { name: 'Semana anterior' })).toBeFocused();
   await activate(page, week.getByRole('button', { name: 'Semana siguiente' }));
@@ -176,5 +177,5 @@ test('ordenar recordatorios, abrir la semana y conservar un formulario con tecla
   await expect(week).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(week).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Vista semanal', exact: true })).toBeFocused();
+  await expect(weekButton(page)).toBeFocused();
 });

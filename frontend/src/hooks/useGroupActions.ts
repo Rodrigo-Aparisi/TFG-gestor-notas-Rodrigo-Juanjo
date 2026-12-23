@@ -1,25 +1,19 @@
-import { useState, useCallback } from 'react';
+import { useCallback } from 'react';
 import { noteService } from '../services/api';
 import toast from 'react-hot-toast';
-import { Group } from '../types';
 
 interface UseGroupActionsProps {
   markedNotes: string[];
   setMarkedNotes: React.Dispatch<React.SetStateAction<string[]>>;
   loadNotes: () => void;
   handleCreateGroup: (noteIds: string[]) => Promise<boolean | undefined>;
-  handleUpdateGroup: (groupId: string, data: { name: string; color: string }) => Promise<boolean>;
   handleAddNoteToGroup: (groupId: string, noteId: string) => Promise<unknown>;
   handleRemoveNoteFromGroup: (groupId: string, noteId: string) => Promise<unknown>;
   setShowGroupModal: React.Dispatch<React.SetStateAction<boolean>>;
   setNoteNewGroup: React.Dispatch<React.SetStateAction<{ name: string; color: string }>>;
-  newNoteGroup: { name: string; color: string };
 }
 
 interface UseGroupActionsReturn {
-  editingGroup: Group | null;
-  setEditingGroup: React.Dispatch<React.SetStateAction<Group | null>>;
-  handleEditGroup: (group: Group) => void;
   handleSaveGroup: () => Promise<void>;
   handleAddNotesToGroup: (groupId: string) => Promise<void>;
   handleRemoveNotesFromGroup: (groupId: string) => Promise<void>;
@@ -27,22 +21,18 @@ interface UseGroupActionsReturn {
 
 /**
  * Custom hook for group-related actions in Notes page
- * Handles group creation, editing, and bulk note operations
+ * Handles group creation and bulk note operations
  */
 export const useGroupActions = ({
   markedNotes,
   setMarkedNotes,
   loadNotes,
   handleCreateGroup,
-  handleUpdateGroup,
   handleAddNoteToGroup,
   handleRemoveNoteFromGroup,
   setShowGroupModal,
   setNoteNewGroup,
-  newNoteGroup,
 }: UseGroupActionsProps): UseGroupActionsReturn => {
-  const [editingGroup, setEditingGroup] = useState<Group | null>(null);
-
   // Create group with currently marked notes
   const handleCreateGroupWithMarkedNotes = useCallback(async () => {
     const result = await handleCreateGroup(markedNotes);
@@ -55,51 +45,12 @@ export const useGroupActions = ({
     return false;
   }, [handleCreateGroup, markedNotes, setMarkedNotes, loadNotes]);
 
-  // Open edit modal for a group
-  const handleEditGroup = useCallback(
-    (group: Group) => {
-      setEditingGroup(group);
-      setNoteNewGroup({ name: group.name, color: group.color });
-      setShowGroupModal(true);
-    },
-    [setNoteNewGroup, setShowGroupModal]
-  );
-
-  // Save group (create or update)
   const handleSaveGroup = useCallback(async () => {
-    if (editingGroup) {
-      // Editing existing group
-      try {
-        const result = await handleUpdateGroup(editingGroup.id, {
-          name: newNoteGroup.name,
-          color: newNoteGroup.color,
-        });
-
-        if (result) {
-          setEditingGroup(null);
-          setShowGroupModal(false);
-          setNoteNewGroup({ name: '', color: '#f1c40f' });
-        }
-      } catch {
-        console.error('Error updating group:');
-        toast.error('No se pudo actualizar la carpeta');
-      }
-    } else {
-      // Creating new group
-      const result = await handleCreateGroupWithMarkedNotes();
-      if (result) {
-        setShowGroupModal(false);
-        setNoteNewGroup({ name: '', color: '#f1c40f' });
-      }
+    if (await handleCreateGroupWithMarkedNotes()) {
+      setShowGroupModal(false);
+      setNoteNewGroup({ name: '', color: '#f1c40f' });
     }
-  }, [
-    editingGroup,
-    handleUpdateGroup,
-    newNoteGroup,
-    setShowGroupModal,
-    setNoteNewGroup,
-    handleCreateGroupWithMarkedNotes,
-  ]);
+  }, [setShowGroupModal, setNoteNewGroup, handleCreateGroupWithMarkedNotes]);
 
   const applyNotes = useCallback(
     async (
@@ -136,9 +87,6 @@ export const useGroupActions = ({
   );
 
   return {
-    editingGroup,
-    setEditingGroup,
-    handleEditGroup,
     handleSaveGroup,
     handleAddNotesToGroup,
     handleRemoveNotesFromGroup,

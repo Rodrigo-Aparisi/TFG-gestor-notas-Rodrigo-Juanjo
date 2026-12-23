@@ -6,6 +6,8 @@ import NotesGrid from './NotesGrid';
 import NotesSkeleton from './NotesSkeleton';
 import SharedNotesGrid from './SharedNotesGrid';
 import NoteSort, { NoteFilters } from './NoteSort';
+import { FolderMenu } from './FolderMenu';
+import { FolderStrip } from './FolderStrip';
 import GroupModal from './GroupModal';
 import { LocalIcon } from '../LocalIcon';
 import { NoteView } from '../../hooks/useNoteView';
@@ -28,8 +30,6 @@ interface NotesContentProps {
   onAddToGroup: (groupId: string) => Promise<void>;
   onRemoveFromGroup: (groupId: string) => Promise<void>;
 
-  // Abrir y crear
-  onNewNote: () => void;
   onOpen: (id: string) => void;
 
   // Carga
@@ -54,10 +54,8 @@ interface NotesContentProps {
 
   // Modal state
   showGroupModal: boolean;
-  editingGroup: Group | null;
   newNoteGroup: { name: string; color: string };
   setNoteNewGroup: React.Dispatch<React.SetStateAction<{ name: string; color: string }>>;
-  setEditingGroup: React.Dispatch<React.SetStateAction<Group | null>>;
   setShowGroupModal: React.Dispatch<React.SetStateAction<boolean>>;
   onSaveGroup: () => Promise<void>;
 }
@@ -81,7 +79,6 @@ const NotesContent: React.FC<NotesContentProps> = ({
   onDeleteMarkedNotes,
   onAddToGroup,
   onRemoveFromGroup,
-  onNewNote,
   onOpen,
   listLoading,
   loadError,
@@ -100,10 +97,8 @@ const NotesContent: React.FC<NotesContentProps> = ({
   handleExportSharedNote,
   // Modal
   showGroupModal,
-  editingGroup,
   newNoteGroup,
   setNoteNewGroup,
-  setEditingGroup,
   setShowGroupModal,
   onSaveGroup,
 }) => {
@@ -117,10 +112,11 @@ const NotesContent: React.FC<NotesContentProps> = ({
     return notesList.filter(note => currentGroup.noteIds.includes(note.id.toString()));
   };
 
+  const folder = groups.find(g => g.id === activeGroup);
+
   // Close modal handler
   const handleCloseModal = () => {
     setShowGroupModal(false);
-    setEditingGroup(null);
     setNoteNewGroup({ name: '', color: '#f1c40f' });
   };
 
@@ -151,12 +147,12 @@ const NotesContent: React.FC<NotesContentProps> = ({
       {/* Tabs */}
       <NoteTabs activeTab={activeTab} hasSharedNotes={hasSharedNotes} onTabChange={onTabChange} />
 
-      {/* Active group header */}
-      {activeGroup && (
-        <h1 className="active-group-header">
-          {groups.find(g => g.id === activeGroup)?.name || 'Todas las notas'}
-        </h1>
-      )}
+      <FolderStrip />
+
+      <div className="folder-header">
+        <h1 className="active-group-header">{folder?.name || 'Todas las notas'}</h1>
+        {folder && !folder.isDefault && <FolderMenu folder={folder} />}
+      </div>
 
       {/* Bulk actions menu */}
       <BulkActionsMenu
@@ -173,10 +169,6 @@ const NotesContent: React.FC<NotesContentProps> = ({
       {/* Create and search (only for my-notes tab) */}
       {activeTab === 'my-notes' && (
         <div className="note-tools-container">
-          <button type="button" className="new-note-button btn-primary" onClick={onNewNote}>
-            Nueva nota
-          </button>
-
           <NoteSort notes={notes} filters={filters} onFiltersChange={onFiltersChange}>
             <button
               type="button"
@@ -221,13 +213,11 @@ const NotesContent: React.FC<NotesContentProps> = ({
       {/* Group modal */}
       {showGroupModal && (
         <GroupModal
-          isEdit={!!editingGroup}
-          group={editingGroup || undefined}
+          isEdit={false}
           newGroup={newNoteGroup}
           setNewGroup={setNoteNewGroup}
           onClose={handleCloseModal}
           onCreateGroup={onSaveGroup}
-          onUpdateGroup={undefined}
         />
       )}
     </div>

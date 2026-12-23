@@ -465,7 +465,7 @@ const Groups: React.FC = () => {
                     className="new-note-button btn-primary"
                     onClick={openNote.create}
                   >
-                    Nueva nota
+                    Nueva nota del grupo
                   </button>
                 </div>
 

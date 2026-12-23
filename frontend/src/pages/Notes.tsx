@@ -1,20 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import '../styles/notes.css';
-import GroupSidebar from '../components/Notes/GroupSidebar';
 import NoteReminder from '../components/Notes/NoteReminder';
 import NotesContent from '../components/Notes/NotesContent';
 import { filterNotes, initialNoteFilters } from '../components/Notes/NoteSort';
 import PersonalEditor from '../components/Notes/PersonalEditor';
 import SharedEditor from '../components/Notes/SharedEditor';
 import ShareNote from '../components/Notes/ShareNote';
+import { useFolders } from '../contexts/FoldersContext';
 import { NotesProvider } from '../contexts/NotesContext';
 import { useGroupActions } from '../hooks/useGroupActions';
 import { useHeldOrder } from '../hooks/useHeldOrder';
 import { useNoteFolders } from '../hooks/useNoteFolders';
 import { useNoteView, useRoomForPanel } from '../hooks/useNoteView';
 import { useNoteDrafts } from '../hooks/useNoteDrafts';
-import { useGroups } from '../hooks/useNoteGroups';
 import { useNotes } from '../hooks/useNotes';
 import { useOpenedNote } from '../hooks/useOpenedNote';
 import { useOpenNote } from '../hooks/useOpenNote';
@@ -37,22 +36,15 @@ const blankNote = (id: string): Note => ({
 const Notes: React.FC = () => {
   const {
     groups,
-    isLoading: groupsLoading,
-    loadError: groupsError,
-    fetchGroups,
     activeGroup,
     showGroupModal,
     newNoteGroup,
-    handleGroupSelect,
     handleCreateGroup,
-    handleDeleteGroup,
     setShowGroupModal,
     setNoteNewGroup,
-    handleMoveGroup,
     handleAddNoteToGroup,
     handleRemoveNoteFromGroup,
-    handleUpdateGroup,
-  } = useGroups();
+  } = useFolders();
 
   const openNote = useOpenNote();
   const [folderFor, setFolderFor] = useState<string | null>(null);
@@ -101,24 +93,15 @@ const Notes: React.FC = () => {
   } = useSharedNotes();
   const sharedDrafts = useNoteDrafts<SharedNote>(saveSharedNote, 'shared');
 
-  const {
-    editingGroup,
-    setEditingGroup,
-    handleEditGroup,
-    handleSaveGroup,
-    handleAddNotesToGroup,
-    handleRemoveNotesFromGroup,
-  } = useGroupActions({
+  const { handleSaveGroup, handleAddNotesToGroup, handleRemoveNotesFromGroup } = useGroupActions({
     markedNotes,
     setMarkedNotes,
     loadNotes,
     handleCreateGroup,
-    handleUpdateGroup,
     handleAddNoteToGroup,
     handleRemoveNoteFromGroup,
     setShowGroupModal,
     setNoteNewGroup,
-    newNoteGroup,
   });
 
   // Creada desde una nota, la carpeta es para esa nota; desde la selección, para las marcadas.
@@ -196,34 +179,6 @@ const Notes: React.FC = () => {
   return (
     <NotesProvider value={contextValue}>
       <div className="notes-layout">
-        <GroupSidebar
-          groups={groups}
-          activeGroup={activeGroup}
-          onGroupSelect={handleGroupSelect}
-          onDeleteGroup={handleDeleteGroup}
-          onMoveGroup={handleMoveGroup}
-          onEditGroup={handleEditGroup}
-          loaded={!groupsLoading && !groupsError}
-        >
-          {groupsLoading && (
-            <p role="status" className="sr-only" aria-label="Carga de carpetas">
-              Cargando carpetas...
-            </p>
-          )}
-          {groupsError && (
-            <div role="alert">
-              <p>{groupsError}</p>
-              <button
-                type="button"
-                aria-label="Reintentar carpetas"
-                onClick={() => void fetchGroups()}
-              >
-                Reintentar
-              </button>
-            </div>
-          )}
-        </GroupSidebar>
-
         <NotesContent
           activeTab={activeTab}
           hasSharedNotes={hasSharedNotes}
@@ -236,7 +191,6 @@ const Notes: React.FC = () => {
           onDeleteMarkedNotes={handleDeleteMarkedNotes}
           onAddToGroup={handleAddNotesToGroup}
           onRemoveFromGroup={handleRemoveNotesFromGroup}
-          onNewNote={openNote.create}
           onOpen={open}
           listLoading={mine ? notesFetching : sharedLoading}
           loadError={mine ? notesError : sharedError}
@@ -252,10 +206,8 @@ const Notes: React.FC = () => {
           handleLeaveSharedNote={handleLeaveSharedNote}
           handleExportSharedNote={handleExportSharedNote}
           showGroupModal={showGroupModal}
-          editingGroup={editingGroup}
           newNoteGroup={newNoteGroup}
           setNoteNewGroup={setNoteNewGroup}
-          setEditingGroup={setEditingGroup}
           setShowGroupModal={setShowGroupModal}
           onSaveGroup={saveGroup}
         />

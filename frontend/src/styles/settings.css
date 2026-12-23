@@ -388,3 +388,7 @@
     height: 100px;
   }
 }
+
+:where(.settings-page) .settings-logout {
+  margin: 24px 0 40px;
+}

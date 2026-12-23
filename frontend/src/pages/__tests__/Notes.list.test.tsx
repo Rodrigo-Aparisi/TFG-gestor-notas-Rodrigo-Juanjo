@@ -3,6 +3,7 @@ import { render, screen, fireEvent, act, waitFor, within } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, afterEach, it, expect, vi } from 'vitest';
 import Notes from '../Notes';
+import { FoldersProvider } from '../../contexts/FoldersContext';
 import { noteService } from '../../services/api';
 import { draftStore } from '../../services/draftStore';
 import { Note } from '../../types';
@@ -53,7 +54,9 @@ async function edit(search = false) {
   );
   const view = render(
     <MemoryRouter>
-      <Notes />
+      <FoldersProvider account="u">
+        <Notes />
+      </FoldersProvider>
     </MemoryRouter>
   );
   await screen.findByRole('button', { name: 'needle b' });

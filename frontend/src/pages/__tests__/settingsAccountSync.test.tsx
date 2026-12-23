@@ -4,7 +4,7 @@ import * as confirmDialogs from '../../utils/confirmDialog';
  *
  * Visto en navegador: guardar un nombre nuevo devolvía 200 y lo cambiaba en la BD, pero el
  * usuario de AuthContext (y su copia en localStorage) seguía con el antiguo. Tras recargar,
- * cabecera y formulario mostraban el nombre viejo, y el siguiente guardado lo devolvía a la BD.
+ * la barra y el formulario mostraban el nombre viejo, y el siguiente guardado lo devolvía a la BD.
  * Usa el AuthProvider real; desmontar y volver a montar equivale a recargar la página.
  */
 
@@ -12,8 +12,9 @@ import React from 'react';
 import { act, render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Settings from '../settings';
-import Header from '../../components/Layout/Header';
+import Navigation from '../../components/Layout/Navigation';
 import { AuthProvider } from '../../contexts/AuthContext';
+import { FoldersProvider } from '../../contexts/FoldersContext';
 import { SettingsProvider } from '../../contexts/SettingsContext';
 import { accountService } from '../../services/accountService';
 import { authService } from '../../services/auth';
@@ -67,13 +68,15 @@ const renderApp = () =>
   render(
     <AuthProvider>
       <SettingsProvider>
-        <Header />
-        <Settings />
+        <FoldersProvider account={null}>
+          <Navigation />
+          <Settings />
+        </FoldersProvider>
       </SettingsProvider>
     </AuthProvider>
   );
 
-const headerUserName = () => within(screen.getByRole('button', { name: 'Menú de usuario' }));
+const barUserName = () => within(screen.getByRole('link', { name: 'Mi cuenta' }));
 
 // Los campos de contraseña no tienen rol ni <label> asociada: se localizan por su name.
 const passwordField = (name: string) => {
@@ -204,7 +207,7 @@ describe('Settings account save and the auth session', () => {
     await user.type(passwordField('currentPassword'), 'Actual123');
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
-    await waitFor(() => expect(headerUserName().getByText('ana_editada')).toBeInTheDocument());
+    await waitFor(() => expect(barUserName().getByText('ana_editada')).toBeInTheDocument());
     expect(JSON.parse(localStorage.getItem('user') as string)).toMatchObject({
       id: 'user-1',
       username: 'ana_editada',
@@ -216,7 +219,7 @@ describe('Settings account save and the auth session', () => {
     renderApp();
 
     expect(await screen.findByDisplayValue('ana_editada')).toBeInTheDocument();
-    expect(headerUserName().getByText('ana_editada')).toBeInTheDocument();
+    expect(barUserName().getByText('ana_editada')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Editar datos' }));
     await user.type(passwordField('currentPassword'), 'Actual123');

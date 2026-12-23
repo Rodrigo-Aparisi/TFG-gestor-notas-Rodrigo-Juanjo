@@ -7,64 +7,51 @@ import { noteService } from '../services/api';
 import { Group, GroupResponse } from '../types';
 import { getFriendlyErrorMessage } from '../utils/errorMessages';
 
-export function useGroups() {
+const MAIN: Group = {
+  id: 'main',
+  name: 'Todas las notas',
+  color: '#f1c40f',
+  isDefault: true,
+  noteIds: [],
+};
+
+/** Las carpetas de `account`; sin cuenta todavía (o ya no), no pide nada. */
+export function useGroups(account: string | null) {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const navigate = useNavigate();
-  const location = useLocation();
-  const [groups, setGroups] = useState<Group[]>([
-    {
-      id: 'main',
-      name: 'Todas las notas',
-      color: '#f1c40f',
-      isDefault: true,
-      noteIds: [],
-    },
-  ]);
-  const [activeGroup, setActiveGroup] = useState<string>('main');
+  const { pathname, search } = useLocation();
+  const [groups, setGroups] = useState<Group[]>([MAIN]);
   const [showGroupModal, setShowGroupModal] = useState(false);
   const [newNoteGroup, setNoteNewGroup] = useState({ name: '', color: '#f1c40f' });
-  const current = useRef({ activeGroup, groups, live: true });
-  current.current = { activeGroup, groups, live: true };
+  // Al cambiar de cuenta se empieza de cero, antes de pintar nada de la anterior.
+  const [owner, setOwner] = useState(account);
+  if (owner !== account) {
+    setOwner(account);
+    setGroups([MAIN]);
+    setIsLoading(true);
+    setLoadError('');
+    setShowGroupModal(false);
+    setNoteNewGroup({ name: '', color: '#f1c40f' });
+  }
+  const activeGroup =
+    pathname === '/trash'
+      ? 'trash'
+      : (pathname === '/notes' && new URLSearchParams(search).get('group')) || 'main';
+  const current = useRef({ activeGroup, groups, account, live: true });
+  current.current = { activeGroup, groups, account, live: true };
   useEffect(() => {
     current.current.live = true;
     return () => {
       current.current.live = false;
     };
   }, []);
-
-  // Determinar el grupo activo basado en la URL al cargar
-  useEffect(() => {
-    const path = location.pathname;
-
-    if (path === '/trash') {
-      setActiveGroup('trash');
-    } else if (path === '/notes') {
-      const searchParams = new URLSearchParams(location.search);
-      const groupParam = searchParams.get('group');
-      if (groupParam) {
-        setActiveGroup(groupParam);
-      } else {
-        setActiveGroup('main');
-      }
-    }
-  }, [location.pathname, location.search]);
-
-  const handleGroupSelect = useCallback(
-    (groupId: string) => {
-      setActiveGroup(groupId);
-
-      // Navegar según el grupo seleccionado
-      if (groupId === 'trash') {
-        navigate('/trash');
-      } else if (groupId === 'main') {
-        navigate('/notes');
-      } else {
-        navigate(`/notes?group=${groupId}`);
-      }
-    },
-    [navigate]
-  );
+  // Cuenta los cambios hechos aquí: una lista pedida antes de uno de ellos ya no vale.
+  const changes = useRef(0);
+  const changeGroups = useCallback((update: React.SetStateAction<Group[]>) => {
+    changes.current += 1;
+    setGroups(update);
+  }, []);
 
   const handleCreateGroup = useCallback(
     async (markedNotes: string[]) => {
@@ -93,7 +80,7 @@ export function useGroups() {
             isDefault: false,
           };
 
-          setGroups(prev => [...prev, formattedGroup]);
+          changeGroups(prev => [...prev, formattedGroup]);
           setShowGroupModal(false);
           setNoteNewGroup({ name: '', color: '#f1c40f' });
           toast.success('Carpeta creada');
@@ -106,7 +93,7 @@ export function useGroups() {
         return false;
       }
     },
-    [newNoteGroup]
+    [newNoteGroup, changeGroups]
   );
 
   const handleUpdateGroup = useCallback(
@@ -119,7 +106,7 @@ export function useGroups() {
         const response = await noteService.updateGroup(groupId, groupData);
 
         if (response && response.group) {
-          setGroups(prev =>
+          changeGroups(prev =>
             prev.map(group =>
               group.id === groupId
                 ? {
@@ -141,7 +128,7 @@ export function useGroups() {
         return false;
       }
     },
-    []
+    [changeGroups]
   );
 
   const handleMoveGroup = useCallback(
@@ -173,7 +160,7 @@ export function useGroups() {
       ];
 
       // Actualizar estado local inmediatamente para UI responsiva
-      setGroups(newGroups);
+      changeGroups(newGroups);
 
       // Enviar al servidor
       try {
@@ -186,10 +173,10 @@ export function useGroups() {
         toast.error(getFriendlyErrorMessage(error, 'No se pudieron ordenar las carpetas'));
 
         // Revertir cambios en caso de error
-        setGroups(groups);
+        changeGroups(groups);
       }
     },
-    [groups]
+    [groups, changeGroups]
   );
 
   const handleAddNoteToGroup = useCallback(
@@ -205,7 +192,7 @@ export function useGroups() {
         await noteService.addNoteToGroup(groupId, noteId);
 
         // Actualizar el estado local
-        setGroups(prev =>
+        changeGroups(prev =>
           prev.map(group => {
             if (group.id === groupId && !group.noteIds.includes(noteId)) {
               return {
@@ -223,17 +210,41 @@ export function useGroups() {
         return false;
       }
     },
-    [groups]
+    [groups, changeGroups]
   );
 
-  const handleRemoveNoteFromGroup = useCallback(async (groupId: string, noteId: string) => {
-    try {
-      await noteService.removeNoteFromGroup(groupId, noteId);
+  const handleRemoveNoteFromGroup = useCallback(
+    async (groupId: string, noteId: string) => {
+      try {
+        await noteService.removeNoteFromGroup(groupId, noteId);
 
-      // Actualizar el estado local
-      setGroups(prev =>
+        // Actualizar el estado local
+        changeGroups(prev =>
+          prev.map(group => {
+            if (group.id === groupId) {
+              return {
+                ...group,
+                noteIds: group.noteIds.filter(id => id !== noteId),
+              };
+            }
+            return group;
+          })
+        );
+
+        return true;
+      } catch {
+        console.error('Error al eliminar nota del grupo:');
+        return false;
+      }
+    },
+    [changeGroups]
+  );
+
+  const removeNoteFromAllGroups = useCallback(
+    (noteId: string) => {
+      changeGroups(prev =>
         prev.map(group => {
-          if (group.id === groupId) {
+          if (group.noteIds.includes(noteId)) {
             return {
               ...group,
               noteIds: group.noteIds.filter(id => id !== noteId),
@@ -242,27 +253,9 @@ export function useGroups() {
           return group;
         })
       );
-
-      return true;
-    } catch {
-      console.error('Error al eliminar nota del grupo:');
-      return false;
-    }
-  }, []);
-
-  const removeNoteFromAllGroups = useCallback((noteId: string) => {
-    setGroups(prev =>
-      prev.map(group => {
-        if (group.noteIds.includes(noteId)) {
-          return {
-            ...group,
-            noteIds: group.noteIds.filter(id => id !== noteId),
-          };
-        }
-        return group;
-      })
-    );
-  }, []);
+    },
+    [changeGroups]
+  );
 
   const handleDeleteGroup = useCallback(
     async (groupId: string) => {
@@ -282,9 +275,8 @@ export function useGroups() {
         try {
           await noteService.deleteGroup(groupId);
 
-          setGroups(prev => prev.filter(group => group.id !== groupId));
+          changeGroups(prev => prev.filter(group => group.id !== groupId));
           if (activeGroup === groupId) {
-            setActiveGroup('main');
             navigate('/notes');
           }
           toast.success('Carpeta eliminada');
@@ -294,18 +286,24 @@ export function useGroups() {
         }
       }
     },
-    [activeGroup, navigate]
+    [activeGroup, navigate, changeGroups]
   );
 
-  // Cargar grupos
+  // Cargar grupos. Solo la primera vez enseña que está cargando: después se ponen al día sin avisar.
+  const request = useRef(0);
   const fetchGroups = useCallback(async () => {
-    setIsLoading(true);
+    if (!account) return;
+    const mine = ++request.current;
+    const last = () =>
+      current.current.live && current.current.account === account && request.current === mine;
     setLoadError('');
-    try {
-      const response = await noteService.getGroups();
-
-      if (response && response.groups) {
-        const formattedGroups: Group[] = response.groups.map((group: GroupResponse) => ({
+    for (;;) {
+      const epoch = tokenStore.epoch();
+      const before = changes.current;
+      let loaded: Group[] | null = null;
+      try {
+        const response = await noteService.getGroups();
+        loaded = (response?.groups ?? []).map((group: GroupResponse) => ({
           id: group.id.toString(),
           name: group.name,
           color: group.color,
@@ -314,21 +312,21 @@ export function useGroups() {
             : [],
           isDefault: false,
         }));
-
-        setGroups(prev => {
-          const mainGroup = prev.find(g => g.isDefault);
-          return mainGroup ? [mainGroup, ...formattedGroups] : formattedGroups;
-        });
+      } catch {
+        // Se avisa abajo
       }
-    } catch {
-      setLoadError('No se pudieron cargar las carpetas');
-    } finally {
+      if (!last()) return;
+      if (loaded && (epoch !== tokenStore.epoch() || before !== changes.current)) continue;
+      if (loaded) setGroups([MAIN, ...loaded]);
+      else setLoadError('No se pudieron cargar las carpetas');
       setIsLoading(false);
+      return;
     }
-  }, []);
+  }, [account]);
+  // Cada página las pone al día: restaurar o borrar notas en otra cambia lo que hay en ellas.
   useEffect(() => {
     void fetchGroups();
-  }, [fetchGroups]);
+  }, [fetchGroups, pathname]);
 
   return {
     isLoading,
@@ -338,8 +336,6 @@ export function useGroups() {
     activeGroup,
     showGroupModal,
     newNoteGroup,
-    setActiveGroup,
-    handleGroupSelect,
     handleCreateGroup,
     handleDeleteGroup,
     handleMoveGroup,

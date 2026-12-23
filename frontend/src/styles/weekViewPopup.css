@@ -1,10 +1,10 @@
-/* La ventana de la semana, bajo el header; lo que no cabe se mueve dentro */
+/* La ventana de la semana, junto a la barra de navegación; lo que no cabe se mueve dentro */
 .week-view-popup-container {
   position: fixed;
   top: var(--header-total);
   right: 0;
-  bottom: 0;
-  left: 0;
+  bottom: var(--bottom-bar);
+  left: var(--side-width);
   z-index: 1200;
   display: flex;
   justify-content: center;

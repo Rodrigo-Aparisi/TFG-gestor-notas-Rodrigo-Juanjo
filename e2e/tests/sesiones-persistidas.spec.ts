@@ -3,6 +3,7 @@ import path from 'node:path';
 import { test, expect } from '@playwright/test';
 import { createUser, loginUI, XRW } from '../helpers/users';
 import { newNoteButton } from '../helpers/notes';
+import { logoutUI } from '../helpers/navigation';
 interface Seed {
   user: { id: string; username: string; email: string };
   refresh: string;
@@ -149,8 +150,7 @@ test('logout propaga cierre y la cookie desaparece en sus dos rutas', async ({ c
   await second.goto('/notes');
   await expect(newNoteButton(second)).toBeVisible();
   const logout = first.waitForResponse(r => r.url().endsWith('/api/auth/logout'));
-  await first.getByRole('button', { name: 'Menú de usuario' }).click();
-  await first.getByRole('menuitem', { name: 'Cerrar Sesión' }).click();
+  await logoutUI(first);
   expect((await logout).status()).toBe(200);
   await expect(first).toHaveURL(/\/login$/);
   await expect(second).toHaveURL(/\/login$/);
