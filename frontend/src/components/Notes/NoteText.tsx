@@ -224,8 +224,10 @@ const mode = (readOnly: boolean, autofocus: boolean) => [
     spellcheck: 'true',
     autocapitalize: 'sentences',
     autocorrect: 'on',
-    // Sin permiso para escribir no es editable, pero se tiene que poder llegar y leer.
-    ...(readOnly && { tabindex: '0', 'aria-readonly': 'true' }),
+    // Las ventanas mueven el foco entre lo que lleva tabindex. Sin permiso para escribir también se
+    // tiene que poder llegar y leer.
+    tabindex: '0',
+    ...(readOnly && { 'aria-readonly': 'true' }),
     ...(autofocus && { 'data-autofocus': '' }),
   }),
 ];
