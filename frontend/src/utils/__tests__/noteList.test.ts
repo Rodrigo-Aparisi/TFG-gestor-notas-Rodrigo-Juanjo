@@ -99,10 +99,18 @@ describe('negrita y cursiva', () => {
     ['**pan y |leche|**', 'pan y |leche|'],
     ['**pan |y** leche|', '**pan |y leche|**'],
     ['|un **pan** hoy|', '**|un pan hoy|**'],
+    ['|a|**b**c', '**|a|b**c'],
   ])('negrita: %j', (before, after) => expect(run(before, bold)).toBe(after));
   it('la cursiva no se confunde con la negrita', () => {
     expect(run('**|pan|**', italic)).toBe('***|pan|***');
     expect(run('***|pan|***', italic)).toBe('**|pan|**');
     expect(run('***pan|***', italic)).toBe('***pan***|');
+  });
+  it('un tramo elegido con sus marcas también se quita', () => {
+    expect(run('|***a***|', bold)).toBe('*|a|*');
+    expect(run('|***a***|', italic)).toBe('**|a|**');
+  });
+  it('una negrita que corta una cursiva la abarca entera', () => {
+    expect(run('*a|b* c|d', bold)).toBe('***a|b* c|**d');
   });
 });

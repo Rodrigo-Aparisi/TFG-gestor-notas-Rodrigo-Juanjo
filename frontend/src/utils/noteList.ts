@@ -1,4 +1,4 @@
-import { emphasis, parseLine } from './noteMarkdown';
+import { emphasis, parseLine, type Emphasis } from './noteMarkdown';
 
 /** Un cambio en el texto y qué queda elegido después. */
 export interface TextEdit {
@@ -150,20 +150,28 @@ function markAtCursor(text: string, cursor: number, mark: '**' | '*'): TextEdit 
  */
 export function toggleMark(text: string, from: number, to: number, mark: '**' | '*'): TextEdit {
   const size = mark.length;
-  const parts: { start: number; end: number; spans: { from: number; to: number }[] }[] = [];
+  const parts: { start: number; end: number; spans: Emphasis[] }[] = [];
   for (let line = lineStart(text, from); line <= to; line = lineEnd(text, line) + 1) {
     const { prefix, text: rest } = lineAt(text, line);
     const base = line + prefix.length;
-    const start = Math.max(from, base);
-    const chosen = text.slice(start, Math.max(start, Math.min(to, base + rest.length)));
-    if (!chosen.trim()) continue;
-    parts.push({
-      start: start + chosen.length - chosen.trimStart().length,
-      end: start + chosen.trimEnd().length,
-      spans: emphasis(rest)
-        .filter(span => span.size === size)
-        .map(span => ({ from: base + span.from, to: base + span.to })),
-    });
+    const spans = emphasis(rest).map(span => ({
+      ...span,
+      from: base + span.from,
+      to: base + span.to,
+    }));
+    // Las marcas y los espacios de los bordes no cuentan como elegidos.
+    const edge = (at: number) =>
+      /\s/.test(text[at]) ||
+      spans.some(
+        span =>
+          (at >= span.from && at < span.from + span.size) ||
+          (at >= span.to - span.size && at < span.to)
+      );
+    let start = Math.max(from, base);
+    let end = Math.min(to, base + rest.length);
+    while (start < end && edge(start)) start++;
+    while (end > start && edge(end - 1)) end--;
+    if (start < end) parts.push({ start, end, spans });
   }
   if (!parts.length) return markAtCursor(text, to, mark);
 
@@ -171,19 +179,30 @@ export function toggleMark(text: string, from: number, to: number, mark: '**' | 
   const unmark = (span: { from: number; to: number }) =>
     cuts.push({ at: span.from, drop: size, add: '' }, { at: span.to - size, drop: size, add: '' });
   const around = ({ start, end, spans }: (typeof parts)[number]) =>
-    spans.find(span => span.from <= start && span.to >= end);
+    spans.find(span => span.size === size && span.from <= start && span.to >= end);
   const remove = parts.every(around);
   for (const part of parts) {
     const marked = around(part);
     if (remove && marked) unmark(marked);
     if (remove || marked) continue;
-    // Lo que ya estaba marcado a medias se une a lo elegido, sin marcas repetidas dentro.
-    const joined = part.spans.filter(span => span.from < part.end && span.to > part.start);
-    joined.forEach(unmark);
-    cuts.push(
-      { at: Math.min(part.start, ...joined.map(span => span.from)), drop: 0, add: mark },
-      { at: Math.max(part.end, ...joined.map(span => span.to)), drop: 0, add: mark }
-    );
+    // Lo que ya estaba marcado a medias se une a lo elegido. La otra marca no se puede partir: si
+    // queda a medias, entra entera.
+    let { start, end } = part;
+    // Dos marcas iguales pegadas (****) no se leerían: también se unen.
+    const touching = (span: Emphasis) =>
+      span.size === size
+        ? span.from <= end && span.to >= start
+        : span.from < end && span.to > start;
+    const half = (span: Emphasis) =>
+      touching(span) &&
+      (span.from < start || span.to > end) &&
+      (span.size === size || !(span.from < start && span.to > end));
+    for (let next = part.spans.find(half); next; next = part.spans.find(half)) {
+      start = Math.min(start, next.from);
+      end = Math.max(end, next.to);
+    }
+    part.spans.filter(span => span.size === size && touching(span)).forEach(unmark);
+    cuts.push({ at: start, drop: 0, add: mark }, { at: end, drop: 0, add: mark });
   }
   cuts.sort((a, b) => a.at - b.at);
 
