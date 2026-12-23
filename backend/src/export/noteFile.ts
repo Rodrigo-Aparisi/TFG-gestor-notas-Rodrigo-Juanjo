@@ -13,7 +13,7 @@ export interface NoteProperties {
   updated?: Date;
 }
 
-const LINK = /\[\[([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\]\]/gi;
+export const LINK = /\[\[([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\]\]/gi;
 export const NOT_INCLUDED = 'nota que no está en esta copia';
 const EMPTY_NOTE = 'Nota vacía';
 

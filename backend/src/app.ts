@@ -15,6 +15,7 @@ import reminderRoutes from './routes/reminderRoutes';
 import contactRoutes from './routes/contact';
 import passwordRoutes from './routes/passwordRoutes';
 import healthRoutes from './routes/healthRoutes';
+import mcpRoutes from './mcp/route';
 import { createLimiters, ipLimiter } from './middleware/rateLimiter';
 import { requireXRequestedWith, csrfOrigins } from './middleware/csrf';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
@@ -110,6 +111,9 @@ export function createApp(
   app.use('/api/health', healthRoutes); // sin rate limit — usada por healthchecks
 
   app.use('/api', ipLimiter);
+
+  // Antes de la defensa CSRF: aquí no valen las cookies, solo una llave de lectura.
+  app.use('/api/mcp', mcpRoutes);
 
   // Defensa CSRF: exige X-Requested-With en métodos mutantes de la API
   app.use('/api', requireXRequestedWith);
