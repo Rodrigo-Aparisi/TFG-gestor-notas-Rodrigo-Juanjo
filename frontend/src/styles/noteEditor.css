@@ -331,7 +331,7 @@
 }
 
 .note-mentions ul {
-  max-height: min(18vh, 132px);
+  max-height: 84px;
   margin: 0;
   padding: 0;
   overflow-y: auto;
@@ -378,6 +378,13 @@
 
 .note-mentions li span {
   color: var(--color-muted);
+}
+
+/* Con las dos listas, dos filas y media de cada una: el texto manda */
+@media (min-width: 769px) {
+  .note-mentions + .note-reminders > ul {
+    max-height: 122px;
+  }
 }
 
 @media (max-width: 768px) {
