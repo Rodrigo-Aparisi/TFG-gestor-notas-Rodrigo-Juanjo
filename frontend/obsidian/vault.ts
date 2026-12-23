@@ -194,7 +194,9 @@ export class Vault {
       handle = await fs.open(full, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
       const info = await handle.stat();
       // La ruta de lo que se ha abierto de verdad: entre medias pueden haber cambiado una carpeta.
-      const opened = fs.readlink(`/proc/self/fd/${handle.fd}`).catch(() => fs.realpath(full));
+      // Solo Linux sabe decirla; en los demás se mira la ruta, y ese instante queda sin cubrir.
+      const linux = process.platform === 'linux';
+      const opened = linux ? fs.readlink(`/proc/self/fd/${handle.fd}`) : fs.realpath(full);
       const [real, root] = await Promise.all([opened, fs.realpath(this.root)]);
       const there = await fs.stat(real);
       const same = there.dev === info.dev && there.ino === info.ino;

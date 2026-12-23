@@ -19,7 +19,7 @@ import {
   writeFile,
 } from './file';
 import { LinkIndex, linkTo, PictureIndex, stemOf, titleOfPath, topOf } from './links';
-import { copiesIn, pictureMemory, uploadPictures } from './pictures';
+import { copiesIn, knownPictures, pictureMemory, uploadPictures } from './pictures';
 import { decide, Folder, Remote, Verdict } from './plan';
 import { Entry, Problem, Store, Upload } from './state';
 import { hashOf, pathKey, Vault, VaultFile } from './vault';
@@ -255,11 +255,11 @@ async function onePass(
       // Con --reconciliar solo se cree lo que se apuntó; el orden, cuando no hay nada apuntado.
       const pairs =
         old && !old.born
-          ? [...copies, ...pictureMemory(old, pictures, file.path).pictures]
+          ? [...copies, ...knownPictures(old, pictures, file.path, body)]
           : pairPictures(body, content, copies);
       memory = { content, images, pictures: pairs, waiting };
     } else if (entry) {
-      memory = pictureMemory(entry, pictures, file.path);
+      memory = pictureMemory(entry, pictures, file.path, body);
       memory = asNew
         ? { ...memory, images: [], pictures: [] }
         : { ...memory, pictures: [...memory.pictures, ...(item.found ?? [])] };
@@ -540,7 +540,8 @@ async function onePass(
     ) {
       const old = [...lowered, ...(entry?.links ?? [])];
       const inFile = new Set(shownAs.map(([, id]) => id));
-      const before = (entry?.pictures ?? []).filter(([, id]) => !inFile.has(id));
+      const past = entry ? knownPictures(entry, pictures, file?.path ?? path) : [];
+      const before = past.filter(([, id]) => !inFile.has(id));
       const oldPictures = [...shownAs, ...before].filter(([token]) =>
         stillShows(token, file?.path, path)
       );

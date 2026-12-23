@@ -39,17 +39,47 @@ interface Work {
   uploaded(): void;
 }
 
-/** Lo apuntado de sus imágenes, leído desde donde está ahora el archivo. */
-export const pictureMemory = (entry: Entry, index: PictureIndex, path: string): PictureMemory => ({
-  content: entry.content,
-  images: entry.images,
-  pictures: (entry.pictures ?? []).filter(([token]) => {
-    // Escrita igual, pero en el sitio nuevo de la nota enseña otro archivo: es otra imagen.
+/** Cómo están escritas las imágenes apuntadas en `body`, leído desde donde está ahora el archivo. */
+export const knownPictures = (
+  entry: Entry,
+  index: PictureIndex,
+  path: string,
+  body = ''
+): [string, string][] => {
+  const kept: [string, string][] = [];
+  const shown = new Map<string, string>();
+  for (const [token, id] of entry.pictures ?? []) {
     const target = pictureTarget(token)!;
     const was = index.find(target, entry.path);
     const is = index.find(target, path);
-    return was === undefined || is === undefined || was === is;
-  }),
+    // Escrita igual, pero en el sitio nuevo de la nota enseña otro archivo: es otra imagen.
+    if (was === undefined || is === undefined || was === is) {
+      kept.push([token, id]);
+    }
+    if (was !== undefined && entry.images.some(image => image.id === id)) {
+      shown.set(was, id);
+    }
+  }
+  // Y al revés: escrita de otra forma, pero el mismo archivo, es la misma.
+  const written = new Set(kept.map(([token]) => token));
+  for (const token of pictureTokens(body)) {
+    const id = shown.get(index.find(pictureTarget(token)!, path) ?? '');
+    if (id && !written.has(token)) {
+      kept.push([token, id]);
+    }
+  }
+  return kept;
+};
+
+export const pictureMemory = (
+  entry: Entry,
+  index: PictureIndex,
+  path: string,
+  body: string
+): PictureMemory => ({
+  content: entry.content,
+  images: entry.images,
+  pictures: knownPictures(entry, index, path, body),
   waiting: entry.waiting ?? pictureTokens(entry.content),
 });
 
@@ -81,8 +111,8 @@ export async function uploadPictures(
   for (const { item, note } of targets) {
     const entry = item.entry!;
     const file = item.file!;
-    const memory = pictureMemory(entry, index, file.path);
-    const { waiting } = readPictures(withoutImages(file.body), memory);
+    const body = withoutImages(file.body);
+    const { waiting } = readPictures(body, pictureMemory(entry, index, file.path, body));
     if (!waiting.length) {
       continue;
     }

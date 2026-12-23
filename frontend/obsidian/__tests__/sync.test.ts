@@ -914,6 +914,37 @@ describe('imágenes puestas en Obsidian', () => {
     expect(uploads()).toBe(2);
   });
 
+  it('si además hay dos versiones, la de Olympus sigue enseñando su imagen', async () => {
+    await write('Casa/foto.png', png('a'));
+    await write('Trabajo/foto.png', png('b'));
+    await write('Casa/Lista.md', 'x ![[./foto.png]]');
+    await settle();
+    const note = only();
+    const [image] = note.images;
+    olympus.change(note, { content: `${note.content} y té` });
+    await fs.rename(at('Casa/Lista.md'), at('Trabajo/Lista.md'));
+    expect((await pass()).counts['con dos versiones']).toBe(1);
+    expect(note.content).toBe(`x ![[img:${image.id}]] y té`);
+    const file = (await files()).find(name => /\/Lista\.md$/.test(name))!;
+    expect(await readFile(file)).toContain(`x ![[Imágenes/${image.id}.png]] y té`);
+    await pass();
+    await settle();
+  });
+
+  it('la misma imagen escrita de otra forma no es otra imagen', async () => {
+    await write('foto.png', png('a'));
+    await write('Lista.md', 'x ![[foto.png]]');
+    await settle();
+    await edit('Lista.md', '![[foto', '![[./foto');
+    await settle();
+    expect(uploads()).toBe(1);
+    await edit('Lista.md', '![[./foto', '![[foto');
+    await restored();
+    expect((await settle({ reconcile: true })).counts['con dos versiones']).toBeUndefined();
+    expect(uploads()).toBe(1);
+    expect(only().content).toBe(`x ${mark()}`);
+  });
+
   it('al mover la nota con su imagen no se repite', async () => {
     await write('Casa/foto.png', png('a'));
     await write('Casa/Lista.md', 'x ![[./foto.png]]');
