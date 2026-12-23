@@ -2,6 +2,7 @@ import bcrypt from 'bcrypt';
 import { PoolClient } from 'pg';
 import { attachmentRepository } from '../attachments/runtime';
 import { lockPrincipals } from './groupLocks';
+import { TextChange, saveNoteText } from './noteHistory';
 import { BadRequestError, ForbiddenError, NotFoundError, ConflictError } from '../errors/AppError';
 export async function reauthenticate(hash: string, password: unknown) {
   if (typeof password !== 'string' || password.length === 0) {
@@ -189,28 +190,33 @@ export async function patchGroup(
     ).rows[0];
   });
 }
+/** Una nota de grupo como la recibe quien puede editarla. */
+export async function groupNoteRow(c: PoolClient, id: string) {
+  const found = await c.query(
+    `SELECT gn.*,true AS can_edit,coalesce(u.username,'Cuenta eliminada') AS created_by_username
+      FROM group_notes gn LEFT JOIN users u ON u.id=gn.user_id WHERE gn.id=$1`,
+    [id]
+  );
+  return found.rows[0];
+}
 export async function writeGroupNote(
   actor: string,
   group: string,
   id: string,
-  fields: { title?: string; content?: string; color?: string | null },
+  fields: TextChange & { color?: string | null },
   pin = false
 ) {
   const repo = attachmentRepository();
   return repo.tx(async c => {
     await repo.target(c, actor, { kind: 'group', groupId: group, id });
+    if ((await saveNoteText(c, { kind: 'group', id }, actor, fields)) === 'conflict') {
+      return { conflict: true, note: await groupNoteRow(c, id) };
+    }
     await c.query(
-      `UPDATE group_notes SET title=coalesce($2,title),content=coalesce($3,content),
-      color=CASE WHEN $4 THEN $5 ELSE color END,is_pinned=CASE WHEN $6 THEN NOT is_pinned ELSE is_pinned END,
-      updated_at=CURRENT_TIMESTAMP WHERE id=$1`,
-      [id, fields.title, fields.content, 'color' in fields, fields.color, pin]
+      `UPDATE group_notes SET color=CASE WHEN $2 THEN $3 ELSE color END,
+      is_pinned=CASE WHEN $4 THEN NOT is_pinned ELSE is_pinned END WHERE id=$1`,
+      [id, 'color' in fields, fields.color, pin]
     );
-    return (
-      await c.query(
-        `SELECT gn.*,true AS can_edit,coalesce(u.username,'Cuenta eliminada') AS created_by_username
-      FROM group_notes gn LEFT JOIN users u ON u.id=gn.user_id WHERE gn.id=$1`,
-        [id]
-      )
-    ).rows[0];
+    return { conflict: false, note: await groupNoteRow(c, id) };
   });
 }

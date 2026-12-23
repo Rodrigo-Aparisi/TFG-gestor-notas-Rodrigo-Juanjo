@@ -1,6 +1,7 @@
 import { codedError } from '../../middleware/errorHandler';
 import { purgeTargets } from '../../attachments/purge';
 import { writeGroupNote } from '../../services/groupOperations';
+import { noteConflict, startHistory } from '../../services/noteHistory';
 import { attachmentRepository } from '../../attachments/runtime';
 import { AttachmentError } from '../../attachments/repository';
 import { BodyRequest } from '../../middleware/validate';
@@ -79,6 +80,7 @@ export class GroupNoteController {
             [title, content, userId, groupId]
           )
         ).rows[0];
+        await startHistory(c, { kind: 'group', id: n.id }, userId, n);
         for (const id of attachmentIds) {
           await repo.addLocked(c, userId, { kind: 'group', groupId, id: n.id }, id);
         }
@@ -164,12 +166,16 @@ export class GroupNoteController {
   // Update a group note
   async updateGroupNote(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const note = await writeGroupNote(
+      const { note, conflict } = await writeGroupNote(
         req.user?.id ?? '',
         req.params.id,
         req.params.noteId,
         req.body
       );
+      if (conflict) {
+        res.status(409).json(noteConflict(note));
+        return;
+      }
       res.json({ message: 'Nota actualizada correctamente', note });
     } catch (e) {
       if (e instanceof AttachmentError) {
@@ -203,7 +209,7 @@ export class GroupNoteController {
   // Toggle pin on group note
   async togglePinGroupNote(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const note = await writeGroupNote(
+      const { note } = await writeGroupNote(
         req.user?.id ?? '',
         req.params.id,
         req.params.noteId,

@@ -9,6 +9,9 @@ import { Request, Response, NextFunction } from 'express';
 import { pool } from '../../database';
 import { buildOrderByClause } from '../../utils/queryHelpers';
 import { mutateOwnedNotes, trashNotice } from '../../utils/noteLifecycle';
+import { noteConflict, saveNoteText, startHistory } from '../../services/noteHistory';
+import { withTransaction } from '../../utils/db';
+import { lockOwnNote } from '../../utils/noteLocks';
 import { AppError, NotFoundError } from '../../errors/AppError';
 import logger from '../../config/logger';
 
@@ -51,6 +54,7 @@ export class NoteCrudController {
             actor,
           ])
         ).rows[0];
+        await startHistory(c, { kind: 'personal', id: n.id }, actor, n);
         for (const id of attachmentIds) {
           await repo.addLocked(c, actor, { kind: 'personal', id: n.id }, id);
         }
@@ -150,50 +154,22 @@ export class NoteCrudController {
   ): Promise<void> {
     try {
       const { id } = req.params;
-      const { title, content } = req.body;
+      const { title, content, version } = req.body;
       const userId = req.user!.id;
 
-      // Verify note exists and belongs to user
-      const noteExists = await pool.query('SELECT * FROM notes WHERE id = $1 AND user_id = $2', [
-        id,
-        userId,
-      ]);
-
-      if (noteExists.rows.length === 0) {
-        return next(new NotFoundError('Nota no encontrada'));
-      }
-
-      const result = await pool.query(
-        `UPDATE notes SET
-          version = version + CASE WHEN title IS DISTINCT FROM COALESCE($1, title)
-            OR content IS DISTINCT FROM COALESCE($2, content) THEN 1 ELSE 0 END,
-          title = COALESCE($1, title), content = COALESCE($2, content), updated_at = NOW()
-        WHERE id = $3 AND user_id = $4 AND ($5::integer IS NULL OR version = $5)
-        RETURNING *`,
-        [title, content, id, userId, req.body.version]
-      );
-      if (!result.rows.length) {
-        const current = await pool.query('SELECT * FROM notes WHERE id = $1 AND user_id = $2', [
-          id,
-          userId,
-        ]);
-        if (!current.rows.length) {
-          return next(new NotFoundError('Nota no encontrada'));
-        }
-        res.status(409).json({
-          error: {
-            message: 'La nota ha cambiado desde que empezaste a editar',
-            code: 'NOTE_CONFLICT',
-          },
-          note: current.rows[0],
-        });
+      const { note, conflict } = await withTransaction(async c => {
+        await lockOwnNote(c, userId, id);
+        const target = { kind: 'personal' as const, id };
+        const outcome = await saveNoteText(c, target, userId, { title, content, version });
+        const current = await c.query('SELECT * FROM notes WHERE id=$1', [id]);
+        return { note: current.rows[0], conflict: outcome === 'conflict' };
+      });
+      if (conflict) {
+        res.status(409).json(noteConflict(note));
         return;
       }
 
-      res.status(200).json({
-        message: 'Nota actualizada exitosamente',
-        note: result.rows[0],
-      });
+      res.status(200).json({ message: 'Nota actualizada exitosamente', note });
     } catch (error) {
       next(error);
     }
@@ -431,27 +407,6 @@ export class NoteCrudController {
       });
     } catch (error) {
       next(error);
-    }
-  }
-
-  // ==================== Internal Methods ====================
-
-  async createNoteInternal(noteData: {
-    title: string;
-    content: string;
-    user_id: string;
-    color?: string;
-  }) {
-    try {
-      const result = await pool.query(
-        'INSERT INTO notes(title,content,user_id,color) VALUES($1,$2,$3,$4) RETURNING *',
-        [noteData.title, noteData.content, noteData.user_id, noteData.color]
-      );
-
-      return result.rows[0];
-    } catch (error) {
-      console.error('Error creating note:');
-      throw error;
     }
   }
 }

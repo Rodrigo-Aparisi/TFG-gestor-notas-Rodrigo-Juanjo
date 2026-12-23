@@ -1,3 +1,4 @@
+import { groupNoteHistory } from '../controllers/note/NoteHistoryController';
 import { answerInvitation, listIncoming, listManaged } from '../services/groupInvitations';
 import * as op from '../validation/schemas/operations.schema';
 import {
@@ -190,6 +191,25 @@ router.delete(
   checkBody(op.emptyBody),
   requireGroupMember,
   asyncHandler(userGroupController.deleteGroupNote.bind(userGroupController))
+);
+router.get(
+  '/:id/notes/:noteId/history',
+  checkParams(op.groupNoteParams),
+  requireGroupMember,
+  asyncHandler(groupNoteHistory.list)
+);
+router.get(
+  '/:id/notes/:noteId/history/:versionId',
+  checkParams(op.groupVersionParams),
+  requireGroupMember,
+  asyncHandler(groupNoteHistory.read)
+);
+router.post(
+  '/:id/notes/:noteId/history/:versionId/restore',
+  checkParams(op.groupVersionParams),
+  checkBody(op.restoreVersionBody),
+  requireGroupMember,
+  asyncHandler(groupNoteHistory.restore)
 );
 router.patch(
   '/:id/notes/:noteId/pin',

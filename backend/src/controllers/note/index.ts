@@ -50,9 +50,6 @@ export class NoteController {
   getUserSortPreferences = noteCrudController.getUserSortPreferences.bind(noteCrudController);
   saveUserSortPreferences = noteCrudController.saveUserSortPreferences.bind(noteCrudController);
 
-  // Internal Methods
-  createNoteInternal = noteCrudController.createNoteInternal.bind(noteCrudController);
-
   // Group Operations
   createGroup = noteGroupController.createGroup.bind(noteGroupController);
   getGroups = noteGroupController.getGroups.bind(noteGroupController);

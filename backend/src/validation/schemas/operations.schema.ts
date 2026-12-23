@@ -29,6 +29,8 @@ const noteIds = z
   .max(1000)
   .refine(ids => new Set(ids).size === ids.length, 'Ids duplicados');
 const nonempty = (data: object) => Object.keys(data).length > 0;
+/** La versión solo dice sobre qué texto se escribe: por sí sola no cambia nada. */
+const changesNote = (data: object) => Object.keys(data).some(key => key !== 'version');
 /** Una nota nueva necesita título, texto o una imagen: con uno basta. */
 export const hasNoteBody = (note: { title: string; content?: string; attachmentIds: string[] }) =>
   Boolean(note.title.trim() || note.content?.trim() || note.attachmentIds.length);
@@ -38,6 +40,11 @@ export const idParams = z.object({ id: uuid }).strict();
 export const personalIdParams = z.object({ id: positiveId }).strict();
 export const memberParams = z.object({ id: uuid, userId: uuid }).strict();
 export const groupNoteParams = z.object({ id: uuid, noteId: uuid }).strict();
+export const versionParams = z.object({ id: uuid, versionId: positiveId }).strict();
+export const groupVersionParams = z
+  .object({ id: uuid, noteId: uuid, versionId: positiveId })
+  .strict();
+export const restoreVersionBody = z.object({ version: z.number().int().positive() }).strict();
 export const imageParams = z
   .object({ noteId: uuid, imageIndex: z.string().regex(/^[0-9]$/) })
   .strict();
@@ -49,7 +56,7 @@ export const sharedEditBody = z
     version: z.number().int().positive().optional(),
   })
   .strict()
-  .refine(nonempty, 'No hay campos para actualizar');
+  .refine(changesNote, 'No hay campos para actualizar');
 export const shareBody = z
   .object({
     noteId: uuid,
@@ -78,9 +85,10 @@ export const groupNoteUpdateBody = z
     title: title.optional(),
     content: content.optional(),
     color: color.optional(),
+    version: z.number().int().positive().optional(),
   })
   .strict()
-  .refine(nonempty, 'No hay campos para actualizar');
+  .refine(changesNote, 'No hay campos para actualizar');
 export const personalCreateBody = z
   .object({
     name: folderName,

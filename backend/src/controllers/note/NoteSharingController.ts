@@ -1,5 +1,6 @@
 import { withTransaction } from '../../utils/db';
-import { lockNote } from '../../utils/noteLocks';
+import { lockAccounts, lockNote } from '../../utils/noteLocks';
+import { noteConflict, saveNoteText } from '../../services/noteHistory';
 import { searchUsersQuery } from '../../validation/schemas/operations.schema';
 import { BodyRequest, queryInput } from '../../middleware/validate';
 import * as schema_operations from '../../validation/schemas/operations.schema';
@@ -25,8 +26,9 @@ export class NoteSharingController {
         throw new BadRequestError('Se requieren noteId y recipientUserId');
       }
       await withTransaction(async client => {
-        await lockNote(client, noteId);
         const ownerId = req.user!.id;
+        await lockAccounts(client, ownerId, recipientUserId);
+        await lockNote(client, noteId);
         const note = await client.query(
           'SELECT id FROM notes WHERE id=$1 AND user_id=$2 AND is_deleted IS FALSE',
           [noteId, ownerId]
@@ -143,6 +145,7 @@ export class NoteSharingController {
         throw new BadRequestError('No hay campos para actualizar');
       }
       const outcome = await withTransaction(async client => {
+        await lockAccounts(client, req.user!.id);
         await lockNote(client, req.params.id);
         const permitted = await client.query(
           `SELECT sn.can_edit FROM shared_notes sn JOIN notes n ON n.id=sn.note_id
@@ -153,46 +156,22 @@ export class NoteSharingController {
         if (!permitted.rows.length) {
           throw new ForbiddenError('No tienes permiso para editar esta nota');
         }
-        const result = await client.query(
-          `WITH edited AS (
-            UPDATE notes n SET
-              version = version + CASE WHEN title IS DISTINCT FROM COALESCE($1, title)
-                OR content IS DISTINCT FROM COALESCE($2, content) THEN 1 ELSE 0 END,
-              title = COALESCE($1, title), content = COALESCE($2, content), updated_at = CURRENT_TIMESTAMP
-            WHERE n.id = $3 AND n.is_deleted IS FALSE
-              AND ($5::integer IS NULL OR n.version = $5)
-              AND EXISTS (SELECT 1 FROM shared_notes sn WHERE sn.note_id=n.id AND sn.owner_id=n.user_id
-                AND sn.shared_with_id=$4 AND sn.can_edit IS TRUE)
-            RETURNING n.id,n.title,n.content,n.color,n.images,n.user_id,n.version)
-          SELECT ${sharedNoteColumns} FROM edited n JOIN shared_notes sn ON sn.note_id=n.id
-          JOIN users u ON u.id=sn.owner_id WHERE sn.shared_with_id=$4 AND sn.owner_id=n.user_id`,
-          [req.body.title, req.body.content, req.params.id, req.user!.id, req.body.version]
+        const { title, content, version } = req.body;
+        const saved = await saveNoteText(
+          client,
+          { kind: 'personal', id: req.params.id },
+          req.user!.id,
+          { title, content, version }
         );
-        if (result.rows.length) {
-          return { conflict: false, note: projectSharedNote(result.rows[0]) };
-        }
-        if (req.body.version === undefined) {
-          throw new NotFoundError('Nota no encontrada');
-        }
         const current = await client.query(
           `SELECT ${sharedNoteColumns} FROM notes n JOIN shared_notes sn ON sn.note_id=n.id
-           JOIN users u ON u.id=sn.owner_id WHERE n.id=$1 AND sn.shared_with_id=$2
-           AND sn.owner_id=n.user_id AND sn.can_edit IS TRUE AND n.is_deleted IS FALSE`,
+           JOIN users u ON u.id=sn.owner_id WHERE n.id=$1 AND sn.shared_with_id=$2`,
           [req.params.id, req.user!.id]
         );
-        if (!current.rows.length) {
-          throw new ForbiddenError('No tienes permiso para editar esta nota');
-        }
-        return { conflict: true, note: projectSharedNote(current.rows[0]) };
+        return { conflict: saved === 'conflict', note: projectSharedNote(current.rows[0]) };
       });
       if (outcome.conflict) {
-        res.status(409).json({
-          error: {
-            message: 'La nota ha cambiado desde que empezaste a editar',
-            code: 'NOTE_CONFLICT',
-          },
-          note: outcome.note,
-        });
+        res.status(409).json(noteConflict(outcome.note));
       } else {
         res.json({ success: true, note: outcome.note });
       }

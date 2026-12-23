@@ -97,11 +97,12 @@ describe('GroupNoteController.createGroupNote', () => {
 
   it('creates a group note and returns 201', async () => {
     const newNote = { id: 'n-new', title: 'Note', group_id: 'g-1' };
-    // createGroupNote runs 3 queries: membership check, INSERT, then username lookup
+    // createGroupNote runs 4 queries: membership check, INSERT, first version, then username lookup
     mockPool.query = jest
       .fn()
       .mockResolvedValueOnce({ rows: [{ is_member: true }] })
       .mockResolvedValueOnce({ rows: [newNote] })
+      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ username: 'tester' }] });
 
     const res = mockRes();

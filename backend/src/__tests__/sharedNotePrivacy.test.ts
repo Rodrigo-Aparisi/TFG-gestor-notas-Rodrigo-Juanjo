@@ -65,4 +65,7 @@ jest.mock('../utils/db', () => ({
   withTransaction: (work: (client: unknown) => unknown) =>
     work(jest.requireMock('../database').pool),
 }));
-jest.mock('../utils/noteLocks', () => ({ lockNote: async () => {} }));
+jest.mock('../utils/noteLocks', () => ({
+  lockNote: async () => {},
+  lockAccounts: async () => {},
+}));

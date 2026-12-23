@@ -1,9 +1,12 @@
 import schedule from 'node-schedule';
 import logger from '../config/logger';
+import { pool } from '../database';
+import { pruneVersions } from '../services/noteHistory';
+import { sessionClock } from '../services/sessionCredentials';
 import { expireTrash } from './noteLifecycle';
 import { ScheduledTask, trackRuns } from './shutdown';
 
-/** Vacía la papelera caducada cada día a las 3:00. Devuelve la tarea para que el apagado la pare. */
+/** Cada día a las 3:00 vacía la papelera caducada y aligera el historial de las notas. Devuelve la tarea para que el apagado la pare. */
 export const setupTrashCleanup = (): ScheduledTask => {
   const runs = trackRuns();
   const job = schedule.scheduleJob('0 3 * * *', () =>
@@ -12,6 +15,11 @@ export const setupTrashCleanup = (): ScheduledTask => {
         await expireTrash();
       } catch {
         logger.error('Error durante la limpieza de la papelera:');
+      }
+      try {
+        await pruneVersions(pool, sessionClock.now());
+      } catch {
+        logger.error('Error al aligerar el historial de las notas:');
       }
     })
   );

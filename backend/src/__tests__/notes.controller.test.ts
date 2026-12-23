@@ -49,6 +49,14 @@ jest.mock('../database', () => ({
 // Import mocked pool
 import { pool } from '../database';
 const mockPool = pool as jest.Mocked<typeof pool>;
+import * as history from '../services/noteHistory';
+
+/** La nota que encuentran las consultas de updateNote, y lo que responde el guardado. */
+function savedNote(note: object | null, outcome: 'saved' | 'conflict' = 'saved') {
+  (mockPool.query as jest.Mock).mockReset().mockResolvedValue({ rows: note ? [note] : [] });
+  (mockPool.connect as jest.Mock).mockResolvedValue({ query: mockPool.query, release: jest.fn() });
+  return jest.spyOn(history, 'saveNoteText').mockReset().mockResolvedValue(outcome);
+}
 
 // Test data factories (inline to avoid bcrypt loading issues)
 interface TestNote {
@@ -333,27 +341,18 @@ describe('Notes Controller', () => {
       mockReq.params = { id: noteId };
       mockReq.body = { title: 'Updated Title', content: 'Updated content' };
 
-      const existingNote = createTestNote({ id: noteId });
-      const updatedNote = createTestNote({
-        id: noteId,
-        title: 'Updated Title',
-        content: 'Updated content',
-      });
-
-      // Mock SELECT to check note exists
-      (mockPool.query as jest.Mock)
-        .mockResolvedValueOnce({
-          rows: [existingNote],
-          rowCount: 1,
-        })
-        // Mock UPDATE
-        .mockResolvedValueOnce({
-          rows: [updatedNote],
-          rowCount: 1,
-        });
+      const save = savedNote(
+        createTestNote({ id: noteId, title: 'Updated Title', content: 'Updated content' })
+      );
 
       await controller.updateNote(mockReq as Request, mockRes as Response, mockNext);
 
+      expect(save).toHaveBeenCalledWith(
+        expect.anything(),
+        { kind: 'personal', id: noteId },
+        mockReq.user!.id,
+        { title: 'Updated Title', content: 'Updated content', version: undefined }
+      );
       expect(mockRes.json).toHaveBeenCalledWith(
         expect.objectContaining({
           message: 'Nota actualizada exitosamente',
@@ -368,15 +367,12 @@ describe('Notes Controller', () => {
       mockReq.params = { id: 'non-existent-id' };
       mockReq.body = { title: 'Title' };
 
-      // Mock SELECT returns no rows
-      (mockPool.query as jest.Mock).mockResolvedValueOnce({
-        rows: [],
-        rowCount: 0,
-      });
+      const save = savedNote(null);
 
       await controller.updateNote(mockReq as Request, mockRes as Response, mockNext);
 
       expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 404 }));
+      expect(save).not.toHaveBeenCalled();
     });
   });
 
@@ -628,13 +624,9 @@ describe('Notes Controller', () => {
   });
 });
 
-it('devuelve 409 y la nota actual cuando la comparación atómica no actualiza filas', async () => {
+it('devuelve 409 y la nota actual cuando la versión no coincide', async () => {
   const note = { id: 'n', title: 'Actual', content: 'Texto', version: 3 };
-  (pool.query as jest.Mock)
-    .mockReset()
-    .mockResolvedValueOnce({ rows: [note] })
-    .mockResolvedValueOnce({ rows: [], rowCount: 0 })
-    .mockResolvedValueOnce({ rows: [note] });
+  savedNote(note, 'conflict');
   const res = { status: jest.fn().mockReturnThis(), json: jest.fn() },
     next = jest.fn();
   await new NoteCrudController().updateNote(

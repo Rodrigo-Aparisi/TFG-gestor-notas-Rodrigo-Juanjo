@@ -20,6 +20,7 @@ jest.mock('../database', () => ({
 }));
 
 import { pool } from '../database';
+import * as history from '../services/noteHistory';
 const mockPool = pool as jest.Mocked<typeof pool>;
 
 const OWNER_ID = 'owner-user-id';
@@ -231,9 +232,17 @@ describe('NoteSharingController', () => {
 
       (mockPool.query as jest.Mock)
         .mockResolvedValueOnce({ rows: [{ 1: 1 }], rowCount: 1 }) // tiene can_edit
-        .mockResolvedValueOnce({ rows: [{ id: NOTE_ID, title: 'Nuevo título' }], rowCount: 1 }); // UPDATE
+        .mockResolvedValueOnce({ rows: [{ id: NOTE_ID, title: 'Nuevo título' }], rowCount: 1 }); // ya guardada
+      const save = jest.spyOn(history, 'saveNoteText').mockResolvedValueOnce('saved');
 
       await controller.updateSharedNote(req, res, mockNext as unknown as NextFunction);
+
+      expect(save).toHaveBeenCalledWith(
+        mockPool,
+        { kind: 'personal', id: NOTE_ID },
+        OTHER_USER_ID,
+        { title: 'Nuevo título', content: 'Nuevo contenido', version: undefined }
+      );
 
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
     });
@@ -266,7 +275,7 @@ describe('NoteSharingController', () => {
       expect(mockNext).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
     });
 
-    it('llama a next(404) cuando la nota no se encuentra tras el UPDATE', async () => {
+    it('llama a next(404) cuando la nota desaparece antes de guardar', async () => {
       const req = makeReq({
         params: { id: 'non-existent-id' },
         body: { title: 'Título' },
@@ -276,7 +285,7 @@ describe('NoteSharingController', () => {
 
       (mockPool.query as jest.Mock)
         .mockResolvedValueOnce({ rows: [{ 1: 1 }], rowCount: 1 })
-        .mockResolvedValueOnce({ rows: [], rowCount: 0 }); // UPDATE sin filas
+        .mockResolvedValueOnce({ rows: [], rowCount: 0 }); // la nota ya no está
 
       await controller.updateSharedNote(req, res, mockNext as unknown as NextFunction);
 
@@ -407,4 +416,7 @@ jest.mock('../utils/db', () => ({
   withTransaction: (work: (client: unknown) => unknown) =>
     work(jest.requireMock('../database').pool),
 }));
-jest.mock('../utils/noteLocks', () => ({ lockNote: async () => {} }));
+jest.mock('../utils/noteLocks', () => ({
+  lockNote: async () => {},
+  lockAccounts: async () => {},
+}));

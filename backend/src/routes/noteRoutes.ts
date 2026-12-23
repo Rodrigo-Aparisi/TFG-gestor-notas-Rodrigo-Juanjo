@@ -1,5 +1,6 @@
 import { trashNotice } from '../utils/noteLifecycle';
 import { NoteSharingController } from '../controllers/note/NoteSharingController';
+import { ownNoteHistory } from '../controllers/note/NoteHistoryController';
 import * as op from '../validation/schemas/operations.schema';
 import {
   validate as checkBody,
@@ -61,6 +62,26 @@ router.delete(
   checkParams(op.idParams),
   checkBody(op.emptyBody),
   asyncHandler(sharing.leavePermission.bind(sharing))
+);
+
+// Historial de una nota propia
+router.get(
+  '/:id/history',
+  checkParams(op.idParams),
+  checkQuery(op.emptyBody),
+  asyncHandler(ownNoteHistory.list)
+);
+router.get(
+  '/:id/history/:versionId',
+  checkParams(op.versionParams),
+  checkQuery(op.emptyBody),
+  asyncHandler(ownNoteHistory.read)
+);
+router.post(
+  '/:id/history/:versionId/restore',
+  checkParams(op.versionParams),
+  checkBody(op.restoreVersionBody),
+  asyncHandler(ownNoteHistory.restore)
 );
 
 // Rutas de notas
