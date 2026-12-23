@@ -6,7 +6,6 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useAuth } from '../../contexts/AuthContext';
 import { useProfileImage } from '../useProfileImage';
-import { useImageLoader } from '../useImageLoader';
 import { tokenStore } from '../../services/tokenStore';
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: vi.fn() }));
 let images: HTMLImageElement[];
@@ -58,7 +57,7 @@ it('el perfil espera al bootstrap y retira la precarga al cerrar', () => {
   expect(result.current.profileImageUrl).toBeNull();
 });
 it('cierra precargas y elementos privados sin retirar imágenes públicas', () => {
-  const { result } = renderHook(() => useImageLoader(media('1')));
+  const { result } = renderHook(() => useProfileImage());
   const callback = images[0].onload;
   const privateImage = document.createElement('img');
   privateImage.dataset.b7 = '';
@@ -72,7 +71,7 @@ it('cierra precargas y elementos privados sin retirar imágenes públicas', () =
     tokenStore.clear();
     callback?.call(images[0], new Event('load'));
   });
-  expect(result.current.loaded).toBe(false);
+  expect(result.current.imageLoaded).toBe(false);
   expect(images[0].getAttribute('src')).toBeNull();
   expect(privateImage.getAttribute('src')).toBeNull();
   expect(logo.getAttribute('src')).toBe('/sandalias_aladas.svg');

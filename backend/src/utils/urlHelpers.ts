@@ -11,14 +11,6 @@
 const DEFAULT_API_URL = 'http://localhost:3001';
 
 /**
- * Gets the base API URL from environment or uses default
- * @returns Base API URL (e.g., "http://localhost:3001/api")
- */
-export function getApiUrl(): string {
-  return process.env.API_URL || `${DEFAULT_API_URL}/api`;
-}
-
-/**
  * Gets the base server URL (without /api suffix)
  * Used for serving static files, images, etc.
  * @returns Base server URL (e.g., "http://localhost:3001")
@@ -58,16 +50,6 @@ export function getProfileImageUrl(relativePath: string | null | undefined): str
   // Handle both "/profile-images/..." and "profile-images/..." formats
   const cleanPath = relativePath.startsWith('/') ? relativePath : `/${relativePath}`;
   return `${baseUrl}${cleanPath}`;
-}
-
-/**
- * Builds a full URL for a note image
- * @param filename - Image filename
- * @returns Full URL for the note image
- */
-export function getNoteImageUrl(filename: string): string {
-  const baseUrl = getBaseServerUrl();
-  return `${baseUrl}/note-images/${filename}`;
 }
 
 /**
@@ -113,13 +95,4 @@ export function getPasswordResetUrl(resetToken: string): string {
   const link = new URL('/reset-password', getAppUrl());
   link.hash = new URLSearchParams({ token: resetToken }).toString();
   return link.toString();
-}
-
-/**
- * Builds a reminder link for the frontend
- * @returns Full URL to the reminders page
- */
-export function getRemindersUrl(): string {
-  const appUrl = getAppUrl();
-  return `${appUrl}/reminders`;
 }

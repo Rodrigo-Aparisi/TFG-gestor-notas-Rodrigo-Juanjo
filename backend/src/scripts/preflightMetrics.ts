@@ -280,7 +280,6 @@ export const attachmentBaseMetricKeys = [
   'referencias_no_resueltas',
   'lecturas_fallidas',
 ];
-export const deferredMetrics = attachmentBaseMetricKeys;
 export function classifyReference(
   value: string,
   origins: string[],

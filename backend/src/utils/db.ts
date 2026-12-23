@@ -1,16 +1,6 @@
 import { Pool, PoolClient } from 'pg';
 import { pool } from '../database';
 
-export const executeQuery = async (query: string, params?: any[]) => {
-  try {
-    const result = await pool.query(query, params);
-    return result.rows;
-  } catch (error) {
-    console.error('Error ejecutando query:');
-    throw error;
-  }
-};
-
 /**
  * Ejecuta `fn` dentro de una transacción de PostgreSQL.
  *

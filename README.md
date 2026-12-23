@@ -28,7 +28,6 @@ Aplicación web para gestionar notas personales, recordatorios y grupos colabora
 | Frontend | react-hook-form | 7.56.4 |
 | Frontend | react-hot-toast | 2.6.0 |
 | Frontend | axios | 1.7.9 |
-| Frontend | DOMPurify | 3.3.1 |
 | Backend | Node.js | 24 (`>=24 <25`) |
 | Backend | Express | 4.21.2 |
 | Backend | TypeScript | 5.7.3 |
@@ -215,7 +214,7 @@ TFG-gestor-notas-Rodrigo-Juanjo/
 │       ├── services/        # api.ts (axios + interceptores JWT), auth.ts
 │       ├── styles/          # CSS por página
 │       ├── types/           # Interfaces TypeScript globales
-│       └── utils/           # exportHelpers, sanitize
+│       └── utils/           # exportHelpers, printDocument...
 ├── docs/
 │   ├── architecture.md      # Arquitectura técnica y decisiones de diseño
 │   ├── documentation.md     # Referencia de la API REST y guía funcional

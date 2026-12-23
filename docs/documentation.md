@@ -394,7 +394,6 @@ Las rutas privadas se envuelven en `<PrivateRoute>` (`App.tsx`), que delega a `a
 | `useTextareaResize` | Auto-altura de textarea                                                                 |
 | `useGroupActions`   | Acciones masivas dentro de la página de grupos personales                             |
 | `useClickOutside`   | Detección de clic fuera de un ref                                                      |
-| `useImageLoader`    | Carga diferida y manejo de errores de imágenes                                         |
 | `useProfileImage`   | Imagen de perfil con caché en localStorage                                             |
 
 ### 6.4 Contextos
@@ -417,8 +416,7 @@ Exporta agrupaciones funcionales: `authService`, `accountService`, `notesService
 
 ### 6.6 Sanitización y exportación
 
-- `utils/sanitize.ts` envuelve DOMPurify. Funciones: `sanitizeHTML`, `sanitizePlainText`, `sanitizeArray`.
-- `utils/exportHelpers.ts` usa estas funciones para producir PDF (vía DOM-to-canvas) o TXT a partir de notas. Para PDF, las imágenes embedded deben tener una URL pública accesible (sirve `REACT_APP_API_URL` como base).
+- `utils/exportHelpers.ts` abre el diálogo de impresión del navegador (imprimir o guardar en PDF) con el documento que arma `utils/printDocument.ts`. El texto entra siempre con `textContent`, nunca como HTML.
 
 ---
 

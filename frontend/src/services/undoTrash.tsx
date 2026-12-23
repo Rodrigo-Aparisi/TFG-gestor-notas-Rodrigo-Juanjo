@@ -13,8 +13,6 @@ export function onNotesRestored(listener: () => void) {
 }
 
 const UNDO_TOAST = 'undo-trash';
-export const dismissUndo = () => toast.remove(UNDO_TOAST);
-
 export function undoTrash(ids: string[]) {
   const epoch = tokenStore.epoch();
   undoToast({

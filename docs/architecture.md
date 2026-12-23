@@ -71,7 +71,7 @@ TFG-gestor-notas-Rodrigo-Juanjo/
 │   │   ├── services/            # api.ts (axios + JWT refresh), auth.ts, themeService
 │   │   ├── styles/              # CSS por página
 │   │   ├── types/               # Interfaces TS globales
-│   │   ├── utils/               # exportHelpers (PDF/TXT), sanitize (DOMPurify)
+│   │   ├── utils/               # exportHelpers y printDocument (imprimir o guardar en PDF)
 │   │   ├── App.tsx, index.tsx
 │   │   └── setupTests.ts
 │   └── package.json (Vite y Vitest)
@@ -180,7 +180,7 @@ Orden exacto de inicialización (líneas 24-154):
 
 - Todos los inputs JSON pasan por `middleware/validate.ts` que ejecuta un schema Zod de `validation/schemas/`.
 - Los schemas validan tipos, longitudes y patrones (regex de password fuerte, hex color, email).
-- `note.schema.ts` añade una capa anti-XSS: rechaza patrones `<script>`, `<iframe>`, `javascript:`, `on*=`, `<object>`, `<embed>` antes de almacenar el contenido. (Defensa en profundidad; la sanitización final ocurre en el frontend con DOMPurify al renderizar.)
+- `note.schema.ts` añade una capa anti-XSS: rechaza patrones `<script>`, `<iframe>`, `javascript:`, `on*=`, `<object>`, `<embed>` antes de almacenar el contenido. (Defensa en profundidad; el frontend muestra siempre las notas como texto, nunca como HTML.)
 - `loginSchema` deliberadamente NO exige password fuerte (compatibilidad con usuarios antiguos).
 
 ### 3.5 Manejo de errores
@@ -317,8 +317,7 @@ Estado local en cada página/componente con `useState`/`useReducer`. No se usan 
 
 ### 4.7 Sanitización
 
-- `utils/sanitize.ts` envuelve DOMPurify con `sanitizeHTML`, `sanitizePlainText`, `sanitizeArray`.
-- Se aplica al exportar a PDF/TXT (`utils/exportHelpers.ts`).
+- Ningún texto del usuario se inserta como HTML. Al imprimir, `utils/printDocument.ts` construye el documento con `createElement` y `textContent`, y le pone una política CSP propia.
 - El contenido de las notas se renderiza en `<textarea>` (texto plano), por lo que no hay vector XSS en el render normal.
 
 ---
@@ -413,7 +412,7 @@ Política y estado actual de los controles principales (detalle de incidencias e
 | Vector             | Control                                          | Estado actual                                                       |
 | ------------------ | ------------------------------------------------ | ------------------------------------------------------------------- |
 | Inyección SQL      | Queries parametrizadas con `pg`                  | Correcto en todos los controllers analizados                        |
-| XSS                | Zod blacklist + DOMPurify en cliente             | Sólo se filtra HTML al guardar notas; resto delega en `<textarea>` |
+| XSS                | Zod blacklist + texto plano en cliente           | Sólo se filtra HTML al guardar notas; resto delega en `<textarea>` |
 | CSRF               | (no implementado)                                | Confía en JWT en header; sin tokens CSRF                            |
 | JWT                | Firma + blacklist + refresh                      | Sin validación de `JWT_SECRET` en startup                           |
 | Brute force        | `loginLimiter` (5/15min)                         | Saltado en dev; sin protección en `/password/validate-token`        |

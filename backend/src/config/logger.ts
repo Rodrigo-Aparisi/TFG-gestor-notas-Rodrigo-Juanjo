@@ -93,15 +93,6 @@ export const logger = winston.createLogger({
 });
 
 /**
- * Stream for Morgan HTTP logging integration
- */
-export const morganStream = {
-  write: (message: string): void => {
-    logger.http(message.trim());
-  },
-};
-
-/**
  * Helper functions for common log patterns
  */
 export const log = {
