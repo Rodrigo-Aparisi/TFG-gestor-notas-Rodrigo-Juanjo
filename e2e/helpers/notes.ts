@@ -8,6 +8,9 @@ export const cardOf = (page: Page, id: string): Locator =>
 export const editorOf = (page: Page): Locator => page.locator('.note-editor');
 export const contentOf = (page: Page): Locator =>
   editorOf(page).getByRole('textbox', { name: 'Contenido de la nota', exact: true });
+/** Lo que se lee en el editor, línea a línea y sin las marcas de formato */
+export const expectContent = (page: Page, text: string): Promise<void> =>
+  expect(contentOf(page).locator('.cm-line')).toHaveText(text.split('\n'));
 export const titleOf = (page: Page): Locator =>
   editorOf(page).getByRole('textbox', { name: 'Título de la nota', exact: true });
 

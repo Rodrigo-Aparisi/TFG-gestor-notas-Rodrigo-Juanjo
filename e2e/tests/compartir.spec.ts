@@ -42,7 +42,7 @@ test('compartir una nota con otro usuario en solo lectura', async ({ page, brows
     await expect(sharedCard).toContainText(`Compartida por: ${owner.username}`);
     await openNote(readerPage, note.id);
     await expect(titleOf(readerPage)).toHaveAttribute('readonly', '');
-    await expect(contentOf(readerPage)).toHaveAttribute('readonly', '');
+    await expect(contentOf(readerPage)).toHaveAttribute('aria-readonly', 'true');
   } finally {
     await readerContext.close();
   }

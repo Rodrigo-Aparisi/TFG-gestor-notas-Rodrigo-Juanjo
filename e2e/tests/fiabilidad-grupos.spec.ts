@@ -1,5 +1,5 @@
 import { APIRequestContext, Page, expect, test } from '@playwright/test';
-import { cardOf, contentOf, openNote, titleOf } from '../helpers/notes';
+import { cardOf, contentOf, expectContent, openNote, titleOf } from '../helpers/notes';
 import { apiToken, auth, createUser, loginUI } from '../helpers/users';
 import { openGroupMenu } from '../helpers/groups';
 
@@ -101,7 +101,7 @@ test('una persona expulsada mientras mira el grupo recibe el aviso', async ({ pa
   await openGroup(page, f.group);
   const card = cardOf(page, id);
   await openNote(page, id);
-  await expect(contentOf(page)).toHaveValue('Texto inicial');
+  await expectContent(page, 'Texto inicial');
   const removed = await request.delete(`/api/user-groups/${f.group}/members/${f.member.id}`, {
     headers: f.ownerHeaders,
   });
@@ -134,8 +134,8 @@ test('la nota ajena es de solo lectura y permite exportar sin eliminar', async (
   await expect(card.getByTitle('Fijar nota')).toHaveCount(0);
   const editor = await openNote(page, id);
   await expect(titleOf(page)).toHaveAttribute('readonly', '');
-  await expect(contentOf(page)).toHaveAttribute('readonly', '');
-  await expect(contentOf(page)).toHaveValue('Contenido ajeno');
+  await expect(contentOf(page)).toHaveAttribute('aria-readonly', 'true');
+  await expectContent(page, 'Contenido ajeno');
   await expect(editor.getByRole('button', { name: 'Fijar nota' })).toHaveCount(0);
   await editor.getByRole('button', { name: 'Más acciones' }).click();
   await expect(page.getByRole('menuitem', { name: 'Eliminar', exact: true })).toHaveCount(0);

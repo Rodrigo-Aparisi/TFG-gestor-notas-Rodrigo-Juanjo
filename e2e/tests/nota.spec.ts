@@ -4,6 +4,7 @@ import {
   cardOf,
   closeNote,
   contentOf,
+  expectContent,
   newNoteButton,
   openNote,
   titleOf,
@@ -40,7 +41,7 @@ test('nota: crear, editar, borrar y deshacer', async ({ page, request }) => {
   await contentOf(page).fill('Contenido editado');
   expect((await updated).status()).toBe(200);
   await page.reload();
-  await expect(contentOf(page)).toHaveValue('Contenido editado');
+  await expectContent(page, 'Contenido editado');
   await closeNote(page);
 
   // Borrar no pregunta: va a la papelera y se puede deshacer

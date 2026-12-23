@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import { expectInsideOf, expectNoOverlap, lowContrastTexts, offStyle } from '../helpers/layout';
-import { contentOf, editorOf, openNote } from '../helpers/notes';
+import { contentOf, expectContent, editorOf, openNote } from '../helpers/notes';
 import { apiToken, auth, createUser, loginUI } from '../helpers/users';
 
 const history = (page: Page) => page.getByRole('group', { name: 'Historial de la nota' });
@@ -60,9 +60,9 @@ test('una nota de grupo: ver qué cambió, recuperar cómo estaba y deshacerlo',
 
   await versions(page).nth(1).click();
   await history(page).getByRole('button', { name: 'Recuperar esta versión' }).click();
-  await expect(contentOf(page)).toHaveValue('Pan y leche');
+  await expectContent(page, 'Pan y leche');
   await page.getByRole('button', { name: 'Deshacer' }).click();
-  await expect(contentOf(page)).toHaveValue('Pan y huevos');
+  await expectContent(page, 'Pan y huevos');
 
   // Otra persona guarda mientras la nota está abierta: no se pisa lo suyo
   const other = await request.put(`${notes}/${id}`, {
@@ -128,5 +128,5 @@ test('en el móvil se ve la lista o la versión, y Escape vuelve paso a paso', a
   await page.keyboard.press('Escape');
   await expect(history(page)).toHaveCount(0);
   await expect(editorOf(page).getByRole('button', { name: 'Historial' })).toBeFocused();
-  await expect(contentOf(page)).toHaveValue('Billetes\nHotel\nSeguro');
+  await expectContent(page, 'Billetes\nHotel\nSeguro');
 });

@@ -1,5 +1,5 @@
 import { APIRequestContext, Page, expect, test } from '@playwright/test';
-import { contentOf, openNote } from '../helpers/notes';
+import { contentOf, expectContent, openNote } from '../helpers/notes';
 import { apiToken, auth, createUser, loginUI } from '../helpers/users';
 import { navLink } from '../helpers/navigation';
 
@@ -34,7 +34,7 @@ for (const choice of ['Usar la mía', 'Quedarme con la otra']) {
       await navLink(readerPage, 'Compartido').click();
       const ownerEditor = await openNote(page, note.id);
       const readerEditor = await openNote(readerPage, note.id);
-      await expect(contentOf(readerPage)).toHaveValue('Texto inicial');
+      await expectContent(readerPage, 'Texto inicial');
       const saved = saving(page, `/api/notes/${note.id}`);
       await contentOf(page).fill('Texto de la propietaria');
       expect((await saved).status()).toBe(200);
@@ -48,7 +48,7 @@ for (const choice of ['Usar la mía', 'Quedarme con la otra']) {
       );
       await readerEditor.getByRole('button', { name: 'Ver la otra' }).click();
       await expect(readerEditor.locator('pre')).toHaveText('Texto de la propietaria');
-      await expect(contentOf(readerPage)).toHaveValue('Mi texto conservado');
+      await expectContent(readerPage, 'Mi texto conservado');
       if (choice === 'Usar la mía') {
         const retried = saving(readerPage, `/api/notes/shared-notes/${note.id}`);
         await readerEditor.getByRole('button', { name: choice }).click();
@@ -57,12 +57,12 @@ for (const choice of ['Usar la mía', 'Quedarme con la otra']) {
         await readerEditor.getByRole('button', { name: choice }).click();
       }
       const expected = choice === 'Usar la mía' ? 'Mi texto conservado' : 'Texto de la propietaria';
-      await expect(contentOf(readerPage)).toHaveValue(expected);
+      await expectContent(readerPage, expected);
       await expect(readerEditor.getByRole('alert')).toHaveCount(0);
       await page.reload();
-      await expect(contentOf(page)).toHaveValue(expected);
+      await expectContent(page, expected);
       await readerPage.reload();
-      await expect(contentOf(readerPage)).toHaveValue(expected);
+      await expectContent(readerPage, expected);
     } finally {
       await other.close();
     }
@@ -89,7 +89,7 @@ for (const expired of [false, true]) {
     await contentOf(page).fill('Texto que no se debe perder');
     await failed;
     await expect(editor.getByRole('button', { name: 'Reintentar' })).toBeVisible();
-    await expect(contentOf(page)).toHaveValue('Texto que no se debe perder');
+    await expectContent(page, 'Texto que no se debe perder');
     await page.unroute(route);
 
     if (expired) {
@@ -115,7 +115,7 @@ for (const expired of [false, true]) {
       await form.getByRole('button', { name: 'Iniciar Sesión' }).click();
       expect((await loggedIn).status()).toBe(200);
       await expect(page).toHaveURL(/\/notes\?note=/);
-      await expect(contentOf(page)).toHaveValue('Texto que no se debe perder');
+      await expectContent(page, 'Texto que no se debe perder');
     }
     const retried = saving(page, path);
     await editor.getByRole('button', { name: 'Reintentar' }).click();
@@ -123,7 +123,7 @@ for (const expired of [false, true]) {
     await expect(editor.getByText('Guardado', { exact: true })).toBeVisible();
     await expect(editor.getByRole('button', { name: 'Reintentar' })).toHaveCount(0);
     await page.reload();
-    await expect(contentOf(page)).toHaveValue('Texto que no se debe perder');
+    await expectContent(page, 'Texto que no se debe perder');
   });
 }
 

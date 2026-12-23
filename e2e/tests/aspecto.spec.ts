@@ -84,7 +84,10 @@ test('el título completo de la nota abierta cabe en móvil y el foco es visible
     return { width: style.outlineWidth, style: style.outlineStyle, color: style.outlineColor };
   });
   expect(outline).toEqual({ width: '2px', style: 'solid', color: 'rgb(255, 198, 0)' });
-  await expectInsideScreen(page, '.note-editor, .note-editor button, .note-editor textarea');
+  await expectInsideScreen(
+    page,
+    '.note-editor, .note-editor button, .note-editor textarea, .note-editor .cm-editor'
+  );
 });
 
 async function createNotes(request: APIRequestContext, user: TestUser, titles: string[]) {

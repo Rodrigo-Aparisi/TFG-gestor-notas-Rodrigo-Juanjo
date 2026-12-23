@@ -1,5 +1,12 @@
 import { expect, Locator, Page, test } from '@playwright/test';
-import { cardOf, contentOf, editorOf, newNoteButton, titleOf } from '../helpers/notes';
+import {
+  cardOf,
+  contentOf,
+  expectContent,
+  editorOf,
+  newNoteButton,
+  titleOf,
+} from '../helpers/notes';
 import { apiToken, auth, createUser, loginUI } from '../helpers/users';
 import { navLink } from '../helpers/navigation';
 
@@ -45,7 +52,7 @@ test('crear, compartir y borrar una nota solo con teclado; Escape cierra una cap
   await expect(open).toBeFocused();
   await expect(open).toHaveText('Nota de teclado');
   await page.keyboard.press('Enter');
-  await expect(contentOf(page)).toHaveValue('Texto que se conserva al salir con Tab');
+  await expectContent(page, 'Texto que se conserva al salir con Tab');
 
   const share = editor.getByRole('button', { name: 'Compartir nota' });
   await activate(page, share);
@@ -80,7 +87,7 @@ test('crear, compartir y borrar una nota solo con teclado; Escape cierra una cap
 
   await activate(page, editor.getByRole('button', { name: 'Lista con puntos' }));
   await expect(contentOf(page)).toBeFocused();
-  await expect(contentOf(page)).toHaveValue(/^• Texto que se conserva/);
+  await expectContent(page, '• Texto que se conserva al salir con Tab');
   await page.keyboard.press('Escape');
   await expect(editor).toHaveCount(0);
   await expect(open).toBeFocused();
