@@ -104,7 +104,7 @@ it('lleva cada nota a su carpeta, con enlaces, imágenes, papelera, grupos y rec
       '[[Notas/Casa jardín/Receta|Receta]]\n  - [x] Llenar\n' +
       '\n## Completados\n\n- [x] 2030-01-15 **Pagar**\n'
   );
-  expect(zip.text('LÉEME.md')).toContain('5 notas y 2 imágenes');
+  expect(zip.text('LÉEME.md')).toContain('Notas: 5. Imágenes: 2.');
   expect(zip.text('LÉEME.md')).not.toContain('Imágenes que faltan');
 
   const entry = zip.json.notes.find((n: { id: string }) => n.id === recipe);
@@ -167,7 +167,7 @@ it('una imagen perdida o cambiada se apunta y las demás siguen', async () => {
   expect(zip.files.has(`${ROOT}Imágenes/${f.note}-1.png`)).toBe(false);
   expect(zip.files.has(`${ROOT}Imágenes/${f.note}-2.png`)).toBe(true);
   expect(zip.text('LÉEME.md')).toContain(`- \`Imágenes/${f.note}-1.png\``);
-  expect(zip.text('LÉEME.md')).toContain('2 notas y 2 imágenes');
+  expect(zip.text('LÉEME.md')).toContain('Notas: 2. Imágenes: 2.');
 });
 
 it.each(['permiso', 'sesión', 'disco'])(

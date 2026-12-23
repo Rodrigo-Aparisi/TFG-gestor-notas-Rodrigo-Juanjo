@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
 import PasswordStrengthIndicator from '../components/Auth/PasswordStrengthIndicator';
 import { AccountDeletion } from '../components/AccountDeletion';
+import { NotesExport } from '../components/NotesExport';
 import { FieldError } from '../components/FieldError';
 import { accountService } from '../services/accountService';
 import { CODE_MESSAGES, FieldsError } from '../utils/errorMessages';
@@ -97,6 +98,7 @@ const Settings = () => {
       { key: 'informacion', label: 'Información de la cuenta' },
       { key: 'email', label: 'Email' },
       { key: 'contrasena', label: 'Contraseña' },
+      { key: 'notas', label: 'Tus notas' },
       { key: 'eliminar', label: 'Eliminar cuenta' },
     ],
   };
@@ -610,6 +612,10 @@ const Settings = () => {
                 </div>
               )}
             </form>
+
+            <div id="cuenta-notas" className="account-section">
+              <NotesExport />
+            </div>
 
             {/* Sección para eliminar la cuenta */}
             <div id="cuenta-eliminar" className="account-section delete-account-section">

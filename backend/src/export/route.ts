@@ -88,6 +88,7 @@ router.get('/', async (_req, res) => {
       res.destroy();
     } else if (!res.destroyed) {
       res.removeHeader('Content-Disposition');
+      res.removeHeader('Content-Type');
       mediaFailure(res, 503, 'EXPORT_UNAVAILABLE');
     }
   } finally {

@@ -10,7 +10,7 @@ const readme = (
   missing: string[]
 ) => `# Tus notas de Olympus Scribe
 
-Copia del ${day}: ${snapshot.notes.length} notas y ${snapshot.images.length - missing.length} imágenes.
+Copia del ${day}. Notas: ${snapshot.notes.length}. Imágenes: ${snapshot.images.length - missing.length}.
 
 Descomprime el archivo y abre esta carpeta con Obsidian («Abrir carpeta como bóveda») o cada nota con
 cualquier editor de texto.

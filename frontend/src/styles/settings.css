@@ -315,6 +315,27 @@
   margin-bottom: 12px;
 }
 
+/* Descargar todas las notas */
+:where(.settings-page) .notes-export-text {
+  margin: 0.5rem 0 1rem;
+  color: var(--color-muted);
+  line-height: 1.5;
+}
+
+:where(.settings-page) .notes-export-button {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+}
+
+:where(.settings-page) .notes-export-status:not(:empty),
+:where(.settings-page) .notes-export-error {
+  margin-top: 0.75rem;
+}
+
+:where(.settings-page) .notes-export-error {
+  color: var(--color-danger);
+}
+
 /* Estilos para la sección de eliminar cuenta */
 :where(.settings-page) .delete-account-section {
   margin-top: 40px;
