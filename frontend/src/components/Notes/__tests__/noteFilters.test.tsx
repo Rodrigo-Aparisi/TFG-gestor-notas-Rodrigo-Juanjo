@@ -39,7 +39,6 @@ it('N3 mantiene búsqueda al refrescar y vacía resultados al borrar la última'
   const filtered = vi.fn();
   const view = render(<NoteSort notes={notes} onNotesFiltered={filtered} />);
   await waitFor(() => expect(filtered).toHaveBeenCalled());
-  fireEvent.click(screen.getByTitle('Buscar en notas'));
   fireEvent.change(screen.getByPlaceholderText('Buscar en notas...'), {
     target: { value: 'Alfa' },
   });
@@ -120,16 +119,19 @@ it('crear una nota sin título lo dice junto al campo y no la envía', () => {
   expect(title).toBeValid();
 });
 
-it.each(['texto', 'preferencia'])('G5 la búsqueda se abre por %s al montar', async reason => {
-  if (reason === 'preferencia') localStorage.setItem('notesShowSearch', 'true');
+it('el buscador está a la vista al entrar, con el texto que hubiera y sin robar el cursor', async () => {
   render(
     <NoteSort
       notes={notes}
-      filters={{ ...initialNoteFilters, searchText: reason === 'texto' ? 'Alfa' : '' }}
+      filters={{ ...initialNoteFilters, searchText: 'Alfa' }}
       onFiltersChange={vi.fn()}
     />
   );
-  expect(screen.getByPlaceholderText('Buscar en notas...')).toBeVisible();
+  await act(async () => {});
+  const search = screen.getByRole('textbox', { name: 'Buscar en notas' });
+  expect(search).toBeVisible();
+  expect(search).toHaveValue('Alfa');
+  expect(search).not.toHaveFocus();
 });
 it('G5 un rango activo muestra indicador y permite limpiarlo tras montar', () => {
   const clear = vi.fn();
@@ -233,20 +235,6 @@ it('el formulario espera la respuesta y no descarta un borrador posterior', asyn
   expect(screen.getByDisplayValue('Posterior')).toBeVisible();
   confirm.mockRestore();
 });
-it('U10 la lupa lleva el cursor a la casilla, pero cargar la página no', async () => {
-  const filtered = vi.fn();
-  const view = render(<NoteSort notes={notes} onNotesFiltered={filtered} />);
-  await waitFor(() => expect(filtered).toHaveBeenCalled());
-  fireEvent.click(screen.getByTitle('Buscar en notas'));
-  expect(screen.getByPlaceholderText('Buscar en notas...')).toHaveFocus();
-  view.unmount();
-
-  // La casilla se recuerda abierta: al volver a entrar no debe robar el cursor
-  filtered.mockClear();
-  render(<NoteSort notes={notes} onNotesFiltered={filtered} />);
-  await waitFor(() => expect(filtered).toHaveBeenCalled());
-  expect(screen.getByPlaceholderText('Buscar en notas...')).not.toHaveFocus();
-});
 it('U10 el filtro de fecha explica cómo elegir un día o un rango', () => {
   render(<DateFilter notes={notes} onDateFilter={vi.fn()} onClearFilter={vi.fn()} />);
   fireEvent.click(screen.getByTitle('Filtrar por fecha'));
@@ -261,25 +249,25 @@ it('el botón de ordenar dice el orden que hay puesto', async () => {
   fireEvent.click(screen.getByRole('menuitem', { name: 'Por título' }));
   await waitFor(() => expect(button).toHaveAccessibleName('Ordenar notas: Por título, ascendente'));
 });
-it('Escape vacía la búsqueda, la cierra y devuelve el foco a la lupa', async () => {
+it('Escape y la equis vacían la búsqueda y dejan el cursor en ella', async () => {
   function Harness() {
     const [filters, setFilters] = React.useState(initialNoteFilters);
-    return (
-      <div>
-        <output>{filters.searchText}</output>
-        <NoteSort notes={notes} filters={filters} onFiltersChange={setFilters} />
-      </div>
-    );
+    return <NoteSort notes={notes} filters={filters} onFiltersChange={setFilters} />;
   }
   render(<Harness />);
   await act(async () => {});
-  fireEvent.click(screen.getByRole('button', { name: 'Buscar en notas' }));
   const search = screen.getByRole('textbox', { name: 'Buscar en notas' });
+  search.focus();
   fireEvent.change(search, { target: { value: 'alfa' } });
-  expect(screen.getByRole('status')).toHaveTextContent('alfa');
-  fireEvent.keyDown(search, { key: 'Escape' });
-  expect(screen.queryByRole('textbox', { name: 'Buscar en notas' })).toBeNull();
-  expect(screen.getByRole('status')).toBeEmptyDOMElement();
-  expect(screen.getByRole('button', { name: 'Buscar en notas' })).toHaveFocus();
-  expect(localStorage.getItem('notesShowSearch')).toBe('false');
+  // `false`: la tecla ya está atendida y no cierra además la nota abierta en el panel
+  expect(fireEvent.keyDown(search, { key: 'Escape' })).toBe(false);
+  expect(search).toHaveValue('');
+  expect(search).toHaveFocus();
+  // Sin texto que vaciar, Escape sigue su camino
+  expect(fireEvent.keyDown(search, { key: 'Escape' })).toBe(true);
+
+  fireEvent.change(search, { target: { value: 'beta' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Limpiar búsqueda' }));
+  expect(search).toHaveValue('');
+  expect(search).toHaveFocus();
 });

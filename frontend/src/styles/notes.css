@@ -838,14 +838,6 @@ body:has(.bulk-actions-menu) {
   opacity: 0.6;
 }
 
-:where(.notes-layout, .groups-layout) .note-tools-container .note-sort-container {
-  position: static; /* Anula el posicionamiento absoluto */
-  bottom: auto;
-  right: auto;
-  /* Por encima de .create-note (2): el menú se abre hacia arriba, sobre ella */
-  z-index: 3;
-}
-
 /* Estilos específicos para el menú desplegable en bulk actions */
 :where(.notes-layout, .groups-layout) .bulk-dropdown {
   position: relative;
@@ -961,15 +953,6 @@ body:has(.bulk-actions-menu) {
   border: none;
   color: var(--color-danger);
   padding: 2px 6px;
-}
-
-/* Estilos para la sección de filtrado */
-:where(.notes-layout, .groups-layout) .filter-section {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  margin-top: 10px;
-  margin-bottom: 10px;
 }
 
 /* Contenedor principal de compartir nota */
@@ -1528,9 +1511,7 @@ body:has(.bulk-actions-menu) {
 }
 
 :where(.notes-layout, .groups-layout) .note-folder {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  display: inline-block;
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
@@ -1541,10 +1522,12 @@ body:has(.bulk-actions-menu) {
 }
 
 :where(.notes-layout, .groups-layout) .note-folder-dot {
-  flex-shrink: 0;
+  display: inline-block;
   width: 8px;
   height: 8px;
+  margin-right: 6px;
   border-radius: 50%;
+  vertical-align: 1px;
 }
 
 :where(.notes-layout) .note-list {
@@ -1739,6 +1722,8 @@ body:has(.bulk-actions-menu) {
   flex: 0 0 clamp(420px, 42%, 680px);
   align-self: flex-start;
   height: calc(100dvh - var(--header-total));
+  /* Pegado arriba y a la derecha: sin el margen de la página, que cortaba su barra de abajo */
+  margin: -20px -20px 0 0;
 }
 
 .notes-layout:has(.bulk-actions-menu.visible) > .note-editor-panel {

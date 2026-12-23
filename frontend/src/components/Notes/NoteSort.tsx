@@ -66,16 +66,7 @@ const NoteSort: React.FC<NoteSortProps> = ({
   const { sortType, sortDirection, searchText } = filters;
   const update = (patch: Partial<NoteFilters>) =>
     setFilters(previous => ({ ...previous, ...patch }));
-  const [showSearch, setShowSearch] = useState(
-    () => Boolean(searchText) || localStorage.getItem('notesShowSearch') === 'true'
-  );
   const searchRef = useRef<HTMLInputElement>(null);
-  const searchButtonRef = useRef<HTMLButtonElement>(null);
-  // Solo la lupa lleva el cursor a la casilla: si ya estaba abierta al cargar, no lo roba
-  const openedByButton = useRef(false);
-  useEffect(() => {
-    if (showSearch && openedByButton.current) searchRef.current?.focus();
-  }, [showSearch]);
   useEffect(() => {
     let live = true;
     void noteService
@@ -109,10 +100,9 @@ const NoteSort: React.FC<NoteSortProps> = ({
       /* La selección sigue activa en esta página. */
     }
   };
-  const toggleSearch = (open: boolean) => {
-    openedByButton.current = open;
-    setShowSearch(open);
-    localStorage.setItem('notesShowSearch', String(open));
+  const clearSearch = () => {
+    update({ searchText: '' });
+    searchRef.current?.focus();
   };
 
   // Función para mostrar el texto del criterio de ordenación actual
@@ -131,78 +121,65 @@ const NoteSort: React.FC<NoteSortProps> = ({
 
   return (
     <div className="note-sort-container">
-      {showSearch && (
-        <div className="search-container">
-          <input
-            ref={searchRef}
-            type="text"
-            placeholder="Buscar en notas..."
-            aria-label="Buscar en notas"
-            value={searchText}
-            onChange={e => update({ searchText: e.target.value })}
-            onKeyDown={e => {
-              if (e.key !== 'Escape') return;
-              update({ searchText: '' });
-              toggleSearch(false);
-              searchButtonRef.current?.focus();
-            }}
-            className="search-input"
-          />
-          {searchText && (
-            <button
-              className="clear-search"
-              aria-label="Limpiar búsqueda"
-              onClick={() => {
-                update({ searchText: '' });
-              }}
-            >
-              <LocalIcon className="fas fa-times" />
-            </button>
-          )}
-        </div>
-      )}
-
-      <div className="filter-section">
-        <div className="sort-buttons">
-          <div className="sort-dropdown">
-            <ActionMenu
-              label="Ordenar notas"
-              chosen={`${getSortTypeText()}, ${sortDirection === 'asc' ? 'ascendente' : 'descendente'}`}
-              icon={
-                <>
-                  {getSortTypeText()}
-                  <LocalIcon
-                    className={`fas fa-arrow-${sortDirection === 'asc' ? 'up' : 'down'}`}
-                  />
-                </>
-              }
-              items={[
-                { label: 'Por título', onSelect: () => handleSort('title') },
-                { label: 'Por modificación', onSelect: () => handleSort('date') },
-                { label: 'Por fijadas', onSelect: () => handleSort('pinned') },
-              ]}
-            />
-          </div>
-
-          {/* Componente DateFilter */}
-          <DateFilter
-            notes={notes}
-            onDateFilter={() => {}}
-            onClearFilter={() => update({ startDate: null, endDate: null })}
-            range={{ startDate: filters.startDate, endDate: filters.endDate }}
-            onRangeChange={range => update(range)}
-          />
-
+      <div className="search-container">
+        <LocalIcon className="fas fa-search" />
+        <input
+          ref={searchRef}
+          type="text"
+          enterKeyHint="search"
+          placeholder="Buscar en notas..."
+          aria-label="Buscar en notas"
+          value={searchText}
+          onChange={e => update({ searchText: e.target.value })}
+          onKeyDown={e => {
+            if (e.key !== 'Escape' || !searchText) return;
+            // Atendida aquí: con una nota abierta en el panel, Escape no la cierra además
+            e.preventDefault();
+            clearSearch();
+          }}
+          className="search-input"
+        />
+        {searchText && (
           <button
-            ref={searchButtonRef}
-            className="search-button"
-            onClick={() => toggleSearch(!showSearch)}
-            title={showSearch ? 'Ocultar búsqueda' : 'Buscar en notas'}
+            type="button"
+            className="clear-search"
+            aria-label="Limpiar búsqueda"
+            onClick={clearSearch}
           >
-            <LocalIcon className="fas fa-search" />
+            <LocalIcon className="fas fa-times" />
           </button>
-          {children}
+        )}
+      </div>
+
+      <div className="sort-buttons">
+        <div className="sort-dropdown">
+          <ActionMenu
+            label="Ordenar notas"
+            chosen={`${getSortTypeText()}, ${sortDirection === 'asc' ? 'ascendente' : 'descendente'}`}
+            icon={
+              <>
+                {getSortTypeText()}
+                <LocalIcon className={`fas fa-arrow-${sortDirection === 'asc' ? 'up' : 'down'}`} />
+              </>
+            }
+            items={[
+              { label: 'Por título', onSelect: () => handleSort('title') },
+              { label: 'Por modificación', onSelect: () => handleSort('date') },
+              { label: 'Por fijadas', onSelect: () => handleSort('pinned') },
+            ]}
+          />
         </div>
+
+        {/* Componente DateFilter */}
+        <DateFilter
+          notes={notes}
+          onDateFilter={() => {}}
+          onClearFilter={() => update({ startDate: null, endDate: null })}
+          range={{ startDate: filters.startDate, endDate: filters.endDate }}
+          onRangeChange={range => update(range)}
+        />
+
+        {children}
       </div>
     </div>
   );

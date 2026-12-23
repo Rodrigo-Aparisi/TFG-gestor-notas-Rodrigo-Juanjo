@@ -61,7 +61,6 @@ async function edit(search = false) {
   await waitFor(() => expect(first(view.container)).toBe('a'));
   expect(view.container.querySelectorAll('.masonry-grid_column').length).toBeGreaterThan(1);
   if (search) {
-    fireEvent.click(screen.getByTitle('Buscar en notas'));
     fireEvent.change(screen.getByPlaceholderText('Buscar en notas...'), {
       target: { value: 'needle' },
     });
@@ -120,7 +119,6 @@ it.each(['orden', 'búsqueda', 'fecha'])(
       fireEvent.click(byTitle());
     }
     if (action === 'búsqueda') {
-      fireEvent.click(screen.getByTitle('Buscar en notas'));
       fireEvent.change(screen.getByPlaceholderText('Buscar en notas...'), {
         target: { value: 'needle c' },
       });

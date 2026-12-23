@@ -130,12 +130,11 @@ test('notas: buscador, filtros y botones caben y no se pisan', async ({ page, re
   await createNotes(request, user, [LONG, 'Dos', 'Tres', 'Cuatro', 'Cinco', 'Seis']);
   await loginUI(page, user);
   await expect(page.locator('.note-card')).toHaveCount(6);
-  await page.getByRole('button', { name: 'Buscar en notas' }).click();
   await expect(page.locator('.search-input')).toBeVisible();
 
   const bars = '.sidebar-new, .bottom-new';
   const tools =
-    '.search-input, .sort-dropdown .action-menu-button, .date-filter-button, .search-button';
+    '.search-input, .sort-dropdown .action-menu-button, .date-filter-button, .view-button';
   await atEveryWidth(page, async width => {
     await expect(async () => {
       await expectInsideScreen(page, `${bars}, ${tools}, .note-card, .note-card button`);

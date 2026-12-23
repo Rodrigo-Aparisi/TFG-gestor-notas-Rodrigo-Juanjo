@@ -215,7 +215,6 @@ it('con un filtro sin resultados no dice que no haya notas', async () => {
     </MemoryRouter>
   );
   await screen.findByRole('button', { name: 'Lista de la compra' });
-  fireEvent.click(screen.getByTitle('Buscar en notas'));
   fireEvent.change(screen.getByPlaceholderText('Buscar en notas...'), { target: { value: 'zzz' } });
   expect(
     await screen.findByText('Ninguna nota coincide con la búsqueda o los filtros')

@@ -591,18 +591,18 @@ for (const [name, viewport] of [
   });
 }
 
-test('Escape cierra la búsqueda y vuelven todas las notas', async ({ page, request }) => {
+test('Escape vacía la búsqueda y vuelven todas las notas', async ({ page, request }) => {
   const user = await createUser(request);
   await createNotes(request, user, 3);
   await loginUI(page, user);
   const notes = page.locator('.note-card');
   await expect(notes).toHaveCount(3);
-  const button = page.getByRole('button', { name: 'Buscar en notas' });
-  await button.click();
+  const search = page.getByRole('textbox', { name: 'Buscar en notas' });
+  await search.click();
   await page.keyboard.type('nada de esto');
   await expect(notes).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(notes).toHaveCount(3);
-  await expect(page.getByRole('textbox', { name: 'Buscar en notas' })).toHaveCount(0);
-  await expect(button).toBeFocused();
+  await expect(search).toHaveValue('');
+  await expect(search).toBeFocused();
 });
