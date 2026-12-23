@@ -6,7 +6,9 @@ import toast from 'react-hot-toast';
 import { act, render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import SharedNoteCard from '../Notes/SharedNoteCard';
+import SharedEditor from '../Notes/SharedEditor';
 import NoteImage from '../Notes/NoteImage';
+import { useNoteDrafts } from '../../hooks/useNoteDrafts';
 import { useSharedNotes } from '../../hooks/useSharedNotes';
 import { SharedNote } from '../../types';
 import { tokenStore } from '../../services/tokenStore';
@@ -32,11 +34,27 @@ vi.mock('../../services/api', () => ({
   },
 }));
 vi.mock('../PrivateImage', () => ({ PrivateImage: vi.fn() }));
-const props = {
-  focusedNoteId: null,
-  handleFocus: () => {},
-  handleFocusIndicatorClick: () => {},
-  autoResizeTextarea: () => {},
+type Leave = (id: string) => Promise<boolean>;
+const Card = ({ note: shown, onLeave = vi.fn() }: { note: SharedNote; onLeave?: Leave }) => (
+  <SharedNoteCard note={shown} onOpen={vi.fn()} onLeave={onLeave} onExport={vi.fn()} />
+);
+const Open = ({ note: shown }: { note: SharedNote }) => (
+  <SharedEditor
+    note={shown}
+    drafts={useNoteDrafts<SharedNote>(
+      async (id, fields) => (await mockUpdate(id, fields)).note,
+      'shared'
+    )}
+    onClose={vi.fn()}
+    onLeave={vi.fn()}
+    onExport={vi.fn()}
+  />
+);
+const title = () => screen.getByRole('textbox', { name: 'Título de la nota' });
+const card = () => screen.queryByRole('button', { name: 'Título' });
+const leave = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Más acciones' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Dejar de recibir esta nota' }));
 };
 beforeEach(() => {
   draftStore.clear();
@@ -60,38 +78,44 @@ function Harness() {
       {shared.sharedNotes.map(n => (
         <SharedNoteCard
           key={n.id}
-          {...props}
           note={n}
-          handleLeaveSharedNote={shared.handleLeaveSharedNote}
+          onOpen={vi.fn()}
+          onLeave={shared.handleLeaveSharedNote}
+          onExport={vi.fn()}
         />
       ))}
     </>
   );
 }
 it('el editor ve imágenes pero solo guarda título y contenido', async () => {
-  const view = render(<SharedNoteCard {...props} note={note} />);
-  expect(screen.getByAltText('Imagen 1')).toBeTruthy();
+  render(<Open note={note} />);
+  expect(document.querySelector('.note-editor-images img')).toBeTruthy();
   expect(screen.queryByTitle('Eliminar imagen')).toBeNull();
-  expect(screen.queryByTitle('Insertar imagen')).toBeNull();
-  expect(view.container.querySelector('input[type="file"]')).toBeNull();
-  fireEvent.change(screen.getByDisplayValue('Título'), { target: { value: 'Nuevo' } });
+  expect(screen.queryByRole('button', { name: 'Añadir imagen' })).toBeNull();
+  expect(document.querySelector('input[type="file"]')).toBeNull();
+  fireEvent.change(title(), { target: { value: 'Nuevo' } });
   await act(async () => {
-    fireEvent.blur(screen.getByDisplayValue('Nuevo'));
+    fireEvent.blur(title());
   });
   expect(mockUpdate).toHaveBeenCalledWith('n', { title: 'Nuevo' });
 });
 it('el lector sin imágenes no tiene edición ni descriptores renderizados', () => {
-  render(<SharedNoteCard {...props} note={{ ...note, can_edit: false, include_images: false }} />);
-  expect((screen.getByDisplayValue('Título') as HTMLInputElement).readOnly).toBe(true);
-  expect(screen.queryByAltText('Imagen 1')).toBeNull();
+  render(<Open note={{ ...note, can_edit: false, include_images: false }} />);
+  expect(title()).toHaveAttribute('readonly');
+  expect(document.querySelector('.note-editor img')).toBeNull();
 });
-it('un cambio de permisos con el mismo id actualiza la tarjeta', () => {
-  const view = render(<SharedNoteCard {...props} note={note} />);
-  view.rerender(
-    <SharedNoteCard {...props} note={{ ...note, can_edit: false, include_images: false }} />
-  );
-  expect((screen.getByDisplayValue('Título') as HTMLInputElement).readOnly).toBe(true);
-  expect(screen.queryByAltText('Imagen 1')).toBeNull();
+it('un cambio de permisos con el mismo id actualiza la nota abierta', () => {
+  const view = render(<Open note={note} />);
+  expect(title()).not.toHaveAttribute('readonly');
+  view.rerender(<Open note={{ ...note, can_edit: false, include_images: false }} />);
+  expect(title()).toHaveAttribute('readonly');
+  expect(document.querySelector('.note-editor img')).toBeNull();
+});
+it('la tarjeta solo enseña la imagen si quien comparte la incluye', () => {
+  const view = render(<Card note={note} />);
+  expect(document.querySelector('img')).toBeTruthy();
+  view.rerender(<Card note={{ ...note, include_images: false }} />);
+  expect(document.querySelector('img')).toBeNull();
 });
 it('NoteImage conserva el borrado explícito para su propietario', () => {
   const remove = vi.fn();
@@ -101,25 +125,24 @@ it('NoteImage conserva el borrado explícito para su propietario', () => {
 });
 it('abandonar retira la tarjeta y el indicador después del éxito', async () => {
   render(<Harness />);
-  await screen.findByDisplayValue('Título');
-  await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Dejar de recibir esta nota' }));
-  });
+  await screen.findByRole('button', { name: 'Título' });
+  leave();
+  await act(async () => {});
   expect(mockLeave).toHaveBeenCalledWith('n');
-  expect(screen.queryByDisplayValue('Título')).toBeNull();
+  expect(card()).toBeNull();
   expect(screen.getByTestId('has').textContent).toBe('false');
 });
 it('cancelar salida no llama al servicio', async () => {
   render(<Harness />);
-  await screen.findByDisplayValue('Título');
+  await screen.findByRole('button', { name: 'Título' });
   vi.mocked(confirmDialogs.confirmDialog).mockResolvedValue(false);
-  fireEvent.click(screen.getByRole('button', { name: 'Dejar de recibir esta nota' }));
+  leave();
   expect(mockLeave).not.toHaveBeenCalled();
-  expect(screen.getByDisplayValue('Título')).toBeTruthy();
+  expect(card()).toBeTruthy();
 });
 
-it.each(['nota', 'sesión', 'desmontaje'])(
-  'no abandona una nota tras cambiar %s durante la pregunta',
+it.each(['nota', 'sesión'])(
+  'la respuesta solo vale para la nota y la sesión de la pregunta (cambia: %s)',
   async change => {
     let answer!: (value: boolean) => void;
     vi.mocked(confirmDialogs.confirmDialog).mockImplementation(
@@ -128,35 +151,29 @@ it.each(['nota', 'sesión', 'desmontaje'])(
           answer = resolve;
         })
     );
-    const leave = vi.fn().mockResolvedValue(true);
-    const card = (id: string) => (
-      <SharedNoteCard {...props} note={{ ...note, id }} handleLeaveSharedNote={leave} />
-    );
-    const view = render(card('n'));
-    fireEvent.click(screen.getByRole('button', { name: 'Dejar de recibir esta nota' }));
-    if (change === 'nota') view.rerender(card('otra'));
-    else if (change === 'sesión') act(() => tokenStore.clear());
-    else view.unmount();
+    const onLeave = vi.fn().mockResolvedValue(true);
+    const view = render(<Card note={note} onLeave={onLeave} />);
+    leave();
+    if (change === 'nota') view.rerender(<Card note={{ ...note, id: 'otra' }} onLeave={onLeave} />);
+    else act(() => tokenStore.clear());
     await act(async () => answer(true));
-    expect(leave).not.toHaveBeenCalled();
+    expect(onLeave.mock.calls).toEqual(change === 'nota' ? [['n']] : []);
   }
 );
-it('un fallo de salida conserva la nota y vuelve a habilitar el botón', async () => {
+it('un fallo de salida conserva la nota y deja volver a intentarlo', async () => {
   render(<Harness />);
-  await screen.findByDisplayValue('Título');
+  await screen.findByRole('button', { name: 'Título' });
   mockLeave.mockRejectedValueOnce(new Error('señuelo privado'));
-  await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Dejar de recibir esta nota' }));
-  });
-  expect(screen.getByDisplayValue('Título')).toBeTruthy();
-  expect(
-    (screen.getByRole('button', { name: 'Dejar de recibir esta nota' }) as HTMLButtonElement)
-      .disabled
-  ).toBe(false);
+  leave();
+  await act(async () => {});
+  expect(card()).toBeTruthy();
+  leave();
+  await act(async () => {});
+  expect(card()).toBeNull();
 });
 it('una recarga anterior a la salida no vuelve a insertar la nota', async () => {
   render(<Harness />);
-  await screen.findByDisplayValue('Título');
+  await screen.findByRole('button', { name: 'Título' });
   let finish!: (r: { sharedNotes: SharedNote[] }) => void;
   mockGet.mockImplementationOnce(
     () =>
@@ -166,13 +183,12 @@ it('una recarga anterior a la salida no vuelve a insertar la nota', async () => 
   );
   fireEvent.click(screen.getByText('Recargar'));
   await waitFor(() => expect(mockGet).toHaveBeenCalledTimes(2));
-  await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Dejar de recibir esta nota' }));
-  });
+  leave();
+  await act(async () => {});
   await act(async () => {
     finish({ sharedNotes: [note] });
   });
-  expect(screen.queryByDisplayValue('Título')).toBeNull();
+  expect(card()).toBeNull();
 });
 const limited = {
   response: {
@@ -186,13 +202,11 @@ it('dejar de recibir una nota se confirma, y si falla dice por qué', async () =
   render(<Harness />);
   fireEvent.click(screen.getByText('Recargar'));
   mockLeave.mockRejectedValueOnce(limited);
-  fireEvent.click(await screen.findByRole('button', { name: 'Dejar de recibir esta nota' }));
+  await screen.findByRole('button', { name: 'Título' });
+  leave();
   await waitFor(() =>
     expect(error).toHaveBeenCalledExactlyOnceWith('Demasiadas solicitudes. Espera un minuto.')
   );
-  await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Dejar de recibir esta nota' })).toBeEnabled()
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Dejar de recibir esta nota' }));
+  leave();
   await waitFor(() => expect(success).toHaveBeenCalledWith('Ya no recibes esta nota'));
 });

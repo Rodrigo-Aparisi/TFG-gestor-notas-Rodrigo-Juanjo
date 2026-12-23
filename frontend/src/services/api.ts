@@ -143,6 +143,9 @@ api.interceptors.response.use(
 export const noteService = {
   deleteMultipleNotes: async (noteIds: string[]) =>
     (await api.post('notes/bulk-delete', { noteIds })).data,
+  /** Mueve notas a la papelera. Si alguna está compartida, el servidor pide confirmarlo (409). */
+  trashNotes: async (noteIds: string[], confirmShared = false) =>
+    (await api.post('notes/trash', { noteIds, confirmShared })).data,
 
   listNotePermissions: async (
     noteId: string,

@@ -48,8 +48,7 @@ export default class ListMotion extends Component<ListMotionProps> {
       const to = slot.getBoundingClientRect();
       const x = from ? from.left - to.left : 0;
       const y = from ? from.top - to.top : 0;
-      // Una nota ampliada es fija respecto a la pantalla: mover su hueco la movería a ella
-      if ((!x && !y) || slot.querySelector('.focused')) return [];
+      if (!x && !y) return [];
       return [{ slot, transform: `translate(${x}px, ${y}px)`, zIndex: id === first ? 2 : 1 }];
     });
     this.running = moves.map(({ slot, transform, zIndex }) =>

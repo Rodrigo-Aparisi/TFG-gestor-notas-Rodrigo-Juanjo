@@ -6,7 +6,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import Groups from '../Groups';
 import { useLocation } from 'react-router-dom';
-vi.mock('react-router-dom', () => ({ useLocation: vi.fn() }));
+vi.mock('react-router-dom', () => ({ useLocation: vi.fn(), useNavigate: () => vi.fn() }));
 const mockAdd = vi.fn<(_data: unknown) => Promise<boolean>>();
 const mockClose = vi.fn();
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: vi.fn() }));
@@ -17,8 +17,7 @@ vi.mock('../../hooks/useUserGroups', () => ({
     groupNotes: [],
     loading: false,
     newUserGroup: { name: '', description: '' },
-    newNote: { title: '', content: '', images: [] },
-    editingNote: {},
+    drafts: { idOf: (id: string) => id },
     showAddMemberModal: true,
     addGroupMember: (data: unknown) => mockAdd(data),
     setShowAddMemberModal: (value: boolean) => mockClose(value),
@@ -38,7 +37,6 @@ vi.mock('../../components/UserGroups/AddMemberModal', async () => {
 });
 vi.mock('../../components/UserGroups/GroupNotesGrid', () => ({ default: () => null }));
 vi.mock('../../components/UserGroups/UserGroupSidebar', () => ({ default: () => null }));
-vi.mock('../../components/UserGroups/CreateGroupNoteForm', () => ({ default: () => null }));
 vi.mock('../../components/UserGroups/GroupOfMembersList', () => ({ default: () => null }));
 vi.mock('../../components/UserGroups/GroupTabs', () => ({ default: () => null }));
 beforeEach(() => {

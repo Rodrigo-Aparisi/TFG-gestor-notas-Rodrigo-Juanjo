@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { apiToken, auth, loginUI, XRW } from '../helpers/users';
 import { mediaFixture, openPrint } from '../helpers/media';
+import { editorOf, openNote } from '../helpers/notes';
 
 test('medios: cookie HTTPS host-only y logout revoca la copia anterior', async ({
   page,
@@ -126,9 +127,7 @@ test('medios: imagen fallida comprueba sesión y renueva una sola vez', async ({
     } else await route.continue();
   });
   await loginUI(page, f.owner);
-  await expect(page.locator(`.note-card[data-note-id="${f.note}"] img.note-image`)).toHaveClass(
-    /loaded/
-  );
+  await expect(page.locator(`.note-card[data-note-id="${f.note}"] img`)).toHaveClass(/loaded/);
   expect(checks).toBe(1);
   expect(refreshes).toBe(1);
   expect(images).toBe(2);
@@ -182,7 +181,8 @@ test('medios: permiso denegado con sesión válida no entra en bucle', async ({
   expect(images).toBe(1);
   // La denegación no inicia un segundo recorrido.
   const before = refreshes;
-  await page.getByText('Imagen no disponible').first().click();
+  await openNote(page, f.note);
+  await expect(editorOf(page).getByText('Imagen no disponible').first()).toBeVisible();
   expect(refreshes).toBe(before);
 });
 
@@ -346,12 +346,7 @@ for (const kind of ['compartida', 'grupo'] as const)
         await route.continue();
       });
       try {
-        if (kind === 'compartida') await openPrint(page, id);
-        else {
-          await card.locator('.focus-indicator').click();
-          await card.getByTitle('Exportar nota', { exact: true }).click();
-          await page.getByRole('menuitem', { name: 'Imprimir / PDF', exact: true }).click();
-        }
+        await openPrint(page, id);
         await expect(page.locator('#pdf-print-frame')).toHaveAttribute(
           'sandbox',
           'allow-same-origin allow-modals'

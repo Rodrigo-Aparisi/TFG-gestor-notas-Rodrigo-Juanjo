@@ -1,0 +1,70 @@
+import { useCallback, useEffect, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { newNoteId } from '../services/draftStore';
+
+const withNote = (search: string, id: string | null) => {
+  const params = new URLSearchParams(search);
+  if (id === null) params.delete('note');
+  else params.set('note', id);
+  const text = params.toString();
+  return text && `?${text}`;
+};
+
+/**
+ * La nota abierta está en la dirección (`?note=`): "atrás" la cierra, recargar la mantiene y se
+ * puede enlazar.
+ */
+export function useOpenNote() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const id = new URLSearchParams(location.search).get('note');
+  const now = useRef({ location, id });
+  now.current = { location, id };
+  const closed = useRef<string | null>(null);
+  useEffect(() => {
+    closed.current = null;
+  }, [location.key]);
+  // Una nota recién creada cambia de id con el editor abierto: su clave no, para no perder el foco.
+  const alias = useRef<{ id: string; key: string } | null>(null);
+
+  const open = useCallback(
+    (next: string) => {
+      const { location: at, id: opened } = now.current;
+      navigate(
+        { pathname: at.pathname, search: withNote(at.search, next) },
+        opened === null
+          ? { state: { openedNote: true } }
+          : { replace: true, state: at.state as unknown }
+      );
+    },
+    [navigate]
+  );
+  const create = useCallback(() => open(newNoteId()), [open]);
+  const close = useCallback(() => {
+    const { location: at, id: opened } = now.current;
+    // "Atrás" tarda un instante: un segundo cierre mientras tanto saldría de la página.
+    if (opened === null || closed.current === at.key) return;
+    closed.current = at.key;
+    if ((at.state as { openedNote?: boolean } | null)?.openedNote) navigate(-1);
+    else navigate({ pathname: at.pathname, search: withNote(at.search, null) }, { replace: true });
+  }, [navigate]);
+  const rename = useCallback(
+    (from: string, to: string) => {
+      // Cambiar la dirección mientras se cierra anularía el "atrás" y la nota seguiría abierta.
+      if (now.current.id !== from || closed.current === now.current.location.key) return;
+      alias.current = { id: to, key: from };
+      open(to);
+    },
+    [open]
+  );
+
+  return {
+    id,
+    key: alias.current && alias.current.id === id ? alias.current.key : id,
+    open,
+    create,
+    close,
+    rename,
+  };
+}
+export type OpenNote = ReturnType<typeof useOpenNote>;

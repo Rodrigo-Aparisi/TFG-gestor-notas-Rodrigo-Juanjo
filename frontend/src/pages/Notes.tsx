@@ -1,54 +1,55 @@
-import { filterNotes, initialNoteFilters, NoteFilters } from '../components/Notes/NoteSort';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import '../styles/notes.css';
-import { useNotes } from '../hooks/useNotes';
-import { useGroups } from '../hooks/useNoteGroups';
-import { useSharedNotes } from '../hooks/useSharedNotes';
-import { useUIEffects } from '../hooks/useUIEffects';
-import { useTextareaResize } from '../hooks/useTextareaResize';
-import { useTextEditor } from '../hooks/useTextEditor';
-import { useGroupActions } from '../hooks/useGroupActions';
-import { NotesProvider } from '../contexts/NotesContext';
 import GroupSidebar from '../components/Notes/GroupSidebar';
+import NoteReminder from '../components/Notes/NoteReminder';
 import NotesContent from '../components/Notes/NotesContent';
+import { filterNotes, initialNoteFilters } from '../components/Notes/NoteSort';
+import PersonalEditor from '../components/Notes/PersonalEditor';
+import SharedEditor from '../components/Notes/SharedEditor';
 import ShareNote from '../components/Notes/ShareNote';
+import { NotesProvider } from '../contexts/NotesContext';
+import { useGroupActions } from '../hooks/useGroupActions';
+import { useHeldOrder } from '../hooks/useHeldOrder';
+import { useNoteDrafts } from '../hooks/useNoteDrafts';
+import { useGroups } from '../hooks/useNoteGroups';
+import { useNotes } from '../hooks/useNotes';
+import { useOpenedNote } from '../hooks/useOpenedNote';
+import { useOpenNote } from '../hooks/useOpenNote';
+import { useSharedNotes } from '../hooks/useSharedNotes';
+import { Note, SharedNote } from '../types';
 
-// La edición inicia la retención; cualquier control de la lista la mantiene.
-const isListField = (target: EventTarget | null): target is HTMLElement =>
-  target instanceof HTMLElement &&
-  target.matches(
-    '.masonry-grid .note-content input[type="text"], .masonry-grid .note-content textarea'
-  );
-const listOf = (target: EventTarget | null) =>
-  target instanceof HTMLElement ? target.closest('.masonry-grid') : null;
+const blankNote = (id: string): Note => ({
+  id,
+  title: '',
+  content: '',
+  user_id: '',
+  is_pinned: false,
+  is_marked: false,
+  color: null,
+  created_at: '',
+  updated_at: '',
+  images: [],
+});
 
 const Notes: React.FC = () => {
-  // Hooks personalizados
   const {
     notes,
-    newNote,
-    editingNote,
+    drafts,
+    closing,
     markedNotes,
-    isLoading: notesLoading,
     isFetching: notesFetching,
     loadError: notesError,
     loadNotes,
-    handleCreateNote,
-    handleNoteChange,
-    saveNote,
-    handleUpdateNote,
-    handleImageUpload,
+    handleAddImage,
     handleDeleteImage,
     handleDeleteNote,
     handleDeleteMarkedNotes,
     handleToggleMark,
-    handleTogglePin: togglePin,
-    setNewNote,
+    clearMarks,
+    handleTogglePin,
     setMarkedNotes,
     handleExportNote,
   } = useNotes();
-
-  const { autoResizeTextarea } = useTextareaResize();
 
   const {
     groups,
@@ -76,27 +77,12 @@ const Notes: React.FC = () => {
     isLoading: sharedLoading,
     loadError: sharedError,
     loadSharedNotes,
-    handleTabChange: handleTabChangeBase,
+    handleTabChange,
     handleLeaveSharedNote,
     handleExportSharedNote,
+    saveSharedNote,
   } = useSharedNotes();
-
-  const {
-    focusedNoteId,
-    sharingNoteId,
-    isExpanded,
-    handleFocus,
-    handleBlur,
-    handleFocusIndicatorClick,
-    setSharingNoteId,
-    setIsExpanded,
-  } = useUIEffects();
-
-  // Custom hooks for text editing and group actions
-  const { handleKeyDown, insertList } = useTextEditor({
-    setNewNote,
-    handleNoteChange,
-  });
+  const sharedDrafts = useNoteDrafts<SharedNote>(saveSharedNote, 'shared');
 
   const {
     editingGroup,
@@ -118,19 +104,19 @@ const Notes: React.FC = () => {
     newNoteGroup,
   });
 
-  // Tab change handler
-  const handleTabChange = (tabId: string) => {
-    handleTabChangeBase(tabId, loadNotes);
-  };
+  const [sharingNoteId, setSharingNoteId] = useState<string | null>(null);
+  const [remindTitle, setRemindTitle] = useState<string | null>(null);
 
-  // Overlay click handler for closing focused notes
-  const handleOverlayClick = (event: React.MouseEvent) => {
-    if (focusedNoteId) {
-      if (event.target === event.currentTarget) {
-        handleBlur();
-      }
-    }
-  };
+  const openNote = useOpenNote();
+  const sharedOpen = sharedNotes.find(note => note.id === openNote.id);
+  const opened = useOpenedNote({
+    openNote,
+    idOf: drafts.idOf,
+    notes,
+    blank: blankNote,
+    ready: !notesFetching && !notesError && !sharedLoading && !sharedError,
+    elsewhere: id => sharedNotes.some(note => note.id === id),
+  });
 
   const [filters, setFilters] = useState(initialNoteFilters);
   const groupNotes = useMemo(
@@ -141,117 +127,45 @@ const Notes: React.FC = () => {
     [notes, groups, activeGroup]
   );
   const sortedNotes = useMemo(() => filterNotes(groupNotes, filters), [groupNotes, filters]);
-  const [heldList, setHeldList] = useState<{
-    ids: string[];
-    filters: NoteFilters;
-    group: string;
-    tab: string;
-  } | null>(null);
-  useEffect(() => {
-    // Retirar un elemento enfocado puede no emitir blur. El siguiente foco exterior libera la lista.
-    const releaseOutside = (event: FocusEvent) => {
-      if (!listOf(event.target)) setHeldList(null);
-    };
-    document.addEventListener('focusin', releaseOutside);
-    return () => document.removeEventListener('focusin', releaseOutside);
-  }, []);
-  const holding =
-    heldList &&
-    heldList.filters === filters &&
-    heldList.group === activeGroup &&
-    heldList.tab === activeTab;
-  const filteredNotes = useMemo(() => {
-    if (!holding || !heldList) return sortedNotes;
-    const current = new Map(notes.map(note => [note.id, note]));
-    // Deleted notes disappear immediately; edited notes stay in their original columns.
-    return heldList.ids.flatMap(id => {
-      const note = current.get(id);
-      return note ? [note] : [];
-    });
-  }, [holding, heldList, sortedNotes, notes]);
-  const handleTogglePin = useCallback(
-    async (id: string, event: React.MouseEvent) => {
-      setHeldList(null);
-      await togglePin(id, event);
-    },
-    [togglePin]
+  const filteredNotes = useHeldOrder(
+    sortedNotes,
+    groupNotes,
+    !!opened && !notesFetching,
+    `${activeGroup}|${JSON.stringify(filters)}`,
+    true
   );
-  const holdList = (event: React.FocusEvent<HTMLDivElement>) => {
-    if (!isListField(event.target) || holding) return;
-    setHeldList({
-      ids: sortedNotes.map(note => note.id),
-      filters,
-      group: activeGroup,
-      tab: activeTab,
-    });
-  };
-  const releaseList = (event: React.FocusEvent<HTMLDivElement>) => {
-    if (listOf(event.target) && listOf(event.target) !== listOf(event.relatedTarget))
-      setHeldList(null);
-  };
 
-  // Create context value for NotesProvider - eliminates prop drilling
-  const notesContextValue = useMemo(
+  const { open } = openNote;
+  const contextValue = useMemo(
     () => ({
-      // Shared state
-      editingNote,
       markedNotes,
       activeGroup,
       groups,
-      // Note manipulation
-      handleNoteChange,
-      saveNote,
-      handleUpdateNote,
+      openNote: open,
       handleDeleteNote,
       handleToggleMark,
       handleTogglePin,
-      // Image functions
-      handleImageUpload,
-      handleDeleteImage,
-      // Export
       handleExportNote,
-      // Text editing
-      handleKeyDown,
-      insertList,
-      autoResizeTextarea,
-      // UI state
-      focusedNoteId,
       sharingNoteId,
       setSharingNoteId,
-      handleFocus,
-      handleFocusIndicatorClick,
-      handleBlur,
     }),
     [
-      editingNote,
       markedNotes,
       activeGroup,
       groups,
-      handleNoteChange,
-      saveNote,
-      handleUpdateNote,
+      open,
       handleDeleteNote,
       handleToggleMark,
       handleTogglePin,
-      handleImageUpload,
-      handleDeleteImage,
       handleExportNote,
-      handleKeyDown,
-      insertList,
-      autoResizeTextarea,
-      focusedNoteId,
       sharingNoteId,
-      setSharingNoteId,
-      handleFocus,
-      handleFocusIndicatorClick,
-      handleBlur,
     ]
   );
+  const mine = activeTab === 'my-notes';
 
   return (
-    <NotesProvider value={notesContextValue}>
-      <div className="notes-layout" onFocusCapture={holdList} onBlurCapture={releaseList}>
-        {/* Sidebar */}
+    <NotesProvider value={contextValue}>
+      <div className="notes-layout">
         <GroupSidebar
           groups={groups}
           activeGroup={activeGroup}
@@ -279,52 +193,31 @@ const Notes: React.FC = () => {
             </div>
           )}
         </GroupSidebar>
-        {/* Overlay for focused notes */}
-        <div className={`overlay ${focusedNoteId ? 'active' : ''}`} onClick={handleOverlayClick} />
 
-        {/* Main content */}
         <NotesContent
-          // Tab state
           activeTab={activeTab}
           hasSharedNotes={hasSharedNotes}
-          onTabChange={handleTabChange}
-          // Group state
+          onTabChange={tab => handleTabChange(tab, loadNotes)}
           activeGroup={activeGroup}
           groups={groups}
-          // Marked notes
           markedNotes={markedNotes}
+          onClearMarks={() => void clearMarks()}
           onShowGroupModal={() => setShowGroupModal(true)}
           onDeleteMarkedNotes={handleDeleteMarkedNotes}
           onAddToGroup={handleAddNotesToGroup}
           onRemoveFromGroup={handleRemoveNotesFromGroup}
-          // Note creation
-          newNote={newNote}
-          isExpanded={isExpanded}
-          isLoading={notesLoading}
-          listLoading={activeTab === 'my-notes' ? notesFetching : sharedLoading}
-          loadError={activeTab === 'my-notes' ? notesError : sharedError}
-          onRetry={activeTab === 'my-notes' ? loadNotes : loadSharedNotes}
-          setNewNote={setNewNote}
-          setIsExpanded={setIsExpanded}
-          handleCreateNote={handleCreateNote}
-          handleKeyDown={handleKeyDown}
-          insertList={insertList}
-          handleImageUpload={handleImageUpload}
-          autoResizeTextarea={autoResizeTextarea}
-          handleExportNote={handleExportNote}
-          // Notes data
+          onNewNote={openNote.create}
+          onOpen={open}
+          listLoading={mine ? notesFetching : sharedLoading}
+          loadError={mine ? notesError : sharedError}
+          onRetry={mine ? loadNotes : loadSharedNotes}
           notes={groupNotes}
           filteredNotes={filteredNotes}
           filters={filters}
           onFiltersChange={setFilters}
-          // Shared notes
           sharedNotes={sharedNotes}
-          focusedNoteId={focusedNoteId}
-          handleFocus={handleFocus}
-          handleFocusIndicatorClick={handleFocusIndicatorClick}
           handleLeaveSharedNote={handleLeaveSharedNote}
           handleExportSharedNote={handleExportSharedNote}
-          // Modal
           showGroupModal={showGroupModal}
           editingGroup={editingGroup}
           newNoteGroup={newNoteGroup}
@@ -334,13 +227,46 @@ const Notes: React.FC = () => {
           onSaveGroup={handleSaveGroup}
         />
       </div>
-      {/* Fuera de la lista: escribir aquí no la retiene */}
+
+      {opened && openNote.key && (
+        <PersonalEditor
+          note={opened}
+          editorKey={openNote.key}
+          drafts={drafts}
+          closing={closing}
+          onClose={openNote.close}
+          folders={groups.filter(g => g.noteIds?.includes(opened.id)).map(g => g.name)}
+          onAddImage={handleAddImage}
+          onDeleteImage={handleDeleteImage}
+          onTogglePin={id => void handleTogglePin(id)}
+          onShare={setSharingNoteId}
+          onSelect={id => {
+            openNote.close();
+            if (!markedNotes.includes(id)) void handleToggleMark(id);
+          }}
+          onRemind={setRemindTitle}
+          onExport={handleExportNote}
+          onDelete={id => void handleDeleteNote(id)}
+        />
+      )}
+      {!opened && sharedOpen && (
+        <SharedEditor
+          note={sharedOpen}
+          drafts={sharedDrafts}
+          onClose={openNote.close}
+          onLeave={handleLeaveSharedNote}
+          onExport={handleExportSharedNote}
+        />
+      )}
       {sharingNoteId && notes.some(note => note.id === sharingNoteId) && (
         <ShareNote
           key={sharingNoteId}
           noteId={sharingNoteId}
           onClose={() => setSharingNoteId(null)}
         />
+      )}
+      {remindTitle !== null && (
+        <NoteReminder title={remindTitle} onClose={() => setRemindTitle(null)} />
       )}
     </NotesProvider>
   );

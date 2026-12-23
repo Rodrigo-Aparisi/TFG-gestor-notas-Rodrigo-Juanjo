@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { noteService } from '../services/api';
 import { SharedNote } from '../types';
+import { draftStore, DraftFields } from '../services/draftStore';
 import { cancelPrint, exportAsPDF as exportAsPDFHelper } from '../utils/exportHelpers';
 import { noteTitle } from '../utils/noteTitle';
 import { getRequestErrorMessage } from '../utils/errorMessages';
@@ -54,6 +55,19 @@ export function useSharedNotes() {
       return false;
     }
   };
+  const saveSharedNote = async (id: string, fields: DraftFields, version?: number) => {
+    const epoch = draftStore.epoch();
+    const { note } = (await noteService.updateSharedNote(id, {
+      ...fields,
+      ...(version === undefined ? {} : { version }),
+    })) as { note: SharedNote };
+    if (epoch === draftStore.epoch())
+      setSharedNotes(previous =>
+        previous.map(other => (other.id === id ? { ...other, ...note } : other))
+      );
+    return note;
+  };
+
   const handleTabChange = useCallback(
     (tabId: string, loadNotes: () => void) => {
       setActiveTab(tabId);
@@ -128,6 +142,7 @@ export function useSharedNotes() {
     loadSharedNotes,
     checkSharedNotes,
     handleTabChange,
+    saveSharedNote,
     handleLeaveSharedNote,
     handleExportSharedNote,
   };

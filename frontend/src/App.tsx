@@ -1,7 +1,7 @@
 import { PendingDrafts } from './components/Notes/SaveStatus';
 import { CancelConfirmOnNavigation, ConfirmHost } from './components/ConfirmHost';
 import ErrorBoundary from './components/ErrorBoundary';
-import React, { useEffect, Suspense } from 'react';
+import React, { useEffect, useRef, Suspense } from 'react';
 import {
   BrowserRouter as Router,
   Routes,
@@ -14,6 +14,7 @@ import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { SettingsProvider } from './contexts/SettingsContext';
 import { accountService } from './services/accountService';
+import { returnPath } from './services/returnPath';
 import { clearResetToken } from './services/resetToken';
 import themeService from './services/themeService';
 import themeConfig from './config/themeConfig.json';
@@ -50,10 +51,15 @@ const PageLoader: React.FC = () => (
 
 export const SessionGuard: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const navigate = useNavigate();
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
+  const { pathname, search } = useLocation();
+  const here = useRef({ path: '', account: user?.id });
+  here.current = { path: pathname + search, account: user?.id };
 
   useEffect(() => {
     const handler = () => {
+      const { path, account } = here.current;
+      if (account) returnPath.save(path, account);
       void logout({ preserveDrafts: true });
       navigate('/login', { replace: true });
     };

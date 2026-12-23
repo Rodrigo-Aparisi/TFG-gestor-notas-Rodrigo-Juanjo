@@ -1,21 +1,14 @@
 import { useNoteDrafts } from './useNoteDrafts';
-import { draftStore, DraftFields } from '../services/draftStore';
+import { draftStore, DraftFields, isNewNoteId } from '../services/draftStore';
 import { groupInvitations, invitationMessage } from '../services/groupInvitations';
 import { isSessionClosedError } from '../services/tokenStore';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import toast from 'react-hot-toast';
 import api from '../services/api';
-import {
-  UserGroup,
-  GroupNote,
-  CreateGroupData,
-  AddGroupMemberData,
-  CreateGroupNoteData,
-} from '../types';
+import { UserGroup, GroupNote, CreateGroupData, AddGroupMemberData } from '../types';
 import { getFriendlyErrorMessage } from '../utils/errorMessages';
-import { draftAfterCreate, KEPT_DRAFT_MESSAGE } from '../utils/draftAfterCreate';
-import { exportAsPDF as exportAsPDFHelper } from '../utils/exportHelpers';
-import { noteAsText, noteTitle } from '../utils/noteTitle';
+import { addNoteImage, imagesSaved, waitingImages } from '../services/noteImages';
+import { attachmentMessage } from '../services/attachments';
 
 export const useUserGroups = () => {
   // Estados para grupos y miembros
@@ -24,13 +17,6 @@ export const useUserGroups = () => {
 
   // Estados para notas de grupo
   const [groupNotes, setGroupNotes] = useState<GroupNote[]>([]);
-  const [newNote, setNewNote] = useState<CreateGroupNoteData>({
-    title: '',
-    content: '',
-  });
-  const latestNote = useRef(newNote);
-  latestNote.current = newNote;
-  const [editingNote, setEditingNote] = useState<Record<string, GroupNote>>({});
 
   // Estados para modales
   const [showCreateGroupModal, setShowCreateGroupModal] = useState(false);
@@ -239,92 +225,72 @@ export const useUserGroups = () => {
     [selectedGroup]
   );
 
-  // Crear una nota en un grupo
-  const createGroupNote = useCallback(async () => {
-    if (!selectedGroup) return false;
-    if (!newNote.title.trim()) {
-      toast.error('El título es obligatorio');
-      return false;
-    }
-
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await api.post(`/user-groups/${selectedGroup.id}/notes`, {
-        title: newNote.title,
-        content: newNote.content,
-        attachmentIds: (newNote.attachments || []).map(a => a.id),
+  // Cada guardado va al grupo desde el que se escribió, aunque mientras tanto se elija otro
+  const groupId = selectedGroup?.id;
+  const saveGroupNote = async (id: string, fields: DraftFields): Promise<GroupNote> => {
+    if (!groupId) throw new Error('Selecciona un grupo');
+    const epoch = draftStore.epoch();
+    const shown = () => epoch === draftStore.epoch() && selectedId.current === groupId;
+    if (isNewNoteId(id)) {
+      const attachmentIds = waitingImages(id);
+      const response = await api.post(`/user-groups/${groupId}/notes`, {
+        title: fields.title ?? '',
+        content: fields.content ?? '',
+        attachmentIds,
       });
-      setGroupNotes(prev => [...prev, response.data.note]);
-      const rest = draftAfterCreate(newNote, latestNote.current);
-      setNewNote(rest ?? { title: '', content: '' });
-      toast.success(rest ? KEPT_DRAFT_MESSAGE : 'Nota creada correctamente');
-      return !rest;
-    } catch (err: unknown) {
-      const message = getFriendlyErrorMessage(err, 'Error al crear la nota en el grupo');
-      setError(message);
-      toast.error(message);
-      return false;
-    } finally {
-      setLoading(false);
+      const note = response.data.note as GroupNote;
+      imagesSaved(id, attachmentIds);
+      if (shown())
+        setGroupNotes(previous => [note, ...previous.filter(other => other.id !== note.id)]);
+      return note;
     }
-  }, [selectedGroup, newNote]);
-
-  const saveGroupNote = useCallback(
-    async (id: string, fields: DraftFields): Promise<GroupNote> => {
-      if (!selectedGroup) throw new Error('Selecciona un grupo');
-      const epoch = draftStore.epoch();
-      const response = await api.put(`/user-groups/${selectedGroup.id}/notes/${id}`, fields);
-      if (epoch === draftStore.epoch())
-        setGroupNotes(previous =>
-          previous.map(note =>
-            note.id === id
-              ? {
-                  ...note,
-                  ...response.data.note,
-                  attachments: response.data.note.attachments ?? note.attachments,
-                }
-              : note
-          )
-        );
-      return response.data.note;
+    const response = await api.put(`/user-groups/${groupId}/notes/${id}`, fields);
+    if (shown())
+      setGroupNotes(previous =>
+        previous.map(note =>
+          note.id === id
+            ? {
+                ...note,
+                ...response.data.note,
+                attachments: response.data.note.attachments ?? note.attachments,
+              }
+            : note
+        )
+      );
+    return response.data.note;
+  };
+  const drafts = useNoteDrafts(saveGroupNote, `group:${groupId ?? ''}`);
+  const closing = {
+    hasImages: (id: string) =>
+      waitingImages(id).length > 0 ||
+      groupNotes.some(note => note.id === id && !!note.attachments?.length),
+    trash: async (id: string) => {
+      await api.delete(`/user-groups/${groupId}/notes/${id}`);
+      if (selectedId.current === groupId)
+        setGroupNotes(previous => previous.filter(note => note.id !== id));
     },
-    [selectedGroup]
-  );
-  const drafts = useNoteDrafts(saveGroupNote, `group:${selectedGroup?.id ?? ''}`);
-
-  // Manejar cambios en una nota
-  const handleNoteChange = useCallback(
-    (noteId: string, field: keyof GroupNote, value: string | boolean | string[] | null) => {
-      if ((field === 'title' || field === 'content') && typeof value === 'string') {
-        const original = groupNotes.find(n => n.id === noteId);
-        if (original) drafts.setField(original, field, value);
-        return;
-      }
-      setEditingNote(prev => {
-        const note = prev[noteId] || groupNotes.find(n => n.id === noteId);
-        if (!note) return prev;
-
-        return {
-          ...prev,
-          [noteId]: {
-            ...(prev[noteId] || note),
-            [field]: value,
-          },
-        };
-      });
-    },
-    [groupNotes, drafts]
-  );
-
-  const updateGroupNote = async (id: string, _field?: keyof GroupNote) => {
-    const note = groupNotes.find(n => n.id === id);
-    if (!note) return false;
-    await drafts.commit(note);
-    return drafts.state(id) === 'saved' || drafts.state(id) === 'idle';
   };
 
-  // Marcar/desmarcar una nota como importante
+  const handleAddImage = async (note: GroupNote, file: File) => {
+    if (!groupId) return;
+    try {
+      const added = await addNoteImage(note, drafts, id => ({ kind: 'group', groupId, id }), file);
+      if (!added) return;
+      const { id, items } = added;
+      if (items && selectedId.current === groupId)
+        setGroupNotes(previous =>
+          previous.map(other =>
+            other.id === id
+              ? { ...other, attachments: items, images: items.map(image => image.url) }
+              : other
+          )
+        );
+    } catch (e) {
+      if (isSessionClosedError(e)) return;
+      toast.error(attachmentMessage(e));
+    }
+  };
+
   const deleteGroupNote = useCallback(
     async (noteId: string) => {
       if (!selectedGroup) return false;
@@ -333,6 +299,7 @@ export const useUserGroups = () => {
       setError(null);
       try {
         await api.delete(`/user-groups/${selectedGroup.id}/notes/${noteId}`);
+        draftStore.discard(`group:${selectedGroup.id}:${noteId}`);
         setGroupNotes(prev => prev.filter(note => note.id !== noteId));
         toast.success('Nota eliminada correctamente');
         return true;
@@ -372,115 +339,6 @@ export const useUserGroups = () => {
     }
   }, []);
 
-  // Exportar una nota
-  const handleExportNote = useCallback(
-    (format: string, noteId?: string) => {
-      if (!noteId) return;
-
-      const note = groupNotes.find(n => n.id === noteId);
-      if (!note) return;
-
-      if (format === 'pdf') {
-        void exportAsPDFHelper(note.title, note.content || '', {
-          author: note.created_by_username || 'Usuario',
-          images: note.images,
-        });
-      } else if (format === 'txt') {
-        exportAsTXT(note);
-      }
-    },
-    [groupNotes]
-  );
-
-  // Función para exportar como TXT
-  const exportAsTXT = (note: GroupNote) => {
-    const content = noteAsText({ ...note, author: note.created_by_username || 'Usuario' });
-    const blob = new Blob([content], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-
-    const element = document.createElement('a');
-    element.href = url;
-    element.download = `${noteTitle(note)}.txt`;
-    document.body.appendChild(element);
-    element.click();
-    document.body.removeChild(element);
-    URL.revokeObjectURL(url);
-
-    toast.success('Nota exportada como TXT');
-  };
-
-  // Insertar lista en una nota
-  const insertList = useCallback(
-    (noteId: string, type: 'bullet' | 'number') => {
-      const originalNote = groupNotes.find(note => note.id === noteId);
-
-      if (!originalNote) return;
-
-      const content = drafts.valueOf(originalNote, 'content') + '\n';
-      let newContent = content;
-
-      if (type === 'bullet') {
-        newContent += '• Elemento 1\n• Elemento 2\n• Elemento 3';
-      } else {
-        newContent += '1. Elemento 1\n2. Elemento 2\n3. Elemento 3';
-      }
-
-      handleNoteChange(noteId, 'content', newContent);
-    },
-    [drafts, groupNotes, handleNoteChange]
-  );
-
-  // Manejar teclas especiales
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLTextAreaElement>, noteId: string) => {
-      // Auto-listas
-      if (e.key === 'Enter') {
-        const target = e.currentTarget;
-        const value = target.value;
-        const start = target.selectionStart;
-
-        // Obtener la línea actual
-        const currentLine = value.substring(0, start).split('\n').pop() || '';
-
-        // Detectar listas
-        const bulletMatch = currentLine.match(/^(\s*)([•*-])\s(.+)$/);
-        const numberMatch = currentLine.match(/^(\s*)(\d+)\.?\s(.+)$/);
-
-        if (bulletMatch) {
-          e.preventDefault();
-
-          const [, indent, bullet] = bulletMatch;
-          const newItem = `\n${indent}${bullet} `;
-
-          // Insertar nuevo elemento
-          target.value = value.substring(0, start) + newItem + value.substring(start);
-
-          // Mover el cursor
-          target.selectionStart = target.selectionEnd = start + newItem.length;
-
-          // Actualizar contenido
-          handleNoteChange(noteId, 'content', target.value);
-        } else if (numberMatch) {
-          e.preventDefault();
-
-          const [, indent, number] = numberMatch;
-          const nextNumber = parseInt(number) + 1;
-          const newItem = `\n${indent}${nextNumber}. `;
-
-          // Insertar nuevo elemento
-          target.value = value.substring(0, start) + newItem + value.substring(start);
-
-          // Mover el cursor
-          target.selectionStart = target.selectionEnd = start + newItem.length;
-
-          // Actualizar contenido
-          handleNoteChange(noteId, 'content', target.value);
-        }
-      }
-    },
-    [handleNoteChange]
-  );
-
   // Seleccionar un grupo y cargar sus notas
   const selectGroup = useCallback(
     async (groupId: string) => {
@@ -517,28 +375,20 @@ export const useUserGroups = () => {
     newUserGroup,
     showCreateGroupModal,
     showAddMemberModal,
-    newNote,
-    editingNote,
     fetchUserGroups,
     refreshGroupState,
     fetchGroupNotes,
     createGroup,
     addGroupMember,
     removeGroupMember,
-    createGroupNote,
-    updateGroupNote,
-    saveGroupNote,
-    handleNoteChange,
+    drafts,
+    closing,
+    handleAddImage,
     deleteGroupNote,
     selectGroup,
     togglePinGroupNote,
-    handleExportNote,
-    insertList,
-    handleKeyDown,
     setUserNewGroup,
     setShowCreateGroupModal,
     setShowAddMemberModal,
-    setNewNote,
-    setEditingNote,
   };
 };

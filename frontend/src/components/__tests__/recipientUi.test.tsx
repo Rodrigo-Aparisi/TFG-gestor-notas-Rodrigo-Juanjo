@@ -190,7 +190,7 @@ it('al cerrar, el foco vuelve al botón de la nota aunque su tarjeta se haya reh
     const element = document.createElement('div');
     element.className = 'note-card';
     element.dataset.noteId = 'n';
-    element.innerHTML = '<button title="Compartir nota">C</button>';
+    element.innerHTML = '<button class="action-menu-button">C</button>';
     return element;
   };
   const old = card();

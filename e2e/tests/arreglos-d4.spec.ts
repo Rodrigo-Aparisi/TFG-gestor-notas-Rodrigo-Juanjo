@@ -1,5 +1,6 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { apiToken, auth, createUser, loginUI, TestUser } from '../helpers/users';
+import { cardMenu, editorOf } from '../helpers/notes';
 
 async function createNote(request: APIRequestContext, user: TestUser, title: string) {
   const response = await request.post('/api/notes', {
@@ -19,13 +20,11 @@ test('la ventana de compartir se usa sin abrir la nota en grande', async ({ page
   const user = await createUser(request);
   const { id } = await createNote(request, user, 'Para compartir');
   await loginUI(page, user);
-  await card(page, id)
-    .getByTitle(/compartir/i)
-    .click();
+  await cardMenu(card(page, id), 'Compartir');
   const panel = page.getByRole('dialog', { name: 'Compartir nota' });
   await panel.locator('input').first().click();
   await expect(panel).toBeVisible();
-  await expect(card(page, id)).not.toHaveClass(/focused/);
+  await expect(editorOf(page)).toHaveCount(0);
 });
 
 for (const [button, heading] of [
@@ -87,9 +86,7 @@ test('una nota marcada vuelve de la papelera sin marcar', async ({ page, request
   const user = await createUser(request);
   const { id } = await createNote(request, user, 'Marcada');
   await loginUI(page, user);
-  await card(page, id)
-    .getByTitle(/marcar/i)
-    .click();
+  await cardMenu(card(page, id), 'Seleccionar varias');
   await expect(card(page, id)).toHaveClass(/marked/);
   const headers = auth(await apiToken(request, user));
   // Espera a que el servidor tenga la marca antes de borrar
@@ -123,8 +120,8 @@ test('un grupo personal vacío no invita a crear una nota que no iría al grupo'
   expect((await request.post('/api/groups', { data: group, headers })).ok()).toBe(true);
   expect((await request.delete(`/api/notes/${id}`, { headers })).ok()).toBe(true);
   await loginUI(page, user);
-  await expect(page.getByText('Crea la primera con el cuadro de arriba.')).toBeVisible();
+  await expect(page.getByText('Crea la primera con el botón Nueva nota.')).toBeVisible();
   await page.locator('.notes-sidebar').getByText('Casa', { exact: true }).click();
   await expect(page.getByText('Este grupo no tiene notas')).toBeVisible();
-  await expect(page.getByText('Crea la primera con el cuadro de arriba.')).toHaveCount(0);
+  await expect(page.getByText('Crea la primera con el botón Nueva nota.')).toHaveCount(0);
 });

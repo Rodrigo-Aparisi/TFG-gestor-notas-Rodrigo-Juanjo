@@ -6,7 +6,7 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import Groups from '../Groups';
 import { useLocation } from 'react-router-dom';
-vi.mock('react-router-dom', () => ({ useLocation: vi.fn() }));
+vi.mock('react-router-dom', () => ({ useLocation: vi.fn(), useNavigate: () => vi.fn() }));
 const mockExportAsPDF = vi.fn();
 vi.mock('../../utils/exportHelpers', () => ({
   cancelPrint: vi.fn(),
@@ -28,24 +28,18 @@ vi.mock('../../hooks/useUserGroups', () => ({
     ],
     loading: false,
     newUserGroup: { name: '', description: '' },
-    newNote: { title: '', content: '', images: [] },
-    editingNote: {},
+    drafts: { idOf: (id: string) => id },
   }),
 }));
 vi.mock('../../components/UserGroups/GroupNotesGrid', async () => {
   const { createElement } = await import('react');
   return {
     __esModule: true,
-    default: (props: { handleExportNote: (format: string, id: string) => void }) =>
-      createElement(
-        'button',
-        { onClick: () => props.handleExportNote('pdf', 'n') },
-        'PDF de grupo'
-      ),
+    default: (props: { onExport: (format: string, id: string) => void }) =>
+      createElement('button', { onClick: () => props.onExport('pdf', 'n') }, 'PDF de grupo'),
   };
 });
 vi.mock('../../components/UserGroups/UserGroupSidebar', () => ({ default: () => null }));
-vi.mock('../../components/UserGroups/CreateGroupNoteForm', () => ({ default: () => null }));
 vi.mock('../../components/UserGroups/GroupOfMembersList', () => ({ default: () => null }));
 vi.mock('../../components/UserGroups/GroupTabs', () => ({ default: () => null }));
 beforeEach(() => {

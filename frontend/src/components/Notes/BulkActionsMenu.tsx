@@ -7,6 +7,7 @@ interface BulkActionsMenuProps {
   markedNotes: string[];
   groups: Group[];
   activeGroup: string;
+  onClear: () => void;
   onShowGroupModal: () => void;
   onDeleteMarkedNotes: () => void;
   onAddToGroup: (groupId: string) => void;
@@ -17,6 +18,7 @@ const BulkActionsMenu: React.FC<BulkActionsMenuProps> = ({
   markedNotes,
   groups,
   activeGroup,
+  onClear,
   onShowGroupModal,
   onDeleteMarkedNotes,
   onAddToGroup,
@@ -34,6 +36,9 @@ const BulkActionsMenu: React.FC<BulkActionsMenuProps> = ({
           {markedNotes.length}{' '}
           {markedNotes.length === 1 ? 'nota seleccionada' : 'notas seleccionadas'}
         </span>
+        <button type="button" className="clear-marks-button" onClick={onClear}>
+          Cancelar selección
+        </button>
       </div>
       <div className="right-section">
         <button

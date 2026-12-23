@@ -1,5 +1,14 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { apiToken, auth, createUser, loginUI, TestUser } from '../helpers/users';
+import {
+  cardMenu,
+  closeNote,
+  contentOf,
+  editorOf,
+  newNoteButton,
+  openNote,
+  titleOf,
+} from '../helpers/notes';
 
 const DESKTOP = { width: 1280, height: 800 };
 const MOBILE = { width: 390, height: 844 };
@@ -36,10 +45,7 @@ for (const [name, viewport] of [
   ['escritorio', DESKTOP],
   ['móvil', MOBILE],
 ] as const) {
-  test(`cerrar una nota ampliada deja la página donde estaba (${name})`, async ({
-    page,
-    request,
-  }) => {
+  test(`cerrar una nota deja la página donde estaba (${name})`, async ({ page, request }) => {
     const user = await createUser(request);
     // Con siete, la más antigua es la última de la columna más larga: sin su hueco, la página encoge
     const [oldest, ...rest] = await createNotes(request, user, 7);
@@ -50,19 +56,18 @@ for (const [name, viewport] of [
     const before = { scroll: await scrollTop(page), places: await places(page) };
     expect(before.scroll).toBeGreaterThan(100);
 
-    await card(page, oldest).locator('.focus-indicator').click();
-    await expect(card(page, oldest)).toHaveClass(/focused/);
+    await openNote(page, oldest);
     const behind = await places(page);
     for (const id of rest) expect(behind[id]).toEqual(before.places[id]);
 
     await page.keyboard.press('Escape');
-    await expect(card(page, oldest)).not.toHaveClass(/focus/);
+    await expect(editorOf(page)).toHaveCount(0);
     expect(await scrollTop(page)).toBe(before.scroll);
     expect(await places(page)).toEqual(before.places);
   });
 }
 
-test('ampliar una nota de un grupo no mueve las demás', async ({ page, request }) => {
+test('abrir una nota de un grupo no mueve las demás', async ({ page, request }) => {
   const user = await createUser(request);
   const headers = auth(await apiToken(request, user));
   const created = await request.post('/api/user-groups', { data: { name: 'Grupo' }, headers });
@@ -80,19 +85,17 @@ test('ampliar una nota de un grupo no mueve las demás', async ({ page, request 
   await page.goto(`/groups?group=${group}`);
   await expect(page.locator('.note-card')).toHaveCount(5);
   const before = await places(page);
-  const first = page.locator('.note-card').first();
-  const id = (await first.getAttribute('data-note-id'))!;
+  const id = (await page.locator('.note-card').first().getAttribute('data-note-id'))!;
 
-  await first.locator('.focus-indicator').click();
-  await expect(first).toHaveClass(/focused/);
-  expect({ ...(await places(page)), [id]: before[id] }).toEqual(before);
+  await openNote(page, id);
+  expect(await places(page)).toEqual(before);
 
   await page.keyboard.press('Escape');
-  await expect(first).not.toHaveClass(/focused/);
+  await expect(editorOf(page)).toHaveCount(0);
   expect(await places(page)).toEqual(before);
 });
 
-test('ampliar una nota no mueve las demás cuando el navegador muestra su barra', async ({
+test('abrir una nota no mueve las demás cuando el navegador muestra su barra', async ({
   playwright,
   baseURL,
   request,
@@ -107,8 +110,7 @@ test('ampliar una nota no mueve las demás cuando el navegador muestra su barra'
     await expect(page.locator('.note-card')).toHaveCount(7);
     expect(await page.evaluate(() => innerWidth - document.body.clientWidth)).toBeGreaterThan(0);
     const before = await places(page);
-    await card(page, oldest).locator('.focus-indicator').click();
-    await expect(card(page, oldest)).toHaveClass(/focused/);
+    await openNote(page, oldest);
     const behind = await places(page);
     for (const id of rest) expect(behind[id][0]).toBe(before[id][0]);
   } finally {
@@ -146,9 +148,9 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await page.setViewportSize(DESKTOP);
     await loginUI(page, user);
     await expect(page.locator('.note-card')).toHaveCount(7);
-    const text = card(page, oldest).getByRole('textbox', { name: 'Contenido de la nota' });
-    await text.fill('Texto cambiado');
-    const tops = await path(page, oldest, () => text.blur());
+    await openNote(page, oldest);
+    await contentOf(page).fill('Texto cambiado');
+    const tops = await path(page, oldest, () => closeNote(page));
     if (reducedMotion === 'reduce') expect(tops).toHaveLength(2);
     else expect(tops.length).toBeGreaterThan(5);
     expect(tops[tops.length - 1]).toBe(Math.min(...tops));
@@ -174,8 +176,7 @@ for (const [name, viewport] of [
     await page.evaluate(() => (document.body.scrollTop = document.body.scrollHeight));
     const before = { scroll: await scrollTop(page), places: await places(page) };
 
-    const mark = card(page, oldest).getByTitle(/marcar/i);
-    await mark.click();
+    await cardMenu(card(page, oldest), 'Seleccionar varias');
     const bar = page.locator('.bulk-actions-menu');
     await expect(bar).toContainText('1 nota seleccionada');
     expect(await places(page)).toEqual(before.places);
@@ -192,7 +193,7 @@ for (const [name, viewport] of [
     await expect(page.getByRole('menuitem', { name: 'Casa' })).toBeInViewport({ ratio: 1 });
     await page.keyboard.press('Escape');
 
-    await mark.click();
+    await card(page, oldest).locator('.note-check').click();
     await expect(bar).toHaveCount(0);
     expect(await scrollTop(page)).toBe(before.scroll);
     expect(await places(page)).toEqual(before.places);
@@ -240,8 +241,8 @@ for (const [name, viewport] of [
     await page.evaluate(() => (document.body.scrollTop = document.body.scrollHeight));
     const before = { scroll: await scrollTop(page), places: await places(page) };
 
-    const share = card(page, oldest).getByTitle('Compartir nota');
-    await share.click();
+    const menu = card(page, oldest).locator('.action-menu-button');
+    await cardMenu(card(page, oldest), 'Compartir');
     await expect(page.getByLabel('Nombre de usuario')).toBeVisible();
     expect(await places(page)).toEqual(before.places);
     const dialog = page.getByRole('dialog', { name: 'Compartir nota' });
@@ -258,7 +259,7 @@ for (const [name, viewport] of [
 
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
-    await expect(share).toBeFocused();
+    await expect(menu).toBeFocused();
     expect(await scrollTop(page)).toBe(before.scroll);
     expect(await places(page)).toEqual(before.places);
   });
@@ -296,25 +297,25 @@ for (const [name, viewport] of [
   ['escritorio', DESKTOP],
   ['móvil', MOBILE],
 ] as const) {
-  test(`abrir la caja de crear no mueve las notas (${name})`, async ({ page, request }) => {
+  test(`escribir una nota nueva no mueve las demás (${name})`, async ({ page, request }) => {
     const user = await createUser(request);
     await createNotes(request, user, 4);
     await page.setViewportSize(viewport);
     await loginUI(page, user);
     await expect(page.locator('.note-card')).toHaveCount(4);
     const before = await places(page);
-    await page.getByLabel('Título de la nueva nota').click();
-    const content = page.getByLabel('Contenido de la nueva nota');
-    await content.fill('Una línea\n'.repeat(12));
-    expect(await places(page)).toEqual(before);
-    // La caja queda por encima de lo que tapa: sus botones reciben el clic
-    await page.getByRole('button', { name: 'Crear Nota' }).click();
-    await expect(page.getByText('Escribe un título para crear la nota')).toBeVisible();
-    expect(await places(page)).toEqual(before);
+    await newNoteButton(page).click();
+    await contentOf(page).fill('Una línea\n'.repeat(12));
+    await expect(editorOf(page)).toContainText('Guardado');
+    // Se crea al escribir, pero las demás no se corren hasta cerrarla
+    const behind = await places(page);
+    for (const id of Object.keys(before)) expect(behind[id]).toEqual(before[id]);
+    await closeNote(page);
+    await expect(page.locator('.note-card')).toHaveCount(5);
   });
 }
 
-test('abrir la caja de crear de un grupo no mueve las notas', async ({ page, request }) => {
+test('escribir una nota nueva en un grupo no mueve las demás', async ({ page, request }) => {
   const user = await createUser(request);
   const headers = auth(await apiToken(request, user));
   const created = await request.post('/api/user-groups', { data: { name: 'Grupo' }, headers });
@@ -324,54 +325,29 @@ test('abrir la caja de crear de un grupo no mueve las notas', async ({ page, req
     headers,
   });
   await loginUI(page, user);
-  await page.goto('/groups');
-  await page.getByText('Grupo', { exact: true }).first().click();
+  await page.goto(`/groups?group=${group}`);
   await expect(page.locator('.note-card')).toHaveCount(1);
-  const top = () => page.locator('.note-card').evaluate(el => el.getBoundingClientRect().top);
-  const before = await top();
-  await page.getByLabel('Título de la nueva nota').click();
-  await page.getByLabel('Contenido de la nueva nota').fill('Texto');
-  expect(await top()).toBe(before);
-  await page.getByLabel('Título de la nueva nota').fill('Otra');
-  await page.getByRole('button', { name: 'Crear Nota' }).click();
+  const before = await places(page);
+  await newNoteButton(page).click();
+  await titleOf(page).fill('Otra');
+  await contentOf(page).fill('Texto');
+  await expect(editorOf(page)).toContainText('Guardado');
+  const [id] = Object.keys(before);
+  expect((await places(page))[id]).toEqual(before[id]);
+  await closeNote(page);
   await expect(page.locator('.note-card')).toHaveCount(2);
 });
 
-test('la caja de crear vacía se cierra al pulsar fuera y deja usar el orden', async ({
-  page,
-  request,
-}) => {
-  const user = await createUser(request);
-  await createNotes(request, user, 2);
-  await page.setViewportSize(MOBILE);
-  await loginUI(page, user);
-  const title = page.getByLabel('Título de la nueva nota');
-  const content = page.getByLabel('Contenido de la nueva nota');
-  await title.click();
-  await expect(content).toBeVisible();
-  await page.locator('.active-group-header').click();
-  await expect(content).toBeHidden();
-  await page.locator('.sort-dropdown .action-menu-button').first().click();
-  await expect(page.locator('.action-menu-popup[aria-label="Ordenar notas"]')).toBeVisible();
-  await page.keyboard.press('Escape');
-  // Con algo escrito no se cierra sola
-  await title.fill('A medias');
-  await page.locator('.active-group-header').click();
-  await expect(content).toBeVisible();
-});
-
-test('en una pantalla baja la caja de crear cabe con sus botones', async ({ page, request }) => {
+test('en una pantalla baja la nota abierta cabe con sus botones', async ({ page, request }) => {
   const user = await createUser(request);
   await page.setViewportSize({ width: 844, height: 390 });
   await loginUI(page, user);
-  await page.getByLabel('Título de la nueva nota').click();
-  await page.getByLabel('Contenido de la nueva nota').fill('Una línea\n'.repeat(12));
-  const create = page.getByRole('button', { name: 'Crear Nota' });
-  await create.scrollIntoViewIfNeeded();
-  await expect(create).toBeInViewport({ ratio: 1 });
-  const box = (await page.locator('.create-note').boundingBox())!;
-  const button = (await create.boundingBox())!;
-  expect(button.y + button.height - box.y).toBeLessThanOrEqual(390);
+  await newNoteButton(page).click();
+  await contentOf(page).fill('Una línea\n'.repeat(12));
+  for (const name of ['Cerrar nota', 'Más acciones', 'Lista con puntos'])
+    await expect(editorOf(page).getByRole('button', { name, exact: true })).toBeInViewport({
+      ratio: 1,
+    });
 });
 
 /** Retiene las respuestas de `api` hasta llamar a lo que devuelve. */
@@ -406,7 +382,7 @@ for (const [name, viewport] of [
     await page.reload();
     const gaps = page.locator('.note-card-skeleton');
     await expect(gaps.first()).toBeVisible();
-    const fixed = ['.tabs', '.active-group-header', '.create-note', '.note-sort-container'];
+    const fixed = ['.tabs', '.active-group-header', '.new-note-button', '.note-sort-container'];
     const before = await boxes(page, fixed);
     const gap = (await gaps.first().boundingBox())!;
 
@@ -472,7 +448,7 @@ for (const [name, viewport] of [
   });
 }
 
-test('al abrir un grupo, sus notas llegan sin mover la caja de crear', async ({
+test('al abrir un grupo, sus notas llegan sin mover el botón de crear', async ({
   page,
   request,
 }) => {
@@ -487,10 +463,10 @@ test('al abrir un grupo, sus notas llegan sin mover la caja de crear', async ({
   const release = await hold(page, /\/api\/user-groups\/[^/]+\/notes/);
   await page.getByRole('button', { name: 'Equipo', exact: true }).click();
   await expect(page.locator('.note-card-skeleton').first()).toBeVisible();
-  const before = await boxes(page, ['.group-header', '.create-note']);
+  const before = await boxes(page, ['.group-header', '.new-note-button']);
   release();
   await expect(page.locator('.note-card-skeleton')).toHaveCount(0);
-  expect(await boxes(page, ['.group-header', '.create-note'])).toEqual(before);
+  expect(await boxes(page, ['.group-header', '.new-note-button'])).toEqual(before);
 });
 
 for (const [name, viewport] of [
@@ -539,7 +515,7 @@ for (const [name, viewport] of [
   ['escritorio', DESKTOP],
   ['móvil', MOBILE],
 ] as const) {
-  test(`el aviso de guardado no tapa los botones ni mueve la tarjeta (${name})`, async ({
+  test(`el aviso de guardado no tapa los botones ni mueve la nota abierta (${name})`, async ({
     page,
     request,
   }) => {
@@ -547,13 +523,11 @@ for (const [name, viewport] of [
     const [id] = await createNotes(request, user, 1);
     await page.setViewportSize(viewport);
     await loginUI(page, user);
-    const note = card(page, id);
+    const note = await openNote(page, id);
     const height = async () => (await note.boundingBox())!.height;
-    await expect(note).toBeVisible();
     const before = await height();
 
-    await note.getByRole('textbox', { name: 'Título de la nota' }).fill('Título nuevo');
-    await page.getByRole('heading', { level: 1 }).first().click();
+    await titleOf(page).fill('Título nuevo');
     const notice = note.getByText('Guardado', { exact: true });
     await expect(notice).toBeVisible();
     const said = (await notice.boundingBox())!;

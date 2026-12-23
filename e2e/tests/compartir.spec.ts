@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { cardMenu, cardOf, contentOf, openNote, titleOf } from '../helpers/notes';
 import { apiToken, auth, createUser, loginUI } from '../helpers/users';
 
 test('compartir una nota con otro usuario en solo lectura', async ({ page, browser, request }) => {
@@ -14,8 +15,8 @@ test('compartir una nota con otro usuario en solo lectura', async ({ page, brows
 
   // El dueño la comparte desde la tarjeta, sin "Permitir edición"
   await loginUI(page, owner);
-  const card = page.locator(`.note-card[data-note-id="${note.id}"]`);
-  await card.getByTitle('Compartir nota').click();
+  const card = cardOf(page, note.id);
+  await cardMenu(card, 'Compartir');
   const panel = page.getByRole('dialog', { name: 'Compartir nota' });
   await panel.getByLabel('Nombre de usuario').fill(reader.username);
   await panel.getByRole('button', { name: `Seleccionar ${reader.username}` }).click();
@@ -36,14 +37,11 @@ test('compartir una nota con otro usuario en solo lectura', async ({ page, brows
     const readerPage = await readerContext.newPage();
     await loginUI(readerPage, reader);
     await readerPage.getByRole('tab', { name: 'Notas Compartidas' }).click();
-    const sharedCard = readerPage.locator(`.note-card[data-note-id="${note.id}"]`);
+    const sharedCard = cardOf(readerPage, note.id);
     await expect(sharedCard).toContainText(`Compartida por: ${owner.username}`);
-    await expect(
-      sharedCard.getByRole('textbox', { name: 'Título de la nota', exact: true })
-    ).toHaveAttribute('readonly', '');
-    await expect(
-      sharedCard.getByRole('textbox', { name: 'Contenido de la nota', exact: true })
-    ).toHaveAttribute('readonly', '');
+    await openNote(readerPage, note.id);
+    await expect(titleOf(readerPage)).toHaveAttribute('readonly', '');
+    await expect(contentOf(readerPage)).toHaveAttribute('readonly', '');
   } finally {
     await readerContext.close();
   }

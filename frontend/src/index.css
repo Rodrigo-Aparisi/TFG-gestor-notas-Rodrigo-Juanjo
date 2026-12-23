@@ -156,7 +156,6 @@ button:hover,
     .icon-button,
     .mobile-menu-toggle,
     .user-menu-trigger,
-    .focus-indicator,
     .action-button,
     .list-button,
     .week-nav-button,
@@ -289,4 +288,23 @@ button:disabled {
     animation-iteration-count: 1;
     transition-duration: 0.01ms;
   }
+}
+
+/* Aviso de "movida a la papelera", con su botón para volver atrás */
+.undo-toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.undo-toast button {
+  flex-shrink: 0;
+  white-space: nowrap;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--color-field);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
 }

@@ -58,7 +58,7 @@ const ShareNote: React.FC<ShareNoteProps> = ({ noteId, onClose }) => {
       returnFocus={() =>
         // La tarjeta se monta de nuevo si la nota cambia de columna
         document.querySelector<HTMLElement>(
-          `.note-card[data-note-id="${noteId}"] button[title="Compartir nota"]`
+          `.note-card[data-note-id="${noteId}"] .action-menu-button`
         )
       }
     >

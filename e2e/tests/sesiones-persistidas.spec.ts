@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect } from '@playwright/test';
 import { createUser, loginUI, XRW } from '../helpers/users';
+import { newNoteButton } from '../helpers/notes';
 interface Seed {
   user: { id: string; username: string; email: string };
   refresh: string;
@@ -40,7 +41,7 @@ test('dos páginas comparten cookie rotada sin ampliar el límite absoluto', asy
     second = await context.newPage();
   await loginUI(first, user);
   await second.goto('/login');
-  await expect(second.getByPlaceholder('Añade una nota...')).toBeVisible();
+  await expect(newNoteButton(second)).toBeVisible();
   const before = (await context.cookies()).find(c => c.name === 'refresh_token')!;
   const result = await second.evaluate(async () => {
     const r = await fetch('/api/auth/refresh', {
@@ -146,7 +147,7 @@ test('logout propaga cierre y la cookie desaparece en sus dos rutas', async ({ c
   await loginUI(first, user);
   const token = (await (await login).json()).token;
   await second.goto('/notes');
-  await expect(second.getByPlaceholder('Añade una nota...')).toBeVisible();
+  await expect(newNoteButton(second)).toBeVisible();
   const logout = first.waitForResponse(r => r.url().endsWith('/api/auth/logout'));
   await first.getByRole('button', { name: 'Menú de usuario' }).click();
   await first.getByRole('menuitem', { name: 'Cerrar Sesión' }).click();

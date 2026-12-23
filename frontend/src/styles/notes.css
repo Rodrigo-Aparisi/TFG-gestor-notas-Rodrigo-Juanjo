@@ -76,173 +76,125 @@
 
 :where(.notes-layout, .groups-layout) .note-card {
   position: relative;
-  padding: 56px 15px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 12px 14px;
   border: 1px solid var(--color-line);
   border-radius: 8px;
   background-color: var(--color-card);
-  width: 100%;
   color: var(--color-muted);
 }
-:where(.notes-layout, .groups-layout) .note-actions {
-  position: absolute;
-  top: 8px;
-  right: 8px;
+
+:where(.notes-layout, .groups-layout) .note-card:hover {
+  border-color: var(--color-field);
+}
+
+:where(.notes-layout, .groups-layout) .note-head {
   display: flex;
-  gap: 8px;
+  align-items: flex-start;
+  gap: 4px;
 }
 
-/* Estilo para la fecha de creación */
-:where(.notes-layout, .groups-layout) .note-date {
-  font-size: 12px;
-  color: var(--color-muted);
-  margin-top: -10px;
-  margin-bottom: 15px;
-  padding-left: 2px;
-  font-style: italic;
-}
-
-/* Ajuste para la fecha en notas enfocadas */
-:where(.notes-layout, .groups-layout) .note-card.focused .note-date {
-  text-align: center;
-  font-size: 13px;
-  margin-top: -8px;
-}
-
-/* Abrir y cerrar la nota: el mismo botón permanece en su esquina. */
-:where(.notes-layout, .groups-layout) .focus-indicator {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+/* El nombre abre la nota; su zona de clic es la tarjeta entera, por debajo de los demás botones */
+:where(.notes-layout, .groups-layout) .note-open {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 0;
+  border: none;
+  background: transparent;
   color: var(--color-ink);
-  background: var(--color-card);
-  z-index: 2;
-}
-:where(.notes-layout, .groups-layout) .note-card.focused .focus-indicator {
-  color: var(--color-on-gold);
-  background: var(--color-gold);
-  border-color: var(--color-gold);
-}
-
-:where(.notes-layout, .groups-layout) .note-card .note-content {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  width: 100%;
-}
-
-/* === INPUTS Y TEXTAREAS === */
-:where(.notes-layout, .groups-layout) .note-card input,
-:where(.notes-layout, .groups-layout) .note-card textarea:not(.note-title-input) {
-  width: 100%;
-  padding: 8px;
-  tab-size: 4;
-  margin-top: 10px;
-  background: transparent;
-}
-
-:where(.notes-layout, .groups-layout) .note-card .note-title-input {
-  background: transparent;
-  margin-top: 10px;
-  width: 100%;
-  margin-bottom: 15px;
-  font-weight: 500;
-  border: none;
-  padding: 8px 0;
-  overflow: hidden;
-  white-space: pre-wrap;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
   overflow-wrap: anywhere;
-  resize: none;
-  min-height: 2.5rem;
-  flex-shrink: 0;
 }
 
-:where(.notes-layout, .groups-layout) .note-card textarea:not(.note-title-input) {
-  width: 100%;
-  min-height: 10px;
-  resize: none;
-  overflow-y: auto;
-  line-height: 1.5;
-  padding: 8px 8px;
-  border: none;
-  word-wrap: break-word;
-  overflow-wrap: break-word;
-  white-space: pre-wrap;
-  margin-bottom: 10px;
-  max-height: 500px;
-  box-sizing: border-box;
-  padding-left: 20px;
+:where(.notes-layout, .groups-layout) .note-open::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  content: '';
 }
 
-:where(.notes-layout, .groups-layout) .note-card textarea::placeholder {
-  color: var(--color-muted);
+:where(.notes-layout, .groups-layout) .note-open:focus-visible {
+  outline: none;
 }
 
-/* === ESTADOS FOCUSED === */
-:where(.notes-layout, .groups-layout) .note-card.focused {
-  position: fixed;
-  width: min(800px, 90vw);
-  height: auto;
-  max-height: 90vh;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  opacity: 1;
-  z-index: 1000;
-  padding: 56px 40px 40px;
-  background: var(--color-card);
-  pointer-events: auto;
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
+:where(.notes-layout, .groups-layout) .note-open:focus-visible::after {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
 }
 
-/* Estilo para el scrollbar de la nota enfocada */
-
-/* Modificar las animaciones para evitar el movimiento con el cursor */
-
-/* Añadir esta regla para prevenir que el foco se mueva con el cursor */
-
-:where(.notes-layout, .groups-layout) .note-card.focused .note-content {
-  width: 100%;
-  height: auto;
-  max-height: none;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  flex: 1 0 auto;
+:where(.notes-layout, .groups-layout) .note-actions {
   position: relative;
   z-index: 1;
-  padding-bottom: 20px;
+  display: flex;
+  flex-shrink: 0;
+  margin: 0 -6px 0 0;
 }
 
-:where(.notes-layout, .groups-layout) .note-card.focused .note-title-input {
-  text-align: center;
-  margin-bottom: 10px;
-  width: 100%;
-  white-space: normal;
-  text-overflow: clip;
+:where(.notes-layout, .groups-layout) .note-actions .action-button,
+:where(.notes-layout, .groups-layout) .note-actions .action-menu-button {
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  color: var(--color-muted);
+}
+
+:where(.notes-layout, .groups-layout) .note-actions .action-button.pinned {
+  color: var(--color-gold);
+}
+
+:where(.notes-layout, .groups-layout) .note-check {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin: 6px 6px 0 0;
+  accent-color: var(--color-gold);
+}
+
+:where(.notes-layout, .groups-layout) .note-excerpt {
+  display: -webkit-box;
+  margin: 0;
   overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 10;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
-:where(.notes-layout, .groups-layout) .note-card.focused textarea:not(.note-title-input) {
-  max-height: 60vh;
-  resize: none;
-  overflow: auto;
-  padding: 20px;
+:where(.notes-layout, .groups-layout) .note-thumb {
+  display: block;
   width: 100%;
-  line-height: 1.6;
-  margin-bottom: 45px;
-  word-wrap: break-word;
-  overflow-wrap: break-word;
-  white-space: pre-wrap;
-  padding-right: calc(20px + 8px);
-  box-sizing: border-box;
+  max-height: 200px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+:where(.notes-layout, .groups-layout) .note-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: auto;
+}
+
+:where(.notes-layout, .groups-layout) .note-date {
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+:where(.notes-layout, .groups-layout) .new-note-button {
+  align-self: flex-start;
+  margin-bottom: 12px;
 }
 
 /* === BOTONES === */
@@ -297,19 +249,6 @@
   align-items: center;
 }
 
-:where(.notes-layout, .groups-layout) .note-card.focused .note-actions-bottom {
-  bottom: 20px;
-  left: 20px;
-  padding: 0 20px;
-}
-
-:where(.notes-layout, .groups-layout) .note-card.focused .delete-button {
-  bottom: 20px;
-  right: 20px;
-  margin: 0;
-  padding: 10px 20px;
-}
-
 /* === BOTÓN DE LISTA === */
 
 :where(.notes-layout, .groups-layout) .list-button {
@@ -333,11 +272,6 @@
   bottom: 10px;
   right: 10px;
   padding: 6px 12px;
-}
-
-.note-card .delete-button:not(:hover, :focus-visible) {
-  border-color: transparent;
-  color: var(--color-muted);
 }
 
 /* Contenedor de imágenes */
@@ -377,48 +311,6 @@
   object-fit: contain;
 }
 
-/* Ajustes para notas enfocadas */
-:where(.notes-layout, .groups-layout) .note-card.focused .note-images {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 12px;
-  padding: 12px;
-  max-width: 800px;
-  margin: 0 auto;
-}
-
-:where(.notes-layout, .groups-layout)
-  .note-card.focused
-  .note-images:has(.note-image-container:only-child) {
-  display: flex;
-  justify-content: center;
-  max-width: 400px;
-  margin: 0 auto;
-}
-
-:where(.notes-layout, .groups-layout) .note-card.focused .note-image-container:only-child {
-  width: 100%;
-  max-width: 400px;
-  max-height: 300px;
-}
-
-:where(.notes-layout, .groups-layout)
-  .note-card.focused
-  .note-image-container:only-child
-  .note-image {
-  width: 100%;
-  height: 100%;
-  max-height: 300px;
-  object-fit: contain;
-}
-
-:where(.notes-layout, .groups-layout) .note-card.focused .note-image-container {
-  margin: 0;
-  height: 100%;
-  aspect-ratio: 1;
-  max-height: 300px;
-}
-
 :where(.notes-layout, .groups-layout) .note-image img {
   width: 100%;
   height: auto;
@@ -428,17 +320,6 @@
 
 :where(.notes-layout, .groups-layout) .list-button i.fa-image {
   color: var(--color-ink);
-}
-
-:where(.notes-layout, .groups-layout) .note-card.focused .note-image,
-:where(.notes-layout, .groups-layout)
-  .note-card.focused
-  .note-image-container:only-child
-  .note-image {
-  width: 100%;
-  height: 100%;
-  max-height: 300px;
-  object-fit: contain;
 }
 
 :where(.notes-layout, .groups-layout) .note-image.loaded {
@@ -473,24 +354,6 @@
 :where(.notes-layout, .groups-layout) .error-message {
   color: var(--color-danger);
   font-size: 14px;
-}
-
-/* === OVERLAY === */
-:where(.notes-layout, .groups-layout) .overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: transparent;
-  z-index: 999;
-  visibility: hidden;
-}
-
-:where(.notes-layout, .groups-layout) .overlay.active {
-  opacity: 1;
-  background-color: rgba(0, 0, 0, 0.7);
-  visibility: visible;
 }
 
 /* === ESTADOS DE CARGA === */
@@ -535,6 +398,9 @@ body:has(.bulk-actions-menu) {
 }
 
 :where(.notes-layout, .groups-layout) .bulk-actions-menu .left-section {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   color: var(--color-ink);
   font-size: 16px;
   font-weight: 500;
@@ -662,10 +528,6 @@ body:has(.bulk-actions-menu) {
   font-weight: 600;
 }
 
-:where(.notes-layout, .groups-layout) .note-card.group-note {
-  border-width: 2px;
-}
-
 /* Modal */
 :where(.notes-layout, .groups-layout) .modal-overlay {
   position: fixed;
@@ -744,6 +606,13 @@ body:has(.bulk-actions-menu) {
 
 /* Ajustes responsive */
 @media (max-width: 768px) {
+  :where(.notes-layout, .groups-layout) .note-actions .action-menu-button {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (max-width: 768px) {
   :where(.notes-layout, .groups-layout) .form-group label {
     font-size: 13px;
   }
@@ -785,11 +654,6 @@ body:has(.bulk-actions-menu) {
 }
 
 /* === RESPONSIVE === */
-@media (max-width: 1200px) {
-  :where(.notes-layout, .groups-layout) .note-card {
-    flex: 0 0 calc(50% - 10px);
-  }
-}
 
 @media (max-width: 768px) {
   :where(.notes-layout, .groups-layout) .notes-grid {
@@ -1235,49 +1099,13 @@ body:has(.bulk-actions-menu) {
   opacity: 0.7;
 }
 
-/* Tarjeta de nota compartida */
-:where(.notes-layout, .groups-layout) .note-card.editable-note {
-  border-color: var(--color-ok);
-  border-width: 2px;
-}
-
-/* Indicador de edición */
-:where(.notes-layout, .groups-layout) .edit-indicator {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  background-color: var(--color-card);
-  color: var(--color-ink);
-  font-size: 12px;
-  padding: 4px 8px;
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  z-index: 3;
-  opacity: 0;
-}
-
-/* Mostrar solo cuando la nota está enfocada */
-:where(.notes-layout, .groups-layout) .note-card.focused .edit-indicator {
-  opacity: 1;
-}
-
-:where(.notes-layout, .groups-layout) .edit-indicator i {
-  font-size: 12px;
-}
-
 /* Información de compartido */
 :where(.notes-layout, .groups-layout) .shared-by {
-  font-size: 13px;
-  color: var(--color-muted);
-  margin: 0 0 12px;
-  padding: 5px 8px;
-  background-color: var(--color-page);
-  border-radius: 4px;
   display: flex;
   align-items: center;
   gap: 6px;
+  color: var(--color-muted);
+  font-size: 12px;
 }
 
 /* Aviso de guardado: tiene su línea reservada, así no tapa botones ni mueve la tarjeta */
@@ -1351,11 +1179,6 @@ body:has(.bulk-actions-menu) {
     width: 100%;
     max-width: 100%;
   }
-
-  :where(.notes-layout, .groups-layout) .note-card.focused {
-    width: 95vw;
-    padding: 56px 20px 20px;
-  }
 }
 
 /* Dispositivos móviles (hasta 768px) */
@@ -1424,11 +1247,11 @@ body:has(.bulk-actions-menu) {
   }
 
   :where(.notes-layout, .groups-layout) .notes-main:has(.masonry-grid) {
-    padding-bottom: 180px;
+    padding-bottom: 200px;
   }
 
   body:has(.bulk-actions-menu) {
-    scroll-padding-bottom: 180px;
+    scroll-padding-bottom: 200px;
   }
 
   :where(.notes-layout, .groups-layout) .bulk-actions-menu .left-section,
@@ -1462,20 +1285,6 @@ body:has(.bulk-actions-menu) {
     text-align: center;
     padding: 10px;
   }
-
-  :where(.notes-layout, .groups-layout) .note-card.focused {
-    width: 90vw;
-    max-height: 80vh;
-    padding: 56px 15px 15px;
-  }
-
-  :where(.notes-layout, .groups-layout) .note-card.focused .note-title-input {
-    background: transparent;
-  }
-
-  :where(.notes-layout, .groups-layout) .note-card.focused textarea:not(.note-title-input) {
-    padding: 10px;
-  }
 }
 
 /* Dispositivos móviles pequeños (hasta 576px) */
@@ -1485,7 +1294,7 @@ body:has(.bulk-actions-menu) {
   }
 
   :where(.notes-layout, .groups-layout) .note-card {
-    padding: 56px 12px 12px;
+    padding: 10px 12px;
   }
 
   :where(.notes-layout, .groups-layout) .note-date {
@@ -1632,11 +1441,6 @@ body:has(.bulk-actions-menu) {
 
 /* Ajustes para imágenes en las notas normales */
 @media (max-width: 768px) {
-  /* Contenedor de imágenes en notas normales */
-  :where(.notes-layout, .groups-layout) .note-card .note-images {
-    gap: 5px;
-  }
-
   /* Ajustes para el contenedor de imagen */
   :where(.notes-layout, .groups-layout) .note-image-container {
     max-height: 120px;
@@ -1669,11 +1473,6 @@ body:has(.bulk-actions-menu) {
 
 /* Ajustes adicionales para dispositivos muy pequeños */
 @media (max-width: 480px) {
-  /* Contenedor de imágenes más compacto */
-  :where(.notes-layout, .groups-layout) .note-card .note-images {
-    gap: 3px;
-  }
-
   /* Altura máxima reducida */
   :where(.notes-layout, .groups-layout) .note-image-container {
     max-height: 100px;
@@ -1682,53 +1481,6 @@ body:has(.bulk-actions-menu) {
   /* Relación de aspecto más cuadrada */
   :where(.notes-layout, .groups-layout) .note-image-container::before {
     padding-top: 90%;
-  }
-
-  /* Ajuste para el grid de imágenes en notas enfocadas */
-  :where(.notes-layout, .groups-layout) .note-card.focused .note-images {
-    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
-    gap: 8px;
-    padding: 8px;
-  }
-
-  /* Ajuste para imágenes únicas en notas enfocadas */
-  :where(.notes-layout, .groups-layout) .note-card.focused .note-image-container:only-child {
-    max-width: 250px;
-    max-height: 200px;
-  }
-}
-
-/* Ajustes específicos para imágenes en notas enfocadas en móvil */
-@media (max-width: 768px) {
-  :where(.notes-layout, .groups-layout) .note-card.focused .note-images {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-    gap: 10px;
-    padding: 10px;
-  }
-
-  :where(.notes-layout, .groups-layout) .note-card.focused .note-image-container {
-    max-height: 150px;
-    margin: 0;
-  }
-
-  /* Ajustes para imágenes únicas */
-  :where(.notes-layout, .groups-layout)
-    .note-card.focused
-    .note-images:has(.note-image-container:only-child) {
-    max-width: 300px;
-  }
-
-  :where(.notes-layout, .groups-layout) .note-card.focused .note-image-container:only-child {
-    max-width: 300px;
-    max-height: 200px;
-  }
-
-  :where(.notes-layout, .groups-layout)
-    .note-card.focused
-    .note-image-container:only-child
-    .note-image {
-    max-height: 200px;
   }
 }
 

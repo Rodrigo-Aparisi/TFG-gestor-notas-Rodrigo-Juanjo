@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { loginUI } from '../helpers/users';
-import { mediaFixture } from '../helpers/media';
+import { mediaFixture, openPrint } from '../helpers/media';
+import { newNoteButton } from '../helpers/notes';
 test('logout remoto cancela imágenes e impresión y el cambio de cuenta no las recupera', async ({
   page,
   context,
@@ -10,9 +11,7 @@ test('logout remoto cancela imágenes e impresión y el cambio de cuenta no las 
     next = f.stranger,
     note = { id: f.note };
   await loginUI(page, owner);
-  await expect(page.locator(`.note-card[data-note-id="${note.id}"] img.note-image`)).toHaveClass(
-    /loaded/
-  );
+  await expect(page.locator(`.note-card[data-note-id="${note.id}"] img`)).toHaveClass(/loaded/);
 
   let releaseImages!: () => void;
   const images = new Promise<void>(resolve => {
@@ -40,19 +39,7 @@ test('logout remoto cancela imágenes e impresión y el cambio de cuenta no las 
     const card = other.locator(`.note-card[data-note-id="${note.id}"]`);
     await expect(card).toBeVisible();
     await expect.poll(() => pendingImages).toBeGreaterThan(0);
-    await card.locator('.focus-indicator').click();
-    await expect(card).toHaveClass(/focused/);
-    const exportButton = card.getByTitle('Exportar', { exact: true });
-    // Enter activa el clic sin abrir antes por hover ni armar el cierre al salir.
-    await other.mouse.move(0, 0);
-    await expect(exportButton).toHaveAttribute('aria-expanded', 'false');
-    await exportButton.focus();
-    await exportButton.press('Enter');
-    await expect(exportButton).toHaveAttribute('aria-expanded', 'true');
-    const pdf = other.getByRole('menuitem', { name: /PDF$/ });
-    await expect(pdf).toBeVisible();
-    await pdf.focus();
-    await pdf.press('Enter');
+    await openPrint(other, note.id);
     const frame = other.locator('#pdf-print-frame');
     await expect(frame).toHaveCount(1);
     await expect(frame).toHaveAttribute('sandbox', 'allow-same-origin allow-modals');
@@ -85,7 +72,7 @@ test('logout remoto cancela imágenes e impresión y el cambio de cuenta no las 
     expect((await sent).headers()['x-requested-with']).toBe('XMLHttpRequest');
     await expect(other).toHaveURL(/\/login$/, { timeout: 2000 });
     await expect(frame).toHaveCount(0);
-    await expect(other.locator('img.note-image')).toHaveCount(0);
+    await expect(other.locator('.note-card img, .note-editor img')).toHaveCount(0);
     expect(
       await other.evaluate(() =>
         (window as Window & { __b7Image?: HTMLImageElement }).__b7Image?.getAttribute('src')
@@ -97,7 +84,7 @@ test('logout remoto cancela imágenes e impresión y el cambio de cuenta no las 
     await context.unrouteAll({ behavior: 'wait' });
     await loginUI(page, next);
     await other.reload();
-    await expect(other.getByPlaceholder('Añade una nota...')).toBeVisible();
+    await expect(newNoteButton(other)).toBeVisible();
     for (const tab of [page, other]) {
       await expect(tab.locator(`.note-card[data-note-id="${note.id}"]`)).toHaveCount(0);
       await expect(tab.locator('#pdf-print-frame')).toHaveCount(0);

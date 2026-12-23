@@ -1,0 +1,106 @@
+import React from 'react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { AuthProvider, useAuth } from '../AuthContext';
+import { SessionGuard } from '../../App';
+import PrivateRoute from '../../components/PrivateRoute';
+import Login from '../../pages/Login';
+import { authService } from '../../services/auth';
+import { draftStore } from '../../services/draftStore';
+import { returnPath } from '../../services/returnPath';
+import { authEvents, SESSION_EXPIRED_EVENT } from '../../utils/authEvents';
+vi.mock('../../services/auth', () => ({
+  authService: {
+    revokeSession: vi.fn().mockResolvedValue(undefined),
+    refreshAccessToken: vi.fn(),
+    isAuthenticated: () => false,
+    login: vi.fn(),
+  },
+}));
+const Where = () => {
+  const { pathname, search } = useLocation();
+  const { logout } = useAuth();
+  return (
+    <>
+      <output>{pathname + search}</output>
+      <button onClick={() => void logout()}>Salir</button>
+    </>
+  );
+};
+const start = (entry: string) =>
+  render(
+    <MemoryRouter initialEntries={[entry]}>
+      <AuthProvider>
+        <SessionGuard>
+          <Where />
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            <Route path="*" element={<PrivateRoute>Privado</PrivateRoute>} />
+          </Routes>
+        </SessionGuard>
+      </AuthProvider>
+    </MemoryRouter>
+  );
+const enter = async (id: string) => {
+  vi.mocked(authService.login).mockResolvedValue({
+    token: `t-${id}`,
+    user: { id, username: id, email: `${id}@example.test` },
+  } as Awaited<ReturnType<typeof authService.login>>);
+  await act(async () => {
+    fireEvent.submit(document.querySelector('.form-box.login form')!);
+  });
+};
+const expire = () =>
+  act(async () => {
+    authEvents.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+    authEvents.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+  });
+const at = (path: string) => expect(document.querySelector('output')!.textContent).toBe(path);
+
+beforeEach(() => {
+  localStorage.clear();
+  draftStore.clear();
+  returnPath.take('');
+});
+
+it('un enlace a una nota sin sesión lleva a esa nota después de entrar', async () => {
+  start('/notes?note=n1');
+  at('/login');
+  await enter('a');
+  at('/notes?note=n1');
+});
+
+it('la sesión caducada devuelve a la misma nota a la misma cuenta', async () => {
+  start('/notes?note=n1');
+  await enter('a');
+  await expire();
+  at('/login');
+  await enter('a');
+  at('/notes?note=n1');
+});
+
+it('la sesión caducada no lleva a otra cuenta a la nota de la anterior', async () => {
+  start('/notes?note=n1');
+  await enter('a');
+  await expire();
+  await enter('b');
+  at('/notes');
+});
+
+it('cerrar sesión a propósito no recuerda la página', async () => {
+  start('/notes?note=n1');
+  await enter('a');
+  await act(async () => {
+    fireEvent.click(screen.getByText('Salir'));
+  });
+  at('/login');
+  await enter('a');
+  at('/notes');
+});
+
+it('solo recuerda páginas propias que necesitan sesión', () => {
+  for (const path of ['/', '/login?mode=register', '/reset-password?token=x', '//otra.test/a']) {
+    returnPath.save(path);
+    expect(returnPath.take('a')).toBe('/notes');
+  }
+});

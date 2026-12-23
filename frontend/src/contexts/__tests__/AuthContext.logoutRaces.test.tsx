@@ -30,7 +30,7 @@ vi.mock('react-router-dom', async () => {
   return {
     Navigate: () => createElement('p', null, 'Redirigido a /login'),
     useNavigate: () => mockNavigate,
-    useLocation: () => ({ state: undefined }),
+    useLocation: () => ({ pathname: '/notes', search: '', state: undefined }),
     Link: ({ to, children, ...rest }: { to: string; children?: React.ReactNode }) =>
       createElement('a', { href: to, ...rest }, children),
   };

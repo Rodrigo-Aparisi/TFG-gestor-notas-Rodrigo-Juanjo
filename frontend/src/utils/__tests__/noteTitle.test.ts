@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { buildPrintDocument } from '../printDocument';
 import { filterNotes, initialNoteFilters } from '../../components/Notes/NoteSort';
 import type { Note } from '../../types';
-import { noteTitle } from '../noteTitle';
+import { noteExcerpt, noteTitle } from '../noteTitle';
 
 it.each([
   ['el título, si lo hay', { title: ' Compra ', content: 'leche' }, 'Compra'],
@@ -41,4 +41,13 @@ it('al imprimir una nota sin título, la primera línea no sale dos veces', () =
   expect(doc.title).toBe('Banco');
   expect(doc.querySelector('h1')).toBeNull();
   expect(doc.body.textContent).toBe('Bancolunes');
+});
+
+it.each([
+  ['Compra', 'Pan\nLeche', 'Pan\nLeche'],
+  ['', '\n• Pan\nLeche', 'Leche'],
+  ['', 'Solo una línea', ''],
+  [null, null, ''],
+])('el extracto no repite el nombre de la nota (%s, %s)', (title, content, expected) => {
+  expect(noteExcerpt({ title, content })).toBe(expected);
 });

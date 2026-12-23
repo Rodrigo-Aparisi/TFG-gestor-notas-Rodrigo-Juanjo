@@ -66,7 +66,7 @@ export function ConfirmHost() {
         !previous.closest('[inert], [hidden]') &&
         previous !== document.body
           ? previous
-          : ([...document.querySelectorAll<HTMLElement>('[role="dialog"], .note-card.focused')]
+          : ([...document.querySelectorAll<HTMLElement>('[role="dialog"]')]
               .filter(node => !root.contains(node) && !node.closest('[inert]'))
               .at(-1) ?? document.querySelector<HTMLElement>('main, h1'));
       if (target) {

@@ -1,0 +1,97 @@
+import React from 'react';
+import { CloseNote, isNewNoteId } from '../../services/draftStore';
+import { NoteDrafts } from '../../hooks/useNoteDrafts';
+import { Note } from '../../types';
+import { noteTitle } from '../../utils/noteTitle';
+import { NoteEditor } from './NoteEditor';
+import { NoteEditorHost } from './NoteEditorHost';
+
+interface PersonalEditorProps {
+  note: Note;
+  /** No cambia mientras la nota está abierta, aunque al crearse cambie su id. */
+  editorKey: string;
+  drafts: NoteDrafts<Note>;
+  closing: CloseNote;
+  onClose: () => void;
+  folders: string[];
+  onAddImage: (note: Note, file: File) => Promise<void>;
+  onDeleteImage: (noteId: string, attachmentId: string) => Promise<void>;
+  onTogglePin: (id: string) => void;
+  onShare: (id: string) => void;
+  onSelect: (id: string) => void;
+  onRemind: (title: string) => void;
+  onExport: (format: string, id: string) => void;
+  onDelete: (id: string) => void;
+}
+
+/** Una nota propia, abierta. */
+const PersonalEditor: React.FC<PersonalEditorProps> = ({
+  note,
+  editorKey,
+  drafts,
+  closing,
+  onClose,
+  folders,
+  onAddImage,
+  onDeleteImage,
+  onTogglePin,
+  onShare,
+  onSelect,
+  onRemind,
+  onExport,
+  onDelete,
+}) => {
+  const [uploading, setUploading] = React.useState(false);
+  const { id } = note;
+  const saved = !isNewNoteId(id);
+  const name = noteTitle({
+    title: drafts.valueOf(note, 'title'),
+    content: drafts.valueOf(note, 'content'),
+  });
+  const addImage = async (file: File) => {
+    setUploading(true);
+    try {
+      await onAddImage(note, file);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <NoteEditorHost
+      variant="window"
+      noteId={id}
+      label={saved ? `Nota: ${name}` : 'Nueva nota'}
+      onClose={onClose}
+    >
+      <NoteEditor
+        key={editorKey}
+        note={note}
+        drafts={drafts}
+        closing={closing}
+        onClose={onClose}
+        caption={folders.join(', ')}
+        images={note.attachments}
+        onAddImage={file => void addImage(file)}
+        onDeleteImage={image => void onDeleteImage(id, image)}
+        uploading={uploading}
+        pinned={note.is_pinned}
+        onTogglePin={saved ? () => onTogglePin(id) : undefined}
+        onShare={saved ? () => onShare(id) : undefined}
+        menu={
+          saved
+            ? [
+                { label: 'Seleccionar varias', onSelect: () => onSelect(id) },
+                { label: 'Poner recordatorio', onSelect: () => onRemind(name) },
+                { label: 'Imprimir / PDF', onSelect: () => onExport('pdf', id) },
+                { label: 'Descargar TXT', onSelect: () => onExport('txt', id) },
+                { label: 'Mover a la papelera', danger: true, onSelect: () => onDelete(id) },
+              ]
+            : []
+        }
+      />
+    </NoteEditorHost>
+  );
+};
+
+export default PersonalEditor;

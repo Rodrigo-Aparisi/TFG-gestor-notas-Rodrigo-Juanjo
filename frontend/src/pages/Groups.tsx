@@ -10,6 +10,9 @@ import { useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import '../styles/groups.css';
 import { useAuth } from '../contexts/AuthContext';
+import { useHeldOrder } from '../hooks/useHeldOrder';
+import { useOpenedNote } from '../hooks/useOpenedNote';
+import { useOpenNote } from '../hooks/useOpenNote';
 import { useUserGroups } from '../hooks/useUserGroups';
 import { GroupNote } from '../types';
 import UserGroupSidebar from '../components/UserGroups/UserGroupSidebar';
@@ -18,23 +21,34 @@ import NotesSkeleton from '../components/Notes/NotesSkeleton';
 import GroupOfMembersList from '../components/UserGroups/GroupOfMembersList';
 import CreateGroupModal from '../components/UserGroups/CreateGroupModal';
 import AddMemberModal from '../components/UserGroups/AddMemberModal';
-import CreateGroupNoteForm from '../components/UserGroups/CreateGroupNoteForm';
+import GroupEditor from '../components/UserGroups/GroupEditor';
 import { GroupOwnershipControls } from '../components/UserGroups/GroupOwnershipControls';
 import GroupTabs from '../components/UserGroups/GroupTabs';
-import { useTextareaResize } from '../hooks/useTextareaResize';
 import api from '../services/api';
 import { cancelPrint, exportAsPDF } from '../utils/exportHelpers';
 import { noteAsText, noteTitle } from '../utils/noteTitle';
 
+const blankGroupNote = (id: string): GroupNote => ({
+  id,
+  title: '',
+  content: '',
+  user_id: '',
+  created_by_username: '',
+  group_id: '',
+  is_pinned: false,
+  is_marked: false,
+  color: null,
+  created_at: '',
+  updated_at: '',
+});
+
 const Groups: React.FC = () => {
   const location = useLocation();
   const { user } = useAuth();
-  const { autoResizeTextarea } = useTextareaResize();
   const {
     userGroups = [],
     selectedGroup,
     groupNotes = [],
-    loading,
     groupsLoading,
     groupsError,
     notesLoading,
@@ -43,25 +57,20 @@ const Groups: React.FC = () => {
     newUserGroup,
     showCreateGroupModal,
     showAddMemberModal,
-    newNote,
-    editingNote,
     createGroup,
     addGroupMember,
     fetchUserGroups,
     removeGroupMember,
     refreshGroupState,
-    createGroupNote,
-    updateGroupNote,
-    saveGroupNote,
-    handleNoteChange,
     deleteGroupNote,
     selectGroup,
     togglePinGroupNote,
     setUserNewGroup,
     setShowCreateGroupModal,
     setShowAddMemberModal,
-    setNewNote,
-    setEditingNote,
+    drafts,
+    closing,
+    handleAddImage,
   } = useUserGroups();
   const current = useRef({ group: selectedGroup, notes: groupNotes, live: true });
   current.current = { group: selectedGroup, notes: groupNotes, live: true };
@@ -81,13 +90,30 @@ const Groups: React.FC = () => {
     if (id) void selectGroup(id);
   }, [location.search, selectGroup, groupsLoading, groupsError]);
 
+  // La nota abierta es del grupo elegido: sin grupo no hay nota que enseñar.
+  const openNote = useOpenNote();
+  const waitingGroup =
+    groupsLoading || (!selectedGroup && new URLSearchParams(location.search).has('group'));
+  const opened = useOpenedNote({
+    openNote,
+    idOf: drafts.idOf,
+    notes: selectedGroup ? groupNotes : [],
+    blank: blankGroupNote,
+    ready: !waitingGroup && !groupsError && !notesLoading && !notesError,
+  });
+  const shownNotes = useHeldOrder(
+    groupNotes,
+    groupNotes,
+    !!opened && !notesLoading,
+    selectedGroup?.id ?? '',
+    true
+  );
+
   const [transferRequest, setTransferRequest] = useState(0);
   const [transferTarget, setTransferTarget] = useState<string | null>(null);
   useEffect(() => setTransferTarget(null), [selectedGroup?.id]);
 
   const [activeTab, setActiveTab] = useState<'notes' | 'members'>('notes');
-  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
-  const [focusedNoteId, setFocusedNoteId] = useState<string | null>(null);
 
   // Estados para los modales y campos de edición
   const [showRenameModal, setShowRenameModal] = useState(false);
@@ -120,21 +146,6 @@ const Groups: React.FC = () => {
     isOwnerOrAdmin,
     fetchUserGroups
   );
-
-  const handleEditNote = (note: GroupNote) => {
-    setEditingNoteId(note.id);
-    setFocusedNoteId(note.id);
-    setEditingNote({ [note.id]: note });
-  };
-
-  const handleUpdateNoteSubmit = async () => {
-    if (!editingNoteId) return;
-    const success = await updateGroupNote(editingNoteId);
-    if (success) {
-      setEditingNoteId(null);
-      setFocusedNoteId(null);
-    }
-  };
 
   const handleAddMember = async (recipientUserId: string) => {
     if (!selectedGroup) return false;
@@ -186,47 +197,9 @@ const Groups: React.FC = () => {
     }
   };
 
-  const handleTogglePinNote = async (noteId: string, event?: React.MouseEvent) => {
-    if (event) {
-      event.stopPropagation();
-    }
+  const handleTogglePinNote = async (noteId: string) => {
     if (selectedGroup) {
       await togglePinGroupNote(selectedGroup.id, noteId);
-    }
-  };
-
-  const handleGroupImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !selectedGroup) return;
-    try {
-      const a = await attachments.upload({ kind: 'group', groupId: selectedGroup.id }, file);
-      setNewNote(n => ({
-        ...n,
-        attachments: [...(n.attachments || []), a],
-        images: [...(n.images || []), a.url],
-      }));
-    } catch (e) {
-      if (isSessionClosedError(e)) return;
-      toast.error(attachmentMessage(e));
-    } finally {
-      e.target.value = '';
-    }
-  };
-
-  const handleNoteImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, noteId: string) => {
-    const file = e.target.files?.[0];
-    if (!file || !selectedGroup) return;
-    try {
-      const t = { kind: 'group' as const, groupId: selectedGroup.id, id: noteId };
-      const a = await attachments.upload(t, file);
-      await attachments.add(t, a.id);
-      await selectGroup(selectedGroup.id);
-      toast.success('Imagen añadida');
-    } catch (e) {
-      if (isSessionClosedError(e)) return;
-      toast.error(attachmentMessage(e));
-    } finally {
-      e.target.value = '';
     }
   };
 
@@ -311,46 +284,6 @@ const Groups: React.FC = () => {
     }
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>, noteId: string) => {
-    // Implementar funcionalidades como atajos de teclado
-    // Por ejemplo: Ctrl+S para guardar
-    if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-      e.preventDefault();
-      updateGroupNote(noteId);
-    }
-  };
-
-  const insertList = (noteId: string, type: 'bullet' | 'number') => {
-    const note = editingNote[noteId];
-    if (!note) return;
-
-    const textarea = document.querySelector(
-      `textarea[data-note-id="${noteId}"]`
-    ) as HTMLTextAreaElement;
-    if (!textarea) return;
-
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const content = note.content || '';
-    const prefix = type === 'bullet' ? '• ' : '1. ';
-
-    const newContent =
-      content.substring(0, start) +
-      prefix +
-      content.substring(start, end) +
-      '\n' +
-      content.substring(end);
-
-    handleNoteChange(noteId, 'content', newContent);
-
-    // Reposicionar el cursor después de la inserción
-    setTimeout(() => {
-      textarea.focus();
-      textarea.selectionStart = start + prefix.length;
-      textarea.selectionEnd = end + prefix.length;
-    }, 0);
-  };
-
   const handleExportNote = (format: string, noteId?: string) => {
     if (!noteId) return;
 
@@ -386,38 +319,6 @@ const Groups: React.FC = () => {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-  };
-
-  const handleFocusNote = (id: string, event: React.MouseEvent<HTMLDivElement>) => {
-    event.stopPropagation();
-    setFocusedNoteId(id);
-    setEditingNoteId(id);
-
-    // Si la nota no está en el estado de edición, añadirla
-    if (!editingNote[id]) {
-      const noteToEdit = groupNotes.find(note => note.id === id);
-      if (noteToEdit) {
-        setEditingNote({ ...editingNote, [id]: noteToEdit });
-      }
-    }
-  };
-
-  const handleFocusIndicatorClick = (event: React.MouseEvent, id: string) => {
-    event.stopPropagation();
-
-    if (focusedNoteId !== id) {
-      setFocusedNoteId(id);
-      setEditingNoteId(id);
-      return;
-    }
-
-    // Guardar cambios si hay una nota en edición
-    if (editingNoteId === id) {
-      handleUpdateNoteSubmit();
-    }
-
-    setFocusedNoteId(null);
-    setEditingNoteId(null);
   };
 
   const renameRef = useRef<HTMLDivElement>(null);
@@ -472,8 +373,6 @@ const Groups: React.FC = () => {
         canEditGroup={canEditGroup}
         loaded={!groupsLoading && !groupsError}
       />
-
-      <div className="overlay"></div>
 
       <div className="groups-main">
         <button
@@ -561,39 +460,23 @@ const Groups: React.FC = () => {
             {activeTab === 'notes' ? (
               <>
                 <div className="create-note-area">
-                  <CreateGroupNoteForm
-                    key={selectedGroup.id}
-                    newNote={newNote}
-                    isLoading={loading}
-                    setNewNote={setNewNote}
-                    handleCreateNote={createGroupNote}
-                    handleImageUpload={handleGroupImageUpload}
-                    autoResizeTextarea={autoResizeTextarea}
-                  />
+                  <button
+                    type="button"
+                    className="new-note-button btn-primary"
+                    onClick={openNote.create}
+                  >
+                    Nueva nota
+                  </button>
                 </div>
 
                 {notesLoading && groupNotes.length === 0 && <NotesSkeleton />}
                 {((!notesLoading && !notesError) || groupNotes.length > 0) && (
                   <GroupNotesGrid
-                    notes={groupNotes || []}
-                    currentUserId={user?.id || ''}
-                    isOwnerOrAdmin={isOwnerOrAdmin}
-                    editingNote={editingNote}
-                    focusedNoteId={focusedNoteId}
-                    onEditNote={handleEditNote}
-                    onDeleteNote={handleDeleteNote}
-                    handleTogglePin={handleTogglePinNote}
-                    handleNoteChange={handleNoteChange}
-                    updateGroupNote={updateGroupNote}
-                    saveGroupNote={saveGroupNote}
-                    handleFocus={handleFocusNote}
-                    handleFocusIndicatorClick={handleFocusIndicatorClick}
-                    handleKeyDown={handleKeyDown}
-                    insertList={insertList}
-                    autoResizeTextarea={autoResizeTextarea}
-                    handleImageUpload={handleNoteImageUpload}
-                    handleDeleteImage={handleDeleteNoteImage}
-                    handleExportNote={handleExportNote}
+                    notes={shownNotes}
+                    onOpen={openNote.open}
+                    onDelete={id => void handleDeleteNote(id)}
+                    onTogglePin={id => void handleTogglePinNote(id)}
+                    onExport={handleExportNote}
                   />
                 )}
               </>
@@ -624,6 +507,22 @@ const Groups: React.FC = () => {
           </div>
         )}
       </div>
+
+      {selectedGroup && opened && openNote.key && (
+        <GroupEditor
+          note={opened}
+          editorKey={openNote.key}
+          groupName={selectedGroup.name}
+          drafts={drafts}
+          closing={closing}
+          onClose={openNote.close}
+          onAddImage={handleAddImage}
+          onDeleteImage={handleDeleteNoteImage}
+          onTogglePin={id => void handleTogglePinNote(id)}
+          onExport={handleExportNote}
+          onDelete={id => void handleDeleteNote(id)}
+        />
+      )}
 
       {/* Modales */}
       {showCreateGroupModal && (

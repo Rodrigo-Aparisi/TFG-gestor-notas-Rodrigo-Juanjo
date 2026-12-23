@@ -8,13 +8,18 @@ const topLayer = () =>
     undefined
   );
 
-/** Escape y Tab pertenecen solo a la capa superior. Las confirmaciones tienen su propio bloqueo. */
+/**
+ * Escape y Tab pertenecen solo a la capa superior. Las confirmaciones tienen su propio bloqueo.
+ * Una capa no modal (`modal: false`) se cierra con Escape, pero deja usar el resto de la página.
+ * Con `preferReturn`, al cerrar manda `returnFocus` y no el elemento que tenía el foco al abrir.
+ */
 export function useLayerFocus(
   ref: RefObject<HTMLElement>,
   active: boolean,
   onClose: () => void,
   priority = 1,
-  returnFocus?: () => HTMLElement | null
+  returnFocus?: () => HTMLElement | null,
+  { modal = true, preferReturn = false }: { modal?: boolean; preferReturn?: boolean } = {}
 ) {
   const close = useRef(onClose);
   close.current = onClose;
@@ -55,7 +60,7 @@ export function useLayerFocus(
         event.preventDefault();
         event.stopImmediatePropagation();
         close.current();
-      } else if (event.key === 'Tab') {
+      } else if (modal && event.key === 'Tab') {
         const all = available();
         const index = all.indexOf(document.activeElement as HTMLElement);
         if (index < 0 || (event.shiftKey ? index === 0 : index === all.length - 1)) {
@@ -65,7 +70,8 @@ export function useLayerFocus(
       }
     };
     const focusin = (event: FocusEvent) => {
-      if (topLayer() === layer && !confirmStore.snapshot() && !owns(event.target as Node)) focus();
+      if (modal && topLayer() === layer && !confirmStore.snapshot() && !owns(event.target as Node))
+        focus();
     };
     if (topLayer() === layer) focus();
     document.addEventListener('keydown', keydown);
@@ -75,20 +81,20 @@ export function useLayerFocus(
       document.removeEventListener('keydown', keydown);
       document.removeEventListener('focusin', focusin);
       if (confirmStore.snapshot()) return;
+      const now = document.activeElement;
+      if (!modal && now && now !== document.body && !root.contains(now)) return;
       const target =
-        previous?.isConnected && previous !== document.body
+        (preferReturn && fallback.current?.()) ||
+        (previous?.isConnected && previous !== document.body
           ? previous
-          : (fallback.current?.() ??
-            (root.isConnected
-              ? root.querySelector<HTMLElement>('.focus-indicator')
-              : document.querySelector<HTMLElement>('main, h1')));
+          : (fallback.current?.() ?? document.querySelector<HTMLElement>('main, h1')));
       if (target && !target.closest('[inert]')) {
         if (!target.matches('button, input, textarea, select, a[href], [tabindex]'))
           target.tabIndex = -1;
         target.focus({ preventScroll: true });
       }
     };
-  }, [ref, active, priority]);
+  }, [ref, active, priority, modal, preferReturn]);
 }
 
 export function useUIEffects() {

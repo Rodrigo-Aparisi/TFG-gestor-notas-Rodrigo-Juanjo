@@ -1,30 +1,16 @@
 import React from 'react';
-import SharedNoteCard from './SharedNoteCard';
 import { SharedNote } from '../../types';
 import NoteColumns from './NoteColumns';
-import NoteSlot from './NoteSlot';
+import SharedNoteCard from './SharedNoteCard';
 
 interface SharedNotesGridProps {
   sharedNotes: SharedNote[];
-  focusedNoteId: string | null;
-  handleFocus: (id: string, event: React.MouseEvent<HTMLDivElement>) => void;
-  handleFocusIndicatorClick: (event: React.MouseEvent, id: string) => void;
-  autoResizeTextarea: (element: HTMLTextAreaElement) => void;
-  insertList?: (noteId: string, type: 'bullet' | 'number') => void;
-  handleLeaveSharedNote: (noteId: string) => Promise<boolean>;
-  handleExportSharedNote?: (format: string, noteData: string | SharedNote) => void;
+  onOpen: (id: string) => void;
+  onLeave: (noteId: string) => Promise<boolean>;
+  onExport: (format: string, noteId: string) => void;
 }
 
-const SharedNotesGrid: React.FC<SharedNotesGridProps> = ({
-  sharedNotes,
-  focusedNoteId,
-  handleFocus,
-  handleFocusIndicatorClick,
-  autoResizeTextarea,
-  insertList,
-  handleLeaveSharedNote,
-  handleExportSharedNote,
-}) => {
+const SharedNotesGrid: React.FC<SharedNotesGridProps> = ({ sharedNotes, ...actions }) => {
   if (sharedNotes.length === 0) {
     return <div className="no-notes">No tienes notas compartidas</div>;
   }
@@ -32,18 +18,9 @@ const SharedNotesGrid: React.FC<SharedNotesGridProps> = ({
   return (
     <NoteColumns>
       {sharedNotes.map(note => (
-        <NoteSlot key={note.id} enlarged={focusedNoteId === note.id}>
-          <SharedNoteCard
-            note={note}
-            focusedNoteId={focusedNoteId}
-            handleFocus={handleFocus}
-            handleFocusIndicatorClick={handleFocusIndicatorClick}
-            autoResizeTextarea={autoResizeTextarea}
-            insertList={insertList}
-            handleLeaveSharedNote={handleLeaveSharedNote}
-            handleExportSharedNote={handleExportSharedNote}
-          />
-        </NoteSlot>
+        <div key={note.id} className="note-slot">
+          <SharedNoteCard note={note} {...actions} />
+        </div>
       ))}
     </NoteColumns>
   );

@@ -1,5 +1,6 @@
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 import { apiToken, auth, createUser, loginUI, TestUser } from '../helpers/users';
+import { cardMenu, editorOf, openNote } from '../helpers/notes';
 
 const TABLET = { width: 820, height: 1180 };
 
@@ -27,20 +28,28 @@ const reachable = (locator: Locator) =>
 const overflowX = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-test('cancelar el borrado de las notas marcadas las deja marcadas', async ({ page, request }) => {
+test('cancelar el borrado de notas marcadas compartidas las deja marcadas', async ({
+  page,
+  request,
+}) => {
   const user = await createUser(request);
+  const reader = await createUser(request);
   const notes = [await createNote(request, user, 'Una'), await createNote(request, user, 'Dos')];
+  // Sin compartir se van a la papelera sin preguntar, con "Deshacer"
+  const shared = await request.post('/api/notes/share', {
+    data: { noteId: notes[0].id, recipientUserId: reader.id, canEdit: false, includeImages: false },
+    headers: auth(await apiToken(request, user)),
+  });
+  expect(shared.ok(), await shared.text()).toBe(true);
   await loginUI(page, user);
-  for (const { id } of notes)
-    await card(page, id)
-      .getByTitle(/marcar/i)
-      .click();
+  await cardMenu(card(page, notes[0].id), 'Seleccionar varias');
+  await card(page, notes[1].id).locator('.note-check').click();
   const bulk = page.locator('.bulk-actions-menu');
   await expect(bulk).toContainText('2 notas seleccionadas');
 
   await bulk.getByRole('button', { name: /eliminar/i }).click();
   await page
-    .getByRole('dialog', { name: 'Eliminar notas marcadas' })
+    .getByRole('dialog', { name: 'Mover a la papelera' })
     .getByRole('button', { name: 'Cancelar' })
     .click();
   await expect(bulk).toContainText('2 notas seleccionadas');
@@ -59,12 +68,11 @@ test('una nota recibida se abre en grande centrada', async ({ page, request }) =
 
   await loginUI(page, editor);
   await page.getByRole('tab', { name: 'Notas Compartidas' }).click();
-  await card(page, id).locator('.focus-indicator').click();
-  await expect(card(page, id)).toHaveClass(/focused/);
+  await openNote(page, id);
   const { width, height } = page.viewportSize()!;
   await expect
     .poll(async () => {
-      const box = (await card(page, id).boundingBox())!;
+      const box = (await editorOf(page).boundingBox())!;
       return Math.max(
         Math.abs(box.x + box.width / 2 - width / 2),
         Math.abs(box.y + box.height / 2 - height / 2)
@@ -77,7 +85,7 @@ test('compartir se abre entero y a la vista', async ({ page, request }) => {
   const user = await createUser(request);
   const { id } = await createNote(request, user, 'Para compartir');
   await loginUI(page, user);
-  await card(page, id).getByTitle('Compartir nota').click();
+  await cardMenu(card(page, id), 'Compartir');
   const panel = page.getByRole('dialog', { name: 'Compartir nota' });
   await expect(panel).toBeInViewport({ ratio: 0.99 });
   await expect.poll(() => reachable(panel.getByLabel('Nombre de usuario'))).toBe(true);
@@ -98,9 +106,7 @@ test('el color de la carpeta se ve al crearla', async ({ page, request }) => {
   const user = await createUser(request);
   const { id } = await createNote(request, user, 'Una');
   await loginUI(page, user);
-  await card(page, id)
-    .getByTitle(/marcar/i)
-    .click();
+  await cardMenu(card(page, id), 'Seleccionar varias');
   await page.locator('.bulk-actions-menu').getByRole('button', { name: 'Crear grupo' }).click();
   // La muestra de color es lo que queda dentro del borde y el relleno del campo
   const swatch = await page.locator('.modal-content input[type="color"]').evaluate(el => {

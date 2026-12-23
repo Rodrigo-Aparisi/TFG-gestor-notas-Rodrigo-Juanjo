@@ -1,9 +1,7 @@
-import type { DraftNote } from '../../types';
 import React from 'react';
 import { Note, Group, SharedNote } from '../../types';
 import NoteTabs from './NoteTabs';
 import BulkActionsMenu from './BulkActionsMenu';
-import CreateNoteForm from './CreateNoteForm';
 import NotesGrid from './NotesGrid';
 import NotesSkeleton from './NotesSkeleton';
 import SharedNotesGrid from './SharedNotesGrid';
@@ -22,30 +20,20 @@ interface NotesContentProps {
 
   // Marked notes actions
   markedNotes: string[];
+  onClearMarks: () => void;
   onShowGroupModal: () => void;
   onDeleteMarkedNotes: () => Promise<void>;
   onAddToGroup: (groupId: string) => Promise<void>;
   onRemoveFromGroup: (groupId: string) => Promise<void>;
 
-  // Note creation
-  newNote: DraftNote;
-  isExpanded: boolean;
-  isLoading: boolean;
+  // Abrir y crear
+  onNewNote: () => void;
+  onOpen: (id: string) => void;
+
+  // Carga
   listLoading: boolean;
   loadError: string;
   onRetry: () => Promise<void>;
-  setNewNote: React.Dispatch<React.SetStateAction<DraftNote>>;
-  setIsExpanded: React.Dispatch<React.SetStateAction<boolean>>;
-  handleCreateNote: () => Promise<boolean>;
-  handleKeyDown: (
-    e: React.KeyboardEvent<HTMLTextAreaElement>,
-    noteId: string,
-    isNewNote?: boolean
-  ) => void;
-  insertList: (noteId: string, type: 'bullet' | 'number', isNewNote?: boolean) => void;
-  handleImageUpload: (e: React.ChangeEvent<HTMLInputElement>, noteId: string) => Promise<void>;
-  autoResizeTextarea: (element: HTMLTextAreaElement) => void;
-  handleExportNote: (format: string, noteId?: string) => void;
 
   // Notes data
   notes: Note[];
@@ -55,9 +43,6 @@ interface NotesContentProps {
 
   // Shared notes
   sharedNotes: SharedNote[];
-  focusedNoteId: string | null;
-  handleFocus: (id: string, event: React.MouseEvent<HTMLDivElement>) => void;
-  handleFocusIndicatorClick: (event: React.MouseEvent, id: string) => void;
   handleLeaveSharedNote: (noteId: string) => Promise<boolean>;
   handleExportSharedNote: (format: string, noteData: string | SharedNote) => void;
 
@@ -73,7 +58,7 @@ interface NotesContentProps {
 
 /**
  * NotesContent - Main content area of the Notes page
- * Contains tabs, note creation form, note grids, and group modal
+ * Contains tabs, note grids, and group modal
  */
 const NotesContent: React.FC<NotesContentProps> = ({
   // Tab state
@@ -85,25 +70,16 @@ const NotesContent: React.FC<NotesContentProps> = ({
   groups,
   // Marked notes
   markedNotes,
+  onClearMarks,
   onShowGroupModal,
   onDeleteMarkedNotes,
   onAddToGroup,
   onRemoveFromGroup,
-  // Note creation
-  newNote,
-  isExpanded,
-  isLoading,
+  onNewNote,
+  onOpen,
   listLoading,
   loadError,
   onRetry,
-  setNewNote,
-  setIsExpanded,
-  handleCreateNote,
-  handleKeyDown,
-  insertList,
-  handleImageUpload,
-  autoResizeTextarea,
-  handleExportNote,
   // Notes data
   notes,
   filteredNotes,
@@ -111,9 +87,6 @@ const NotesContent: React.FC<NotesContentProps> = ({
   onFiltersChange,
   // Shared notes
   sharedNotes,
-  focusedNoteId,
-  handleFocus,
-  handleFocusIndicatorClick,
   handleLeaveSharedNote,
   handleExportSharedNote,
   // Modal
@@ -181,28 +154,19 @@ const NotesContent: React.FC<NotesContentProps> = ({
         markedNotes={markedNotes}
         groups={groups}
         activeGroup={activeGroup}
+        onClear={onClearMarks}
         onShowGroupModal={onShowGroupModal}
         onDeleteMarkedNotes={onDeleteMarkedNotes}
         onAddToGroup={onAddToGroup}
         onRemoveFromGroup={onRemoveFromGroup}
       />
 
-      {/* Note creation form (only for my-notes tab) */}
+      {/* Create and search (only for my-notes tab) */}
       {activeTab === 'my-notes' && (
         <div className="note-tools-container">
-          <CreateNoteForm
-            newNote={newNote}
-            isExpanded={isExpanded}
-            isLoading={isLoading}
-            setNewNote={setNewNote}
-            setIsExpanded={setIsExpanded}
-            handleCreateNote={handleCreateNote}
-            handleKeyDown={handleKeyDown}
-            insertList={insertList}
-            handleImageUpload={handleImageUpload}
-            autoResizeTextarea={autoResizeTextarea}
-            handleExportNote={handleExportNote}
-          />
+          <button type="button" className="new-note-button btn-primary" onClick={onNewNote}>
+            Nueva nota
+          </button>
 
           <NoteSort notes={notes} filters={filters} onFiltersChange={onFiltersChange} />
         </div>
@@ -227,13 +191,9 @@ const NotesContent: React.FC<NotesContentProps> = ({
         : ((!listLoading && !loadError) || sharedNotes.length > 0) && (
             <SharedNotesGrid
               sharedNotes={sharedNotes}
-              focusedNoteId={focusedNoteId}
-              handleFocus={handleFocus}
-              handleFocusIndicatorClick={handleFocusIndicatorClick}
-              autoResizeTextarea={autoResizeTextarea}
-              insertList={insertList}
-              handleLeaveSharedNote={handleLeaveSharedNote}
-              handleExportSharedNote={handleExportSharedNote}
+              onOpen={onOpen}
+              onLeave={handleLeaveSharedNote}
+              onExport={handleExportSharedNote}
             />
           )}
 

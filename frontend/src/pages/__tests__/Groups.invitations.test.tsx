@@ -35,10 +35,8 @@ beforeEach(() => {
     groupNotes: [],
     loading: false,
     newUserGroup: { name: '', description: '' },
-    newNote: { title: '', content: '' },
-    editingNote: {},
+    drafts: { idOf: (id: string) => id },
     fetchUserGroups: vi.fn(),
-    setEditingNote: vi.fn(),
   } as unknown as ReturnType<typeof useUserGroups>);
   vi.mocked(useGroupInvitations).mockReturnValue({
     incoming: [item],

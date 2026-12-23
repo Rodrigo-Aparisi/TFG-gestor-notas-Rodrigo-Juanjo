@@ -22,8 +22,7 @@ vi.mock('../../services/api', () => ({
     reorderGroups: vi.fn(),
     getTrashNotes: vi.fn(),
     getNotes: vi.fn(),
-    createNote: vi.fn(),
-    deleteNote: vi.fn(),
+    trashNotes: vi.fn(),
     restoreNote: vi.fn(),
     emptyTrash: vi.fn(),
     togglePin: vi.fn(),
@@ -38,7 +37,6 @@ const broken = {
 const wrapper = ({ children }: { children: React.ReactNode }) => (
   <MemoryRouter>{children}</MemoryRouter>
 );
-const click = { stopPropagation: () => {} } as React.MouseEvent;
 const shared = {
   id: 'g',
   name: 'Equipo',
@@ -107,15 +105,14 @@ it('un grupo personal no se puede guardar sin nombre', async () => {
 
 type Own = ReturnType<typeof useNotes>;
 const own: [string, keyof typeof noteService, string, (h: Own) => Promise<unknown>][] = [
-  ['crear', 'createNote', 'Error al crear la nota', h => h.handleCreateNote()],
-  ['borrar', 'deleteNote', 'Error al procesar la nota', h => h.handleDeleteNote('n')],
+  ['mover a la papelera', 'trashNotes', 'Error al procesar la nota', h => h.handleDeleteNote('n')],
   ['restaurar', 'restoreNote', 'Error al restaurar la nota', h => h.handleRestoreNote('n')],
   ['vaciar', 'emptyTrash', 'Error al vaciar la papelera', h => h.handleEmptyTrash()],
-  ['fijar', 'togglePin', 'Error al actualizar la nota', h => h.handleTogglePin('n', click)],
+  ['fijar', 'togglePin', 'Error al actualizar la nota', h => h.handleTogglePin('n')],
 ];
 it.each(own)('nota propia: %s dice el motivo del fallo', async (_n, call, text, run) => {
   const { result } = renderHook(() => useNotes(), { wrapper });
-  act(() => result.current.setNewNote({ title: 'Compra', content: '', images: [] }));
+  await waitFor(() => expect(result.current.notes).toHaveLength(1));
   for (const [failure, expected] of [
     [limited, reason],
     [broken, text],
@@ -137,7 +134,6 @@ const team: [string, 'post' | 'delete', string, (h: Team) => Promise<unknown>][]
     'Error al eliminar miembro del grupo',
     h => h.removeGroupMember('g', 'u'),
   ],
-  ['crear nota', 'post', 'Error al crear la nota en el grupo', h => h.createGroupNote()],
   ['borrar nota', 'delete', 'Error al eliminar la nota del grupo', h => h.deleteGroupNote('n')],
 ];
 async function openTeam() {
@@ -148,7 +144,6 @@ async function openTeam() {
   });
   act(() => {
     hook.result.current.setUserNewGroup({ name: 'Equipo', description: '' });
-    hook.result.current.setNewNote({ title: 'Compra', content: '' });
   });
   return hook.result;
 }
@@ -245,74 +240,3 @@ it('un grupo compartido recién creado queda abierto y sin notas de otro', async
   expect(result.current.selectedGroup?.id).toBe('nuevo');
   expect(result.current.groupNotes).toEqual([]);
 });
-
-const image = (id: string) => ({ id, url: `/media/${id}` }) as never;
-const kept = 'Nota creada. Lo que has escrito después sigue en la caja.';
-const drafts = [
-  [
-    'nota personal',
-    async () => {
-      const { result } = renderHook(() => useNotes(), { wrapper });
-      await waitFor(() => expect(result.current.notes).toHaveLength(1));
-      return result;
-    },
-    vi.mocked(noteService.createNote),
-    { note },
-    (hook: ReturnType<typeof useNotes>) => hook.handleCreateNote(),
-  ],
-  [
-    'nota de grupo',
-    openTeam,
-    vi.mocked(api.post),
-    { data: { note } },
-    (hook: ReturnType<typeof useUserGroups>) => hook.createGroupNote(),
-  ],
-] as const;
-
-it.each(drafts)(
-  '%s: lo escrito mientras se crea sigue en la caja, sin lo que ya se envió',
-  async (_name, open, send, reply, create) => {
-    const result = await open();
-    const sent = { title: 'Compra', content: '', images: ['/media/a'], attachments: [image('a')] };
-    act(() => result.current.setNewNote(sent));
-    let resolve!: (value: never) => void;
-    send.mockReturnValueOnce(new Promise(yes => (resolve = yes)) as never);
-    let created!: Promise<boolean>;
-    act(() => {
-      created = create(result.current as never);
-    });
-    act(() =>
-      result.current.setNewNote({
-        ...sent,
-        content: 'y pan',
-        images: ['/media/a', '/media/b'],
-        attachments: [image('a'), image('b')],
-      })
-    );
-    await act(async () => resolve(reply as never));
-
-    expect(await created).toBe(false);
-    expect(result.current.newNote).toEqual({
-      title: 'Compra',
-      content: 'y pan',
-      images: ['/media/b'],
-      attachments: [image('b')],
-    });
-    expect(toast.success).toHaveBeenLastCalledWith(kept);
-  }
-);
-
-it.each(drafts)(
-  '%s: si no se ha tocado, la caja queda vacía',
-  async (_n, open, send, reply, create) => {
-    const result = await open();
-    act(() => result.current.setNewNote({ title: 'Compra', content: '', images: [] }));
-    send.mockResolvedValueOnce(reply as never);
-    let created: boolean | undefined;
-    await act(async () => {
-      created = await create(result.current as never);
-    });
-    expect(created).toBe(true);
-    expect(result.current.newNote).toMatchObject({ title: '', content: '' });
-  }
-);

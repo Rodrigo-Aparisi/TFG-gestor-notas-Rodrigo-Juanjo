@@ -106,7 +106,9 @@ test('B13 cuenta lista acciones, transfiere, se elimina y conserva contribucione
     const reader = await other.newPage();
     await loginUI(reader, f.reader);
     await reader.goto('/groups?group=' + f.group);
-    await expect(reader.locator('.note-creator')).toHaveText('Creado por: Cuenta eliminada');
+    await expect(reader.locator('.note-card .shared-by')).toHaveText(
+      'Creado por: Cuenta eliminada'
+    );
     await expect(reader.locator('.notes-grid')).not.toContainText(f.owner.username);
     expect((await other.request.get(f.groupUrl)).status()).toBe(200);
     expect((await page.context().request.get(f.groupUrl)).status()).toBe(401);

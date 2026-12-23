@@ -11,27 +11,16 @@ import { NotesProvider, useNotesContext } from '../NotesContext';
 
 // Create mock context value
 const createMockContextValue = (overrides = {}) => ({
-  editingNote: {},
   markedNotes: [],
   activeGroup: 'all',
   groups: [],
-  handleNoteChange: vi.fn(),
-  handleUpdateNote: vi.fn().mockResolvedValue(undefined),
+  openNote: vi.fn(),
   handleDeleteNote: vi.fn().mockResolvedValue(undefined),
   handleToggleMark: vi.fn().mockResolvedValue(undefined),
   handleTogglePin: vi.fn().mockResolvedValue(undefined),
-  handleImageUpload: vi.fn().mockResolvedValue(undefined),
-  handleDeleteImage: vi.fn().mockResolvedValue(undefined),
   handleExportNote: vi.fn(),
-  handleKeyDown: vi.fn(),
-  insertList: vi.fn(),
-  autoResizeTextarea: vi.fn(),
-  focusedNoteId: null,
   sharingNoteId: null,
   setSharingNoteId: vi.fn(),
-  handleFocus: vi.fn(),
-  handleFocusIndicatorClick: vi.fn(),
-  handleBlur: vi.fn(),
   ...overrides,
 });
 
@@ -40,29 +29,27 @@ const TestComponent: React.FC = () => {
   const {
     activeGroup,
     markedNotes,
-    focusedNoteId,
+    openNote,
     handleDeleteNote,
     handleToggleMark,
     handleTogglePin,
-    handleBlur,
   } = useNotesContext();
 
   return (
     <div>
       <span data-testid="activeGroup">{activeGroup}</span>
       <span data-testid="markedCount">{markedNotes.length}</span>
-      <span data-testid="focusedNote">{focusedNoteId || 'none'}</span>
       <button data-testid="delete-btn" onClick={() => handleDeleteNote('note-1')}>
         Delete
       </button>
-      <button data-testid="mark-btn" onClick={e => handleToggleMark('note-1', e)}>
+      <button data-testid="mark-btn" onClick={() => handleToggleMark('note-1')}>
         Mark
       </button>
-      <button data-testid="pin-btn" onClick={e => handleTogglePin('note-1', e)}>
+      <button data-testid="pin-btn" onClick={() => handleTogglePin('note-1')}>
         Pin
       </button>
-      <button data-testid="blur-btn" onClick={handleBlur}>
-        Blur
+      <button data-testid="open-btn" onClick={() => openNote('note-1')}>
+        Open
       </button>
     </div>
   );
@@ -113,7 +100,7 @@ describe('NotesContext', () => {
 
     await user.click(screen.getByTestId('mark-btn'));
 
-    expect(mockValue.handleToggleMark).toHaveBeenCalledWith('note-1', expect.any(Object));
+    expect(mockValue.handleToggleMark).toHaveBeenCalledWith('note-1');
     expect(mockValue.handleToggleMark).toHaveBeenCalledTimes(1);
   });
 
@@ -129,11 +116,11 @@ describe('NotesContext', () => {
 
     await user.click(screen.getByTestId('pin-btn'));
 
-    expect(mockValue.handleTogglePin).toHaveBeenCalledWith('note-1', expect.any(Object));
+    expect(mockValue.handleTogglePin).toHaveBeenCalledWith('note-1');
     expect(mockValue.handleTogglePin).toHaveBeenCalledTimes(1);
   });
 
-  it('should call handleBlur when blur button is clicked', async () => {
+  it('should call openNote when open button is clicked', async () => {
     const user = userEvent.setup();
     const mockValue = createMockContextValue();
 
@@ -143,37 +130,9 @@ describe('NotesContext', () => {
       </NotesProvider>
     );
 
-    await user.click(screen.getByTestId('blur-btn'));
+    await user.click(screen.getByTestId('open-btn'));
 
-    expect(mockValue.handleBlur).toHaveBeenCalledTimes(1);
-  });
-
-  it('should show focused note id when provided', () => {
-    const mockValue = createMockContextValue({
-      focusedNoteId: 'note-123',
-    });
-
-    render(
-      <NotesProvider value={mockValue}>
-        <TestComponent />
-      </NotesProvider>
-    );
-
-    expect(screen.getByTestId('focusedNote')).toHaveTextContent('note-123');
-  });
-
-  it('should show "none" when no note is focused', () => {
-    const mockValue = createMockContextValue({
-      focusedNoteId: null,
-    });
-
-    render(
-      <NotesProvider value={mockValue}>
-        <TestComponent />
-      </NotesProvider>
-    );
-
-    expect(screen.getByTestId('focusedNote')).toHaveTextContent('none');
+    expect(mockValue.openNote).toHaveBeenCalledExactlyOnceWith('note-1');
   });
 
   it('should provide groups to children', () => {

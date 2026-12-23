@@ -1,13 +1,10 @@
 import React from 'react';
-import { useNotesContext } from '../../contexts/NotesContext';
 import { Note } from '../../types';
 import NoteCard from './NoteCard';
 import NoteColumns from './NoteColumns';
 import NotesSkeleton from './NotesSkeleton';
-import NoteSlot from './NoteSlot';
 import ListMotion from './ListMotion';
 
-// Simplified interface - context provides all handlers
 interface NotesGridProps {
   notes: Note[];
   isLoading?: boolean;
@@ -15,8 +12,6 @@ interface NotesGridProps {
 }
 
 const NotesGrid: React.FC<NotesGridProps> = ({ notes, isLoading, emptyText }) => {
-  const { focusedNoteId } = useNotesContext();
-
   if (isLoading) {
     return <NotesSkeleton />;
   }
@@ -25,7 +20,7 @@ const NotesGrid: React.FC<NotesGridProps> = ({ notes, isLoading, emptyText }) =>
     return (
       <div className="no-notes">
         <p>{emptyText ?? 'No hay notas para mostrar'}</p>
-        {!emptyText && <p>Crea la primera con el cuadro de arriba.</p>}
+        {!emptyText && <p>Crea la primera con el botón Nueva nota.</p>}
       </div>
     );
   }
@@ -34,9 +29,9 @@ const NotesGrid: React.FC<NotesGridProps> = ({ notes, isLoading, emptyText }) =>
     <ListMotion ids={notes.map(note => note.id)}>
       <NoteColumns>
         {notes.map(note => (
-          <NoteSlot key={note.id} enlarged={focusedNoteId === note.id}>
+          <div key={note.id} className="note-slot">
             <NoteCard note={note} />
-          </NoteSlot>
+          </div>
         ))}
       </NoteColumns>
     </ListMotion>

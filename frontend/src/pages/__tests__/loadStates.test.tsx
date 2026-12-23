@@ -211,7 +211,7 @@ it('con un filtro sin resultados no dice que no haya notas', async () => {
       <Notes />
     </MemoryRouter>
   );
-  await screen.findByDisplayValue('Lista de la compra');
+  await screen.findByRole('button', { name: 'Lista de la compra' });
   fireEvent.click(screen.getByTitle('Buscar en notas'));
   fireEvent.change(screen.getByPlaceholderText('Buscar en notas...'), { target: { value: 'zzz' } });
   expect(
@@ -227,5 +227,5 @@ it('sin notas invita a crear la primera', async () => {
       <Notes />
     </MemoryRouter>
   );
-  expect(await screen.findByText('Crea la primera con el cuadro de arriba.')).toBeInTheDocument();
+  expect(await screen.findByText('Crea la primera con el botón Nueva nota.')).toBeInTheDocument();
 });

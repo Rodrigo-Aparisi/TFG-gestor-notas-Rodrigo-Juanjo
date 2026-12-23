@@ -1,5 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import { createUser, loginUI } from '../helpers/users';
+import { newNoteButton } from '../helpers/notes';
 // about:blank cierra ambos documentos antes de arrancarlos de nuevo; conserva las cookies
 // y localStorage del contexto, pero no deja un tercer token vivo que evite el refresh.
 function latch() {
@@ -18,7 +19,7 @@ test('dos pestañas: bootstrap y varios 401 comparten una renovación por fase',
   await loginUI(page, user);
   const other = await context.newPage();
   await other.goto('/notes');
-  await expect(other.getByPlaceholder('Añade una nota...')).toBeVisible();
+  await expect(newNoteButton(other)).toBeVisible();
   const cookie = (await context.cookies()).find(value => value.name === 'refresh_token')!;
   expect(cookie.secure && cookie.httpOnly).toBe(true);
   expect(cookie.sameSite).toBe('Strict');
@@ -82,7 +83,7 @@ test('dos pestañas: bootstrap y varios 401 comparten una renovación por fase',
     await expect.poll(() => retried.size).toBe(2);
     expect([...settingsRequests.values()]).toEqual([2, 2]);
     for (const tab of [page, other]) {
-      await expect(tab.getByPlaceholder('Añade una nota...')).toBeVisible();
+      await expect(newNoteButton(tab)).toBeVisible();
       await expect(tab).toHaveURL(/\/notes$/);
       expect(
         await tab.evaluate(() => {
@@ -104,7 +105,7 @@ for (const mode of ['red', 'respuesta perdida']) {
     await loginUI(page, user);
     const other = await context.newPage();
     await other.goto('/notes');
-    await expect(other.getByPlaceholder('Añade una nota...')).toBeVisible();
+    await expect(newNoteButton(other)).toBeVisible();
     let refreshes = 0;
     await context.route('**/api/auth/refresh', async route => {
       const ordinal = ++refreshes;
@@ -139,7 +140,7 @@ test('un segundo 401 no vuelve a renovar ni a repetir cada original', async ({
   await loginUI(page, user);
   const other = await context.newPage();
   await other.goto('/notes');
-  await expect(other.getByPlaceholder('Añade una nota...')).toBeVisible();
+  await expect(newNoteButton(other)).toBeVisible();
   const requests = new Map<Page, number>();
   let refreshes = 0;
   const both = latch();

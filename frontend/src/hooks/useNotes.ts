@@ -1,6 +1,8 @@
 import { useNoteDrafts } from './useNoteDrafts';
-import { draftStore, DraftFields } from '../services/draftStore';
-import { attachments, attachmentMessage } from '../services/attachments';
+import { draftStore, DraftFields, isNewNoteId } from '../services/draftStore';
+import { addNoteImage, imagesSaved, waitingImages } from '../services/noteImages';
+import { onNotesRestored, undoTrash } from '../services/undoTrash';
+import { Attachment, attachments, attachmentMessage } from '../services/attachments';
 import { isSessionClosedError, tokenStore } from '../services/tokenStore';
 import { confirmDialog } from '../utils/confirmDialog';
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -8,30 +10,26 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { noteService } from '../services/api';
 import { authService } from '../services/auth';
-import { Note, DraftNote } from '../types';
+import { Note } from '../types';
 import { cancelPrint, exportAsPDF as exportAsPDFHelper } from '../utils/exportHelpers';
 import { noteTitle } from '../utils/noteTitle';
 import { toApiError } from '../utils/apiError';
-import { getFriendlyErrorMessage } from '../utils/errorMessages';
+import { getErrorCode, getFriendlyErrorMessage } from '../utils/errorMessages';
 import { clientLogger } from '../utils/clientLogger';
-import { draftAfterCreate, KEPT_DRAFT_MESSAGE } from '../utils/draftAfterCreate';
 
 export function useNotes() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [trashNotes, setTrashNotes] = useState<Note[]>([]);
-  const [newNote, setNewNote] = useState<DraftNote>({ title: '', content: '', images: [] });
   const [markedNotes, setMarkedNotes] = useState<string[]>([]);
-  const [filteredNotes, setFilteredNotes] = useState<Note[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isFetching, setIsFetching] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [trashError, setTrashError] = useState('');
-  const [sortKey, setSortKey] = useState<number>(0);
   const navigate = useNavigate();
   const location = useLocation();
   useEffect(() => () => cancelPrint(), [location.pathname, location.search]);
-  const current = useRef({ notes, trashNotes, markedNotes, newNote, location, live: true });
-  current.current = { notes, trashNotes, markedNotes, newNote, location, live: true };
+  const current = useRef({ notes, trashNotes, markedNotes, location, live: true });
+  current.current = { notes, trashNotes, markedNotes, location, live: true };
   useEffect(() => {
     current.current.live = true;
     return () => {
@@ -82,40 +80,28 @@ export function useNotes() {
     }
   }, [navigate]);
 
-  const handleCreateNote = async () => {
-    if (!newNote.title.trim()) {
-      toast.error('El título es requerido');
-      return false;
-    }
+  const setImages = (id: string, items: Attachment[]) =>
+    setNotes(rows =>
+      rows.map(note =>
+        note.id === id ? { ...note, attachments: items, images: items.map(item => item.url) } : note
+      )
+    );
 
-    setIsLoading(true);
-    try {
-      const result = await noteService.createNote({
-        title: newNote.title.trim(),
-        content: newNote.content.trim(),
-        attachmentIds: (newNote.attachments || []).map(a => a.id),
-      });
-
-      if (result && result.note) {
-        setNotes(prevNotes => [result.note, ...prevNotes]);
-        const rest = draftAfterCreate(newNote, current.current.newNote);
-        setNewNote(rest ?? { title: '', content: '', images: [] });
-
-        forceReorder();
-        toast.success(rest ? KEPT_DRAFT_MESSAGE : 'Nota creada exitosamente');
-        return !rest;
-      }
-    } catch (error: unknown) {
-      clientLogger.error('Error creating note');
-      toast.error(getFriendlyErrorMessage(error, 'Error al crear la nota'));
-    } finally {
-      setIsLoading(false);
-    }
-    return false;
-  };
-
+  /** El primer guardado de una nota nueva la crea; los demás la cambian. */
   const saveNote = async (id: string, fields: DraftFields, version?: number): Promise<Note> => {
     const epoch = draftStore.epoch();
+    if (isNewNoteId(id)) {
+      const attachmentIds = waitingImages(id);
+      const { note } = (await noteService.createNote({
+        title: fields.title ?? '',
+        content: fields.content ?? '',
+        attachmentIds,
+      })) as { note: Note };
+      imagesSaved(id, attachmentIds);
+      if (epoch === draftStore.epoch())
+        setNotes(previous => [note, ...previous.filter(other => other.id !== note.id)]);
+      return note;
+    }
     const response = await noteService.updateNote(id, {
       ...fields,
       ...(version === undefined ? {} : { version }),
@@ -135,47 +121,26 @@ export function useNotes() {
     return response.note;
   };
   const drafts = useNoteDrafts(saveNote);
-  const editingNote = Object.fromEntries(
-    notes.map(note => [
-      note.id,
-      { title: drafts.valueOf(note, 'title'), content: drafts.valueOf(note, 'content') },
-    ])
-  );
-  const handleNoteChange = (id: string, field: 'title' | 'content', value: string) => {
-    const note = notes.find(n => n.id === id);
-    if (note) drafts.setField(note, field, value);
-  };
-  const handleUpdateNote = async (id: string, _field: 'title' | 'content') => {
-    const note = notes.find(n => n.id === id);
-    if (note) await drafts.commit(note);
+
+  const hasImages = (id: string) =>
+    !!current.current.notes.find(note => note.id === id)?.images?.length;
+  /** Una nota recién creada que se cierra vacía: nadie la ha visto, así que no se pregunta. */
+  const discardEmpty = async (id: string) => {
+    try {
+      await noteService.trashNotes([id]);
+      setNotes(rows => rows.filter(note => note.id !== id));
+    } catch {
+      clientLogger.error('Error discarding empty note');
+    }
   };
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, noteId: string) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleAddImage = async (note: Note, file: File) => {
     try {
-      const t = { kind: 'personal' as const, id: noteId === 'new' ? undefined : noteId };
-      const a = await attachments.upload(t, file);
-      if (noteId === 'new')
-        setNewNote(n => ({
-          ...n,
-          attachments: [...(n.attachments || []), a],
-          images: [...n.images, a.url],
-        }));
-      else {
-        const items = await attachments.add(t, a.id);
-        setNotes(ns =>
-          ns.map(n =>
-            n.id === noteId ? { ...n, attachments: items, images: items.map(x => x.url) } : n
-          )
-        );
-      }
-      toast.success('Imagen añadida');
+      const added = await addNoteImage(note, drafts, id => ({ kind: 'personal', id }), file);
+      if (added?.items) setImages(added.id, added.items);
     } catch (e) {
       if (isSessionClosedError(e)) return;
       toast.error(attachmentMessage(e));
-    } finally {
-      e.target.value = '';
     }
   };
 
@@ -196,17 +161,54 @@ export function useNotes() {
     }
   };
 
+  /** Mueve a la papelera sin preguntar y deja deshacer; solo pregunta si alguien las recibe. */
+  const moveToTrash = async (ids: string[]) => {
+    const epoch = tokenStore.epoch();
+    try {
+      // Lo último que se escribió llega antes que la papelera.
+      const targets = current.current.notes.filter(note => ids.includes(note.id));
+      await Promise.all(targets.map(note => drafts.commit(note)));
+      if (epoch !== tokenStore.epoch()) return;
+      if (ids.some(id => ['error', 'conflict'].includes(drafts.state(id)))) {
+        toast.error('Hay cambios sin guardar. Guárdalos o descártalos antes de mover la nota.');
+        return;
+      }
+      try {
+        await noteService.trashNotes(ids);
+      } catch (error) {
+        if (getErrorCode(error) !== 'NOTE_SHARED') throw error;
+        const accepted = await confirmDialog({
+          title: 'Mover a la papelera',
+          message:
+            ids.length === 1
+              ? 'Esta nota está compartida: quien la recibe dejará de verla. ¿Moverla a la papelera?'
+              : 'Hay notas compartidas: quien las recibe dejará de verlas. ¿Moverlas a la papelera?',
+          confirmText: 'Mover a la papelera',
+          danger: true,
+        });
+        if (!accepted || epoch !== tokenStore.epoch() || !current.current.live) return;
+        await noteService.trashNotes(ids, true);
+      }
+      if (epoch !== tokenStore.epoch()) return;
+      ids.forEach(id => draftStore.discard(drafts.keyOf(id)));
+      setNotes(rows => rows.filter(note => !ids.includes(note.id)));
+      setMarkedNotes(rows => rows.filter(id => !ids.includes(id)));
+      undoTrash(ids);
+    } catch (error) {
+      if (isSessionClosedError(error)) return;
+      clientLogger.error('Error moving notes to trash');
+      toast.error(getFriendlyErrorMessage(error, 'Error al procesar la nota'));
+    }
+  };
+
+  /** En la papelera, borra para siempre y pregunta antes; fuera de ella, mueve a la papelera. */
   const handleDeleteNote = async (id: string) => {
+    if (window.location.pathname !== '/trash') return moveToTrash([id]);
     const epoch = tokenStore.epoch();
     const route = current.current.location;
-    const target = [...notes, ...trashNotes].find(note => note.id === id);
-    const message =
-      window.location.pathname === '/trash'
-        ? '¿Eliminar permanentemente esta nota? Esta acción no se puede deshacer.'
-        : 'Enviar a la papelera revoca los permisos. Al restaurar tendrás que compartir de nuevo. ¿Continuar?';
     const accepted = await confirmDialog({
       title: 'Eliminar nota',
-      message,
+      message: '¿Eliminar permanentemente esta nota? Esta acción no se puede deshacer.',
       confirmText: 'Eliminar',
       danger: true,
     });
@@ -215,29 +217,14 @@ export function useNotes() {
       epoch !== tokenStore.epoch() ||
       !current.current.live ||
       route !== current.current.location ||
-      (target &&
-        ![...current.current.notes, ...current.current.trashNotes].some(note => note.id === id))
+      !current.current.trashNotes.some(note => note.id === id)
     )
       return;
 
     try {
       await noteService.deleteNote(id);
-
-      if (window.location.pathname === '/trash') {
-        setTrashNotes(prevNotes => prevNotes.filter(note => note.id !== id));
-        toast.success('Nota eliminada permanentemente');
-      } else {
-        // Actualizamos la lista de notas
-        setNotes(prevNotes => prevNotes.filter(note => note.id !== id));
-
-        // Actualizamos la lista de notas marcadas
-        setMarkedNotes(prev => prev.filter(noteId => noteId !== id));
-
-        // También actualizamos filteredNotes para que se actualice la UI inmediatamente
-        setFilteredNotes(prevFiltered => prevFiltered.filter(note => note.id !== id));
-
-        toast.success('Nota movida a la papelera');
-      }
+      setTrashNotes(rows => rows.filter(note => note.id !== id));
+      toast.success('Nota eliminada permanentemente');
     } catch (error) {
       clientLogger.error('Error deleting note');
       toast.error(getFriendlyErrorMessage(error, 'Error al procesar la nota'));
@@ -295,16 +282,13 @@ export function useNotes() {
 
   const handleDeleteMarkedNotes = async () => {
     if (!markedNotes.length) return;
-    const ids = [...markedNotes],
-      permanent = window.location.pathname === '/trash';
-    const message = permanent
-      ? '¿Eliminar permanentemente las notas marcadas? Esta acción no se puede deshacer.'
-      : 'Enviar a la papelera revoca los permisos. Al restaurar tendrás que compartir de nuevo. ¿Continuar con las notas marcadas?';
+    const ids = [...markedNotes];
+    if (window.location.pathname !== '/trash') return moveToTrash(ids);
     const epoch = tokenStore.epoch();
     const route = current.current.location;
     const accepted = await confirmDialog({
       title: 'Eliminar notas marcadas',
-      message,
+      message: '¿Eliminar permanentemente las notas marcadas? Esta acción no se puede deshacer.',
       confirmText: 'Eliminar',
       danger: true,
     });
@@ -319,23 +303,20 @@ export function useNotes() {
       return;
     try {
       await noteService.deleteMultipleNotes(ids);
-      if (permanent) setTrashNotes(rows => rows.filter(note => !ids.includes(note.id)));
-      else {
-        setNotes(rows => rows.filter(note => !ids.includes(note.id)));
-        setFilteredNotes(rows => rows.filter(note => !ids.includes(note.id)));
-      }
+      setTrashNotes(rows => rows.filter(note => !ids.includes(note.id)));
       setMarkedNotes(rows => rows.filter(id => !ids.includes(id)));
-      toast.success(permanent ? 'Notas eliminadas permanentemente' : 'Notas movidas a la papelera');
+      toast.success('Notas eliminadas permanentemente');
     } catch (error) {
       clientLogger.error('Error al procesar notas');
       toast.error(getFriendlyErrorMessage(error, 'Error al procesar las notas'));
     }
   };
 
-  // En el hook useNotes.ts
-  const handleToggleMark = async (id: string, event: React.MouseEvent) => {
-    event.stopPropagation();
+  const clearMarks = async () => {
+    await Promise.all(markedNotes.map(handleToggleMark));
+  };
 
+  const handleToggleMark = async (id: string) => {
     try {
       // Actualizar solo el estado local para mejor UX
       setMarkedNotes(prev => {
@@ -355,14 +336,21 @@ export function useNotes() {
     }
   };
 
-  const handleTogglePin = async (id: string, event: React.MouseEvent) => {
-    event.stopPropagation();
+  const handleTogglePin = async (id: string) => {
     try {
       const response = await noteService.togglePin(id);
       if (response && response.note) {
-        setNotes(prevNotes => prevNotes.map(note => (note.id === id ? response.note : note)));
-
-        forceReorder();
+        setNotes(prevNotes =>
+          prevNotes.map(note =>
+            note.id === id
+              ? {
+                  ...note,
+                  ...response.note,
+                  attachments: response.note.attachments ?? note.attachments,
+                }
+              : note
+          )
+        );
 
         toast.success(response.note.is_pinned ? 'Nota fijada' : 'Nota desfijada');
       }
@@ -372,36 +360,22 @@ export function useNotes() {
     }
   };
 
-  const forceReorder = () => {
-    setSortKey(prev => prev + 1);
-  };
-
-  const handleFilteredNotes = (filtered: Note[]) => {
-    // Siempre aplicamos el ordenamiento por pins primero
-    const orderedFiltered = [...filtered].sort((a, b) => {
-      // Primero ordenar por pin
-      if (a.is_pinned && !b.is_pinned) return -1;
-      if (!a.is_pinned && b.is_pinned) return 1;
-      return 0; // Mantener el orden que viene del componente NoteSort
-    });
-
-    setFilteredNotes(orderedFiltered);
-  };
-
   const handleExportNote = (format: string, noteId?: string) => {
     if (!noteId) return;
 
     const note = notes.find(n => n.id === noteId);
     if (!note) return;
 
-    const content = note.content;
+    // Lo que se ve, también si aún no se ha guardado
+    const title = drafts.valueOf(note, 'title');
+    const content = drafts.valueOf(note, 'content');
 
     switch (format) {
       case 'pdf':
-        void exportAsPDFHelper(note.title, content, { images: note.images });
+        void exportAsPDFHelper(title, content, { images: note.images });
         break;
       case 'txt':
-        exportAsTXT(noteTitle(note), content);
+        exportAsTXT(noteTitle({ title, content }), content);
         break;
       default:
         break;
@@ -420,6 +394,15 @@ export function useNotes() {
     toast.success('Nota exportada como TXT');
   };
 
+  useEffect(
+    () =>
+      onNotesRestored(() => {
+        void loadNotes();
+        if (window.location.pathname === '/trash') void loadTrashNotes();
+      }),
+    [loadNotes, loadTrashNotes]
+  );
+
   // Inicialización de datos
   useEffect(() => {
     loadNotes();
@@ -430,32 +413,24 @@ export function useNotes() {
     trashNotes,
     isFetching,
     loadError,
-    newNote,
-    editingNote,
     markedNotes,
-    filteredNotes,
     isLoading,
-    sortKey,
     loadNotes,
     loadTrashNotes,
     trashError,
-    handleCreateNote,
-    handleNoteChange,
+    drafts,
     saveNote,
-    handleUpdateNote,
-    handleImageUpload,
+    closing: { hasImages, trash: discardEmpty },
+    handleAddImage,
     handleDeleteImage,
     handleDeleteNote,
     handleDeleteMarkedNotes,
     handleToggleMark,
+    clearMarks,
     handleTogglePin,
     handleRestoreNote,
     handleEmptyTrash,
-    setNewNote,
     setMarkedNotes,
-    setFilteredNotes,
-    forceReorder,
-    handleFilteredNotes,
     handleExportNote,
   };
 }

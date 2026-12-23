@@ -17,6 +17,16 @@ export function noteTitle(note: { title?: string | null; content?: string | null
   return EMPTY_NOTE;
 }
 
+/** El principio del texto para una tarjeta. Sin título, su primera línea ya hace de nombre y no se repite. */
+export function noteExcerpt(note: { title?: string | null; content?: string | null }): string {
+  const lines = (note.content ?? '').split('\n');
+  if (!note.title?.trim()) {
+    const named = lines.findIndex(line => line.trim().replace(/^[•*-](\s+|$)/, ''));
+    if (named >= 0) lines.splice(0, named + 1);
+  }
+  return lines.join('\n').trim().slice(0, 600);
+}
+
 /** El texto de una nota para un archivo: el título solo si es suyo, para no repetir la primera línea. */
 export function noteAsText(note: {
   title?: string | null;

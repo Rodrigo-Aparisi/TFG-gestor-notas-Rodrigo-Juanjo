@@ -1,4 +1,5 @@
 import { APIRequestContext, Page, expect, test } from '@playwright/test';
+import { cardOf, contentOf, openNote, titleOf } from '../helpers/notes';
 import { apiToken, auth, createUser, loginUI } from '../helpers/users';
 import { openGroupMenu } from '../helpers/groups';
 
@@ -98,22 +99,18 @@ test('una persona expulsada mientras mira el grupo recibe el aviso', async ({ pa
   const id = (await created.json()).note.id as string;
   await loginUI(page, f.member);
   await openGroup(page, f.group);
-  const card = page.locator(`.note-card[data-note-id="${id}"]`);
-  await expect(
-    card.getByRole('textbox', { name: 'Contenido de la nota', exact: true })
-  ).toHaveValue('Texto inicial');
+  const card = cardOf(page, id);
+  await openNote(page, id);
+  await expect(contentOf(page)).toHaveValue('Texto inicial');
   const removed = await request.delete(`/api/user-groups/${f.group}/members/${f.member.id}`, {
     headers: f.ownerHeaders,
   });
   expect(removed.status()).toBe(200);
-  await card
-    .getByRole('textbox', { name: 'Contenido de la nota', exact: true })
-    .fill('Texto tras perder acceso');
   const rejected = page.waitForResponse(
     r =>
       r.url().endsWith(`/api/user-groups/${f.group}/notes/${id}`) && r.request().method() === 'PUT'
   );
-  await card.getByRole('textbox', { name: 'Contenido de la nota', exact: true }).blur();
+  await contentOf(page).fill('Texto tras perder acceso');
   expect((await rejected).status()).toBe(403);
   await expect(page.getByText('Ya no formas parte de este grupo', { exact: true })).toBeVisible();
   await expect(card).toHaveCount(0);
@@ -133,20 +130,16 @@ test('la nota ajena es de solo lectura y permite exportar sin eliminar', async (
   const id = (await created.json()).note.id as string;
   await loginUI(page, f.member);
   await openGroup(page, f.group);
-  const card = page.locator(`.note-card[data-note-id="${id}"]`);
-  await expect(
-    card.getByRole('textbox', { name: 'Título de la nota', exact: true })
-  ).toHaveAttribute('readonly', '');
-  await expect(
-    card.getByRole('textbox', { name: 'Contenido de la nota', exact: true })
-  ).toHaveAttribute('readonly', '');
-  await expect(
-    card.getByRole('textbox', { name: 'Contenido de la nota', exact: true })
-  ).toHaveValue('Contenido ajeno');
-  await expect(card.getByRole('button', { name: 'Eliminar', exact: true })).toHaveCount(0);
+  const card = cardOf(page, id);
   await expect(card.getByTitle('Fijar nota')).toHaveCount(0);
-  await card.getByTitle('Exportar nota', { exact: true }).click();
+  const editor = await openNote(page, id);
+  await expect(titleOf(page)).toHaveAttribute('readonly', '');
+  await expect(contentOf(page)).toHaveAttribute('readonly', '');
+  await expect(contentOf(page)).toHaveValue('Contenido ajeno');
+  await expect(editor.getByRole('button', { name: 'Fijar nota' })).toHaveCount(0);
+  await editor.getByRole('button', { name: 'Más acciones' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Eliminar', exact: true })).toHaveCount(0);
   const downloaded = page.waitForEvent('download');
-  await page.getByRole('menuitem', { name: 'TXT', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Descargar TXT', exact: true }).click();
   expect((await downloaded).suggestedFilename()).toMatch(/\.txt$/);
 });

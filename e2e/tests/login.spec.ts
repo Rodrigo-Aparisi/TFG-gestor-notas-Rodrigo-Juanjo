@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createUser, loginUI } from '../helpers/users';
+import { newNoteButton } from '../helpers/notes';
 
 test('login por el formulario; la sesión sigue tras recargar', async ({
   page,
@@ -21,5 +22,5 @@ test('login por el formulario; la sesión sigue tras recargar', async ({
   await page.reload();
   expect((await refreshed).status()).toBe(200);
   await expect(page).toHaveURL(/\/notes$/);
-  await expect(page.getByPlaceholder('Añade una nota...')).toBeVisible();
+  await expect(newNoteButton(page)).toBeVisible();
 });

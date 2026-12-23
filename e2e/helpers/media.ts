@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Page, expect } from '@playwright/test';
+import { cardOf } from './notes';
 import { TestUser } from './users';
 export interface MediaFixture {
   expiredAttachment?: string;
@@ -23,10 +24,7 @@ export function mediaFixture(key: string): MediaFixture {
   return all[key];
 }
 export async function openPrint(page: Page, note: string): Promise<void> {
-  const card = page.locator(`.note-card[data-note-id="${note}"]`);
-  await card.locator('.focus-indicator').click();
-  await expect(card).toHaveClass(/focused/);
-  const button = card.getByTitle('Exportar', { exact: true });
+  const button = cardOf(page, note).locator('.action-menu-button');
   await page.mouse.move(0, 0);
   await button.focus();
   await button.press('Enter');

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { authService } from '../services/auth';
+import { returnPath } from '../services/returnPath';
 import { sessionVersion } from '../services/sessionLifecycle';
 import { useAuth } from '../contexts/AuthContext';
 import { AiOutlineEye, AiOutlineEyeInvisible } from 'react-icons/ai';
@@ -121,7 +122,7 @@ const Login: React.FC = () => {
       // Sincronizar AuthContext (fuente de verdad) tras el login.
       setToken(response.token);
       setUser(response.user);
-      navigate('/notes', { replace: true });
+      navigate(returnPath.take(response.user.id), { replace: true });
     }
   };
 

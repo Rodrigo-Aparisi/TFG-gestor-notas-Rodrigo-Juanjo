@@ -10,6 +10,7 @@ import {
   WIDTHS,
 } from '../helpers/layout';
 import { setup } from '../helpers/invitations';
+import { cardMenu, contentOf, editorOf, openNote, titleOf } from '../helpers/notes';
 import { apiToken, auth, createUser, loginUI, TestUser } from '../helpers/users';
 
 // Una dirección pegada en el título: no tiene espacios por donde partirse
@@ -36,7 +37,7 @@ test('una cabecera principal por página y controles de al menos 24 px, principa
         if (!box.width || !box.height || getComputedStyle(button).visibility === 'hidden')
           return [];
         const main = button.matches(
-          '.btn-primary, .btn-danger, .action-menu-button, .focus-indicator, .week-nav-button, .close-button, .icon-button, .tab'
+          '.btn-primary, .btn-danger, .action-menu-button, .note-open, .week-nav-button, .close-button, .icon-button, .tab'
         );
         const minimum = main ? 44 : 24;
         return box.width < minimum - 0.5 || box.height < minimum - 0.5
@@ -52,18 +53,18 @@ test('una cabecera principal por página y controles de al menos 24 px, principa
   }
 });
 
-test('el título completo de la nota ampliada cabe en móvil y el foco es visible', async ({
+test('el título completo de la nota abierta cabe en móvil y el foco es visible', async ({
   page,
   request,
 }) => {
   const user = await createUser(request);
   // Lo más largo que admite un título
   const longest = LONG.repeat(3).slice(0, 200);
-  await createNotes(request, user, [longest]);
+  const [id] = await createNotes(request, user, [longest]);
   await page.setViewportSize({ width: 360, height: 800 });
   await loginUI(page, user);
-  await page.getByRole('button', { name: 'Abrir en grande' }).click();
-  const title = page.getByRole('textbox', { name: 'Título de la nota', exact: true });
+  await openNote(page, id);
+  const title = titleOf(page);
   await expect(title).toHaveValue(longest);
   await settled(page);
   const clipped = await title.evaluate(element => ({
@@ -73,13 +74,16 @@ test('el título completo de la nota ampliada cabe en móvil y el foco es visibl
   expect(clipped.horizontal).toBeLessThanOrEqual(1);
   expect(clipped.vertical).toBeLessThanOrEqual(1);
   await title.focus();
+  // El texto de la nota marca el foco con el cursor; los botones, con el borde.
+  await page.keyboard.press('Tab');
+  await expect(contentOf(page)).toBeFocused();
   await page.keyboard.press('Tab');
   const outline = await page.evaluate(() => {
     const style = getComputedStyle(document.activeElement!);
     return { width: style.outlineWidth, style: style.outlineStyle, color: style.outlineColor };
   });
   expect(outline).toEqual({ width: '2px', style: 'solid', color: 'rgb(255, 198, 0)' });
-  await expectInsideScreen(page, '.note-card.focused, .note-title-input');
+  await expectInsideScreen(page, '.note-editor, .note-editor button, .note-editor textarea');
 });
 
 async function createNotes(request: APIRequestContext, user: TestUser, titles: string[]) {
@@ -129,7 +133,7 @@ test('notas: buscador, filtros y botones caben y no se pisan', async ({ page, re
   await expect(page.locator('.search-input')).toBeVisible();
 
   const tools =
-    '.create-note, .search-input, .sort-dropdown .action-menu-button, .date-filter-button, .search-button';
+    '.new-note-button, .search-input, .sort-dropdown .action-menu-button, .date-filter-button, .search-button';
   await atEveryWidth(page, async width => {
     await expect(async () => {
       await expectInsideScreen(page, `${tools}, .note-card, .note-card button`);
@@ -152,48 +156,33 @@ test('notas: buscador, filtros y botones caben y no se pisan', async ({ page, re
   });
 });
 
-test('notas: en el móvil el texto ocupa lo justo y los iconos van en una fila', async ({
+test('nota abierta: todo cabe, nada se pisa y los botones van en una fila', async ({
   page,
   request,
 }) => {
   const user = await createUser(request);
-  const response = await request.post('/api/notes', {
-    data: { title: 'Compra', content: 'pan, leche, fruta y verdura para la semana. '.repeat(5) },
-    headers: auth(await apiToken(request, user)),
-  });
-  expect(response.status()).toBe(201);
-  await page.setViewportSize({ width: 390, height: 844 });
+  const [id] = await createNotes(request, user, [LONG]);
   await loginUI(page, user);
-  const card = page.locator('.note-card');
-  await expect(card).toHaveCount(1);
-  await settled(page);
-  const spare = () =>
-    card
-      .getByRole('textbox', { name: 'Contenido de la nota', exact: true })
-      .evaluate((area: HTMLTextAreaElement) => {
-        const shown = area.clientHeight;
-        const copy = area.cloneNode() as HTMLTextAreaElement;
-        copy.value = area.value;
-        copy.style.height = 'auto';
-        area.after(copy);
-        const needed = Math.max(copy.scrollHeight, copy.clientHeight);
-        copy.remove();
-        return Math.abs(shown - needed);
-      });
-  await expect.poll(spare, { message: 'alto que sobra o falta en el texto' }).toBeLessThan(6);
-  // Al girar el móvil el texto se vuelve a medir
-  await page.setViewportSize({ width: 844, height: 390 });
-  await expect.poll(spare, { message: 'alto que sobra o falta al girar' }).toBeLessThan(6);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await settled(page);
-  const tops = await card
-    .locator('.note-actions-bottom button:visible')
-    .evaluateAll(buttons => buttons.map(b => Math.round(b.getBoundingClientRect().top)));
-  expect(tops.length).toBeGreaterThan(2);
-  expect(Math.max(...tops) - Math.min(...tops), `arriba de cada botón: ${tops}`).toBeLessThan(8);
+  await openNote(page, id);
+  await contentOf(page).fill('pan, leche, fruta y verdura para la semana.\n'.repeat(60));
+  await atEveryWidth(page, async () => {
+    await expectInsideScreen(page, '.note-editor, .note-editor button');
+    await expectNoOverlap(page, '.note-editor button');
+    await expectInsideOf(page, 'button', '.note-editor');
+    for (const row of ['.note-editor-header', '.note-editor-tools']) {
+      const tops = await editorOf(page)
+        .locator(`${row} button:visible`)
+        .evaluateAll(buttons => buttons.map(b => Math.round(b.getBoundingClientRect().top)));
+      expect(tops.length).toBeGreaterThan(2);
+      expect(Math.max(...tops) - Math.min(...tops), `${row}: ${tops}`).toBeLessThan(8);
+    }
+  });
 });
 
-test('compartir: la ventana cabe en la pantalla y sus textos se leen', async ({ page, request }) => {
+test('compartir: la ventana cabe en la pantalla y sus textos se leen', async ({
+  page,
+  request,
+}) => {
   const owner = await createUser(request);
   const friend = await createUser(request);
   const [id] = await createNotes(request, owner, ['Para compartir']);
@@ -203,8 +192,7 @@ test('compartir: la ventana cabe en la pantalla y sus textos se leen', async ({ 
   });
   expect(shared.ok(), await shared.text()).toBe(true);
   await loginUI(page, owner);
-  await page.locator('.note-card').hover();
-  await page.getByTitle('Compartir nota').click();
+  await cardMenu(page.locator('.note-card'), 'Compartir');
   const panel = page.locator('.share-note-container');
   await expect(panel.getByRole('button', { name: /revocar/i })).toBeVisible();
   await panel.getByLabel('Nombre de usuario').fill(friend.username);
@@ -446,10 +434,7 @@ test('semana: la ventana enseña los siete días y todos sus botones', async ({ 
   });
 });
 
-test('semana: elegir un día de otra semana no mueve el formulario', async ({
-  page,
-  request,
-}) => {
+test('semana: elegir un día de otra semana no mueve el formulario', async ({ page, request }) => {
   const user = await createUser(request);
   await loginUI(page, user);
   await page.locator('.week-view-button').click();
@@ -598,8 +583,7 @@ test('portada: después de pasar por ella, permisos y propiedad se ven', async (
   await form.getByRole('button', { name: 'Iniciar Sesión' }).click();
   await expect(page).toHaveURL(/\/notes$/);
 
-  await page.locator('.note-card').hover();
-  await page.getByTitle('Compartir nota').click();
+  await cardMenu(page.locator('.note-card'), 'Compartir');
   await expect(page.getByRole('region', { name: 'Permisos de la nota' })).toHaveCSS('opacity', '1');
   await page.keyboard.press('Escape');
 

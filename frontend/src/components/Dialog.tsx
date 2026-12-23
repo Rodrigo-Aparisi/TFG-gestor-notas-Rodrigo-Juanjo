@@ -12,16 +12,20 @@ interface DialogProps {
   children: React.ReactNode;
 }
 
-/** Ventana centrada sobre la página, que sigue detrás sin moverse. */
-const Dialog: React.FC<DialogProps> = ({ title, onClose, returnFocus, children }) => {
-  const titleId = useId();
-  const panel = useRef<HTMLDivElement>(null);
+/** El fondo oscuro de una ventana. Pulsarlo la cierra. */
+export function DialogBackdrop({
+  className = '',
+  onClose,
+  children,
+}: {
+  className?: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
   const pressedOutside = useRef(false);
-  useLayerFocus(panel, true, onClose, 1, returnFocus);
-
   return createPortal(
     <div
-      className="dialog-backdrop"
+      className={`dialog-backdrop ${className}`.trim()}
       onMouseDown={event => {
         pressedOutside.current = event.target === event.currentTarget;
       }}
@@ -32,6 +36,20 @@ const Dialog: React.FC<DialogProps> = ({ title, onClose, returnFocus, children }
         if (event.target === event.currentTarget && pressedOutside.current) onClose();
       }}
     >
+      {children}
+    </div>,
+    document.body
+  );
+}
+
+/** Ventana centrada sobre la página, que sigue detrás sin moverse. */
+const Dialog: React.FC<DialogProps> = ({ title, onClose, returnFocus, children }) => {
+  const titleId = useId();
+  const panel = useRef<HTMLDivElement>(null);
+  useLayerFocus(panel, true, onClose, 1, returnFocus);
+
+  return (
+    <DialogBackdrop onClose={onClose}>
       <div
         className="dialog"
         role="dialog"
@@ -48,8 +66,7 @@ const Dialog: React.FC<DialogProps> = ({ title, onClose, returnFocus, children }
         </div>
         <div className="dialog-body">{children}</div>
       </div>
-    </div>,
-    document.body
+    </DialogBackdrop>
   );
 };
 

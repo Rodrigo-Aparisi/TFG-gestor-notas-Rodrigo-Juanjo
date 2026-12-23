@@ -1,4 +1,5 @@
 import { expect, Locator, Page, test } from '@playwright/test';
+import { cardOf, contentOf, editorOf, newNoteButton, titleOf } from '../helpers/notes';
 import { apiToken, auth, createUser, loginUI } from '../helpers/users';
 
 // Los recorridos parten del foco real. No se usa focus(), click() ni fill() para llegar a un control.
@@ -23,25 +24,30 @@ test('crear, compartir y borrar una nota solo con teclado; Escape cierra una cap
   const owner = await createUser(request);
   const recipient = await createUser(request);
   await loginUI(page, owner);
-  await tabTo(page, page.getByRole('textbox', { name: 'Título de la nueva nota' }));
-  await page.keyboard.type('Nota de teclado');
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('textbox', { name: 'Contenido de la nueva nota' })).toBeFocused();
-  await page.keyboard.type('Texto que se conserva al salir con Tab');
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('textbox', { name: 'Contenido de la nueva nota' })).not.toBeFocused();
   const created = page.waitForResponse(
     response => response.url().endsWith('/api/notes') && response.request().method() === 'POST'
   );
-  await activate(page, page.getByRole('button', { name: 'Crear Nota', exact: true }));
+  await activate(page, newNoteButton(page));
+  await expect(contentOf(page)).toBeFocused();
+  await page.keyboard.type('Texto que se conserva al salir con Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(titleOf(page)).toBeFocused();
+  await page.keyboard.type('Nota de teclado');
   const response = await created;
   expect(response.status()).toBe(201);
   const { note } = await response.json();
-  const card = page.locator(`.note-card[data-note-id="${note.id}"]`);
-  const expand = card.getByRole('button', { name: 'Abrir en grande' });
-  await activate(page, expand);
-  await expect(card).toHaveAttribute('role', 'dialog');
-  await activate(page, card.getByRole('button', { name: 'Compartir nota' }));
+  const card = cardOf(page, note.id);
+  const editor = editorOf(page);
+  await page.keyboard.press('Control+Enter');
+  await expect(editor).toHaveCount(0);
+  const open = card.locator('.note-open');
+  await expect(open).toBeFocused();
+  await expect(open).toHaveText('Nota de teclado');
+  await page.keyboard.press('Enter');
+  await expect(contentOf(page)).toHaveValue('Texto que se conserva al salir con Tab');
+
+  const share = editor.getByRole('button', { name: 'Compartir nota' });
+  await activate(page, share);
   const panel = page.getByRole('dialog', { name: 'Compartir nota' });
   await expect(panel.getByLabel('Nombre de usuario')).toBeFocused();
   await page.keyboard.type(recipient.username);
@@ -55,44 +61,50 @@ test('crear, compartir y borrar una nota solo con teclado; Escape cierra una cap
   await expect(panel.getByRole('region', { name: 'Permisos de la nota' })).toContainText(
     recipient.username
   );
-  // Escape cierra solo la ventana: la nota sigue en grande y el foco vuelve a su botón
+  // Escape cierra solo la ventana: la nota sigue abierta y el foco vuelve a su botón
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
-  await expect(card).toHaveClass(/focused/);
-  await expect(card.getByRole('button', { name: 'Compartir nota' })).toBeFocused();
+  await expect(editor).toBeVisible();
+  await expect(share).toBeFocused();
 
-  await activate(page, card.getByRole('button', { name: 'Exportar' }));
-  await expect(page.getByRole('menuitem', { name: 'Imprimir / PDF' })).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(card).toHaveClass(/focused/);
-
-  await activate(page, card.getByRole('button', { name: 'Listas' }));
-  await expect(page.getByRole('menuitem', { name: 'Lista con viñetas' })).toBeFocused();
+  const more = editor.getByRole('button', { name: 'Más acciones' });
+  await activate(page, more);
+  await expect(page.getByRole('menuitem').first()).toBeFocused();
   await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('menuitem', { name: 'Lista numerada' })).toBeFocused();
+  await expect(page.getByRole('menuitem').nth(1)).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toHaveCount(0);
-  await expect(card).toHaveClass(/focused/);
-  await expect(card.getByRole('button', { name: 'Listas' })).toBeFocused();
+  await expect(editor).toBeVisible();
+  await expect(more).toBeFocused();
 
-  await activate(page, card.getByRole('button', { name: 'Eliminar', exact: true }));
-  const question = page.getByRole('dialog', { name: 'Eliminar nota' });
-  await expect(question.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+  await activate(page, editor.getByRole('button', { name: 'Lista con puntos' }));
+  await expect(contentOf(page)).toBeFocused();
+  await expect(contentOf(page)).toHaveValue(/^• Texto que se conserva/);
+  await page.keyboard.press('Escape');
+  await expect(editor).toHaveCount(0);
+  await expect(open).toBeFocused();
+
+  // La nota está compartida: borrarla avisa, y Escape la deja como estaba
+  const question = page.getByRole('dialog', { name: 'Mover a la papelera' });
+  const choose = async () => {
+    await activate(page, card.getByRole('button', { name: 'Más acciones' }));
+    // El menú se recorre con las flechas; la papelera es lo último
+    await expect(page.getByRole('menuitem').first()).toBeFocused();
+    await page.keyboard.press('End');
+    await expect(page.getByRole('menuitem', { name: 'Mover a la papelera' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(question.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+  };
+  await choose();
   await page.keyboard.press('Escape');
   await expect(question).toHaveCount(0);
-  await expect(card).toHaveClass(/focused/);
-  await page.keyboard.press('Escape');
-  await expect(card).not.toHaveClass(/focused/);
-  await expect(expand).toBeFocused();
-
-  await activate(page, expand);
-  await activate(page, card.getByRole('button', { name: 'Eliminar', exact: true }));
+  await expect(card).toHaveCount(1);
+  await choose();
   const deleted = page.waitForResponse(
-    response =>
-      response.url().endsWith(`/api/notes/${note.id}`) && response.request().method() === 'DELETE'
+    response => response.url().endsWith('/api/notes/trash') && response.status() === 200
   );
-  await activate(page, question.getByRole('button', { name: 'Eliminar', exact: true }));
-  expect((await deleted).ok()).toBe(true);
+  await activate(page, question.getByRole('button', { name: 'Mover a la papelera' }));
+  await deleted;
   await expect(card).toHaveCount(0);
   await expect(page.getByRole('main')).toBeFocused();
 });
@@ -143,9 +155,7 @@ test('ordenar recordatorios, abrir la semana y conservar un formulario con tecla
   await page.keyboard.press('Escape');
   await activate(page, question.getByRole('button', { name: 'Descartar', exact: true }));
   await expect(form).toHaveCount(0);
-  await expect(
-    page.getByRole('button', { name: 'Nuevo recordatorio', exact: true })
-  ).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Nuevo recordatorio', exact: true })).toBeFocused();
 
   await activate(page, page.getByRole('button', { name: 'Vista semanal', exact: true }));
   const week = page.getByRole('dialog', { name: 'Vista Semanal' });

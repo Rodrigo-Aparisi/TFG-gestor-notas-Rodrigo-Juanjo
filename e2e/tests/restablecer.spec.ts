@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { expect, test, Page } from '@playwright/test';
 import { latestMailTo } from '../helpers/mailpit';
 import { apiToken, createUser, loginUI, XRW } from '../helpers/users';
+import { newNoteButton } from '../helpers/notes';
 test.use({ trace: 'off', screenshot: 'off', video: 'off' });
 const registry = path.join(__dirname, '../.reset-digests');
 async function mailToken(email: string): Promise<string> {
@@ -81,7 +82,7 @@ test('restablecer la contraseña con el enlace del correo', async ({
   const oldAccess = (await (await login).json()).token as string;
   const peer = await context.newPage();
   await peer.goto('/notes');
-  await expect(peer.getByPlaceholder('Añade una nota...')).toBeVisible();
+  await expect(newNoteButton(peer)).toBeVisible();
   const other = await browser.newContext({
     baseURL: process.env.E2E_BASE_URL || 'https://localhost:18443',
     ignoreHTTPSErrors: true,
