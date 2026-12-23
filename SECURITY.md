@@ -4,7 +4,7 @@
 
 | Versión | Soporte de seguridad |
 |---|---|
-| rama `main` (y `lavado` mientras el lavado esté en curso) | Activo |
+| rama `main` | Activo |
 | ramas de feature | No |
 
 ## Reportar una vulnerabilidad
@@ -18,15 +18,17 @@ Para reportar una vulnerabilidad de seguridad:
 
 ## Medidas de seguridad implementadas
 
-- JWT con refresh tokens (cookie HttpOnly, `SameSite=Strict`), blacklist en BD, expiración 1h/7d.
+- Sesiones revocables en base de datos: token de acceso JWT de 10 minutos en memoria y refresh token opaco rotatorio en cookie `HttpOnly`, `Secure`, `SameSite=Strict` (sesión de 7 días).
+- Imágenes privadas: cada descarga comprueba la sesión y el permiso.
+- Protección CSRF: cabecera `X-Requested-With` y comprobación de `Origin`.
 - bcrypt (10 rondas) para el hash de contraseñas.
-- Rate limiting por IP en endpoints sensibles (login, registro, reset de contraseña, uploads).
+- Rate limiting en memoria por IP, cuenta o usuario (login, registro, reset de contraseña, contacto, subidas y API).
 - Validación de inputs con Zod (`.strict()`).
-- Prevención de path traversal en uploads (`safeDeleteFile`, `extractSafeRelativePath`).
+- Las imágenes subidas se recodifican y se guardan con nombres generados por el servidor.
 - CSP restrictiva y HSTS en producción vía Helmet.
 - CORS con whitelist explícita (`ALLOWED_ORIGINS`).
 - Logs con redacción automática de campos sensibles (`redactSensitive`).
-- TLS obligatorio para la conexión a PostgreSQL en producción.
+- TLS opcional hacia PostgreSQL (`DB_SSL`, desactivado por defecto).
 
 ## Dependencias con vulnerabilidades conocidas
 

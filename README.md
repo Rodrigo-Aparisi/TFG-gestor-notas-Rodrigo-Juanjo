@@ -6,12 +6,12 @@ Aplicación web para gestionar notas personales, recordatorios y grupos colabora
 
 ## Funcionalidades principales
 
-- **Notas**: creación, edición, borrado suave con papelera, fijado (pin), marcado, subida de imágenes, exportación a PDF/TXT, ordenación personalizable.
+- **Notas**: creación, edición, borrado suave con papelera (30 días), fijado (pin), marcado, imágenes adjuntas privadas, exportación a PDF/TXT, ordenación personalizable.
 - **Notas compartidas**: compartir notas con otros usuarios con permisos de solo lectura o edición.
 - **Grupos de notas**: organizar notas propias en carpetas/grupos.
-- **Grupos de usuarios**: espacios colaborativos con roles (owner, admin, member), notas compartidas de grupo, invitación por email.
-- **Recordatorios**: calendario mensual/semanal, búsqueda por texto, estados (pendiente, completado, cancelado), notificación por email opcional.
-- **Cuenta**: perfil con avatar, cambio de contraseña, ajustes de tema e idioma, eliminación de cuenta.
+- **Grupos de usuarios**: espacios colaborativos con roles (owner, admin, member), notas compartidas de grupo, invitaciones que el destinatario acepta o rechaza (caducan a los 7 días).
+- **Recordatorios**: vistas de lista y semana con calendario mensual, repeticiones (diaria, semanal, mensual o anual), pasos, enlace a una nota o carpeta, búsqueda por texto, estados (pendiente, completado, cancelado) y aviso por email opcional.
+- **Cuenta**: perfil con avatar, cambio de contraseña, eliminación de cuenta.
 - **Recuperación de contraseña**: flujo completo por email con token de un solo uso (TTL 1 hora).
 
 ---
@@ -23,25 +23,27 @@ Aplicación web para gestionar notas personales, recordatorios y grupos colabora
 | Frontend | React | 18.3.1 |
 | Frontend | TypeScript | 5.9.3 |
 | Frontend | Vite | 8.4.3 |
-| Frontend | Tailwind CSS | 4.0.6 |
-| Frontend | react-router-dom | 7.1.3 |
-| Frontend | react-hook-form | 7.56.4 |
-| Frontend | react-hot-toast | 2.6.0 |
-| Frontend | axios | 1.7.9 |
+| Frontend | Tailwind CSS | 4.3.5 |
+| Frontend | react-router-dom | 7.18.7 |
+| Frontend | react-hook-form | 7.93.0 |
+| Frontend | react-hot-toast | 2.6.1 |
+| Frontend | axios | 1.22.0 |
 | Backend | Node.js | 24 (`>=24 <25`) |
-| Backend | Express | 4.21.2 |
-| Backend | TypeScript | 5.7.3 |
-| Backend | pg (node-postgres) | 8.11.3 |
-| Backend | Zod | 3.25.76 |
-| Backend | jsonwebtoken | 9.0.2 |
+| Backend | Express | 4.22.3 |
+| Backend | TypeScript | 5.9.3 |
+| Backend | pg (node-postgres) | 8.23.1 |
+| Backend | Zod | 4.1.13 |
+| Backend | jsonwebtoken | 9.0.3 |
 | Backend | bcrypt | 6.0.0 |
 | Backend | Nodemailer | 10.6.7 |
-| Backend | Multer | 1.4.5-lts.1 |
-| Backend | Helmet | 8.1.0 |
+| Backend | Multer | 2.5.0 |
+| Backend | Helmet | 8.3.1 |
 | Backend | Winston | 3.19.0 |
-| Base de datos | PostgreSQL | >= 14 |
+| Backend | sharp | 0.35.6 |
+| Base de datos | PostgreSQL | 16 (la de Docker y la CI) |
 | Testing | Jest + Supertest | backend |
 | Testing | Vitest + Testing Library | frontend |
+| Testing | Playwright | `e2e/` |
 
 ---
 
@@ -49,7 +51,7 @@ Aplicación web para gestionar notas personales, recordatorios y grupos colabora
 
 - **Node.js** 24 (`.nvmrc`; los `package.json` piden `>=24 <25`)
 - **npm** >= 9
-- **PostgreSQL** >= 14 en ejecución local o remota
+- **PostgreSQL** 16 en ejecución local o remota (o solo Docker, ver [Docker](#docker))
 
 ---
 
@@ -120,6 +122,12 @@ npm test
 cd frontend
 npm test
 
+# Lo que corre la CI (tipos, lint, tests, build; necesita PostgreSQL de pruebas)
+scripts/gate.sh
+
+# Extremo a extremo con Playwright (necesita Docker)
+scripts/e2e.sh
+
 # Compilar TypeScript (backend)
 cd backend
 npm run build
@@ -131,7 +139,7 @@ npm run build
 
 ### Backend — `backend/.env`
 
-Copia `backend/.env.example` a `backend/.env` y rellena los valores. Las variables están validadas con Zod al arrancar (`src/config/env.ts`): si falta alguna obligatoria, el servidor no arranca.
+Copia `backend/.env.example` a `backend/.env` y rellena los valores. Las variables están validadas con Zod al arrancar (`src/config/env.ts`): si falta alguna obligatoria, el servidor no arranca. En producción también lo son `ALLOWED_ORIGINS` y `API_URL`.
 
 ```env
 # Servidor
@@ -149,17 +157,18 @@ DB_NAME=olympus_scribe
 #   node -e "console.log(require('crypto').randomBytes(64).toString('hex'))")
 JWT_SECRET=tu_secreto_jwt_de_al_menos_32_caracteres
 
-# CORS (lista separada por comas; tiene prioridad sobre FRONTEND_URL)
+# CORS y CSRF (lista separada por comas; tiene prioridad sobre FRONTEND_URL)
 FRONTEND_URL=http://localhost:3000
 ALLOWED_ORIGINS=http://localhost:3000,http://localhost:5173
 
-# Email (Gmail con app password: https://myaccount.google.com/apppasswords)
+# Email: Gmail con app password (https://myaccount.google.com/apppasswords)
+# o un servidor propio con SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS y MAIL_FROM
 EMAIL_USER=tu_email@gmail.com
 EMAIL_APP_PASSWORD=tu_app_password_de_gmail
 
 # URLs públicas (para construir links en emails y URLs de imágenes)
 APP_URL=http://localhost:3000
-APP_URL_2=http://localhost:3001
+API_URL=http://localhost:3001   # obligatoria en producción
 
 # Logging y pool de PostgreSQL (opcionales)
 LOG_LEVEL=info
@@ -184,42 +193,37 @@ TFG-gestor-notas-Rodrigo-Juanjo/
 ├── backend/
 │   ├── migrations/          # Esquema: 000 (base) en adelante y su manifiesto de adopción
 │   └── src/
-│       ├── config/          # Multer, logger, configuraciones
-│       ├── controllers/     # Lógica de negocio
-│       │   ├── auth.controller.ts
-│       │   ├── accountController.ts
-│       │   ├── passwordController.ts
-│       │   ├── reminderController.ts
-│       │   ├── note/        # NoteCrudController, NoteSharingController, NoteGroupController
-│       │   └── usergroup/   # UserGroupCrudController, GroupMemberController, GroupNoteController
-│       ├── errors/          # AppError, BadRequestError, NotFoundError, etc.
-│       ├── middleware/      # auth, validate, rateLimiter, upload
-│       ├── models/          # Tipos TypeScript y modelo Reminder
-│       ├── routes/          # auth, noteRoutes, reminderRoutes, userGroupsRoutes, accountRoutes...
-│       ├── services/        # emailService, emailSchedulerService
-│       ├── utils/           # queryHelpers, urlHelpers, pathHelpers
-│       ├── validation/
-│       │   └── schemas/     # Zod schemas: user, note, reminder, group
-│       └── index.ts         # Entrada principal, registro de rutas
+│       ├── attachments/     # Imágenes adjuntas: recodificado, cuotas, limpieza
+│       ├── config/          # Variables de entorno, base de datos, logger, subidas
+│       ├── controllers/     # auth, account, password, reminder, note/, usergroup/
+│       ├── email/           # Cola de correos y su worker
+│       ├── errors/          # AppError y derivadas
+│       ├── media/           # Sesión de medios (imágenes privadas)
+│       ├── middleware/      # auth, csrf, validate, rateLimiter, errorHandler...
+│       ├── migrator/        # Ejecutor de migraciones
+│       ├── reminders/       # Recordatorios y repeticiones
+│       ├── routes/
+│       ├── services/        # Sesiones, correo, grupos, invitaciones...
+│       ├── validation/schemas/  # Esquemas Zod
+│       ├── app.ts           # Express: middlewares y rutas
+│       └── index.ts         # Arranque, tareas en segundo plano y apagado
 ├── frontend/
 │   └── src/
-│       ├── components/
-│       │   ├── Layout/      # Header
-│       │   ├── Notes/       # NoteCard, NotesGrid, CreateNoteForm, ShareNote...
-│       │   ├── Reminders/   # ReminderCard, ReminderForm, CalendarGrid, WeekView...
-│       │   └── UserGroups/  # GroupNotes, AddMemberModal, CreateGroupModal...
-│       ├── contexts/        # AuthContext, NotesContext, SettingsContext
-│       ├── hooks/           # useNotes, useUserGroups, useNoteGroups, useProfileImage...
-│       ├── pages/           # Login, Notes, Reminders, Groups, Trash, settings...
-│       ├── services/        # api.ts (axios + interceptores JWT), auth.ts
-│       ├── styles/          # CSS por página
-│       ├── types/           # Interfaces TypeScript globales
-│       └── utils/           # exportHelpers, printDocument...
+│       ├── components/      # Layout, Auth, Notes, Reminders, UserGroups
+│       ├── contexts/        # Auth, Folders, Notes, Settings
+│       ├── hooks/
+│       ├── pages/           # Home, Login, Notes, Reminders, Groups, Trash, settings...
+│       ├── services/        # api.ts (axios), sesión, adjuntos...
+│       ├── styles/
+│       └── utils/
+├── e2e/                     # Pruebas Playwright
+├── scripts/                 # gate.sh y e2e.sh
 ├── docs/
 │   ├── architecture.md      # Arquitectura técnica y decisiones de diseño
 │   ├── documentation.md     # Referencia de la API REST y guía funcional
+│   ├── despliegue.md        # Despliegue, copias y restauración
 │   └── pending-tasks.md     # Tareas pendientes y deuda técnica
-└── docker-compose.yml       # postgres, migrate, backend y frontend
+└── docker-compose.yml       # postgres, migrate, uploads-perms, backend y frontend
 ```
 
 ---
@@ -231,6 +235,7 @@ subidos a nombre del usuario sin privilegios del backend), `migrate`, `backend` 
 en `127.0.0.1:8080` (`FRONTEND_BIND` y `FRONTEND_PORT` lo cambian):
 
 ```bash
+cp .env.docker.example .env   # rellena al menos DB_PASSWORD, JWT_SECRET y API_URL
 docker compose up -d
 ```
 

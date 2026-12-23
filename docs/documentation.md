@@ -1,486 +1,416 @@
 # Documentación funcional y de referencia — Olympus Scribe
 
-Esta documentación describe cómo se usa la aplicación de extremo a extremo: configuración, funcionalidades, contratos de la API REST por dominio y referencia del frontend. Para el diseño técnico y diagramas de capas, ver [`architecture.md`](./architecture.md). Para incidencias y deuda técnica, ver [`pending-tasks.md`](./pending-tasks.md).
-
-> Fecha del análisis: 2026-05-31
-> Versión analizada: rama `rodrigo` (`f3e3d47`).
+Manual de funcionamiento, configuración, API REST y operación del proyecto. Complementa al documento de [`architecture.md`](./architecture.md) con la vista funcional y práctica.
 
 ---
 
 ## Índice
 
-1. [Puesta en marcha local](#1-puesta-en-marcha-local)
+1. [Puesta en marcha](#1-puesta-en-marcha)
 2. [Variables de entorno](#2-variables-de-entorno)
-3. [Modelo conceptual de la aplicación](#3-modelo-conceptual-de-la-aplicación)
-4. [Flujos de uso end-to-end](#4-flujos-de-uso-end-to-end)
-5. [Referencia de la API REST](#5-referencia-de-la-api-rest)
-6. [Referencia del frontend](#6-referencia-del-frontend)
+3. [Modelo conceptual del producto](#3-modelo-conceptual-del-producto)
+4. [Flujos principales](#4-flujos-principales)
+5. [API REST](#5-api-rest)
+6. [Frontend](#6-frontend)
 7. [Pruebas](#7-pruebas)
-8. [Scripts disponibles](#8-scripts-disponibles)
+8. [Scripts útiles](#8-scripts-útiles)
 9. [Despliegue](#9-despliegue)
 
 ---
 
-## 1. Puesta en marcha local
+## 1. Puesta en marcha
 
-### 1.1 Requisitos previos
+### 1.1 Requisitos
 
-- Node.js ≥ 18 (LTS recomendado).
-- npm ≥ 9.
-- PostgreSQL ≥ 14 (16 en producción Docker) accesible local o remoto.
-- Cuenta de Gmail con **app password** habilitada (para envío de emails).
+- Node.js 24
+- PostgreSQL 16
+- npm
+- Para enviar correo: una cuenta de Gmail con App Password o un servidor SMTP
 
-### 1.2 Pasos
+Con Docker basta Docker Compose: ver [`despliegue.md`](./despliegue.md).
+
+### 1.2 Base de datos
+
+Crea una base de datos vacía en PostgreSQL. El esquema lo aplican las migraciones de `backend/migrations/` (000 a 016) con `npm run migrate`; ver `backend/migrations/README.md`.
+
+### 1.3 Instalación local
 
 ```bash
-# 1. Clonar el repositorio
-git clone <url>
-cd TFG-gestor-notas-Rodrigo-Juanjo
-
-# 2. Instalar dependencias del backend
+# Backend
 cd backend
-npm install
-cp .env.example .env   # rellenar valores (ver §2)
+npm ci
+cp .env.example .env    # y rellénalo
+npm run migrate
+npm run dev             # http://localhost:3001
 
-# 3. Levantar PostgreSQL (opción A: Docker)
-cd ..
-cp .env.docker.example .env.docker
-docker compose --env-file .env.docker up -d
-
-# Alternativa (opción B: PostgreSQL ya instalado)
-psql -U <usuario> -d <bd> -f database.sql
-
-# 4. Instalar dependencias del frontend
-cd frontend
-npm install
-echo "REACT_APP_API_URL=http://localhost:3001/api" > .env
-
-# 5. Ejecutar en dos terminales
-# Terminal 1 (backend)
-cd backend && npm run dev    # http://localhost:3001
-# Terminal 2 (frontend)
-cd frontend && npm start     # http://localhost:3000
+# Frontend
+cd ../frontend
+npm ci
+npm start               # http://localhost:3000
 ```
-
-Al arrancar, el backend crea los subdirectorios de uploads que falten (`UPLOADS_DIR`, por defecto `backend/uploads`).
-
-### 1.3 Inicialización de la BD por Docker
-
-Cuando se levanta el contenedor por primera vez, PostgreSQL ejecuta automáticamente el esquema. docker-compose monta el `database.sql` de la raíz (la única fuente del esquema) en `/docker-entrypoint-initdb.d/01_schema.sql`, que crea todas las tablas, vistas, índices, triggers y datos del lookup `reminder_status`.
-
-> Si necesitas reiniciar la BD desde cero: `docker compose down -v` borra el volumen `postgres_data`.
 
 ---
 
 ## 2. Variables de entorno
 
-### 2.1 Backend (`backend/.env`)
+### 2.1 Backend
 
-| Variable             | Tipo    | Default     | Descripción                                                          |
-| -------------------- | ------- | ----------- | -------------------------------------------------------------------- |
-| `PORT`               | int     | 3001        | Puerto HTTP del servidor Express                                      |
-| `NODE_ENV`           | string  | development | Controla CORS, rate limit, formato de logs                            |
-| `DB_HOST`            | string  | —           | Host de PostgreSQL                                                    |
-| `DB_PORT`            | int     | 5432        | Puerto de PostgreSQL                                                  |
-| `DB_USER`            | string  | —           | Usuario PostgreSQL                                                    |
-| `DB_PASSWORD`        | string  | —           | Password PostgreSQL                                                   |
-| `DB_NAME`            | string  | —           | Base de datos                                                         |
-| `JWT_SECRET`         | string  | —           | Secreto HMAC para firmar JWT (≥ 32 caracteres aleatorios)             |
-| `FRONTEND_URL`       | string  | http://localhost:3000 | Origen autorizado por CORS en desarrollo                |
-| `APP_URL`            | string  | —           | URL pública del frontend (usada en emails y links)                   |
-| `APP_URL_2`          | string  | —           | URL alternativa (p. ej., dominio de prueba)                          |
-| `EMAIL_USER`         | string  | —           | Cuenta Gmail emisora                                                  |
-| `EMAIL_APP_PASSWORD` | string  | —           | App password de Gmail                                                 |
-| `UPLOADS_DIR`        | string  | uploads     | Raíz de los ficheros subidos (relativa al directorio de trabajo)     |
-| `LOG_LEVEL`          | string  | info        | `debug`/`info`/`warn`/`error`                                         |
+Se validan al arrancar (`backend/src/config/env.ts`). La plantilla comentada es `backend/.env.example`.
 
-### 2.2 Frontend (`frontend/.env`)
+| Variable                                        | Por defecto             | Descripción                                             |
+| ----------------------------------------------- | ----------------------- | ------------------------------------------------------- |
+| `NODE_ENV`                                      | `development`           | En un despliegue, `production`                          |
+| `PORT`                                          | `3001`                  | Puerto del API                                          |
+| `LOG_LEVEL`                                     | `info`                  | `debug`, `info`, `warn` o `error`                       |
+| `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`  | obligatorias            | Conexión a PostgreSQL                                   |
+| `DB_PORT`                                       | `5432`                  |                                                         |
+| `DB_SSL`, `DB_SSL_CA`                           | `false`                 | TLS hacia PostgreSQL                                    |
+| `PG_POOL_MAX`, `PG_IDLE_TIMEOUT`, `PG_CONN_TIMEOUT` | `10`, `30000`, `2000` | Pool de conexiones                                     |
+| `JWT_SECRET`                                    | obligatoria             | Mínimo 32 caracteres                                    |
+| `API_URL`                                       | obligatoria en producción | URL absoluta del API, con `/api`                      |
+| `ALLOWED_ORIGINS`                               | obligatoria en producción | Orígenes para CORS y CSRF, separados por comas        |
+| `FRONTEND_URL`, `APP_URL`                       | -                       | URL del frontend; `APP_URL` va en los enlaces de correo |
+| `APP_URL_2`                                     | -                       | Base de las imágenes de notas de grupo                  |
+| `UPLOADS_DIR`                                   | `uploads`               | Raíz de los ficheros subidos                            |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`         | -, `587`, `false`       | Servidor SMTP propio                                    |
+| `SMTP_USER`, `SMTP_PASS`                        | -                       | Las dos o ninguna                                       |
+| `EMAIL_USER`, `EMAIL_APP_PASSWORD`              | -                       | Gmail cuando no hay `SMTP_HOST`                         |
+| `MAIL_FROM`                                     | `EMAIL_USER`            | Remitente                                               |
+| `RATE_LIMIT_*`                                  | ver `.env.example`      | Máximos y ventanas de los límites                       |
+| `ATTACHMENTS_WORKER_PAUSED`, `B_ATTACHMENTS_CUTOVER`, `B_PREFLIGHT_SCAN_TIMEOUT_MS` | - | Operación de adjuntos           |
 
-| Variable            | Default                       | Descripción                                  |
-| ------------------- | ----------------------------- | -------------------------------------------- |
-| `REACT_APP_API_URL` | http://localhost:3001/api     | URL base de la API; se incrusta en el build |
+El formulario de contacto llega siempre a `EMAIL_USER`.
 
-> Solo las variables que empiezan por `REACT_APP_` se exponen al bundle.
+### 2.2 Frontend
 
-### 2.3 Docker (`.env.docker`)
+| Variable       | Descripción                                           |
+| -------------- | ----------------------------------------------------- |
+| `VITE_API_URL` | URL del API, por ejemplo `http://localhost:3001/api`. Se fija al construir |
 
-| Variable      | Default                | Descripción                  |
-| ------------- | ---------------------- | ---------------------------- |
-| `DB_USER`     | olympus                | Usuario del contenedor       |
-| `DB_PASSWORD` | olympus_dev_password   | Password del contenedor      |
-| `DB_NAME`     | olympus_scribe         | Nombre de la base de datos   |
-| `DB_PORT`     | 5432                   | Puerto expuesto al host      |
+### 2.3 Docker
 
----
-
-## 3. Modelo conceptual de la aplicación
-
-### 3.1 Entidades principales
-
-- **Usuario**: cuenta personal, con perfil, foto, ajustes y credenciales.
-- **Nota personal**: pertenece a un usuario; admite título, contenido enriquecido (texto plano + listas), color, hasta 10 imágenes adjuntas, fijado (pin), marcado y eliminación lógica con papelera (TTL 30 días).
-- **Grupo de notas personal**: carpeta propia para organizar notas; no tiene miembros, sólo agrupación visual.
-- **Nota compartida**: una nota personal compartida con otro usuario, con flag `can_edit` y `include_images`.
-- **Grupo de usuarios**: espacio colaborativo con miembros (`owner`/`admin`/`member`) y notas propias de grupo.
-- **Nota de grupo**: nota visible para todos los miembros del grupo; pueden tener autor distinto.
-- **Recordatorio**: evento personal con fecha/hora, estado (pendiente/completado/cancelado), envío opcional por email y recurrencia (frecuencia + intervalo + fecha fin).
-- **Token de recuperación**: token de un solo uso para reset de contraseña (TTL 1 h).
-- **Tokens de sesión**: access JWT (1 h) + refresh JWT (7 d) persistido en BD; blacklist en `revoked_tokens`.
-
-### 3.2 Roles dentro de un grupo de usuarios
-
-| Rol      | Crear/editar/borrar notas | Gestionar miembros        | Eliminar el grupo | Transferir propiedad |
-| -------- | ------------------------- | ------------------------- | ----------------- | -------------------- |
-| `owner`  | Sí                        | Sí (también owner)       | Sí                | Sí                   |
-| `admin`  | Sí                        | Sí (no a otros admins)    | No                | No                   |
-| `member` | Sí (solo sus notas)       | No                        | No                | No                   |
-
-El owner es único y obligatorio. Para salir del grupo siendo owner es necesario transferir la propiedad primero.
+Compose lee un `.env` en la raíz, copiado de `.env.docker.example`. En ese fichero la URL del API del frontend se llama `REACT_APP_API_URL`; compose la pasa al build como `VITE_API_URL`. El detalle está en [`despliegue.md`](./despliegue.md).
 
 ---
 
-## 4. Flujos de uso end-to-end
+## 3. Modelo conceptual del producto
 
-### 4.1 Registro y primer login
+### 3.1 Entidades
 
-1. Usuario rellena el formulario en `/login` (componente `Login.tsx`).
-2. El frontend valida fortaleza de contraseña con `PasswordStrengthIndicator`.
-3. `POST /api/auth/register` crea el usuario (Zod valida formato, bcrypt hashea password).
-4. `POST /api/auth/login` devuelve `{ accessToken, refreshToken, user }`.
-5. `AuthContext` persiste tokens en `localStorage` y redirige a `/notes`.
+- **Usuario**: cuenta con email, nombre de usuario, imagen de perfil y ajustes.
+- **Nota**: título, contenido, color e imágenes. Se puede fijar, marcar y enviar a la papelera, que se purga a los 30 días.
+- **Carpeta**: agrupa notas propias; una nota puede estar en varias.
+- **Recordatorio**: fecha, con o sin hora, estado (pendiente, completado, cancelado), aviso previo, repetición, lista de pasos, y nota o carpeta enlazadas. Puede avisar por correo.
+- **Compartición**: una nota propia compartida con otro usuario, con permiso de solo lectura o edición, con o sin imágenes.
+- **Grupo**: espacio colaborativo con miembros, invitaciones y notas propias del grupo.
 
-### 4.2 Recuperación de contraseña
+### 3.2 Roles en grupos
 
-1. Usuario pulsa “¿Has olvidado tu contraseña?” en `/login` → navega a `/forgot-password`.
-2. `POST /api/password/request-reset` con el email. Backend genera un token aleatorio de 40 bytes hex, lo guarda en `password_reset_tokens` (TTL 1 h) y envía email con un link `${APP_URL}/reset-password/<token>`.
-3. Usuario abre el link → `GET /api/password/validate-token/:token` confirma vigencia.
-4. Usuario introduce nueva contraseña → `POST /api/password/reset` con `{ token, newPassword }`. Backend actualiza el hash y marca el token como `used = true`.
+| Acción                              | owner | admin | member |
+| ----------------------------------- | :---: | :---: | :----: |
+| Ver y crear notas                   |  sí   |  sí   |   sí   |
+| Editar o borrar notas propias       |  sí   |  sí   |   sí   |
+| Editar o borrar notas de otros      |  sí   |  sí   |   no   |
+| Invitar y revocar invitaciones      |  sí   |  sí   |   no   |
+| Cambiar nombre y descripción        |  sí   |  sí   |   no   |
+| Expulsar miembros                   |  sí   |  sí (solo rol member) |   no   |
+| Cambiar roles                       |  sí   |  no   |   no   |
+| Transferir o eliminar el grupo      |  sí   |  no   |   no   |
 
-### 4.3 Creación y compartición de una nota
-
-1. Usuario crea nota en `/notes` (`CreateNoteForm` → `POST /api/notes`).
-2. (Opcional) Subir imágenes vía `POST /api/notes/upload-image` (multer). El controller devuelve la URL relativa que el usuario incluye en el array `images` de la nota.
-3. Compartir: `POST /api/notes/share` con `{ noteId, sharedWithId, canEdit, includeImages }`. El destinatario ve la nota en la pestaña “Notas compartidas”.
-4. Modificar permisos: `PUT /api/notes/:id/share-permissions`.
-5. El destinatario edita (si `can_edit = true`) con `PUT /api/notes/shared-notes/:id`.
-
-### 4.4 Trabajo en grupo colaborativo
-
-1. Owner crea el grupo en `/groups` (`POST /api/user-groups`).
-2. Invita a usuarios por nombre (`POST /api/user-groups/:id/members`) o por email (`POST /api/user-groups/:id/invite`, envía email con link).
-3. Los miembros crean notas con `POST /api/user-groups/:id/notes`.
-4. Admin/owner cambian roles con `PUT /api/user-groups/:id/members/:userId/role`.
-5. Para abandonar el grupo: `POST /api/user-groups/:id/leave`. Si eres owner, debes hacer primero `POST /api/user-groups/:id/transfer-ownership`.
-
-### 4.5 Recordatorios con notificación por email
-
-1. Usuario crea recordatorio en `/reminders` con `POST /api/reminders` (incluye `send_email: true` y `date_time`).
-2. `setupEmailScheduler()` consulta periódicamente recordatorios pendientes próximos.
-3. Envío con `Nodemailer` + plantilla `templates/emails/reminder.ejs`.
-4. El estado se mueve a “completado” cuando el usuario lo confirma (`PATCH /api/reminders/:id/status`).
-
-### 4.6 Papelera
-
-1. `DELETE /api/notes/:id` aplica soft delete (marca `is_deleted = true`, fija `deleted_at`).
-2. Listado: `GET /api/notes/trash`.
-3. Restaurar: `POST /api/notes/trash/:id/restore`.
-4. Vaciar manualmente: `DELETE /api/notes/trash/empty`.
-5. Limpieza automática: `setupTrashCleanup` (cron `0 3 * * *`) borra notas con `is_deleted = true` y `deleted_at < NOW() - 30 days`.
+Cada grupo tiene un único propietario. Para salir, el propietario transfiere el grupo o nombra sucesor.
 
 ---
 
-## 5. Referencia de la API REST
+## 4. Flujos principales
 
-Prefijo común: `/api`. Todas las respuestas tienen forma `{ success: boolean, data?: T, error?: { message, code?, errors? } }`. Las cabeceras esperan `Authorization: Bearer <accessToken>` salvo donde se indique.
+### 4.1 Registro e inicio de sesión
+
+1. `POST /api/auth/register` crea la cuenta (no inicia sesión).
+2. `POST /api/auth/login` devuelve el token de acceso y deja las cookies de refresh y de medios.
+3. El frontend guarda el token solo en memoria y lo envía como `Authorization: Bearer`.
+4. Al caducar (10 min) o al recargar, `POST /api/auth/refresh` lo renueva con la cookie. La sesión dura 7 días.
+
+### 4.2 Crear y editar una nota
+
+1. Las imágenes se suben primero (`POST /api/notes/upload-image`) y quedan pendientes.
+2. La nota se crea o edita con sus `attachmentIds`.
+3. La edición envía la `version` leída; si otra persona la cambió, se responde 409 `NOTE_CONFLICT` con la nota actual.
+4. Borrar la manda a la papelera; desde allí se restaura o se vacía.
+
+### 4.3 Compartir una nota
+
+1. Se busca al destinatario por su nombre de usuario exacto.
+2. `POST /api/notes/share` con `noteId`, `recipientUserId`, `canEdit` e `includeImages`.
+3. El propietario puede cambiar o retirar el permiso; el destinatario puede quitarse la nota.
+
+### 4.4 Grupos e invitaciones
+
+1. Quien crea el grupo es su propietario.
+2. Invitar (`POST /api/user-groups/:id/members`) crea una invitación que caduca a los 7 días.
+3. El destinatario la acepta o la rechaza; mientras esté pendiente puede revocarse.
+
+### 4.5 Recordatorios y avisos por email
+
+1. Se crea con fecha (no pasada) y, si se quiere, aviso por correo, aviso previo y repetición (diaria, semanal, mensual o anual).
+2. Un worker encola el correo cuando toca y otro lo envía, con reintentos.
+3. La página ofrece vista de lista (con calendario mensual) y vista de semana.
+4. Al borrar uno repetido se elige: solo ese o toda la serie.
+
+### 4.6 Recuperar la contraseña
+
+1. `POST /api/password/request-reset` con el email.
+2. Llega un enlace a `/reset-password#token=...`, de un solo uso y válido 1 hora.
+3. `POST /api/password/validate-token` y después `POST /api/password/reset` con `token` y `newPassword`.
+4. Se cierran las sesiones abiertas.
+
+---
+
+## 5. API REST
+
+Prefijo `/api`. Salvo registro, login, refresh, logout, contacto, recuperación y health, las rutas exigen `Authorization: Bearer`; `/api/media` usa la cookie de medios. Las peticiones que modifican necesitan además `X-Requested-With: XMLHttpRequest` y un `Origin` permitido.
+
+Errores:
+
+```json
+{ "success": false, "error": { "message": "...", "code": "..." } }
+```
+
+Los de validación son 400 `VALIDATION_ERROR` e incluyen la lista de campos en `errors`. Los límites responden 429 con `Retry-After`.
+
+`GET /api/health` responde 200, o 503 si no hay base de datos.
 
 ### 5.1 Autenticación (`/api/auth`)
 
-| Método | Ruta            | Middleware                                | Body                                  | Descripción                                    |
-| ------ | --------------- | ----------------------------------------- | ------------------------------------- | ---------------------------------------------- |
-| POST   | `/register`     | `registerLimiter`, `validate(registerSchema)` | `{ email, username, password }`       | Crea usuario; password ≥ 8 con may/min/núm    |
-| POST   | `/login`        | `loginLimiter`, `validate(loginSchema)`   | `{ email, password }`                 | Devuelve `accessToken`, `refreshToken`, `user` |
-| POST   | `/refresh`      | —                                         | `{ refreshToken }`                    | Devuelve un nuevo `accessToken`                |
-| POST   | `/logout`       | `authenticateToken`                       | `{ refreshToken? }`                   | Revoca access token y elimina el refresh      |
+| Método | Ruta        | Descripción                              |
+| ------ | ----------- | ---------------------------------------- |
+| POST   | `/register` | `{username, email, password}`, 201       |
+| POST   | `/login`    | `{email, password}`                      |
+| POST   | `/refresh`  | Nuevo token de acceso a partir de la cookie |
+| POST   | `/logout`   | Revoca la sesión                         |
 
-### 5.2 Recuperación de contraseña (`/api/password`)
+### 5.2 Notas (`/api/notes`)
 
-| Método | Ruta                       | Middleware                                                          | Body                          | Descripción                              |
-| ------ | -------------------------- | ------------------------------------------------------------------- | ----------------------------- | ---------------------------------------- |
-| POST   | `/request-reset`           | `passwordResetLimiter`, `validate(requestResetSchema)`              | `{ email }`                   | Genera token y envía email               |
-| GET    | `/validate-token/:token`   | —                                                                   | —                             | Comprueba si el token sigue siendo válido |
-| POST   | `/reset`                   | `passwordResetConfirmLimiter`, `validate(resetPasswordSchema)`      | `{ token, newPassword }`      | Establece nueva contraseña               |
+| Método | Ruta                                  | Descripción                        |
+| ------ | ------------------------------------- | ---------------------------------- |
+| GET    | `/`                                   | Lista (`page`, `limit` hasta 100, `paginate`) |
+| POST   | `/`                                   | Crear                              |
+| PUT    | `/:id`                                | Editar (con `version`)             |
+| DELETE | `/:id`                                | Enviar a la papelera               |
+| PATCH  | `/:id/pin`, `/:id/mark`               | Fijar y marcar                     |
+| POST   | `/unmark-all`, `/bulk-delete`         | Acciones en lote                   |
+| GET    | `/trash`, `/trash-policy`             | Papelera y plazo                   |
+| POST   | `/trash`, `/trash/:id/restore`        | Enviar varias y restaurar          |
+| DELETE | `/trash/empty`                        | Vaciar                             |
+| GET    | `/users?query=`                       | Buscar usuario por nombre exacto   |
+| POST   | `/share`                              | Compartir                          |
+| GET    | `/shared-notes`                       | Compartidas conmigo                |
+| PUT    | `/shared-notes/:id`                   | Editar una compartida              |
+| DELETE | `/shared-notes/:id/permission`        | Quitarme una compartida            |
+| PUT    | `/:id/share-permissions`              | Cambiar permisos                   |
+| GET, POST | `/:id/permissions`                 | Ver y añadir permisos              |
+| PATCH, DELETE | `/:id/permissions/:recipientUserId` | Cambiar o retirar un permiso    |
+| GET, POST | `/sort-preferences`                | Orden preferido                    |
 
-### 5.3 Cuenta (`/api/account`)
+### 5.3 Carpetas (`/api/groups`)
 
-Todos los endpoints requieren `authenticateToken`.
+| Método | Ruta                       | Descripción                |
+| ------ | -------------------------- | -------------------------- |
+| GET    | `/`                        | Listar                     |
+| POST   | `/`                        | Crear `{name, color, noteIds}` |
+| PUT    | `/:id`                     | Editar `{name, color}`     |
+| DELETE | `/:id`                     | Eliminar                   |
+| PUT    | `/reorder`                 | Ordenar `{groupIds}`       |
+| POST   | `/add-note`                | Añadir `{groupId, noteId}` |
+| DELETE | `/:groupId/notes/:noteId`  | Quitar una nota            |
 
-| Método | Ruta                     | Middleware adicional       | Body                                                | Descripción                                       |
-| ------ | ------------------------ | -------------------------- | --------------------------------------------------- | ------------------------------------------------- |
-| GET    | `/profile`               | —                          | —                                                   | Devuelve `{ id, email, username, profile_image }` |
-| PUT    | `/update`                | `validate(updateUserSchema)` | `{ username?, email?, newPassword?, currentPassword? }` | Actualiza datos personales (currentPassword requerido si cambia password) |
-| DELETE | `/delete`                | —                          | `{ password }`                                      | Elimina la cuenta tras confirmar password         |
-| GET    | `/settings`              | —                          | —                                                   | Preferencias (tema, idioma, sort, notificaciones) |
-| PUT    | `/settings`              | —                          | `{ theme?, language?, defaultNoteSort?, ... }`     | Actualiza preferencias                            |
-| POST   | `/upload-profile-image`  | `upload (multer)`          | multipart `image`                                   | Sube foto de perfil (límite 25 MB)                |
+### 5.4 Grupos colaborativos (`/api/user-groups`)
 
-### 5.4 Notas — CRUD (`/api/notes`)
+| Método        | Ruta                                             | Descripción                        |
+| ------------- | ------------------------------------------------ | ---------------------------------- |
+| GET, POST     | `/`                                              | Listar y crear                     |
+| GET, PUT      | `/:id`                                           | Ver y editar                       |
+| DELETE        | `/:id`                                           | Eliminar `{password, confirmAllContent: true}` |
+| PUT           | `/:id/rename`, `/:id/description`                | Nombre y descripción               |
+| GET, POST     | `/:id/members`                                   | Miembros; POST invita              |
+| DELETE        | `/:id/members/:userId`                           | Expulsar                           |
+| PUT           | `/:id/members/:userId/role`                      | `{role: admin o member}`           |
+| GET           | `/invitations`                                   | Mis invitaciones                   |
+| POST          | `/invitations/:invitationId/accept`, `.../reject` | Responder                         |
+| GET           | `/:id/invitations`                               | Invitaciones del grupo             |
+| POST          | `/:id/invitations/:invitationId/revoke`          | Revocar                            |
+| GET, POST     | `/:id/notes`                                     | Notas del grupo                    |
+| GET, PUT, DELETE | `/:id/notes/:noteId`                          | Una nota                           |
+| PATCH         | `/:id/notes/:noteId/pin`                         | Fijar                              |
+| GET           | `/:id/search-users?q=`                           | Buscar a quién invitar             |
+| POST          | `/:id/leave`                                     | Salir (`successorId`, `password` si procede) |
+| POST          | `/:id/transfer-ownership`                        | `{newOwnerId, password}`           |
 
-Todos los endpoints requieren `authenticateToken`.
+### 5.5 Recordatorios (`/api/reminders`)
 
-| Método | Ruta                            | Middleware adicional                            | Body / Query                                          | Descripción                                       |
-| ------ | ------------------------------- | ----------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------- |
-| POST   | `/`                             | `validate(createNoteSchema)`                    | `{ title, content?, color?, images? }`                | Crea nota                                          |
-| GET    | `/`                             | —                                               | `?page&limit&sortBy&sortDir&paginate`                 | Lista notas activas con paginación                |
-| PUT    | `/:id`                          | `validate(updateNoteSchema)`                    | `{ title?, content?, color?, images? }`               | Actualiza campos (parcial)                        |
-| DELETE | `/:id`                          | —                                               | —                                                     | Soft delete si activa; hard delete si ya en papelera |
-| PATCH  | `/:id/pin`                      | —                                               | —                                                     | Alterna `is_pinned`                                |
-| PATCH  | `/:id/mark`                     | —                                               | —                                                     | Alterna `is_marked`                                |
-| POST   | `/unmark-all`                   | —                                               | —                                                     | Desmarca todas las notas del usuario              |
-| GET    | `/trash`                        | —                                               | —                                                     | Notas en papelera                                  |
-| POST   | `/trash/:id/restore`            | —                                               | —                                                     | Restaura una nota de la papelera                  |
-| DELETE | `/trash/empty`                  | —                                               | —                                                     | Vacía la papelera del usuario                     |
-| GET    | `/sort-preferences`             | —                                               | —                                                     | Devuelve `defaultNoteSort`, `defaultNoteSortDirection` |
-| POST   | `/sort-preferences`             | —                                               | `{ sortBy, sortDir }`                                 | Guarda preferencias de ordenación                 |
-| POST   | `/upload-image`                 | `upload (multer)`, `handleMulterError`          | multipart `image`                                     | Sube imagen de nota                               |
+| Método | Ruta                    | Descripción                                  |
+| ------ | ----------------------- | -------------------------------------------- |
+| GET    | `/?startDate&endDate`   | Los de un intervalo                          |
+| POST   | `/`                     | Crear                                        |
+| GET    | `/pending`, `/done`     | Pendientes y terminados (`cursor`)           |
+| GET    | `/search?query`         | Buscar                                       |
+| GET    | `/:id`                  | Detalle                                      |
+| PUT    | `/:id`                  | Editar                                       |
+| PATCH  | `/:id/status`           | `{statusId}` de 1 a 3                        |
+| PATCH  | `/:id/steps/:stepId`    | `{done}`                                     |
+| DELETE | `/:id?scope=one\|all`   | Borrar uno o la serie                        |
 
-### 5.5 Notas compartidas (`/api/notes`)
+Campos al crear: `title`, `dateTime`, `hasTime`, `sendEmail` y, opcionales, `description`, `statusId`, `noticeBefore`, `folderId`, `noteId`, `steps` (hasta 50) y `repeat` (`freq`, `every`, `days`, `until`). Una fecha pasada responde `REMINDER_IN_PAST`.
 
-| Método | Ruta                              | Middleware                | Body / Query                                       | Descripción                                                   |
-| ------ | --------------------------------- | ------------------------- | -------------------------------------------------- | ------------------------------------------------------------- |
-| POST   | `/share`                          | `authenticateToken`       | `{ noteId, sharedWithId, canEdit, includeImages }` | Crea o actualiza el sharing si ya existe                       |
-| GET    | `/shared-notes`                   | `authenticateToken`       | —                                                  | Notas que otros usuarios comparten conmigo                    |
-| PUT    | `/:id/share-permissions`          | `authenticateToken`       | `{ canEdit, includeImages }`                       | Cambia los permisos de una nota compartida (sólo owner)       |
-| PUT    | `/shared-notes/:id`               | `authenticateToken`       | `{ title?, content?, images? }`                    | Edición por destinatario (requiere `can_edit = true`)         |
-| GET    | `/users?query=...`                | `authenticateToken`       | `?query`                                           | Busca usuarios por username (no devuelve email)               |
+### 5.6 Cuenta (`/api/account`)
 
-### 5.6 Grupos de notas personales (`/api/groups`)
+| Método | Ruta                | Descripción                                         |
+| ------ | ------------------- | --------------------------------------------------- |
+| GET    | `/profile`          | Perfil                                              |
+| PUT    | `/update`           | `username`, `email`, `newPassword`; exige `currentPassword` |
+| GET, PUT | `/settings`       | `theme`, `notifications_enabled`, `language`        |
+| POST   | `/deletion-preview` | `{password}`; grupos pendientes de resolver         |
+| DELETE | `/delete`           | `{password}`                                        |
 
-Definidos en `routes/noteGroupRoutes.ts`. Todos requieren `authenticateToken`.
+Cambiar la contraseña cierra todas las sesiones.
 
-| Método | Ruta                              | Body                                  | Descripción                                       |
-| ------ | --------------------------------- | ------------------------------------- | ------------------------------------------------- |
-| GET    | `/`                               | —                                     | Lista grupos del usuario                          |
-| POST   | `/`                               | `{ name, color }`                     | Crea grupo                                         |
-| PUT    | `/:id`                            | `{ name?, color?, position? }`        | Actualiza grupo                                    |
-| DELETE | `/:id`                            | —                                     | Elimina grupo                                      |
-| PUT    | `/reorder`                        | `{ orderedIds: [...] }`               | Reordena la lista de grupos                       |
-| POST   | `/add-note`                       | `{ groupId, noteId }`                 | Añade nota a grupo (tabla puente `note_group_items`) |
-| DELETE | `/:groupId/notes/:noteId`         | —                                     | Quita nota del grupo                              |
-| POST   | `/notes/upload-image`             | multipart `image`                     | Sube imagen para nota de grupo personal           |
-| DELETE | `/notes/:noteId/images/:imageIndex` | —                                   | Elimina la imagen N de una nota de grupo personal |
+### 5.7 Recuperación de contraseña (`/api/password`)
 
-### 5.7 Grupos de usuarios colaborativos (`/api/user-groups`)
+| Método | Ruta              | Cuerpo                  |
+| ------ | ----------------- | ----------------------- |
+| POST   | `/request-reset`  | `{email}`               |
+| POST   | `/validate-token` | `{token}`               |
+| POST   | `/reset`          | `{token, newPassword}`  |
 
-Todos requieren `authenticateToken`.
+### 5.8 Contacto (`/api/contact`)
 
-| Método | Ruta                                          | Body / Query                              | Descripción                                                          |
-| ------ | --------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------- |
-| GET    | `/`                                           | —                                         | Grupos en los que el usuario es miembro                              |
-| POST   | `/`                                           | `{ name, description? }`                  | Crea grupo (creator pasa a `owner`)                                  |
-| GET    | `/:id`                                        | —                                         | Detalle del grupo (sólo si es miembro)                               |
-| PUT    | `/:id`                                        | `{ name?, description? }`                 | Actualiza grupo                                                      |
-| DELETE | `/:id`                                        | —                                         | Borra el grupo (sólo owner)                                          |
-| PUT    | `/:id/rename`                                 | `{ name }`                                | Renombra                                                             |
-| PUT    | `/:id/description`                            | `{ description }`                         | Actualiza descripción                                                |
-| GET    | `/:id/members`                                | —                                         | Lista miembros (id, username, role, joined_at)                       |
-| POST   | `/:id/members`                                | `{ username, role }`                      | Añade miembro existente (rol `admin` o `member`)                     |
-| DELETE | `/:id/members/:userId`                        | —                                         | Expulsa miembro (admin no puede expulsar a owner ni a otros admins)  |
-| PUT    | `/:id/members/:userId/role`                   | `{ role }`                                | Cambia rol (sólo admin/owner; no se cambia uno mismo)                |
-| POST   | `/:id/invite`                                 | `{ email }`                               | Invita por email (envía link)                                        |
-| GET    | `/:id/search-users?query=...`                 | `?query`                                  | Busca usuarios para invitar (excluye miembros actuales)              |
-| POST   | `/:id/leave`                                  | —                                         | Abandona el grupo (owner debe transferir antes)                      |
-| POST   | `/:id/transfer-ownership`                     | `{ newOwnerId }`                          | Transfiere ownership a otro miembro                                  |
-| GET    | `/:id/notes`                                  | —                                         | Notas del grupo                                                      |
-| POST   | `/:id/notes`                                  | `{ title, content?, color?, images? }`    | Crea nota de grupo (autor = usuario actual)                          |
-| GET    | `/:id/notes/:noteId`                          | —                                         | Detalle de una nota de grupo                                         |
-| PUT    | `/:id/notes/:noteId`                          | `{ title?, content?, color?, images? }`   | Edita nota                                                           |
-| DELETE | `/:id/notes/:noteId`                          | —                                         | Elimina nota de grupo                                                |
-| PATCH  | `/:id/notes/:noteId/pin`                      | —                                         | Alterna fijado                                                       |
-| POST   | `/:id/notes/upload-image`                     | multipart `image`                         | Sube imagen para nota de grupo                                       |
+`POST /` con `{name, email, message}`.
 
-### 5.8 Recordatorios (`/api/reminders`)
+### 5.9 Imágenes adjuntas
 
-Todos requieren `authenticateToken`.
+| Método | Ruta                                                                    | Descripción               |
+| ------ | ----------------------------------------------------------------------- | ------------------------- |
+| POST   | `/notes/upload-image`, `/account/upload-profile-image`                  | Subir                     |
+| POST   | `/user-groups/:groupId/notes/upload-image`                              | Subir a un grupo          |
+| POST   | `/notes/:noteId/attachments`                                            | Asociar `{attachmentId}`  |
+| POST   | `/user-groups/:groupId/notes/:noteId/attachments`, `/account/attachments` | Asociar                 |
+| DELETE | las tres anteriores seguidas de `/:attachmentId`                        | Quitar                    |
+| DELETE | `/attachments/pending/:attachmentId`                                    | Descartar una pendiente   |
 
-| Método | Ruta                | Middleware                                     | Body / Query                                           | Descripción                                  |
-| ------ | ------------------- | ---------------------------------------------- | ------------------------------------------------------ | -------------------------------------------- |
-| GET    | `/`                 | —                                              | `?from&to&statusId`                                    | Lista recordatorios                          |
-| POST   | `/`                 | `validate(createReminderSchema)`               | `{ title, description?, date_time, has_time?, send_email?, recurrence? }` | Crea recordatorio  |
-| GET    | `/search?q=...`     | —                                              | `?q`                                                   | Búsqueda por texto en título/descripción     |
-| PUT    | `/:id`              | `validate(updateReminderSchema)`               | Mismos campos que POST                                 | Edita recordatorio                           |
-| PATCH  | `/:id/status`       | `validate(updateReminderStatusSchema)`         | `{ status_id: 1|2|3 }`                                 | Cambia estado (pendiente/completado/cancelado) |
-| DELETE | `/:id`              | —                                              | —                                                      | Elimina recordatorio                         |
+Multipart con el campo `image`: JPEG, PNG, GIF o WebP, hasta 10 MB y 10 por nota. Cuota de 250 MB personales y 1 GB por grupo.
 
-### 5.9 Contacto (`/api/contact`)
+### 5.10 Medios privados (`/api/media`)
 
-| Método | Ruta | Middleware                       | Body                                | Descripción                                  |
-| ------ | ---- | -------------------------------- | ----------------------------------- | -------------------------------------------- |
-| POST   | `/`  | `contactLimiter`                 | `{ name, email, message }`          | Envía email al equipo (sin autenticación)    |
+- `GET /session`: comprueba la sesión de medios.
+- `GET /{notes|group-notes|profiles|pending}/:contextId/attachments/:attachmentId`: descarga con la cookie.
 
-### 5.10 Códigos de error comunes
-
-| HTTP | `error.code`        | Causa típica                                       |
-| ---- | ------------------- | --------------------------------------------------- |
-| 400  | `BAD_REQUEST`       | Body o query no válidos                            |
-| 401  | `UNAUTHORIZED`      | Falta token, expirado, revocado, mal firmado       |
-| 403  | `FORBIDDEN`         | Rol insuficiente para la operación                 |
-| 404  | `NOT_FOUND`         | Recurso inexistente                                 |
-| 409  | `CONFLICT`          | Violación de UNIQUE (e.g., email ya registrado)    |
-| 422  | `VALIDATION_ERROR`  | Zod schema rechazado (lista en `error.errors`)     |
-| 429  | `TOO_MANY_REQUESTS` | Rate limit alcanzado                                |
-| 500  | `INTERNAL_ERROR`    | Error no controlado                                 |
+No hay ficheros estáticos públicos.
 
 ---
 
-## 6. Referencia del frontend
+## 6. Frontend
 
-### 6.1 Páginas
+### 6.1 Rutas de la SPA
 
-| Ruta                       | Componente             | Tipo     | Resumen                                                          |
-| -------------------------- | ---------------------- | -------- | ---------------------------------------------------------------- |
-| `/`                        | `Home`                 | Pública  | Landing pública                                                  |
-| `/login`                   | `Login`                | Pública  | Login + tab de registro                                          |
-| `/forgot-password`         | `ForgotPassword`       | Pública  | Solicita reset de contraseña                                     |
-| `/reset-password/:token`   | `ResetPassword`        | Pública  | Establece nueva contraseña                                       |
-| `/notes`                   | `Notes`                | Privada  | Vista principal de notas (propias + compartidas + grupos personales) |
-| `/trash`                   | `Trash`                | Privada  | Papelera                                                         |
-| `/reminders`               | `Reminders`            | Privada  | Calendario y lista de recordatorios                              |
-| `/groups`                  | `Groups`               | Privada  | Espacios colaborativos                                           |
-| `/settings`                | `settings`             | Privada  | Perfil, ajustes, gestión de cuenta                               |
+| Ruta               | Acceso  | Página                 |
+| ------------------ | ------- | ---------------------- |
+| `/`                | Pública | Inicio                 |
+| `/login`           | Pública | Acceso y registro      |
+| `/forgot-password` | Pública | Pedir enlace           |
+| `/reset-password`  | Pública | Nueva contraseña       |
+| `/notes`           | Privada | Notas y compartidas    |
+| `/trash`           | Privada | Papelera               |
+| `/reminders`       | Privada | Recordatorios (`?view=semana`) |
+| `/settings`        | Privada | Cuenta y privacidad    |
+| `/groups`          | Privada | Grupos colaborativos   |
 
-Las rutas privadas se envuelven en `<PrivateRoute>` (`App.tsx`), que delega a `authService.isAuthenticated()`.
+Cualquier otra ruta redirige a `/`.
 
-### 6.2 Componentes destacados
+### 6.2 Contextos
 
-#### Layout
-- **`Header`** (`components/Layout/Header.tsx`): logo, navegación principal, menú de usuario con avatar (`useProfileImage`) y logout.
+`AuthContext`, `SettingsContext`, `FoldersContext` y `NotesContext` (este último solo en la página de notas).
 
-#### Notas
-- **`NotesContent`**: orquesta tabs, grids y formularios.
-- **`NotesGrid` / `SharedNotesGrid`**: rejilla masonry.
-- **`NoteCard`**: nota individual; autosave con indicador “Guardando…/Guardado”.
-- **`NoteActionsMenu`**, **`NoteActionsMenuBase`**: exportar (PDF/TXT), insertar listas, gestionar imágenes.
-- **`ShareNote`**: modal para compartir.
-- **`GroupSidebar` / `GroupModal`**: gestión de grupos personales de notas.
-- **`CreateNoteForm`**: formulario rápido.
-- **`NoteSort`**, **`NoteTabs`**, **`BulkActionsMenu`**, **`DateFilter`**, **`NoteImage`**.
+### 6.3 Hooks destacados
 
-#### Recordatorios
-- **`ReminderDashboard`**, **`ReminderList`**, **`ReminderDetail`**.
-- **`ReminderForm`**: alta/edición.
-- **`CalendarGrid`** + **`MiniCalendar`**: vista mensual y mini-cal navegable.
-- **`WeekView` / `WeekViewPopup`**: vista semanal.
-- **`StatusSelector`**: pendiente/completado/cancelado.
+| Hooks                                                        | Función                               |
+| ------------------------------------------------------------ | ------------------------------------- |
+| `useNotes`, `useSharedNotes`, `useOpenNote`, `useNoteDrafts` | Notas, compartidas y borradores       |
+| `useNoteFolders`, `useNoteView`, `useHeldOrder`              | Carpetas, vista y orden               |
+| `useReminders`, `useRemindersView`, `useOpenReminder`        | Recordatorios                         |
+| `useUserGroups`, `useGroupActions`, `useGroupInvitations`    | Grupos                                |
+| `useLogout`, `useProfileImage`                               | Cuenta                                |
+| `useClickOutside`, `useKeepFocus`, `useWide`, `useUIEffects` | Interfaz                              |
 
-#### Grupos colaborativos
-- **`UserGroupSidebar`**, **`CreateGroupModal`**, **`AddMemberModal`**, **`GroupTabs`**, **`GroupNotes`**, **`GroupNotesGrid`**, **`CreateGroupNoteForm`**, **`GroupOfMembersList`**, **`GroupNoteActionsMenu`**.
+### 6.4 Servicios
 
-#### Auth y comunes
-- **`PasswordStrengthIndicator`**: feedback en tiempo real.
-- **`PrivateRoute`**: guard de rutas.
-- **`ThemeProvider`** (a través de `themeService`): aplica variables CSS.
+- `services/api.ts`: instancia de axios y los servicios de notas, calendario y cuenta. Renueva la sesión una sola vez ante un 401.
+- `services/auth.ts`, `services/accountService.ts`: autenticación y cuenta.
+- `services/attachments.ts`, `services/noteImages.ts`, `services/mediaRecovery.ts`: imágenes privadas.
+- `services/groupInvitations.ts`, `services/groupOwnership.ts`: grupos.
+- `services/sessionCoordinator.ts`, `services/sessionLifecycle.ts`, `services/tokenStore.ts`: sesión.
+- `services/draftStore.ts`: borradores.
 
-### 6.3 Hooks personalizados
+### 6.5 Ajustes de usuario
 
-| Hook                | Responsabilidad principal                                                              |
-| ------------------- | -------------------------------------------------------------------------------------- |
-| `useAuth`           | Acceso al `AuthContext`; expone `user`, `isAuthenticated`, `logout()`, `updateUserProfile()` |
-| `useNotes`          | CRUD de notas + filtros + paginación + estado de marcado/fijado                       |
-| `useGroups` (alias `useNoteGroups`) | Grupos personales y grupo activo según la ruta                       |
-| `useSharedNotes`    | Carga y edición de notas compartidas                                                   |
-| `useUserGroups`     | Grupos colaborativos: listado, creación, edición, miembros                             |
-| `useUIEffects`      | Foco visual sobre notas, lock de scroll del body                                       |
-| `useTextEditor`     | Lógica de inserción de listas/markdown ligera en textareas                             |
-| `useTextareaResize` | Auto-altura de textarea                                                                 |
-| `useGroupActions`   | Acciones masivas dentro de la página de grupos personales                             |
-| `useClickOutside`   | Detección de clic fuera de un ref                                                      |
-| `useProfileImage`   | Imagen de perfil con caché en localStorage                                             |
+La página de ajustes permite ver los datos de la cuenta, cambiar email y contraseña, consultar la privacidad y eliminar la cuenta. No tiene selector de tema ni de idioma, y hoy solo hay aspecto oscuro. La vista de recordatorios (lista o semana) se recuerda en cada dispositivo.
 
-### 6.4 Contextos
+### 6.6 Exportación
 
-| Contexto          | Estado expuesto                                                                                | Persistencia                  |
-| ----------------- | ---------------------------------------------------------------------------------------------- | ----------------------------- |
-| `AuthContext`     | `user`, `token`, `loading`, `isAuthenticated`, `setUser`, `setToken`, `updateUserProfile`, `logout` | `localStorage` (`user`, `token`, `refreshToken`) |
-| `SettingsContext` | `theme`, `defaultNoteSort`, `defaultNoteSortDirection`, `defaultPage`, `confirmDelete`, `language`, `notificationsEnabled` | Servidor (`/account/settings`) + `localStorage` fallback |
-| `NotesContext`   | Estado/handlers de la página de notas (`activeGroup`, `markedNotes`, `focusedNoteId`, `handleDeleteNote`, etc.) | Solo en memoria; instanciado dentro de `pages/Notes.tsx` |
-
-### 6.5 Capa de servicios (`services/api.ts`)
-
-`services/api.ts` expone una única instancia de axios con interceptores que:
-
-1. Añaden `Authorization: Bearer <accessToken>` desde `localStorage`.
-2. Detectan respuestas 401 e intentan `POST /api/auth/refresh`. Si tiene éxito, reintentan la petición original. Si falla, limpian sesión y redirigen a `/login` con `window.location.href`.
-3. Encolan peticiones concurrentes durante el refresh para evitar múltiples llamadas simultáneas (`refreshSubscribers`).
-
-Exporta agrupaciones funcionales: `authService`, `accountService`, `notesService`, `sharedNotesService`, `groupsService`, `userGroupsService`, `remindersService`, `passwordService`, `contactService`.
-
-### 6.6 Sanitización y exportación
-
-- `utils/exportHelpers.ts` abre el diálogo de impresión del navegador (imprimir o guardar en PDF) con el documento que arma `utils/printDocument.ts`. El texto entra siempre con `textContent`, nunca como HTML.
+Las notas se descargan como `.txt` o se guardan como PDF con la impresión del navegador.
 
 ---
 
 ## 7. Pruebas
 
-### 7.1 Backend
+```bash
+# Backend (Jest y Supertest)
+cd backend
+npm test
+npm run test:pg         # pruebas contra PostgreSQL
 
-- Framework: Jest 29 + Supertest + ts-jest.
-- Carpeta: `backend/src/__tests__/`.
-- Mocks: `pg.Pool` mockeado globalmente; no se usa una BD real.
-- Comando: `cd backend && npm test`.
-- Cobertura medida: aproximadamente **12 % de statements**. Áreas cubiertas: auth, validación Zod, middleware auth/validate, notas CRUD, sharing, group members. Áreas SIN tests: recordatorios, password recovery, account, group notes, services, routes en bruto, error handler.
+# Frontend (Vitest)
+cd frontend
+npm test
 
-### 7.2 Frontend
+# Extremo a extremo (Playwright sobre Docker)
+bash scripts/e2e.sh
+```
 
-- Framework: React Testing Library + Vitest.
-- Tests existentes: `App.test.tsx` (smoke), `AuthContext.test.tsx`, `NotesContext.test.tsx`, `SettingsContext.test.tsx`, `PasswordStrengthIndicator.test.tsx`, `useClickOutside.test.tsx`.
-- Comando: `cd frontend && npm test`.
-- No hay reporte de cobertura generado.
-
-### 7.3 No hay tests E2E
-
-No hay Cypress/Playwright. La conjunción frontend↔backend solo se valida manualmente.
+`bash scripts/gate.sh backend` y `bash scripts/gate.sh frontend` ejecutan las comprobaciones de CI.
 
 ---
 
-## 8. Scripts disponibles
+## 8. Scripts útiles
 
-### 8.1 Backend (`backend/package.json`)
+### Backend
 
-| Script        | Comando                       | Uso                                        |
-| ------------- | ----------------------------- | ------------------------------------------ |
-| `npm start`   | `node dist/index.js`          | Arranque en producción (tras `npm run build`) |
-| `npm run dev` | `nodemon src/index.ts`        | Desarrollo con recarga automática          |
-| `npm run build` | `tsc`                       | Compila TypeScript a `dist/`               |
-| `npm test`    | `jest`                        | Ejecuta los tests con cobertura            |
+| Script                                        | Función                          |
+| --------------------------------------------- | -------------------------------- |
+| `npm run dev`                                 | Servidor con recarga             |
+| `npm run build`, `npm start`                  | Compilar y ejecutar              |
+| `npm run migrate`                             | Aplicar migraciones              |
+| `npm run migrate:manifest`, `migrate:manifest:check` | Manifiesto de la base     |
+| `npm test`, `test:ci`, `test:pg`              | Pruebas                          |
+| `npm run lint`, `lint:fix`                    | ESLint                           |
+| `npm run format`, `format:check`              | Prettier                         |
+| `npm run typecheck`                           | Tipos                            |
 
-No hay scripts para `lint`, `format`, `typecheck` ni `db:migrate`. ESLint y Prettier están configurados pero deben invocarse manualmente.
+### Frontend
 
-### 8.2 Frontend (`frontend/package.json`)
-
-| Script         | Comando                  | Uso                                |
-| -------------- | ------------------------ | ---------------------------------- |
-| `npm start`    | `vite`                   | Desarrollo en `http://localhost:3000` |
-| `npm run build`| `vite build`             | Build de producción en `dist/`     |
-| `npm test`     | `vitest`                 | Tests en watch mode                |
-| `npm run typecheck` | `tsc --noEmit`      | TypeScript sin emitir              |
+| Script                                   | Función                    |
+| ---------------------------------------- | -------------------------- |
+| `npm start`                              | Vite en el puerto 3000     |
+| `npm run build`                          | Genera `dist/`             |
+| `npm run preview`                        | Sirve el build             |
+| `npm test`, `test:ci`                    | Vitest                     |
+| `npm run lint`, `format`, `format:check` | ESLint y Prettier          |
+| `npm run typecheck`                      | Tipos                      |
 
 ---
 
 ## 9. Despliegue
 
-### 9.1 Modelo recomendado (no automatizado actualmente)
+El despliegue con Docker, sus variables, las copias y la actualización están en [`despliegue.md`](./despliegue.md).
 
-- **PostgreSQL**: instancia gestionada (RDS, Cloud SQL, Render, etc.) o el `docker-compose` propuesto. Es **imprescindible** habilitar TLS y rotar contraseñas reales por las del `.env.docker.example`.
-- **Backend**: Node 18 LTS o superior. Variables obligatorias: `JWT_SECRET`, `DB_*`, `EMAIL_USER`, `EMAIL_APP_PASSWORD`, `APP_URL`. Recomendado tras un proxy (Nginx, Cloudflare) que aplique TLS, CORS, HSTS, compresión y rate limit transversal. Persistencia para `backend/uploads/`.
-- **Frontend**: `npm run build` y servir `build/` con cualquier estático (Nginx, Vercel, Netlify). El bundle es inmutable: `REACT_APP_API_URL` se fija en build.
-- **Email**: Gmail con app password o sustituir el transporte por SES/Sendgrid.
+---
 
-### 9.2 Limitaciones conocidas
-
-- No existe Dockerfile para la app: hay que ejecutar el backend en el host o crear uno manualmente.
-- Las imágenes se guardan en disco local. Para escalar horizontalmente sería necesario migrar a S3/MinIO.
-- No hay pipeline CI/CD: tests, lint y build se ejecutan a mano.
-- No hay framework de migraciones automatizado. El esquema base vive en un único `database.sql` (usado por Docker y por el setup manual); los cambios incrementales se añaden como `.sql` versionados en `backend/migrations/` y se aplican a mano.
-
-Estas y otras observaciones detalladas se recogen, con severidad y referencia exacta, en [`pending-tasks.md`](./pending-tasks.md).
+Las tareas abiertas están en [`pending-tasks.md`](./pending-tasks.md).
