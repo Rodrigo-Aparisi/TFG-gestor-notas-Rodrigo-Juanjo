@@ -141,6 +141,30 @@ it('una nota vaciada que tiene una imagen no va a la papelera', async () => {
   expect(save).toHaveBeenLastCalledWith('real', { content: '' }, 1);
 });
 
+it('una nota nueva vaciada y recuperada desde el historial no va a la papelera', async () => {
+  const { result, trash, hasImages, type } = mount();
+  type('Uno');
+  await act(() => result.current.commit(blank));
+  type('');
+  await act(() => result.current.commit(blank));
+  const recovered = { id: 'real', title: '', content: 'Uno', version: 3 };
+  await act(() => result.current.close(recovered, { trash, hasImages }));
+  expect(trash).not.toHaveBeenCalled();
+});
+
+it('tras recuperarla deja de contar como recién creada, aunque se vuelva a vaciar', async () => {
+  const { result, save, trash, hasImages, type } = mount();
+  type('Uno');
+  await act(() => result.current.commit(blank));
+  type('');
+  await act(() => result.current.commit(blank));
+  const recovered = { id: 'real', title: '', content: 'Uno', version: 3 };
+  act(() => result.current.setField(recovered, 'content', ''));
+  await act(() => result.current.close(recovered, { trash, hasImages }));
+  expect(save).toHaveBeenLastCalledWith('real', { content: '' }, 3);
+  expect(trash).not.toHaveBeenCalled();
+});
+
 it('vaciar una nota que ya existía la guarda vacía, sin papelera', async () => {
   const { result, save, trash, hasImages } = mount();
   const old = { id: 'vieja', title: '', content: 'Texto', version: 4 };

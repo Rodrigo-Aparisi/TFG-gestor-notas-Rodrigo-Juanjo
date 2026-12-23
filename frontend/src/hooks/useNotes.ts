@@ -21,6 +21,7 @@ import { cancelPrint, exportAsPDF as exportAsPDFHelper } from '../utils/exportHe
 import { noteTitle } from '../utils/noteTitle';
 import { toApiError } from '../utils/apiError';
 import { getErrorCode, getFriendlyErrorMessage } from '../utils/errorMessages';
+import { withSaved } from '../utils/savedNote';
 import { clientLogger } from '../utils/clientLogger';
 
 /** `onCreated`: una nota nueva acaba de guardarse por primera vez en esta sesión. */
@@ -95,14 +96,7 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
     );
 
   /** Pone en la lista lo que ha devuelto el servidor al guardar o recuperar una nota. */
-  const showSaved = (saved: Note) =>
-    setNotes(previous =>
-      previous.map(note =>
-        note.id === saved.id
-          ? { ...note, ...saved, attachments: saved.attachments ?? note.attachments }
-          : note
-      )
-    );
+  const showSaved = (saved: Note) => setNotes(previous => withSaved(previous, saved));
   /** El primer guardado de una nota nueva la crea; los demás la cambian. */
   const saveNote = async (id: string, fields: DraftFields, version?: number): Promise<Note> => {
     const epoch = draftStore.epoch();

@@ -106,7 +106,14 @@ export function NoteHistory<T extends { version?: number }>({
 
   const save = useRef(flush);
   save.current = flush;
-  useLayoutEffect(() => root.current?.focus({ preventScroll: true }), []);
+  const open = useRef(false);
+  useLayoutEffect(() => {
+    open.current = true;
+    root.current?.focus({ preventScroll: true });
+    return () => {
+      open.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     const request = new AbortController();
@@ -171,7 +178,8 @@ export function NoteHistory<T extends { version?: number }>({
       const { note, replaced } = await noteHistory.restore<T>(path, id, found.version);
       if (epoch !== draftStore.epoch()) return;
       onNote(note);
-      onBack();
+      // Cerrado antes de la respuesta, `onBack` cerraría el historial que se haya abierto después.
+      if (open.current) onBack();
       undoToast({
         id: 'note-restored',
         text: 'Versión recuperada',

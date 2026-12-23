@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useNoteDrafts } from '../../../hooks/useNoteDrafts';
@@ -173,6 +173,28 @@ describe('recuperar una versión', () => {
     expect(panel()).toBeInTheDocument();
     expect(text()).toHaveValue('De otra persona');
     expect(undoToast).not.toHaveBeenCalled();
+  });
+
+  it('si se cierra antes de la respuesta, no cierra el historial abierto después', async () => {
+    let answer!: () => void;
+    vi.mocked(noteHistory.restore).mockImplementationOnce(
+      () =>
+        new Promise(done => {
+          answer = () =>
+            done({ note: { ...first, content: 'Pan y huevos', version: 5 }, replaced: '3' });
+        })
+    );
+    render(<Page save={saved()} />);
+    await open();
+    await choose('2');
+    await userEvent.click(await recover());
+    await userEvent.click(screen.getByRole('button', { name: 'Volver a la nota' }));
+    await waitFor(() => expect(text()).toBeVisible());
+    await open();
+    await act(async () => answer());
+    expect(undoToast).toHaveBeenCalledTimes(1);
+    expect(panel()).toBeInTheDocument();
+    expect(text()).toHaveValue('Pan y huevos');
   });
 
   it('con texto sin guardar no deja recuperar', async () => {

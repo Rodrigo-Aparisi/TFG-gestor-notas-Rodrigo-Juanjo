@@ -7,6 +7,7 @@ import toast from 'react-hot-toast';
 import api from '../services/api';
 import { UserGroup, GroupNote, CreateGroupData, AddGroupMemberData } from '../types';
 import { getFriendlyErrorMessage } from '../utils/errorMessages';
+import { withSaved } from '../utils/savedNote';
 import { addNoteImage, hasNoteImages, imagesSaved, waitingImages } from '../services/noteImages';
 import { attachmentMessage } from '../services/attachments';
 
@@ -224,13 +225,7 @@ export const useUserGroups = () => {
   /** Pone en la lista lo que ha devuelto el servidor, si sigue elegido el grupo de la nota. */
   const showSaved = (saved: GroupNote) => {
     if (selectedId.current !== groupId) return;
-    setGroupNotes(previous =>
-      previous.map(note =>
-        note.id === saved.id
-          ? { ...note, ...saved, attachments: saved.attachments ?? note.attachments }
-          : note
-      )
-    );
+    setGroupNotes(previous => withSaved(previous, saved));
   };
   const saveGroupNote = async (
     id: string,
