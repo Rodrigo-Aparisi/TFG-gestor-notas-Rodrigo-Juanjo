@@ -6,6 +6,15 @@ import { useNoteDrafts } from '../../../hooks/useNoteDrafts';
 import { DraftNote, draftStore, newNoteId, SaveNote } from '../../../services/draftStore';
 import { NoteEditor } from '../NoteEditor';
 import { NoteEditorHost } from '../NoteEditorHost';
+import {
+  noteCursor,
+  noteText,
+  noteValue,
+  pressInNote,
+  selectInNote,
+  typeInNote,
+  writeNote,
+} from '../../../__tests__/noteText';
 
 const note = { id: 'n1', title: 'Compra', content: 'Pan', version: 1 };
 const closing = { hasImages: () => false, trash: vi.fn().mockResolvedValue(undefined) };
@@ -56,7 +65,6 @@ const saved = () =>
     id: id.startsWith('new:') ? 'real' : id,
     version: (version ?? 0) + 1,
   }));
-const text = () => screen.getByLabelText<HTMLTextAreaElement>('Contenido de la nota');
 const title = () => screen.getByLabelText<HTMLTextAreaElement>('Título de la nota');
 
 beforeEach(() => {
@@ -74,9 +82,9 @@ describe('escribir', () => {
     vi.useFakeTimers();
     const save = saved();
     render(<Page save={save} />);
-    fireEvent.change(text(), { target: { value: 'Pan y' } });
+    writeNote('Pan y');
     await act(() => vi.advanceTimersByTimeAsync(500));
-    fireEvent.change(text(), { target: { value: 'Pan y leche' } });
+    writeNote('Pan y leche');
     await act(() => vi.advanceTimersByTimeAsync(500));
     expect(save).not.toHaveBeenCalled();
     await act(() => vi.advanceTimersByTimeAsync(500));
@@ -88,36 +96,41 @@ describe('escribir', () => {
   it('Enter en el título pasa al texto', async () => {
     render(<Page save={saved()} />);
     await userEvent.type(title(), '{Enter}');
-    expect(text()).toHaveFocus();
+    expect(noteText()).toHaveFocus();
     expect(title()).toHaveValue('Compra');
   });
 
   it('sigue la lista y deja el cursor donde toca', async () => {
     render(<Page save={saved()} first={{ ...note, content: '' }} />);
-    await userEvent.type(text(), '- pan{Enter}leche');
-    expect(text()).toHaveValue('• pan\n• leche');
-    text().setSelectionRange(5, 5);
-    fireEvent.keyDown(text(), { key: 'Enter' });
-    expect(text()).toHaveValue('• pan\n• \n• leche');
-    expect(text().selectionStart).toBe(8);
+    typeInNote('- pan');
+    pressInNote('Enter');
+    typeInNote('leche');
+    expect(noteValue()).toBe('- pan\n- leche');
+    selectInNote(5);
+    pressInNote('Enter');
+    expect(noteValue()).toBe('- pan\n- \n- leche');
+    expect(noteCursor()).toBe(8);
   });
 
   it('los botones ponen y quitan la lista sin perder el sitio', async () => {
     render(<Page save={saved()} />);
     await userEvent.click(screen.getByLabelText('Lista numerada'));
-    expect(text()).toHaveValue('1. Pan');
-    expect(text()).toHaveFocus();
+    expect(noteValue()).toBe('1. Pan');
+    expect(noteText()).toHaveFocus();
     await userEvent.click(screen.getByLabelText('Lista numerada'));
-    expect(text()).toHaveValue('Pan');
+    expect(noteValue()).toBe('Pan');
   });
 
   it('sin permiso solo se lee', async () => {
     const save = saved();
     render(<Page save={save} readOnly />);
-    expect(text()).toHaveAttribute('readonly');
+    expect(noteText()).toHaveAttribute('aria-readonly', 'true');
+    expect(noteText()).toHaveAttribute('contenteditable', 'false');
     expect(title()).toHaveAttribute('readonly');
     expect(screen.queryByLabelText('Lista numerada')).toBeNull();
-    await userEvent.type(text(), 'x{Enter}');
+    noteText().focus();
+    pressInNote('Enter');
+    expect(noteValue()).toBe('Pan');
     await userEvent.keyboard('{Escape}');
     expect(save).not.toHaveBeenCalled();
   });
@@ -129,8 +142,8 @@ describe('abrir y cerrar', () => {
     async keys => {
       const save = saved();
       render(<Page save={save} />);
-      expect(text()).toHaveFocus();
-      await userEvent.type(text(), '!');
+      expect(noteText()).toHaveFocus();
+      typeInNote('!');
       await userEvent.keyboard(keys);
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(save).toHaveBeenCalledTimes(1);
@@ -140,13 +153,17 @@ describe('abrir y cerrar', () => {
   );
 
   it('con el dedo, abrir una nota no saca el teclado; una nueva sí', () => {
-    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
     const { unmount } = render(<Page save={saved()} />);
-    expect(text()).not.toHaveFocus();
+    expect(noteText()).not.toHaveFocus();
     expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement);
     unmount();
     render(<Page save={saved()} first={{ id: newNoteId(), title: '', content: '' }} />);
-    expect(text()).toHaveFocus();
+    expect(noteText()).toHaveFocus();
   });
 
   it('una nota nueva que se cierra vacía no se crea', async () => {
@@ -160,7 +177,7 @@ describe('abrir y cerrar', () => {
   it('una nota nueva sin título se crea al cerrarla enseguida', async () => {
     const save = saved();
     render(<Page save={save} first={{ id: newNoteId(), title: '', content: '' }} />);
-    await userEvent.type(text(), 'Llamar a Ana');
+    typeInNote('Llamar a Ana');
     await userEvent.click(screen.getByLabelText('Cerrar nota'));
     expect(save).toHaveBeenCalledTimes(1);
     expect(save.mock.calls[0]![1]).toMatchObject({ content: 'Llamar a Ana' });
@@ -169,11 +186,11 @@ describe('abrir y cerrar', () => {
   it('si falla al guardar, el texto sigue ahí al volver a abrirla', async () => {
     const save = vi.fn<SaveNote<DraftNote>>().mockRejectedValue(new Error('Sin conexión'));
     render(<Page save={save} />);
-    await userEvent.type(text(), ' y leche');
+    typeInNote(' y leche');
     await userEvent.keyboard('{Escape}');
     expect(draftStore.pending()).toHaveLength(1);
     await userEvent.click(screen.getByText('Tarjeta'));
-    expect(text()).toHaveValue('Pan y leche');
+    expect(noteValue()).toBe('Pan y leche');
     expect(screen.getByRole('alert')).toBeInTheDocument();
   });
 });

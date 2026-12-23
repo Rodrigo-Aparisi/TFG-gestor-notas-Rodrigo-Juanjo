@@ -9,6 +9,7 @@ import { undoToast } from '../../../services/undoToast';
 import { NoteConflictError } from '../../../utils/apiError';
 import { NoteEditor } from '../NoteEditor';
 
+import { noteText, noteValue, writeNote } from '../../../__tests__/noteText';
 const toastError = vi.hoisted(() => vi.fn());
 vi.mock('react-hot-toast', () => ({ default: { error: toastError } }));
 vi.mock('../../../services/undoToast', () => ({ undoToast: vi.fn() }));
@@ -51,7 +52,6 @@ const saved = () =>
     id,
     version: (from ?? 0) + 1,
   }));
-const text = () => screen.getByLabelText<HTMLTextAreaElement>('Contenido de la nota');
 const panel = () => screen.getByRole('group', { name: 'Historial de la nota' });
 const open = async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Historial' }));
@@ -91,14 +91,14 @@ describe('ver el historial', () => {
       return list;
     });
     render(<Page save={save} />);
-    const before = text();
-    fireEvent.change(before, { target: { value: 'Pan y café' } });
+    const before = noteText();
+    writeNote('Pan y café');
     await open();
     await waitFor(() => expect(order).toEqual(['guardar', 'historial']));
     expect(before).not.toBeVisible();
     await userEvent.keyboard('{Escape}');
-    expect(text()).toBe(before);
-    expect(before).toHaveValue('Pan y café');
+    expect(noteText()).toBe(before);
+    expect(noteValue()).toBe('Pan y café');
     expect(screen.getByRole('button', { name: 'Historial' })).toHaveFocus();
   });
 
@@ -146,17 +146,17 @@ describe('recuperar una versión', () => {
     await open();
     await choose('2');
     await userEvent.click(await recover());
-    await waitFor(() => expect(text()).toBeVisible());
+    await waitFor(() => expect(noteText()).toBeVisible());
     expect(noteHistory.restore).toHaveBeenCalledWith('notes/n1', '2', 4);
-    expect(text()).toHaveValue('Pan y huevos');
+    expect(noteValue()).toBe('Pan y huevos');
 
     await vi.mocked(undoToast).mock.calls[0]![0].undo();
     expect(noteHistory.restore).toHaveBeenLastCalledWith('notes/n1', '3', 5);
-    await waitFor(() => expect(text()).toHaveValue('Pan y leche'));
+    await waitFor(() => expect(noteValue()).toBe('Pan y leche'));
 
     // Lo siguiente que se escribe parte del guardado de deshacer, no del que había al abrir.
-    fireEvent.change(text(), { target: { value: 'Pan, leche y té' } });
-    fireEvent.blur(text());
+    writeNote('Pan, leche y té');
+    fireEvent.blur(noteText());
     await waitFor(() => expect(save).toHaveBeenCalledWith('n1', expect.anything(), 6));
   });
 
@@ -171,7 +171,7 @@ describe('recuperar una versión', () => {
     await waitFor(() => expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/cambiado/)));
     await waitFor(() => expect(noteHistory.list).toHaveBeenCalledTimes(2));
     expect(panel()).toBeInTheDocument();
-    expect(text()).toHaveValue('De otra persona');
+    expect(noteValue()).toBe('De otra persona');
     expect(undoToast).not.toHaveBeenCalled();
   });
 
@@ -189,17 +189,17 @@ describe('recuperar una versión', () => {
     await choose('2');
     await userEvent.click(await recover());
     await userEvent.click(screen.getByRole('button', { name: 'Volver a la nota' }));
-    await waitFor(() => expect(text()).toBeVisible());
+    await waitFor(() => expect(noteText()).toBeVisible());
     await open();
     await act(async () => answer());
     expect(undoToast).toHaveBeenCalledTimes(1);
     expect(panel()).toBeInTheDocument();
-    expect(text()).toHaveValue('Pan y huevos');
+    expect(noteValue()).toBe('Pan y huevos');
   });
 
   it('con texto sin guardar no deja recuperar', async () => {
     render(<Page save={vi.fn().mockRejectedValue(new Error('sin red'))} />);
-    fireEvent.change(text(), { target: { value: 'Pan y café' } });
+    writeNote('Pan y café');
     await open();
     await choose('2');
     expect(await recover()).toBeDisabled();

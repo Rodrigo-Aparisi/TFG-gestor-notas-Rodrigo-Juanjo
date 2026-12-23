@@ -23,6 +23,7 @@ vi.mock('../../services/api', () => ({
   },
 }));
 
+import { noteText, writeNote } from '../../__tests__/noteText';
 const row = (id: string) =>
   ({
     id,
@@ -89,10 +90,9 @@ const newNote = () => fireEvent.click(sidebar().getByRole('button', { name: 'Nue
 const card = (container: HTMLElement, id: string) =>
   within(container.querySelector<HTMLElement>(`.note-card[data-note-id="${id}"]`)!);
 const write = async (text: string) => {
-  const area = screen.getByRole('textbox', { name: 'Contenido de la nota' });
-  fireEvent.change(area, { target: { value: text } });
+  writeNote(text);
   await act(async () => {
-    fireEvent.blur(area);
+    fireEvent.blur(noteText());
   });
 };
 const folders = () => fireEvent.click(screen.getByRole('button', { name: /^Carpetas/ }));

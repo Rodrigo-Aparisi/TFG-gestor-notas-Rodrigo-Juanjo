@@ -1,71 +1,143 @@
-/** Un cambio en el texto y dónde queda el cursor después. */
-export interface TextEdit {
-  text: string;
-  cursor: number;
-}
+import { parseLine } from './noteMarkdown';
 
-const MARKER = /^(\s*)([•\-*]|\d+\.)[ \t]+/;
-const lineStart = (text: string, at: number) => text.lastIndexOf('\n', at - 1) + 1;
+/** Un cambio en el texto y qué queda elegido después. */
+export interface TextEdit {
+  from: number;
+  to: number;
+  insert: string;
+  /** Principio y final de la selección en el texto nuevo. */
+  select: [number, number];
+}
+export type ListKind = 'bullet' | 'number' | 'task';
+
+const lineStart = (text: string, at: number) => (at > 0 ? text.lastIndexOf('\n', at - 1) + 1 : 0);
 const lineEnd = (text: string, at: number) => {
   const end = text.indexOf('\n', at);
   return end < 0 ? text.length : end;
 };
+const lineAt = (text: string, at: number) => {
+  const start = lineStart(text, at);
+  return { start, ...parseLine(text.slice(start, lineEnd(text, at))) };
+};
+const isList = (kind: string): kind is ListKind => ['bullet', 'number', 'task'].includes(kind);
 
 /** Enter dentro de una lista: sigue con el elemento siguiente o, si este está vacío, la termina. */
 export function continueList(text: string, from: number, to = from): TextEdit | null {
-  const start = lineStart(text, from);
-  const line = text.slice(start, lineEnd(text, from));
-  const match = MARKER.exec(line);
-  // Con el cursor dentro del propio marcador, Enter es un salto de línea normal.
-  if (!match || from < start + match[0].length) return null;
-  if (line.length === match[0].length && from === to)
-    return { text: text.slice(0, start) + text.slice(from), cursor: start };
-  const [, indent, marker] = match;
-  const next = `\n${indent}${/\d/.test(marker) ? `${parseInt(marker, 10) + 1}.` : '•'} `;
-  return { text: text.slice(0, from) + next + text.slice(to), cursor: from + next.length };
+  const { start, kind, prefix, indent, text: rest, number = 0 } = lineAt(text, from);
+  // Con el cursor dentro de la propia marca, Enter es un salto de línea normal.
+  if (!isList(kind) || from < start + prefix.length) return null;
+  if (!rest && from === to)
+    return { from: start, to: start + prefix.length, insert: '', select: [start, start] };
+  const mark = prefix[indent.length];
+  const bullet = mark === '•' ? '-' : mark;
+  const next = `\n${indent}${kind === 'number' ? `${number + 1}.` : bullet}${kind === 'task' ? ' [ ]' : ''} `;
+  const cursor = from + next.length;
+  return { from, to, insert: next, select: [cursor, cursor] };
 }
 
-/** Al escribir `- ` o `* ` al principio de una línea, el guion pasa a ser una viñeta. */
-export function asBullet(text: string, cursor: number): string {
-  const start = lineStart(text, cursor);
-  return /^\s*[-*] $/.test(text.slice(start, cursor))
-    ? `${text.slice(0, cursor - 2)}•${text.slice(cursor - 1)}`
-    : text;
+/** Retroceso justo detrás de la marca: la quita entera y deja el texto. */
+export function leaveList(text: string, at: number): TextEdit | null {
+  const { start, kind, prefix, indent } = lineAt(text, at);
+  if (!isList(kind) || at !== start + prefix.length) return null;
+  const from = start + indent.length;
+  return { from, to: at, insert: '', select: [from, from] };
 }
 
-/** Pone o quita la lista en las líneas elegidas. */
-export function toggleList(
+/** Cambia las líneas elegidas. Con una sola, el cursor sigue junto a la misma letra. */
+function changeLines(
   text: string,
   from: number,
   to: number,
-  type: 'bullet' | 'number'
+  change: (line: string, index: number) => string
 ): TextEdit {
   const start = lineStart(text, from);
   const end = lineEnd(text, to);
   const lines = text.slice(start, end).split('\n');
-  const isMarked = (line: string) => {
-    const marker = MARKER.exec(line)?.[2];
-    return !!marker && /\d/.test(marker) === (type === 'number');
+  const insert = lines.map(change).join('\n');
+  const moved = (at: number) => Math.max(start, at + insert.length - (end - start));
+  return {
+    from: start,
+    to: end,
+    insert,
+    select: lines.length === 1 ? [moved(from), moved(to)] : [start, start + insert.length],
   };
-  const remove = lines.every(isMarked);
-  const above = /^\s*(\d+)\.\s/.exec(
-    text.slice(lineStart(text, start - 1), Math.max(0, start - 1))
-  );
-  const first = above && start > 0 ? parseInt(above[1], 10) + 1 : 1;
-  const next = lines
+}
+const linesOf = (text: string, from: number, to: number) =>
+  text.slice(lineStart(text, from), lineEnd(text, to)).split('\n');
+
+/** Pone o quita la lista en las líneas elegidas. Las vacías de en medio se quedan como están. */
+export function toggleList(text: string, from: number, to: number, kind: ListKind): TextEdit {
+  const lines = linesOf(text, from, to);
+  const counts = (line: string) => lines.length === 1 || line.trim() !== '';
+  const remove = lines.filter(counts).every(line => parseLine(line).kind === kind);
+  const start = lineStart(text, from);
+  const above = start > 0 ? lineAt(text, start - 1) : null;
+  let number = above?.kind === 'number' ? (above.number ?? 0) : 0;
+  return changeLines(text, from, to, line => {
+    if (!counts(line)) return line;
+    const { indent, text: rest, kind: was } = parseLine(line);
+    const lead = was === 'text' ? (/^[ \t]*/.exec(line)?.[0] ?? '') : indent;
+    const body = was === 'text' ? line.slice(lead.length) : rest;
+    if (remove) return lead + body;
+    const mark = { bullet: '-', task: '- [ ]', number: `${kind === 'number' ? ++number : 0}.` };
+    return `${lead}${mark[kind]} ${body}`;
+  });
+}
+
+/** Texto, título, subtítulo, apartado y vuelta a texto. */
+export function nextHeading(text: string, from: number, to: number): TextEdit {
+  const { level = 0 } = lineAt(text, from);
+  const next = (level + 1) % 4;
+  return changeLines(text, from, to, line => {
+    const { kind, text: rest } = parseLine(line);
+    const body = kind === 'text' ? line.trimStart() : rest;
+    return next ? `${'#'.repeat(next)} ${body}` : body;
+  });
+}
+
+/** Marca o desmarca la casilla de la línea. */
+export function toggleTask(text: string, at: number): TextEdit | null {
+  const { start, kind, prefix, checked } = lineAt(text, at);
+  if (kind !== 'task') return null;
+  const box = start + prefix.indexOf('[') + 1;
+  return { from: box, to: box + 1, insert: checked ? ' ' : 'x', select: [at, at] };
+}
+
+/** Pone o quita las marcas alrededor de lo elegido. Sin nada elegido, deja el cursor entre ellas. */
+export function toggleMark(text: string, from: number, to: number, mark: '**' | '*'): TextEdit {
+  // Las marcas van pegadas a la letra: los espacios de los bordes se quedan fuera.
+  const chosen = text.slice(from, to);
+  const start = from + (chosen.trim() ? chosen.length - chosen.trimStart().length : 0);
+  const end = chosen.trim() ? to - (chosen.length - chosen.trimEnd().length) : to;
+  const size = mark.length;
+  const stars = (at: number, step: 1 | -1) => {
+    let count = 0;
+    while (text[step === 1 ? at + count : at - 1 - count] === '*') count++;
+    return count;
+  };
+  const has = (count: number) => (size === 2 ? count >= 2 : count % 2 === 1);
+  if (has(stars(start, -1)) && has(stars(end, 1)))
+    return {
+      from: start - size,
+      to: end + size,
+      insert: text.slice(start, end),
+      select: [start - size, end - size],
+    };
+  const inner = text.slice(start, end);
+  // Una marca no puede cruzar de una línea a otra: va en cada una, detrás de la viñeta.
+  const insert = inner
+    .split('\n')
     .map((line, index) => {
-      const indent = /^\s*/.exec(line)?.[0] ?? '';
-      const rest = line.replace(MARKER, '').trimStart();
-      if (remove) return indent + rest;
-      return `${indent}${type === 'number' ? `${first + index}.` : '•'} ${rest}`;
+      const { prefix, text: rest } = index ? parseLine(line) : { prefix: '', text: line };
+      return rest.trim() || !inner ? `${prefix}${mark}${rest.trimEnd()}${mark}` : line;
     })
     .join('\n');
   return {
-    text: text.slice(0, start) + next + text.slice(end),
-    // Con una sola línea el cursor sigue junto a la misma letra; con varias, al final del bloque.
-    cursor:
-      lines.length === 1
-        ? Math.max(start, from + next.length - lines[0].length)
-        : start + next.length,
+    from: start,
+    to: end,
+    insert,
+    select: inner.includes('\n')
+      ? [start, start + insert.length]
+      : [start + size, start + insert.length - size],
   };
 }

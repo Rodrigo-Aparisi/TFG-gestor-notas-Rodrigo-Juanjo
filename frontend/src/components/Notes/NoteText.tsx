@@ -1,0 +1,307 @@
+import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react';
+import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
+import { Annotation, Compartment, EditorState, Prec, Range, StateCommand } from '@codemirror/state';
+import {
+  Decoration,
+  DecorationSet,
+  EditorView,
+  keymap,
+  placeholder,
+  ViewPlugin,
+  ViewUpdate,
+  WidgetType,
+} from '@codemirror/view';
+import { emphasis, parseLine } from '../../utils/noteMarkdown';
+import {
+  continueList,
+  leaveList,
+  ListKind,
+  nextHeading,
+  TextEdit,
+  toggleList,
+  toggleMark,
+  toggleTask,
+} from '../../utils/noteList';
+
+export interface NoteTextHandle {
+  focus: () => void;
+  list: (kind: ListKind) => void;
+  heading: () => void;
+  bold: () => void;
+}
+
+interface NoteTextProps {
+  value: string;
+  onChange: (value: string) => void;
+  onBlur: () => void;
+  readOnly: boolean;
+  /** Si al abrirse la nota el cursor empieza aquí. */
+  autofocus: boolean;
+}
+
+/** Líneas más largas que esto se enseñan sin negrita ni cursiva, para no frenar la escritura. */
+const LONG_LINE = 20_000;
+/** El texto llega de fuera: no lo ha escrito nadie aquí. */
+const fromOutside = Annotation.define<boolean>();
+
+type Editing = (text: string, from: number, to: number) => TextEdit | null;
+const command =
+  (edit: Editing): StateCommand =>
+  ({ state, dispatch }) => {
+    if (state.readOnly) return false;
+    const { from, to } = state.selection.main;
+    const done = edit(state.doc.toString(), from, to);
+    if (!done) return false;
+    dispatch(
+      state.update({
+        changes: { from: done.from, to: done.to, insert: done.insert },
+        selection: { anchor: done.select[0], head: done.select[1] },
+        scrollIntoView: true,
+        userEvent: 'input',
+      })
+    );
+    return true;
+  };
+const onlyCursor =
+  (edit: (text: string, at: number) => TextEdit | null): Editing =>
+  (text, from, to) =>
+    from === to ? edit(text, from) : null;
+
+class Bullet extends WidgetType {
+  eq() {
+    return true;
+  }
+  toDOM() {
+    const mark = document.createElement('span');
+    mark.className = 'note-bullet';
+    mark.textContent = '•';
+    return mark;
+  }
+}
+
+class Checkbox extends WidgetType {
+  constructor(
+    readonly checked: boolean,
+    readonly label: string,
+    readonly readOnly: boolean
+  ) {
+    super();
+  }
+  eq(other: Checkbox) {
+    return (
+      other.checked === this.checked &&
+      other.label === this.label &&
+      other.readOnly === this.readOnly
+    );
+  }
+  toDOM(view: EditorView) {
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.className = 'note-task';
+    box.checked = this.checked;
+    box.disabled = this.readOnly;
+    box.setAttribute('aria-label', this.label || 'Casilla');
+    // Tocar una casilla no debe mover el cursor ni sacar el teclado.
+    box.addEventListener('mousedown', event => event.preventDefault());
+    box.addEventListener('click', event => {
+      event.preventDefault();
+      const done = toggleTask(view.state.doc.toString(), view.posAtDOM(box));
+      if (done)
+        view.dispatch({
+          changes: { from: done.from, to: done.to, insert: done.insert },
+          userEvent: 'input',
+        });
+    });
+    return box;
+  }
+}
+
+const hidden = Decoration.replace({});
+const bullet = Decoration.replace({ widget: new Bullet() });
+const lineLook = (className: string) => Decoration.line({ class: className });
+const looks = {
+  heading: [1, 2, 3].map(level => lineLook(`note-heading note-heading-${level}`)),
+  item: lineLook('note-item'),
+  done: lineLook('note-item note-done'),
+  strong: Decoration.mark({ tagName: 'strong' }),
+  em: Decoration.mark({ tagName: 'em' }),
+};
+
+/** Cómo se ve el texto: las marcas se esconden, salvo las del sitio donde está el cursor. */
+function decorate(view: EditorView): { all: DecorationSet; marks: DecorationSet } {
+  const { state } = view;
+  const all: Range<Decoration>[] = [];
+  const marks: Range<Decoration>[] = [];
+  const touched = (from: number, to: number) =>
+    view.hasFocus && state.selection.ranges.some(range => range.from <= to && range.to >= from);
+  const mark = (range: Range<Decoration>) => {
+    all.push(range);
+    marks.push(range);
+  };
+  let done = -1;
+  for (const visible of view.visibleRanges) {
+    for (let at = visible.from; at <= visible.to; ) {
+      const line = state.doc.lineAt(at);
+      at = line.to + 1;
+      if (line.from <= done) continue;
+      done = line.from;
+      const { kind, prefix, indent, text, level = 1, checked } = parseLine(line.text);
+      const start = line.from + prefix.length;
+      if (kind === 'heading') {
+        all.push(looks.heading[level - 1].range(line.from));
+        if (!touched(line.from, line.to)) all.push(hidden.range(line.from, start));
+      } else if (kind !== 'text') {
+        all.push((checked ? looks.done : looks.item).range(line.from));
+        const box = line.from + indent.length;
+        // El espacio de detrás se queda: es donde se pone el cursor.
+        const end = box + prefix.slice(indent.length).trimEnd().length;
+        if (kind === 'bullet') mark(bullet.range(box, end));
+        if (kind === 'task')
+          mark(
+            Decoration.replace({
+              widget: new Checkbox(!!checked, text.slice(0, 200), state.readOnly),
+            }).range(box, end)
+          );
+      }
+      if (text.length > LONG_LINE) continue;
+      for (const { from, to, size } of emphasis(text)) {
+        const [left, right] = [start + from, start + to];
+        if (to - from > size * 2)
+          all.push((size === 2 ? looks.strong : looks.em).range(left + size, right - size));
+        if (touched(left, right)) continue;
+        all.push(hidden.range(left, left + size), hidden.range(right - size, right));
+      }
+    }
+  }
+  return { all: Decoration.set(all, true), marks: Decoration.set(marks, true) };
+}
+
+const look = ViewPlugin.fromClass(
+  class {
+    shown: ReturnType<typeof decorate>;
+    late = false;
+    constructor(view: EditorView) {
+      this.shown = decorate(view);
+    }
+    update(update: ViewUpdate) {
+      const { docChanged, selectionSet, viewportChanged, focusChanged, view, changes } = update;
+      if (!(docChanged || selectionSet || viewportChanged || focusChanged || this.late)) return;
+      // A medio componer (teclado del móvil, acentos) solo se mueve lo que había: cambiarlo cortaría la palabra.
+      this.late = view.composing;
+      this.shown = view.composing
+        ? { all: this.shown.all.map(changes), marks: this.shown.marks.map(changes) }
+        : decorate(view);
+    }
+  },
+  {
+    decorations: plugin => plugin.shown.all,
+    provide: plugin =>
+      EditorView.atomicRanges.of(view => view.plugin(plugin)?.shown.marks ?? Decoration.none),
+  }
+);
+
+const mode = (readOnly: boolean, autofocus: boolean) => [
+  EditorState.readOnly.of(readOnly),
+  EditorView.editable.of(!readOnly),
+  placeholder(readOnly ? '' : 'Escribe aquí'),
+  EditorView.contentAttributes.of({
+    'aria-label': 'Contenido de la nota',
+    'data-note-content': '',
+    spellcheck: 'true',
+    autocapitalize: 'sentences',
+    autocorrect: 'on',
+    // Sin permiso para escribir no es editable, pero se tiene que poder llegar y leer.
+    ...(readOnly && { tabindex: '0', 'aria-readonly': 'true' }),
+    ...(autofocus && { 'data-autofocus': '' }),
+  }),
+];
+
+/** El texto de la nota: se escribe Markdown y se ve con formato. Guarda exactamente lo escrito. */
+export const NoteText = forwardRef<NoteTextHandle, NoteTextProps>(
+  ({ value, onChange, onBlur, readOnly, autofocus }, ref) => {
+    const place = useRef<HTMLDivElement>(null);
+    const view = useRef<EditorView>();
+    const modes = useRef(new Compartment()).current;
+    const calls = useRef({ onChange, onBlur });
+    calls.current = { onChange, onBlur };
+    const initial = useRef({ value, readOnly, autofocus }).current;
+
+    useLayoutEffect(() => {
+      const editor = new EditorView({
+        parent: place.current ?? undefined,
+        state: EditorState.create({
+          doc: initial.value,
+          selection: { anchor: EditorState.create({ doc: initial.value }).doc.length },
+          extensions: [
+            history(),
+            Prec.high(
+              keymap.of([
+                { key: 'Enter', run: command(continueList) },
+                { key: 'Backspace', run: command(onlyCursor(leaveList)) },
+                { key: 'Mod-b', run: command((...at) => toggleMark(...at, '**')) },
+                { key: 'Mod-i', run: command((...at) => toggleMark(...at, '*')) },
+              ])
+            ),
+            // Ctrl+Enter cierra la nota: no es del texto.
+            keymap.of([
+              ...defaultKeymap.filter(({ key }) => key !== 'Mod-Enter'),
+              ...historyKeymap,
+            ]),
+            EditorView.lineWrapping,
+            look,
+            modes.of(mode(initial.readOnly, initial.autofocus)),
+            EditorView.updateListener.of(update => {
+              if (
+                update.docChanged &&
+                !update.transactions.every(transaction => transaction.annotation(fromOutside))
+              )
+                calls.current.onChange(update.state.doc.toString());
+            }),
+            EditorView.domEventHandlers({ blur: () => calls.current.onBlur() }),
+          ],
+        }),
+      });
+      view.current = editor;
+      return () => editor.destroy();
+    }, [initial, modes]);
+
+    useLayoutEffect(() => {
+      view.current?.dispatch({ effects: modes.reconfigure(mode(readOnly, autofocus)) });
+    }, [modes, readOnly, autofocus]);
+
+    // Una versión recuperada o traída de otro aparato: se cambia solo lo distinto, y el cursor aguanta.
+    useLayoutEffect(() => {
+      const editor = view.current;
+      const next = value.replace(/\r\n?/g, '\n');
+      const now = editor?.state.doc.toString() ?? next;
+      if (!editor || now === next) return;
+      const shortest = Math.min(now.length, next.length);
+      let from = 0;
+      while (from < shortest && now[from] === next[from]) from++;
+      let same = 0;
+      while (same < shortest - from && now[now.length - 1 - same] === next[next.length - 1 - same])
+        same++;
+      editor.dispatch({
+        changes: { from, to: now.length - same, insert: next.slice(from, next.length - same) },
+        annotations: fromOutside.of(true),
+      });
+    }, [value]);
+
+    useImperativeHandle(ref, () => {
+      const run = (edit: Editing) => {
+        if (!view.current) return;
+        command(edit)(view.current);
+        view.current.focus();
+      };
+      return {
+        focus: () => view.current?.focus(),
+        list: kind => run((...at) => toggleList(...at, kind)),
+        heading: () => run(nextHeading),
+        bold: () => run((...at) => toggleMark(...at, '**')),
+      };
+    }, []);
+
+    return <div ref={place} className="note-editor-text" />;
+  }
+);
+NoteText.displayName = 'NoteText';

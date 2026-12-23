@@ -2,12 +2,12 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import toast from 'react-hot-toast';
 import { CloseNote, DraftNote, isNewNoteId } from '../../services/draftStore';
 import { NoteDrafts } from '../../hooks/useNoteDrafts';
-import { asBullet, continueList, TextEdit, toggleList } from '../../utils/noteList';
 import { ActionMenu, ActionMenuItem } from '../ActionMenu';
 import { LocalIcon } from '../LocalIcon';
 import { NoteTitle } from '../NoteTitle';
 import type { NoteHistory } from './NoteHistory';
 import NoteImage from './NoteImage';
+import { NoteText, NoteTextHandle } from './NoteText';
 import SaveStatus from './SaveStatus';
 
 const AUTOSAVE_MS = 800;
@@ -65,7 +65,7 @@ export function NoteEditor<T extends DraftNote>({
   folderMenu = [],
   menu = [],
 }: NoteEditorProps<T>) {
-  const text = useRef<HTMLTextAreaElement>(null);
+  const text = useRef<NoteTextHandle>(null);
   const file = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const latest = useRef({ note, drafts, closing, readOnly });
@@ -74,10 +74,6 @@ export function NoteEditor<T extends DraftNote>({
 
   // Con el dedo, abrir una nota para leerla no debe sacar el teclado.
   const startInText = useRef(!readOnly && (isNewNoteId(note.id) || !touch())).current;
-  useLayoutEffect(() => {
-    const end = text.current?.value.length ?? 0;
-    text.current?.setSelectionRange(end, end);
-  }, []);
 
   const save = useCallback(() => {
     clearTimeout(timer.current);
@@ -96,24 +92,6 @@ export function NoteEditor<T extends DraftNote>({
     drafts.setField(note, field, value);
     clearTimeout(timer.current);
     timer.current = setTimeout(save, AUTOSAVE_MS);
-  };
-
-  // Al cambiar el texto por código, el navegador manda el cursor al final: hay que devolverlo.
-  const cursor = useRef<number | null>(null);
-  useLayoutEffect(() => {
-    if (cursor.current === null) return;
-    text.current?.setSelectionRange(cursor.current, cursor.current);
-    cursor.current = null;
-  });
-  const apply = (edit: TextEdit) => {
-    cursor.current = edit.cursor;
-    change('content', edit.text);
-  };
-  const list = (kind: 'bullet' | 'number') => {
-    const area = text.current;
-    if (!area) return;
-    apply(toggleList(content, area.selectionStart, area.selectionEnd, kind));
-    area.focus({ preventScroll: true });
   };
 
   // El historial se carga al abrirlo. Mientras, el editor sigue montado y escondido: así no se
@@ -212,40 +190,15 @@ export function NoteEditor<T extends DraftNote>({
           focused
           onChange={readOnly ? undefined : value => change('title', value)}
           onBlur={save}
-          onEnter={() => text.current?.focus({ preventScroll: true })}
+          onEnter={() => text.current?.focus()}
         />
-        <textarea
+        <NoteText
           ref={text}
-          className="note-editor-text"
-          aria-label="Contenido de la nota"
-          data-note-content=""
-          data-autofocus={startInText && !inHistory ? '' : undefined}
-          placeholder={readOnly ? '' : 'Escribe aquí'}
-          readOnly={readOnly}
           value={content}
-          onChange={event => {
-            const { value, selectionStart } = event.target;
-            const listed = asBullet(value, selectionStart);
-            if (listed !== value) cursor.current = selectionStart;
-            change('content', listed);
-          }}
+          onChange={value => change('content', value)}
           onBlur={save}
-          onKeyDown={event => {
-            if (
-              readOnly ||
-              event.key !== 'Enter' ||
-              event.shiftKey ||
-              event.ctrlKey ||
-              event.metaKey ||
-              event.nativeEvent.isComposing
-            )
-              return;
-            const { selectionStart, selectionEnd } = event.currentTarget;
-            const edit = continueList(content, selectionStart, selectionEnd);
-            if (!edit) return;
-            event.preventDefault();
-            apply(edit);
-          }}
+          readOnly={readOnly}
+          autofocus={startInText && !inHistory}
         />
         {images.length > 0 && (
           <div className="note-editor-images">
@@ -265,9 +218,27 @@ export function NoteEditor<T extends DraftNote>({
           <button
             type="button"
             className="note-tool"
+            aria-label="Título"
+            title="Título"
+            onClick={() => text.current?.heading()}
+          >
+            <LocalIcon className="fas fa-heading" />
+          </button>
+          <button
+            type="button"
+            className="note-tool"
+            aria-label="Negrita"
+            title="Negrita"
+            onClick={() => text.current?.bold()}
+          >
+            <LocalIcon className="fas fa-bold" />
+          </button>
+          <button
+            type="button"
+            className="note-tool"
             aria-label="Lista con puntos"
             title="Lista con puntos"
-            onClick={() => list('bullet')}
+            onClick={() => text.current?.list('bullet')}
           >
             <LocalIcon className="fas fa-list-ul" />
           </button>
@@ -276,9 +247,18 @@ export function NoteEditor<T extends DraftNote>({
             className="note-tool"
             aria-label="Lista numerada"
             title="Lista numerada"
-            onClick={() => list('number')}
+            onClick={() => text.current?.list('number')}
           >
             <LocalIcon className="fas fa-list-ol" />
+          </button>
+          <button
+            type="button"
+            className="note-tool"
+            aria-label="Lista con casillas"
+            title="Lista con casillas"
+            onClick={() => text.current?.list('task')}
+          >
+            <LocalIcon className="fas fa-check-square" />
           </button>
           {onAddImage && (
             <>

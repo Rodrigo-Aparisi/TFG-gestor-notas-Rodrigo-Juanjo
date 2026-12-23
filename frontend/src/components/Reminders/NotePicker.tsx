@@ -5,7 +5,7 @@ import { noteService } from '../../services/api';
 import { isSessionClosedError } from '../../services/tokenStore';
 import type { Note } from '../../types';
 import { getFriendlyErrorMessage } from '../../utils/errorMessages';
-import { noteTitle } from '../../utils/noteTitle';
+import { noteSearchText, noteTitle } from '../../utils/noteTitle';
 import { plain } from './plain';
 import type { ReminderFields } from './reminderForm';
 
@@ -33,7 +33,7 @@ function NoteSearch({ onPick, onCancel }: { onPick: (note: Note) => void; onCanc
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.focus(), []);
   const query = plain(search.trim());
-  const found = notes?.filter(note => plain(`${note.title}\n${note.content}`).includes(query));
+  const found = notes?.filter(note => plain(noteSearchText(note)).includes(query));
 
   return (
     <div className="note-search">

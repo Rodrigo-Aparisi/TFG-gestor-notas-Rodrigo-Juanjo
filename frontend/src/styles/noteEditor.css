@@ -142,20 +142,89 @@
 }
 
 .note-editor-text {
+  display: flex;
   flex: 1 1 auto;
+  flex-direction: column;
   width: 100%;
   min-height: 0;
-  padding: 0;
-  border: none;
+}
+
+/* CodeMirror trae su propio estilo: estos selectores tienen que ganarle */
+.note-editor-text .cm-editor {
+  flex: 1 1 auto;
+  min-height: 0;
   outline: none;
-  background: transparent;
+}
+
+.note-editor-text .cm-editor .cm-scroller {
   color: var(--color-ink);
   font-family: inherit;
   /* Menos de 16px y el iPhone amplía la página al escribir */
   font-size: 1rem;
   line-height: 1.6;
-  resize: none;
   overscroll-behavior: contain;
+}
+
+.note-editor-text .cm-editor .cm-content {
+  min-height: 100%;
+  padding: 0;
+  caret-color: var(--color-ink);
+}
+
+.note-editor-text .cm-editor .cm-content[aria-readonly]:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: -2px;
+}
+
+.note-editor-text .cm-editor .cm-line {
+  padding: 0;
+}
+
+.note-editor-text .cm-editor .cm-placeholder {
+  color: var(--color-muted);
+}
+
+.note-editor-text .note-heading {
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.note-editor-text .note-heading-1 {
+  font-size: 1.375rem;
+}
+
+.note-editor-text .note-heading-2 {
+  font-size: 1.1875rem;
+}
+
+.note-editor-text .note-heading-3 {
+  font-size: 1.0625rem;
+}
+
+.note-editor-text strong {
+  font-weight: 700;
+}
+
+.note-editor-text .note-bullet {
+  color: var(--color-gold);
+}
+
+.note-editor-text .note-task {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--color-gold);
+  cursor: pointer;
+  vertical-align: -3px;
+}
+
+.note-editor-text .note-task:disabled {
+  cursor: default;
+}
+
+.note-editor-text .note-done {
+  color: var(--color-muted);
+  text-decoration: line-through;
 }
 
 .note-editor-images {
@@ -226,6 +295,13 @@
 
   .note-editor-images .note-image {
     height: 112px;
+  }
+
+  /* El dedo necesita más sitio que el dibujo de la casilla */
+  .note-editor-text .note-task {
+    width: 24px;
+    height: 24px;
+    vertical-align: -6px;
   }
 
   .note-tool,

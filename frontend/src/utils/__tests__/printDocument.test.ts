@@ -18,6 +18,13 @@ it('título, autor y contenido hostiles son texto; solo genera formato cerrado',
     doc.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content')
   ).toContain("script-src 'none'");
 });
+it('imprime títulos, listas y casillas como se ven, línea a línea', () => {
+  const doc = document.implementation.createHTMLDocument('');
+  buildPrintDocument(doc, 'Viaje', '## Maleta\n- [x] *Ropa*\n\n- Libro\n2. Agua\n__igual__', {});
+  expect(doc.querySelector('h3')?.textContent).toBe('Maleta');
+  expect(doc.querySelector('em')?.textContent).toBe('Ropa');
+  expect(doc.body.textContent).toMatch(/☑\uFE0E? ?Ropa.*• Libro2\. Agua__igual__/s);
+});
 it.each([
   'https://otro.test/a.png',
   'javascript:alert(1)',

@@ -12,6 +12,11 @@ it.each([
     'Llamar al taller',
   ],
   ['la línea sin su marca de lista', { title: ' ', content: '• leche\n• pan' }, 'leche'],
+  [
+    'la línea sin sus marcas de formato',
+    { title: '', content: '## **Viaje** a *Roma*' },
+    'Viaje a Roma',
+  ],
   ['una marca suelta no es texto', { title: '', content: '• \npan' }, 'pan'],
   ['un aviso, si no hay nada', { title: '', content: null }, 'Nota vacía'],
 ])('el nombre de una nota es %s', (_caso, note, expected) => {
@@ -33,6 +38,13 @@ it('por título, una nota sin título se ordena por su primera línea', () => {
     sortDirection: 'asc',
   });
   expect(sorted.map(note => note.id)).toEqual(['a', 'b', 'c']);
+});
+
+it('se busca tanto por lo que se lee como por lo que se escribió', () => {
+  const notes = [{ id: 'a', title: '', content: '- [ ] **Ley** 39' } as Note];
+  const found = (searchText: string) =>
+    filterNotes(notes, { ...initialNoteFilters, searchText }).length;
+  expect([found('ley 39'), found('**ley'), found('[ ]'), found('ley 40')]).toEqual([1, 1, 1, 0]);
 });
 
 it('al imprimir una nota sin título, la primera línea no sale dos veces', () => {

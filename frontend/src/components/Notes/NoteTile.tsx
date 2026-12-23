@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { DraftNote, draftStore } from '../../services/draftStore';
 import { getTimeAgo } from '../../utils/dateFormatter';
+import { FormattedText } from '../FormattedText';
 import { noteExcerpt, noteTitle } from '../../utils/noteTitle';
 import { ActionMenu, ActionMenuItem } from '../ActionMenu';
 import { LocalIcon } from '../LocalIcon';
@@ -143,7 +144,11 @@ export default function NoteTile({
           )}
         </div>
       </div>
-      {excerpt && <p className="note-excerpt">{excerpt}</p>}
+      {excerpt && (
+        <p className="note-excerpt">
+          <FormattedText text={excerpt} />
+        </p>
+      )}
       {image && <PrivateImage src={image} alt="" className="note-thumb" />}
       <div className="note-foot">
         {note.created_at && <span className="note-date">{getTimeAgo(note.created_at)}</span>}

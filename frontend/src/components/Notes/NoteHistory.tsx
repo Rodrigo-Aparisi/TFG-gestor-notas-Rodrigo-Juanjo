@@ -13,6 +13,7 @@ import { undoToast } from '../../services/undoToast';
 import { NoteConflictError } from '../../utils/apiError';
 import { getFriendlyErrorMessage } from '../../utils/errorMessages';
 import { textDiff } from '../../utils/textDiff';
+import { FormattedText } from '../FormattedText';
 import { LocalIcon } from '../LocalIcon';
 import { dayName, dayOf, timeOf } from '../Reminders/reminderDates';
 import '../../styles/noteHistory.css';
@@ -40,10 +41,12 @@ const momentOf = (moment: string, other: string): string => {
     ? timeOf(date)
     : `${dayName(day, today()).toLowerCase()} a las ${timeOf(date)}`;
 };
-const reasonOf = (version: NoteVersion, oldest: boolean): string => {
+const reasonOf = (version: NoteVersion, before?: NoteVersion): string => {
   if (version.origin === 'before_format') return 'Antes de pasar a texto con formato';
-  if (version.origin === 'start')
-    return oldest ? 'Como estaba al empezar el historial' : 'Cambio de autor desconocido';
+  if (version.origin === 'start') {
+    if (before?.origin === 'before_format') return 'Al pasar a texto con formato';
+    return before ? 'Cambio de autor desconocido' : 'Como estaba al empezar el historial';
+  }
   const author = version.author ?? 'Cuenta eliminada';
   return version.restoredFrom
     ? `${author}, recuperada la de ${momentOf(version.restoredFrom, version.savedAt)}`
@@ -78,7 +81,7 @@ function Text({ now, before }: { now: VersionText; before: VersionText | null })
         <p className="history-note">Hay demasiados cambios para marcarlos: así quedó el texto.</p>
       )}
       {(now.title || before?.title) && <p className="history-title">{title ?? now.title}</p>}
-      <div className="history-content">{content ?? now.content}</div>
+      <div className="history-content">{content ?? <FormattedText text={now.content} />}</div>
       {!before && !now.title && !now.content && <p className="history-note">Nota vacía</p>}
     </>
   );
@@ -267,7 +270,7 @@ export function NoteHistory<T extends { version?: number }>({
                         {timeOf(new Date(version.savedAt))}
                         {version.id === current && ', la de ahora'}
                       </span>
-                      <small>{reasonOf(version, version.id === versions.at(-1)?.id)}</small>
+                      <small>{reasonOf(version, versions[versions.indexOf(version) + 1])}</small>
                     </button>
                   </li>
                 ))}

@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Note, SortType, SortDirection } from '../../types';
 import { noteService } from '../../services/api';
 import { ActionMenu } from '../ActionMenu';
-import { noteTitle } from '../../utils/noteTitle';
+import { noteSearchText, noteTitle } from '../../utils/noteTitle';
 import '../../styles/noteSort.css';
 import DateFilter from './DateFilter';
 export type NoteFilters = {
@@ -25,8 +25,7 @@ export function filterNotes(notes: Note[], filters: NoteFilters): Note[] {
   const query = searchText.trim().toLowerCase();
   return notes
     .filter(note => {
-      if (query && !`${note.title} ${note.content || ''}`.toLowerCase().includes(query))
-        return false;
+      if (query && !noteSearchText(note).toLowerCase().includes(query)) return false;
       if (!startDate) return true;
       const date = new Date(note.created_at);
       if (!endDate) return date.toDateString() === startDate.toDateString();

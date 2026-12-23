@@ -1,5 +1,6 @@
 import { mediaPath } from './mediaDescriptor';
 import { loadMediaImage } from './loadMediaImage';
+import { readLine } from './noteMarkdown';
 import { noteTitle } from './noteTitle';
 export interface PrintOptions {
   author?: string;
@@ -7,22 +8,23 @@ export interface PrintOptions {
 }
 export const localImagePath = mediaPath;
 function appendText(doc: Document, parent: HTMLElement, value: string): void {
-  const pattern = /(\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|\n)/g;
-  let previous = 0;
-  for (const match of value.matchAll(pattern)) {
-    parent.appendChild(doc.createTextNode(value.slice(previous, match.index)));
-    const part = match[0];
-    if (part === '\n') parent.appendChild(doc.createElement('br'));
-    else {
-      const double = part.startsWith('**') || part.startsWith('__');
-      const tag = part.startsWith('**') ? 'strong' : part.startsWith('__') ? 'u' : 'em';
-      const element = doc.createElement(tag);
-      element.textContent = part.slice(double ? 2 : 1, double ? -2 : -1);
-      parent.appendChild(element);
+  for (const source of value.split(/\r\n?|\n/)) {
+    const { level, mark, parts } = readLine(source);
+    const line = doc.createElement(level ? `h${level + 1}` : 'div');
+    line.append(mark);
+    for (const { text, bold, italic } of parts) {
+      let node: Node = doc.createTextNode(text);
+      for (const tag of [italic && 'em', bold && 'strong']) {
+        if (!tag) continue;
+        const element = doc.createElement(tag);
+        element.appendChild(node);
+        node = element;
+      }
+      line.appendChild(node);
     }
-    previous = (match.index ?? 0) + part.length;
+    if (!source) line.appendChild(doc.createElement('br'));
+    parent.appendChild(line);
   }
-  parent.appendChild(doc.createTextNode(value.slice(previous)));
 }
 export function buildPrintDocument(
   doc: Document,
@@ -55,6 +57,7 @@ export function buildPrintDocument(
     doc.body.appendChild(author);
   }
   const body = doc.createElement('div');
+  body.style.whiteSpace = 'pre-wrap';
   appendText(doc, body, content);
   doc.body.appendChild(body);
   const images: { image: HTMLImageElement; url: string }[] = [];
