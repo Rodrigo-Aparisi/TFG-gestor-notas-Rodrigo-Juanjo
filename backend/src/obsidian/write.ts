@@ -26,14 +26,21 @@ async function holdKey(c: PoolClient, scope: KeyScope): Promise<boolean> {
 }
 
 /** Los bloqueos van siempre en el mismo orden: cuenta, llave, nota y carpeta. */
-const writing = <T>(scope: KeyScope, work: (c: PoolClient, allNotes: boolean) => Promise<T>) =>
+export const writing = <T>(
+  scope: KeyScope,
+  work: (c: PoolClient, allNotes: boolean) => Promise<T>
+) =>
   withTransaction(async c => {
     await c.query(`SET LOCAL statement_timeout=${STATEMENT_MS}`);
     await lockPrincipals(c, [scope.userId]);
     return work(c, await holdKey(c, scope));
   });
 
-async function revOf(c: PoolClient, scope: KeyScope, id: string): Promise<string | undefined> {
+export async function revOf(
+  c: PoolClient,
+  scope: KeyScope,
+  id: string
+): Promise<string | undefined> {
   const seen = await c.query<{ rev: string }>(
     `SELECT ${REV} AS rev FROM notes n WHERE n.id=$3 AND ${NOTE_SEEN}`,
     [scope.keyId, scope.userId, id]
@@ -53,7 +60,7 @@ async function assertRev(c: PoolClient, scope: KeyScope, id: string, rev: string
 }
 
 /** Una llave de carpetas no puede dejar una nota donde ella misma no la ve: se deshace todo. */
-async function stillSeen(c: PoolClient, scope: KeyScope, id: string) {
+export async function stillSeen(c: PoolClient, scope: KeyScope, id: string) {
   const rev = await revOf(c, scope, id);
   if (rev === undefined) {
     throw new ForbiddenError('Esta llave solo llega a sus carpetas', 'OUT_OF_REACH');

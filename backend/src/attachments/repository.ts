@@ -133,7 +133,7 @@ export class AttachmentRepository {
     }
     return scope;
   }
-  async reserve(actor: string, t: Target) {
+  async reserve(actor: string, t: Target, id: string = randomUUID()) {
     let b;
     try {
       b = readBudget(this.env);
@@ -175,7 +175,7 @@ export class AttachmentRepository {
         await c.query(
           `INSERT INTO attachments(id,object_key,scope_id,uploader_id,state,created_at,updated_at)
     VALUES($1,$2,$3,$4,'reserved',$5,$5) RETURNING *`,
-          [randomUUID(), randomUUID(), s.id, actor, now]
+          [id, randomUUID(), s.id, actor, now]
         )
       ).rows[0];
       await c.query(

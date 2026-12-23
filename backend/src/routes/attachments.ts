@@ -1,5 +1,5 @@
 import { codedError } from '../middleware/errorHandler';
-import { limitsFor, LimitError } from '../middleware/rateLimiter';
+import { limitsFor } from '../middleware/rateLimiter';
 import { Router, Request, Response } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
@@ -7,8 +7,8 @@ import { authenticateToken } from '../middleware/auth';
 import { getUploadsDir } from '../config/uploads';
 import { attachmentRepository } from '../attachments/runtime';
 import { AttachmentError, Target } from '../attachments/repository';
-import { AttachmentImageError } from '../attachments/imageInspection';
-import { StorageError } from '../attachments/storage';
+import { attachmentFailure } from '../attachments/failures';
+import { MAX_IMAGE_BYTES, receiveImage } from '../attachments/receive';
 import { uploadPipeline } from '../attachments/pipeline';
 import { descriptor, visibleAttachments, MediaKind } from '../media/registry';
 const router = Router(),
@@ -16,7 +16,7 @@ const router = Router(),
 const body = z.object({ attachmentId: id }).strict();
 const parser = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10485760, files: 1, fields: 0, parts: 1 },
+  limits: { fileSize: MAX_IMAGE_BYTES, files: 1, fields: 0, parts: 1 },
 }).single('image');
 const target = (req: Request): Target =>
   req.path.startsWith('/user-groups/')
@@ -35,33 +35,11 @@ const wrap =
         res.destroy();
         return;
       }
-      if (e instanceof LimitError) {
-        res.set('Retry-After', '1').status(429).json(codedError('RATE_LIMITED'));
-        return;
+      const failure = attachmentFailure(e) ?? { status: 503, code: 'ATTACHMENT_TEMPORARY' };
+      if (failure.status === 429) {
+        res.set('Retry-After', '1');
       }
-      if (e instanceof z.ZodError) {
-        res.status(400).json(codedError('ATTACHMENT_INVALID'));
-        return;
-      }
-      if (e instanceof AttachmentError) {
-        res.status(e.status).json(codedError(e.code));
-        return;
-      }
-      if (e instanceof AttachmentImageError) {
-        res
-          .status(e.code === 'ATTACHMENT_FORMAT' ? 400 : e.code === 'ATTACHMENT_LIMIT' ? 413 : 503)
-          .json(codedError(e.code));
-        return;
-      }
-      if (e instanceof multer.MulterError) {
-        res.status(413).json(codedError('ATTACHMENT_LIMIT'));
-        return;
-      }
-      if (e instanceof StorageError) {
-        res.status(503).json(codedError('ATTACHMENT_TEMPORARY'));
-        return;
-      }
-      res.status(503).json(codedError('ATTACHMENT_TEMPORARY'));
+      res.status(failure.status).json(codedError(failure.code));
     });
   };
 const urls = [
@@ -88,33 +66,8 @@ router.post(
       }
       const repo = attachmentRepository(),
         a = await repo.reserve(user.id, t);
-      const row = await uploadPipeline(
-        repo,
-        getUploadsDir(),
-        a,
-        () =>
-          new Promise<Buffer>((resolve, reject) => {
-            const timer = setTimeout(() => {
-              req.destroy();
-              reject(new AttachmentError('ATTACHMENT_TEMPORARY', 503));
-            }, 30000);
-            const aborted = () => {
-              clearTimeout(timer);
-              reject(new AttachmentError('ATTACHMENT_TEMPORARY', 503));
-            };
-            req.once('aborted', aborted);
-            parser(req, res, error => {
-              clearTimeout(timer);
-              req.off('aborted', aborted);
-              if (error) {
-                reject(error);
-              } else if (!req.file) {
-                reject(new AttachmentError('ATTACHMENT_FORMAT'));
-              } else {
-                resolve(req.file.buffer);
-              }
-            });
-          })
+      const row = await uploadPipeline(repo, getUploadsDir(), a, () =>
+        receiveImage(req, done => parser(req, res, error => done(error, req.file?.buffer)))
       );
       res.status(201).json({ attachment: descriptor('pending', row.id, row) });
     });

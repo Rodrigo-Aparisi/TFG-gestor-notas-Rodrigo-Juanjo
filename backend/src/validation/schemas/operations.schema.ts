@@ -40,6 +40,7 @@ export const idParams = z.object({ id: uuid }).strict();
 export const personalIdParams = z.object({ id: positiveId }).strict();
 export const memberParams = z.object({ id: uuid, userId: uuid }).strict();
 export const groupNoteParams = z.object({ id: uuid, noteId: uuid }).strict();
+export const vaultImageParams = z.object({ id: uuid, imageId: uuid }).strict();
 export const versionParams = z.object({ id: uuid, versionId: positiveId }).strict();
 export const groupVersionParams = z
   .object({ id: uuid, noteId: uuid, versionId: positiveId })
