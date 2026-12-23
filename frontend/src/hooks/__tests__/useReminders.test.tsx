@@ -1,7 +1,8 @@
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Toaster } from 'react-hot-toast';
+import toast, { Toaster } from 'react-hot-toast';
 import { calendarService } from '../../services/api';
+import { tokenStore } from '../../services/tokenStore';
 import type { Reminder } from '../../types';
 import { useReminders } from '../useReminders';
 
@@ -15,6 +16,7 @@ vi.mock('../../services/api', () => ({
     updateReminder: vi.fn(),
     updateReminderStatus: vi.fn(),
     setStep: vi.fn(),
+    getReminder: vi.fn(),
     deleteReminder: vi.fn(),
   },
 }));
@@ -51,6 +53,7 @@ const ids = (view: Awaited<ReturnType<typeof start>>) =>
 
 beforeEach(() => {
   vi.resetAllMocks();
+  toast.remove();
   api.getPending.mockResolvedValue({ reminders: [reminder('a'), reminder('b')], more: false });
   api.getDone.mockResolvedValue({ reminders: [], next: null });
   api.getReminders.mockResolvedValue([]);
@@ -148,7 +151,7 @@ it('borrar uno suelto se deshace creándolo otra vez, sin la nota si está en la
     note: { id: 'n1', title: 'x', content: '', isDeleted: true },
     steps: [{ id: 's', text: 'uno', done: true }],
   });
-  api.deleteReminder.mockResolvedValue({});
+  api.deleteReminder.mockResolvedValue({ emailSent: false });
   await act(() => view.result.current.remove(gone));
   expect(ids(view)).toEqual(['b']);
   api.createReminder.mockResolvedValue(reminder('otra-a'));
@@ -161,11 +164,27 @@ it('borrar uno suelto se deshace creándolo otra vez, sin la nota si está en la
 
 it('saltar una vez de una serie pone la siguiente y no ofrece Deshacer', async () => {
   const view = await start();
-  api.deleteReminder.mockResolvedValue({ next: reminder('a2') });
+  api.deleteReminder.mockResolvedValue({ next: reminder('a2'), emailSent: false });
   await act(() => view.result.current.remove(reminder('a'), 'one'));
   expect(api.deleteReminder).toHaveBeenCalledWith('a', 'one');
   expect(ids(view)).toEqual(['a2', 'b']);
   expect(await screen.findByText(/^Saltado\. El siguiente: /)).toBeInTheDocument();
+});
+
+it('un cambio que espera su turno no se envía si entretanto se cierra la sesión', async () => {
+  const view = await start();
+  let finish: (saved: Reminder) => void = () => {};
+  api.setStep.mockReturnValueOnce(new Promise(resolve => (finish = resolve)));
+  await act(async () => {
+    const first = view.result.current.toggleStep(reminder('a'), 's1', true);
+    const second = view.result.current.toggleStep(reminder('a'), 's2', true);
+    tokenStore.clear();
+    finish(reminder('a', { title: 'de la cuenta anterior' }));
+    await Promise.all([first, second]);
+  });
+  expect(api.setStep).toHaveBeenCalledTimes(1);
+  expect(view.result.current.byId.get('a')?.title).toBe('a');
+  expect(screen.queryByRole('status')).toBeNull();
 });
 
 it('sin conexión conserva lo que ya se veía', async () => {

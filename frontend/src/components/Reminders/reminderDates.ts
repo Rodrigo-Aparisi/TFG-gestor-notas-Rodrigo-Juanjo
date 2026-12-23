@@ -1,32 +1,52 @@
 import type { Reminder } from '../../types';
 import { isoWeekday, nextDate, RepeatFrequency, RepeatRule } from './repeat';
 
-// Un día es siempre 'YYYY-MM-DD' en la hora del aparato: se compara y se ordena como texto.
+// Un día es siempre 'YYYY-MM-DD' en la hora de Madrid, la del servidor, esté donde esté el aparato:
+// se compara y se ordena como texto.
 
-const two = (value: number) => String(value).padStart(2, '0');
-
-export const dayOf = (date: Date): string =>
-  `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
-/** El instante de un día a una hora; sin hora, a mediodía, para que ninguna zona lo mueva de día. */
-export const atTime = (day: string, time = '12:00'): Date => {
-  const [year, month, date] = day.split('-').map(Number);
-  const [hours, minutes] = time.split(':').map(Number);
-  return new Date(year, month - 1, date, hours, minutes);
+const MADRID = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Europe/Madrid',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+const known = new WeakMap<Date, string>();
+/** "2030-01-09 10:00". */
+const inMadrid = (date: Date): string => {
+  const text = known.get(date) ?? MADRID.format(date);
+  known.set(date, text);
+  return text;
 };
-export const timeOf = (date: Date): string => `${two(date.getHours())}:${two(date.getMinutes())}`;
+/** Los días del calendario se cuentan en UTC, que no cambia de hora. */
+const utcDay = (year: number, month: number, date: number): string =>
+  new Date(Date.UTC(year, month - 1, date)).toISOString().slice(0, 10);
+const numbers = (day: string) => day.split('-').map(Number) as [number, number, number];
+
+export const dayOf = (date: Date): string => inMadrid(date).slice(0, 10);
+export const timeOf = (date: Date): string => inMadrid(date).slice(11, 16);
+/** El instante de un día a una hora; sin hora, a mediodía. */
+export const atTime = (day: string, time = '12:00'): Date => {
+  const asUtc = Date.parse(`${day}T${time}:00Z`);
+  const winter = new Date(asUtc - 3_600_000);
+  const summer = new Date(asUtc - 7_200_000);
+  // La hora repetida de octubre es la segunda, como en Postgres; la que falta en marzo, la siguiente.
+  return [winter, summer].find(date => inMadrid(date) === `${day} ${time}`) ?? winter;
+};
 export const addDays = (day: string, days: number): string => {
-  const date = atTime(day);
-  date.setDate(date.getDate() + days);
-  return dayOf(date);
+  const [year, month, date] = numbers(day);
+  return utcDay(year, month, date + days);
 };
 export const weekStart = (day: string): string => addDays(day, 1 - isoWeekday(day));
 /** El primer día del mes que está `months` meses después del de `day`. */
 export const monthStart = (day: string, months = 0): string => {
-  const [year, month] = day.split('-').map(Number);
-  return dayOf(new Date(year, month - 1 + months, 1, 12));
+  const [year, month] = numbers(day);
+  return utcDay(year, month + months, 1);
 };
 export const isDay = (text: string | null): text is string =>
-  !!text && /^\d{4}-\d{2}-\d{2}$/.test(text) && dayOf(atTime(text)) === text;
+  !!text && /^\d{4}-\d{2}-\d{2}$/.test(text) && utcDay(...numbers(text)) === text;
 
 export const WEEKDAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 /** Las iniciales de la semana, con la X del miércoles. */
@@ -46,7 +66,7 @@ const MONTHS = [
   'diciembre',
 ];
 const parts = (day: string) => {
-  const [year, month, date] = day.split('-').map(Number);
+  const [year, month, date] = numbers(day);
   return { year, month: MONTHS[month - 1], date, weekday: WEEKDAYS[isoWeekday(day) - 1] };
 };
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);

@@ -256,6 +256,11 @@
   overscroll-behavior: contain;
 }
 
+.reminder-editor form[aria-busy='true'] .editor-body {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
 .editor-title {
   display: flex;
   align-items: flex-start;

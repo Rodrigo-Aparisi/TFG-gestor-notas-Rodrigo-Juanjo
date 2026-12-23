@@ -16,6 +16,7 @@ vi.mock('../../services/api', () => ({
     getPending: vi.fn(),
     getDone: vi.fn(),
     getReminders: vi.fn(),
+    getReminder: vi.fn(),
     searchReminders: vi.fn(),
     createReminder: vi.fn(),
     updateReminder: vi.fn(),
@@ -232,10 +233,82 @@ describe('el editor', () => {
     expect(here.pathname + here.search).toBe('/reminders');
   });
 
+  it('desde un enlace, «atrás» con cambios también pregunta antes de salir', async () => {
+    api.getPending.mockResolvedValue({ reminders: [reminder('Dentista')], more: false });
+    await show('/reminders?reminder=Dentista', ['/notes']);
+    await editor('Recordatorio: Dentista');
+    await userEvent.type(screen.getByLabelText('Detalles'), 'Calle Mayor');
+    act(() => go(-1));
+    expect(await screen.findByRole('dialog', { name: 'Descartar cambios' })).toBeInTheDocument();
+    expect(here.pathname + here.search).toBe('/reminders?reminder=Dentista');
+    expect(screen.getByLabelText('Detalles')).toHaveValue('Calle Mayor');
+  });
+
+  it('uno completado, que no está en la lista, se pide y sigue abierto al recargar', async () => {
+    api.getReminder.mockResolvedValue(reminder('Hecho', { statusId: 2 }));
+    await show('/reminders?reminder=Hecho');
+    await editor('Recordatorio: Hecho');
+    expect(api.getReminder).toHaveBeenCalledWith('Hecho');
+    expect(here.search).toBe('?reminder=Hecho');
+  });
+
   it('un enlace a uno que ya no existe se limpia solo', async () => {
+    api.getReminder.mockRejectedValue({ response: { status: 404 } });
     await show('/reminders?reminder=perdido');
     await waitFor(() => expect(here.search).toBe(''));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('si el aparato está en otra zona dice que la hora es la de Madrid', async () => {
+    api.getPending.mockResolvedValue({ reminders: [reminder('Dentista')], more: false });
+    await show();
+    const dialog = await openRow('Dentista');
+    expect(within(dialog).queryByText('Hora de Madrid')).toBeNull();
+    const hours = vi.spyOn(Date.prototype, 'getHours').mockReturnValue(3);
+    await userEvent.type(screen.getByLabelText('Detalles'), 'x');
+    expect(within(dialog).getByText('Hora de Madrid')).toBeInTheDocument();
+    hours.mockRestore();
+  });
+
+  it('mientras guarda no se puede seguir escribiendo', async () => {
+    api.getPending.mockResolvedValue({ reminders: [reminder('Dentista')], more: false });
+    let finish: (change: { reminder: Reminder }) => void = () => {};
+    api.updateReminder.mockReturnValue(new Promise(resolve => (finish = resolve)));
+    await show();
+    const dialog = await openRow('Dentista');
+    const details = screen.getByLabelText('Detalles');
+    await userEvent.type(details, 'Calle Mayor');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    await userEvent.type(details, ' 3');
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Completar: Dentista' }));
+    expect(details).toHaveValue('Calle Mayor');
+    expect(api.updateReminderStatus).not.toHaveBeenCalled();
+    await act(async () =>
+      finish({ reminder: reminder('Dentista', { description: 'Calle Mayor' }) })
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('si la serie ya ha avanzado lo explica y conserva lo demás que se ha escrito', async () => {
+    const old = reminder('Pastilla', { repeat: daily, seriesId: 's' });
+    api.getPending.mockResolvedValue({ reminders: [old], more: false });
+    api.updateReminder.mockRejectedValue({
+      response: { status: 409, data: { error: { code: 'REMINDER_NOT_CURRENT' } } },
+    });
+    api.getReminder.mockResolvedValue({ ...old, repeat: null });
+    await show();
+    const dialog = await openRow('Pastilla');
+    await userEvent.type(screen.getByLabelText('Detalles'), 'Con agua');
+    await userEvent.selectOptions(within(dialog).getByLabelText('Repetir'), 'weekly');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('La serie ya ha pasado');
+    expect(within(dialog).queryByLabelText('Repetir')).toBeNull();
+    expect(screen.getByLabelText('Detalles')).toHaveValue('Con agua');
+
+    api.updateReminder.mockResolvedValue({ reminder: { ...old, repeat: null } });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.updateReminder).toHaveBeenLastCalledWith('Pastilla', { description: 'Con agua' });
   });
 
   it('completar desde dentro guarda antes lo escrito', async () => {
@@ -260,6 +333,7 @@ describe('el editor', () => {
       more: false,
     });
     api.deleteReminder.mockResolvedValue({
+      emailSent: false,
       next: reminder('Pastilla 2', { title: 'Pastilla', repeat: daily, seriesId: 's' }),
     });
     await show();
@@ -286,6 +360,33 @@ describe('el editor', () => {
       'Ropa',
     ]);
   });
+});
+
+it('recuperar uno borrado dice si su correo ya había salido', async () => {
+  api.getPending.mockResolvedValue({ reminders: [reminder('Dentista')], more: false });
+  api.deleteReminder.mockResolvedValue({ emailSent: true });
+  api.createReminder.mockResolvedValue(reminder('otro', { title: 'Dentista' }));
+  await show('/reminders?reminder=Dentista');
+  const dialog = await editor('Recordatorio: Dentista');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Borrar' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Deshacer' }));
+  await screen.findByRole('checkbox', { name: 'Completar: Dentista' });
+  expect(api.createReminder.mock.calls[0][0]).toMatchObject({ restore: { emailSent: true } });
+});
+
+it('dos pasos marcados seguidos se envían de uno en uno', async () => {
+  const steps = ['a', 'b'].map(id => ({ id, text: `Paso ${id}`, done: false }));
+  const trip = reminder('Viaje', { steps });
+  const finish: ((saved: Reminder) => void)[] = [];
+  api.getPending.mockResolvedValue({ reminders: [trip], more: false });
+  api.setStep.mockImplementation(() => new Promise(resolve => finish.push(resolve)));
+  await show();
+  await userEvent.click(button(/0 de 2$/));
+  await userEvent.click(screen.getByRole('checkbox', { name: /Paso a/ }));
+  await userEvent.click(screen.getByRole('checkbox', { name: /Paso b/ }));
+  expect(api.setStep).toHaveBeenCalledTimes(1);
+  await act(async () => finish[0]({ ...trip, steps: [{ ...steps[0], done: true }, steps[1]] }));
+  expect(api.setStep).toHaveBeenLastCalledWith('Viaje', 'b', true);
 });
 
 it('al completar con el teclado el foco pasa a la fila siguiente', async () => {

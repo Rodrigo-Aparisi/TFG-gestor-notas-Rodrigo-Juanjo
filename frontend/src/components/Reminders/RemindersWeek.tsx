@@ -146,7 +146,7 @@ export function RemindersWeek({
           <section key={date} className={`week-day ${when(date)}`} aria-label={longDay(date)}>
             <header>
               <h2 aria-current={date === today ? 'date' : undefined}>
-                {name.slice(0, 3)} <strong>{atTime(date).getDate()}</strong>
+                {name.slice(0, 3)} <strong>{Number(date.slice(8))}</strong>
               </h2>
               {date >= today && (
                 <button
@@ -191,7 +191,7 @@ export function RemindersWeek({
               onClick={() => onSelect(date)}
             >
               <span>{LETTERS[index]}</span>
-              <strong>{atTime(date).getDate()}</strong>
+              <strong>{Number(date.slice(8))}</strong>
               <i data-some={left > 0 || undefined} />
             </button>
           );

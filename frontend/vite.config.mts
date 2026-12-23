@@ -9,6 +9,8 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
+    // Para que el día que ven las pruebas no dependa del ordenador.
+    env: { TZ: 'Europe/Madrid' },
     setupFiles: ['src/setupTests.ts'],
     mockReset: true,
     include: ['src/**/*.{test,spec}.{ts,tsx}'],

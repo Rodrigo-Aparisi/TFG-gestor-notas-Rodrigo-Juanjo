@@ -24,6 +24,8 @@ interface BackendErrorData {
 /** Mensajes amigables por código de error conocido del backend. */
 export const CODE_MESSAGES: Record<string, string> = {
   MISSING_FIELDS: 'Faltan campos obligatorios.',
+  REMINDER_NOT_CURRENT:
+    'La serie ya ha pasado a la siguiente vez. Para cambiar la repetición, abre la siguiente.',
   USER_EXISTS: 'Ese usuario o correo ya está registrado.',
   USER_NOT_FOUND: 'No existe una cuenta con ese correo.',
   INVALID_PASSWORD: 'Contraseña incorrecta.',

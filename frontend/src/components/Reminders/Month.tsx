@@ -2,7 +2,6 @@ import { KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { FaChevronLeft, FaChevronRight } from 'react-icons/fa';
 import {
   addDays,
-  atTime,
   longDay,
   monthName,
   monthStart,
@@ -141,7 +140,7 @@ export function Month({ selected, today, min, marked, onSelect, startOnDay }: Mo
                       onSelect(day);
                     }}
                   >
-                    {atTime(day).getDate()}
+                    {Number(day.slice(8))}
                   </button>
                 </span>
               )

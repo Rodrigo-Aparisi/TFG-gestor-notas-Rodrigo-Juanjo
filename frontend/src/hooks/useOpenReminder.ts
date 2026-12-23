@@ -43,6 +43,24 @@ export function useOpenReminder() {
     },
     [navigate]
   );
+  // Llegó abierto desde fuera (un enlace, otra página): se pone debajo la página sin él, para que
+  // "atrás" lo cierre aquí mismo, preguntando si hay cambios.
+  const settled = useRef(false);
+  useEffect(() => {
+    if (settled.current) return;
+    settled.current = true;
+    const { location: at, asked: opened } = now.current;
+    const state = at.state as { openedReminder?: boolean } | null;
+    if (opened === null || state?.openedReminder) return;
+    navigate(
+      { pathname: at.pathname, search: withReminder(at.search, null) },
+      { replace: true, state }
+    );
+    navigate(
+      { pathname: at.pathname, search: withReminder(at.search, opened) },
+      { state: { openedReminder: true } }
+    );
+  }, [navigate]);
   /** Cierra sin preguntar: ya está guardado, borrado o descartado. */
   const leave = useCallback(() => {
     dirty.current = false;

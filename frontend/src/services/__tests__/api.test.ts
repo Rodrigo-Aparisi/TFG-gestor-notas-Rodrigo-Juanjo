@@ -127,11 +127,20 @@ describe('calendarService', () => {
     ]);
   });
 
+  it('asks for one by its id', async () => {
+    responseData = { reminder: wire('a') };
+    expect(await calendarService.getReminder('a')).toEqual(parsed('a'));
+    expect(sent.map(request => [request.method, request.url])).toEqual([['get', `${base}/a`]]);
+  });
+
   it('deletes one on its own or says how much of a series', async () => {
-    responseData = { message: 'ok' };
-    expect(await calendarService.deleteReminder('a')).toEqual({});
-    responseData = { message: 'ok', next: wire('b') };
-    expect(await calendarService.deleteReminder('a', 'one')).toEqual({ next: parsed('b') });
+    responseData = { message: 'ok', emailSent: true };
+    expect(await calendarService.deleteReminder('a')).toEqual({ emailSent: true });
+    responseData = { message: 'ok', next: wire('b'), emailSent: false };
+    expect(await calendarService.deleteReminder('a', 'one')).toEqual({
+      next: parsed('b'),
+      emailSent: false,
+    });
     expect(sent.map(request => [request.method, request.url])).toEqual([
       ['delete', `${base}/a`],
       ['delete', `${base}/a?scope=one`],

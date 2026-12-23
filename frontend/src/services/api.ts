@@ -485,6 +485,12 @@ export const calendarService = {
     return data.reminders.map(toReminder);
   },
 
+  /** Uno, aunque no esté en ninguna lista. */
+  getReminder: async (id: string): Promise<Reminder> => {
+    const { data } = await api.get<{ reminder: WireReminder }>(`/reminders/${id}`);
+    return toReminder(data.reminder);
+  },
+
   searchReminders: async (query: string): Promise<Reminder[]> => {
     const { data } = await api.get<{ reminders: WireReminder[] }>('/reminders/search', {
       params: { query },
@@ -513,11 +519,15 @@ export const calendarService = {
   },
 
   /** En una serie, `one` salta esta vez y `all` borra todas las que quedan. */
-  deleteReminder: async (id: string, scope?: 'one' | 'all'): Promise<{ next?: Reminder }> => {
-    const { data } = await api.delete<{ next?: WireReminder }>(`/reminders/${id}`, {
-      params: scope ? { scope } : {},
-    });
-    return data.next ? { next: toReminder(data.next) } : {};
+  deleteReminder: async (
+    id: string,
+    scope?: 'one' | 'all'
+  ): Promise<{ next?: Reminder; emailSent: boolean }> => {
+    const { data } = await api.delete<{ next?: WireReminder; emailSent: boolean }>(
+      `/reminders/${id}`,
+      { params: scope ? { scope } : {} }
+    );
+    return { ...(data.next && { next: toReminder(data.next) }), emailSent: data.emailSent };
   },
 };
 

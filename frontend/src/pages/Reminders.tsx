@@ -25,7 +25,9 @@ import { NEW_REMINDER, useOpenReminder } from '../hooks/useOpenReminder';
 import { useReminders } from '../hooks/useReminders';
 import { useRemindersView } from '../hooks/useRemindersView';
 import { useWide } from '../hooks/useWide';
+import { isSessionClosedError } from '../services/tokenStore';
 import type { Reminder } from '../types';
+import { getFriendlyErrorMessage } from '../utils/errorMessages';
 import { noteTitle } from '../utils/noteTitle';
 import '../styles/reminders.css';
 
@@ -65,7 +67,7 @@ export default function Reminders() {
         : {};
 
   const data = useReminders({ ...range, search, today });
-  const { reminders, byId, loaded, busy, toggle, toggleStep, save, remove } = data;
+  const { reminders, byId, loaded, busy, toggle, toggleStep, save, remove, refresh } = data;
   const { groups } = useFolders();
   const folders = useMemo(() => new Map(groups.map(group => [group.id, group])), [groups]);
 
@@ -89,9 +91,25 @@ export default function Reminders() {
   else if (shown.current?.id !== opened.id) shown.current = null;
   const open = shown.current;
   const { leave, dirty, id: openId } = opened;
+  const missing = loaded && openId !== NEW_REMINDER && !open ? openId : null;
   useEffect(() => {
-    if (loaded && openId !== null && openId !== NEW_REMINDER && !open) leave();
-  }, [loaded, openId, open, leave]);
+    if (missing === null) return;
+    // No está en ninguna lista: puede estar completado, o lejos de lo que se mira.
+    let active = true;
+    refresh(missing).then(
+      exists => {
+        if (active && !exists) leave();
+      },
+      (error: unknown) => {
+        if (!active || isSessionClosedError(error)) return;
+        toast.error(getFriendlyErrorMessage(error, 'No se pudo abrir el recordatorio'));
+        leave();
+      }
+    );
+    return () => {
+      active = false;
+    };
+  }, [missing, refresh, leave]);
   const onDirty = useCallback(
     (changed: boolean) => {
       dirty.current = changed;
@@ -272,7 +290,7 @@ export default function Reminders() {
           onDirty={onDirty}
           onClose={() => void opened.close()}
           onSave={async input => {
-            await save(open.id, input);
+            await save(open, input);
             toast.success('Recordatorio guardado');
             leave();
           }}
@@ -281,7 +299,7 @@ export default function Reminders() {
             leave();
           }}
           onToggle={async input => {
-            const saved = input ? await save(open.id, input) : open;
+            const saved = input ? await save(open, input) : open;
             leave();
             void toggle(saved);
           }}

@@ -13,6 +13,7 @@ import {
   monthStart,
   nextTimes,
   repeatText,
+  timeOf,
   weekName,
   weekStart,
 } from '../reminderDates';
@@ -30,6 +31,18 @@ const reminder = (id: string, day: string, time?: string, more: Partial<Reminder
     ...more,
   }) as Reminder;
 const weekly: RepeatRule = { freq: 'weekly', every: 1, days: [4, 1], anchorDay: 23, until: null };
+
+it('el día y la hora son los de Madrid, sea cual sea la zona del aparato', () => {
+  const summer = atTime('2026-07-01', '00:30');
+  expect(summer.toISOString()).toBe('2026-06-30T22:30:00.000Z');
+  expect([dayOf(summer), timeOf(summer)]).toEqual(['2026-07-01', '00:30']);
+  expect(atTime('2026-12-23').toISOString()).toBe('2026-12-23T11:00:00.000Z');
+  // La hora repetida de octubre es la segunda, como en el servidor; la que no existe, la siguiente.
+  expect(atTime('2026-10-25', '02:30').toISOString()).toBe('2026-10-25T01:30:00.000Z');
+  expect(timeOf(atTime('2026-03-29', '02:30'))).toBe('03:30');
+  expect(isDay('2026-02-29')).toBe(false);
+  expect(isDay('2026-13-01')).toBe(false);
+});
 
 it('suma días por el calendario, también al cambiar la hora o el año', () => {
   expect(addDays('2026-10-24', 1)).toBe('2026-10-25');

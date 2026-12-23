@@ -197,6 +197,41 @@ export const inputOf = (
   };
 };
 
+const TOGETHER: (keyof ReminderFields)[][] = [
+  ['title'],
+  ['description'],
+  ['day'],
+  ['time', 'notice'],
+  ['repeat'],
+  ['folderId'],
+  ['note'],
+  ['steps'],
+];
+/** Llega una versión nueva con el editor abierto: se conserva lo cambiado aquí y se toma lo demás. */
+export const rebase = (
+  fields: ReminderFields,
+  before: ReminderFields,
+  reminder: Reminder
+): ReminderFields => {
+  const fresh = fieldsOf(reminder);
+  const mine = TOGETHER.filter(keys => keys.some(key => !same(fields[key], before[key]))).flat();
+  const next = {
+    ...fresh,
+    ...(Object.fromEntries(mine.map(key => [key, fields[key]])) as Partial<ReminderFields>),
+  };
+  const find = (steps: ReminderStep[], id: string) => steps.find(step => step.id === id);
+  return {
+    ...next,
+    repeat: canRepeat(reminder) ? next.repeat : null,
+    // Un paso que aquí no se ha marcado ni desmarcado está como diga el servidor.
+    steps: next.steps.map(step =>
+      find(before.steps, step.id)?.done === step.done
+        ? { ...step, done: find(fresh.steps, step.id)?.done ?? step.done }
+        : step
+    ),
+  };
+};
+
 export interface FieldErrors {
   title?: string;
   when?: string;

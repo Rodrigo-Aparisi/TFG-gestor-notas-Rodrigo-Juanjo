@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { atTime, addDays, dayName, dayOf, isPending } from '../components/Reminders/reminderDates';
 import { calendarService } from '../services/api';
-import { isSessionClosedError, tokenStore } from '../services/tokenStore';
+import { isSessionClosedError, sessionClosedError, tokenStore } from '../services/tokenStore';
 import { undoToast } from '../services/undoToast';
 import type { Reminder, ReminderChange, ReminderInput } from '../types';
-import { getFriendlyErrorMessage } from '../utils/errorMessages';
+import { getErrorCode, getErrorStatus, getFriendlyErrorMessage } from '../utils/errorMessages';
 
 const PENDING = 1;
 const DONE = 2;
@@ -14,6 +14,38 @@ type Change = Partial<ReminderChange>;
 const listeners = new Set<(change: Change) => void>();
 /** "Deshacer" puede pulsarse con otra página montada: el cambio llega a la que esté. */
 const publish = (change: Change) => listeners.forEach(listener => listener(change));
+
+const queues = new Map<string, Promise<unknown>>();
+/**
+ * Hace un cambio y lo publica. Los de un mismo recordatorio, o de una misma serie, van de uno en
+ * uno: así la última respuesta que llega es siempre la más nueva.
+ */
+const send = <T extends Change>(
+  of: Pick<Reminder, 'id' | 'seriesId'> | null,
+  request: () => Promise<T>
+): Promise<T> => {
+  const epoch = tokenStore.epoch();
+  const sameSession = () => {
+    if (epoch !== tokenStore.epoch()) throw sessionClosedError();
+  };
+  const run = async () => {
+    sameSession();
+    const change = await request();
+    sameSession();
+    publish(change);
+    return change;
+  };
+  if (!of) return run();
+  const key = of.seriesId ?? of.id;
+  const previous = queues.get(key);
+  const turn = previous ? previous.then(run, run) : run();
+  const clean = () => {
+    if (queues.get(key) === turn) queues.delete(key);
+  };
+  queues.set(key, turn);
+  void turn.then(clean, clean);
+  return turn;
+};
 
 interface Wanted {
   /** Días que enseña la semana, los dos incluidos. */
@@ -152,18 +184,16 @@ export function useReminders({ from, to, search, today }: Wanted) {
   const toggle = useCallback(
     (reminder: Reminder) =>
       quick(reminder.id, 'No se pudo cambiar el recordatorio', async () => {
-        const epoch = tokenStore.epoch();
-        const { id } = reminder;
         const completing = isPending(reminder);
-        const change = await calendarService.updateReminderStatus(id, completing ? DONE : PENDING);
-        if (epoch !== tokenStore.epoch()) return;
-        publish(change);
+        const setStatus = (statusId: number) =>
+          send(reminder, () => calendarService.updateReminderStatus(reminder.id, statusId));
+        const change = await setStatus(completing ? DONE : PENDING);
         if (!completing) return;
         const next = change.next && dayName(dayOf(change.next.dateTime), dayOf(new Date()));
         undoToast({
           id: 'undo-reminder',
           text: next ? `Completado. El siguiente: ${next.toLowerCase()}` : 'Completado',
-          undo: async () => publish(await calendarService.updateReminderStatus(id, PENDING)),
+          undo: async () => void (await setStatus(PENDING)),
           failed: 'No se pudo deshacer',
         });
       }),
@@ -173,27 +203,55 @@ export function useReminders({ from, to, search, today }: Wanted) {
   const toggleStep = useCallback(
     (reminder: Reminder, stepId: string, done: boolean) =>
       quick(`${reminder.id}/${stepId}`, 'No se pudo cambiar el paso', async () => {
-        publish({ reminder: await calendarService.setStep(reminder.id, stepId, done) });
+        await send(reminder, async () => ({
+          reminder: await calendarService.setStep(reminder.id, stepId, done),
+        }));
       }),
     [quick]
   );
 
-  /** Crea (`id` null) o cambia. El error lo enseña quien llama, que conserva lo escrito. */
-  const save = useCallback(async (id: string | null, input: Partial<ReminderInput>) => {
-    const change =
-      id === null
-        ? { reminder: await calendarService.createReminder(input as ReminderInput) }
-        : await calendarService.updateReminder(id, input);
-    publish(change);
-    return change.reminder;
+  /** Lo vuelve a pedir, esté o no en la lista. Devuelve si todavía existe. */
+  const refresh = useCallback(async (id: string, seriesId: string | null = null) => {
+    try {
+      await send({ id, seriesId }, async () => ({
+        reminder: await calendarService.getReminder(id),
+      }));
+      return true;
+    } catch (error) {
+      // 400: lo que hay en la dirección no es un recordatorio.
+      if ([400, 404].includes(getErrorStatus(error) ?? 0)) return false;
+      throw error;
+    }
   }, []);
+
+  /** Crea (null) o cambia. El error lo enseña quien llama, que conserva lo escrito. */
+  const save = useCallback(
+    async (reminder: Reminder | null, input: Partial<ReminderInput>) => {
+      try {
+        const change = await send(
+          reminder,
+          async (): Promise<ReminderChange> =>
+            reminder
+              ? calendarService.updateReminder(reminder.id, input)
+              : { reminder: await calendarService.createReminder(input as ReminderInput) }
+        );
+        return change.reminder;
+      } catch (error) {
+        // La serie avanzó en otro sitio: el editor necesita saber cómo ha quedado esta vez.
+        if (reminder && getErrorCode(error) === 'REMINDER_NOT_CURRENT')
+          await refresh(reminder.id, reminder.seriesId).catch(() => false);
+        throw error;
+      }
+    },
+    [refresh]
+  );
 
   /** En una serie hay que decir cuánto; uno suelto se borra y se puede deshacer. */
   const remove = useCallback(async (reminder: Reminder, scope?: 'one' | 'all') => {
-    const epoch = tokenStore.epoch();
-    const { next } = await calendarService.deleteReminder(reminder.id, scope);
-    if (epoch !== tokenStore.epoch()) return;
-    publish({ removedId: reminder.id, next });
+    const { next, emailSent } = await send(reminder, async () => ({
+      ...(await calendarService.deleteReminder(reminder.id, scope)),
+      removedId: reminder.id,
+    }));
     if (scope) {
       toast.success(
         next
@@ -206,8 +264,8 @@ export function useReminders({ from, to, search, today }: Wanted) {
     undoToast({
       id: 'undo-reminder',
       text: 'Recordatorio borrado',
-      undo: async () =>
-        publish({
+      undo: async () => {
+        await send(reminder, async () => ({
           reminder: await calendarService.createReminder({
             title,
             description: reminder.description ?? '',
@@ -219,8 +277,10 @@ export function useReminders({ from, to, search, today }: Wanted) {
             folderId,
             noteId: reminder.note && !reminder.note.isDeleted ? reminder.noteId : null,
             steps: reminder.steps,
+            restore: { emailSent },
           }),
-        }),
+        }));
+      },
       failed: 'No se pudo recuperar el recordatorio',
     });
   }, []);
@@ -243,6 +303,7 @@ export function useReminders({ from, to, search, today }: Wanted) {
       loadMore: () => setDonePages(pages => pages + 1),
     },
     reload: load,
+    refresh,
     toggle,
     toggleStep,
     save,

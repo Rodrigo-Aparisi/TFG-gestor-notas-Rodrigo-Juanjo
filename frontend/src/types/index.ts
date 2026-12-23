@@ -199,6 +199,8 @@ export interface ReminderInput {
   steps?: ReminderStep[];
   /** Sin poner: no se toca. null: deja de repetirse. */
   repeat?: RepeatInput | null;
+  /** Solo al recuperar uno borrado: si su correo ya había salido, no sale otra vez. */
+  restore?: { emailSent: boolean };
 }
 
 export interface ReminderChange {

@@ -42,7 +42,8 @@ export default function Navigation() {
     params.set('reminder', NEW_REMINDER);
     navigate(
       { pathname: '/reminders', search: `?${params.toString()}` },
-      { state: { openedReminder: true } }
+      // Desde otra página, la entrada anterior no es Recordatorios: lo arregla useOpenReminder.
+      location.pathname === '/reminders' ? { state: { openedReminder: true } } : undefined
     );
   };
 

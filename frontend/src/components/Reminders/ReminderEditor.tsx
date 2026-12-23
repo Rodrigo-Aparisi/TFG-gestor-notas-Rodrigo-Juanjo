@@ -5,13 +5,13 @@ import { useWide } from '../../hooks/useWide';
 import { useLayerFocus } from '../../hooks/useUIEffects';
 import { isSessionClosedError } from '../../services/tokenStore';
 import type { Reminder, ReminderInput } from '../../types';
-import { getFriendlyErrorMessage } from '../../utils/errorMessages';
+import { CODE_MESSAGES, getFriendlyErrorMessage } from '../../utils/errorMessages';
 import { ActionMenu } from '../ActionMenu';
 import { DialogBackdrop } from '../Dialog';
 import { DayPill } from './DayPill';
 import { Month } from './Month';
 import { NotePicker } from './NotePicker';
-import { addDays, dayOf, isPending, longDay } from './reminderDates';
+import { addDays, atTime, dayOf, isPending, longDay, timeOf } from './reminderDates';
 import {
   canRepeat,
   errorsIn,
@@ -21,6 +21,7 @@ import {
   isLoose,
   newFields,
   noticesFor,
+  rebase,
   ReminderDraft,
   ReminderFields,
   same,
@@ -50,8 +51,15 @@ const two = (value: number) => String(value).padStart(2, '0');
 const HOURS = Array.from({ length: 24 }, (_, hour) => two(hour));
 const MINUTES = Array.from({ length: 12 }, (_, index) => two(index * 5));
 /** La hora que se propone: la siguiente en punto si es hoy; otro día, las nueve. */
-const suggestedTime = (day: string, now: Date) =>
-  day !== dayOf(now) ? '09:00' : now.getHours() === 23 ? '23:55' : `${two(now.getHours() + 1)}:00`;
+const suggestedTime = (day: string, now: Date) => {
+  const hour = Number(timeOf(now).slice(0, 2));
+  return day !== dayOf(now) ? '09:00' : hour === 23 ? '23:55' : `${two(hour + 1)}:00`;
+};
+/** El aparato está en otra zona: su reloj no marca la hora que se elige aquí. */
+const isElsewhere = (day: string, time: string) => {
+  const date = atTime(day, time);
+  return `${two(date.getHours())}:${two(date.getMinutes())}` !== timeOf(date);
+};
 
 function TimeFields({ time, onChange }: { time: string; onChange: (time: string) => void }) {
   const [hour, minute] = time.split(':');
@@ -93,13 +101,24 @@ export function ReminderEditor({
   onToggle,
   returnFocus,
 }: ReminderEditorProps) {
-  // Lo que había al abrir: lo que llegue después no pisa lo que se escribe.
-  const [original] = useState(reminder);
-  const [initial] = useState(() => (reminder ? fieldsOf(reminder) : newFields(draft)));
+  // Lo último que se sabe de él: con eso se compara lo escrito.
+  const [base, setBase] = useState(() => ({
+    reminder,
+    fields: reminder ? fieldsOf(reminder) : newFields(draft),
+  }));
+  const { reminder: original, fields: initial } = base;
   const [fields, setFields] = useState<ReminderFields>(initial);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [failed, setFailed] = useState('');
   const [working, setWorking] = useState(false);
+  if (reminder && original !== reminder) {
+    // Lo que llega con el editor abierto no pisa lo que se ha escrito.
+    const next = rebase(fields, initial, reminder);
+    setBase({ reminder, fields: fieldsOf(reminder) });
+    setFields(next);
+    if (fields.repeat && !next.repeat && !same(fields.repeat, initial.repeat))
+      setFailed(CODE_MESSAGES.REMINDER_NOT_CURRENT);
+  }
   const panel = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLTextAreaElement>(null);
   const wide = useWide();
@@ -115,6 +134,8 @@ export function ReminderEditor({
   useEffect(() => onDirty(dirty), [dirty, onDirty]);
 
   const change = (next: ReminderFields) => {
+    // Lo que se escribiera mientras guarda se perdería al cerrarse.
+    if (working) return;
     setFields(next);
     setErrors({});
   };
@@ -178,6 +199,9 @@ export function ReminderEditor({
         {fields.time !== null && (
           <TimeFields time={fields.time} onChange={next => change(setTime(fields, next))} />
         )}
+        {fields.time !== null && isElsewhere(fields.day, fields.time) && (
+          <span className="quiet-text">Hora de Madrid</span>
+        )}
       </div>
     </div>
   );
@@ -227,7 +251,7 @@ export function ReminderEditor({
               </button>
             ))}
         </div>
-        <form onSubmit={save} noValidate>
+        <form onSubmit={save} noValidate aria-busy={working}>
           <div className="editor-body">
             <div className="editor-main">
               <div className="editor-title">

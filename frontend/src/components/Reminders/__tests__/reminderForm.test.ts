@@ -5,6 +5,7 @@ import {
   inputOf,
   newFields,
   noticesFor,
+  rebase,
   ReminderFields,
   ruleOf,
   setDay,
@@ -138,4 +139,43 @@ it('avisa de lo que falta y de lo que ya pasó solo si se ha movido', () => {
   expect(errorsIn(late, null, true, now).when).toBe('Esa hora ya ha pasado');
   expect(errorsIn({ ...late, title: 'Otro' }, late, true, now)).toEqual({});
   expect(errorsIn({ ...late, time: '08:00' }, late, false, now)).toEqual({});
+});
+
+describe('cuando llega una versión nueva con el editor abierto', () => {
+  const series = saved({
+    seriesId: 's',
+    repeat: { freq: 'daily', every: 1, days: null, until: null, anchorDay: 23 },
+    steps: [
+      { id: '1', text: 'Uno', done: false },
+      { id: '2', text: 'Dos', done: false },
+    ],
+  });
+  const before = fieldsOf(series);
+
+  it('conserva lo escrito y toma lo demás', () => {
+    const fresh = { ...series, title: 'Agua fría', folderId: 7 };
+    const mine = { ...before, description: 'Dos vasos', folderId: 3 };
+    expect(rebase(mine, before, fresh)).toEqual({ ...mine, title: 'Agua fría' });
+  });
+
+  it('una vez que ya no es la viva deja de poder repetirse', () => {
+    const mine = { ...before, repeat: { ...before.repeat!, every: 2 } };
+    expect(rebase(mine, before, { ...series, repeat: null }).repeat).toBeNull();
+  });
+
+  it('un paso hecho en otro sitio sigue hecho aunque aquí se cambien los textos', () => {
+    const [one, two] = before.steps;
+    const mine = {
+      ...before,
+      steps: [
+        { ...two, done: true },
+        { ...one, text: 'Uno bis' },
+      ],
+    };
+    const fresh = { ...series, steps: [{ ...one, done: true }, two] };
+    expect(rebase(mine, before, fresh).steps).toEqual([
+      { ...two, done: true },
+      { ...one, text: 'Uno bis', done: true },
+    ]);
+  });
 });
