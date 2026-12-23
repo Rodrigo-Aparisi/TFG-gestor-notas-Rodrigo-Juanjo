@@ -62,6 +62,8 @@ export async function revokeUserCredentials(
     userId,
     now,
   ]);
+  // Quien cambia la contraseña porque alguien entró no quiere dejarle una llave de lectura.
+  await c.query('DELETE FROM read_keys WHERE user_id=$1', [userId]);
   await c.query(
     'UPDATE auth_reset_digests SET invalidated_at=COALESCE(invalidated_at,$2) WHERE user_id=$1',
     [userId, now]

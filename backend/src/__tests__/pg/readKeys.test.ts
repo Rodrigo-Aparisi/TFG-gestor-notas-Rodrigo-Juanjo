@@ -1,0 +1,145 @@
+import bcrypt from 'bcrypt';
+import request from 'supertest';
+import type * as Service from '../../readKeys/service';
+import { digest } from '../../services/sessionCredentials';
+import { mediaFixture, MediaFixture } from '../helpers/mediaFixture';
+
+const URL = '/api/account/read-keys';
+const PASSWORD = 'Sintetica-1234';
+let f: MediaFixture;
+let keys: typeof Service;
+beforeEach(async () => {
+  f = await mediaFixture();
+  // Después de la preparación, que es quien fija el reloj de los módulos.
+  keys = await import('../../readKeys/service');
+  await f.db.pool.query('UPDATE users SET password=$1', [await bcrypt.hash(PASSWORD, 4)]);
+});
+afterEach(() => f.close());
+
+const sql = async (text: string, values: unknown[] = []) =>
+  (await f.db.pool.query(text, values)).rows;
+const folder = async (name: string, who = 'Owner'): Promise<number> =>
+  (
+    await sql('INSERT INTO note_groups(name,user_id) VALUES($1,$2) RETURNING id', [
+      name,
+      f.ids[who],
+    ])
+  )[0].id;
+const body = { name: 'Claude Code', days: 90, allNotes: true, reminders: true, password: PASSWORD };
+const create = (change: object = {}, who = 'Owner') =>
+  request(f.app)
+    .post(URL)
+    .set(f.headers[who])
+    .send({ ...body, ...change });
+const list = async (who = 'Owner') =>
+  (await request(f.app).get(URL).set(f.headers[who]).expect(200)).body.keys;
+
+it('enseña la llave una vez y guarda solo su huella', async () => {
+  const r = await create().expect(201);
+  expect(r.headers['cache-control']).toBe('private, no-store');
+  expect(r.body.token).toMatch(/^olk_[A-Za-z0-9_-]{43}$/);
+  expect(r.body.key).toEqual({
+    id: expect.any(String),
+    name: 'Claude Code',
+    allNotes: true,
+    folders: [],
+    reminders: true,
+    createdAt: '2030-01-01T00:00:00.000Z',
+    expiresAt: '2030-04-01T00:00:00.000Z',
+    lastUsedAt: null,
+    expired: false,
+  });
+  expect(await list()).toEqual([r.body.key]);
+  expect(await list('Stranger')).toEqual([]);
+  const [row] = await sql('SELECT * FROM read_keys');
+  expect(row.digest).toBe(digest(r.body.token));
+  expect(JSON.stringify(row)).not.toContain(r.body.token);
+  expect(await keys.holderOf(r.body.token, f.db.pool)).toEqual({
+    keyId: row.id,
+    userId: f.ids.Owner,
+    reminders: true,
+  });
+  expect(await keys.holderOf('olk_' + 'A'.repeat(43), f.db.pool)).toBeUndefined();
+});
+
+it('pide la contraseña y rechaza un alcance que no se entiende', async () => {
+  const mine = await folder('Mía');
+  const other = await folder('Ajena', 'Stranger');
+  await create({ password: 'otra' }).expect(403);
+  await create({ days: 3650 }).expect(400);
+  await create({ name: '   ' }).expect(400);
+  await create({ allNotes: false }).expect(400);
+  await create({ folderIds: [mine] }).expect(400);
+  const foreign = await create({ allNotes: false, folderIds: [mine, other] }).expect(400);
+  expect(foreign.body.error.code).toBe('FOLDER_NOT_FOUND');
+  expect(await list()).toEqual([]);
+  const r = await create({ allNotes: false, folderIds: [mine] }).expect(201);
+  expect(r.body.key.folders).toEqual([{ id: mine, name: 'Mía' }]);
+});
+
+it('no deja pasar de diez ni pidiéndolas a la vez', async () => {
+  const [{ id: sessionId, auth_version: authVersion }] = await sql(
+    'SELECT * FROM auth_sessions WHERE user_id=$1',
+    [f.ids.Owner]
+  );
+  const who = { id: f.ids.Owner, sessionId, authVersion };
+  const input = { ...body, days: 90 as const, folderIds: [] };
+  const all = await Promise.allSettled(
+    Array.from({ length: 12 }, () => keys.createReadKey(who, input, f.db.pool))
+  );
+  expect(all.filter(r => r.status === 'fulfilled')).toHaveLength(10);
+  expect((await create().expect(409)).body.error.code).toBe('READ_KEY_LIMIT');
+});
+
+it('borrarla la deja sin valor, y nadie borra la de otra cuenta', async () => {
+  const { key, token } = (await create().expect(201)).body;
+  await request(f.app).delete(`${URL}/${key.id}`).set(f.headers.Stranger).expect(404);
+  expect(await keys.holderOf(token, f.db.pool)).toBeDefined();
+  await request(f.app).delete(`${URL}/${key.id}`).set(f.headers.Owner).expect(204);
+  expect(await keys.holderOf(token, f.db.pool)).toBeUndefined();
+});
+
+it('caduca, y sigue en la lista como caducada', async () => {
+  const { token } = (await create({ days: 30 }).expect(201)).body;
+  await sql(
+    "UPDATE read_keys SET created_at=created_at-interval '30 days',expires_at='2030-01-01T00:00:00Z'"
+  );
+  expect(await keys.holderOf(token, f.db.pool)).toBeUndefined();
+  expect((await list())[0].expired).toBe(true);
+});
+
+it('cerrar la sesión no toca las llaves; cambiar la contraseña las borra', async () => {
+  const { token } = (await create().expect(201)).body;
+  await create({}, 'Stranger').expect(201);
+  await sql('UPDATE auth_sessions SET revoked_at=now() WHERE user_id=$1', [f.ids.Stranger]);
+  expect(await sql('SELECT 1 FROM read_keys WHERE user_id=$1', [f.ids.Stranger])).toHaveLength(1);
+  await request(f.app)
+    .put('/api/account/update')
+    .set(f.headers.Owner)
+    .send({ currentPassword: PASSWORD, newPassword: 'Otra-sintetica-99' })
+    .expect(200);
+  expect(await keys.holderOf(token, f.db.pool)).toBeUndefined();
+  expect(await sql('SELECT 1 FROM read_keys')).toHaveLength(1);
+});
+
+it('apunta el último uso como mucho una vez por minuto', async () => {
+  const { key } = (await create().expect(201)).body;
+  await keys.noteUse(key.id, f.db.pool);
+  expect((await list())[0].lastUsedAt).toBe('2030-01-01T00:00:00.000Z');
+  await sql("UPDATE read_keys SET last_used_at='2029-12-31T23:59:30Z'");
+  await keys.noteUse(key.id, f.db.pool);
+  expect((await list())[0].lastUsedAt).toBe('2029-12-31T23:59:30.000Z');
+  await sql("UPDATE read_keys SET last_used_at='2029-12-31T23:58:00Z'");
+  await keys.noteUse(key.id, f.db.pool);
+  expect((await list())[0].lastUsedAt).toBe('2030-01-01T00:00:00.000Z');
+});
+
+it('borrar la cuenta borra sus llaves', async () => {
+  const mine = await folder('Mía');
+  await create({ allNotes: false, folderIds: [mine] }, 'Owner').expect(201);
+  await sql('DELETE FROM note_groups WHERE id=$1', [mine]);
+  expect((await list())[0]).toMatchObject({ allNotes: false, folders: [] });
+  await create({}, 'Stranger').expect(201);
+  await sql('DELETE FROM users WHERE id=$1', [f.ids.Stranger]);
+  expect(await sql('SELECT 1 FROM read_keys')).toHaveLength(1);
+});
