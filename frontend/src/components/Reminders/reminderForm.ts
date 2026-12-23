@@ -232,6 +232,21 @@ export const rebase = (
   };
 };
 
+/**
+ * Lo que hay que enviar, según cómo esté el recordatorio cuando toque: puede haber cambiado entre
+ * que se pulsa "Guardar" y que se envía. Uno nuevo se envía entero.
+ */
+export type InputFor = (latest?: Reminder) => Partial<ReminderInput>;
+export const inputFor =
+  (fields: ReminderFields, before: ReminderFields | null): InputFor =>
+  latest => {
+    if (!before || !latest) return inputOf(fields, before);
+    const next = rebase(fields, before, latest);
+    // Si la serie ya ha avanzado, su repetición se envía igual: el servidor lo explica.
+    const { repeat } = same(fields.repeat, before.repeat) ? next : fields;
+    return inputOf({ ...next, repeat }, fieldsOf(latest));
+  };
+
 export interface FieldErrors {
   title?: string;
   when?: string;

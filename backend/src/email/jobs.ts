@@ -17,7 +17,8 @@ export interface EmailJob {
 }
 export function createEmailJobs(db: Pool, clock: () => Date = () => sessionClock.now()) {
   return {
-    async syncReminderJob(c: PoolClient, reminderId: string): Promise<void> {
+    /** `alreadySent`: se restaura uno cuyo aviso ya había salido; se recuerda aunque no avise. */
+    async syncReminderJob(c: PoolClient, reminderId: string, alreadySent = false): Promise<void> {
       await c.query(
         `WITH schedule AS (
           SELECT r.*,
@@ -35,11 +36,11 @@ export function createEmailJobs(db: Pool, clock: () => Date = () => sessionClock
               ELSE date_time AT TIME ZONE 'Europe/Madrid'
             END AS deadline_at
           FROM reminders r WHERE id=$1 AND user_id IS NOT NULL
-            AND (send_email IS TRUE OR EXISTS (SELECT 1 FROM email_jobs WHERE reminder_id=r.id))
+            AND (send_email IS TRUE OR $3 OR EXISTS (SELECT 1 FROM email_jobs WHERE reminder_id=r.id))
         )
-        INSERT INTO email_jobs(kind,user_id,reminder_id,send_at,deadline_at,next_attempt_at)
-        SELECT 'reminder',user_id,id,send_at,deadline_at,
-          CASE WHEN send_email IS TRUE AND status_id=1 AND deadline_at>$2
+        INSERT INTO email_jobs(kind,user_id,reminder_id,send_at,deadline_at,sent_at,next_attempt_at)
+        SELECT 'reminder',user_id,id,send_at,deadline_at,CASE WHEN $3 THEN $2::timestamptz END,
+          CASE WHEN NOT $3 AND send_email IS TRUE AND status_id=1 AND deadline_at>$2
             THEN greatest(send_at,$2) ELSE NULL END
         FROM schedule
         ON CONFLICT (reminder_id) DO UPDATE SET
@@ -53,7 +54,7 @@ export function createEmailJobs(db: Pool, clock: () => Date = () => sessionClock
             ELSE COALESCE(email_jobs.next_attempt_at,EXCLUDED.next_attempt_at) END,
           lease_token=CASE WHEN email_jobs.send_at IS DISTINCT FROM EXCLUDED.send_at THEN NULL ELSE email_jobs.lease_token END,
           lease_until=CASE WHEN email_jobs.send_at IS DISTINCT FROM EXCLUDED.send_at THEN NULL ELSE email_jobs.lease_until END`,
-        [reminderId, clock()]
+        [reminderId, clock(), alreadySent]
       );
     },
     async enqueuePasswordReset(email: string): Promise<void> {

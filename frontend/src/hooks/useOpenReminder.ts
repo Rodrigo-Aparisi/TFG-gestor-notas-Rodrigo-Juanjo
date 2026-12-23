@@ -44,14 +44,21 @@ export function useOpenReminder() {
     [navigate]
   );
   // Llegó abierto desde fuera (un enlace, otra página): se pone debajo la página sin él, para que
-  // "atrás" lo cierre aquí mismo, preguntando si hay cambios.
+  // "atrás" lo cierre aquí mismo, preguntando si hay cambios. Si ya la tiene (se ha vuelto a él, o
+  // recargado) se cierra y se abre otra vez: así no queda nada "adelante" que se lleve lo escrito.
+  const reopening = useRef(false);
   const settled = useRef(false);
   useEffect(() => {
     if (settled.current) return;
     settled.current = true;
     const { location: at, asked: opened } = now.current;
     const state = at.state as { openedReminder?: boolean } | null;
-    if (opened === null || state?.openedReminder) return;
+    if (opened === null) return;
+    if (state?.openedReminder) {
+      reopening.current = true;
+      navigate(-1);
+      return;
+    }
     navigate(
       { pathname: at.pathname, search: withReminder(at.search, null) },
       { replace: true, state }
@@ -93,8 +100,9 @@ export function useOpenReminder() {
     if (asked === id) {
       if (returning.current) void close();
       returning.current = false;
-    } else if (id !== null && dirty.current) {
-      returning.current = true;
+    } else if (id !== null && (dirty.current || reopening.current)) {
+      returning.current = !reopening.current;
+      reopening.current = false;
       open(id);
     } else setId(asked);
   }, [asked, id, open, close]);

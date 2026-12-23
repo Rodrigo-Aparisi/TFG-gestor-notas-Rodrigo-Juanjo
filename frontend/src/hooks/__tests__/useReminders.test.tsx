@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import toast, { Toaster } from 'react-hot-toast';
 import { calendarService } from '../../services/api';
 import { tokenStore } from '../../services/tokenStore';
-import type { Reminder } from '../../types';
+import type { Reminder, ReminderInput } from '../../types';
 import { useReminders } from '../useReminders';
 
 vi.mock('../../services/api', () => ({
@@ -131,7 +131,9 @@ it('una lista pedida antes de un cambio no lo borra', async () => {
   api.getPending.mockResolvedValue({ reminders: [reminder('b'), reminder('nuevo')], more: false });
   act(() => void view.result.current.reload());
   api.createReminder.mockResolvedValue(reminder('nuevo'));
-  await act(async () => void (await view.result.current.save(null, { title: 'nuevo' })));
+  await act(
+    async () => void (await view.result.current.create({ title: 'nuevo' } as ReminderInput))
+  );
   await act(async () => old({ reminders: [reminder('b')], more: false }));
   await waitFor(() => expect(ids(view)).toEqual(['b', 'nuevo']));
 });

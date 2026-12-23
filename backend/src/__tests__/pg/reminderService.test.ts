@@ -417,6 +417,17 @@ describe('borrar', () => {
     expect(await jobs()).toEqual([{ sent: true, waiting: false }]);
   });
 
+  it('restaurar con el correo apagado recuerda que ya salió, por si se vuelve a encender', async () => {
+    const back = await make({ sendEmail: false, noticeBefore: 60, restore: { emailSent: true } });
+    await service.update(user, back.id, { sendEmail: true, noticeBefore: 60 });
+    const jobs = await db.pool.query('SELECT sent_at, next_attempt_at FROM email_jobs');
+    expect(jobs.rows).toEqual([{ sent_at: now, next_attempt_at: null }]);
+    // Otro aviso sí sale.
+    await service.update(user, back.id, { noticeBefore: 0 });
+    const moved = await db.pool.query('SELECT sent_at, next_attempt_at FROM email_jobs');
+    expect(moved.rows).toEqual([{ sent_at: null, next_attempt_at: expect.any(Date) }]);
+  });
+
   it('"todas" sobre una que ya no es la viva avisa en vez de borrar solo una', async () => {
     const { id } = await make({ repeat: daily });
     now = new Date('2026-01-15T17:00:00Z');

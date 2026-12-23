@@ -26,7 +26,7 @@ import { useReminders } from '../hooks/useReminders';
 import { useRemindersView } from '../hooks/useRemindersView';
 import { useWide } from '../hooks/useWide';
 import { isSessionClosedError } from '../services/tokenStore';
-import type { Reminder } from '../types';
+import type { Reminder, ReminderInput } from '../types';
 import { getFriendlyErrorMessage } from '../utils/errorMessages';
 import { noteTitle } from '../utils/noteTitle';
 import '../styles/reminders.css';
@@ -67,7 +67,7 @@ export default function Reminders() {
         : {};
 
   const data = useReminders({ ...range, search, today });
-  const { reminders, byId, loaded, busy, toggle, toggleStep, save, remove, refresh } = data;
+  const { reminders, byId, loaded, busy, toggle, toggleStep, create, save, remove, refresh } = data;
   const { groups } = useFolders();
   const folders = useMemo(() => new Map(groups.map(group => [group.id, group])), [groups]);
 
@@ -237,7 +237,7 @@ export default function Reminders() {
                 today={today}
                 wide={wide}
                 onChange={setQuick}
-                onSave={input => save(null, input)}
+                onSave={create}
                 onMore={() =>
                   openNew({ title: quick.title.trim(), day: quick.day ?? addDay }, true)
                 }
@@ -273,8 +273,8 @@ export default function Reminders() {
           now={now}
           onDirty={onDirty}
           onClose={() => void opened.close()}
-          onSave={async input => {
-            await save(null, input);
+          onSave={async inputFor => {
+            await create(inputFor() as ReminderInput);
             if (draft?.quick) setQuick(EMPTY_DRAFT);
             toast.success('Recordatorio creado');
             leave();
@@ -289,8 +289,8 @@ export default function Reminders() {
           now={now}
           onDirty={onDirty}
           onClose={() => void opened.close()}
-          onSave={async input => {
-            await save(open, input);
+          onSave={async inputFor => {
+            await save(open, inputFor);
             toast.success('Recordatorio guardado');
             leave();
           }}
@@ -298,8 +298,8 @@ export default function Reminders() {
             await remove(open, scope);
             leave();
           }}
-          onToggle={async input => {
-            const saved = input ? await save(open, input) : open;
+          onToggle={async inputFor => {
+            const saved = inputFor ? await save(open, inputFor) : open;
             leave();
             void toggle(saved);
           }}

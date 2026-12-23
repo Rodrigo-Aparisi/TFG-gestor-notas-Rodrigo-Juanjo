@@ -4,7 +4,7 @@ import { useFolders } from '../../contexts/FoldersContext';
 import { useWide } from '../../hooks/useWide';
 import { useLayerFocus } from '../../hooks/useUIEffects';
 import { isSessionClosedError } from '../../services/tokenStore';
-import type { Reminder, ReminderInput } from '../../types';
+import type { Reminder } from '../../types';
 import { CODE_MESSAGES, getFriendlyErrorMessage } from '../../utils/errorMessages';
 import { ActionMenu } from '../ActionMenu';
 import { DialogBackdrop } from '../Dialog';
@@ -17,7 +17,8 @@ import {
   errorsIn,
   FieldErrors,
   fieldsOf,
-  inputOf,
+  type InputFor,
+  inputFor,
   isLoose,
   newFields,
   noticesFor,
@@ -40,10 +41,10 @@ interface ReminderEditorProps {
   onDirty: (dirty: boolean) => void;
   onClose: () => void;
   /** Guarda y cierra. Si falla, lo escrito sigue aquí. */
-  onSave: (input: Partial<ReminderInput>) => Promise<void>;
+  onSave: (inputFor: InputFor) => Promise<void>;
   onDelete?: (scope?: 'one' | 'all') => Promise<void>;
   /** Completa o recupera, y cierra; antes guarda lo que haya cambiado. */
-  onToggle?: (input: Partial<ReminderInput> | null) => Promise<void>;
+  onToggle?: (inputFor: InputFor | null) => Promise<void>;
   returnFocus?: () => HTMLElement | null;
 }
 
@@ -161,12 +162,12 @@ export function ReminderEditor({
   const save = (event: FormEvent) => {
     event.preventDefault();
     if (before && !dirty) return close();
-    if (valid()) void run(() => onSave(inputOf(fields, before)), 'No se pudo guardar');
+    if (valid()) void run(() => onSave(inputFor(fields, before)), 'No se pudo guardar');
   };
   const toggle = () => {
     if (!dirty || valid())
       void run(
-        () => onToggle!(dirty ? inputOf(fields, before) : null),
+        () => onToggle!(dirty ? inputFor(fields, before) : null),
         'No se pudo cambiar el recordatorio'
       );
   };

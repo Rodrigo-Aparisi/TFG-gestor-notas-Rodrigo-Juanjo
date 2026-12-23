@@ -397,13 +397,7 @@ export function createReminderService(db: Pool, clock: () => Date = () => sessio
           }
           await saveRule(c, row, buildRule(input.repeat, null, row.day));
         }
-        await syncReminderJob(c, row.id);
-        if (input.restore?.emailSent) {
-          await c.query(
-            'UPDATE email_jobs SET sent_at=$2, next_attempt_at=NULL WHERE reminder_id=$1',
-            [row.id, clock()]
-          );
-        }
+        await syncReminderJob(c, row.id, input.restore?.emailSent);
         await applyStatus(c, await load(c, row.id), input.statusId ?? PENDING);
         return read(c, userId, row.id);
       });

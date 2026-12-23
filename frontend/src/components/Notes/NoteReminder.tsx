@@ -36,9 +36,9 @@ export default function NoteReminder({
       now={now}
       onDirty={onDirty}
       onClose={() => void close()}
-      onSave={async input => {
+      onSave={async inputFor => {
         // Uno nuevo se envía entero.
-        await calendarService.createReminder(input as ReminderInput);
+        await calendarService.createReminder(inputFor() as ReminderInput);
         toast.success('Recordatorio creado');
         leave();
       }}

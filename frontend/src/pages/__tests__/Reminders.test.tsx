@@ -2,7 +2,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Toaster } from 'react-hot-toast';
-import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
+import { type InitialEntry, MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import Reminders from '../Reminders';
 import { CancelConfirmOnNavigation, ConfirmHost } from '../../components/ConfirmHost';
 import type { RepeatRule } from '../../components/Reminders/repeat';
@@ -57,9 +57,13 @@ const Here = () => {
   go = useNavigate();
   return null;
 };
-const show = async (path = '/reminders', before: string[] = []) => {
+const show = async (
+  path = '/reminders',
+  before: InitialEntry[] = [],
+  at: number = before.length
+) => {
   render(
-    <MemoryRouter initialEntries={[...before, path]}>
+    <MemoryRouter initialEntries={[...before, path]} initialIndex={at}>
       <CancelConfirmOnNavigation />
       <FoldersProvider account="u">
         <Reminders />
@@ -244,6 +248,26 @@ describe('el editor', () => {
     expect(screen.getByLabelText('Detalles')).toHaveValue('Calle Mayor');
   });
 
+  it('al volver a uno abierto, «adelante» ya no puede llevarse lo escrito', async () => {
+    api.getPending.mockResolvedValue({ reminders: [reminder('Dentista')], more: false });
+    const opened = {
+      pathname: '/reminders',
+      search: '?reminder=Dentista',
+      state: { openedReminder: true },
+    };
+    // Se abrió, se siguió el enlace a su nota y se ha vuelto con «atrás».
+    await show('/notes', ['/reminders', opened], 1);
+    await editor('Recordatorio: Dentista');
+    await waitFor(() => expect(here.key).not.toBe('default'));
+    await userEvent.type(screen.getByLabelText('Detalles'), 'Calle Mayor');
+    act(() => go(1));
+    expect(here.pathname + here.search).toBe('/reminders?reminder=Dentista');
+    expect(screen.getByLabelText('Detalles')).toHaveValue('Calle Mayor');
+
+    act(() => go(-1));
+    expect(await screen.findByRole('dialog', { name: 'Descartar cambios' })).toBeInTheDocument();
+  });
+
   it('uno completado, que no está en la lista, se pide y sigue abierto al recargar', async () => {
     api.getReminder.mockResolvedValue(reminder('Hecho', { statusId: 2 }));
     await show('/reminders?reminder=Hecho');
@@ -387,6 +411,32 @@ it('dos pasos marcados seguidos se envían de uno en uno', async () => {
   expect(api.setStep).toHaveBeenCalledTimes(1);
   await act(async () => finish[0]({ ...trip, steps: [{ ...steps[0], done: true }, steps[1]] }));
   expect(api.setStep).toHaveBeenLastCalledWith('Viaje', 'b', true);
+  // Sin responderla, la cola de este recordatorio seguiría ocupada en la prueba siguiente.
+  await act(async () => finish[1]({ ...trip, steps: steps.map(s => ({ ...s, done: true })) }));
+});
+
+it('guardar espera al paso que se está marcando y no lo desmarca', async () => {
+  const steps = ['a', 'b'].map(id => ({ id, text: `Paso ${id}`, done: false }));
+  const trip = reminder('Viaje', { steps });
+  const marked = { ...trip, steps: [{ ...steps[0], done: true }, steps[1]] };
+  let finish: (saved: Reminder) => void = () => {};
+  api.getPending.mockResolvedValue({ reminders: [trip], more: false });
+  api.setStep.mockImplementation(() => new Promise(resolve => (finish = resolve)));
+  const saved = { ...marked, steps: [marked.steps[0], { ...steps[1], text: 'Paso b nuevo' }] };
+  api.updateReminder.mockResolvedValue({ reminder: saved });
+  await show();
+  await userEvent.click(button(/0 de 2$/));
+  await userEvent.click(screen.getByRole('checkbox', { name: /Paso a/ }));
+  await userEvent.click(button(/^Viaje/));
+  const dialog = await editor('Recordatorio: Viaje');
+  await userEvent.type(within(dialog).getByRole('textbox', { name: 'Paso 2' }), ' nuevo');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+  expect(api.updateReminder).not.toHaveBeenCalled();
+  await act(async () => finish(marked));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(api.updateReminder).toHaveBeenCalledExactlyOnceWith('Viaje', {
+    steps: saved.steps,
+  });
 });
 
 it('al completar con el teclado el foco pasa a la fila siguiente', async () => {
