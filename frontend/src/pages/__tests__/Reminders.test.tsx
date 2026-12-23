@@ -624,6 +624,15 @@ describe('ponerse al día', () => {
     expect(button('Hechas las 999')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Dejar solo la última' })).toBeNull();
   });
+
+  it('tampoco si lo que llegó acaba en uno de hoy de todo el día', async () => {
+    const today = reminder('Hoy', { hasTime: false, dateTime: new Date(2030, 0, 9, 12) });
+    api.getPending.mockResolvedValue({ reminders: [...late, today], more: true });
+    await show();
+    await userEvent.click(button('Ponerse al día'));
+    expect(button('Hechas las 2')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Dejar solo la última' })).toBeNull();
+  });
 });
 
 it('el filtro de carpeta enseña solo lo suyo', async () => {

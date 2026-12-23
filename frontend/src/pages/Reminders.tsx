@@ -162,8 +162,9 @@ export default function Reminders() {
   const late = useMemo(() => found.filter(reminder => isLate(reminder, now)), [found, now]);
   const [catchingUp, setCatchingUp] = useState(false);
   const catchUp = () => setCatchingUp(true);
-  // Solo llegan los 1000 primeros por fecha: si el último ya es atrasado, puede haber más.
-  const partial = data.cut !== null && isLate(data.cut, now);
+  // Solo llegan los 1000 primeros por fecha: si el último es de hoy o de antes, puede haber más atrasados.
+  const partial =
+    data.cut !== null && isPending(data.cut) && dayOf(data.cut.dateTime) <= dayOf(now);
   const actions: RowActions = {
     now,
     busy,
