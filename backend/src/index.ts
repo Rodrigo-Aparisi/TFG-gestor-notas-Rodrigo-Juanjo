@@ -1,5 +1,3 @@
-import { startAttachmentWorker } from './attachments/worker';
-import { attachmentRepository } from './attachments/runtime';
 // Arranque del backend (spec A 3.1): valida el entorno, prepara los directorios de ficheros
 // subidos, espera a la base de datos y sirve la app (app.ts). La base, las rutas y las tareas se
 // cargan después de validar, porque database.ts construye el pool al importarse.
@@ -62,6 +60,8 @@ async function main(): Promise<void> {
   const { setupTrashCleanup } = await import('./utils/cleanupTasks');
   const { startEmailWorker } = await import('./email/worker');
   const { startReminderWorker } = await import('./reminders/worker');
+  const { startAttachmentWorker } = await import('./attachments/worker');
+  const { attachmentRepository } = await import('./attachments/runtime');
   const { createShutdown, trackRuns } = await import('./utils/shutdown');
   const app = createApp();
 
