@@ -15,7 +15,9 @@ const click = vi.spyOn(HTMLAnchorElement.prototype, 'click');
 const button = () => screen.getByRole('button', { name: 'Descargar todas mis notas' });
 
 beforeEach(() => {
-  get.mockReset().mockResolvedValue({ data: { notes: 1204, images: 1, imageBytes: 2_400_000 } });
+  get
+    .mockReset()
+    .mockResolvedValue({ data: { notes: 1204, imageCount: 1, imageBytes: 2_400_000 } });
   refresh.mockReset().mockResolvedValue('');
   click.mockReset().mockImplementation(() => {});
 });
@@ -63,7 +65,7 @@ it.each([
   expect(screen.getByRole('button', { name: 'Preparando...' })).toBeDisabled();
   await act(async () => {
     interrupt(unmount);
-    answer({ data: { notes: 1, images: 0, imageBytes: 0 } });
+    answer({ data: { notes: 1, imageCount: 0, imageBytes: 0 } });
   });
   expect(click).not.toHaveBeenCalled();
 });

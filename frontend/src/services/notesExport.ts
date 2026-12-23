@@ -4,7 +4,8 @@ import { mediaCookieRevision } from './sessionLifecycle';
 
 export interface ExportSummary {
   notes: number;
-  images: number;
+  // No se llama "images": el cliente convierte ese campo en la lista de fotos de una nota.
+  imageCount: number;
   imageBytes: number;
 }
 

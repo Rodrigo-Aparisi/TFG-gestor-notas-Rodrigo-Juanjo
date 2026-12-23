@@ -12,9 +12,9 @@ const size = (bytes: number) =>
     ? 'menos de 1 MB'
     : `${(bytes / 1_000_000).toLocaleString('es-ES', { maximumFractionDigits: 0 })} MB`;
 
-const started = ({ notes, images, imageBytes }: ExportSummary) =>
+const started = ({ notes, imageCount, imageBytes }: ExportSummary) =>
   `La descarga ha empezado: ${count(notes, 'nota', 'notas')}` +
-  (images ? ` y ${count(images, 'imagen', 'imágenes')} (${size(imageBytes)}).` : '.');
+  (imageCount ? ` y ${count(imageCount, 'imagen', 'imágenes')} (${size(imageBytes)}).` : '.');
 
 /** Descarga todas las notas en un ZIP de archivos Markdown. */
 export function NotesExport() {

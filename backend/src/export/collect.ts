@@ -168,7 +168,7 @@ export const summarize = (db: Pool, user: string, now: Date) =>
     const images = await findImages(client, user, now, items);
     return {
       notes: items.length,
-      images: images.length,
+      imageCount: images.length,
       imageBytes: images.reduce((sum, image) => sum + image.bytes, 0),
     };
   });

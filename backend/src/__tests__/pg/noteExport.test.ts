@@ -123,7 +123,7 @@ it('lleva cada nota a su carpeta, con enlaces, imágenes, papelera, grupos y rec
 
   expect((await get('Owner', URL + '/summary')).body).toEqual({
     notes: 5,
-    images: 2,
+    imageCount: 2,
     imageBytes: 2 * syntheticPng.length,
   });
 });
