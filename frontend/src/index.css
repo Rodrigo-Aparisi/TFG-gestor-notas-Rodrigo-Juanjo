@@ -165,12 +165,10 @@ button:hover,
     .btn-primary,
     .btn-danger,
     .action-button,
-    .list-button,
     .week-nav-button,
     .close-button,
     .tab,
     .save-button,
-    .delete-button,
     .cancel-button
   ) {
     min-width: 44px;

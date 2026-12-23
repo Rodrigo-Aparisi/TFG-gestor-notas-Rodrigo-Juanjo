@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef, RefObject } from 'react';
+import { useEffect, useRef, RefObject } from 'react';
 import { confirmStore } from '../utils/confirmDialog';
 
 const layers: { root: HTMLElement; priority: number }[] = [];
@@ -95,56 +95,4 @@ export function useLayerFocus(
       }
     };
   }, [ref, active, priority, modal, preferReturn]);
-}
-
-export function useUIEffects() {
-  const [focusedNoteId, setFocusedNoteId] = useState<string | null>(null);
-  const [sharingNoteId, setSharingNoteId] = useState<string | null>(null);
-  const [isExpanded, setIsExpanded] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-
-  const handleFocus = useCallback((id: string) => {
-    setFocusedNoteId(id);
-    document.body.style.overflow = 'hidden';
-  }, []);
-
-  const handleBlur = useCallback(() => {
-    // Minimizar la nota también cierra su panel de compartir
-    setSharingNoteId(null);
-    setFocusedNoteId(null);
-    document.body.style.overflow = '';
-  }, []);
-
-  const handleFocusIndicatorClick = useCallback(
-    (event: React.MouseEvent, id: string) => {
-      event.stopPropagation();
-      if (focusedNoteId === id) {
-        handleBlur();
-      } else {
-        handleFocus(id);
-      }
-    },
-    [focusedNoteId, handleBlur, handleFocus]
-  );
-
-  // Restaurar overflow al desmontar para evitar que el scroll quede bloqueado
-  useEffect(() => {
-    return () => {
-      document.body.style.overflow = '';
-    };
-  }, []);
-
-  return {
-    focusedNoteId,
-    sharingNoteId,
-    isExpanded,
-    isLoading,
-    setFocusedNoteId,
-    setSharingNoteId,
-    setIsExpanded,
-    setIsLoading,
-    handleFocus,
-    handleBlur,
-    handleFocusIndicatorClick,
-  };
 }

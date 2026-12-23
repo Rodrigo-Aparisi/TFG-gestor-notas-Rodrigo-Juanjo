@@ -433,7 +433,6 @@
   color: var(--color-ink);
 }
 
-/* === PANTALLAS MEDIANAS Y PEQUEÑAS === */
 /* === NOTAS DE GRUPO === */
 .groups-layout .create-note-area {
   margin-bottom: 20px;
@@ -445,40 +444,10 @@
   gap: 10px;
 }
 
-.groups-layout .list-actions {
-  display: flex;
-  gap: 6px;
-  padding: 4px 8px;
-}
-
-.groups-layout .note-image-wrapper {
-  position: relative;
-  display: inline-block;
-}
-
-.groups-layout .note-image-wrapper img {
-  max-width: 100%;
-  max-height: 120px;
-}
-
 .groups-layout .delete-image-button {
   padding: 0;
   border-radius: 50%;
   background-color: var(--color-panel);
-}
-
-.groups-layout .add-image-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
-  color: var(--color-muted);
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.groups-layout .add-image-label:hover {
-  color: var(--color-ink);
 }
 
 /* === INVITACIONES Y PROPIEDAD === */

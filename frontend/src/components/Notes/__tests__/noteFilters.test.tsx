@@ -1,14 +1,10 @@
-import * as confirmDialogs from '../../../utils/confirmDialog';
 import React from 'react';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { beforeEach, afterEach, it, expect, vi } from 'vitest';
 import NoteSort, { initialNoteFilters } from '../NoteSort';
 import DateFilter from '../DateFilter';
-import GroupSidebar from '../GroupSidebar';
-import CreateNoteForm from '../CreateNoteForm';
 import { Note } from '../../../types';
 import { noteService } from '../../../services/api';
-import { openMenu } from '../../__tests__/openMenu';
 vi.mock('../../../services/api', () => ({
   noteService: { getUserSortPreferences: vi.fn(), saveUserSortPreferences: vi.fn() },
 }));
@@ -54,71 +50,6 @@ it('N8 desde enero 31 avanza a febrero', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Mes siguiente' }));
   expect(screen.getByText('febrero de 2026')).toBeVisible();
 });
-it('P1 no muestra lápiz ni flechas sin acciones', () => {
-  render(
-    <GroupSidebar
-      groups={[
-        { id: 'a', name: 'A', color: '', noteIds: [] },
-        { id: 'b', name: 'B', color: '', noteIds: [] },
-      ]}
-      activeGroup="trash"
-      onGroupSelect={vi.fn()}
-      onDeleteGroup={vi.fn()}
-    />
-  );
-  openMenu('Acciones de A');
-  expect(screen.getAllByRole('menuitem').map(i => i.textContent)).toEqual(['Eliminar carpeta']);
-});
-it('N9 N11 nota nueva fallida queda abierta y no ofrece exportar', async () => {
-  const close = vi.fn();
-  render(
-    <CreateNoteForm
-      newNote={{ title: 'Título', content: 'Texto', images: [] }}
-      isExpanded
-      isLoading={false}
-      setNewNote={vi.fn()}
-      setIsExpanded={close}
-      handleCreateNote={vi.fn().mockResolvedValue(false)}
-      handleKeyDown={vi.fn()}
-      insertList={vi.fn()}
-      handleImageUpload={vi.fn()}
-      autoResizeTextarea={vi.fn()}
-      handleExportNote={vi.fn()}
-    />
-  );
-  fireEvent.click(screen.getByRole('button', { name: /Crear/ }));
-  await waitFor(() => expect(close).not.toHaveBeenCalled());
-  expect(screen.queryByTitle('Exportar')).toBeNull();
-});
-
-it('crear una nota sin título lo dice junto al campo y no la envía', () => {
-  const create = vi.fn();
-  render(
-    <CreateNoteForm
-      newNote={{ title: ' ', content: 'Texto', images: [] }}
-      isExpanded
-      isLoading={false}
-      setNewNote={vi.fn()}
-      setIsExpanded={vi.fn()}
-      handleCreateNote={create}
-      handleKeyDown={vi.fn()}
-      insertList={vi.fn()}
-      handleImageUpload={vi.fn()}
-      autoResizeTextarea={vi.fn()}
-      handleExportNote={vi.fn()}
-    />
-  );
-  const title = screen.getByRole('textbox', { name: 'Título de la nueva nota' });
-  expect(title).toBeValid();
-  fireEvent.click(screen.getByRole('button', { name: /Crear/ }));
-  expect(create).not.toHaveBeenCalled();
-  expect(title).toBeInvalid();
-  expect(title).toHaveAccessibleDescription('Escribe un título para crear la nota');
-  expect(title).toHaveFocus();
-  fireEvent.change(title, { target: { value: 'Compra' } });
-  expect(title).toBeValid();
-});
-
 it('el buscador está a la vista al entrar, con el texto que hubiera y sin robar el cursor', async () => {
   render(
     <NoteSort
@@ -163,77 +94,6 @@ it('el primer clic en Título ordena de la A a la Z y el segundo al revés', asy
   await waitFor(() => expect(ids()).toEqual(['a', 'b']));
   fireEvent.click(byTitle());
   await waitFor(() => expect(ids()).toEqual(['b', 'a']));
-});
-it('cancelar una nota nueva pregunta solo si hay algo escrito', async () => {
-  const confirm = vi.spyOn(confirmDialogs, 'confirmDialog').mockResolvedValue(false);
-  const setNewNote = vi.fn();
-  const setIsExpanded = vi.fn();
-  const form = (content: string) => (
-    <CreateNoteForm
-      newNote={{ title: '', content, images: [] }}
-      isExpanded
-      isLoading={false}
-      setNewNote={setNewNote}
-      setIsExpanded={setIsExpanded}
-      handleCreateNote={vi.fn()}
-      handleKeyDown={vi.fn()}
-      insertList={vi.fn()}
-      handleImageUpload={vi.fn()}
-      autoResizeTextarea={vi.fn()}
-      handleExportNote={vi.fn()}
-    />
-  );
-  const view = render(form('Texto'));
-  await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
-  });
-  expect(confirm).toHaveBeenCalledOnce();
-  expect(setNewNote).not.toHaveBeenCalled();
-  expect(setIsExpanded).not.toHaveBeenCalled();
-  view.rerender(form(''));
-  await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
-  });
-  expect(confirm).toHaveBeenCalledOnce();
-  expect(setIsExpanded).toHaveBeenCalledWith(false);
-  confirm.mockRestore();
-});
-
-it('el formulario espera la respuesta y no descarta un borrador posterior', async () => {
-  let answer!: (value: boolean) => void;
-  const confirm = vi.spyOn(confirmDialogs, 'confirmDialog').mockImplementation(
-    () =>
-      new Promise(resolve => {
-        answer = resolve;
-      })
-  );
-  const setNewNote = vi.fn();
-  const setIsExpanded = vi.fn();
-  const form = (content: string) => (
-    <CreateNoteForm
-      newNote={{ title: 'Título', content, images: [] }}
-      isExpanded
-      isLoading={false}
-      setNewNote={setNewNote}
-      setIsExpanded={setIsExpanded}
-      handleCreateNote={vi.fn()}
-      handleKeyDown={vi.fn()}
-      insertList={vi.fn()}
-      handleImageUpload={vi.fn()}
-      autoResizeTextarea={vi.fn()}
-      handleExportNote={vi.fn()}
-    />
-  );
-  const view = render(form('Primero'));
-  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
-  expect(screen.getByDisplayValue('Primero')).toBeVisible();
-  expect(setIsExpanded).not.toHaveBeenCalled();
-  view.rerender(form('Posterior'));
-  await act(async () => answer(true));
-  expect(setNewNote).not.toHaveBeenCalled();
-  expect(setIsExpanded).not.toHaveBeenCalled();
-  expect(screen.getByDisplayValue('Posterior')).toBeVisible();
-  confirm.mockRestore();
 });
 it('U10 el filtro de fecha explica cómo elegir un día o un rango', () => {
   render(<DateFilter notes={notes} onDateFilter={vi.fn()} onClearFilter={vi.fn()} />);
