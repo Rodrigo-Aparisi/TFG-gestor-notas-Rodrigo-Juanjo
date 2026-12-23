@@ -17,7 +17,8 @@ import { toApiError } from '../utils/apiError';
 import { getErrorCode, getFriendlyErrorMessage } from '../utils/errorMessages';
 import { clientLogger } from '../utils/clientLogger';
 
-export function useNotes() {
+/** `onCreated`: una nota nueva acaba de guardarse por primera vez en esta sesión. */
+export function useNotes(onCreated?: (newId: string, note: Note) => void) {
   const [notes, setNotes] = useState<Note[]>([]);
   const [trashNotes, setTrashNotes] = useState<Note[]>([]);
   const [markedNotes, setMarkedNotes] = useState<string[]>([]);
@@ -98,8 +99,10 @@ export function useNotes() {
         attachmentIds,
       })) as { note: Note };
       imagesSaved(id, attachmentIds);
-      if (epoch === draftStore.epoch())
+      if (epoch === draftStore.epoch()) {
         setNotes(previous => [note, ...previous.filter(other => other.id !== note.id)]);
+        onCreated?.(id, note);
+      }
       return note;
     }
     const response = await noteService.updateNote(id, {

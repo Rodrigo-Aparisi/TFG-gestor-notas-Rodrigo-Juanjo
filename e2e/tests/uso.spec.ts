@@ -107,7 +107,7 @@ test('el color de la carpeta se ve al crearla', async ({ page, request }) => {
   const { id } = await createNote(request, user, 'Una');
   await loginUI(page, user);
   await cardMenu(card(page, id), 'Seleccionar varias');
-  await page.locator('.bulk-actions-menu').getByRole('button', { name: 'Crear grupo' }).click();
+  await page.locator('.bulk-actions-menu').getByRole('button', { name: 'Nueva carpeta' }).click();
   // La muestra de color es lo que queda dentro del borde y el relleno del campo
   const swatch = await page.locator('.modal-content input[type="color"]').evaluate(el => {
     const style = getComputedStyle(el);
@@ -115,6 +115,23 @@ test('el color de la carpeta se ve al crearla', async ({ page, request }) => {
     return el.clientHeight - px(style.paddingTop) - px(style.paddingBottom);
   });
   expect(swatch).toBeGreaterThanOrEqual(24);
+});
+
+test('en el móvil, una carpeta creada desde la nota la lleva dentro', async ({ page, request }) => {
+  const user = await createUser(request);
+  const { id } = await createNote(request, user, 'Una');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loginUI(page, user);
+  await openNote(page, id);
+  await editorOf(page).getByRole('button', { name: 'Carpetas', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Nueva carpeta' }).click();
+  const create = page.getByRole('button', { name: 'Crear carpeta', exact: true });
+  expect(await reachable(create)).toBe(true);
+  await page.getByLabel('Nombre de la carpeta').fill('Viajes');
+  await create.click();
+  await expect(create).toHaveCount(0);
+  await editorOf(page).getByRole('button', { name: 'Carpetas', exact: true }).click();
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Viajes' })).toBeChecked();
 });
 
 test('en tableta, Grupos enseña el contenido sin una pantalla vacía antes', async ({

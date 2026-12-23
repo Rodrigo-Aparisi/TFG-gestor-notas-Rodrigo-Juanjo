@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import '../styles/notes.css';
 import GroupSidebar from '../components/Notes/GroupSidebar';
 import NoteReminder from '../components/Notes/NoteReminder';
@@ -10,6 +11,8 @@ import ShareNote from '../components/Notes/ShareNote';
 import { NotesProvider } from '../contexts/NotesContext';
 import { useGroupActions } from '../hooks/useGroupActions';
 import { useHeldOrder } from '../hooks/useHeldOrder';
+import { useNoteFolders } from '../hooks/useNoteFolders';
+import { useNoteView, useRoomForPanel } from '../hooks/useNoteView';
 import { useNoteDrafts } from '../hooks/useNoteDrafts';
 import { useGroups } from '../hooks/useNoteGroups';
 import { useNotes } from '../hooks/useNotes';
@@ -33,25 +36,6 @@ const blankNote = (id: string): Note => ({
 
 const Notes: React.FC = () => {
   const {
-    notes,
-    drafts,
-    closing,
-    markedNotes,
-    isFetching: notesFetching,
-    loadError: notesError,
-    loadNotes,
-    handleAddImage,
-    handleDeleteImage,
-    handleDeleteNote,
-    handleDeleteMarkedNotes,
-    handleToggleMark,
-    clearMarks,
-    handleTogglePin,
-    setMarkedNotes,
-    handleExportNote,
-  } = useNotes();
-
-  const {
     groups,
     isLoading: groupsLoading,
     loadError: groupsError,
@@ -69,6 +53,39 @@ const Notes: React.FC = () => {
     handleRemoveNoteFromGroup,
     handleUpdateGroup,
   } = useGroups();
+
+  const openNote = useOpenNote();
+  const [folderFor, setFolderFor] = useState<string | null>(null);
+  const noteFolders = useNoteFolders({
+    openId: openNote.id,
+    folderId: new URLSearchParams(useLocation().search).get('group'),
+    groups,
+    add: handleAddNoteToGroup,
+    remove: handleRemoveNoteFromGroup,
+    onNewFolder: noteId => {
+      setFolderFor(noteId);
+      setShowGroupModal(true);
+    },
+  });
+
+  const {
+    notes,
+    drafts,
+    closing,
+    markedNotes,
+    isFetching: notesFetching,
+    loadError: notesError,
+    loadNotes,
+    handleAddImage,
+    handleDeleteImage,
+    handleDeleteNote,
+    handleDeleteMarkedNotes,
+    handleToggleMark,
+    clearMarks,
+    handleTogglePin,
+    setMarkedNotes,
+    handleExportNote,
+  } = useNotes((newId, note) => void noteFolders.placeCreated(newId, note));
 
   const {
     activeTab,
@@ -104,10 +121,18 @@ const Notes: React.FC = () => {
     newNoteGroup,
   });
 
+  // Creada desde una nota, la carpeta es para esa nota; desde la selección, para las marcadas.
+  useEffect(() => {
+    if (!showGroupModal) setFolderFor(null);
+  }, [showGroupModal]);
+  const saveGroup = useCallback(async () => {
+    if (folderFor) await handleCreateGroup([folderFor]);
+    else await handleSaveGroup();
+  }, [folderFor, handleCreateGroup, handleSaveGroup]);
+
   const [sharingNoteId, setSharingNoteId] = useState<string | null>(null);
   const [remindTitle, setRemindTitle] = useState<string | null>(null);
 
-  const openNote = useOpenNote();
   const sharedOpen = sharedNotes.find(note => note.id === openNote.id);
   const opened = useOpenedNote({
     openNote,
@@ -117,6 +142,12 @@ const Notes: React.FC = () => {
     ready: !notesFetching && !notesError && !sharedLoading && !sharedError,
     elsewhere: id => sharedNotes.some(note => note.id === id),
   });
+
+  const mine = activeTab === 'my-notes';
+  const [view, setView] = useNoteView();
+  const room = useRoomForPanel();
+  /** En la lista del escritorio la nota se abre al lado, con la lista a la vista. */
+  const beside = view === 'list' && room && mine;
 
   const [filters, setFilters] = useState(initialNoteFilters);
   const groupNotes = useMemo(
@@ -131,8 +162,8 @@ const Notes: React.FC = () => {
     sortedNotes,
     groupNotes,
     !!opened && !notesFetching,
-    `${activeGroup}|${JSON.stringify(filters)}`,
-    true
+    `${activeGroup}|${JSON.stringify(filters)}|${beside ? openNote.key : ''}`,
+    !beside
   );
 
   const { open } = openNote;
@@ -161,7 +192,6 @@ const Notes: React.FC = () => {
       sharingNoteId,
     ]
   );
-  const mine = activeTab === 'my-notes';
 
   return (
     <NotesProvider value={contextValue}>
@@ -176,8 +206,8 @@ const Notes: React.FC = () => {
           loaded={!groupsLoading && !groupsError}
         >
           {groupsLoading && (
-            <p role="status" className="sr-only" aria-label="Carga de grupos personales">
-              Cargando grupos personales...
+            <p role="status" className="sr-only" aria-label="Carga de carpetas">
+              Cargando carpetas...
             </p>
           )}
           {groupsError && (
@@ -185,7 +215,7 @@ const Notes: React.FC = () => {
               <p>{groupsError}</p>
               <button
                 type="button"
-                aria-label="Reintentar grupos personales"
+                aria-label="Reintentar carpetas"
                 onClick={() => void fetchGroups()}
               >
                 Reintentar
@@ -215,6 +245,9 @@ const Notes: React.FC = () => {
           filteredNotes={filteredNotes}
           filters={filters}
           onFiltersChange={setFilters}
+          view={view}
+          onViewChange={setView}
+          currentId={beside ? opened?.id : undefined}
           sharedNotes={sharedNotes}
           handleLeaveSharedNote={handleLeaveSharedNote}
           handleExportSharedNote={handleExportSharedNote}
@@ -224,31 +257,35 @@ const Notes: React.FC = () => {
           setNoteNewGroup={setNoteNewGroup}
           setEditingGroup={setEditingGroup}
           setShowGroupModal={setShowGroupModal}
-          onSaveGroup={handleSaveGroup}
+          onSaveGroup={saveGroup}
         />
+
+        {opened && openNote.key && (
+          <PersonalEditor
+            key={openNote.key}
+            note={opened}
+            editorKey={openNote.key}
+            drafts={drafts}
+            closing={closing}
+            onClose={openNote.close}
+            variant={beside ? 'panel' : 'window'}
+            folders={noteFolders.namesFor(opened.id, openNote.key)}
+            folderMenu={noteFolders.menuFor(opened.id)}
+            onAddImage={handleAddImage}
+            onDeleteImage={handleDeleteImage}
+            onTogglePin={id => void handleTogglePin(id)}
+            onShare={setSharingNoteId}
+            onSelect={id => {
+              openNote.close();
+              if (!markedNotes.includes(id)) void handleToggleMark(id);
+            }}
+            onRemind={setRemindTitle}
+            onExport={handleExportNote}
+            onDelete={id => void handleDeleteNote(id)}
+          />
+        )}
       </div>
 
-      {opened && openNote.key && (
-        <PersonalEditor
-          note={opened}
-          editorKey={openNote.key}
-          drafts={drafts}
-          closing={closing}
-          onClose={openNote.close}
-          folders={groups.filter(g => g.noteIds?.includes(opened.id)).map(g => g.name)}
-          onAddImage={handleAddImage}
-          onDeleteImage={handleDeleteImage}
-          onTogglePin={id => void handleTogglePin(id)}
-          onShare={setSharingNoteId}
-          onSelect={id => {
-            openNote.close();
-            if (!markedNotes.includes(id)) void handleToggleMark(id);
-          }}
-          onRemind={setRemindTitle}
-          onExport={handleExportNote}
-          onDelete={id => void handleDeleteNote(id)}
-        />
-      )}
       {!opened && sharedOpen && (
         <SharedEditor
           note={sharedOpen}

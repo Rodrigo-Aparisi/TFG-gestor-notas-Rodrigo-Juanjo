@@ -61,22 +61,22 @@ beforeEach(() => {
 
 type Personal = ReturnType<typeof useGroups>;
 const personal: [string, keyof typeof noteService, string, (h: Personal) => Promise<unknown>][] = [
-  ['crear', 'createGroup', 'Error al crear el grupo', h => h.handleCreateGroup([])],
+  ['crear', 'createGroup', 'No se pudo crear la carpeta', h => h.handleCreateGroup([])],
   [
     'editar',
     'updateGroup',
-    'Error al actualizar el grupo',
+    'No se pudo actualizar la carpeta',
     h => h.handleUpdateGroup('1', { name: 'A', color: '#fff' }),
   ],
   [
     'ordenar',
     'reorderGroups',
-    'Error al reordenar los grupos',
+    'No se pudieron ordenar las carpetas',
     h => h.handleMoveGroup('1', 'down'),
   ],
-  ['borrar', 'deleteGroup', 'Error al eliminar el grupo', h => h.handleDeleteGroup('1')],
+  ['borrar', 'deleteGroup', 'No se pudo eliminar la carpeta', h => h.handleDeleteGroup('1')],
 ];
-it.each(personal)('grupo personal: %s dice el motivo del fallo', async (_n, call, text, run) => {
+it.each(personal)('carpeta: %s dice el motivo del fallo', async (_n, call, text, run) => {
   const { result } = renderHook(() => useGroups(), { wrapper });
   await waitFor(() => expect(result.current.groups).toHaveLength(3));
   act(() => result.current.setNoteNewGroup({ name: 'Casa', color: '#f1c40f' }));
@@ -92,7 +92,7 @@ it.each(personal)('grupo personal: %s dice el motivo del fallo', async (_n, call
   }
 });
 
-it('un grupo personal no se puede guardar sin nombre', async () => {
+it('una carpeta no se puede guardar sin nombre', async () => {
   const { result } = renderHook(() => useGroups(), { wrapper });
   await waitFor(() => expect(result.current.groups).toHaveLength(3));
   vi.mocked(noteService.updateGroup).mockClear();
@@ -100,7 +100,7 @@ it('un grupo personal no se puede guardar sin nombre', async () => {
     await result.current.handleUpdateGroup('1', { name: '  ', color: '#fff' });
   });
   expect(noteService.updateGroup).not.toHaveBeenCalled();
-  expect(toast.error).toHaveBeenLastCalledWith('El nombre del grupo es requerido');
+  expect(toast.error).toHaveBeenLastCalledWith('Escribe el nombre de la carpeta');
 });
 
 type Own = ReturnType<typeof useNotes>;
@@ -193,7 +193,7 @@ it.each([
   expect(message(new Error('SEÑUELO'))).toMatch(/^No se pudo completar/);
 });
 
-it('borrar un grupo personal avisa de que las notas se conservan', async () => {
+it('borrar una carpeta avisa de que las notas se conservan', async () => {
   const { result } = renderHook(() => useGroups(), { wrapper });
   await waitFor(() => expect(result.current.groups).toHaveLength(3));
   vi.mocked(confirmDialogs.confirmDialog).mockResolvedValue(false);
@@ -202,7 +202,7 @@ it('borrar un grupo personal avisa de que las notas se conservan', async () => {
   });
   expect(confirmDialogs.confirmDialog).toHaveBeenLastCalledWith(
     expect.objectContaining({
-      message: '¿Eliminar este grupo? Sus notas no se borran: siguen en Notas.',
+      message: '¿Eliminar esta carpeta? Sus notas no se borran: siguen en Notas.',
     })
   );
 });

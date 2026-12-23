@@ -70,7 +70,7 @@ export function useGroups() {
     async (markedNotes: string[]) => {
       try {
         if (!newNoteGroup.name.trim()) {
-          toast.error('El nombre del grupo es requerido');
+          toast.error('Escribe el nombre de la carpeta');
           return;
         }
 
@@ -96,13 +96,13 @@ export function useGroups() {
           setGroups(prev => [...prev, formattedGroup]);
           setShowGroupModal(false);
           setNoteNewGroup({ name: '', color: '#f1c40f' });
-          toast.success('Grupo creado exitosamente');
+          toast.success('Carpeta creada');
           return true;
         }
         return false;
       } catch (error) {
         console.error('Error al crear grupo:');
-        toast.error(getFriendlyErrorMessage(error, 'Error al crear el grupo'));
+        toast.error(getFriendlyErrorMessage(error, 'No se pudo crear la carpeta'));
         return false;
       }
     },
@@ -112,7 +112,7 @@ export function useGroups() {
   const handleUpdateGroup = useCallback(
     async (groupId: string, groupData: { name: string; color: string }) => {
       if (!groupData.name.trim()) {
-        toast.error('El nombre del grupo es requerido');
+        toast.error('Escribe el nombre de la carpeta');
         return false;
       }
       try {
@@ -131,13 +131,13 @@ export function useGroups() {
             )
           );
 
-          toast.success('Grupo actualizado exitosamente');
+          toast.success('Carpeta actualizada');
           return true;
         }
         return false;
       } catch (error) {
         console.error('Error al actualizar grupo:');
-        toast.error(getFriendlyErrorMessage(error, 'Error al actualizar el grupo'));
+        toast.error(getFriendlyErrorMessage(error, 'No se pudo actualizar la carpeta'));
         return false;
       }
     },
@@ -183,7 +183,7 @@ export function useGroups() {
         await noteService.reorderGroups(groupIds);
       } catch (error) {
         console.error('Error al reordenar grupos:');
-        toast.error(getFriendlyErrorMessage(error, 'Error al reordenar los grupos'));
+        toast.error(getFriendlyErrorMessage(error, 'No se pudieron ordenar las carpetas'));
 
         // Revertir cambios en caso de error
         setGroups(groups);
@@ -269,8 +269,8 @@ export function useGroups() {
       const epoch = tokenStore.epoch();
       if (
         (await confirmDialog({
-          title: 'Eliminar grupo',
-          message: '¿Eliminar este grupo? Sus notas no se borran: siguen en Notas.',
+          title: 'Eliminar carpeta',
+          message: '¿Eliminar esta carpeta? Sus notas no se borran: siguen en Notas.',
           confirmText: 'Eliminar',
           danger: true,
         })) &&
@@ -287,10 +287,10 @@ export function useGroups() {
             setActiveGroup('main');
             navigate('/notes');
           }
-          toast.success('Grupo eliminado exitosamente');
+          toast.success('Carpeta eliminada');
         } catch (error) {
           console.error('Error al eliminar grupo:');
-          toast.error(getFriendlyErrorMessage(error, 'Error al eliminar el grupo'));
+          toast.error(getFriendlyErrorMessage(error, 'No se pudo eliminar la carpeta'));
         }
       }
     },
@@ -321,7 +321,7 @@ export function useGroups() {
         });
       }
     } catch {
-      setLoadError('No se pudieron cargar los grupos personales');
+      setLoadError('No se pudieron cargar las carpetas');
     } finally {
       setIsLoading(false);
     }

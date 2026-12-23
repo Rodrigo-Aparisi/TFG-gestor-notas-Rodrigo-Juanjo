@@ -3,6 +3,7 @@ import { CloseNote, isNewNoteId } from '../../services/draftStore';
 import { NoteDrafts } from '../../hooks/useNoteDrafts';
 import { Note } from '../../types';
 import { noteTitle } from '../../utils/noteTitle';
+import { ActionMenuItem } from '../ActionMenu';
 import { NoteEditor } from './NoteEditor';
 import { NoteEditorHost } from './NoteEditorHost';
 
@@ -13,7 +14,10 @@ interface PersonalEditorProps {
   drafts: NoteDrafts<Note>;
   closing: CloseNote;
   onClose: () => void;
+  /** Al lado de la lista, o en una ventana. */
+  variant: 'window' | 'panel';
   folders: string[];
+  folderMenu: ActionMenuItem[];
   onAddImage: (note: Note, file: File) => Promise<void>;
   onDeleteImage: (noteId: string, attachmentId: string) => Promise<void>;
   onTogglePin: (id: string) => void;
@@ -31,7 +35,9 @@ const PersonalEditor: React.FC<PersonalEditorProps> = ({
   drafts,
   closing,
   onClose,
+  variant,
   folders,
+  folderMenu,
   onAddImage,
   onDeleteImage,
   onTogglePin,
@@ -59,7 +65,7 @@ const PersonalEditor: React.FC<PersonalEditorProps> = ({
 
   return (
     <NoteEditorHost
-      variant="window"
+      variant={variant}
       noteId={id}
       label={saved ? `Nota: ${name}` : 'Nueva nota'}
       onClose={onClose}
@@ -78,6 +84,7 @@ const PersonalEditor: React.FC<PersonalEditorProps> = ({
         pinned={note.is_pinned}
         onTogglePin={saved ? () => onTogglePin(id) : undefined}
         onShare={saved ? () => onShare(id) : undefined}
+        folderMenu={saved ? folderMenu : undefined}
         menu={
           saved
             ? [

@@ -7,6 +7,8 @@ import NotesSkeleton from './NotesSkeleton';
 import SharedNotesGrid from './SharedNotesGrid';
 import NoteSort, { NoteFilters } from './NoteSort';
 import GroupModal from './GroupModal';
+import { LocalIcon } from '../LocalIcon';
+import { NoteView } from '../../hooks/useNoteView';
 
 interface NotesContentProps {
   // Tab state
@@ -40,6 +42,10 @@ interface NotesContentProps {
   filteredNotes: Note[];
   filters: NoteFilters;
   onFiltersChange: React.Dispatch<React.SetStateAction<NoteFilters>>;
+  view: NoteView;
+  onViewChange: (view: NoteView) => void;
+  /** La nota que se ve al lado de la lista. */
+  currentId?: string;
 
   // Shared notes
   sharedNotes: SharedNote[];
@@ -85,6 +91,9 @@ const NotesContent: React.FC<NotesContentProps> = ({
   filteredNotes,
   filters,
   onFiltersChange,
+  view,
+  onViewChange,
+  currentId,
   // Shared notes
   sharedNotes,
   handleLeaveSharedNote,
@@ -168,7 +177,17 @@ const NotesContent: React.FC<NotesContentProps> = ({
             Nueva nota
           </button>
 
-          <NoteSort notes={notes} filters={filters} onFiltersChange={onFiltersChange} />
+          <NoteSort notes={notes} filters={filters} onFiltersChange={onFiltersChange}>
+            <button
+              type="button"
+              className="view-button"
+              aria-label={view === 'list' ? 'Ver como tablero' : 'Ver como lista'}
+              title={view === 'list' ? 'Ver como tablero' : 'Ver como lista'}
+              onClick={() => onViewChange(view === 'list' ? 'board' : 'list')}
+            >
+              <LocalIcon className={`fas fa-${view === 'list' ? 'th-large' : 'list'}`} />
+            </button>
+          </NoteSort>
         </div>
       )}
 
@@ -179,12 +198,14 @@ const NotesContent: React.FC<NotesContentProps> = ({
             <NotesGrid
               notes={getNotesForGroup(filteredNotes)}
               isLoading={listLoading && notes.length === 0}
+              view={view}
+              currentId={currentId}
               emptyText={
                 getNotesForGroup(notes).length > 0
                   ? 'Ninguna nota coincide con la búsqueda o los filtros'
                   : activeGroup === 'main'
                     ? undefined
-                    : 'Este grupo no tiene notas'
+                    : 'Esta carpeta no tiene notas'
               }
             />
           )

@@ -47,17 +47,17 @@ const BulkActionsMenu: React.FC<BulkActionsMenuProps> = ({
           disabled={markedNotes.length === 0}
         >
           <LocalIcon className="fas fa-layer-group" />
-          Crear grupo
+          Nueva carpeta
         </button>
 
-        {/* Menú desplegable para añadir a grupos existentes */}
+        {/* Menú desplegable para añadir a carpetas que ya existen */}
         {otherGroups.length > 0 && (
           <div className="bulk-dropdown">
             <ActionMenu
-              label="Añadir a grupo"
+              label="Añadir a carpeta"
               icon={
                 <>
-                  <LocalIcon className="fas fa-folder-plus" /> Añadir a grupo
+                  <LocalIcon className="fas fa-folder-plus" /> Añadir a carpeta
                 </>
               }
               items={otherGroups.map(group => ({
@@ -68,15 +68,15 @@ const BulkActionsMenu: React.FC<BulkActionsMenuProps> = ({
           </div>
         )}
 
-        {/* Opción para eliminar del grupo actual si estamos en un grupo */}
+        {/* Sacar de la carpeta que se está viendo */}
         {activeGroup !== 'main' && activeGroup !== 'trash' && (
           <button
             className="remove-from-group-button"
             onClick={() => onRemoveFromGroup(activeGroup)}
-            title="Eliminar del grupo actual"
+            title="Quitar de esta carpeta"
           >
             <LocalIcon className="fas fa-folder-minus" />
-            Eliminar del grupo
+            Quitar de la carpeta
           </button>
         )}
 

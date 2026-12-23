@@ -50,12 +50,15 @@ interface NoteSortProps {
   onNotesFiltered?: (notes: Note[]) => void;
   filters?: NoteFilters;
   onFiltersChange?: React.Dispatch<React.SetStateAction<NoteFilters>>;
+  /** Más botones al final de la fila. */
+  children?: React.ReactNode;
 }
 const NoteSort: React.FC<NoteSortProps> = ({
   notes,
   onNotesFiltered,
   filters: controlled,
   onFiltersChange,
+  children,
 }) => {
   const [local, setLocal] = useState(initialNoteFilters);
   const filters = controlled ?? local;
@@ -198,6 +201,7 @@ const NoteSort: React.FC<NoteSortProps> = ({
           >
             <LocalIcon className="fas fa-search" />
           </button>
+          {children}
         </div>
       </div>
     </div>

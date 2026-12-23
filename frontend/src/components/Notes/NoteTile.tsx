@@ -24,6 +24,10 @@ export interface NoteTileProps {
   marked?: boolean;
   /** Solo mientras se están seleccionando varias. */
   onToggleMark?: () => void;
+  /** En una línea, para la lista. */
+  row?: boolean;
+  /** Es la que se ve ahora al lado de la lista. */
+  current?: boolean;
 }
 
 const controls = (tile: Element) => [...tile.querySelectorAll<HTMLElement>('button, input')];
@@ -69,6 +73,8 @@ export default function NoteTile({
   menu = [],
   marked = false,
   onToggleMark,
+  row = false,
+  current = false,
 }: NoteTileProps) {
   const tile = useRef<HTMLDivElement>(null);
   useFocusKept(tile);
@@ -85,7 +91,7 @@ export default function NoteTile({
   return (
     <div
       ref={tile}
-      className={`note-card${marked ? ' marked' : ''}`}
+      className={`note-card${row ? ' note-row' : ''}${current ? ' current' : ''}${marked ? ' marked' : ''}`}
       data-note-id={note.id}
       style={{
         ...(accent ? { borderColor: accent, borderWidth: '2px' } : {}),
@@ -102,7 +108,12 @@ export default function NoteTile({
             aria-label={`${marked ? 'Desmarcar' : 'Marcar'} nota: ${name}`}
           />
         )}
-        <button type="button" className="note-open" onClick={() => onOpen(note.id)}>
+        <button
+          type="button"
+          className="note-open"
+          aria-current={current || undefined}
+          onClick={() => onOpen(note.id)}
+        >
           {name}
         </button>
         <div className="note-actions">
@@ -118,7 +129,18 @@ export default function NoteTile({
               <LocalIcon className="fas fa-thumbtack" />
             </button>
           )}
-          {menu.length > 0 && <ActionMenu label="Más acciones" items={menu} />}
+          {menu.length > 0 && (
+            <ActionMenu
+              label="Más acciones"
+              items={[
+                // En una tarjeta estrecha no cabe el botón de fijar: siempre está también aquí.
+                ...(onTogglePin
+                  ? [{ label: pinned ? 'Desfijar nota' : 'Fijar nota', onSelect: onTogglePin }]
+                  : []),
+                ...menu,
+              ]}
+            />
+          )}
         </div>
       </div>
       {excerpt && <p className="note-excerpt">{excerpt}</p>}

@@ -1,4 +1,5 @@
 import React from 'react';
+import { NoteView } from '../../hooks/useNoteView';
 import { Note } from '../../types';
 import NoteCard from './NoteCard';
 import NoteColumns from './NoteColumns';
@@ -9,9 +10,18 @@ interface NotesGridProps {
   notes: Note[];
   isLoading?: boolean;
   emptyText?: string;
+  view?: NoteView;
+  /** La nota que se ve al lado de la lista. */
+  currentId?: string;
 }
 
-const NotesGrid: React.FC<NotesGridProps> = ({ notes, isLoading, emptyText }) => {
+const NotesGrid: React.FC<NotesGridProps> = ({
+  notes,
+  isLoading,
+  emptyText,
+  view = 'board',
+  currentId,
+}) => {
   if (isLoading) {
     return <NotesSkeleton />;
   }
@@ -25,15 +35,15 @@ const NotesGrid: React.FC<NotesGridProps> = ({ notes, isLoading, emptyText }) =>
     );
   }
 
+  const list = view === 'list';
+  const cards = notes.map(note => (
+    <div key={note.id} className="note-slot">
+      <NoteCard note={note} row={list} current={note.id === currentId} />
+    </div>
+  ));
   return (
     <ListMotion ids={notes.map(note => note.id)}>
-      <NoteColumns>
-        {notes.map(note => (
-          <div key={note.id} className="note-slot">
-            <NoteCard note={note} />
-          </div>
-        ))}
-      </NoteColumns>
+      {list ? <div className="note-list">{cards}</div> : <NoteColumns>{cards}</NoteColumns>}
     </ListMotion>
   );
 };

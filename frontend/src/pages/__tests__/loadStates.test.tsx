@@ -62,7 +62,7 @@ it('Escape pregunta por el borrador y conserva la semana al cancelar', async () 
   expect(screen.getByRole('textbox', { name: 'Título del recordatorio' })).toHaveValue('Pendiente');
 });
 
-it.each(['notas', 'compartidas', 'grupos', 'recordatorios', 'grupos personales'])(
+it.each(['notas', 'compartidas', 'grupos', 'recordatorios', 'carpetas'])(
   '%s distingue carga, fallo y vacío y permite reintentar',
   async kind => {
     let reject!: (reason: unknown) => void;
@@ -76,7 +76,7 @@ it.each(['notas', 'compartidas', 'grupos', 'recordatorios', 'grupos personales']
           ? vi.mocked(noteService.getSharedNotes)
           : kind === 'grupos'
             ? vi.mocked(api.get)
-            : kind === 'grupos personales'
+            : kind === 'carpetas'
               ? vi.mocked(noteService.getGroups)
               : vi.mocked(calendarService.getReminders);
     request.mockReturnValueOnce(pending);
@@ -90,18 +90,14 @@ it.each(['notas', 'compartidas', 'grupos', 'recordatorios', 'grupos personales']
       fireEvent.click(screen.getByRole('tab', { name: 'Notas Compartidas' }));
     }
     const label =
-      kind === 'compartidas'
-        ? 'notas compartidas'
-        : kind === 'grupos personales'
-          ? 'grupos personales'
-          : kind;
+      kind === 'compartidas' ? 'notas compartidas' : kind === 'carpetas' ? 'carpetas' : kind;
     expect(screen.getByRole('status', { name: `Carga de ${label}` })).toHaveTextContent('Cargando');
     await act(async () => {
       reject(new Error('Network Error'));
     });
     expect(
       await screen.findByText(
-        `No se pudieron cargar ${label === 'grupos personales' || label === 'grupos' || label === 'recordatorios' ? 'los' : 'las'} ${label}`
+        `No se pudieron cargar ${label === 'grupos' || label === 'recordatorios' ? 'los' : 'las'} ${label}`
       )
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: `Reintentar ${label}` }));
@@ -115,8 +111,8 @@ it.each(['notas', 'compartidas', 'grupos', 'recordatorios', 'grupos personales']
           ? 'No tienes notas compartidas'
           : kind === 'grupos'
             ? 'No hay grupos para mostrar'
-            : kind === 'grupos personales'
-              ? 'No hay grupos personales'
+            : kind === 'carpetas'
+              ? 'No hay carpetas'
               : 'No hay recordatorios para mostrar';
     expect(screen.getByText(empty)).toBeInTheDocument();
   }

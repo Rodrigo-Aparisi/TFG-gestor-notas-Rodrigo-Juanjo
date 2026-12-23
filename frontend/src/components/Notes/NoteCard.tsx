@@ -4,7 +4,11 @@ import { Note } from '../../types';
 import NoteTile from './NoteTile';
 
 /** Una nota propia en la lista. */
-const NoteCard: React.FC<{ note: Note }> = ({ note }) => {
+const NoteCard: React.FC<{ note: Note; row?: boolean; current?: boolean }> = ({
+  note,
+  row = false,
+  current = false,
+}) => {
   const {
     markedNotes,
     activeGroup,
@@ -19,13 +23,24 @@ const NoteCard: React.FC<{ note: Note }> = ({ note }) => {
   const accent =
     activeGroup === 'main' ? undefined : groups.find(group => group.id === activeGroup)?.color;
   const selecting = markedNotes.length > 0;
+  const folders = groups.filter(
+    group => !group.isDefault && group.id !== activeGroup && group.noteIds?.includes(note.id)
+  );
 
   return (
     <NoteTile
       note={note}
       onOpen={openNote}
       image={note.images?.[0]}
-      accent={accent}
+      accent={row ? undefined : accent}
+      row={row}
+      current={current}
+      footer={folders.map(folder => (
+        <span key={folder.id} className="note-folder">
+          <span className="note-folder-dot" style={{ backgroundColor: folder.color }} />
+          {folder.name}
+        </span>
+      ))}
       pinned={note.is_pinned}
       onTogglePin={() => void handleTogglePin(note.id)}
       marked={markedNotes.includes(note.id)}

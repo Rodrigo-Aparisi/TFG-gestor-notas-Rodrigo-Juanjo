@@ -68,7 +68,7 @@ it('P1 no muestra lápiz ni flechas sin acciones', () => {
     />
   );
   openMenu('Acciones de A');
-  expect(screen.getAllByRole('menuitem').map(i => i.textContent)).toEqual(['Eliminar grupo']);
+  expect(screen.getAllByRole('menuitem').map(i => i.textContent)).toEqual(['Eliminar carpeta']);
 });
 it('N9 N11 nota nueva fallida queda abierta y no ofrece exportar', async () => {
   const close = vi.fn();

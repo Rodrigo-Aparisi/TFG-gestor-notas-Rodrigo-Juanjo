@@ -4,7 +4,7 @@ import { ActionMenu, ActionMenuItem } from '../ActionMenu';
 import { GroupListItem } from './GroupListItem';
 
 interface GroupSidebarProps {
-  /** Ya se sabe qué grupos hay: si no hay ninguno, se dice. */
+  /** Ya se sabe qué carpetas hay: si no hay ninguna, se dice. */
   loaded?: boolean;
   children?: React.ReactNode;
   groups: Group[];
@@ -29,20 +29,20 @@ const GroupSidebar: React.FC<GroupSidebarProps> = ({
   const own = groups.filter(group => !group.isDefault && group.id !== 'trash');
 
   const actions = (group: Group, index: number): ActionMenuItem[] => [
-    ...(onEditGroup ? [{ label: 'Editar grupo', onSelect: () => onEditGroup(group) }] : []),
+    ...(onEditGroup ? [{ label: 'Editar carpeta', onSelect: () => onEditGroup(group) }] : []),
     ...(onMoveGroup && index > 0
       ? [{ label: 'Mover hacia arriba', onSelect: () => onMoveGroup(group.id, 'up') }]
       : []),
     ...(onMoveGroup && index < own.length - 1
       ? [{ label: 'Mover hacia abajo', onSelect: () => onMoveGroup(group.id, 'down') }]
       : []),
-    { label: 'Eliminar grupo', danger: true, onSelect: () => onDeleteGroup(group.id) },
+    { label: 'Eliminar carpeta', danger: true, onSelect: () => onDeleteGroup(group.id) },
   ];
 
   return (
     <div className="notes-sidebar">
       {children}
-      <ul className="group-list" aria-label="Grupos de notas">
+      <ul className="group-list" aria-label="Carpetas de notas">
         <GroupListItem
           name="Todas las notas"
           dot="group-color-main"
@@ -67,7 +67,7 @@ const GroupSidebar: React.FC<GroupSidebarProps> = ({
           onSelect={() => onGroupSelect('trash')}
         />
         {loaded && own.length === 0 && (
-          <li className="group-list-empty quiet-text">No hay grupos personales</li>
+          <li className="group-list-empty quiet-text">No hay carpetas</li>
         )}
       </ul>
     </div>

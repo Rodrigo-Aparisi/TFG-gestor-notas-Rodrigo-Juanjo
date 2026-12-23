@@ -123,6 +123,17 @@ button:hover,
   color: var(--color-danger);
 }
 
+/* Opciones que se marcan: el hueco de la marca está siempre, para que los nombres no se muevan */
+.floating-menu:has([role='menuitemcheckbox']) button::before {
+  content: '';
+  flex: 0 0 16px;
+  color: var(--color-gold);
+}
+
+.floating-menu [role='menuitemcheckbox'][aria-checked='true']::before {
+  content: '\2713';
+}
+
 /* Menú de acciones: se coloca respecto a la pantalla, no a la lista que lo contiene */
 .action-menu {
   flex-shrink: 0;

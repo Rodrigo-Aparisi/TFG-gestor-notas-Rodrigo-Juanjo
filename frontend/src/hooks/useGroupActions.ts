@@ -82,7 +82,7 @@ export const useGroupActions = ({
         }
       } catch {
         console.error('Error updating group:');
-        toast.error('Error al actualizar el grupo');
+        toast.error('No se pudo actualizar la carpeta');
       }
     } else {
       // Creating new group

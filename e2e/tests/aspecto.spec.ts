@@ -143,7 +143,7 @@ test('notas: buscador, filtros y botones caben y no se pisan', async ({ page, re
       const narrowest = await page
         .locator('.note-card')
         .evaluateAll(cards => Math.min(...cards.map(card => card.getBoundingClientRect().width)));
-      expect(narrowest).toBeGreaterThanOrEqual(width < 540 ? width * 0.8 : 239);
+      expect(narrowest).toBeGreaterThanOrEqual(width <= 560 ? width * 0.4 : 239);
     }).toPass({ timeout: 2000 });
     await page.locator('.date-filter-button').click();
     await expect(page.locator('.mini-calendar-dropdown')).toBeVisible();

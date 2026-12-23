@@ -189,7 +189,7 @@ for (const [name, viewport] of [
     // Y todo lo que ofrece cabe en la pantalla
     for (const button of await bar.getByRole('button').all())
       await expect(button).toBeInViewport({ ratio: 1 });
-    await bar.getByRole('button', { name: 'Añadir a grupo' }).click();
+    await bar.getByRole('button', { name: 'Añadir a carpeta' }).click();
     await expect(page.getByRole('menuitem', { name: 'Casa' })).toBeInViewport({ ratio: 1 });
     await page.keyboard.press('Escape');
 
@@ -388,7 +388,7 @@ for (const [name, viewport] of [
 
     release();
     await expect(page.locator('.note-card')).toHaveCount(3);
-    await expect(page.getByRole('status', { name: 'Carga de grupos personales' })).toHaveCount(0);
+    await expect(page.getByRole('status', { name: 'Carga de carpetas' })).toHaveCount(0);
     expect(await boxes(page, fixed)).toEqual(before);
     // El hueco gris estaba donde ahora hay una nota, con su mismo ancho
     const first = (await page.locator('.note-card').first().boundingBox())!;

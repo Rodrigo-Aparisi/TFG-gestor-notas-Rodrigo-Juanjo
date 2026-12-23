@@ -33,8 +33,10 @@ import {
   FaFilePdf,
   FaFileAlt,
   FaLayerGroup,
+  FaFolder,
   FaFolderPlus,
   FaFolderMinus,
+  FaThLarge,
   FaTrash,
 } from 'react-icons/fa';
 const icons: Record<string, IconType> = {
@@ -70,8 +72,10 @@ const icons: Record<string, IconType> = {
   'file-pdf': FaFilePdf,
   'file-alt': FaFileAlt,
   'layer-group': FaLayerGroup,
+  folder: FaFolder,
   'folder-plus': FaFolderPlus,
   'folder-minus': FaFolderMinus,
+  'th-large': FaThLarge,
   trash: FaTrash,
 };
 export function LocalIcon(props: React.HTMLAttributes<HTMLElement>) {

@@ -7,6 +7,8 @@ export interface ActionMenuItem {
   onSelect: () => void;
   danger?: boolean;
   disabled?: boolean;
+  /** Casilla: al elegirla cambia y el menú sigue abierto. */
+  checked?: boolean;
 }
 
 interface ActionMenuProps {
@@ -134,12 +136,13 @@ export function ActionMenu({ label, chosen, items, icon = <FaEllipsisV /> }: Act
               <button
                 key={index}
                 type="button"
-                role="menuitem"
+                role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+                aria-checked={item.checked}
                 tabIndex={-1}
                 className={item.danger ? 'danger' : undefined}
                 disabled={item.disabled}
                 onClick={() => {
-                  close();
+                  if (item.checked === undefined) close();
                   item.onSelect();
                 }}
               >

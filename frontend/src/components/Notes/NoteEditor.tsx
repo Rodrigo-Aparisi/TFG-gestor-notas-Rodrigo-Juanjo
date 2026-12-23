@@ -32,6 +32,8 @@ interface NoteEditorProps<T extends DraftNote> {
   pinned?: boolean;
   onTogglePin?: () => void;
   onShare?: () => void;
+  /** Carpetas con casilla: en cuáles está la nota. */
+  folderMenu?: ActionMenuItem[];
   menu?: ActionMenuItem[];
 }
 
@@ -55,6 +57,7 @@ export function NoteEditor<T extends DraftNote>({
   pinned = false,
   onTogglePin,
   onShare,
+  folderMenu = [],
   menu = [],
 }: NoteEditorProps<T>) {
   const text = useRef<HTMLTextAreaElement>(null);
@@ -135,6 +138,13 @@ export function NoteEditor<T extends DraftNote>({
           >
             <LocalIcon className="fas fa-thumbtack" />
           </button>
+        )}
+        {folderMenu.length > 0 && (
+          <ActionMenu
+            label="Carpetas"
+            icon={<LocalIcon className="fas fa-folder" />}
+            items={folderMenu}
+          />
         )}
         {onShare && (
           <button

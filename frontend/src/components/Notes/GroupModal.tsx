@@ -2,6 +2,7 @@ import { confirmDialog } from '../../utils/confirmDialog';
 import { tokenStore } from '../../services/tokenStore';
 import { useLayerFocus } from '../../hooks/useUIEffects';
 import React, { useEffect, useRef } from 'react';
+import { DialogBackdrop } from '../Dialog';
 
 interface GroupModalProps {
   isEdit?: boolean;
@@ -51,7 +52,7 @@ const GroupModal: React.FC<GroupModalProps> = ({
       changed &&
       !(await confirmDialog({
         title: 'Descartar cambios',
-        message: '¿Descartar los cambios del grupo? Se perderá lo que has escrito.',
+        message: '¿Descartar los cambios de la carpeta? Se perderá lo que has escrito.',
         confirmText: 'Descartar',
         danger: true,
       }))
@@ -68,7 +69,7 @@ const GroupModal: React.FC<GroupModalProps> = ({
   };
 
   return (
-    <div className="modal-overlay" onClick={() => void close()}>
+    <DialogBackdrop className="folder-dialog" onClose={() => void close()}>
       <div
         className="modal-content"
         role="dialog"
@@ -76,12 +77,11 @@ const GroupModal: React.FC<GroupModalProps> = ({
         aria-labelledby="group-modal-title"
         ref={modalRef}
         tabIndex={-1}
-        onClick={e => e.stopPropagation()}
       >
-        <h2 id="group-modal-title">{isEdit ? 'Editar grupo' : 'Crear nuevo grupo'}</h2>
+        <h2 id="group-modal-title">{isEdit ? 'Editar carpeta' : 'Nueva carpeta'}</h2>
         <form onSubmit={handleSubmit}>
           <div className="form-group">
-            <label htmlFor="group-name">Nombre del grupo</label>
+            <label htmlFor="group-name">Nombre de la carpeta</label>
             <input
               id="group-name"
               ref={firstInputRef}
@@ -89,11 +89,11 @@ const GroupModal: React.FC<GroupModalProps> = ({
               type="text"
               value={newGroup.name}
               onChange={e => setNewGroup(prev => ({ ...prev, name: e.target.value }))}
-              placeholder="Ingrese el nombre del grupo"
+              placeholder="Por ejemplo, Recetas"
             />
           </div>
           <div className="form-group">
-            <label htmlFor="group-color">Color del grupo</label>
+            <label htmlFor="group-color">Color de la carpeta</label>
             <input
               id="group-color"
               type="color"
@@ -106,12 +106,12 @@ const GroupModal: React.FC<GroupModalProps> = ({
               Cancelar
             </button>
             <button type="submit" className="btn-primary">
-              {isEdit ? 'Guardar cambios' : 'Crear grupo'}
+              {isEdit ? 'Guardar cambios' : 'Crear carpeta'}
             </button>
           </div>
         </form>
       </div>
-    </div>
+    </DialogBackdrop>
   );
 };
 

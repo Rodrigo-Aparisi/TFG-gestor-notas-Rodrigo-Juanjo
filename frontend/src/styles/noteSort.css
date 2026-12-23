@@ -16,7 +16,8 @@
 }
 
 :where(.notes-layout) .sort-dropdown .action-menu-button,
-:where(.notes-layout) .search-button {
+:where(.notes-layout) .search-button,
+:where(.notes-layout) .view-button {
   padding: 8px 15px;
   display: flex;
   align-items: center;
@@ -30,7 +31,9 @@
 }
 
 /* Ordenar, fecha y buscar: la misma altura los tres */
-:where(.notes-layout) .sort-buttons :is(.action-menu-button, .date-filter-button, .search-button) {
+:where(.notes-layout)
+  .sort-buttons
+  :is(.action-menu-button, .date-filter-button, .search-button, .view-button) {
   min-height: 40px;
 }
 
@@ -85,7 +88,7 @@
 
   :where(.notes-layout)
     .sort-buttons
-    :is(.action-menu-button, .date-filter-button, .search-button) {
+    :is(.action-menu-button, .date-filter-button, .search-button, .view-button) {
     min-width: 44px;
     min-height: 44px;
   }
