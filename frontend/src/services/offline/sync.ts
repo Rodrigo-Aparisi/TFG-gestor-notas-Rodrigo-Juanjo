@@ -192,6 +192,25 @@ const exclusive = <T>(work: () => Promise<T>): Promise<T> =>
     ? (navigator.locks.request(LOCK, work) as Promise<T>)
     : work();
 
+/** El mismo servidor, avisando cada vez que contesta bien. */
+function heard(server: Server, answered: () => void): Server {
+  const tell =
+    <A extends unknown[], R>(request: (...args: A) => Promise<R>) =>
+    async (...args: A) => {
+      const result = await request(...args);
+      answered();
+      return result;
+    };
+  return {
+    list: tell(() => server.list()),
+    create: tell(note => server.create(note)),
+    update: tell((id, change) => server.update(id, change)),
+    trash: tell((id, confirmShared) => server.trash(id, confirmShared)),
+    restore: tell(id => server.restore(id)),
+    addToFolder: tell((folder, id) => server.addToFolder(folder, id)),
+  };
+}
+
 /** Sube lo pendiente y baja la lista, una pasada a la vez entre todas las ventanas. */
 export class Sync {
   state: SyncState = { reachable: true, running: false };
@@ -203,11 +222,18 @@ export class Sync {
   private timer?: ReturnType<typeof setTimeout>;
   private live = true;
 
+  private server: Server;
+
   constructor(
     private store: PhoneStore,
-    private server: Server,
+    server: Server,
     private events: SyncEvents = {}
-  ) {}
+  ) {
+    // Hay conexión desde la primera respuesta, no desde que acaba la pasada.
+    this.server = heard(server, () => {
+      if (this.live && !this.state.reachable) this.set({ reachable: true });
+    });
+  }
 
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);

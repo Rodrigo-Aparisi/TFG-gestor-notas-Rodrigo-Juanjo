@@ -6,6 +6,8 @@ import { useNoteLinks } from '../../hooks/useNoteLinks';
 import { noteExcerpt, noteTitle } from '../../utils/noteTitle';
 import { ActionMenu, ActionMenuItem } from '../ActionMenu';
 import { LocalIcon } from '../LocalIcon';
+import { UploadMark } from '../Phone/UploadMark';
+import { useUpload } from '../Phone/uploads';
 import { PrivateImage } from '../PrivateImage';
 import '../../styles/notes.css';
 
@@ -87,6 +89,7 @@ export default function NoteTile({
     title: draftStore.value(note, key, 'title'),
     content: draftStore.value(note, key, 'content'),
   };
+  const upload = useUpload(scope === 'notes' ? note.id : undefined);
   useNoteLinks();
   const name = noteTitle(shown);
   const excerpt = noteExcerpt(shown);
@@ -94,10 +97,10 @@ export default function NoteTile({
   return (
     <div
       ref={tile}
-      className={`note-card${row ? ' note-row' : ''}${current ? ' current' : ''}${marked ? ' marked' : ''}`}
+      className={`note-card${row ? ' note-row' : ''}${current ? ' current' : ''}${marked ? ' marked' : ''}${upload === 'clash' ? ' clash' : ''}`}
       data-note-id={note.id}
       style={{
-        ...(accent ? { borderColor: accent, borderWidth: '2px' } : {}),
+        ...(accent && upload !== 'clash' ? { borderColor: accent, borderWidth: '2px' } : {}),
         ...(background ? { backgroundColor: background } : {}),
       }}
     >
@@ -153,7 +156,11 @@ export default function NoteTile({
       )}
       {image && <PrivateImage src={image} alt="" className="note-thumb" />}
       <div className="note-foot">
-        {note.created_at && <span className="note-date">{getTimeAgo(note.created_at)}</span>}
+        {upload ? (
+          <UploadMark upload={upload} />
+        ) : (
+          note.created_at && <span className="note-date">{getTimeAgo(note.created_at)}</span>
+        )}
         {footer}
       </div>
     </div>

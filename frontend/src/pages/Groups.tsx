@@ -1,5 +1,7 @@
 import { useLayerFocus } from '../hooks/useUIEffects';
 import { getFriendlyErrorMessage } from '../utils/errorMessages';
+import { OfflineStrip } from '../components/Phone/OfflineStrip';
+import { useBackOnline, usePhone } from '../hooks/usePhone';
 import { useGroupInvitations } from '../hooks/useGroupInvitations';
 import { IncomingInvitations } from '../components/UserGroups/IncomingInvitations';
 import { attachments, attachmentMessage } from '../services/attachments';
@@ -50,6 +52,8 @@ const Groups: React.FC = () => {
   const groupId = new URLSearchParams(useLocation().search).get('group');
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { mode: copy, progress } = usePhone();
+  const offline = copy === 'on' && progress?.reachable === false;
   const {
     userGroups = [],
     selectedGroup: chosen,
@@ -175,6 +179,8 @@ const Groups: React.FC = () => {
     isOwnerOrAdmin,
     fetchUserGroups
   );
+
+  useBackOnline(() => void fetchUserGroups());
 
   const handleCreateGroup = async () => {
     const id = await createGroup();
@@ -438,7 +444,11 @@ const Groups: React.FC = () => {
             Cargando grupos...
           </p>
         )}
-        {groupsError && (
+        <OfflineStrip
+          title="Compartido necesita conexión"
+          detail="Ahí escriben más personas, y sin conexión verías algo que quizá ya no es así."
+        />
+        {groupsError && !offline && (
           <div role="alert">
             <p>{groupsError}</p>
             <button

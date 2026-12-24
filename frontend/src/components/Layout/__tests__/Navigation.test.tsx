@@ -123,12 +123,13 @@ it('en Recordatorios, el «+» del móvil crea un recordatorio', async () => {
   expect(here.state).toEqual({ openedReminder: true });
 });
 
-it('«Más» lleva a la papelera, a la cuenta y a la semana', async () => {
+it('«Más» lleva a la papelera, a la copia del teléfono, a la cuenta y a la semana', async () => {
   await show('/notes');
   await openMenu('Más');
   expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual([
     'Semana',
     'Papelera',
+    'En este teléfono',
     'Mi cuenta',
     'Cerrar sesión',
   ]);

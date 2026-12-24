@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { noteText, noteValue, writeNote } from '../../__tests__/noteText';
 import { ConfirmHost } from '../../components/ConfirmHost';
 import Navigation from '../../components/Layout/Navigation';
+import { PhoneNotices } from '../../components/Phone/PhoneNotices';
 import { FoldersProvider } from '../../contexts/FoldersContext';
 import { draftStore } from '../../services/draftStore';
 import '../../services/offline/events';
@@ -15,9 +16,12 @@ import { phone } from '../../services/offline/phone';
 import { closeSession } from '../../services/sessionLifecycle';
 import { tokenStore } from '../../services/tokenStore';
 import Notes from '../Notes';
+import Phone from '../Phone';
 import Trash from '../Trash';
 
-vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'ana' } }) }));
+vi.mock('../../contexts/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 'ana' }, logout: vi.fn() }),
+}));
 
 let server: FakeServer;
 const casa: string[] = [];
@@ -88,8 +92,10 @@ const show = async (at = '/notes') => {
         <Routes>
           <Route path="/notes" element={<Notes />} />
           <Route path="/trash" element={<Trash />} />
+          <Route path="/phone" element={<Phone />} />
         </Routes>
         <Where />
+        <PhoneNotices />
         <ConfirmHost />
         <Toaster />
       </FoldersProvider>
@@ -253,4 +259,102 @@ it('fijar una nota que se está editando no pierde el texto que falta por subir'
   expect(phone.state().store!.note('a')!.is_pinned).toBe(false);
   await back();
   expect(server.text('a')).toBe('Compra|pan y leche');
+});
+
+/** La nota `a` cambia aquí sin conexión y, a la vez, en otro sitio. */
+const clash = async () => {
+  await cut();
+  await act(
+    async () =>
+      void (await phone
+        .state()
+        .store!.save(
+          'a',
+          { content: 'pan\nleche' },
+          { title: 'Compra', content: 'pan', version: 1 }
+        ))
+  );
+  server.online = true;
+  server.put('a', 'Compra', 'pan\nhuevos');
+  await act(async () => void (await phone.state().sync!.request()));
+};
+
+it('la franja y la cola dicen lo que falta por subir, y al volver avisa una vez', async () => {
+  await show();
+  await card('Compra');
+  await cut();
+  expect(await screen.findByText(/Tus notas, como estaban/)).toBeInTheDocument();
+  fireEvent.click(await card('Compra'));
+  await write('pan y leche');
+  await screen.findByText('Guardado en el teléfono');
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar nota' }));
+  await screen.findByText('Por subir');
+  fireEvent.click(screen.getByRole('button', { name: /Sin conexión.*1 cambio por subir/ }));
+  const queue = within(screen.getByRole('dialog', { name: 'Por subir' }));
+  expect(queue.getByText('Compra')).toBeInTheDocument();
+  await back();
+  await screen.findByText('1 cambio subido. Todo al día');
+  expect(screen.queryByText('Sin conexión')).toBeNull();
+});
+
+it('una nota cambiada en dos sitios enseña las dos y guarda las dos en su carpeta', async () => {
+  casa.push('a');
+  await show();
+  await card('Compra');
+  await clash();
+  fireEvent.click(
+    await screen.findByRole('button', { name: /^Una nota cambió en dos sitios.*Elige/ })
+  );
+  const mine = await screen.findByText('leche');
+  expect(within(mine).getByText('Solo aquí')).toBeInTheDocument();
+  expect(within(screen.getByText('pan')).queryByText('Solo aquí')).toBeNull();
+  expect(screen.queryByText('huevos')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /^Ordenador/ }));
+  expect(within(screen.getByText('huevos')).getByText('Solo aquí')).toBeInTheDocument();
+  await act(
+    async () => void fireEvent.click(screen.getByRole('button', { name: 'Guardar las dos' }))
+  );
+  await screen.findByText('Guardadas las dos, una al lado de la otra');
+  await waitFor(() => expect(phone.state().store!.pending()).toHaveLength(0));
+  await settled();
+  expect(server.text('a')).toBe('Compra|pan\nhuevos');
+  const copy = Array.from(server.rows.values()).find(row => row.content === 'pan\nleche')!;
+  expect(copy.title).toBe('Compra');
+  expect(casa).toEqual(['a', copy.id]);
+});
+
+it('quedarse con la de este teléfono la sube y vuelve al editor', async () => {
+  await show('/notes?note=a');
+  await waitFor(() => expect(noteValue()).toBe('pan'));
+  await clash();
+  await act(
+    async () =>
+      void fireEvent.click(await screen.findByRole('button', { name: 'Usar la de este teléfono' }))
+  );
+  await waitFor(() => expect(noteValue()).toBe('pan\nleche'));
+  await waitFor(() => expect(server.text('a')).toBe('Compra|pan\nleche'));
+});
+
+it('con algo por subir no se deja borrar la copia, y sin nada se borra al confirmarlo', async () => {
+  await show('/phone');
+  await cut();
+  await act(async () => void (await phone.state().store!.trash(['b'])));
+  const copy = () => screen.getByRole('switch', { name: /Guardar mis notas aquí/ });
+  fireEvent.click(copy());
+  fireEvent.click(
+    within(await screen.findByRole('dialog', { name: 'Por subir' })).getAllByRole('button', {
+      name: 'Cerrar',
+    })[0]
+  );
+  expect(phone.state().mode).toBe('on');
+  await back();
+  fireEvent.click(copy());
+  fireEvent.click(await screen.findByRole('button', { name: 'Seguir guardándolas' }));
+  expect(copy()).toHaveAttribute('aria-checked', 'true');
+  fireEvent.click(copy());
+  await act(
+    async () => void fireEvent.click(await screen.findByRole('button', { name: 'Borrar la copia' }))
+  );
+  await waitFor(() => expect(copy()).toHaveAttribute('aria-checked', 'false'));
+  expect(phone.state().mode).toBe('off');
 });

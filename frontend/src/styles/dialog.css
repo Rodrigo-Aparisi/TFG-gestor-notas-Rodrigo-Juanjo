@@ -84,3 +84,17 @@ body:has(.dialog-backdrop) {
     padding: 16px;
   }
 }
+
+@media (max-width: 600px) {
+  .dialog-sheet {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .dialog-sheet .dialog {
+    height: auto;
+    max-height: 85%;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    border-radius: 14px 14px 0 0;
+  }
+}

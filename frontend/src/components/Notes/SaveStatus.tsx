@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { DraftNote, draftStore } from '../../services/draftStore';
 import { NoteDrafts } from '../../hooks/useNoteDrafts';
+import { useUpload } from '../Phone/uploads';
 
 const SAVED_NOTICE_MS = 2000;
 
@@ -28,6 +29,9 @@ export default function SaveStatus<T extends DraftNote>({
     const timer = setTimeout(() => setExpired(savedAt), left);
     return () => clearTimeout(timer);
   }, [savedAt]);
+  // Una nota nueva se llama igual en la cola, sin la marca de que aún no existe.
+  const upload = useUpload(key.startsWith('notes:') ? note.id.replace(/^new:/, '') : undefined);
+  const stored = state === 'saved' || state === 'idle' || !state;
   return (
     <div
       className="save-status"
@@ -36,7 +40,14 @@ export default function SaveStatus<T extends DraftNote>({
       onClick={e => e.stopPropagation()}
     >
       {state === 'saving' && <p className="saving-indicator">Guardando...</p>}
-      {state === 'saved' && savedAt !== expired && <p className="saving-indicator">Guardado</p>}
+      {stored && upload === 'waiting' && (
+        <p className="saving-indicator">Guardado en el teléfono</p>
+      )}
+      {stored && upload === 'uploading' && <p className="saving-indicator">Subiendo...</p>}
+      {stored && upload === 'rejected' && <p role="alert">Guardado aquí, pero no se ha subido</p>}
+      {state === 'saved' && !upload && savedAt !== expired && (
+        <p className="saving-indicator">Guardado</p>
+      )}
       {(state === 'error' || state === 'conflict') && <p role="alert">{drafts.message(note.id)}</p>}
       {state === 'error' && (
         <button type="button" onClick={() => void drafts.retry(note)}>

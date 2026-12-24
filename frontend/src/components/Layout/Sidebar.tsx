@@ -1,6 +1,16 @@
 import { Link } from 'react-router-dom';
 import { AiOutlineUser } from 'react-icons/ai';
-import { FaBell, FaCalendarWeek, FaPlus, FaStickyNote, FaTrash, FaUsers } from 'react-icons/fa';
+import {
+  FaBell,
+  FaCalendarWeek,
+  FaMobileAlt,
+  FaPlus,
+  FaStickyNote,
+  FaTrash,
+  FaUsers,
+} from 'react-icons/fa';
+import { usePhone } from '../../hooks/usePhone';
+import { installed } from '../../services/offline/phone';
 import { useAuth } from '../../contexts/AuthContext';
 import { useFolders } from '../../contexts/FoldersContext';
 import { useProfileImage } from '../../hooks/useProfileImage';
@@ -14,6 +24,7 @@ export function Sidebar({ page, onNewNote, week }: BarProps) {
   const { user } = useAuth();
   const { groups, activeGroup, newFolder } = useFolders();
   const { profileImageUrl, imageLoaded, imageError } = useProfileImage();
+  const { mode } = usePhone();
   const own = ownFolders(groups);
   const current = (here: boolean) => (here ? 'page' : undefined);
 
@@ -91,6 +102,12 @@ export function Sidebar({ page, onNewNote, week }: BarProps) {
           <FaTrash aria-hidden />
           <span className="nav-name">Papelera</span>
         </Link>
+        {(mode === 'on' || installed()) && (
+          <Link to="/phone" className="nav-item" aria-current={current(page === '/phone')}>
+            <FaMobileAlt aria-hidden />
+            <span className="nav-name">En este teléfono</span>
+          </Link>
+        )}
       </div>
 
       <Link

@@ -7,6 +7,9 @@ import { FolderMenu } from './FolderMenu';
 import { FolderStrip } from './FolderStrip';
 import GroupModal from './GroupModal';
 import { LocalIcon } from '../LocalIcon';
+import { InstallNotice } from '../Phone/Install';
+import { PhoneStrip } from '../Phone/PhoneStrip';
+import { installed, phone } from '../../services/offline/phone';
 import { NoteView } from '../../hooks/useNoteView';
 
 interface NotesContentProps {
@@ -90,6 +93,9 @@ const NotesContent: React.FC<NotesContentProps> = ({
 
   const folder = groups.find(g => g.id === activeGroup);
 
+  // Instalada pero sin copia: sin conexión no hay nada que enseñar.
+  const noCopy = phone.state().mode === 'off' && installed() && !navigator.onLine;
+
   // Close modal handler
   const handleCloseModal = () => {
     setShowGroupModal(false);
@@ -105,7 +111,14 @@ const NotesContent: React.FC<NotesContentProps> = ({
       )}
       {loadError && (
         <div role="alert">
-          <p>{loadError}</p>
+          {noCopy ? (
+            <>
+              <h2>Aquí no hay notas guardadas</h2>
+              <p>Has elegido no guardar copia en este teléfono. Se verán al volver la conexión.</p>
+            </>
+          ) : (
+            <p>{loadError}</p>
+          )}
           <button type="button" aria-label="Reintentar notas" onClick={() => void onRetry()}>
             Reintentar
           </button>
@@ -118,6 +131,9 @@ const NotesContent: React.FC<NotesContentProps> = ({
         <h1 className="active-group-header">{folder?.name || 'Todas las notas'}</h1>
         {folder && !folder.isDefault && <FolderMenu folder={folder} />}
       </div>
+
+      <InstallNotice />
+      <PhoneStrip />
 
       {/* Bulk actions menu */}
       <BulkActionsMenu

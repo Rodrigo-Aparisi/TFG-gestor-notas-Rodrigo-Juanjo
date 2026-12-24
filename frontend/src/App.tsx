@@ -20,9 +20,11 @@ import Header from './components/Layout/Header';
 import Navigation from './components/Layout/Navigation';
 import PrivateRoute from './components/PrivateRoute';
 import { ToastLimit } from './components/ToastLimit';
+import { PhoneNotices } from './components/Phone/PhoneNotices';
 import { lazyPage } from './lazyPage';
 import './services/offline/events';
 import './services/offline/appShell';
+import './services/installApp';
 import './App.css';
 
 // Lazy load pages for better initial bundle size
@@ -30,6 +32,7 @@ const Home = lazyPage(() => import('./pages/Home'));
 const Login = lazyPage(() => import('./pages/Login'));
 const Notes = lazyPage(() => import('./pages/Notes'));
 const Trash = lazyPage(() => import('./pages/Trash'));
+const Phone = lazyPage(() => import('./pages/Phone'));
 const Settings = lazyPage(() => import('./pages/settings'));
 const Reminders = lazyPage(() => import('./pages/Reminders'));
 const Groups = lazyPage(() => import('./pages/Groups'));
@@ -137,6 +140,7 @@ function App() {
               }}
             />
             <ToastLimit />
+            <PhoneNotices />
             <Shell>
               <main className="main-content">
                 <PendingDrafts />
@@ -154,6 +158,15 @@ function App() {
                       element={
                         <PrivateRoute>
                           <Notes />
+                        </PrivateRoute>
+                      }
+                    />
+
+                    <Route
+                      path="/phone"
+                      element={
+                        <PrivateRoute>
+                          <Phone />
                         </PrivateRoute>
                       }
                     />

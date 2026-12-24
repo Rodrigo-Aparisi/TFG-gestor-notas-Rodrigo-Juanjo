@@ -3,7 +3,11 @@ import { FaBell, FaEllipsisH, FaPlus, FaStickyNote, FaUsers } from 'react-icons/
 import { ActionMenu } from '../ActionMenu';
 import type { BarProps } from './Navigation';
 
-const UNDER_MORE: Record<string, string> = { '/trash': 'Papelera', '/settings': 'Mi cuenta' };
+const UNDER_MORE: Record<string, string> = {
+  '/trash': 'Papelera',
+  '/settings': 'Mi cuenta',
+  '/phone': 'En este teléfono',
+};
 
 /** La barra inferior del móvil: lo de cada día al alcance del pulgar y el resto en "Más". */
 export function BottomBar({
@@ -50,6 +54,7 @@ export function BottomBar({
           items={[
             { label: 'Semana', onSelect: () => navigate('/reminders?view=semana') },
             { label: 'Papelera', onSelect: () => navigate('/trash') },
+            { label: 'En este teléfono', onSelect: () => navigate('/phone') },
             { label: 'Mi cuenta', onSelect: () => navigate('/settings') },
             { label: 'Cerrar sesión', onSelect: onLogout },
           ]}

@@ -5,7 +5,10 @@ import { NoteDrafts } from '../../hooks/useNoteDrafts';
 import type { NoteRemindersData } from '../../hooks/useNoteReminders';
 import { Note } from '../../types';
 import { noteTitle } from '../../utils/noteTitle';
+import { usePhone } from '../../hooks/usePhone';
 import { ActionMenuItem } from '../ActionMenu';
+import { ClashView } from '../Phone/ClashView';
+import { isClash } from '../Phone/uploads';
 import type { ReminderDraft } from '../Reminders/reminderForm';
 import { NoteEditor } from './NoteEditor';
 import { NoteEditorHost } from './NoteEditorHost';
@@ -68,6 +71,8 @@ const PersonalEditor: React.FC<PersonalEditorProps> = ({
   const [uploading, setUploading] = React.useState(false);
   const { id } = note;
   const saved = !isNewNoteId(id);
+  const entry = usePhone().store?.entry(id);
+  const other = isClash(entry) ? entry?.other : undefined;
   // En el teléfono se guardan las imágenes de las notas que se abren.
   React.useEffect(() => {
     if (saved) phone.opened(id);
@@ -92,49 +97,53 @@ const PersonalEditor: React.FC<PersonalEditorProps> = ({
       label={saved ? `Nota: ${name}` : 'Nueva nota'}
       onClose={onClose}
     >
-      <NoteEditor
-        key={editorKey}
-        note={note}
-        drafts={drafts}
-        closing={closing}
-        onClose={onClose}
-        caption={folders.join(', ')}
-        images={note.attachments}
-        onAddImage={file => void addImage(file)}
-        onDeleteImage={image => void onDeleteImage(id, image)}
-        uploading={uploading}
-        onOpenLink={onFollow}
-        canLink
-        below={
-          saved && (
-            <>
-              <NoteMentions noteId={id} notes={notes} onOpen={onFollow} />
-              <NoteReminders
-                noteId={id}
-                data={reminders}
-                onOpen={onOpenReminder}
-                onNew={draft => onRemind(name, draft)}
-              />
-            </>
-          )
-        }
-        pinned={note.is_pinned}
-        onTogglePin={saved ? () => onTogglePin(id) : undefined}
-        onShare={saved ? () => onShare(id) : undefined}
-        history={saved ? { path: `notes/${id}`, onNote: onRestored } : undefined}
-        folderMenu={saved ? folderMenu : undefined}
-        menu={
-          saved
-            ? [
-                { label: 'Seleccionar varias', onSelect: () => onSelect(id) },
-                { label: 'Poner recordatorio', onSelect: () => onRemind(name) },
-                { label: 'Imprimir / PDF', onSelect: () => onExport('pdf', id) },
-                { label: 'Descargar TXT', onSelect: () => onExport('txt', id) },
-                { label: 'Mover a la papelera', danger: true, onSelect: () => onDelete(id) },
-              ]
-            : []
-        }
-      />
+      {entry && other ? (
+        <ClashView key={editorKey} entry={entry} other={other} onClose={onClose} />
+      ) : (
+        <NoteEditor
+          key={editorKey}
+          note={note}
+          drafts={drafts}
+          closing={closing}
+          onClose={onClose}
+          caption={folders.join(', ')}
+          images={note.attachments}
+          onAddImage={file => void addImage(file)}
+          onDeleteImage={image => void onDeleteImage(id, image)}
+          uploading={uploading}
+          onOpenLink={onFollow}
+          canLink
+          below={
+            saved && (
+              <>
+                <NoteMentions noteId={id} notes={notes} onOpen={onFollow} />
+                <NoteReminders
+                  noteId={id}
+                  data={reminders}
+                  onOpen={onOpenReminder}
+                  onNew={draft => onRemind(name, draft)}
+                />
+              </>
+            )
+          }
+          pinned={note.is_pinned}
+          onTogglePin={saved ? () => onTogglePin(id) : undefined}
+          onShare={saved ? () => onShare(id) : undefined}
+          history={saved ? { path: `notes/${id}`, onNote: onRestored } : undefined}
+          folderMenu={saved ? folderMenu : undefined}
+          menu={
+            saved
+              ? [
+                  { label: 'Seleccionar varias', onSelect: () => onSelect(id) },
+                  { label: 'Poner recordatorio', onSelect: () => onRemind(name) },
+                  { label: 'Imprimir / PDF', onSelect: () => onExport('pdf', id) },
+                  { label: 'Descargar TXT', onSelect: () => onExport('txt', id) },
+                  { label: 'Mover a la papelera', danger: true, onSelect: () => onDelete(id) },
+                ]
+              : []
+          }
+        />
+      )}
     </NoteEditorHost>
   );
 };

@@ -11,6 +11,8 @@ interface DialogProps {
   returnFocus?: () => HTMLElement | null;
   /** Dejarlo ahí siempre, aunque lo que la abrió siga en la página. */
   preferReturn?: boolean;
+  /** En el móvil, una hoja desde abajo en vez de ocupar toda la pantalla. */
+  sheet?: boolean;
   children: React.ReactNode;
 }
 
@@ -45,13 +47,20 @@ export function DialogBackdrop({
 }
 
 /** Ventana centrada sobre la página, que sigue detrás sin moverse. */
-const Dialog: React.FC<DialogProps> = ({ title, onClose, returnFocus, preferReturn, children }) => {
+const Dialog: React.FC<DialogProps> = ({
+  title,
+  onClose,
+  returnFocus,
+  preferReturn,
+  sheet,
+  children,
+}) => {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
   useLayerFocus(panel, true, onClose, 1, returnFocus, { preferReturn });
 
   return (
-    <DialogBackdrop onClose={onClose}>
+    <DialogBackdrop className={sheet ? 'dialog-sheet' : ''} onClose={onClose}>
       <div
         className="dialog"
         role="dialog"

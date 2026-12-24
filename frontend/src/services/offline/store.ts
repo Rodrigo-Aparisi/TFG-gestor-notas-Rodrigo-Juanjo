@@ -56,13 +56,16 @@ export class PhoneStore {
   private shownNotes?: Note[];
   /** Si la lista del servidor se ha bajado entera alguna vez: sin eso, faltan notas. */
   complete = false;
+  /** Cuándo se bajó por última vez. */
+  pulledAt?: number;
 
   private constructor(private db: PhoneDb) {}
 
   static async open(account: string): Promise<PhoneStore> {
     const store = new PhoneStore(new PhoneDb(account));
     await store.reload();
-    store.complete = !!(await store.get('pulled'));
+    store.pulledAt = await store.get<number>('pulled');
+    store.complete = !!store.pulledAt;
     if (typeof BroadcastChannel !== 'undefined') {
       store.channel = new BroadcastChannel(CHANNEL);
       store.channel.onmessage = event => {
@@ -261,7 +264,7 @@ export class PhoneStore {
   }
 
   /** Lo que se hace con una nota que cambió en dos sitios. Vale al momento, también sin red. */
-  async choose(id: string, choice: Choice, copyId: string = crypto.randomUUID()) {
+  async choose(id: string, choice: Choice, copyId: string = crypto.randomUUID(), folder?: string) {
     await this.change([id, copyId], async tx => {
       const entry = await ask<Pending | undefined>(tx.queue.get(id));
       if (!entry?.other) return;
@@ -273,6 +276,7 @@ export class PhoneStore {
           ...newEntry(copyId, { title: '', content: '', version: 0 }, at),
           ...textOf(entry),
           create: true,
+          folder,
         });
         this.write(tx, {
           ...rest,
@@ -450,7 +454,6 @@ export class PhoneStore {
     this.touched = touched;
     try {
       const list = await fetch();
-      const first = !this.complete;
       this.complete = true;
       const news = new Map(list.map(note => [note.id, note]));
       const ids = Array.from(new Set([...Array.from(this.copies.keys()), ...news.keys()])).filter(
@@ -473,7 +476,8 @@ export class PhoneStore {
           } else if (!waiting.has(id)) tx.notes.delete(id);
         }
       });
-      if (first) await this.set('pulled', true);
+      this.pulledAt = Date.now();
+      await this.set('pulled', this.pulledAt);
     } finally {
       if (this.touched === touched) this.touched = undefined;
     }

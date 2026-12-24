@@ -344,3 +344,23 @@ describe('con la red fallando al azar', () => {
     }
   );
 });
+
+it('vuelve a haber conexión con la primera respuesta, y recuerda de cuándo es la copia', async () => {
+  server.put('a', 'Base');
+  await full();
+  expect(store.pulledAt).toBeGreaterThan(0);
+  const pulled = store.pulledAt;
+  await restart();
+  expect(store.pulledAt).toBe(pulled);
+  server.online = false;
+  await write('a', 'Uno');
+  await up();
+  expect(sync.state.reachable).toBe(false);
+  server.online = true;
+  const seen: string[] = [];
+  sync.subscribe(() => seen.push(`${sync.state.reachable} ${store.pending().length}`));
+  await up();
+  // Lo dice antes de haber terminado de subir.
+  expect(seen).toContain('true 1');
+  expect(store.pending()).toHaveLength(0);
+});

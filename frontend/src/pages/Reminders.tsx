@@ -32,6 +32,7 @@ import { useWide } from '../hooks/useWide';
 import { isSessionClosedError } from '../services/tokenStore';
 import type { Reminder, ReminderInput } from '../types';
 import { getFriendlyErrorMessage } from '../utils/errorMessages';
+import { OfflineStrip } from '../components/Phone/OfflineStrip';
 import { noteTitle } from '../utils/noteTitle';
 import '../styles/reminders.css';
 
@@ -226,6 +227,7 @@ export default function Reminders() {
           <WeekNav day={lookedAt} today={today} onSelect={setWeekDay} />
         )}
       </header>
+      <OfflineStrip detail="Puedes leerlos. Para crear o cambiar hace falta conexión." />
 
       {used.length > 0 && (
         <div className="folder-filter" role="group" aria-label="Carpeta">
