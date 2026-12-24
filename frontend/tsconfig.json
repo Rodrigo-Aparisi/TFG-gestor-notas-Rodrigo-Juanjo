@@ -17,6 +17,6 @@
     },
     "types": ["vite/client", "vitest/globals", "node"]
   },
-  "include": ["src/**/*", "obsidian/**/*"],
+  "include": ["src/**/*", "obsidian/**/*", "sw/**/*"],
   "exclude": ["node_modules"]
 }

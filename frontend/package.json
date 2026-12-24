@@ -25,8 +25,8 @@
     "test": "vitest",
     "test:ci": "vitest run --coverage --reporter=verbose --maxWorkers=1",
     "lint": "eslint .",
-    "format": "prettier --write src/ obsidian/",
-    "format:check": "prettier --check src/ obsidian/",
+    "format": "prettier --write src/ obsidian/ sw/",
+    "format:check": "prettier --check src/ obsidian/ sw/",
     "typecheck": "tsc --noEmit"
   },
   "browserslist": {

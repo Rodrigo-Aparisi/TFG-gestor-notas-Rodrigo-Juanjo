@@ -41,9 +41,14 @@ export default defineConfig(
     languageOptions: { globals: globals.vitest },
   },
   {
-    files: ['obsidian/**/*.ts'],
+    files: ['obsidian/**/*.ts', 'sw/**/*.ts'],
     extends: [js.configs.recommended, tseslint.configs.recommended],
     languageOptions: { globals: globals.node },
+  },
+  {
+    files: ['sw/worker.js'],
+    extends: [js.configs.recommended],
+    languageOptions: { globals: globals.serviceworker },
   },
   prettier
 );
