@@ -41,9 +41,49 @@ self.addEventListener('message', event => {
   if (event.data === 'actualizar') event.waitUntil(self.skipWaiting());
 });
 
+/** Lo que otra app comparte con Olympus espera aquí hasta que la página lo guarda. */
+const SHARED = 'olympus-shared';
+
+/**
+ * Guarda lo compartido y lleva a la pantalla que lo enseña. Las fotos van antes que el
+ * registro: si el sistema corta a medias, no queda un registro al que le falten fotos.
+ */
+async function keepShared(request) {
+  try {
+    const form = await request.formData();
+    const cache = await caches.open(SHARED);
+    const id = crypto.randomUUID();
+    const text = name => {
+      const value = form.get(name);
+      return typeof value === 'string' ? value : '';
+    };
+    const photos = form.getAll('photos').filter(item => typeof item !== 'string' && item.size);
+    for (const [index, photo] of photos.entries())
+      await cache.put(
+        `/shared/${id}/${index}`,
+        new Response(photo, { headers: { 'Content-Type': photo.type } })
+      );
+    const record = { id, at: Date.now(), photos: photos.length };
+    for (const name of ['title', 'text', 'url']) record[name] = text(name);
+    await cache.put(`/shared/${id}`, Response.json(record));
+    return Response.redirect(`/capture?id=${id}`, 303);
+  } catch {
+    // Sin sitio en el teléfono o con un envío roto: se dice, en vez de perderlo callando.
+    return Response.redirect('/capture?lost=1', 303);
+  }
+}
+
 self.addEventListener('fetch', event => {
   const { request } = event;
   const url = new URL(request.url);
+  if (
+    request.method === 'POST' &&
+    url.origin === self.location.origin &&
+    url.pathname === '/capture'
+  ) {
+    event.respondWith(keepShared(request));
+    return;
+  }
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
   if (request.mode === 'navigate') {
     if (SERVER.test(url.pathname) || /\.[^/]*$/.test(url.pathname)) return;

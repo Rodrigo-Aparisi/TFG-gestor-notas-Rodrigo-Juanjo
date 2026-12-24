@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { CloseNote, DraftNote, isNewNoteId } from '../../services/draftStore';
 import { imagesIn } from '../../utils/noteMarkdown';
+import { useAutosave } from '../../hooks/useAutosave';
 import { NoteDrafts } from '../../hooks/useNoteDrafts';
 import Dialog from '../Dialog';
 import { ActionMenu, ActionMenuItem } from '../ActionMenu';
@@ -13,7 +14,6 @@ import { NoteSearch } from './NoteSearch';
 import { NoteText, NoteTextHandle } from './NoteText';
 import SaveStatus from './SaveStatus';
 
-const AUTOSAVE_MS = 800;
 const IMAGE_TYPES = 'image/jpeg,image/png,image/webp,image/gif';
 
 export interface EditorImage {
@@ -84,9 +84,6 @@ export function NoteEditor<T extends DraftNote>({
   const [linking, setLinking] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const file = useRef<HTMLInputElement>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
-  const latest = useRef({ note, drafts, closing, readOnly });
-  latest.current = { note, drafts, closing, readOnly };
   const content = drafts.valueOf(note, 'content') ?? '';
   const placed = useMemo(() => new Set(imagesIn(content).map(({ id }) => id)), [content]);
   /** Las que no tienen sitio en el texto van debajo de él. */
@@ -95,36 +92,7 @@ export function NoteEditor<T extends DraftNote>({
   // Con el dedo, abrir una nota para leerla no debe sacar el teclado.
   const startInText = useRef(!readOnly && (isNewNoteId(note.id) || !touch())).current;
 
-  const save = useCallback(() => {
-    clearTimeout(timer.current);
-    const now = latest.current;
-    if (!now.readOnly) void now.drafts.commit(now.note);
-  }, []);
-  useEffect(
-    () => () => {
-      clearTimeout(timer.current);
-      const now = latest.current;
-      if (!now.readOnly) void now.drafts.close(now.note, now.closing);
-    },
-    []
-  );
-  // En un teléfono, la app que pasa a segundo plano puede no volver: no se espera para guardar.
-  useEffect(() => {
-    const hidden = () => {
-      if (document.visibilityState === 'hidden') save();
-    };
-    document.addEventListener('visibilitychange', hidden);
-    window.addEventListener('pagehide', save);
-    return () => {
-      document.removeEventListener('visibilitychange', hidden);
-      window.removeEventListener('pagehide', save);
-    };
-  }, [save]);
-  const change = (field: 'title' | 'content', value: string) => {
-    drafts.setField(note, field, value);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(save, AUTOSAVE_MS);
-  };
+  const { save, change } = useAutosave(note, drafts, closing, readOnly);
 
   // El historial se carga al abrirlo. Mientras, el editor sigue montado y escondido: así no se
   // cierra el borrador ni se pierde por dónde se iba.
@@ -137,7 +105,7 @@ export function NoteEditor<T extends DraftNote>({
     wasInHistory.current = inHistory;
   }, [inHistory]);
   const openHistory = async () => {
-    save();
+    void save();
     try {
       const module = await import('./NoteHistory');
       setHistory(() => module.NoteHistory);
@@ -346,10 +314,7 @@ export function NoteEditor<T extends DraftNote>({
         <History<T>
           path={history.path}
           blocked={['error', 'conflict'].includes(drafts.state(note.id))}
-          flush={() => {
-            clearTimeout(timer.current);
-            return drafts.commit(note);
-          }}
+          flush={save}
           onNote={history.onNote}
           onBack={() => setHistory(null)}
         />

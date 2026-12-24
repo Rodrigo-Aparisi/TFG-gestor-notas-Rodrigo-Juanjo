@@ -20,6 +20,7 @@ import Header from './components/Layout/Header';
 import Navigation from './components/Layout/Navigation';
 import PrivateRoute from './components/PrivateRoute';
 import { ToastLimit } from './components/ToastLimit';
+import { SharedNotices } from './components/Inbox/SharedNotices';
 import { PhoneNotices } from './components/Phone/PhoneNotices';
 import { lazyPage } from './lazyPage';
 import './services/offline/events';
@@ -32,6 +33,8 @@ const Home = lazyPage(() => import('./pages/Home'));
 const Login = lazyPage(() => import('./pages/Login'));
 const Notes = lazyPage(() => import('./pages/Notes'));
 const Trash = lazyPage(() => import('./pages/Trash'));
+const Capture = lazyPage(() => import('./pages/Capture'));
+const Quick = lazyPage(() => import('./pages/Quick'));
 const Phone = lazyPage(() => import('./pages/Phone'));
 const Settings = lazyPage(() => import('./pages/settings'));
 const Reminders = lazyPage(() => import('./pages/Reminders'));
@@ -141,6 +144,7 @@ function App() {
             />
             <ToastLimit />
             <PhoneNotices />
+            <SharedNotices />
             <Shell>
               <main className="main-content">
                 <PendingDrafts />
@@ -158,6 +162,24 @@ function App() {
                       element={
                         <PrivateRoute>
                           <Notes />
+                        </PrivateRoute>
+                      }
+                    />
+
+                    <Route
+                      path="/capture"
+                      element={
+                        <PrivateRoute>
+                          <Capture />
+                        </PrivateRoute>
+                      }
+                    />
+
+                    <Route
+                      path="/quick"
+                      element={
+                        <PrivateRoute>
+                          <Quick />
                         </PrivateRoute>
                       }
                     />

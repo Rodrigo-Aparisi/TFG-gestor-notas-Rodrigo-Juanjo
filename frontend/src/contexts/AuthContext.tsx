@@ -5,6 +5,7 @@ import { noteTitle } from '../utils/noteTitle';
 import { User } from '../types';
 import { authService } from '../services/auth';
 import { phone } from '../services/offline/phone';
+import { shared } from '../services/shared';
 import { endsSession, phoneSession } from '../services/offline/phoneSession';
 import { shown } from '../services/offline/store';
 import { tokenStore, isSessionClosedError, trackLogout } from '../services/tokenStore';
@@ -155,7 +156,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         return false;
     }
     cancelPendingConfirm();
-    const erased = preserve ? undefined : phone.logout().catch(() => undefined);
+    const erased = preserve
+      ? undefined
+      : Promise.all([phone.logout(), shared.clear()]).catch(() => undefined);
     if (preserve) draftStore.suspend();
     else draftStore.clear();
     const access = tokenStore.get();

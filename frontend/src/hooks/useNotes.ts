@@ -299,6 +299,7 @@ export function useNotes(onCreated?: (newId: string, note: Note, queued: boolean
   };
 
   /** Mueve a la papelera sin preguntar y deja deshacer; solo pregunta si alguien las recibe. */
+  /** `true` si han ido a la papelera. */
   const moveToTrash = async (ids: string[]) => {
     const epoch = tokenStore.epoch();
     try {
@@ -328,6 +329,7 @@ export function useNotes(onCreated?: (newId: string, note: Note, queued: boolean
       setMarkedNotes(rows => rows.filter(id => !ids.includes(id)));
       undoTrash(ids);
       void sync?.request();
+      return true;
     } catch (error) {
       if (isSessionClosedError(error)) return;
       clientLogger.error('Error moving notes to trash');

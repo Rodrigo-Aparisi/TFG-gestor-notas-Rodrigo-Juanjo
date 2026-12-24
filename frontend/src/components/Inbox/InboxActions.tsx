@@ -17,7 +17,7 @@ import '../../styles/inbox.css';
 type Sheet = 'folder' | 'remind' | 'join';
 
 /** La captura que se está ordenando, arriba de cada hoja. */
-function Preview({ note }: { note: Note }) {
+export function Preview({ note }: { note: Pick<Note, 'title' | 'content' | 'images'> }) {
   const excerpt = noteExcerpt(note);
   return (
     <div className="inbox-preview">
@@ -96,7 +96,7 @@ function RemindSheet({ onPick }: { onPick: (date: Date) => void }) {
 
 const words = (note: Note) => topics(plain(noteSearchText(note)));
 
-function JoinSheet({
+export function JoinSheet({
   note,
   notes,
   folderOf,

@@ -1,10 +1,11 @@
 import { clientLogger } from '../../utils/clientLogger';
 import { draftStore } from '../draftStore';
-import { phone } from './phone';
+import { installed, phone } from './phone';
 
 /**
  * La app guardada en el teléfono, para que abra sin conexión: se instala donde hay copia de las
- * notas y se quita al borrarla. Aquí se sabe si hay una versión nueva esperando.
+ * notas y se quita al borrarla. Instalada en el teléfono se queda siempre, porque sin ella no
+ * llega lo que otra app comparte con Olympus. Aquí se sabe si hay una versión nueva esperando.
  */
 const EVERY = 60 * 60_000;
 let registration: ServiceWorkerRegistration | undefined;
@@ -67,7 +68,7 @@ export const appShell = {
 
   /** Al borrar la copia, la app vuelve a ser una web normal. */
   async remove() {
-    if (!('serviceWorker' in navigator)) return;
+    if (installed() || !('serviceWorker' in navigator)) return;
     const found = registration ?? (await navigator.serviceWorker.getRegistration('/'));
     registration = undefined;
     look();
@@ -78,7 +79,7 @@ export const appShell = {
 };
 
 const follow = () => {
-  if (phone.state().mode === 'on') void install();
+  if (phone.state().mode === 'on' || installed()) void install();
 };
 phone.subscribe(follow);
 follow();

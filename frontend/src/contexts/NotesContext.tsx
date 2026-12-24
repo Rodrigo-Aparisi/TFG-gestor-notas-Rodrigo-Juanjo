@@ -9,7 +9,7 @@ interface NotesContextType {
   groups: Group[];
   openNote: (id: string) => void;
   /** Mueve la nota a la papelera; la tarjeta no pregunta. */
-  handleDeleteNote: (id: string) => Promise<void>;
+  handleDeleteNote: (id: string) => Promise<unknown>;
   handleToggleMark: (id: string) => Promise<void>;
   handleTogglePin: (id: string) => Promise<void>;
   handleExportNote: (format: string, noteId: string) => void;

@@ -1,0 +1,153 @@
+import toast from 'react-hot-toast';
+import type { Note } from '../types';
+import { getErrorStatus, getFriendlyErrorMessage } from '../utils/errorMessages';
+import { PhotoError, receive } from './capture';
+import { installed } from './offline/phone';
+import { unanswered } from './offline/phoneSession';
+import { isSessionClosedError } from './tokenStore';
+
+/**
+ * Lo que otra app ha compartido con Olympus. El worker (`sw/worker.js`) lo deja en una caché del
+ * teléfono y aquí se pasa a la bandeja. No se borra hasta que está guardado, así que aguanta sin
+ * conexión, con la sesión caducada y con la app cerrada a medias.
+ */
+export interface Shared {
+  id: string;
+  at: number;
+  title: string;
+  text: string;
+  url: string;
+  /** Cuántas fotos lleva; cada una está en `/shared/<id>/<n>`. */
+  photos: number;
+  /** La persona lo ha compartido de verdad: puede guardarse solo. */
+  accepted?: boolean;
+  /** La cuenta que lo intentó guardar. No puede acabar en la bandeja de otra. */
+  account?: string;
+}
+
+const CACHE = 'olympus-shared';
+const DAY = 24 * 60 * 60_000;
+const available = () => 'caches' in window;
+const open = () => caches.open(CACHE);
+const place = (id: string, photo?: number) =>
+  `/shared/${encodeURIComponent(id)}${photo === undefined ? '' : `/${photo}`}`;
+
+/** Se arregla solo con el tiempo: sin red, el servidor caído o la sesión caducada. */
+export const passing = (error: unknown): boolean => {
+  if (error instanceof PhotoError) return false;
+  if (isSessionClosedError(error) || unanswered(error)) return true;
+  const status = getErrorStatus(error);
+  return status !== undefined && (status >= 500 || [401, 408, 429].includes(status));
+};
+
+const viewing = () =>
+  window.location.pathname === '/capture'
+    ? new URLSearchParams(window.location.search).get('id')
+    : null;
+
+const running = new Map<string, Promise<Note[] | undefined>>();
+const told = new Set<string>();
+
+const write = async (record: Shared) =>
+  (await open()).put(place(record.id), new Response(JSON.stringify(record)));
+
+async function store(id: string, account: string): Promise<Note[] | undefined> {
+  const record = await shared.read(id, account);
+  if (!record) return undefined;
+  await write({ ...record, accepted: true, account });
+  const { title, text, url } = record;
+  const notes = await receive({ id, title, text, url, files: await shared.photos(record) });
+  await shared.drop(id);
+  return notes;
+}
+
+export const shared = {
+  async list(): Promise<Shared[]> {
+    if (!available()) return [];
+    const cache = await open();
+    const records: Shared[] = [];
+    for (const { url } of await cache.keys()) {
+      if (!/^\/shared\/[^/]+$/.test(new URL(url).pathname)) continue;
+      const found = await cache.match(url);
+      if (found) records.push(await found.json());
+    }
+    return records.sort((a, b) => a.at - b.at);
+  },
+
+  /** Lo compartido, si sigue esperando y no es de otra cuenta. */
+  async read(id: string, account: string): Promise<Shared | undefined> {
+    if (!available()) return undefined;
+    const record: Shared | undefined = await (await (await open()).match(place(id)))?.json();
+    return record?.account && record.account !== account ? undefined : record;
+  },
+
+  async photos({ id, photos }: Shared): Promise<Blob[]> {
+    const cache = await open();
+    const found = await Promise.all(
+      Array.from({ length: photos }, async (_, index) =>
+        (await cache.match(place(id, index)))?.blob()
+      )
+    );
+    return found.filter(photo => !!photo);
+  },
+
+  async accept(id: string): Promise<void> {
+    if (!available()) return;
+    const record: Shared | undefined = await (await (await open()).match(place(id)))?.json();
+    if (record && !record.accepted) await write({ ...record, accepted: true });
+  },
+
+  /** A la bandeja. `undefined` si ya no estaba. La pantalla y `drain` comparten el mismo intento. */
+  save(id: string, account: string): Promise<Note[] | undefined> {
+    const current = running.get(id);
+    if (current) return current;
+    const job = store(id, account).finally(() => running.delete(id));
+    running.set(id, job);
+    return job;
+  },
+
+  async drop(id: string): Promise<void> {
+    if (!available()) return;
+    const cache = await open();
+    // El registro, primero: sin él, una foto suelta no es nada que se pueda guardar.
+    await cache.delete(place(id));
+    for (const { url } of await cache.keys())
+      if (new URL(url).pathname.startsWith(`${place(id)}/`)) await cache.delete(url);
+  },
+
+  async clear(): Promise<void> {
+    if (available()) await caches.delete(CACHE);
+  },
+
+  /** Guarda lo que quedó esperando, menos lo que se está viendo. Dice cuántas cosas ha guardado. */
+  async drain(account: string): Promise<number> {
+    let saved = 0;
+    for (const { id, at, accepted, account: owner } of await shared.list()) {
+      if (id === viewing()) continue;
+      if (!accepted) {
+        // Nadie dijo que sí: puede haberlo mandado otra web.
+        if (Date.now() - at > DAY) await shared.drop(id);
+        continue;
+      }
+      if (owner && owner !== account) continue;
+      try {
+        if ((await shared.save(id, account))?.length) saved++;
+      } catch (error) {
+        if (passing(error)) continue;
+        if (error instanceof PhotoError) {
+          await shared.drop(id);
+          toast.error(`${error.message}. No se ha guardado, pero sigue en tu galería.`);
+        } else if (!told.has(id)) {
+          told.add(id);
+          toast.error(getFriendlyErrorMessage(error, 'No se ha podido guardar lo compartido'));
+        }
+      }
+    }
+    return saved;
+  },
+};
+
+// Con la app instalada, llegar aquí es haber elegido Olympus en Compartir. En una pestaña normal
+// podría haberlo mandado otra web, y la pantalla pregunta antes.
+const arrived = viewing();
+if (arrived && installed()) void shared.accept(arrived).catch(() => undefined);

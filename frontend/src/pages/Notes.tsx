@@ -21,21 +21,8 @@ import { useNoteReminders } from '../hooks/useNoteReminders';
 import { NEW_REMINDER, useOpenReminder } from '../hooks/useOpenReminder';
 import type { ReminderDraft } from '../components/Reminders/reminderForm';
 import { isNewNoteId } from '../services/draftStore';
-import { Note } from '../types';
+import { blankNote } from '../utils/blankNote';
 import { noteTitle } from '../utils/noteTitle';
-
-const blankNote = (id: string): Note => ({
-  id,
-  title: '',
-  content: '',
-  user_id: '',
-  is_pinned: false,
-  is_marked: false,
-  color: null,
-  created_at: '',
-  updated_at: '',
-  images: [],
-});
 
 const Notes: React.FC = () => {
   const {

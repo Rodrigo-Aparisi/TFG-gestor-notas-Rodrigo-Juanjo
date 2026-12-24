@@ -1,6 +1,5 @@
 import 'fake-indexeddb/auto';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { Toaster, toast } from 'react-hot-toast';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { ConfirmHost } from '../../components/ConfirmHost';
@@ -9,104 +8,20 @@ import { PhoneNotices } from '../../components/Phone/PhoneNotices';
 import { FoldersProvider } from '../../contexts/FoldersContext';
 import { draftStore } from '../../services/draftStore';
 import '../../services/offline/events';
-import { FakeServer } from '../../services/offline/__tests__/fakeServer';
 import { destroyDb } from '../../services/offline/db';
 import { phone } from '../../services/offline/phone';
 import { closeSession } from '../../services/sessionLifecycle';
 import { tokenStore } from '../../services/tokenStore';
 import Notes from '../Notes';
+import { api } from './fakeApi';
 
 vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'ana' }, logout: vi.fn() }),
 }));
 
-let server: FakeServer;
-let casa: string[] = [];
-let reminders: { id: string; title: string; dateTime: string; noteId: string }[] = [];
-/** La petición que debe fallar, por su método y su ruta. */
-let broken = '';
-
-/** Las rutas de la API, sobre el servidor de mentira. */
-async function route({ method, url: path, data }: InternalAxiosRequestConfig): Promise<unknown> {
-  const url = path!.replace(/^\//, '').split('?')[0];
-  const [area, id, , last] = url.split('/');
-  if (broken && `${method} ${url}`.startsWith(broken))
-    throw { response: { status: 500, data: {} } };
-  if (url === 'notes/upload-image') {
-    const attachment = await server.uploadPhoto('a', data as Blob);
-    return {
-      attachment: {
-        id: attachment,
-        url: `/api/media/pending/${crypto.randomUUID()}/attachments/${attachment}`,
-        type: 'image/png',
-        width: 1,
-        height: 1,
-        size: 4,
-      },
-    };
-  }
-  const body = data ? JSON.parse(String(data)) : {};
-  if (url === 'notes' && method === 'get') return { notes: await server.list() };
-  if (url === 'notes') return server.create(body);
-  if (url === 'notes/trash' && method === 'post')
-    return server.trash(body.noteIds[0], body.confirmShared);
-  if (area === 'notes' && url.endsWith('/restore'))
-    return { note: await server.restore(url.split('/')[2]) };
-  if (area === 'notes' && url.endsWith('/inbox'))
-    return { note: await server.inbox(id, body.inbox) };
-  if (area === 'notes' && url.endsWith('/attachments'))
-    return { items: await server.attachPhoto(id, body.attachmentId) };
-  if (area === 'notes' && url.includes('/attachments/')) {
-    const row = server.rows.get(id)!;
-    row.attachments = row.attachments!.filter(item => item.id !== last);
-    row.images = row.attachments.map(item => item.url!);
-    return {};
-  }
-  if (area === 'notes' && method === 'put') {
-    // Como el de verdad: lo que no se manda se queda como estaba.
-    const { title, content } = server.rows.get(id)!;
-    return { note: await server.update(id, { title, content, ...body }) };
-  }
-  if (!server.online) throw new Error('Network Error');
-  if (url === 'groups/add-note') {
-    casa.push(body.noteId);
-    return {};
-  }
-  if (area === 'groups' && method === 'delete') {
-    casa = casa.filter(note => note !== last);
-    return {};
-  }
-  if (url === 'groups')
-    return { groups: [{ id: '1', name: 'Casa', color: '#336699', note_ids: [...casa] }] };
-  if (url === 'reminders' && method === 'post') {
-    const reminder = { ...body, id: 'r', createdAt: body.dateTime, updatedAt: body.dateTime };
-    reminders.push(reminder);
-    return { reminder };
-  }
-  if (area === 'reminders' && method === 'delete') {
-    reminders = [];
-    return { emailSent: false };
-  }
-  if (area === 'reminders') return { reminders: [] };
-  return {};
-}
 vi.mock('axios', async () => {
   const actual = await vi.importActual<typeof import('axios')>('axios');
-  actual.default.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
-    const base = { config, statusText: '', headers: {} };
-    try {
-      return { ...base, status: 200, data: (await route(config)) ?? {} } as AxiosResponse;
-    } catch (error) {
-      const failed = error as { response?: { status: number; data: object }; note?: unknown };
-      if (!failed.response) throw new AxiosError('Network Error', 'ERR_NETWORK', config);
-      const response = {
-        ...base,
-        ...failed.response,
-        data: { ...failed.response.data, note: failed.note },
-      } as AxiosResponse;
-      throw new AxiosError('No', 'ERR_BAD_REQUEST', config, null, response);
-    }
-  };
+  actual.default.defaults.adapter = async config => (await import('./fakeApi')).adapter(config);
   return actual;
 });
 
@@ -138,15 +53,15 @@ const cards = () =>
   Array.from(document.querySelectorAll('[data-note-id]'), tile =>
     tile.getAttribute('data-note-id')
   );
-const isIn = (id: string) => server.rows.get(id)!.inbox;
+const isIn = (id: string) => api.server.rows.get(id)!.inbox;
 const capture = (id: string, title: string, content = '') =>
-  Object.assign(server.put(id, title, content), { inbox: true });
+  Object.assign(api.server.put(id, title, content), { inbox: true });
 const cut = async () => {
-  server.online = false;
+  api.server.online = false;
   await act(async () => void (await phone.state().sync!.request({ pull: true })));
 };
 const back = async () => {
-  server.online = true;
+  api.server.online = true;
   await act(async () => void (await phone.state().sync!.request()));
 };
 
@@ -165,12 +80,9 @@ beforeEach(() => {
   draftStore.clear();
   draftStore.activate('ana');
   tokenStore.set('token');
-  casa = [];
-  reminders = [];
-  broken = '';
-  server = new FakeServer();
-  server.put('a', 'Compra', 'pan de centeno');
-  server.put('b', 'Viaje', 'maleta');
+  api.reset();
+  api.server.put('a', 'Compra', 'pan de centeno');
+  api.server.put('b', 'Viaje', 'maleta');
   capture('x', 'Panadería', 'Abren temprano, tienen centeno');
 });
 afterEach(async () => {
@@ -207,9 +119,9 @@ describe.each(['on', 'off'] as const)('la bandeja, con la copia del teléfono en
     await pick('Casa');
     expect(await screen.findByText('En Casa')).toBeInTheDocument();
     expect(await screen.findByText('Todo ordenado')).toBeInTheDocument();
-    await waitFor(() => expect([isIn('x'), casa]).toEqual([false, ['x']]));
+    await waitFor(() => expect([isIn('x'), api.casa]).toEqual([false, ['x']]));
     await press('Deshacer');
-    await waitFor(() => expect([isIn('x'), casa]).toEqual([true, []]));
+    await waitFor(() => expect([isIn('x'), api.casa]).toEqual([true, []]));
     await waitFor(() => expect(cards()).toEqual(['x']));
   });
 
@@ -218,7 +130,7 @@ describe.each(['on', 'off'] as const)('la bandeja, con la copia del teléfono en
     await press('Carpeta: Panadería');
     await pick(/Sin carpeta/);
     expect(await screen.findByText('En Todas las notas')).toBeInTheDocument();
-    await waitFor(() => expect([isIn('x'), casa]).toEqual([false, []]));
+    await waitFor(() => expect([isIn('x'), api.casa]).toEqual([false, []]));
   });
 
   it('un recordatorio no la saca de la bandeja, y se puede deshacer', async () => {
@@ -226,10 +138,10 @@ describe.each(['on', 'off'] as const)('la bandeja, con la copia del teléfono en
     await press('Recordar: Panadería');
     await pick('Mañana, 10:00');
     expect(await screen.findByText('Te lo recuerdo: mañana, 10:00')).toBeInTheDocument();
-    expect(reminders).toMatchObject([{ title: 'Panadería', noteId: 'x' }]);
+    expect(api.reminders).toMatchObject([{ title: 'Panadería', noteId: 'x' }]);
     expect(cards()).toEqual(['x']);
     await press('Deshacer');
-    await waitFor(() => expect(reminders).toEqual([]));
+    await waitFor(() => expect(api.reminders).toEqual([]));
   });
 
   it('se junta con la nota que habla de lo mismo, y deshacer deja las dos como estaban', async () => {
@@ -242,18 +154,18 @@ describe.each(['on', 'off'] as const)('la bandeja, con la copia del teléfono en
     expect(options[1]).toHaveTextContent('Sin carpeta');
     await act(async () => void fireEvent.click(options[0]));
     expect(await screen.findByText('Añadido a Compra')).toBeInTheDocument();
-    await waitFor(() => expect(server.rows.get('x')!.is_deleted).toBe(true));
-    expect(server.text('a')).toMatch(/^Compra\|pan de centeno\n[^]*Panadería[^]*temprano/);
+    await waitFor(() => expect(api.server.rows.get('x')!.is_deleted).toBe(true));
+    expect(api.server.text('a')).toMatch(/^Compra\|pan de centeno\n[^]*Panadería[^]*temprano/);
     await press('Deshacer');
-    await waitFor(() => expect(server.rows.get('x')!.is_deleted).toBe(false));
-    await waitFor(() => expect(server.text('a')).toBe('Compra|pan de centeno'));
+    await waitFor(() => expect(api.server.rows.get('x')!.is_deleted).toBe(false));
+    await waitFor(() => expect(api.server.text('a')).toBe('Compra|pan de centeno'));
     await waitFor(() => expect(cards()).toEqual(['x']));
   });
 
   it('tirar la manda a la papelera', async () => {
     await show();
     await press('Tirar: Panadería');
-    await waitFor(() => expect(server.rows.get('x')!.is_deleted).toBe(true));
+    await waitFor(() => expect(api.server.rows.get('x')!.is_deleted).toBe(true));
     expect(await screen.findByRole('button', { name: 'Deshacer' })).toBeInTheDocument();
   });
 
@@ -268,36 +180,36 @@ describe.each(['on', 'off'] as const)('la bandeja, con la copia del teléfono en
     await press('Pegar');
     expect(await screen.findByText('Pegado en la bandeja')).toBeInTheDocument();
     await waitFor(() => expect(cards()).toHaveLength(2));
-    await waitFor(() => expect(server.rows.size).toBe(4));
-    expect(Array.from(server.rows.values()).filter(row => row.inbox)).toHaveLength(2);
+    await waitFor(() => expect(api.server.rows.size).toBe(4));
+    expect(Array.from(api.server.rows.values()).filter(row => row.inbox)).toHaveLength(2);
   });
 });
 
 it('si la papelera falla al juntar, la captura no se pierde y lo dice', async () => {
   await start('off');
   await show();
-  broken = 'post notes/trash';
+  api.broken = 'post notes/trash';
   await press('Juntar: Panadería');
   await pick(/Compra/);
   expect(
     await screen.findByText('La nota se ha juntado, pero la captura sigue en la bandeja')
   ).toBeInTheDocument();
-  expect(server.rows.get('x')!.is_deleted).toBe(false);
+  expect(api.server.rows.get('x')!.is_deleted).toBe(false);
 });
 
 it('si el texto no se guarda, la foto ya añadida se quita y la captura sigue ahí', async () => {
   await start('off');
-  const photo = await server.uploadPhoto('x', new Blob(['foto']));
-  await server.attachPhoto('x', photo);
+  const photo = await api.server.uploadPhoto('x', new Blob(['foto']));
+  await api.server.attachPhoto('x', photo);
   vi.spyOn(phone, 'image').mockResolvedValue(new Blob(['foto'], { type: 'image/png' }));
   await show();
-  broken = 'put notes/a';
+  api.broken = 'put notes/a';
   await press('Juntar: Panadería');
   await pick(/Compra/);
-  await waitFor(() => expect(server.calls).toContain('upload'));
-  await waitFor(() => expect(server.rows.get('a')!.images).toEqual([]));
-  expect(server.text('a')).toBe('Compra|pan de centeno');
-  expect(server.rows.get('x')!.is_deleted).toBe(false);
+  await waitFor(() => expect(api.server.calls).toContain('upload'));
+  await waitFor(() => expect(api.server.rows.get('a')!.images).toEqual([]));
+  expect(api.server.text('a')).toBe('Compra|pan de centeno');
+  expect(api.server.rows.get('x')!.is_deleted).toBe(false);
   expect(screen.queryByText('Añadido a Compra')).not.toBeInTheDocument();
 });
 
@@ -315,7 +227,7 @@ it('sin conexión se ordena igual: se ve en su carpeta, no deja recordar y sube 
   await show('/notes?group=1');
   await waitFor(() => expect(cards()).toEqual(['x']));
   await back();
-  expect([isIn('x'), casa]).toEqual([false, ['x']]);
+  expect([isIn('x'), api.casa]).toEqual([false, ['x']]);
 });
 
 it('una foto capturada sin conexión se junta con otra nota y llega con ella', async () => {
@@ -336,8 +248,8 @@ it('una foto capturada sin conexión se junta con otra nota y llega con ella', a
   await pick(/Compra/);
   expect(await screen.findByText('Añadido a Compra')).toBeInTheDocument();
   await back();
-  await waitFor(() => expect(server.rows.get('a')!.images).toHaveLength(1));
-  expect(server.rows.get('f')?.is_deleted ?? true).toBe(true);
+  await waitFor(() => expect(api.server.rows.get('a')!.images).toHaveLength(1));
+  expect(api.server.rows.get('f')?.is_deleted ?? true).toBe(true);
 });
 
 it('dice cuántas capturas han subido', async () => {

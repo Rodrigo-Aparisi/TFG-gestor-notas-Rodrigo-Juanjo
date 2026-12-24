@@ -26,7 +26,7 @@ interface NotesContentProps {
   markedNotes: string[];
   onClearMarks: () => void;
   onShowGroupModal: () => void;
-  onDeleteMarkedNotes: () => Promise<void>;
+  onDeleteMarkedNotes: () => Promise<unknown>;
   onAddToGroup: (groupId: string) => Promise<void>;
   onRemoveFromGroup: (groupId: string) => Promise<void>;
 
@@ -152,7 +152,7 @@ const NotesContent: React.FC<NotesContentProps> = ({
         activeGroup={activeGroup}
         onClear={onClearMarks}
         onShowGroupModal={onShowGroupModal}
-        onDeleteMarkedNotes={onDeleteMarkedNotes}
+        onDeleteMarkedNotes={() => void onDeleteMarkedNotes()}
         onAddToGroup={onAddToGroup}
         onRemoveFromGroup={onRemoveFromGroup}
       />

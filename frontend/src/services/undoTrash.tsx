@@ -5,13 +5,18 @@ import { tokenStore } from './tokenStore';
 import { undoToast } from './undoToast';
 
 const listeners = new Set<() => void>();
-/** Avisa a la pantalla montada de que han vuelto notas de la papelera. */
+/**
+ * Avisa a la pantalla montada de que las notas han cambiado desde fuera de ella: han vuelto de la
+ * papelera, o ha terminado algo que empezó en una pantalla que ya no está.
+ */
 export function onNotesRestored(listener: () => void) {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
   };
 }
+
+export const notesRestored = () => listeners.forEach(listener => listener());
 
 export const UNDO_TOAST = 'undo-trash';
 export function undoTrash(ids: string[]) {
@@ -34,6 +39,6 @@ export function undoTrash(ids: string[]) {
       toast.success(ids.length === 1 ? 'Nota recuperada' : 'Notas recuperadas');
     },
     failed: 'Error al restaurar la nota',
-    after: () => listeners.forEach(listener => listener()),
+    after: notesRestored,
   });
 }

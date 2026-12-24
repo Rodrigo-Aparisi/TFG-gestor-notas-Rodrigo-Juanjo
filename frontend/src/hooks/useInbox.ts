@@ -9,6 +9,7 @@ import { onServer, phone } from '../services/offline/phone';
 import type { SavedNote } from '../services/offline/store';
 import { isSessionClosedError, tokenStore } from '../services/tokenStore';
 import { undoToast } from '../services/undoToast';
+import { notesRestored } from '../services/undoTrash';
 import { dayName, dayOf, timeOf } from '../components/Reminders/reminderDates';
 import type { Note, Group } from '../types';
 import { clientLogger } from '../utils/clientLogger';
@@ -110,6 +111,8 @@ export function useInbox(source: InboxSource) {
               throw new Told('Ha vuelto a la bandeja, pero también sigue en la carpeta');
           },
           failed: NOT_UNDONE,
+          // El aviso sigue ahí aunque se haya cambiado de pantalla: la que esté lo tiene que ver.
+          after: notesRestored,
         });
       }, 'No se ha podido guardar');
 
@@ -275,7 +278,7 @@ export function useInbox(source: InboxSource) {
             void sync?.request();
           },
           failed: NOT_UNDONE,
-          after: () => void now().loadNotes(),
+          after: notesRestored,
         });
       }, 'No se han podido juntar');
 
@@ -299,7 +302,7 @@ export function useInbox(source: InboxSource) {
       return saved.length ? 'done' : 'empty';
     };
 
-    const discard = (id: string) => now().handleDeleteNote(id);
+    const discard = async (id: string) => (await now().handleDeleteNote(id)) === true;
 
     return { setInbox, file, remind, join, paste, discard };
   }, []);
