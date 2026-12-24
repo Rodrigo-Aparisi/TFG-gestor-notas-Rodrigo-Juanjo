@@ -8,6 +8,8 @@ services:
   backend:
     container_name: !reset null
     ports: !reset []
+    # Los aparatos de avisos.spec.ts son de mentira: que el envío no salga nunca a Google.
+    extra_hosts: ['fcm.googleapis.com:127.0.0.1']
     environment:
       ATTACHMENTS_BUDGET_BYTES: '10737418240'
       ATTACHMENTS_FREE_RESERVE_BYTES: '1048576'

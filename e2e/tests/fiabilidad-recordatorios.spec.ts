@@ -100,7 +100,7 @@ test('un recordatorio a 45 minutos llega por correo una sola vez', async ({ page
     const [hour, minute] = time.split(':');
     await editor.getByRole('combobox', { name: 'Hora' }).selectOption(hour);
     await editor.getByRole('combobox', { name: 'Minutos' }).selectOption(minute);
-    await editor.getByRole('combobox', { name: 'Correo' }).selectOption('60');
+    await editor.getByRole('combobox', { name: 'Avisar' }).selectOption('60');
     const created = page.waitForResponse(
       r => r.url().endsWith('/api/reminders') && r.request().method() === 'POST'
     );
