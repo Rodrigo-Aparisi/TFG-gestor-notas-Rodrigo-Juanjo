@@ -40,6 +40,7 @@ const Phone = lazyPage(() => import('./pages/Phone'));
 const QuickCapture = lazyPage(() => import('./pages/QuickCapture'));
 const Settings = lazyPage(() => import('./pages/settings'));
 const Reminders = lazyPage(() => import('./pages/Reminders'));
+const ReminderPage = lazyPage(() => import('./pages/Reminder'));
 const Groups = lazyPage(() => import('./pages/Groups'));
 const ForgotPassword = lazyPage(() => import('./pages/ForgotPassword'));
 const ResetPassword = lazyPage(() => import('./pages/ResetPassword'));
@@ -219,6 +220,15 @@ function App() {
                       element={
                         <PrivateRoute>
                           <Reminders />
+                        </PrivateRoute>
+                      }
+                    />
+
+                    <Route
+                      path="/reminder/:id"
+                      element={
+                        <PrivateRoute>
+                          <ReminderPage />
                         </PrivateRoute>
                       }
                     />

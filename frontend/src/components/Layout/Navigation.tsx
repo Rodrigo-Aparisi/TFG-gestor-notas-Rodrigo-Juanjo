@@ -48,7 +48,8 @@ export default function Navigation() {
   };
 
   const bar: BarProps = {
-    page: location.pathname,
+    // El recordatorio que abre un aviso está dentro de Recordatorios.
+    page: location.pathname.startsWith('/reminder/') ? '/reminders' : location.pathname,
     week: location.pathname === '/reminders' && asksForWeek(location.search),
     onNewNote: newNote,
   };

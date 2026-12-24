@@ -10,6 +10,7 @@ import Dialog from '../Dialog';
 import { ownFolders } from '../Notes/FolderMenu';
 import { NoteSearch } from '../Notes/NoteSearch';
 import { PrivateImage } from '../PrivateImage';
+import { OtherMoment } from '../Reminders/OtherMoment';
 import { plain } from '../Reminders/plain';
 import { addDays, atTime, dayOf, weekStart } from '../Reminders/reminderDates';
 import '../../styles/inbox.css';
@@ -44,8 +45,6 @@ export function moments(now: Date): { label: string; date: Date }[] {
 
 function RemindSheet({ onPick }: { onPick: (date: Date) => void }) {
   const [now] = useState(() => new Date());
-  const [other, setOther] = useState('');
-  const [error, setError] = useState('');
   return (
     <>
       <ul className="inbox-choices">
@@ -58,37 +57,7 @@ function RemindSheet({ onPick }: { onPick: (date: Date) => void }) {
           </li>
         ))}
       </ul>
-      <form
-        className="inbox-other"
-        onSubmit={event => {
-          event.preventDefault();
-          const [day, time] = other.split('T');
-          if (!day || !time) return setError('Elige el día y la hora');
-          const date = atTime(day, time.slice(0, 5));
-          if (date <= new Date()) return setError('Ese momento ya ha pasado');
-          onPick(date);
-        }}
-      >
-        <label htmlFor="inbox-moment">Otro momento</label>
-        <div>
-          <input
-            id="inbox-moment"
-            type="datetime-local"
-            value={other}
-            aria-describedby={error ? 'inbox-moment-error' : undefined}
-            onChange={event => {
-              setOther(event.target.value);
-              setError('');
-            }}
-          />
-          <button type="submit">Poner</button>
-        </div>
-        {error && (
-          <p id="inbox-moment-error" role="alert" className="field-error">
-            {error}
-          </p>
-        )}
-      </form>
+      <OtherMoment submit="Poner" onPick={onPick} />
       <p className="quiet-text">Sigue en la bandeja hasta que lo ordenes.</p>
     </>
   );

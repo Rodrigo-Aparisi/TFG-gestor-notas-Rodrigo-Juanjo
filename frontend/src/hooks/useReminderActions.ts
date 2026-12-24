@@ -86,21 +86,26 @@ export function useReminderActions(reload: () => Promise<void>) {
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const working = useRef(new Set<string>());
 
-  /** Un cambio de un clic: enseguida se ve hecho y, si falla, se dice y se vuelve a pedir la lista. */
+  /**
+   * Un cambio de un clic: enseguida se ve hecho y, si falla, se dice y se vuelve a pedir la lista.
+   * Devuelve si ha salido bien.
+   */
   const quick = useCallback(
     async (ids: string[], failed: string, work: () => Promise<void>) => {
       // Dos pulsaciones seguidas son una.
-      if (ids.some(id => working.current.has(id))) return;
+      if (ids.some(id => working.current.has(id))) return false;
       const epoch = tokenStore.epoch();
       ids.forEach(id => working.current.add(id));
       setBusy(new Set(working.current));
       try {
         await work();
+        return true;
       } catch (error) {
         if (!isSessionClosedError(error) && epoch === tokenStore.epoch()) {
           toast.error(getFriendlyErrorMessage(error, failed));
           void reload();
         }
+        return false;
       } finally {
         ids.forEach(id => working.current.delete(id));
         setBusy(new Set(working.current));

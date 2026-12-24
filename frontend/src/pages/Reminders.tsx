@@ -339,9 +339,10 @@ export default function Reminders() {
           partial={partial}
           now={now}
           onBatch={async (...changed) => {
-            await data.batch(...changed);
+            const saved = await data.batch(...changed);
             // Al quitar unos caben otros que no habían llegado.
             if (partial) await data.reload();
+            return saved;
           }}
           onClose={() => setCatchingUp(false)}
           returnFocus={() => root.current?.querySelector('.view-switch button') ?? null}

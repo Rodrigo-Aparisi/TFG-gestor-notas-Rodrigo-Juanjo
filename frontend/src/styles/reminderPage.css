@@ -1,0 +1,52 @@
+/* La pantalla que abre el aviso de un recordatorio */
+.reminder-page-back,
+.reminder-page-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--color-gold);
+}
+
+.reminder-page-what {
+  margin-bottom: 16px;
+  padding: 18px 16px;
+}
+
+.reminder-page-what h2 {
+  font-size: 24px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.reminder-page-what p {
+  margin-top: 6px;
+  color: var(--color-muted);
+}
+
+.reminder-page h3 {
+  margin: 24px 0 8px;
+  color: var(--color-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.reminder-page-later {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.reminder-page-later button {
+  min-height: 48px;
+}
+
+@media (max-width: 480px) {
+  .reminder-page .inbox-other > div {
+    flex-direction: column;
+  }
+
+  .reminder-page .inbox-other button {
+    min-height: 44px;
+  }
+}
