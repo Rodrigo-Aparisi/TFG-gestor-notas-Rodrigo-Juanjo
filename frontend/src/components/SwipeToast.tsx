@@ -1,10 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { MouseEvent, PointerEvent } from 'react';
 import toast, { ToastBar, type Toast } from 'react-hot-toast';
 
 type Axis = 'x' | 'y';
 /** Antes de esto es un toque con el pulso temblón, no un gesto. */
-const SLOP = 6;
+const SLOP = 10;
 /** Lo que hay que arrastrar para que se vaya; hacia arriba está el borde y hay menos sitio. */
 const FAR = { x: 60, y: 30 };
 
@@ -16,6 +16,13 @@ export function SwipeToast({ item }: { item: Toast }) {
   const [moved, setMoved] = useState(0);
   const [held, setHeld] = useState(false);
   const [gone, setGone] = useState(false);
+
+  // Un aviso con el mismo id puede volver mientras el anterior se va: tiene que verse.
+  useEffect(() => {
+    if (!item.visible) return;
+    setGone(false);
+    setMoved(0);
+  }, [item.visible]);
 
   const distance = (event: PointerEvent) => {
     const { x, y } = press.current!;

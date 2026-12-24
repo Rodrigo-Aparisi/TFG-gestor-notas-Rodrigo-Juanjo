@@ -6,7 +6,7 @@ import toast from 'react-hot-toast';
 import { noteService } from '../services/api';
 import { newNote } from '../services/newNote';
 import { onNotePlaced } from '../services/offline/events';
-import { cached } from '../services/offline/phone';
+import { cached, latest } from '../services/offline/phone';
 import { useBackOnline } from './usePhone';
 import { useKeepFresh } from './useKeepFresh';
 import { Group, GroupResponse } from '../types';
@@ -136,6 +136,8 @@ export function useGroups(account: string | null) {
     [changeGroups]
   );
 
+  /** Órdenes de carpetas que el servidor aún no ha confirmado. */
+  const moving = useRef(0);
   const handleMoveGroup = useCallback(
     async (groupId: string, direction: 'up' | 'down') => {
       // Encontrar el grupo y su índice, excluyendo grupos predeterminados como 'main' y 'trash'
@@ -168,6 +170,7 @@ export function useGroups(account: string | null) {
       changeGroups(newGroups);
 
       // Enviar al servidor
+      moving.current += 1;
       try {
         // Solo enviar los IDs de los grupos reordenables
         const groupIds = newReorderableGroups.map(g => g.id);
@@ -179,6 +182,10 @@ export function useGroups(account: string | null) {
 
         // Revertir cambios en caso de error
         changeGroups(groups);
+      } finally {
+        moving.current -= 1;
+        // Lo que se pidió mientras se guardaba puede traer el orden de antes.
+        changes.current += 1;
       }
     },
     [groups, changeGroups]
@@ -300,7 +307,8 @@ export function useGroups(account: string | null) {
   const answered = useRef(0);
   const fetchGroups = useCallback(
     async ({ quiet = false } = {}) => {
-      if (!account || (quiet && answered.current !== request.current)) return;
+      if (!account) return;
+      if (quiet && (moving.current || answered.current !== request.current)) return;
       const mine = ++request.current;
       const last = () =>
         current.current.live && current.current.account === account && request.current === mine;
@@ -310,7 +318,8 @@ export function useGroups(account: string | null) {
         const before = changes.current;
         let loaded: Group[] | null = null;
         try {
-          const response = await cached('folders', () => noteService.getGroups());
+          const read = quiet ? latest : cached;
+          const response = await read('folders', () => noteService.getGroups());
           loaded = (response?.groups ?? []).map((group: GroupResponse) => ({
             id: group.id.toString(),
             name: group.name,
@@ -325,6 +334,10 @@ export function useGroups(account: string | null) {
           // Se avisa abajo
         }
         if (!last()) return;
+        if (quiet && moving.current) {
+          answered.current = mine;
+          return;
+        }
         if (loaded && (epoch !== tokenStore.epoch() || before !== changes.current)) continue;
         answered.current = mine;
         if (loaded) {

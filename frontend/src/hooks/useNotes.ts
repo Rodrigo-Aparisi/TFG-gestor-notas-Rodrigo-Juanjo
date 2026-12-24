@@ -193,12 +193,13 @@ export function useNotes(onCreated?: (newId: string, note: Note, queued: boolean
     try {
       const fetched: Note[] = (await noteService.getNotes()).notes || [];
       if (epoch !== tokenStore.epoch() || !current.current.live) return;
-      // Tirada en otro aparato con texto sin guardar aquí: sigue, para no cerrar lo que se escribe.
+      // Tirada en otro aparato, pero abierta o con texto sin guardar aquí: sigue, para no cerrarla.
       const writing = new Set(draftStore.pending().map(({ key }) => key));
+      const inUse = (key: string) => writing.has(key) || draftStore.isCardMounted(key);
       const rows = [
         ...fetched,
         ...list.filter(
-          note => writing.has(drafts.keyOf(note.id)) && !fetched.some(({ id }) => id === note.id)
+          note => inUse(drafts.keyOf(note.id)) && !fetched.some(({ id }) => id === note.id)
         ),
       ];
       // Si mientras tanto ha cambiado algo aquí, esta respuesta puede ser anterior: no vale.

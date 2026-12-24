@@ -17,6 +17,7 @@ vi.mock('../../services/api', () => ({
   noteService: {
     getNotes: vi.fn(),
     getGroups: vi.fn(),
+    reorderGroups: vi.fn(),
     updateNote: vi.fn(),
     trashNotes: vi.fn(),
     toggleMark: vi.fn(),
@@ -90,6 +91,17 @@ describe('notas', () => {
     expect(shown()).toBe('A medias');
   });
 
+  it('una nota abierta sin cambios sigue aunque se tire en otro sitio, y se va al cerrarla', async () => {
+    const view = await open();
+    const close = draftStore.mountCard(view.current.drafts.keyOf('a'));
+    answer();
+    await comeBack();
+    expect(titles(view.current.notes)).toEqual(['Vieja']);
+    act(() => close());
+    await comeBack();
+    expect(view.current.notes).toEqual([]);
+  });
+
   it('una respuesta anterior a un cambio hecho aquí no lo deshace', async () => {
     const view = await open();
     let reply!: (value: unknown) => void;
@@ -131,4 +143,33 @@ it('las carpetas también se ponen al día, y un fallo no se enseña', async () 
   await comeBack();
   expect(result.current.groups.map(({ name }) => name)).toContain('Hogar');
   expect(result.current.loadError).toBe('');
+});
+
+it('ordenar carpetas no se deshace con una respuesta de antes', async () => {
+  const order = (...names: string[]) => ({
+    groups: names.map(name => ({ id: name, name, color: '#fff', note_ids: [] })),
+  });
+  const names = () => result.current.groups.map(({ name }) => name).slice(1);
+  vi.mocked(noteService.getGroups).mockResolvedValue(order('Casa', 'Obra') as never);
+  const { result } = renderHook(() => useGroups('cuenta'), { wrapper });
+  await settle();
+  let reply!: (value: unknown) => void;
+  let saved!: (value: unknown) => void;
+  vi.mocked(noteService.getGroups).mockReturnValueOnce(
+    new Promise(done => (reply = done)) as never
+  );
+  vi.mocked(noteService.reorderGroups).mockReturnValue(
+    new Promise(done => (saved = done)) as never
+  );
+  await comeBack();
+  act(() => void result.current.handleMoveGroup('Obra', 'up'));
+  reply(order('Casa', 'Obra'));
+  await settle();
+  await comeBack();
+  expect(names()).toEqual(['Obra', 'Casa']);
+  vi.mocked(noteService.getGroups).mockResolvedValue(order('Obra', 'Casa', 'Nueva') as never);
+  saved({});
+  await settle();
+  await comeBack();
+  expect(names()).toEqual(['Obra', 'Casa', 'Nueva']);
 });

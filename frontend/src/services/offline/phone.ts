@@ -311,6 +311,13 @@ export function unlessOffline<T>(request: Promise<T>, empty: T): Promise<T> {
 }
 
 const PATIENCE = 6000;
+/** Lo que dice el servidor ahora, o falla: nunca lo guardado, que puede ser más viejo que lo que se ve. */
+export async function latest<T>(key: string, request: () => Promise<T>): Promise<T> {
+  const { store } = await phone.ready();
+  const value = await request();
+  if (store?.isOpen) void store.set(key, value).catch(() => undefined);
+  return value;
+}
 /**
  * Una lectura que se guarda en el teléfono y, sin conexión, sale de lo guardado. Con mala
  * cobertura no se espera a que la petición falle si ya hay algo que enseñar. Con `pick`, lo pedido

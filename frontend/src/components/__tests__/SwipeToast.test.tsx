@@ -62,6 +62,20 @@ it.each([
 });
 
 it('un toque tembloroso sigue pulsando el botón', () => {
-  drag(3, 2);
+  drag(6, 5);
   expect(undo).toHaveBeenCalledTimes(1);
+});
+
+it('si vuelve con el mismo id mientras se va, se ve otra vez', () => {
+  const again = () => toast(<button onClick={undo}>Deshacer</button>, { id: 'mismo' });
+  act(() => {
+    toast.remove();
+    again();
+  });
+  const card = () => screen.getByText('Deshacer').closest('.swipe-toast') as HTMLElement;
+  drag(90, 0);
+  expect(card().style.opacity).toBe('0');
+  act(() => void again());
+  expect(card().style.opacity).toBe('');
+  expect(card().style.transform).toBe('');
 });
