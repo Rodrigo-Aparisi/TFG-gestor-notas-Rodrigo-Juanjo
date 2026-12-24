@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { destroyDb } from '../db';
+import { photoUrl } from '../../../utils/localPhoto';
+import { ask, destroyDb, type SavedPhoto } from '../db';
 import { baseOf, PhoneStore } from '../store';
 import { Sync, type SyncEvents } from '../sync';
 import { FakeServer } from './fakeServer';
@@ -294,6 +295,218 @@ describe('papelera', () => {
     expect(server.titles()).toEqual(['A']);
     expect(store.notes().map(note => note.content)).toEqual(['mío']);
     expect(store.pending()).toEqual([]);
+  });
+});
+
+describe('bandeja', () => {
+  const inbox = () =>
+    store
+      .notes()
+      .filter(note => note.inbox)
+      .map(note => note.title);
+
+  it('lo recibido sin conexión se queda en la bandeja y sube a la del servidor', async () => {
+    server.online = false;
+    await store.capture('n', { title: 'Enlace', content: 'https://example.test' });
+    // La misma captura entregada otra vez no la repite ni pisa lo que se haya escrito.
+    await write('n', 'Enlace', 'https://example.test\nleer');
+    await store.capture('n', { title: 'Enlace', content: 'https://example.test' });
+    await restart();
+    expect(inbox()).toEqual(['Enlace']);
+    server.online = true;
+    await up();
+    expect(server.rows.get('n')).toMatchObject({ inbox: true });
+    expect(server.text('n')).toBe('Enlace|https://example.test\nleer');
+    expect(inbox()).toEqual(['Enlace']);
+    expect(store.pending()).toEqual([]);
+  });
+
+  it('se ordena sin conexión, y la carpeta y la bandeja suben juntas', async () => {
+    await store.capture('n', { title: 'Idea', content: '' });
+    await up();
+    server.online = false;
+    await store.place(['n'], { inbox: false, folder: 'casa' });
+    expect(inbox()).toEqual([]);
+    await restart();
+    server.online = true;
+    await up();
+    expect(server.folders).toEqual(['casa:n']);
+    expect(server.rows.get('n')!.inbox).toBe(false);
+    expect(store.pending()).toEqual([]);
+  });
+
+  it('ordenada antes de saber si se creó: el servidor también la saca', async () => {
+    server.faults = ['after'];
+    await store.capture('n', { title: 'Idea', content: '' });
+    await up();
+    await store.place(['n'], { inbox: false });
+    await up();
+    expect(server.rows.get('n')!.inbox).toBe(false);
+    expect(inbox()).toEqual([]);
+    expect(store.pending()).toEqual([]);
+  });
+
+  it('deshacer mientras sube gana al cambio que va de camino', async () => {
+    await store.capture('n', { title: 'Idea', content: '' });
+    await up();
+    await store.place(['n'], { inbox: false });
+    const patch = server.inbox;
+    let undone = false;
+    server.inbox = async (id, value) => {
+      const note = await patch(id, value);
+      if (!undone) {
+        undone = true;
+        await store.place(['n'], { inbox: true });
+      }
+      return note;
+    };
+    await up();
+    expect(server.rows.get('n')!.inbox).toBe(true);
+    expect(inbox()).toEqual(['Idea']);
+    expect(store.pending()).toEqual([]);
+  });
+});
+
+describe('fotos', () => {
+  const ONE = '11111111-1111-4111-8111-111111111111';
+  const TWO = '22222222-2222-4222-8222-222222222222';
+  const photo = (id: string): SavedPhoto => ({ id, blob: new Blob([id], { type: 'image/png' }) });
+  const saved = async () =>
+    (await Promise.all([ONE, TWO].map(id => store.photo(id)))).filter(Boolean);
+  const capture = (...ids: string[]) =>
+    store.capture('n', { title: 'Foto', content: '' }, ids.map(photo));
+
+  it('se ve antes de subir, sube en orden y deja de ocupar sitio aquí', async () => {
+    server.online = false;
+    await capture(ONE, TWO);
+    await up();
+    await restart();
+    expect(store.note('n')!.images).toEqual([photoUrl(ONE), photoUrl(TWO)]);
+    server.online = true;
+    await up();
+    const { images } = server.rows.get('n')!;
+    expect(images).toHaveLength(2);
+    expect(store.note('n')!.images).toEqual(images);
+    expect(await saved()).toEqual([]);
+    expect(store.pending()).toEqual([]);
+  });
+
+  it('una respuesta perdida al ponerla no la repite', async () => {
+    server.faults = [undefined, undefined, 'after'];
+    await capture(ONE);
+    await up();
+    expect(store.pending()).toHaveLength(1);
+    await restart();
+    await up();
+    expect(server.calls.filter(call => call === 'upload')).toHaveLength(1);
+    expect(server.rows.get('n')!.images).toHaveLength(1);
+    expect(store.pending()).toEqual([]);
+  });
+
+  it('si caducó antes de ponerla, se sube otra vez', async () => {
+    server.faults = [undefined, undefined, 'before'];
+    await capture(ONE);
+    await up();
+    server.uploads.clear();
+    await up();
+    expect(server.rows.get('n')!.images).toHaveLength(1);
+    expect(store.pending()).toEqual([]);
+  });
+
+  it('una que no llega a subir deja pasar lo escrito y la lista', async () => {
+    await capture(ONE);
+    await store.capture('m', { title: 'Texto', content: '' });
+    server.put('otra', 'Del ordenador');
+    const upload = server.uploadPhoto;
+    server.uploadPhoto = () => Promise.reject(new Error('timeout'));
+    await up();
+    expect(server.titles()).toEqual(['Del ordenador', 'Foto', 'Texto']);
+    expect(titles()).toEqual(['Del ordenador', 'Foto', 'Texto']);
+    expect(sync.state.reachable).toBe(true);
+    expect(store.pending()).toHaveLength(1);
+    server.uploadPhoto = upload;
+    await up();
+    expect(store.pending()).toEqual([]);
+  });
+
+  it('con el almacén de imágenes caído no se da por perdida la conexión', async () => {
+    server.faults = [undefined, { status: 503, code: 'ATTACHMENT_TEMPORARY' }];
+    await capture(ONE);
+    await up();
+    expect(sync.state.reachable).toBe(true);
+    expect(store.entry('n')).toMatchObject({ photos: [ONE] });
+    expect(store.entry('n')!.error).toBeUndefined();
+  });
+
+  it('si el servidor no la acepta, se dice y la foto sigue aquí', async () => {
+    server.faults = [undefined, { status: 415, code: 'ATTACHMENT_TYPE' }];
+    await capture(ONE);
+    await up();
+    expect(store.entry('n')!.error).toBeTruthy();
+    expect(await saved()).toHaveLength(1);
+    // Al quitarla ya no queda nada que decir.
+    await store.photoDone('n', ONE);
+    await up();
+    expect(store.pending()).toEqual([]);
+    expect(await saved()).toEqual([]);
+  });
+
+  it('una nota tirada con su foto llega entera a la papelera', async () => {
+    server.online = false;
+    await capture(ONE);
+    await store.trash(['n']);
+    server.online = true;
+    await up();
+    expect(server.rows.get('n')).toMatchObject({ is_deleted: true });
+    expect(server.rows.get('n')!.images).toHaveLength(1);
+    expect(store.pending()).toEqual([]);
+    expect(await saved()).toEqual([]);
+  });
+
+  it('si la nota se borró en otro sitio, la foto sigue en una nota nueva', async () => {
+    server.put('n', 'Base');
+    await full();
+    server.online = false;
+    await store.addPhotos('n', [photo(ONE)]);
+    server.rows.delete('n');
+    server.online = true;
+    await up();
+    expect(events.moved).toHaveBeenCalledTimes(1);
+    const [row] = Array.from(server.rows.values());
+    expect(row).toMatchObject({ title: 'Base' });
+    expect(row.images).toHaveLength(1);
+    expect(store.pending()).toEqual([]);
+  });
+
+  it('la copia de la versión anterior de la app conserva lo que había', async () => {
+    sync.stop();
+    store.close();
+    await destroyDb('ana');
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('olympus-ana', 1);
+      request.onupgradeneeded = () =>
+        ['notes', 'queue', 'kv', 'images'].forEach(name =>
+          request.result.createObjectStore(name, name === 'kv' ? undefined : { keyPath: 'id' })
+        );
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const at = Date.now();
+    const base = { title: '', content: '', version: 0 };
+    const entry = { id: 'v', title: 'Vieja', content: '', create: true, base, sent: [] };
+    await ask(
+      db
+        .transaction('queue', 'readwrite')
+        .objectStore('queue')
+        .put({ ...entry, since: at, changed: at })
+    );
+    db.close();
+    await start();
+    expect(titles()).toEqual(['Vieja']);
+    await capture(ONE);
+    await up();
+    expect(server.titles()).toEqual(['Foto', 'Vieja']);
+    expect(server.rows.get('n')!.images).toHaveLength(1);
   });
 });
 

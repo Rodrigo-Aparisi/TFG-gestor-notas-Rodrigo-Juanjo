@@ -1,5 +1,6 @@
 import type { Note } from '../../types';
 import { getErrorCode, getErrorStatus, getFriendlyErrorMessage } from '../../utils/errorMessages';
+import { type Attachment, attachmentMessage } from '../attachments';
 import { isSessionClosedError } from '../tokenStore';
 import type { Pending, Text } from './db';
 import { unanswered } from './phoneSession';
@@ -8,11 +9,19 @@ import { type PhoneStore, sameText, type SavedNote } from './store';
 /** Lo que la pasada necesita del servidor. */
 export interface Server {
   list(): Promise<Note[]>;
-  create(note: Text & { id: string }): Promise<{ note: SavedNote; existed?: boolean }>;
+  create(
+    note: Text & { id: string; inbox?: boolean }
+  ): Promise<{ note: SavedNote; existed?: boolean }>;
   update(id: string, change: Text & { version: number; separate?: boolean }): Promise<SavedNote>;
   trash(id: string, confirmShared: boolean): Promise<void>;
   restore(id: string): Promise<SavedNote | undefined>;
   addToFolder(folder: string, id: string): Promise<void>;
+  /** Deja la nota dentro o fuera de la bandeja. Repetirlo no cambia nada. */
+  inbox(id: string, inbox: boolean): Promise<SavedNote>;
+  /** Sube una foto para una nota, sin ponerla aún en ella, y devuelve su id. */
+  uploadPhoto(id: string, photo: Blob): Promise<string>;
+  /** Pone en la nota una foto ya subida. Repetirlo no la pone dos veces. */
+  attachPhoto(id: string, attachment: string): Promise<Attachment[]>;
 }
 export interface SyncEvents {
   /** La nota se había borrado en otro sitio: lo escrito aquí sigue en una nueva. */
@@ -38,6 +47,8 @@ class Unreachable extends Error {}
 class NoSession extends Error {}
 /** El servidor ha fallado con esta nota; las demás siguen. */
 class Failed extends Error {}
+/** Una foto no ha llegado: puede ser la conexión o lo que pesa. Lo demás sigue. */
+class PhotoLost extends Failed {}
 
 async function call<T>(request: () => Promise<T>): Promise<T> {
   try {
@@ -45,7 +56,9 @@ async function call<T>(request: () => Promise<T>): Promise<T> {
   } catch (error) {
     const status = getErrorStatus(error);
     if (isSessionClosedError(error) || status === 401) throw new NoSession();
-    if (unanswered(error)) throw new Unreachable();
+    // Si falla solo el almacén de imágenes, hay conexión: lo demás puede seguir subiendo.
+    const images = getErrorCode(error)?.startsWith('ATTACHMENT_');
+    if (unanswered(error) && !images) throw new Unreachable();
     if (status !== undefined && status >= 500) throw new Failed();
     throw error;
   }
@@ -54,6 +67,15 @@ async function call<T>(request: () => Promise<T>): Promise<T> {
 const sending = (entry: Pending): Text => ({ title: entry.title, content: entry.content });
 /** Espera a que se decida en la app: no se sube sola. */
 const blocked = (entry: Pending) => !!entry.error || (!!entry.other && !entry.trash);
+/** Tiene texto que enviar, o enviado sin que se sepa si llegó. */
+const hasText = (entry: Pending) =>
+  !sameText(entry, entry.base) || !!entry.then || !!entry.separate || entry.sent.length > 0;
+/** Lo siguiente que le toca es subir una foto. */
+const photoNext = (entry: Pending) =>
+  !!entry.photos?.length &&
+  !entry.create &&
+  !hasText(entry) &&
+  (entry.trash ? !entry.other : !entry.trashed && !entry.folder && entry.inbox === undefined);
 const without = (texts: Text[], text: Text) => texts.filter(sent => !sameText(sent, text));
 
 /** Da un paso con una nota: como mucho una petición que cambie algo. */
@@ -75,11 +97,9 @@ async function step(store: PhoneStore, server: Server, id: string, events: SyncE
         : before;
     if (next.trashed && !next.trash) return next;
     if (next.create) return { ...next, sent: next.sent.length ? next.sent : [sending(next)] };
-    if (next.folder && !next.trash) return next;
-    const text =
-      !sameText(next, next.base) || !!next.then || !!next.separate || next.sent.length > 0;
-    if (text) return { ...next, sent: [...without(next.sent, next), sending(next)] };
-    return next.trash ? { ...next, trashed: true } : next;
+    if ((next.folder || next.inbox !== undefined) && !next.trash) return next;
+    if (hasText(next)) return { ...next, sent: [...without(next.sent, next), sending(next)] };
+    return next.trash && !next.photos?.length ? { ...next, trashed: true } : next;
   });
   if (!entry) return;
 
@@ -99,7 +119,9 @@ async function step(store: PhoneStore, server: Server, id: string, events: SyncE
     const text = entry.sent[0];
     let result: Awaited<ReturnType<Server['create']>>;
     try {
-      result = await call(() => server.create({ id, ...text }));
+      result = await call(() =>
+        server.create({ id, ...text, ...(entry.inbox ? { inbox: true } : {}) })
+      );
     } catch (error) {
       if (getErrorCode(error) !== 'NOTE_ID_TAKEN') throw error;
       const newId = await store.renew(id);
@@ -130,7 +152,26 @@ async function step(store: PhoneStore, server: Server, id: string, events: SyncE
       if (getErrorStatus(error) === undefined) throw error;
       events.folderFailed?.(id);
     }
-    await store.update(id, now => ({ ...now, folder: undefined }));
+    // Si mientras tanto se ha elegido otra carpeta, esa sigue pendiente.
+    await store.update(id, now => ({
+      ...now,
+      folder: now.folder === entry.folder ? undefined : now.folder,
+    }));
+    return;
+  }
+
+  if (entry.inbox !== undefined && !entry.trash) {
+    const { inbox } = entry;
+    try {
+      await store.learn(await call(() => server.inbox(id, inbox)));
+    } catch (error) {
+      // Ya no está en el servidor: no hay nada que ordenar.
+      if (getErrorStatus(error) !== 404) throw error;
+    }
+    await store.update(id, now => ({
+      ...now,
+      inbox: now.inbox === inbox ? undefined : now.inbox,
+    }));
     return;
   }
 
@@ -154,6 +195,8 @@ async function step(store: PhoneStore, server: Server, id: string, events: SyncE
     return;
   }
 
+  if (entry.photos?.length) return sendPhoto(store, server, entry, events);
+
   if (entry.trash) {
     try {
       await call(() => server.trash(id, !!entry.confirmShared));
@@ -174,10 +217,45 @@ async function step(store: PhoneStore, server: Server, id: string, events: SyncE
   }
 }
 
+/** Sube la primera foto que espera y la pone en su nota. */
+async function sendPhoto(store: PhoneStore, server: Server, entry: Pending, events: SyncEvents) {
+  const { id } = entry;
+  const photo = await store.photo(entry.photos![0]);
+  if (!photo) return store.photoDone(id, entry.photos![0]);
+  try {
+    let { attachment } = photo;
+    if (!attachment) {
+      try {
+        attachment = await call(() => server.uploadPhoto(id, photo.blob));
+      } catch (error) {
+        throw error instanceof Unreachable ? new PhotoLost() : error;
+      }
+      // Se apunta ya: si se corta aquí, la próxima vez no se sube otra vez entera.
+      await store.photoSent(photo.id, attachment);
+    }
+    const items = await call(() => server.attachPhoto(id, attachment));
+    await store.photoDone(id, photo.id, {
+      id,
+      attachments: items,
+      images: items.map(item => item.url),
+    });
+  } catch (error) {
+    const status = getErrorStatus(error);
+    if (status === undefined) throw error;
+    if (photo.attachment && (status === 404 || getErrorCode(error) === 'ATTACHMENT_EXPIRED')) {
+      // Esperó demasiado y el servidor ya la ha borrado: se sube otra vez.
+      await store.photoSent(photo.id);
+    } else if (status === 404) await gone(store, id, entry, events);
+    // Va a la papelera: que no acepte la foto no puede impedirlo.
+    else if (entry.trash) await store.photoDone(id, photo.id);
+    else throw error;
+  }
+}
+
 /** La nota ya no está en el servidor. Lo que no llegó a subir sigue en otra, aunque sea para tirarla. */
 async function gone(store: PhoneStore, id: string, sent: Pending, events: SyncEvents) {
   const entry = store.entry(id) ?? sent;
-  if (!entry.then && sameText(entry, sent.base)) return store.drop(id);
+  if (!entry.then && !entry.photos?.length && sameText(entry, sent.base)) return store.drop(id);
   const newId = await store.renew(id);
   if (newId) events.moved?.(id, newId);
 }
@@ -208,6 +286,9 @@ function heard(server: Server, answered: () => void): Server {
     trash: tell((id, confirmShared) => server.trash(id, confirmShared)),
     restore: tell(id => server.restore(id)),
     addToFolder: tell((folder, id) => server.addToFolder(folder, id)),
+    inbox: tell((id, inbox) => server.inbox(id, inbox)),
+    uploadPhoto: tell((id, photo) => server.uploadPhoto(id, photo)),
+    attachPhoto: tell((id, attachment) => server.attachPhoto(id, attachment)),
   };
 }
 
@@ -311,20 +392,28 @@ export class Sync {
   private async pass(): Promise<boolean> {
     const steps = new Map<string, number>();
     const failed = new Set<string>();
+    let photos = true;
     for (;;) {
       if (!this.live || !this.store.isOpen) return false;
-      const next = this.store
+      const ready = this.store
         .pending()
-        .find(
+        .filter(
           entry =>
             !blocked(entry) && !failed.has(entry.id) && (steps.get(entry.id) ?? 0) < MAX_STEPS
         );
+      // Las fotos van al final: una que pesa no hace esperar a lo escrito en otras notas.
+      const next = ready.find(entry => !photoNext(entry)) ?? (photos ? ready[0] : undefined);
       if (!next) break;
       steps.set(next.id, (steps.get(next.id) ?? 0) + 1);
       if (this.state.uploading !== next.id) this.set({ uploading: next.id });
       try {
         await step(this.store, this.server, next.id, this.events);
       } catch (error) {
+        if (error instanceof PhotoLost) {
+          // Puede que no haya conexión o que sea lenta para una foto: lo dirá la lista.
+          photos = false;
+          this.wantsPull = true;
+        }
         if (error instanceof Failed) failed.add(next.id);
         else if (getErrorStatus(error) !== undefined) await this.reject(next.id, error);
         else throw error;
@@ -346,7 +435,9 @@ export class Sync {
 
   /** El servidor no acepta lo que se ha enviado: se dice en la nota y no se repite. */
   private async reject(id: string, error: unknown) {
-    const message = getFriendlyErrorMessage(error, 'El servidor no la ha aceptado');
+    const message = getErrorCode(error)?.startsWith('ATTACHMENT_')
+      ? attachmentMessage(error)
+      : getFriendlyErrorMessage(error, 'El servidor no la ha aceptado');
     await this.store.update(id, entry => ({
       ...entry,
       sent: entry.create ? [] : without(entry.sent, entry),

@@ -1,10 +1,25 @@
 import type { Note } from '../../types';
+import { photoUrl } from '../../utils/localPhoto';
 import { withSaved } from '../../utils/savedNote';
-import { ask, type Copy, type Pending, PhoneDb, type SavedImage, type Text, type Tx } from './db';
+import {
+  ask,
+  type Copy,
+  type Pending,
+  PhoneDb,
+  type SavedImage,
+  type SavedPhoto,
+  type Text,
+  type Tx,
+} from './db';
 import { leftBehind, noteDown, wordsSaved } from './lastWords';
 
 export type SavedNote = Partial<Note> & Pick<Note, 'id'>;
 export type Choice = 'both' | 'mine' | 'other';
+/** Dónde queda una nota al ordenarla. Sin carpeta (`null`), se olvida la que estuviera pendiente. */
+export interface Place {
+  inbox: boolean;
+  folder?: string | null;
+}
 type Base = Text & { version: number };
 
 export const sameText = (a: Text, b: Text) => a.title === b.title && a.content === b.content;
@@ -23,6 +38,8 @@ const settled = (entry: Pending) =>
   !entry.trash &&
   !entry.trashed &&
   !entry.folder &&
+  entry.inbox === undefined &&
+  !entry.photos?.length &&
   !entry.then &&
   !entry.other &&
   !entry.separate &&
@@ -38,7 +55,7 @@ const newEntry = (id: string, base: Base, at: number): Pending => ({
   changed: at,
 });
 
-const TABLES = ['notes', 'queue'] as const;
+const TABLES = ['notes', 'queue', 'photos'] as const;
 const CHANNEL = 'olympus-offline';
 
 /**
@@ -148,6 +165,13 @@ export class PhoneStore {
     else tx.queue.put(entry);
   }
 
+  /** Quita lo pendiente de una nota y las fotos que solo estaban aquí. */
+  private erase(tx: Tx, entry: Pending | undefined) {
+    if (!entry) return;
+    entry.photos?.forEach(photo => tx.photos.delete(photo));
+    tx.queue.delete(entry.id);
+  }
+
   /** Lo que falta por subir, de lo más antiguo a lo más nuevo. */
   pending(): Pending[] {
     return Array.from(this.queue.values()).sort((a, b) => a.since - b.since);
@@ -194,10 +218,11 @@ export class PhoneStore {
         is_marked: false,
         color: null,
         created_at: new Date(entry.since).toISOString(),
-        images: [],
         version: entry.base.version,
       }),
       ...shown(entry),
+      inbox: entry.inbox ?? note?.inbox,
+      images: [...(note?.images ?? []), ...(entry.photos ?? []).map(photoUrl)],
       updated_at: note && sameText(note, shown(entry)) ? note.updated_at : changed,
     };
   }
@@ -234,6 +259,88 @@ export class PhoneStore {
     return this.over(this.copies.get(id)?.note, this.queue.get(id) ?? newEntry(id, base, 0));
   }
 
+  /**
+   * Guarda en la bandeja algo recibido de fuera, con sus fotos, todo de una vez. Repetirlo con el
+   * mismo id no lo duplica ni pisa lo que se haya escrito después.
+   */
+  async capture(id: string, text: Text, photos: SavedPhoto[] = []) {
+    await this.change([id], async tx => {
+      if (await ask<Copy | undefined>(tx.notes.get(id))) return;
+      if (await ask<Pending | undefined>(tx.queue.get(id))) return;
+      photos.forEach(photo => tx.photos.put(photo));
+      tx.queue.put({
+        ...newEntry(id, { title: '', content: '', version: 0 }, Date.now()),
+        ...textOf(text),
+        create: true,
+        inbox: true,
+        photos: photos.length ? photos.map(photo => photo.id) : undefined,
+      });
+    });
+  }
+
+  /** Lo pendiente de una nota o, si no hay nada, una entrada nueva sobre su copia. */
+  private async entryOf(tx: Tx, id: string): Promise<Pending | undefined> {
+    const entry = await ask<Pending | undefined>(tx.queue.get(id));
+    if (entry) return entry;
+    const copy = await ask<Copy | undefined>(tx.notes.get(id));
+    return copy && newEntry(id, baseOf(copy.note), Date.now());
+  }
+
+  /**
+   * Saca notas de la bandeja o las devuelve. Se apunta siempre, aunque la copia ya diga lo mismo:
+   * puede haber un cambio contrario de camino al servidor.
+   */
+  async place(ids: string[], { inbox, folder }: Place) {
+    await this.change(ids, async tx => {
+      for (const id of ids) {
+        const entry = await this.entryOf(tx, id);
+        if (!entry) continue;
+        const next: Pending = { ...entry, inbox, error: undefined };
+        if (folder !== undefined) next.folder = folder ?? undefined;
+        tx.queue.put(next);
+      }
+    });
+  }
+
+  /** Pone fotos de este teléfono en una nota. Devuelve si la nota está aquí. */
+  async addPhotos(id: string, photos: SavedPhoto[]): Promise<boolean> {
+    return this.change([id], async tx => {
+      const entry = await this.entryOf(tx, id);
+      if (!entry) return false;
+      photos.forEach(photo => tx.photos.put(photo));
+      tx.queue.put({
+        ...entry,
+        photos: [...(entry.photos ?? []), ...photos.map(photo => photo.id)],
+        error: undefined,
+      });
+      return true;
+    });
+  }
+  async photo(id: string): Promise<SavedPhoto | undefined> {
+    return this.db.run(['photos'], 'readonly', tx =>
+      ask<SavedPhoto | undefined>(tx.photos.get(id))
+    );
+  }
+  /** Apunta con qué id la tiene el servidor; sin id, hay que volver a subirla. */
+  async photoSent(id: string, attachment?: string) {
+    await this.db.run(['photos'], 'readwrite', async tx => {
+      const photo = await ask<SavedPhoto | undefined>(tx.photos.get(id));
+      if (photo) tx.photos.put({ ...photo, attachment });
+    });
+  }
+  /** La foto deja de esperar: ya está en la nota (`saved`) o se ha quitado. */
+  async photoDone(id: string, photo: string, saved?: SavedNote) {
+    await this.change([id], async tx => {
+      const entry = await ask<Pending | undefined>(tx.queue.get(id));
+      const merged = saved && this.merge(await ask<Copy | undefined>(tx.notes.get(id)), saved);
+      if (merged) tx.notes.put(merged);
+      tx.photos.delete(photo);
+      if (!entry) return;
+      const photos = entry.photos?.filter(other => other !== photo);
+      this.write(tx, { ...entry, photos: photos?.length ? photos : undefined, error: undefined });
+    });
+  }
+
   /** A la papelera. Una nota nueva y vacía que nunca salió de aquí se quita sin más. */
   async trash(ids: string[], confirmShared = false) {
     await this.change(ids, async tx => {
@@ -244,7 +351,8 @@ export class PhoneStore {
           (await ask<Pending | undefined>(tx.queue.get(id))) ??
           (copy && newEntry(id, baseOf(copy.note), at));
         if (!entry) continue;
-        if (entry.create && !entry.sent.length && isEmpty(shown(entry))) tx.queue.delete(id);
+        const nothing = isEmpty(shown(entry)) && !entry.photos?.length;
+        if (entry.create && !entry.sent.length && nothing) tx.queue.delete(id);
         else
           tx.queue.put({
             ...entry,
@@ -324,7 +432,7 @@ export class PhoneStore {
   async drop(id: string) {
     await this.change([id], async tx => {
       tx.notes.delete(id);
-      tx.queue.delete(id);
+      this.erase(tx, await ask<Pending | undefined>(tx.queue.get(id)));
     });
   }
 
@@ -334,7 +442,7 @@ export class PhoneStore {
       const entry = await ask<Pending | undefined>(tx.queue.get(id));
       if (entry && !entry.trash) return;
       tx.notes.delete(id);
-      tx.queue.delete(id);
+      this.erase(tx, entry);
     });
   }
 
@@ -342,15 +450,23 @@ export class PhoneStore {
   async renew(id: string, newId: string = crypto.randomUUID()): Promise<string | undefined> {
     return this.change([id, newId], async tx => {
       const entry = await ask<Pending | undefined>(tx.queue.get(id));
+      const copy = await ask<Copy | undefined>(tx.notes.get(id));
       tx.notes.delete(id);
       tx.queue.delete(id);
       if (!entry) return undefined;
+      // Lo que se subió era para la nota que ya no está: se sube otra vez para la nueva.
+      for (const photo of entry.photos ?? []) {
+        const kept = await ask<SavedPhoto | undefined>(tx.photos.get(photo));
+        if (kept?.attachment) tx.photos.put({ ...kept, attachment: undefined });
+      }
       tx.queue.put({
         ...newEntry(newId, { title: '', content: '', version: 0 }, entry.since),
         ...shown(entry),
         create: true,
         trash: entry.trash,
         folder: entry.folder,
+        inbox: entry.inbox ?? copy?.note.inbox,
+        photos: entry.photos,
         changed: entry.changed,
       });
       return newId;
@@ -382,6 +498,8 @@ export class PhoneStore {
         base: baseOf(merged.note),
         sent: [],
       };
+      // Se ha creado ya en su sitio; si se ha ordenado mientras tanto, falta decirlo.
+      if (entry.create && saved.inbox === entry.inbox) next.inbox = undefined;
       if (entry.then && sameText(entry, sent)) {
         Object.assign(next, textOf(entry.then), { then: undefined });
         // Lo elegido queda en su propia versión, sin juntarse con la que se acaba de guardar.
@@ -524,7 +642,7 @@ export class PhoneStore {
     });
   }
 
-  /** Quita la copia de las notas y conserva solo lo que falta por subir. */
+  /** Quita la copia de las notas y conserva solo lo que falta por subir, con sus fotos. */
   async keepOnlyPending() {
     await this.db.run(['notes', 'kv', 'images'], 'readwrite', async tx => {
       tx.notes.clear();

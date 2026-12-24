@@ -1,3 +1,5 @@
+import { isPhotoUrl } from './localPhoto';
+
 const id = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const route = new RegExp(
   `^/api/media/(?:notes|group-notes|profiles|pending)/${id}/attachments/${id}$`,
@@ -6,6 +8,10 @@ const route = new RegExp(
 export function mediaPath(value: unknown): string {
   if (typeof value !== 'string' || !route.test(value)) throw new Error('Imagen no permitida');
   return value;
+}
+/** Lo que se puede pintar: una imagen del servidor o una foto del teléfono sin subir. */
+export function viewableUrl(value: unknown): string {
+  return typeof value === 'string' && isPhotoUrl(value) ? value : mediaPath(value);
 }
 export function descriptorUrl(value: unknown): string {
   if (!value || typeof value !== 'object') throw new Error('Imagen no permitida');

@@ -35,6 +35,10 @@ export interface Pending extends Text {
   error?: string;
   /** Carpeta en la que entra al crearse. */
   folder?: string;
+  /** Si tiene que estar en la bandeja. Sin valor, no hay nada que decir. */
+  inbox?: boolean;
+  /** Fotos que esperan en este teléfono, en el orden en que se ven. */
+  photos?: string[];
   since: number;
   changed: number;
 }
@@ -44,7 +48,15 @@ export interface SavedImage {
   blob: Blob;
 }
 
-export const STORES = ['notes', 'queue', 'kv', 'images'] as const;
+/** Una foto hecha o recibida aquí que el servidor aún no tiene en su nota. */
+export interface SavedPhoto {
+  id: string;
+  blob: Blob;
+  /** Ya está subida con este id y falta ponerla en la nota. */
+  attachment?: string;
+}
+
+export const STORES = ['notes', 'queue', 'kv', 'images', 'photos'] as const;
 type StoreName = (typeof STORES)[number];
 
 const PREFIX = 'olympus-';
@@ -58,13 +70,13 @@ export const ask = <T>(request: IDBRequest<T>): Promise<T> =>
 
 function open(account: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(nameOf(account), 1);
+    const request = indexedDB.open(nameOf(account), 2);
     request.onupgradeneeded = () => {
       const db = request.result;
-      db.createObjectStore('notes', { keyPath: 'id' });
-      db.createObjectStore('queue', { keyPath: 'id' });
-      db.createObjectStore('kv');
-      db.createObjectStore('images', { keyPath: 'id' });
+      // Quien ya tenía la copia conserva sus notas: solo se crea lo que falte.
+      for (const name of STORES)
+        if (!db.objectStoreNames.contains(name))
+          db.createObjectStore(name, name === 'kv' ? undefined : { keyPath: 'id' });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -76,6 +88,7 @@ export interface Tx {
   queue: IDBObjectStore;
   kv: IDBObjectStore;
   images: IDBObjectStore;
+  photos: IDBObjectStore;
 }
 
 /** La base de una cuenta en este navegador. */

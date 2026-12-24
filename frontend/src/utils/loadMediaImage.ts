@@ -1,7 +1,8 @@
 import { recoverMedia } from '../services/mediaRecovery';
 import { tokenStore } from '../services/tokenStore';
 import { phone } from '../services/offline/phone';
-import { mediaPath } from './mediaDescriptor';
+import { isPhotoUrl } from './localPhoto';
+import { viewableUrl } from './mediaDescriptor';
 import { trackPrivateImage } from './privateMedia';
 export async function loadMediaImage(
   image: HTMLImageElement,
@@ -10,10 +11,12 @@ export async function loadMediaImage(
 ): Promise<boolean> {
   let url: string;
   try {
-    url = mediaPath(value);
+    url = viewableUrl(value);
   } catch {
     return false;
   }
+  // Una foto sin subir solo está aquí: no hay nada que pedir a la red.
+  const remote = !isPhotoUrl(url);
   const epoch = tokenStore.epoch(),
     abort = new AbortController();
   const stop = () => abort.abort();
@@ -55,9 +58,10 @@ export async function loadMediaImage(
       local = URL.createObjectURL(saved);
       ok = await attempt(local);
     }
-    if (!ok) ok = await attempt(url);
+    if (!ok && remote) ok = await attempt(url);
     if (
       !ok &&
+      remote &&
       !abort.signal.aborted &&
       epoch === tokenStore.epoch() &&
       (await recoverMedia()) &&

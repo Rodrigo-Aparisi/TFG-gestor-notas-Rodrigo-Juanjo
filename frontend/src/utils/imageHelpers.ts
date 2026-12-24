@@ -1,4 +1,4 @@
-import { mediaPath } from './mediaDescriptor';
+import { viewableUrl } from './mediaDescriptor';
 /**
  * Image utilities for handling profile images and uploads
  */
@@ -6,7 +6,7 @@ import { mediaPath } from './mediaDescriptor';
 /** Acepta únicamente rutas relativas de medios autorizados. */
 export const getFullImageUrl = (url: string | undefined): string => {
   try {
-    return mediaPath(url);
+    return viewableUrl(url);
   } catch {
     return '';
   }

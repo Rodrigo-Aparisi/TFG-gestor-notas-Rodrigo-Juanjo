@@ -3,7 +3,8 @@ import { usePhone } from '../hooks/usePhone';
 import { useAuth } from '../contexts/AuthContext';
 import { tokenStore } from '../services/tokenStore';
 import { phone } from '../services/offline/phone';
-import { mediaPath } from '../utils/mediaDescriptor';
+import { isPhotoUrl } from '../utils/localPhoto';
+import { viewableUrl } from '../utils/mediaDescriptor';
 import { loadMediaImage } from '../utils/loadMediaImage';
 function PrivateImageContent({
   src,
@@ -53,13 +54,14 @@ export function PrivateImage({ src, ...props }: React.ImgHTMLAttributes<HTMLImag
   const { mode } = usePhone();
   let url = '';
   try {
-    url = mediaPath(src);
+    url = viewableUrl(src);
   } catch {
     return null;
   }
   if (!user || loading) return null;
   // Sin conexión no hay sesión con el servidor, pero la imagen puede estar en el teléfono.
-  if (!tokenStore.get() && !(mode === 'on' && url.startsWith('/api/media/notes/'))) return null;
+  const here = mode === 'on' && (isPhotoUrl(url) || url.startsWith('/api/media/notes/'));
+  if (!tokenStore.get() && !here) return null;
   return (
     <PrivateImageContent
       {...props}

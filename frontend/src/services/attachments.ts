@@ -20,7 +20,7 @@ const base = (t: AttachmentTarget) =>
       ? `/user-groups/${t.groupId}/notes/${t.id}`
       : `/notes/${t.id}`;
 export const attachments = {
-  async upload(t: AttachmentTarget, file: File): Promise<Attachment> {
+  async upload(t: AttachmentTarget, file: Blob, timeout?: number): Promise<Attachment> {
     const form = new FormData();
     form.append('image', file);
     const route =
@@ -31,13 +31,18 @@ export const attachments = {
           : '/notes/upload-image';
     const r = await api.post(route + (t.id ? '?noteId=' + encodeURIComponent(t.id) : ''), form, {
       headers: { 'Content-Type': undefined },
+      timeout,
     });
     const a = r.data.attachment as Attachment;
     if (!descriptorUrl(a)) throw new Error('ATTACHMENT_TEMPORARY');
     return a;
   },
-  async add(t: AttachmentTarget, id: string): Promise<Attachment[]> {
-    return (await api.post(base(t) + '/attachments', { attachmentId: id })).data.items;
+  async add(
+    t: AttachmentTarget,
+    id: string,
+    ...options: [{ timeout: number }?]
+  ): Promise<Attachment[]> {
+    return (await api.post(base(t) + '/attachments', { attachmentId: id }, ...options)).data.items;
   },
   async remove(t: AttachmentTarget, id: string) {
     await api.delete(base(t) + '/attachments/' + encodeURIComponent(id));

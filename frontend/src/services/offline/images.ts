@@ -1,4 +1,5 @@
 import type { Note } from '../../types';
+import { isPhotoUrl } from '../../utils/localPhoto';
 import { recoverMedia } from '../mediaRecovery';
 import type { PhoneStore } from './store';
 
@@ -68,7 +69,7 @@ export class ImageKeeper {
       .map(note => ({ at: at(note), images: note.images ?? [] }))
       .filter(note => note.images.length && note.at > Date.now() - RECENT)
       .sort((a, b) => b.at - a.at)
-      .flatMap(note => note.images);
+      .flatMap(note => note.images.filter(url => !isPhotoUrl(url)));
     return Array.from(new Set(urls));
   }
 

@@ -1,11 +1,14 @@
 import type { Note } from '../../types';
 import { noteSaveError } from '../../utils/apiError';
 import api, { calendarService, noteService } from '../api';
+import { attachments } from '../attachments';
 import type { SavedNote } from './store';
 import type { Server } from './sync';
 
 /** Con mala cobertura una petición puede no acabar nunca: pasado esto, cuenta como sin conexión. */
 const options = { timeout: 20_000 };
+/** Una foto de 10 MB con mala cobertura tarda bastante más que un texto. */
+const PHOTO_TIMEOUT = 120_000;
 
 export const server: Server = {
   list: async () =>
@@ -29,6 +32,11 @@ export const server: Server = {
   addToFolder: async (groupId, noteId) => {
     await api.post('/groups/add-note', { groupId, noteId }, options);
   },
+  inbox: async (id, inbox) =>
+    (await api.patch<{ note: SavedNote }>(`notes/${id}/inbox`, { inbox }, options)).data.note,
+  uploadPhoto: async (id, photo) =>
+    (await attachments.upload({ kind: 'personal', id }, photo, PHOTO_TIMEOUT)).id,
+  attachPhoto: (id, attachment) => attachments.add({ kind: 'personal', id }, attachment, options),
 };
 
 /** Las listas que se guardan enteras, con la clave que les dan las pantallas que las enseñan. */

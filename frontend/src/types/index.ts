@@ -26,6 +26,8 @@ export interface Note {
   updated_at: string;
   images: string[];
   is_deleted?: boolean;
+  /** Se guardó deprisa y espera en la bandeja a que se ordene. */
+  inbox?: boolean;
   deleted_at?: string | null;
 }
 

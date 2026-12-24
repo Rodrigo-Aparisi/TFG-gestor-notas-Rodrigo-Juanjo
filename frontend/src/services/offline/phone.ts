@@ -1,5 +1,6 @@
 import { AxiosError } from 'axios';
 import { clientLogger } from '../../utils/clientLogger';
+import { photoIdOf } from '../../utils/localPhoto';
 import { sessionVersion } from '../sessionLifecycle';
 import { sessionClosedError, tokenStore } from '../tokenStore';
 import { destroyDb } from './db';
@@ -60,6 +61,9 @@ function checked(check: Check): Server {
     trash: check(server.trash),
     restore: check(server.restore),
     addToFolder: check(server.addToFolder),
+    inbox: check(server.inbox),
+    uploadPhoto: check(server.uploadPhoto),
+    attachPhoto: check(server.attachPhoto),
   };
 }
 
@@ -204,10 +208,12 @@ export const phone = {
       })
       .catch(() => undefined);
   },
-  /** Una imagen guardada aquí. */
+  /** Una imagen guardada aquí, o una foto que aún no se ha subido. */
   async image(url: string): Promise<Blob | undefined> {
     const { store } = await phone.ready();
-    return store?.image(url).catch(() => undefined);
+    const photo = photoIdOf(url);
+    const found = photo ? store?.photo(photo).then(saved => saved?.blob) : store?.image(url);
+    return found?.catch(() => undefined);
   },
 
   /** Borrar la copia. No lo hace, y devuelve `false`, si aún queda algo por subir. */

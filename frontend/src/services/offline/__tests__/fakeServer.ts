@@ -1,8 +1,9 @@
 import type { Note } from '../../../types';
+import type { Attachment } from '../../attachments';
 import type { Text } from '../db';
 import type { Server } from '../sync';
 
-type Fault = 'before' | 'after' | number;
+type Fault = 'before' | 'after' | number | { status: number; code: string };
 interface Row extends Note {
   /** Todos los textos que ha tenido, como el historial de verdad. */
   history: Text[];
@@ -24,6 +25,8 @@ export class FakeServer implements Server {
   /** Fallos de las próximas peticiones, en orden; `undefined` es que va bien. */
   faults: (Fault | undefined)[] = [];
   shared = new Set<string>();
+  /** Fotos subidas que aún no están en su nota. */
+  uploads = new Map<string, Blob>();
   private clock = Date.parse('2026-12-24T10:00:00Z');
 
   private async request<T>(name: string, work: () => T): Promise<T> {
@@ -32,6 +35,7 @@ export class FakeServer implements Server {
     const fault = this.faults.shift();
     if (!this.online || fault === 'before') throw new Error('Network Error');
     if (typeof fault === 'number') throw failure(fault);
+    if (typeof fault === 'object') throw failure(fault.status, fault.code);
     const result = work();
     if (fault === 'after') throw new Error('Network Error');
     return result;
@@ -59,6 +63,8 @@ export class FakeServer implements Server {
       created_at: at,
       updated_at: at,
       images: [],
+      attachments: [],
+      inbox: false,
       is_deleted: false,
       history: [{ title, content }],
     };
@@ -83,13 +89,12 @@ export class FakeServer implements Server {
         .filter(row => !row.is_deleted)
         .map(plain)
     );
-  create = ({ id, title, content }: Text & { id: string }) =>
+  create = ({ id, title, content, inbox = false }: Text & { id: string; inbox?: boolean }) =>
     this.request('create', () => {
       const row = this.rows.get(id);
       if (row && row.user_id !== 'ana') throw failure(409, 'NOTE_ID_TAKEN');
-      return row
-        ? { note: plain(row), existed: true }
-        : { note: plain(this.put(id, title, content)) };
+      if (row) return { note: plain(row), existed: true };
+      return { note: plain(Object.assign(this.put(id, title, content), { inbox })) };
     });
   update = (id: string, change: Text & { version: number }) =>
     this.request('update', () => {
@@ -117,5 +122,32 @@ export class FakeServer implements Server {
   addToFolder = (folder: string, id: string) =>
     this.request('folder', () => {
       this.folders.push(folder + ':' + id);
+    });
+  /** La nota, si se puede tocar. */
+  private live(id: string): Row {
+    const row = this.rows.get(id);
+    if (!row || row.is_deleted) throw failure(404, 'ATTACHMENT_DENIED');
+    return row;
+  }
+  inbox = (id: string, inbox: boolean) =>
+    this.request('inbox', () => plain(Object.assign(this.live(id), { inbox })));
+  uploadPhoto = (id: string, photo: Blob) =>
+    this.request('upload', () => {
+      this.live(id);
+      const attachment = crypto.randomUUID();
+      this.uploads.set(attachment, photo);
+      return attachment;
+    });
+  attachPhoto = (id: string, attachment: string) =>
+    this.request('attach', () => {
+      const row = this.live(id);
+      const items = row.attachments!;
+      if (!items.some(item => item.id === attachment)) {
+        if (!this.uploads.delete(attachment)) throw failure(409, 'ATTACHMENT_EXPIRED');
+        const url = `/api/media/notes/${id}/attachments/${attachment}`;
+        row.attachments = [...items, { id: attachment, url } as Attachment];
+        row.images = [...(row.images ?? []), url];
+      }
+      return row.attachments!;
     });
 }

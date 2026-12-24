@@ -1,4 +1,4 @@
-import { mediaPath } from './mediaDescriptor';
+import { viewableUrl } from './mediaDescriptor';
 import { loadMediaImage } from './loadMediaImage';
 import { readLine } from './noteMarkdown';
 import { noteTitle } from './noteTitle';
@@ -6,7 +6,7 @@ export interface PrintOptions {
   author?: string;
   images?: string[];
 }
-export const localImagePath = mediaPath;
+export const localImagePath = viewableUrl;
 function appendText(
   doc: Document,
   parent: HTMLElement,
