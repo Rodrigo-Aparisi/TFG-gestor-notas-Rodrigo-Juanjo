@@ -185,8 +185,6 @@ Limitador propio en memoria (`middleware/rateLimiter.ts`), activo en todos los e
 - Los ficheros solo salen por `/api/media`, que comprueba sesión y permiso y responde con `private, no-store`. No admite `Range`.
 - El borrado de ficheros se encola en `file_deletion_jobs` y lo hace el worker de adjuntos.
 
-`middleware/upload.ts` es un Multer anterior que hoy solo usan los tests.
-
 ### 3.8 Servicios y tareas
 
 - `services/emailService.ts`: recordatorio (plantillas EJS), contacto (texto plano) y recuperación de contraseña. `services/emailTransport.ts` elige SMTP propio o Gmail.

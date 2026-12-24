@@ -103,13 +103,7 @@ Severidades:
 - **Detalle**: Puede tapar problemas de asincronía.
 - **Recomendación**: Corregirlos y quitar el filtro.
 
-### 4.4 [BAJO] `middleware/upload.ts` solo lo usan las pruebas
-
-- **Ubicación**: `backend/src/middleware/upload.ts:56`.
-- **Detalle**: La aplicación sube ficheros por `backend/src/routes/attachments.ts`.
-- **Recomendación**: Borrarlo junto con sus pruebas.
-
-### 4.5 [BAJO] Comentarios en castellano e inglés
+### 4.4 [BAJO] Comentarios en castellano e inglés
 
 - **Ubicación**: `backend/src/app.ts:46`.
 - **Detalle**: Mezcla de idiomas en el mismo fichero.
