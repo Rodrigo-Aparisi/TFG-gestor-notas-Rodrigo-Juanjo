@@ -194,6 +194,8 @@ test('un aviso se quita deslizándolo y su botón sigue funcionando', async ({ p
   await cardMenu(cardOf(page, note.id), 'Mover a la papelera');
   await expect(notice).toHaveCount(1);
   // Se arrastra desde el propio botón: soltarlo no puede contar como pulsarlo.
+  // El aviso entra desde fuera de la pantalla: hay que esperar a que se pare para saber dónde está.
+  await notice.getByRole('button', { name: 'Deshacer' }).click({ trial: true });
   const box = (await notice.getByRole('button', { name: 'Deshacer' }).boundingBox())!;
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
   await page.mouse.move(x, y);
