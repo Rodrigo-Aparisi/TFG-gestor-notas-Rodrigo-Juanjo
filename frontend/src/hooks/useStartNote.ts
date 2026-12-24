@@ -34,7 +34,7 @@ function reminderFor(
     title: noteTitle(text).slice(0, 200),
     dateTime: date.toISOString(),
     hasTime: true,
-    ...(push.state().account?.devices.length
+    ...(push.hasDevices()
       ? { sendEmail: true, sendPush: true, noticeBefore: 0 }
       : { sendEmail: false }),
   };

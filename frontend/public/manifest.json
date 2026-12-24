@@ -45,6 +45,17 @@
   },
   "shortcuts": [
     {
+      "name": "Hoy",
+      "url": "/day",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
       "name": "Nota rápida",
       "url": "/quick",
       "icons": [

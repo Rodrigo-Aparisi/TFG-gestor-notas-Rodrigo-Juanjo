@@ -30,6 +30,8 @@ self.addEventListener('push', event => {
       { action: 'done', title: 'Hecho' },
       { action: 'snooze', title: 'En 1 hora' },
     ];
+  // Hace lo mismo que tocar el aviso, pero dice qué va a pasar.
+  else if (message.kind === 'template') options.actions = [{ action: 'start', title: 'Empezar' }];
   event.waitUntil(show(title, options));
 });
 

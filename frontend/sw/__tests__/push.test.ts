@@ -100,6 +100,21 @@ describe('enseñar', () => {
     expect(app.shown()[1].options.actions).toBeUndefined();
   });
 
+  it('una nota que se repite lleva "Empezar", que la abre sin preguntar nada al servidor', async () => {
+    const app = start();
+    await app.push({
+      kind: 'template',
+      tag: 'plantilla-t1',
+      title: 'Compra',
+      body: 'Tócalo y se abre ya empezada.',
+      url: '/notes?template=t1',
+    });
+    expect(app.shown()[0].options.actions).toEqual([{ action: 'start', title: 'Empezar' }]);
+    await app.click('start');
+    expect(app.clients.openWindow).toHaveBeenCalledWith('/notes?template=t1');
+    expect(app.fetch).not.toHaveBeenCalled();
+  });
+
   it('uno que no se entiende también se enseña: el sistema lo exige', async () => {
     const app = start();
     await app.garbage();

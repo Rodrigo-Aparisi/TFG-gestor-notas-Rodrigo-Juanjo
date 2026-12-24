@@ -216,3 +216,13 @@ it('pone un nombre reconocible a cada aparato', () => {
     'Windows, Edge'
   );
 });
+
+it('sin respuesta del servidor, hay dónde avisar si este aparato lo tenía activado', async () => {
+  api.get.mockRejectedValue(new Error('sin red'));
+  await push.activate('ana');
+  expect(push.hasDevices()).toBe(false);
+  pushMark.set({ user: 'ana', device: 'd1' });
+  expect(push.hasDevices()).toBe(true);
+  pushMark.set({ user: 'luis', device: 'd1' });
+  expect(push.hasDevices()).toBe(false);
+});

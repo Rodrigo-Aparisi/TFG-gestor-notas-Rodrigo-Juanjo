@@ -161,6 +161,13 @@ export const push = {
   },
   state: () => state,
 
+  /** Si la cuenta tiene dónde recibir avisos. Sin respuesta aún, vale lo que sabe este aparato. */
+  hasDevices(): boolean {
+    if (account) return account.devices.length > 0;
+    const mark = pushMark.get();
+    return !!mark && !mark.ended && mark.user === owner;
+  },
+
   /** Los recordatorios han cambiado fuera de esta página: en un aviso o en el servidor. */
   onReminders(listener: () => void) {
     reminderListeners.add(listener);

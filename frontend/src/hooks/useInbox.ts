@@ -129,7 +129,7 @@ export function useInbox(source: InboxSource) {
           hasTime: true,
           noteId: id,
           statusId: 1,
-          ...(push.state().account?.devices.length
+          ...(push.hasDevices()
             ? { sendEmail: true, sendPush: true, noticeBefore: 0 }
             : { sendEmail: false }),
         });

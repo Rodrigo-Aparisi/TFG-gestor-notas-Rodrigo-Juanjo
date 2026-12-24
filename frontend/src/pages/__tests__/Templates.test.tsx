@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { toast, Toaster } from 'react-hot-toast';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { noteValue, writeNote } from '../../__tests__/noteText';
 import { FoldersProvider } from '../../contexts/FoldersContext';
 import { TemplatesProvider } from '../../contexts/TemplatesContext';
@@ -10,6 +11,7 @@ import '../../services/offline/events';
 import { destroyDb } from '../../services/offline/db';
 import { phone } from '../../services/offline/phone';
 import { closeSession } from '../../services/sessionLifecycle';
+import { push } from '../../services/push';
 import { tokenStore } from '../../services/tokenStore';
 import type { NoteTemplate } from '../../types';
 import Notes from '../Notes';
@@ -48,7 +50,11 @@ const plain: NoteTemplate = {
 };
 const slow = { timeout: 4000 };
 
-const Where = () => <output data-testid="where">{useLocation().pathname}</output>;
+let go: ReturnType<typeof useNavigate>;
+const Where = () => {
+  go = useNavigate();
+  return <output data-testid="where">{useLocation().pathname}</output>;
+};
 const where = () => screen.getByTestId('where').textContent;
 const show = async (at = '/templates', mode: 'on' | 'off' = 'off') => {
   localStorage.setItem('olympus.phone.ana', mode);
@@ -56,19 +62,21 @@ const show = async (at = '/templates', mode: 'on' | 'off' = 'off') => {
   await phone.ready();
   await waitFor(() => expect(phone.state().sync?.state.running ?? false).toBe(false));
   render(
-    <MemoryRouter initialEntries={[at]}>
-      <TemplatesProvider account="ana">
-        <FoldersProvider account="ana">
-          <Routes>
-            <Route path="/notes" element={<Notes />} />
-            <Route path="/templates/:id?" element={<Templates />} />
-            <Route path="*" element={null} />
-          </Routes>
-          <Where />
-        </FoldersProvider>
-      </TemplatesProvider>
-      <Toaster />
-    </MemoryRouter>
+    <StrictMode>
+      <MemoryRouter initialEntries={[at]}>
+        <TemplatesProvider account="ana">
+          <FoldersProvider account="ana">
+            <Routes>
+              <Route path="/notes" element={<Notes />} />
+              <Route path="/templates/:id?" element={<Templates />} />
+              <Route path="*" element={null} />
+            </Routes>
+            <Where />
+          </FoldersProvider>
+        </TemplatesProvider>
+        <Toaster />
+      </MemoryRouter>
+    </StrictMode>
   );
   await act(async () => void (await phone.ready()));
 };
@@ -172,6 +180,74 @@ describe('empezar una nota', () => {
     press('Empezar una nota con Compra');
     await screen.findByLabelText('Contenido de la nota');
     expect(noteValue()).toBe('- [ ] Pan');
+  });
+});
+
+describe('desde el aviso de una nota que se repite', () => {
+  it('con la app cerrada, crea una sola nota ya escrita', async () => {
+    await show('/notes?template=compra');
+    await screen.findByLabelText('Contenido de la nota');
+    expect(noteValue()).toBe('- [ ] Pan');
+    await waitFor(() => expect(notes()).toHaveLength(1), slow);
+    expect(notes()[0].title).toBe('Compra');
+  });
+
+  it('si pregunta algo, lo pregunta antes; cancelar no crea nada', async () => {
+    await show('/notes?template=viaje');
+    await screen.findByRole('dialog', { name: 'Mi viaje' });
+    press('Cancelar');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(notes()).toEqual([]);
+
+    await act(async () => void (await go('/notes?template=viaje')));
+    await screen.findByRole('dialog', { name: 'Mi viaje' });
+    write('Destino', 'Roma');
+    press('Empezar');
+    await screen.findByLabelText('Contenido de la nota');
+    await waitFor(() => expect(api.casa).toEqual([notes()[0]?.id]), slow);
+    expect(notes()).toHaveLength(1);
+  });
+
+  it('el recordatorio avisa aunque aún no se sepa qué aparatos hay', async () => {
+    vi.spyOn(push, 'hasDevices').mockReturnValue(true);
+    api.templates = [{ ...trip, title: 'Riego', content: 'Regar' }];
+    await show('/notes?template=viaje');
+    await waitFor(() => expect(api.server.reminders).toHaveLength(1), slow);
+    expect(api.server.reminders[0][1]).toMatchObject({ sendPush: true, sendEmail: true });
+    await waitFor(() => expect(api.casa).toEqual([notes()[0].id]), slow);
+  });
+
+  it('con la app abierta usa la plantilla como está ahora', async () => {
+    await show('/notes');
+    await screen.findByRole('heading', { name: 'Todas las notas' });
+    api.templates = [{ ...plain, content: '- [ ] Leche', version: 4 }];
+    await act(async () => void (await go('/notes?template=compra')));
+    await screen.findByLabelText('Contenido de la nota');
+    expect(noteValue()).toBe('- [ ] Leche');
+  });
+
+  it('sin conexión sale de la copia del teléfono', async () => {
+    await show('/notes', 'on');
+    await act(async () => {
+      api.server.online = false;
+      await phone.state().sync?.request({ pull: true });
+    });
+    await act(async () => void (await go('/notes?template=compra')));
+    await screen.findByLabelText('Contenido de la nota', {}, slow);
+    expect(noteValue()).toBe('- [ ] Pan');
+  });
+
+  it('si la plantilla ya no está, lo dice y no crea nada', async () => {
+    await show('/notes?template=otra');
+    expect(await screen.findByText('Esa plantilla ya no existe')).toBeInTheDocument();
+    expect(notes()).toEqual([]);
+  });
+
+  it('si no se pueden cargar, lo dice', async () => {
+    api.broken = 'get templates';
+    await show('/notes?template=compra');
+    expect(await screen.findByText('No se pudieron cargar tus plantillas')).toBeInTheDocument();
+    expect(notes()).toEqual([]);
   });
 });
 

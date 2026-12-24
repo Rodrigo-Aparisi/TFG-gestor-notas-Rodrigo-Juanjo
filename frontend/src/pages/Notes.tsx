@@ -6,6 +6,7 @@ import NotesContent from '../components/Notes/NotesContent';
 import { filterNotes, initialNoteFilters } from '../components/Notes/NoteSort';
 import PersonalEditor from '../components/Notes/PersonalEditor';
 import ShareNote from '../components/Notes/ShareNote';
+import StartFromNotice from '../components/Templates/StartFromNotice';
 import { useFolders } from '../contexts/FoldersContext';
 import { NotesProvider } from '../contexts/NotesContext';
 import { useGroupActions } from '../hooks/useGroupActions';
@@ -311,6 +312,7 @@ const Notes: React.FC = () => {
         )}
       </div>
 
+      <StartFromNotice />
       {sharingNoteId && notes.some(note => note.id === sharingNoteId) && (
         <ShareNote
           key={sharingNoteId}
