@@ -22,11 +22,16 @@ export function FolderMenu({ folder }: { folder: Group }) {
         ...(index < own.length - 1
           ? [{ label: 'Mover hacia abajo', onSelect: () => handleMoveGroup(folder.id, 'down') }]
           : []),
-        {
-          label: 'Eliminar carpeta',
-          danger: true,
-          onSelect: () => handleDeleteGroup(folder.id),
-        },
+        // Diario la lleva el servidor: es donde van las notas del día.
+        ...(folder.kind === 'diary'
+          ? []
+          : [
+              {
+                label: 'Eliminar carpeta',
+                danger: true,
+                onSelect: () => handleDeleteGroup(folder.id),
+              },
+            ]),
       ]}
     />
   );

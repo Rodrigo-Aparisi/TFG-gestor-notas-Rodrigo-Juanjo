@@ -1,4 +1,4 @@
-import type { Note } from '../../types';
+import type { Note, NoteBirth } from '../../types';
 import { photoUrl } from '../../utils/localPhoto';
 import { withSaved } from '../../utils/savedNote';
 import {
@@ -83,8 +83,8 @@ export class PhoneStore {
     const store = new PhoneStore(new PhoneDb(account));
     await store.reload();
     // Se cerró la app a mitad de un guardado: se termina ahora.
-    for (const { id, fields, base, folder } of leftBehind(account))
-      await store.save(id, fields, base, folder).catch(() => undefined);
+    for (const { id, fields, base, folder, born } of leftBehind(account))
+      await store.save(id, fields, base, folder, born).catch(() => undefined);
     store.pulledAt = await store.get<number>('pulled');
     store.complete = !!store.pulledAt;
     if (typeof BroadcastChannel !== 'undefined') {
@@ -222,6 +222,7 @@ export class PhoneStore {
       }),
       ...shown(entry),
       inbox: entry.inbox ?? note?.inbox,
+      diary_day: entry.born?.diaryDay ?? note?.diary_day,
       images: [...(note?.images ?? []), ...(entry.photos ?? []).map(photoUrl)],
       updated_at: note && sameText(note, shown(entry)) ? note.updated_at : changed,
     };
@@ -231,8 +232,14 @@ export class PhoneStore {
    * Guarda aquí lo escrito; subirlo es cosa de la pasada. `base` es la nota sobre la que se
    * escribió: si no hay copia ni nada pendiente y viene con versión 0, es una nota nueva.
    */
-  async save(id: string, fields: Partial<Text>, base: Base, folder?: string): Promise<Note> {
-    noteDown(this.account, { id, fields, base, folder });
+  async save(
+    id: string,
+    fields: Partial<Text>,
+    base: Base,
+    folder?: string,
+    born?: NoteBirth
+  ): Promise<Note> {
+    noteDown(this.account, { id, fields, base, folder, born });
     const saved = await this.change([id], async tx => {
       const at = Date.now();
       const copy = await ask<Copy | undefined>(tx.notes.get(id));
@@ -249,6 +256,7 @@ export class PhoneStore {
       if (entry.then) next.then = text;
       else Object.assign(next, text);
       if (folder) next.folder = folder;
+      if (born && next.create) next.born = born;
       this.write(tx, next);
       return text;
     });
@@ -465,6 +473,11 @@ export class PhoneStore {
         create: true,
         trash: entry.trash,
         folder: entry.folder,
+        born: entry.create
+          ? entry.born
+          : copy?.note.diary_day
+            ? { diaryDay: copy.note.diary_day }
+            : undefined,
         inbox: entry.inbox ?? copy?.note.inbox,
         photos: entry.photos,
         changed: entry.changed,
@@ -492,6 +505,7 @@ export class PhoneStore {
       const next: Pending = {
         ...entry,
         create: undefined,
+        born: undefined,
         separate: undefined,
         other: undefined,
         error: undefined,
@@ -529,6 +543,7 @@ export class PhoneStore {
         base: baseOf(note),
         sent: [],
         create: undefined,
+        born: undefined,
         other: undefined,
       };
       if (!entry.then && !entry.sent.length && sameText(entry, entry.base)) {
@@ -543,7 +558,7 @@ export class PhoneStore {
       } else if (entry.trash) {
         this.write(tx, { ...next, separate: true });
       } else {
-        tx.queue.put({ ...entry, sent: [], create: undefined, other: note });
+        tx.queue.put({ ...entry, sent: [], create: undefined, born: undefined, other: note });
       }
     });
   }

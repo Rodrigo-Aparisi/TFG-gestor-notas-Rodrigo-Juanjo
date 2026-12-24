@@ -1,4 +1,4 @@
-import type { Note } from '../../../types';
+import type { Note, NoteBirth, NoteReminder } from '../../../types';
 import type { Attachment } from '../../attachments';
 import type { Text } from '../db';
 import type { Server } from '../sync';
@@ -20,6 +20,8 @@ const plain = ({ history: _history, ...note }: Row): Note => ({ ...note });
 export class FakeServer implements Server {
   rows = new Map<string, Row>();
   folders: string[] = [];
+  /** Los recordatorios con los que han nacido notas, por su id. */
+  reminders: [string, NoteReminder][] = [];
   calls: string[] = [];
   online = true;
   /** Fallos de las próximas peticiones, en orden; `undefined` es que va bien. */
@@ -89,12 +91,26 @@ export class FakeServer implements Server {
         .filter(row => !row.is_deleted)
         .map(plain)
     );
-  create = ({ id, title, content, inbox = false }: Text & { id: string; inbox?: boolean }) =>
+  create = ({
+    id,
+    title,
+    content,
+    inbox = false,
+    diaryDay,
+    reminder,
+  }: Text & { id: string; inbox?: boolean } & NoteBirth) =>
     this.request('create', () => {
       const row = this.rows.get(id);
       if (row && row.user_id !== 'ana') throw failure(409, 'NOTE_ID_TAKEN');
       if (row) return { note: plain(row), existed: true };
-      return { note: plain(Object.assign(this.put(id, title, content), { inbox })) };
+      if (reminder) this.reminders.push([id, reminder]);
+      // Un día ocupado por otra nota: esta entra sin día.
+      const taken = Array.from(this.rows.values()).some(
+        other => !other.is_deleted && other.diary_day === diaryDay
+      );
+      const made = Object.assign(this.put(id, title, content), { inbox });
+      if (diaryDay) made.diary_day = taken ? null : diaryDay;
+      return { note: plain(made) };
     });
   update = (id: string, change: Text & { version: number }) =>
     this.request('update', () => {

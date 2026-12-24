@@ -5,11 +5,14 @@ import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { authService } from './auth';
 import type {
   BatchItem,
+  NoteBirth,
+  NoteTemplate,
   PushAccount,
   PushSettings,
   Reminder,
   ReminderChange,
   ReminderInput,
+  TemplateText,
   User,
 } from '../types';
 import { authEvents, emitSessionExpired, PRIVATE_SESSION_CLOSED_EVENT } from '../utils/authEvents';
@@ -214,15 +217,17 @@ export const noteService = {
     }
   },
 
-  createNote: async (noteData: {
-    /** Si se repite el alta con el mismo id, no se crea otra. */
-    id?: string;
-    title: string;
-    content: string;
-    attachmentIds?: string[];
-    /** Nace en la bandeja. */
-    inbox?: boolean;
-  }) => {
+  createNote: async (
+    noteData: {
+      /** Si se repite el alta con el mismo id, no se crea otra. */
+      id?: string;
+      title: string;
+      content: string;
+      attachmentIds?: string[];
+      /** Nace en la bandeja. */
+      inbox?: boolean;
+    } & NoteBirth
+  ) => {
     try {
       const response = await api.post('notes', noteData);
       return response.data;
@@ -587,6 +592,16 @@ export const calendarService = {
 };
 
 // Servicios de cuenta
+/** Las plantillas. Cambiar una que ya se cambió en otro sitio falla con `TEMPLATE_CHANGED`. */
+export const templateService = {
+  list: async (): Promise<{ templates: NoteTemplate[] }> => (await api.get('/templates')).data,
+  save: async (
+    id: string,
+    template: TemplateText & { isDiary?: boolean; version?: number }
+  ): Promise<NoteTemplate> => (await api.put(`/templates/${id}`, template)).data.template,
+  remove: async (id: string): Promise<void> => void (await api.delete(`/templates/${id}`)),
+};
+
 /** Los avisos en los aparatos de la cuenta. */
 export const pushApi = {
   get: async (): Promise<PushAccount> => (await api.get<PushAccount>('/push')).data,

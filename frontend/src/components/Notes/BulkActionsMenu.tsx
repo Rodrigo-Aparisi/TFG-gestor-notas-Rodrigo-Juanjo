@@ -2,6 +2,7 @@ import { LocalIcon } from '../LocalIcon';
 import React from 'react';
 import { ActionMenu } from '../ActionMenu';
 import { Group } from '../../types';
+import { choosableFolders } from '../../utils/folders';
 
 interface BulkActionsMenuProps {
   markedNotes: string[];
@@ -27,7 +28,7 @@ const BulkActionsMenu: React.FC<BulkActionsMenuProps> = ({
   if (markedNotes.length === 0) return null;
 
   // Filtrar grupos que no sean el grupo activo ni especiales
-  const otherGroups = groups.filter(g => !g.isDefault && g.id !== 'trash' && g.id !== activeGroup);
+  const otherGroups = choosableFolders(groups).filter(group => group.id !== activeGroup);
 
   return (
     <div className="bulk-actions-menu visible">

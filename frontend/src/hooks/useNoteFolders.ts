@@ -4,12 +4,17 @@ import { ActionMenuItem } from '../components/ActionMenu';
 import { isNewNoteId } from '../services/draftStore';
 import { phone } from '../services/offline/phone';
 import { Group, Note } from '../types';
+import { choosableFolders } from '../utils/folders';
 
 /**
  * En qué carpeta entrará cada nota que aún no se ha creado. Está fuera de la página porque el
  * primer guardado puede terminar cuando ya se ha salido de ella.
  */
 const waiting = new Map<string, string>();
+/** Dónde entrará una nota que se va a empezar; `null`, en ninguna. */
+export const startIn = (newId: string, folder: string | null) => {
+  waiting.set(newId, folder ?? 'main');
+};
 /** La bandeja no es una carpeta: en `add` se marca la nota, también si está en la cola. */
 export const INBOX = 'inbox';
 export const waitingFolder = (newId: string): string | undefined => {
@@ -92,7 +97,8 @@ export function useNoteFolders({ openId, folderId, groups, add, remove, onNewFol
         )
         .map(group => group.name),
     menuFor: (noteId: string): ActionMenuItem[] => [
-      ...folders.map(group => {
+      // En Diario solo entran las notas del día, y las pone el servidor.
+      ...choosableFolders(groups).map(group => {
         const inside = group.noteIds.includes(noteId);
         return {
           label: group.name,

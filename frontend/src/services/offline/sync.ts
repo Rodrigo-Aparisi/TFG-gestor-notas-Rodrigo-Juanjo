@@ -1,4 +1,4 @@
-import type { Note } from '../../types';
+import type { Note, NoteBirth } from '../../types';
 import { getErrorCode, getErrorStatus, getFriendlyErrorMessage } from '../../utils/errorMessages';
 import { type Attachment, attachmentMessage } from '../attachments';
 import { isSessionClosedError } from '../tokenStore';
@@ -10,7 +10,7 @@ import { type PhoneStore, sameText, type SavedNote } from './store';
 export interface Server {
   list(): Promise<Note[]>;
   create(
-    note: Text & { id: string; inbox?: boolean }
+    note: Text & { id: string; inbox?: boolean } & NoteBirth
   ): Promise<{ note: SavedNote; existed?: boolean }>;
   update(id: string, change: Text & { version: number; separate?: boolean }): Promise<SavedNote>;
   trash(id: string, confirmShared: boolean): Promise<void>;
@@ -32,6 +32,8 @@ export interface SyncEvents {
   folderFailed?: (id: string) => void;
   /** Una nota nueva ya está en su carpeta. */
   placed?: (id: string, folder: string) => void;
+  /** Una nota nueva ha llegado con su día o su recordatorio. */
+  born?: (birth: NoteBirth) => void;
 }
 export interface SyncState {
   /** Si la última petición llegó al servidor. */
@@ -120,7 +122,7 @@ async function step(store: PhoneStore, server: Server, id: string, events: SyncE
     let result: Awaited<ReturnType<Server['create']>>;
     try {
       result = await call(() =>
-        server.create({ id, ...text, ...(entry.inbox ? { inbox: true } : {}) })
+        server.create({ id, ...text, ...(entry.inbox ? { inbox: true } : {}), ...entry.born })
       );
     } catch (error) {
       if (getErrorCode(error) !== 'NOTE_ID_TAKEN') throw error;
@@ -134,12 +136,15 @@ async function step(store: PhoneStore, server: Server, id: string, events: SyncE
     } else if (existed && !sameText(note as Note, text)) {
       await store.update(id, now => ({
         ...now,
-        base: { ...text, version: 1 },
+        // Un id al azar solo existe si este texto ya llegó y después cambió. El de un día puede
+        // haberlo creado otro aparato: ahí este texto no ha llegado nunca y no se da por subido.
+        base: entry.born?.diaryDay ? now.base : { ...text, version: 1 },
         sent: without(now.sent, text),
       }));
       await store.clash(id, note);
     } else {
       await store.confirm(id, note, text);
+      if (entry.born) events.born?.(entry.born);
     }
     return;
   }

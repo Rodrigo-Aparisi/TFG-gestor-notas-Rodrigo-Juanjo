@@ -156,18 +156,22 @@ const Notes: React.FC = () => {
   const beside = view === 'list' && room;
 
   const [filters, setFilters] = useState(initialNoteFilters);
-  // Lo que está en la bandeja no se mezcla con lo demás hasta que se ordena.
+  // Lo que está en la bandeja no se mezcla con lo demás hasta que se ordena, y lo del diario nunca.
   const inboxNotes = useMemo(() => notes.filter(note => note.inbox), [notes]);
+  const diaryNotes = useMemo(() => notes.filter(note => note.diary_day && !note.inbox), [notes]);
   const groupNotes = useMemo(
     () =>
       activeGroup === INBOX
         ? inboxNotes
-        : notes.filter(
-            note =>
-              (activeGroup === 'main' && !note.inbox) ||
-              groups.find(g => g.id === activeGroup)?.noteIds.includes(note.id) ||
+        : notes.filter(note => {
+            if (activeGroup === 'main') return !note.inbox && !note.diary_day;
+            const folder = groups.find(g => g.id === activeGroup);
+            return (
+              folder?.noteIds.includes(note.id) ||
+              (folder?.kind === 'diary' && !!note.diary_day) ||
               queuedFolder(note.id) === activeGroup
-          ),
+            );
+          }),
     [notes, inboxNotes, groups, activeGroup]
   );
   const links = useNoteLinks();
@@ -176,12 +180,17 @@ const Notes: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- los nombres de los enlaces también se buscan
     [groupNotes, filters, links]
   );
-  // Al buscar en todas, también sale lo de la bandeja, en su propio apartado.
+  // Al buscar en todas, también sale lo de la bandeja y lo del diario, cada uno en su apartado.
   const searching = activeGroup === 'main' && !!filters.searchText.trim();
   const inboxFound = useMemo(
     () => (searching ? filterNotes(inboxNotes, filters) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- igual que arriba
     [searching, inboxNotes, filters, links]
+  );
+  const diaryFound = useMemo(
+    () => (searching ? filterNotes(diaryNotes, filters) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- igual que arriba
+    [searching, diaryNotes, filters, links]
   );
   const filteredNotes = useHeldOrder(
     sortedNotes,
@@ -245,6 +254,7 @@ const Notes: React.FC = () => {
           onViewChange={setView}
           currentId={beside ? opened?.id : undefined}
           inbox={{ count: inboxNotes.length, found: inboxFound, onPaste: inbox.paste }}
+          diaryFound={diaryFound}
           showGroupModal={showGroupModal}
           newNoteGroup={newNoteGroup}
           setNoteNewGroup={setNoteNewGroup}

@@ -7,6 +7,7 @@ import { useLayerFocus } from '../../hooks/useUIEffects';
 import { isSessionClosedError } from '../../services/tokenStore';
 import type { Reminder } from '../../types';
 import { CODE_MESSAGES, getFriendlyErrorMessage } from '../../utils/errorMessages';
+import { choosableFolders } from '../../utils/folders';
 import { ActionMenu } from '../ActionMenu';
 import { DialogBackdrop } from '../Dialog';
 import { DayPill } from './DayPill';
@@ -222,7 +223,7 @@ export function ReminderEditor({
       : 'Cambia el día de toda la repetición.';
 
   const notices = noticesFor(fields);
-  const folders = groups.filter(folder => !folder.isDefault);
+  const folders = choosableFolders(groups);
   const days: [string, string][] = [
     ['Hoy', today],
     ['Mañana', addDays(today, 1)],

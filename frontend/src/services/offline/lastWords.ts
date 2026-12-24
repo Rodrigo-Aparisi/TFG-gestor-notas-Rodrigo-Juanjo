@@ -1,3 +1,4 @@
+import type { NoteBirth } from '../../types';
 import type { Text } from './db';
 
 /**
@@ -11,6 +12,7 @@ export interface LastWords {
   fields: Partial<Text>;
   base: Text & { version: number };
   folder?: string;
+  born?: NoteBirth;
 }
 
 const prefixOf = (account: string) => `olympus.phone-last.${account}.`;

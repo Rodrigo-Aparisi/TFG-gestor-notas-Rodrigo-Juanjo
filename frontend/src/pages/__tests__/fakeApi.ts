@@ -1,4 +1,5 @@
 import { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
+import type { NoteTemplate } from '../../types';
 import { FakeServer } from '../../services/offline/__tests__/fakeServer';
 
 /** La API de mentira que comparten las pruebas de páginas: notas, una carpeta y recordatorios. */
@@ -6,10 +7,17 @@ export const api = {
   server: new FakeServer(),
   casa: [] as string[],
   reminders: [] as { id: string; title: string; dateTime: string; noteId: string }[],
+  templates: [] as NoteTemplate[],
   /** La petición que debe fallar, por su método y su ruta. */
   broken: '',
   reset() {
-    Object.assign(api, { server: new FakeServer(), casa: [], reminders: [], broken: '' });
+    Object.assign(api, {
+      server: new FakeServer(),
+      casa: [],
+      reminders: [],
+      templates: [],
+      broken: '',
+    });
   },
 };
 
@@ -63,8 +71,27 @@ async function route({ method, url: path, data }: InternalAxiosRequestConfig): P
     api.casa = api.casa.filter(note => note !== last);
     return {};
   }
-  if (url === 'groups')
-    return { groups: [{ id: '1', name: 'Casa', color: '#336699', note_ids: [...api.casa] }] };
+  if (url === 'groups') {
+    const days = Array.from(api.server.rows.values()).filter(row => row.diary_day);
+    return {
+      groups: [
+        { id: '1', name: 'Casa', color: '#336699', note_ids: [...api.casa] },
+        // La crea el servidor con la primera nota del día.
+        ...(days.length
+          ? [
+              {
+                id: '9',
+                name: 'Diario',
+                color: '#f1c40f',
+                kind: 'diary',
+                note_ids: days.map(row => row.id),
+              },
+            ]
+          : []),
+      ],
+    };
+  }
+  if (url === 'templates') return { templates: api.templates };
   if (url === 'reminders' && method === 'post') {
     const reminder = { ...body, id: 'r', createdAt: body.dateTime, updatedAt: body.dateTime };
     api.reminders.push(reminder);

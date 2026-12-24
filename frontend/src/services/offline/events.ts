@@ -1,6 +1,7 @@
 import toast from 'react-hot-toast';
 import { confirmDialog } from '../../utils/confirmDialog';
 import { draftStore } from '../draftStore';
+import { newNote } from '../newNote';
 import { tokenStore } from '../tokenStore';
 import { UNDO_TOAST } from '../undoTrash';
 import { phone, phoneEvents } from './phone';
@@ -53,3 +54,4 @@ phoneEvents.folderFailed = () => {
   toast.error('La nota se ha guardado, pero no ha entrado en la carpeta');
 };
 phoneEvents.placed = (id, folder) => placedListeners.forEach(listener => listener(id, folder));
+phoneEvents.born = birth => newNote.arrived(birth);

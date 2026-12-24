@@ -28,6 +28,8 @@ export interface Note {
   is_deleted?: boolean;
   /** Se guardó deprisa y espera en la bandeja a que se ordene. */
   inbox?: boolean;
+  /** El día del que es la nota, 'AAAA-MM-DD'. */
+  diary_day?: string | null;
   deleted_at?: string | null;
 }
 
@@ -224,6 +226,8 @@ export interface Group {
   name: string;
   color: string;
   isDefault?: boolean;
+  /** La de las notas del día: no se renombra, no se borra y no se elige para otras notas. */
+  kind?: 'diary' | null;
   noteIds: string[];
 }
 
@@ -231,7 +235,42 @@ export interface GroupResponse {
   id: string | number;
   name: string;
   color: string;
+  kind?: 'diary' | null;
   note_ids: (string | null)[];
+}
+
+/** El recordatorio con el que nace una nota. */
+export interface NoteReminder {
+  title: string;
+  dateTime: string;
+  hasTime: boolean;
+  sendEmail?: boolean;
+  sendPush?: boolean;
+  noticeBefore?: number | null;
+}
+/** Lo que una nota nueva lleva además de su texto. Solo cuenta al crearla. */
+export interface NoteBirth {
+  /** La nota de ese día, 'AAAA-MM-DD'. */
+  diaryDay?: string;
+  reminder?: NoteReminder;
+}
+
+export interface TemplateText {
+  name: string;
+  title: string;
+  content: string;
+  folderId: number | null;
+  /** El recordatorio de la nota: a cuántos días de empezarla y a qué hora. */
+  reminder: { days: number; time: string } | null;
+  /** Cada cuánto avisa para empezarla. `day`: del 1 (lunes) al 7, o el del mes. */
+  repeat: { every: 'daily' | 'weekly' | 'monthly'; day: number | null; time: string } | null;
+}
+export interface NoteTemplate extends TemplateText {
+  id: string;
+  /** La que usa la nota del día. */
+  isDiary: boolean;
+  /** 0: viene con la app y aún no se ha cambiado. */
+  version: number;
 }
 
 export interface DraftNote {

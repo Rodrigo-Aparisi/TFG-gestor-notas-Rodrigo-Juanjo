@@ -12,8 +12,9 @@ import {
 import { sharedTrash } from '../services/offline/events';
 import { cached, onServer, phone } from '../services/offline/phone';
 import { unanswered } from '../services/offline/phoneSession';
+import { newNote } from '../services/newNote';
 import { noteDown } from '../services/offline/lastWords';
-import { baseOf, type SavedNote } from '../services/offline/store';
+import { baseOf, sameText, type SavedNote } from '../services/offline/store';
 import { onNotesRestored, undoTrash } from '../services/undoTrash';
 import { Attachment, attachments, attachmentMessage } from '../services/attachments';
 import { isSessionClosedError, tokenStore } from '../services/tokenStore';
@@ -47,7 +48,13 @@ const keepLastWords = () => {
     noteDown(
       copy.account,
       isNewNoteId(id)
-        ? { id: uuidOf(id), fields, base: NOTHING, folder: waitingFolder(id) }
+        ? {
+            id: uuidOf(id),
+            fields,
+            base: NOTHING,
+            folder: waitingFolder(id),
+            born: newNote.birth(id),
+          }
         : { id, fields, base: baseOf({ title: title ?? '', content: content ?? '', version }) }
     );
   }
@@ -194,8 +201,10 @@ export function useNotes(onCreated?: (newId: string, note: Note, queued: boolean
       const text = { title: fields.title ?? '', content: fields.content ?? '' };
       // Nace con el id del borrador: si se pierde la respuesta y se repite, no salen dos notas.
       const uuid = uuidOf(id);
+      const born = newNote.birth(id);
       const queue = async () => {
-        const note = await copy!.save(uuid, text, NOTHING, waitingFolder(id));
+        const note = await copy!.save(uuid, text, NOTHING, waitingFolder(id), born);
+        newNote.created(id);
         void sync?.request();
         if (epoch === draftStore.epoch()) onCreated?.(id, note, true);
         return note;
@@ -203,17 +212,32 @@ export function useNotes(onCreated?: (newId: string, note: Note, queued: boolean
       if (copy && !attachmentIds.length) return queue();
       let note: Note;
       try {
-        ({ note } = (await noteService.createNote({
-          ...(copy && { id: uuid }),
-          ...text,
-          attachmentIds,
-        })) as { note: Note });
+        const create = async (ownId?: string) =>
+          (await noteService.createNote({
+            ...(ownId && { id: ownId }),
+            ...text,
+            ...born,
+            attachmentIds,
+          })) as { note: SavedNote; existed?: boolean };
+        // La nota de un día lleva siempre su id: es el mismo en todos los aparatos.
+        let created = await create(copy || born?.diaryDay ? uuid : undefined);
+        // Ese día ya se escribió en otro sitio, o está en la papelera: esto va en una nota aparte.
+        if (
+          born?.diaryDay &&
+          created.existed &&
+          (created.note.is_deleted ||
+            !sameText(baseOf({ title: '', content: '', ...created.note }), text))
+        )
+          created = await create(crypto.randomUUID());
+        note = created.note as Note;
       } catch (error) {
         // Sin conexión la imagen no puede ir, pero el texto no se pierde.
         if (copy?.isOpen && unanswered(error) && (text.title + text.content).trim()) return queue();
         throw error;
       }
       imagesSaved(id, attachmentIds, note.id);
+      newNote.created(id);
+      if (born) newNote.arrived(born);
       if (copy?.isOpen) await copy.learn(note);
       if (epoch === draftStore.epoch()) {
         setNotes(previous => [note, ...previous.filter(other => other.id !== note.id)]);

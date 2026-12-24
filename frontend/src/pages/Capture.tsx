@@ -3,7 +3,7 @@ import { FaCheck, FaCompressAlt, FaInbox, FaMobileAlt } from 'react-icons/fa';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Dialog from '../components/Dialog';
 import { JoinSheet, Preview } from '../components/Inbox/InboxActions';
-import { ownFolders } from '../components/Notes/FolderMenu';
+import { choosableFolders } from '../utils/folders';
 import SaveStatus from '../components/Notes/SaveStatus';
 import { useAuth } from '../contexts/AuthContext';
 import { useFolders } from '../contexts/FoldersContext';
@@ -306,7 +306,7 @@ function Sort({
   const [base] = useState(() => drafts.valueOf(note, 'content'));
   const [line, setLine] = useState('');
   const [joining, setJoining] = useState(false);
-  const own = useMemo(() => ownFolders(groups), [groups]);
+  const own = useMemo(() => choosableFolders(groups), [groups]);
 
   const run = async (work: () => Promise<boolean>) => {
     setJoining(false);

@@ -46,6 +46,8 @@ interface NotesContentProps {
   currentId?: string;
   /** Cuántas cosas hay en la bandeja, las que salen en la búsqueda y cómo pegar otra. */
   inbox?: { count: number; found: Note[]; onPaste: InboxActions['paste'] };
+  /** Las notas del día que salen en la búsqueda. */
+  diaryFound?: Note[];
 
   // Modal state
   showGroupModal: boolean;
@@ -82,6 +84,7 @@ const NotesContent: React.FC<NotesContentProps> = ({
   onViewChange,
   currentId,
   inbox,
+  diaryFound,
   // Modal
   showGroupModal,
   newNoteGroup,
@@ -207,6 +210,14 @@ const NotesContent: React.FC<NotesContentProps> = ({
             En la bandeja
           </h2>
           <NotesGrid notes={inbox.found} view="list" currentId={currentId} />
+        </section>
+      )}
+      {!!diaryFound?.length && (
+        <section aria-labelledby="diary-found">
+          <h2 id="diary-found" className="inbox-found">
+            En el diario
+          </h2>
+          <NotesGrid notes={diaryFound} view="list" currentId={currentId} />
         </section>
       )}
 

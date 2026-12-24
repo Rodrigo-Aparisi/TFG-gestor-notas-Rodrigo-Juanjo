@@ -1,6 +1,6 @@
 import type { Note } from '../../types';
 import { noteSaveError } from '../../utils/apiError';
-import api, { calendarService, noteService } from '../api';
+import api, { calendarService, noteService, templateService } from '../api';
 import { attachments } from '../attachments';
 import type { SavedNote } from './store';
 import type { Server } from './sync';
@@ -44,4 +44,5 @@ export const lists: Record<string, () => Promise<unknown>> = {
   folders: () => noteService.getGroups(),
   reminders: () => calendarService.getPending(),
   trash: () => noteService.getTrashNotes(),
+  templates: () => templateService.list(),
 };

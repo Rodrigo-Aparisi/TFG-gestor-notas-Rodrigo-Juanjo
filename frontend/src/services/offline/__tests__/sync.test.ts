@@ -4,6 +4,7 @@ import { photoUrl } from '../../../utils/localPhoto';
 import { ask, destroyDb, type SavedPhoto } from '../db';
 import { baseOf, PhoneStore } from '../store';
 import { Sync, type SyncEvents } from '../sync';
+import type { NoteBirth } from '../../../types';
 import { FakeServer } from './fakeServer';
 
 const NEW = { title: '', content: '', version: 0 };
@@ -34,7 +35,13 @@ const titles = () =>
 
 beforeEach(async () => {
   server = new FakeServer();
-  events = { moved: vi.fn(), shared: vi.fn(), folderFailed: vi.fn(), placed: vi.fn() };
+  events = {
+    moved: vi.fn(),
+    shared: vi.fn(),
+    folderFailed: vi.fn(),
+    placed: vi.fn(),
+    born: vi.fn(),
+  };
   await start();
 });
 afterEach(async () => {
@@ -120,6 +127,38 @@ describe('subir', () => {
     expect(store.pending()).toEqual([]);
     expect(server.titles()).toEqual(['Tres']);
     expect(server.rows.size).toBe(1);
+  });
+
+  it('una nota del día o con recordatorio nace entera, una sola vez, aunque se cierre la app', async () => {
+    const reminder = { title: 'Viaje', dateTime: '2026-12-25T08:00:00Z', hasTime: true };
+    const save = (id: string, content: string, born?: NoteBirth) =>
+      store.save(id, { title: id, content }, NEW, undefined, born);
+    await save('dia', 'uno', { diaryDay: '2026-12-24' });
+    // Lo que se escribe después no tiene que volver a decirlo.
+    await save('dia', 'dos');
+    await save('viaje', 'maleta', { reminder });
+    expect(store.note('dia')?.diary_day).toBe('2026-12-24');
+    await restart();
+    expect(store.note('dia')?.diary_day).toBe('2026-12-24');
+    server.faults = ['after', undefined, 'after'];
+    await up();
+    await up();
+    await up();
+    expect(store.pending()).toEqual([]);
+    expect(server.rows.get('dia')).toMatchObject({ content: 'dos', diary_day: '2026-12-24' });
+    expect(server.reminders).toEqual([['viaje', reminder]]);
+    expect(events.born).toHaveBeenCalledTimes(2);
+    expect(store.note('dia')?.diary_day).toBe('2026-12-24');
+  });
+
+  it('el mismo día escrito en dos aparatos sin conexión no se pierde: se pregunta', async () => {
+    await store.save('dia', { title: 'd', content: 'aquí' }, NEW, undefined, {
+      diaryDay: '2026-12-24',
+    });
+    server.create({ id: 'dia', title: 'd', content: 'allí', diaryDay: '2026-12-24' });
+    await up();
+    expect(server.text('dia')).toBe('d|allí');
+    expect(store.pending()[0]?.other).toMatchObject({ content: 'allí' });
   });
 
   it('lo escrito mientras sube sigue pendiente y sube después', async () => {

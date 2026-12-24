@@ -4,6 +4,7 @@ import { tokenStore } from '../services/tokenStore';
 import { useNavigate, useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { noteService } from '../services/api';
+import { newNote } from '../services/newNote';
 import { onNotePlaced } from '../services/offline/events';
 import { cached } from '../services/offline/phone';
 import { useBackOnline } from './usePhone';
@@ -314,6 +315,7 @@ export function useGroups(account: string | null) {
             ? group.note_ids.filter((id): id is string => id !== null)
             : [],
           isDefault: false,
+          kind: group.kind,
         }));
       } catch {
         // Se avisa abajo
@@ -343,6 +345,13 @@ export function useGroups(account: string | null) {
         )
       ),
     [changeGroups]
+  );
+  useEffect(
+    () =>
+      newNote.onDiaryNote(() => {
+        if (!current.current.groups.some(group => group.kind === 'diary')) void fetchGroups();
+      }),
+    [fetchGroups]
   );
 
   return {

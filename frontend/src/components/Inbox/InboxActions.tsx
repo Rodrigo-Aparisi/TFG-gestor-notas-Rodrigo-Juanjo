@@ -7,7 +7,7 @@ import type { Note } from '../../types';
 import { topics } from '../../utils/joinNotes';
 import { noteExcerpt, noteSearchText, noteTitle } from '../../utils/noteTitle';
 import Dialog from '../Dialog';
-import { ownFolders } from '../Notes/FolderMenu';
+import { choosableFolders } from '../../utils/folders';
 import { NoteSearch } from '../Notes/NoteSearch';
 import { PrivateImage } from '../PrivateImage';
 import { OtherMoment } from '../Reminders/OtherMoment';
@@ -125,7 +125,7 @@ export function InboxActions({ note, actions }: { note: Note; actions: Actions }
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [busy, setBusy] = useState(false);
   const offline = useOffline();
-  const own = useMemo(() => ownFolders(groups), [groups]);
+  const own = useMemo(() => choosableFolders(groups), [groups]);
   const name = noteTitle(note);
 
   const run = async (work: () => Promise<unknown>) => {

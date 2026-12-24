@@ -16,6 +16,7 @@ import { returnPath } from './services/returnPath';
 import { clearResetToken } from './services/resetToken';
 import { authEvents, SESSION_EXPIRED_EVENT } from './utils/authEvents';
 import { FoldersProvider } from './contexts/FoldersContext';
+import { TemplatesProvider } from './contexts/TemplatesContext';
 import Header from './components/Layout/Header';
 import Navigation from './components/Layout/Navigation';
 import PrivateRoute from './components/PrivateRoute';
@@ -100,10 +101,12 @@ function Shell({ children }: { children: React.ReactNode }) {
   // Hasta que el arranque confirma la sesión no se piden las carpetas.
   return (
     <FoldersProvider account={loading ? null : (user?.id ?? null)}>
-      <div className={`app ${isAuthenticated ? 'app-signed' : ''}`}>
-        {isAuthenticated ? <Navigation /> : <Header />}
-        {children}
-      </div>
+      <TemplatesProvider account={loading ? null : (user?.id ?? null)}>
+        <div className={`app ${isAuthenticated ? 'app-signed' : ''}`}>
+          {isAuthenticated ? <Navigation /> : <Header />}
+          {children}
+        </div>
+      </TemplatesProvider>
     </FoldersProvider>
   );
 }

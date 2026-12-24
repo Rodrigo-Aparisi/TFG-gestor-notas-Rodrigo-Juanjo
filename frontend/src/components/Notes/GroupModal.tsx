@@ -3,10 +3,11 @@ import { tokenStore } from '../../services/tokenStore';
 import { useLayerFocus } from '../../hooks/useUIEffects';
 import React, { useEffect, useRef } from 'react';
 import { DialogBackdrop } from '../Dialog';
+import type { Group } from '../../types';
 
 interface GroupModalProps {
   isEdit?: boolean;
-  group?: { id: string; name: string; color: string };
+  group?: Pick<Group, 'id' | 'name' | 'color' | 'kind'>;
   newGroup: { name: string; color: string };
   setNewGroup: React.Dispatch<React.SetStateAction<{ name: string; color: string }>>;
   onClose: () => void;
@@ -24,6 +25,7 @@ const GroupModal: React.FC<GroupModalProps> = ({
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
   const firstInputRef = useRef<HTMLInputElement>(null);
+  const isDiary = group?.kind === 'diary';
 
   // Asegurarnos de que los datos iniciales se establezcan correctamente
   useEffect(() => {
@@ -90,7 +92,14 @@ const GroupModal: React.FC<GroupModalProps> = ({
               value={newGroup.name}
               onChange={e => setNewGroup(prev => ({ ...prev, name: e.target.value }))}
               placeholder="Por ejemplo, Recetas"
+              readOnly={isDiary}
+              aria-describedby={isDiary ? 'group-name-help' : undefined}
             />
+            {isDiary && (
+              <p id="group-name-help">
+                Aquí van tus notas de cada día. Solo se le puede cambiar el color.
+              </p>
+            )}
           </div>
           <div className="form-group">
             <label htmlFor="group-color">Color de la carpeta</label>

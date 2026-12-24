@@ -1,4 +1,4 @@
-import type { Note } from '../../types';
+import type { Note, NoteBirth } from '../../types';
 import { forgetWords } from './lastWords';
 
 /** Lo último que se sabe del servidor sobre una nota. */
@@ -35,6 +35,8 @@ export interface Pending extends Text {
   error?: string;
   /** Carpeta en la que entra al crearse. */
   folder?: string;
+  /** Lo que lleva solo al crearse: el día del que es y su recordatorio. */
+  born?: NoteBirth;
   /** Si tiene que estar en la bandeja. Sin valor, no hay nada que decir. */
   inbox?: boolean;
   /** Fotos que esperan en este teléfono, en el orden en que se ven. */
