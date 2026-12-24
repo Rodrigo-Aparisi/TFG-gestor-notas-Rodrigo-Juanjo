@@ -23,6 +23,6 @@ services:
   caddy-e2e:
     image: caddy:2.11.9-alpine
     ports: ['127.0.0.1:18443:443']
-    volumes: ['./e2e/Caddyfile:/etc/caddy/Caddyfile:ro']
+    volumes: ['./e2e/Caddyfile:/etc/caddy/Caddyfile:ro', './e2e/sw:/otros-sw:ro']
     depends_on: [backend, frontend]
     networks: [app]

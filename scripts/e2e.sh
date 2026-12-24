@@ -11,7 +11,7 @@ cleanup() {
     -v "$PWD/e2e":/e2e -w /e2e mcr.microsoft.com/playwright:v1.66.0-noble node scan-reset-artifacts.cjs
   scan_result=$?
   if [ "$scan_result" -ne 0 ]; then result=1; fi
-  rm -f e2e/.session-fixtures.json e2e/.reset-digests e2e/.media-fixtures.json
+  rm -f e2e/.session-fixtures.json e2e/.reset-digests e2e/.media-fixtures.json e2e/sw/retirada.js
   "${DC[@]}" down -v --remove-orphans
   if [ "$?" -ne 0 ]; then result=1; fi
   exit "$result"
@@ -74,6 +74,7 @@ scan_pw_output() {
 "${DC[@]}" exec -T backend node < e2e/seed-media.cjs > e2e/.media-fixtures.json
 "${DC[@]}" exec -T frontend nginx -t
 "${DC[@]}" exec -T frontend sh -c 'for p in uploads note-images profile-images group-note-images api/uploads api/note-images api/profile-images api/group-note-images api/media; do status=$(wget -S -O /dev/null "http://127.0.0.1:8080/$p/denied.png" 2>&1 || true); case "$status" in *"404 Not Found"*) ;; *) exit 1 ;; esac; done'
+cp frontend/sw/retirada.js e2e/sw/retirada.js
 pw npm ci
 pw node scan-reset-artifacts.cjs --self-test
 pw npx playwright test --project=chromium 2>&1 | scan_pw_output

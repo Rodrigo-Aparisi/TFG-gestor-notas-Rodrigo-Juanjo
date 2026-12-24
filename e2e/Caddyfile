@@ -1,9 +1,32 @@
 {
 	local_certs
 }
+
 https://localhost {
 	tls internal
-	@api path /api/* /uploads/* /note-images/*
-	reverse_proxy @api backend:3001
-	reverse_proxy frontend:8080
+	# Con esta cookie, otro service worker: así se prueban la versión nueva y la vuelta atrás.
+	@otro_sw {
+		path /sw.js
+		header_regexp sw Cookie e2e-sw=(nueva|retirada)
+	}
+	handle @otro_sw {
+		root * /otros-sw
+		rewrite * /{re.sw.1}.js
+		header Cache-Control no-cache
+		file_server
+	}
+	# La web anterior no registra ningún service worker: aquí basta una página cualquiera.
+	@web_anterior {
+		header_regexp Cookie e2e-sw=retirada
+		not path /sw.js /api/*
+	}
+	handle @web_anterior {
+		header Content-Type "text/html; charset=utf-8"
+		respond "<!doctype html><title>Anterior</title><h1>Web anterior</h1>"
+	}
+	handle {
+		@api path /api/* /uploads/* /note-images/*
+		reverse_proxy @api backend:3001
+		reverse_proxy frontend:8080
+	}
 }

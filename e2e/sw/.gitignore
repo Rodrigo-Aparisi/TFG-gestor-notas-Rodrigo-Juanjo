@@ -1,0 +1,3 @@
+# Los otros /sw.js que sirve el Caddy de las pruebas (ver Caddyfile). Los escriben las pruebas.
+*
+!.gitignore
