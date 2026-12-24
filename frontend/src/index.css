@@ -310,6 +310,25 @@ button:disabled {
   }
 }
 
+/* Los avisos se quitan deslizándolos: el gesto es suyo, no de la página */
+.swipe-toast {
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.swipe-toast[data-held] {
+  cursor: grabbing;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .swipe-toast:not([data-held]) {
+    transition:
+      transform 0.2s ease-out,
+      opacity 0.2s ease-out;
+  }
+}
+
 /* Aviso de "movida a la papelera", con su botón para volver atrás */
 .undo-toast {
   display: flex;

@@ -1,6 +1,7 @@
 import { useNoteDrafts } from './useNoteDrafts';
 import { waitingFolder } from './useNoteFolders';
 import { useBackOnline, usePhone } from './usePhone';
+import { useKeepFresh } from './useKeepFresh';
 import { draftStore, DraftFields, isNewNoteId } from '../services/draftStore';
 import {
   addNoteImage,
@@ -38,6 +39,7 @@ import { clientLogger } from '../utils/clientLogger';
 
 const NOTHING = { title: '', content: '', version: 0 };
 const uuidOf = (newId: string) => newId.slice('new:'.length);
+const marksOf = (notes: Note[]) => notes.filter(note => note.is_marked).map(note => note.id);
 
 /** Lo que se apuntó al ocultarse la app y después se descartó no puede volver a aparecer. */
 const forgetDiscarded = () => {
@@ -162,9 +164,7 @@ export function useNotes(onCreated?: (newId: string, note: Note, queued: boolean
       setNotes(fetchedNotes);
       setLoaded(true);
       noteLinks.forget();
-      setMarkedNotes(
-        fetchedNotes.filter((note: Note) => note.is_marked).map((note: Note) => note.id)
-      );
+      setMarkedNotes(marksOf(fetchedNotes));
     } catch (err) {
       const apiErr = toApiError(err);
       setLoadError('No se pudieron cargar las notas');
@@ -177,6 +177,46 @@ export function useNotes(onCreated?: (newId: string, note: Note, queued: boolean
       setIsFetching(false);
     }
   }, [navigate]);
+
+  // Lo cambiado en otros aparatos llega solo, sin enseñar que se carga ni que no se ha podido.
+  const refreshing = useRef(false);
+  const marking = useRef(0);
+  useKeepFresh(async () => {
+    const { mode: now, store: copy, sync } = phone.state();
+    if (copy && sync) {
+      if (!sync.state.running) void sync.request({ pull: true });
+      return;
+    }
+    if (now === 'opening' || isFetching || refreshing.current || marking.current) return;
+    refreshing.current = true;
+    const epoch = tokenStore.epoch();
+    try {
+      const fetched: Note[] = (await noteService.getNotes()).notes || [];
+      if (epoch !== tokenStore.epoch() || !current.current.live) return;
+      // Tirada en otro aparato con texto sin guardar aquí: sigue, para no cerrar lo que se escribe.
+      const writing = new Set(draftStore.pending().map(({ key }) => key));
+      const rows = [
+        ...fetched,
+        ...list.filter(
+          note => writing.has(drafts.keyOf(note.id)) && !fetched.some(({ id }) => id === note.id)
+        ),
+      ];
+      // Si mientras tanto ha cambiado algo aquí, esta respuesta puede ser anterior: no vale.
+      if (JSON.stringify(rows) !== JSON.stringify(list)) {
+        setNotes(previous => (previous === list ? rows : previous));
+        noteLinks.forget();
+      }
+      const marked = marksOf(rows);
+      if ([...marked].sort().join() !== [...markedNotes].sort().join())
+        setMarkedNotes(previous => (previous === markedNotes ? marked : previous));
+      setLoaded(true);
+      setLoadError('');
+    } catch {
+      // Ya se volverá a pedir. Si la sesión ha caducado, la cierra quien hace las peticiones.
+    } finally {
+      refreshing.current = false;
+    }
+  });
 
   const loadTrashNotes = useCallback(async () => {
     try {
@@ -503,6 +543,7 @@ export function useNotes(onCreated?: (newId: string, note: Note, queued: boolean
   };
 
   const handleToggleMark = async (id: string) => {
+    marking.current += 1;
     try {
       // Actualizar solo el estado local para mejor UX
       setMarkedNotes(prev => {
@@ -523,6 +564,8 @@ export function useNotes(onCreated?: (newId: string, note: Note, queued: boolean
         const wasMarked = !prev.includes(id);
         return wasMarked ? [...prev, id] : prev.filter(noteId => noteId !== id);
       });
+    } finally {
+      marking.current -= 1;
     }
   };
 

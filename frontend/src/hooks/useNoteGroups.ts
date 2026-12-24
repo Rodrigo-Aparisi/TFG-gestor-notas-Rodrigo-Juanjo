@@ -8,6 +8,7 @@ import { newNote } from '../services/newNote';
 import { onNotePlaced } from '../services/offline/events';
 import { cached } from '../services/offline/phone';
 import { useBackOnline } from './usePhone';
+import { useKeepFresh } from './useKeepFresh';
 import { Group, GroupResponse } from '../types';
 import { getFriendlyErrorMessage } from '../utils/errorMessages';
 
@@ -294,45 +295,55 @@ export function useGroups(account: string | null) {
   );
 
   // Cargar grupos. Solo la primera vez enseña que está cargando: después se ponen al día sin avisar.
+  // `quiet`: nadie lo ha pedido, así que tampoco dice que ha fallado.
   const request = useRef(0);
-  const fetchGroups = useCallback(async () => {
-    if (!account) return;
-    const mine = ++request.current;
-    const last = () =>
-      current.current.live && current.current.account === account && request.current === mine;
-    setLoadError('');
-    for (;;) {
-      const epoch = tokenStore.epoch();
-      const before = changes.current;
-      let loaded: Group[] | null = null;
-      try {
-        const response = await cached('folders', () => noteService.getGroups());
-        loaded = (response?.groups ?? []).map((group: GroupResponse) => ({
-          id: group.id.toString(),
-          name: group.name,
-          color: group.color,
-          noteIds: Array.isArray(group.note_ids)
-            ? group.note_ids.filter((id): id is string => id !== null)
-            : [],
-          isDefault: false,
-          kind: group.kind,
-        }));
-      } catch {
-        // Se avisa abajo
+  const answered = useRef(0);
+  const fetchGroups = useCallback(
+    async ({ quiet = false } = {}) => {
+      if (!account || (quiet && answered.current !== request.current)) return;
+      const mine = ++request.current;
+      const last = () =>
+        current.current.live && current.current.account === account && request.current === mine;
+      if (!quiet) setLoadError('');
+      for (;;) {
+        const epoch = tokenStore.epoch();
+        const before = changes.current;
+        let loaded: Group[] | null = null;
+        try {
+          const response = await cached('folders', () => noteService.getGroups());
+          loaded = (response?.groups ?? []).map((group: GroupResponse) => ({
+            id: group.id.toString(),
+            name: group.name,
+            color: group.color,
+            noteIds: Array.isArray(group.note_ids)
+              ? group.note_ids.filter((id): id is string => id !== null)
+              : [],
+            isDefault: false,
+            kind: group.kind,
+          }));
+        } catch {
+          // Se avisa abajo
+        }
+        if (!last()) return;
+        if (loaded && (epoch !== tokenStore.epoch() || before !== changes.current)) continue;
+        answered.current = mine;
+        if (loaded) {
+          const next = [MAIN, ...loaded];
+          setGroups(now => (JSON.stringify(now) === JSON.stringify(next) ? now : next));
+          setLoadError('');
+        } else if (!quiet) setLoadError('No se pudieron cargar las carpetas');
+        setIsLoading(false);
+        return;
       }
-      if (!last()) return;
-      if (loaded && (epoch !== tokenStore.epoch() || before !== changes.current)) continue;
-      if (loaded) setGroups([MAIN, ...loaded]);
-      else setLoadError('No se pudieron cargar las carpetas');
-      setIsLoading(false);
-      return;
-    }
-  }, [account]);
+    },
+    [account]
+  );
   // Cada página las pone al día: restaurar o borrar notas en otra cambia lo que hay en ellas.
   useEffect(() => {
     void fetchGroups();
   }, [fetchGroups, pathname]);
   useBackOnline(() => void fetchGroups());
+  useKeepFresh(() => void fetchGroups({ quiet: true }));
   useEffect(
     () =>
       onNotePlaced((noteId, folder) =>

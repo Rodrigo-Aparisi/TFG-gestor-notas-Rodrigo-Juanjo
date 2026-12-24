@@ -1,5 +1,5 @@
 import { APIRequestContext, Page, expect, test } from '@playwright/test';
-import { contentOf, expectContent, openNote } from '../helpers/notes';
+import { cardMenu, cardOf, contentOf, expectContent, openNote } from '../helpers/notes';
 import { apiToken, auth, createUser, loginUI } from '../helpers/users';
 import { navLink } from '../helpers/navigation';
 
@@ -146,4 +146,60 @@ test('una cuenta con 55 notas puede verlas todas', async ({ page, request }) => 
   expect(values).toEqual(titles);
   await cards.last().scrollIntoViewIfNeeded();
   await expect(cards.last()).toBeVisible();
+});
+
+test('lo cambiado en otro aparato llega solo, sin tocar lo que se escribe', async ({
+  page,
+  request,
+}) => {
+  const { user, headers, note } = await personalNote(request);
+  let version = 1;
+  const elsewhere = async (content: string) => {
+    const response = await request.put(`/api/notes/${note.id}`, {
+      headers,
+      data: { content, version },
+    });
+    expect(response.status()).toBe(200);
+    version = (await response.json()).note.version;
+  };
+  const comeBack = async () => {
+    const list = page.waitForResponse(r => new URL(r.url()).pathname === '/api/notes');
+    await page.evaluate(() => void window.dispatchEvent(new Event('focus')));
+    expect((await list).status()).toBe(200);
+  };
+  await loginUI(page, user);
+  await openNote(page, note.id);
+  await elsewhere('Escrito en el teléfono');
+  await comeBack();
+  await expectContent(page, 'Escrito en el teléfono');
+
+  // Sin poder guardar, lo escrito aquí espera y lo de fuera no lo pisa.
+  await page.route(`**/api/notes/${note.id}`, route =>
+    route.request().method() === 'PUT' ? route.abort() : route.continue()
+  );
+  await contentOf(page).fill('Escrito aquí');
+  await elsewhere('Otra vez el teléfono');
+  await comeBack();
+  await expectContent(page, 'Escrito aquí');
+});
+
+test('un aviso se quita deslizándolo y su botón sigue funcionando', async ({ page, request }) => {
+  const { user, note } = await personalNote(request);
+  await loginUI(page, user);
+  const notice = page.locator('.swipe-toast').filter({ hasText: 'Deshacer' });
+  await cardMenu(cardOf(page, note.id), 'Mover a la papelera');
+  await notice.getByRole('button', { name: 'Deshacer' }).click();
+  await expect(cardOf(page, note.id)).toBeVisible();
+
+  await cardMenu(cardOf(page, note.id), 'Mover a la papelera');
+  await expect(notice).toHaveCount(1);
+  // Se arrastra desde el propio botón: soltarlo no puede contar como pulsarlo.
+  const box = (await notice.getByRole('button', { name: 'Deshacer' }).boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 120, y, { steps: 6 });
+  await page.mouse.up();
+  await expect(notice).toHaveCount(0, { timeout: 3000 });
+  await expect(cardOf(page, note.id)).toHaveCount(0);
 });

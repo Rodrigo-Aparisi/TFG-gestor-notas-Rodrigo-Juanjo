@@ -21,6 +21,7 @@ import Header from './components/Layout/Header';
 import Navigation from './components/Layout/Navigation';
 import PrivateRoute from './components/PrivateRoute';
 import { ToastLimit } from './components/ToastLimit';
+import { SwipeToast } from './components/SwipeToast';
 import { SharedNotices } from './components/Inbox/SharedNotices';
 import { PhoneNotices } from './components/Phone/PhoneNotices';
 import { PushNotices } from './components/Phone/PushNotices';
@@ -149,7 +150,9 @@ function App() {
                   duration: 5000,
                 },
               }}
-            />
+            >
+              {item => <SwipeToast item={item} />}
+            </Toaster>
             <ToastLimit />
             <PhoneNotices />
             <PushNotices />
