@@ -1,4 +1,5 @@
 import type { Note } from '../../types';
+import { forgetWords } from './lastWords';
 
 /** Lo último que se sabe del servidor sobre una nota. */
 export interface Copy {
@@ -158,6 +159,7 @@ export class PhoneDb {
 }
 
 export function destroyDb(account: string): Promise<void> {
+  forgetWords(account);
   return new Promise((resolve, reject) => {
     const request = indexedDB.deleteDatabase(nameOf(account));
     request.onsuccess = () => resolve();

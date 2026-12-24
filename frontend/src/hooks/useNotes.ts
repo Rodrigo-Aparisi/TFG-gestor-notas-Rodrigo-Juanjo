@@ -12,6 +12,7 @@ import {
 import { sharedTrash } from '../services/offline/events';
 import { cached, onServer, phone } from '../services/offline/phone';
 import { unanswered } from '../services/offline/phoneSession';
+import { noteDown } from '../services/offline/lastWords';
 import { baseOf, type SavedNote } from '../services/offline/store';
 import { onNotesRestored, undoTrash } from '../services/undoTrash';
 import { Attachment, attachments, attachmentMessage } from '../services/attachments';
@@ -32,6 +33,24 @@ import { toApiError } from '../utils/apiError';
 import { getErrorCode, getFriendlyErrorMessage, NO_CONNECTION } from '../utils/errorMessages';
 import { withSaved } from '../utils/savedNote';
 import { clientLogger } from '../utils/clientLogger';
+
+const NOTHING = { title: '', content: '', version: 0 };
+const uuidOf = (newId: string) => newId.slice('new:'.length);
+
+/** La app se oculta o se cierra: se apunta lo que aún no ha llegado a la copia del teléfono. */
+const keepLastWords = () => {
+  const { store: copy } = phone.state();
+  if (!copy?.isOpen) return;
+  for (const { base, fields } of draftStore.unsaved('notes')) {
+    const { id, title, content, version } = base;
+    noteDown(
+      copy.account,
+      isNewNoteId(id)
+        ? { id: uuidOf(id), fields, base: NOTHING, folder: waitingFolder(id) }
+        : { id, fields, base: baseOf({ title: title ?? '', content: content ?? '', version }) }
+    );
+  }
+};
 
 const imageError = (error: unknown) =>
   phone.state().store && unanswered(error) ? NO_CONNECTION : attachmentMessage(error);
@@ -69,6 +88,17 @@ export function useNotes(onCreated?: (newId: string, note: Note, queued: boolean
   const navigate = useNavigate();
   const location = useLocation();
   useEffect(() => () => cancelPrint(), [location.pathname, location.search]);
+  useEffect(() => {
+    const hidden = () => {
+      if (document.visibilityState === 'hidden') keepLastWords();
+    };
+    document.addEventListener('visibilitychange', hidden);
+    window.addEventListener('pagehide', keepLastWords);
+    return () => {
+      document.removeEventListener('visibilitychange', hidden);
+      window.removeEventListener('pagehide', keepLastWords);
+    };
+  }, []);
   const current = useRef({ notes, trashNotes, markedNotes, location, live: true });
   current.current = { notes, trashNotes, markedNotes, location, live: true };
   useEffect(() => {
@@ -164,10 +194,9 @@ export function useNotes(onCreated?: (newId: string, note: Note, queued: boolean
       const attachmentIds = waitingImages(id);
       const text = { title: fields.title ?? '', content: fields.content ?? '' };
       // Nace con el id del borrador: si se pierde la respuesta y se repite, no salen dos notas.
-      const uuid = id.slice('new:'.length);
+      const uuid = uuidOf(id);
       const queue = async () => {
-        const base = { title: '', content: '', version: 0 };
-        const note = await copy!.save(uuid, text, base, waitingFolder(id));
+        const note = await copy!.save(uuid, text, NOTHING, waitingFolder(id));
         void sync?.request();
         if (epoch === draftStore.epoch()) onCreated?.(id, note, true);
         return note;

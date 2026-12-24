@@ -175,6 +175,14 @@ export const draftStore = {
     };
   },
   snapshot: () => revision,
+  /** Lo escrito que aún no se ha guardado, aunque haya otro guardado en marcha. */
+  unsaved: (scope: string): Pick<DraftEntry, 'base' | 'fields'>[] =>
+    Array.from(entries.values()).filter(
+      entry =>
+        entry.key.startsWith(`${scope}:`) &&
+        Object.keys(entry.fields).length > 0 &&
+        !(isNewNoteId(entry.base.id) && isBlank(entry))
+    ),
   /** La nota sigue con otro id: lo que se escribe en el editor abierto va detrás de ella. */
   moved(from: string, to: string) {
     const old = resolve(`notes:${from}`);

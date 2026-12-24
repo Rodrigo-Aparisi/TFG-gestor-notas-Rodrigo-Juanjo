@@ -299,6 +299,20 @@ it('la franja y la cola dicen lo que falta por subir, y al volver avisa una vez'
   expect(screen.queryByText('Sin conexión')).toBeNull();
 });
 
+it('al cerrarse la app se apunta lo escrito aunque no dé tiempo a guardarlo', async () => {
+  await show();
+  await cut();
+  newNote();
+  writeNote('a medias');
+  window.dispatchEvent(new Event('pagehide'));
+  // Aún no ha corrido nada más: es lo que queda si la app muere aquí.
+  const kept = Object.keys(localStorage).filter(key => key.startsWith('olympus.phone-last.ana.'));
+  expect(kept).toHaveLength(1);
+  expect(JSON.parse(localStorage.getItem(kept[0])!).fields.content).toBe('a medias');
+  await waitFor(() => expect(localStorage.getItem(kept[0])).toBeNull());
+  expect(phone.state().store!.pending()).toMatchObject([{ content: 'a medias', create: true }]);
+});
+
 it('una nota cambiada en dos sitios enseña las dos y guarda las dos en su carpeta', async () => {
   casa.push('a');
   await show();

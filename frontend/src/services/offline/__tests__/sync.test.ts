@@ -42,6 +42,51 @@ afterEach(async () => {
   await destroyDb('ana');
 });
 
+describe('cerrar a mitad de un guardado', () => {
+  const KEY = 'olympus.phone-last.ana.';
+  /** Lo que deja en el disco una app que muere sin acabar de guardar. */
+  const dies = (id: string, fields: object, base: object) =>
+    localStorage.setItem(KEY + id, JSON.stringify({ id, fields, base }));
+  const left = () => Object.keys(localStorage).filter(key => key.startsWith(KEY));
+
+  it('apunta lo escrito en el acto y lo borra cuando ya está guardado', async () => {
+    const saving = write('n', 'Nueva', 'texto');
+    expect(left()).toEqual([`${KEY}n`]);
+    await saving;
+    expect(left()).toEqual([]);
+  });
+
+  it('al abrir termina el guardado, de una nota nueva o de una que ya estaba', async () => {
+    server.put('a', 'Compra', 'pan');
+    await full();
+    dies('n', { title: 'Nueva', content: 'texto' }, NEW);
+    dies('a', { content: 'pan y leche' }, baseOf(store.note('a')!));
+    await restart();
+    expect(store.note('n')).toMatchObject({ title: 'Nueva', content: 'texto' });
+    expect(store.note('a')).toMatchObject({ title: 'Compra', content: 'pan y leche' });
+    expect(left()).toEqual([]);
+    await up();
+    expect(store.pending()).toEqual([]);
+    expect(titles()).toEqual(['Compra', 'Nueva']);
+  });
+
+  it('un guardado que acaba no borra algo más nuevo que se apuntó mientras tanto', async () => {
+    const saving = write('n', 'Nueva', '');
+    dies('n', { title: 'Nueva', content: 'lo último' }, NEW);
+    await saving;
+    expect(left()).toEqual([`${KEY}n`]);
+    await restart();
+    expect(store.note('n')).toMatchObject({ title: 'Nueva', content: 'lo último' });
+  });
+
+  it('borrar la copia también borra lo apuntado', async () => {
+    dies('n', { title: 'Nueva' }, NEW);
+    store.close();
+    await destroyDb('ana');
+    expect(left()).toEqual([]);
+  });
+});
+
 describe('subir', () => {
   it('guarda sin conexión, sobrevive a cerrar la app y sube al volver', async () => {
     server.put('a', 'Compra');

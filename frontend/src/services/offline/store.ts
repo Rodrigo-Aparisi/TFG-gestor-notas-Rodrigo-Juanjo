@@ -1,6 +1,7 @@
 import type { Note } from '../../types';
 import { withSaved } from '../../utils/savedNote';
 import { ask, type Copy, type Pending, PhoneDb, type SavedImage, type Text, type Tx } from './db';
+import { leftBehind, noteDown, wordsSaved } from './lastWords';
 
 export type SavedNote = Partial<Note> & Pick<Note, 'id'>;
 export type Choice = 'both' | 'mine' | 'other';
@@ -64,6 +65,9 @@ export class PhoneStore {
   static async open(account: string): Promise<PhoneStore> {
     const store = new PhoneStore(new PhoneDb(account));
     await store.reload();
+    // Se cerró la app a mitad de un guardado: se termina ahora.
+    for (const { id, fields, base, folder } of leftBehind(account))
+      await store.save(id, fields, base, folder).catch(() => undefined);
     store.pulledAt = await store.get<number>('pulled');
     store.complete = !!store.pulledAt;
     if (typeof BroadcastChannel !== 'undefined') {
@@ -203,7 +207,8 @@ export class PhoneStore {
    * escribió: si no hay copia ni nada pendiente y viene con versión 0, es una nota nueva.
    */
   async save(id: string, fields: Partial<Text>, base: Base, folder?: string): Promise<Note> {
-    await this.change([id], async tx => {
+    noteDown(this.account, { id, fields, base, folder });
+    const saved = await this.change([id], async tx => {
       const at = Date.now();
       const copy = await ask<Copy | undefined>(tx.notes.get(id));
       let entry = await ask<Pending | undefined>(tx.queue.get(id));
@@ -220,7 +225,9 @@ export class PhoneStore {
       else Object.assign(next, text);
       if (folder) next.folder = folder;
       this.write(tx, next);
+      return text;
     });
+    wordsSaved(this.account, id, saved);
     const note = this.note(id);
     if (note) return note;
     // Está de camino a la papelera: se guarda igual, pero ya no sale en la lista.
