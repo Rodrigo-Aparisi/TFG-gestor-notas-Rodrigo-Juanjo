@@ -16,8 +16,8 @@ import '../../styles/phone.css';
 
 const DONE: Record<Choice, string> = {
   both: 'Guardadas las dos, una al lado de la otra',
-  mine: 'Se queda la de este teléfono',
-  other: 'Se queda la del ordenador',
+  mine: 'Se queda la de este dispositivo',
+  other: 'Se queda la del otro dispositivo',
 };
 type Side = 'mine' | 'other';
 interface Line {
@@ -113,10 +113,10 @@ export function ClashView({
           {noteTitle(seen)}
           {titles && <small className="clash-only">Solo aquí</small>}
         </h2>
-        <p>Mientras estabas sin conexión, esta nota cambió también en el ordenador.</p>
+        <p>Mientras estabas sin conexión, esta nota cambió también en otro dispositivo.</p>
         <div className="clash-sides" role="group" aria-label="Qué versión ves">
-          {tab('mine', 'Este teléfono', entry.changed)}
-          {tab('other', 'Ordenador', Date.parse(other.updated_at))}
+          {tab('mine', 'Este dispositivo', entry.changed)}
+          {tab('other', 'Otro dispositivo', Date.parse(other.updated_at))}
         </div>
         <div className="clash-text">
           {lines[side].map((line, index) => (
@@ -137,10 +137,10 @@ export function ClashView({
           Guardar las dos
         </button>
         <button type="button" disabled={busy} onClick={() => void choose('mine')}>
-          Usar la de este teléfono
+          Usar la de este dispositivo
         </button>
         <button type="button" disabled={busy} onClick={() => void choose('other')}>
-          Usar la del ordenador
+          Usar la del otro dispositivo
         </button>
         <small>La que no uses queda en el historial de la nota.</small>
       </div>

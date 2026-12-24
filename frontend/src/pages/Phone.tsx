@@ -17,7 +17,7 @@ import '../styles/phone.css';
 const megas = (bytes: number) =>
   `${(bytes / 1_000_000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} MB`;
 
-/** Lo que Olympus guarda en este teléfono, y cómo quitarlo. */
+/** Lo que Olympus guarda en este dispositivo, y cómo quitarlo. */
 const Phone: React.FC = () => {
   const { user } = useAuth();
   const logout = useLogout();
@@ -55,7 +55,7 @@ const Phone: React.FC = () => {
       const accepted = await confirmDialog({
         title: 'Dejar de guardar notas aquí',
         message:
-          'Se borra la copia de este teléfono. En tu cuenta no cambia nada, pero sin conexión no verás tus notas.',
+          'Se borra la copia de este dispositivo. En tu cuenta no cambia nada, pero sin conexión no verás tus notas.',
         confirmText: 'Borrar la copia',
         cancelText: 'Seguir guardándolas',
         danger: true,
@@ -79,7 +79,7 @@ const Phone: React.FC = () => {
 
   return (
     <div className="phone-page">
-      <h1>En este teléfono</h1>
+      <h1>En este dispositivo</h1>
       <div className="phone-group">
         <Switch
           label="Guardar mis notas aquí"
@@ -134,8 +134,8 @@ const Phone: React.FC = () => {
       </div>
       {on && (
         <p className="phone-note">
-          Quien pueda desbloquear este teléfono puede leer lo que se guarda aquí. Al cerrar sesión
-          se borra.
+          Quien pueda desbloquear este dispositivo puede leer lo que se guarda aquí. Al cerrar
+          sesión se borra.
         </p>
       )}
       <PushSettings onInstall={() => void install()} />

@@ -140,7 +140,7 @@ export function Sidebar({ page, onNewNote, onHoldNew, week }: BarProps) {
         {(mode === 'on' || installed() || pushHere) && (
           <Link to="/phone" className="nav-item" aria-current={current(page === '/phone')}>
             <FaMobileAlt aria-hidden />
-            <span className="nav-name">En este teléfono</span>
+            <span className="nav-name">En este dispositivo</span>
           </Link>
         )}
       </div>

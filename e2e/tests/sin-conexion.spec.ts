@@ -98,7 +98,7 @@ test('sin red la app abre, guarda lo escrito aunque se cierre y al volver lo sub
   await contentOf(page).click();
   await page.keyboard.press('Control+End');
   await page.keyboard.type('\nHuevos');
-  await expect(editorOf(page)).toContainText('Guardado en el teléfono');
+  await expect(editorOf(page)).toContainText('Guardado en este dispositivo');
   await shot(page, '1-editor');
   await closeNote(page);
   await newNoteButton(page).click();
@@ -157,7 +157,7 @@ test('si la nota cambió también en el ordenador se ven las dos y no se pierde 
   await contentOf(page).click();
   await page.keyboard.press('Control+End');
   await page.keyboard.type('\nHuevos');
-  await expect(editorOf(page)).toContainText('Guardado en el teléfono');
+  await expect(editorOf(page)).toContainText('Guardado en este dispositivo');
   await closeNote(page);
   const edited = await request.put(`/api/notes/${note.id}`, {
     headers,

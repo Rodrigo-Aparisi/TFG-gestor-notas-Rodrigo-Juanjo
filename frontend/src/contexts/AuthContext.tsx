@@ -42,7 +42,7 @@ async function leavePhone(account: string): Promise<boolean> {
     const accepted = await confirmDialog({
       title: 'No se sabe si queda algo por subir',
       message:
-        'Las notas guardadas en este teléfono no se pueden abrir ahora. Si cierras la sesión, se borran, y lo que no se haya subido no se puede recuperar.',
+        'Las notas guardadas en este dispositivo no se pueden abrir ahora. Si cierras la sesión, se borran, y lo que no se haya subido no se puede recuperar.',
       confirmText: 'Cerrar sesión y borrarlas',
       cancelText: 'Seguir con la sesión abierta',
       danger: true,
@@ -61,7 +61,7 @@ async function leavePhone(account: string): Promise<boolean> {
   const accepted = await confirmDialog({
     title: one ? 'Queda 1 cambio por subir' : `Quedan ${count} cambios por subir`,
     message:
-      'Solo están en este teléfono. Si cierras la sesión ahora, se borran y no se pueden recuperar.',
+      'Solo están en este dispositivo. Si cierras la sesión ahora, se borran y no se pueden recuperar.',
     items: [
       ...pending.map(entry => noteTitle(shown(entry))),
       ...received.map(({ title, text, url }) => title || text || url || 'Foto compartida'),

@@ -63,7 +63,7 @@ export function PhoneStrip() {
           rejected.length === 1
             ? 'Una nota no se ha podido subir'
             : `${rejected.length} notas no se han podido subir`,
-        detail: 'Sigue guardado en este teléfono',
+        detail: 'Sigue guardado en este dispositivo',
         action: 'Ver',
         alert: true,
       };

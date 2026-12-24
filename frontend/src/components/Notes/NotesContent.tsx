@@ -120,7 +120,9 @@ const NotesContent: React.FC<NotesContentProps> = ({
           {noCopy ? (
             <>
               <h2>Aquí no hay notas guardadas</h2>
-              <p>Has elegido no guardar copia en este teléfono. Se verán al volver la conexión.</p>
+              <p>
+                Has elegido no guardar copia en este dispositivo. Se verán al volver la conexión.
+              </p>
             </>
           ) : (
             <p>{loadError}</p>

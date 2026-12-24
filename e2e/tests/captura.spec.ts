@@ -158,7 +158,7 @@ test('sin red, lo compartido y lo escrito esperan en el teléfono y suben una so
 
   await context.setOffline(true);
   await shareTo(page, { text: 'Leído en el metro' }, [300]);
-  await expect(page.getByText('Guardado en el teléfono').first()).toBeVisible();
+  await expect(page.getByText('Guardado en este dispositivo').first()).toBeVisible();
   await shot(page, '5-sin-red');
   await page.goto('/quick?list=1');
   await page.getByRole('textbox', { name: 'Texto' }).fill('Pan\nLeche');

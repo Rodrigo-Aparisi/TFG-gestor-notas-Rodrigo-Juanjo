@@ -302,7 +302,7 @@ it('la franja y la cola dicen lo que falta por subir, y al volver avisa una vez'
   expect(await screen.findByText(/Tus notas, como estaban/)).toBeInTheDocument();
   fireEvent.click(await card('Compra'));
   await write('pan y leche');
-  await screen.findByText('en el teléfono');
+  await screen.findByText('en este dispositivo');
   expect(screen.getByText(/Para añadir recordatorios hace falta conexión/)).toBeInTheDocument();
   expect(screen.queryByText(/No se pudieron cargar los recordatorios/)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Cerrar nota' }));
@@ -354,7 +354,7 @@ it('una nota cambiada en dos sitios enseña las dos y guarda las dos en su carpe
   expect(within(mine).getByText('Solo aquí')).toBeInTheDocument();
   expect(within(screen.getByText('pan')).queryByText('Solo aquí')).toBeNull();
   expect(screen.queryByText('huevos')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: /^Ordenador/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^Otro dispositivo/ }));
   expect(within(screen.getByText('huevos')).getByText('Solo aquí')).toBeInTheDocument();
   await act(
     async () => void fireEvent.click(screen.getByRole('button', { name: 'Guardar las dos' }))
@@ -374,7 +374,9 @@ it('quedarse con la de este teléfono la sube y vuelve al editor', async () => {
   await clash();
   await act(
     async () =>
-      void fireEvent.click(await screen.findByRole('button', { name: 'Usar la de este teléfono' }))
+      void fireEvent.click(
+        await screen.findByRole('button', { name: 'Usar la de este dispositivo' })
+      )
   );
   await waitFor(() => expect(noteValue()).toBe('pan\nleche'));
   await waitFor(() => expect(server.text('a')).toBe('Compra|pan\nleche'));

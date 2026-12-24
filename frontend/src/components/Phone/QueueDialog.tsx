@@ -27,8 +27,8 @@ export function QueueDialog({ onClose }: { onClose: () => void }) {
         <p>No queda nada por subir.</p>
       ) : !progress?.reachable ? (
         <p>
-          Está guardado en este teléfono. Subirá solo al volver la conexión, aunque cierres la app
-          antes: basta con volver a abrirla.
+          Está guardado en este dispositivo. Subirá solo al volver la conexión, aunque cierres la
+          app antes: basta con volver a abrirla.
         </p>
       ) : (
         waiting && <p>Subiendo en orden.</p>

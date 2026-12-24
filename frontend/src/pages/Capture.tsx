@@ -176,7 +176,7 @@ function Arrival({ id }: { id: string }) {
     </>
   );
   const here = (
-    <Status icon={<FaMobileAlt />} title="Guardado en el teléfono">
+    <Status icon={<FaMobileAlt />} title="Guardado en este dispositivo">
       Subirá solo al volver la conexión. Ya puedes volver a lo que hacías.
     </Status>
   );

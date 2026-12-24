@@ -45,7 +45,7 @@ export default function SaveStatus<T extends DraftNote>({
         <p className="saving-indicator saved-here">
           <FaMobileAlt aria-hidden="true" />
           <b>Guardado</b>
-          <span> en el teléfono</span>
+          <span> en este dispositivo</span>
         </p>
       )}
       {stored && upload === 'uploading' && <p className="saving-indicator">Subiendo...</p>}

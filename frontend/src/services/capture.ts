@@ -69,7 +69,7 @@ export async function fitPhoto(photo: Blob): Promise<Blob> {
     bitmap = await createImageBitmap(photo);
   } catch {
     if (known) return photo;
-    throw new PhotoError('Este teléfono no sabe abrir esa foto');
+    throw new PhotoError('Este dispositivo no sabe abrir esa foto');
   }
   try {
     const { width, height } = bitmap;

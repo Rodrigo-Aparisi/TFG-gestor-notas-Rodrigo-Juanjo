@@ -97,7 +97,9 @@ export function PushOffer() {
                     localStorage.setItem(DISMISSED, 'visto');
                     setDismissed(true);
                     close();
-                    toast('Puedes activarlos cuando quieras en En este teléfono', { id: 'push' });
+                    toast('Puedes activarlos cuando quieras en En este dispositivo', {
+                      id: 'push',
+                    });
                   }}
                 >
                   Ahora no

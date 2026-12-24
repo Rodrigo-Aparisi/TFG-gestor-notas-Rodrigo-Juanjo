@@ -6,7 +6,7 @@ interface SwitchProps {
   onChange: (on: boolean) => void;
 }
 
-/** Una fila de "En este teléfono" que se enciende y se apaga. */
+/** Una fila de "En este dispositivo" que se enciende y se apaga. */
 export function Switch({ label, detail, on, disabled, onChange }: SwitchProps) {
   return (
     <button

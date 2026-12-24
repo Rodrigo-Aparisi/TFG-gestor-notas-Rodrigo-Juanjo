@@ -220,7 +220,7 @@ it('sin copia y sin conexión espera en el teléfono, y entra al volver', async 
   await share(ID, { text: 'pan', accepted: true });
   api.server.online = false;
   await show(`/capture?id=${ID}`);
-  await screen.findByRole('heading', { name: 'Guardado en el teléfono' });
+  await screen.findByRole('heading', { name: 'Guardado en este dispositivo' });
   expect(await shared.list()).toHaveLength(1);
   api.server.online = true;
   await act(async () => void window.dispatchEvent(new Event('online')));

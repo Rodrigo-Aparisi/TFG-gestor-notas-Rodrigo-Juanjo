@@ -8,7 +8,7 @@ const UNDER_MORE: Record<string, string> = {
   '/trash': 'Papelera',
   '/settings': 'Mi cuenta',
   '/quick-capture': 'Captura rápida',
-  '/phone': 'En este teléfono',
+  '/phone': 'En este dispositivo',
   '/templates': 'Plantillas',
 };
 
@@ -65,7 +65,7 @@ export function BottomBar({
             },
             { label: 'Papelera', onSelect: () => navigate('/trash') },
             { label: 'Captura rápida', onSelect: () => navigate('/quick-capture') },
-            { label: 'En este teléfono', onSelect: () => navigate('/phone') },
+            { label: 'En este dispositivo', onSelect: () => navigate('/phone') },
             { label: 'Mi cuenta', onSelect: () => navigate('/settings') },
             { label: 'Cerrar sesión', onSelect: onLogout },
           ]}

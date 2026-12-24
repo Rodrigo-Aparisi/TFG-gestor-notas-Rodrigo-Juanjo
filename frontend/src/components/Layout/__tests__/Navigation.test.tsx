@@ -197,7 +197,7 @@ it('«Más» lleva a la papelera, a la copia del teléfono, a la cuenta y a la s
     'PlantillasLas tuyas y la de cada día',
     'Papelera',
     'Captura rápida',
-    'En este teléfono',
+    'En este dispositivo',
     'Mi cuenta',
     'Cerrar sesión',
   ]);
