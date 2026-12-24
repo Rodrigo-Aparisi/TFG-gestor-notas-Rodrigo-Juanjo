@@ -2,6 +2,12 @@ import type { Reminder, ReminderInput, ReminderStep, RepeatInput } from '../../t
 import { atTime, dayOf, isPending, timeOf } from './reminderDates';
 import { isoWeekday, minGapDays, nextDate, RepeatFrequency, RepeatRule } from './repeat';
 
+export interface Via {
+  push: boolean;
+  email: boolean;
+}
+export const NO_VIA: Via = { push: false, email: false };
+
 /** Lo que se está escribiendo en el editor. */
 export interface ReminderFields {
   title: string;
@@ -10,8 +16,10 @@ export interface ReminderFields {
   /** null: todo el día. */
   time: string | null;
   repeat: { freq: RepeatFrequency; every: number; days: number[]; until: string | null } | null;
-  /** Minutos antes con hora, días antes si es de todo el día; null: sin correo. */
+  /** Minutos antes con hora, días antes si es de todo el día; null: sin aviso. */
   notice: number | null;
+  /** Por dónde llega el aviso. Sin aviso, ninguna de las dos. */
+  via: Via;
   folderId: number | null;
   note: Reminder['note'];
   steps: ReminderStep[];
@@ -24,6 +32,7 @@ export const newFields = (draft: ReminderDraft): ReminderFields => ({
   time: null,
   repeat: null,
   notice: null,
+  via: NO_VIA,
   folderId: null,
   note: null,
   steps: [],
@@ -44,8 +53,12 @@ export const fieldsOf = (reminder: Reminder): ReminderFields => {
       days: repeat.days ?? [isoWeekday(day)],
       until: repeat.until,
     },
-    // Sin elegir, el correo sale una hora antes o el día antes.
-    notice: reminder.sendEmail ? (reminder.noticeBefore ?? (hasTime ? 60 : 1)) : null,
+    // Sin elegir, el aviso sale una hora antes o el día antes.
+    notice:
+      reminder.sendEmail || reminder.sendPush
+        ? (reminder.noticeBefore ?? (hasTime ? 60 : 1))
+        : null,
+    via: { push: reminder.sendPush, email: reminder.sendEmail },
     folderId: reminder.folderId,
     note,
     steps: reminder.steps,
@@ -75,11 +88,11 @@ const TIMED: [number, string][] = [
   [0, 'A la hora'],
   [15, '15 minutos antes'],
   [60, '1 hora antes'],
-  [1440, '1 día antes'],
+  [1440, 'Un día antes'],
 ];
 const ALL_DAY: [number, string][] = [
-  [0, 'Ese día a las 9:00'],
-  [1, 'El día antes a las 9:00'],
+  [0, 'El mismo día, a las 9:00'],
+  [1, 'Un día antes, a las 9:00'],
   [7, 'Una semana antes'],
 ];
 /** Los avisos que caben: en una serie de todo el día, ninguno llega antes de la vez anterior. */
@@ -94,6 +107,40 @@ const fitNotice = (fields: ReminderFields): ReminderFields => {
   const fits = noticesFor(fields).filter(([before]) => before <= notice);
   return { ...fields, notice: fits[fits.length - 1]?.[0] ?? 0 };
 };
+
+/** Elegir cuándo sin haber elegido por dónde pone `usual`; quitar el aviso quita las dos vías. */
+export const setNotice = (
+  fields: ReminderFields,
+  notice: number | null,
+  usual: Via
+): ReminderFields => ({
+  ...fields,
+  notice,
+  via: notice === null ? NO_VIA : fields.via.push || fields.via.email ? fields.via : usual,
+});
+/** Sin ninguna vía no hay aviso; elegir una cuando no lo había lo pone a su hora. */
+export const setVia = (fields: ReminderFields, change: Partial<Via>): ReminderFields => {
+  const via = { ...fields.via, ...change };
+  if (!via.push && !via.email) return { ...fields, via, notice: null };
+  return { ...fields, via, notice: fields.notice ?? 0 };
+};
+/**
+ * El aviso de uno nuevo si nadie lo toca: a su hora por teléfono y correo, si la cuenta tiene algún
+ * aparato con avisos. El de hoy sin hora no avisa cuando ya han pasado las 9: saldría al guardarlo.
+ */
+export const usualNotice = (
+  { day, time }: Pick<ReminderFields, 'day' | 'time'>,
+  devices: boolean,
+  now: Date
+): Pick<ReminderFields, 'notice' | 'via'> =>
+  devices && (time !== null || atTime(day, '09:00') > now)
+    ? { notice: 0, via: { push: true, email: true } }
+    : { notice: null, via: NO_VIA };
+
+export const withUsual = (fields: ReminderFields, devices: boolean, now: Date): ReminderFields => ({
+  ...fields,
+  ...usualNotice(fields, devices, now),
+});
 
 /** De minutos antes de su hora a días antes. */
 export const allDayNotice = (minutes: number): number => (minutes === 1440 ? 1 : 0);
@@ -185,8 +232,9 @@ export const inputOf = (
       hasTime: fields.time !== null,
     }),
     // El aviso depende de la hora y de cada cuánto se repite: van juntos.
-    ...(changed('notice', 'time', 'repeat') && {
-      sendEmail: fields.notice !== null,
+    ...(changed('notice', 'via', 'time', 'repeat') && {
+      sendEmail: fields.notice !== null && fields.via.email,
+      sendPush: fields.notice !== null && fields.via.push,
       ...(fields.notice !== null && { noticeBefore: fields.notice }),
     }),
     ...(changed('repeat') && (before || fields.repeat) && { repeat: repeatInput(fields) }),
@@ -200,7 +248,7 @@ const TOGETHER: (keyof ReminderFields)[][] = [
   ['title'],
   ['description'],
   ['day'],
-  ['time', 'notice'],
+  ['time', 'notice', 'via'],
   ['repeat'],
   ['folderId'],
   ['note'],

@@ -10,6 +10,7 @@ import { EMPTY_DRAFT, QuickAdd } from '../components/Reminders/QuickAdd';
 import {
   addDays,
   dayOf,
+  dueOf,
   isDay,
   isLate,
   isPending,
@@ -152,7 +153,7 @@ export default function Reminders() {
     (from: string, to: string) => {
       const days = new Set<string>();
       for (const reminder of reminders.filter(isPending)) {
-        const own = dayOf(reminder.dateTime);
+        const own = dayOf(dueOf(reminder).dateTime);
         if (own >= from && own <= to) days.add(own);
         nextTimes(reminder, from, to).forEach(next => days.add(next));
       }

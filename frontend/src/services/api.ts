@@ -3,7 +3,15 @@ import { getFriendlyErrorMessage } from '../utils/errorMessages';
 import { acceptMedia } from '../utils/mediaDescriptor';
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { authService } from './auth';
-import type { BatchItem, Reminder, ReminderChange, ReminderInput, User } from '../types';
+import type {
+  BatchItem,
+  PushAccount,
+  PushSettings,
+  Reminder,
+  ReminderChange,
+  ReminderInput,
+  User,
+} from '../types';
 import { authEvents, emitSessionExpired, PRIVATE_SESSION_CLOSED_EVENT } from '../utils/authEvents';
 import { isSessionClosedError, sessionClosedError, tokenStore } from './tokenStore';
 import { endsSession } from './offline/phoneSession';
@@ -449,14 +457,15 @@ export const noteService = {
 };
 
 // Servicios de calendario
-type Wire<T> = Omit<T, 'dateTime' | 'createdAt' | 'updatedAt'> &
-  Record<'dateTime' | 'createdAt' | 'updatedAt', string>;
+type Wire<T> = Omit<T, 'dateTime' | 'snoozedUntil' | 'createdAt' | 'updatedAt'> &
+  Record<'dateTime' | 'createdAt' | 'updatedAt', string> & { snoozedUntil: string | null };
 type WireReminder = Wire<Reminder>;
 
 /** Las fechas llegan como texto ISO. */
 const toReminder = (wire: WireReminder): Reminder => ({
   ...wire,
   dateTime: new Date(wire.dateTime),
+  snoozedUntil: wire.snoozedUntil ? new Date(wire.snoozedUntil) : null,
   createdAt: new Date(wire.createdAt),
   updatedAt: new Date(wire.updatedAt),
 });
@@ -548,6 +557,14 @@ export const calendarService = {
   updateReminderStatus: async (id: string, statusId: number): Promise<ReminderChange> =>
     toChange((await api.patch(`/reminders/${id}/status`, { statusId })).data),
 
+  /** Vuelve a avisar a esa hora, sin mover la fecha. null: ya no está pospuesto. */
+  snoozeReminder: async (id: string, until: Date | null): Promise<Reminder> => {
+    const { data } = await api.patch<{ reminder: WireReminder }>(`/reminders/${id}/snooze`, {
+      until,
+    });
+    return toReminder(data.reminder);
+  },
+
   setStep: async (id: string, stepId: string, done: boolean): Promise<Reminder> => {
     const { data } = await api.patch<{ reminder: WireReminder }>(
       `/reminders/${id}/steps/${stepId}`,
@@ -570,6 +587,22 @@ export const calendarService = {
 };
 
 // Servicios de cuenta
+/** Los avisos en los aparatos de la cuenta. */
+export const pushApi = {
+  get: async (): Promise<PushAccount> => (await api.get<PushAccount>('/push')).data,
+  add: async (device: {
+    endpoint: string;
+    p256dh: string;
+    auth: string;
+    name: string;
+  }): Promise<PushAccount & { deviceId: string }> => (await api.post('/push/devices', device)).data,
+  remove: async (id: string): Promise<void> => void (await api.delete(`/push/devices/${id}`)),
+  configure: async (patch: Partial<PushSettings>): Promise<void> =>
+    void (await api.put('/push/settings', patch)),
+  test: async (deviceId: string): Promise<void> =>
+    void (await api.post('/push/test', { deviceId })),
+};
+
 export const accountService = {
   updateUser: async (userData: UpdateUserData): Promise<UpdateResponse> => {
     try {

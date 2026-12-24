@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { dayName, dayOf, isPending } from '../components/Reminders/reminderDates';
+import { dayName, dayOf, isPending, timeOf } from '../components/Reminders/reminderDates';
 import { calendarService } from '../services/api';
 import { isSessionClosedError, sessionClosedError, tokenStore } from '../services/tokenStore';
 import { undoToast } from '../services/undoToast';
@@ -128,6 +128,26 @@ export function useReminderActions(reload: () => Promise<void>) {
     [quick]
   );
 
+  /** Vuelve a avisar entonces. Deshacer lo deja como estaba. */
+  const snooze = useCallback(
+    (reminder: Reminder, until: Date) =>
+      quick([reminder.id], 'No se pudo posponer el recordatorio', async () => {
+        const setUntil = (value: Date | null) =>
+          send(reminder, async () => ({
+            reminder: await calendarService.snoozeReminder(reminder.id, value),
+          }));
+        await setUntil(until);
+        const day = dayName(dayOf(until), dayOf(new Date())).toLowerCase();
+        undoToast({
+          id: 'undo-reminder',
+          text: `Te lo recuerdo: ${day}, ${timeOf(until)}`,
+          undo: async () => void (await setUntil(reminder.snoozedUntil)),
+          failed: 'No se pudo deshacer',
+        });
+      }),
+    [quick]
+  );
+
   /** Varios de una vez, o ninguno. Deshacer deja cada uno como estaba. */
   const batch = useCallback(
     (reminders: readonly Reminder[], items: BatchItem[], text: string) =>
@@ -236,7 +256,8 @@ export function useReminderActions(reload: () => Promise<void>) {
       );
       return;
     }
-    const { title, dateTime, hasTime, sendEmail, statusId, noticeBefore, folderId } = reminder;
+    const { title, dateTime, hasTime, sendEmail, sendPush, statusId, noticeBefore, folderId } =
+      reminder;
     undoToast({
       id: 'undo-reminder',
       text: 'Recordatorio borrado',
@@ -248,12 +269,13 @@ export function useReminderActions(reload: () => Promise<void>) {
             dateTime,
             hasTime,
             sendEmail,
+            sendPush,
             statusId,
             noticeBefore,
             folderId,
             noteId: reminder.note && !reminder.note.isDeleted ? reminder.noteId : null,
             steps: reminder.steps,
-            restore: { emailSent },
+            restore: { emailSent, snoozedUntil: reminder.snoozedUntil },
           }),
         }));
       },
@@ -261,5 +283,5 @@ export function useReminderActions(reload: () => Promise<void>) {
     });
   }, []);
 
-  return { busy, toggle, toggleStep, batch, refresh, create, save, remove };
+  return { busy, toggle, toggleStep, snooze, batch, refresh, create, save, remove };
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { atTime, addDays } from '../components/Reminders/reminderDates';
 import { calendarService } from '../services/api';
 import { cached, unlessOffline } from '../services/offline/phone';
+import { push } from '../services/push';
 import { isSessionClosedError, tokenStore } from '../services/tokenStore';
 import type { Reminder } from '../types';
 import { useBackOnline } from './usePhone';
@@ -103,6 +104,7 @@ export function useReminders({ from, to, search, today }: Wanted) {
   }, [load]);
 
   useBackOnline(() => void load());
+  useEffect(() => push.onReminders(() => void load()), [load]);
 
   const apply = useCallback(({ reminder, next, removedId }: Change) => {
     changes.current += 1;

@@ -330,6 +330,11 @@
   margin: 0;
 }
 
+.field-values .reminder-hint {
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
 .field-values select {
   width: auto;
   max-width: 100%;

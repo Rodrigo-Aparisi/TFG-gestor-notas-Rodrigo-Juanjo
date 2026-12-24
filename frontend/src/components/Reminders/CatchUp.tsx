@@ -4,7 +4,7 @@ import { useKeepFocus } from '../../hooks/useKeepFocus';
 import type { BatchItem, Reminder } from '../../types';
 import Dialog from '../Dialog';
 import { doneItem, type LateGroup, movedItem } from './late';
-import { addDays, dayName, dayOf, repeatText, timeOf } from './reminderDates';
+import { addDays, dayName, dayOf, dueOf, repeatText, timeOf } from './reminderDates';
 
 const times = (count: number) => (count === 1 ? '1 vez sin hacer' : `${count} veces sin hacer`);
 
@@ -13,8 +13,8 @@ export const groupDetail = ({ repeat, reminders }: LateGroup, today: string): st
   repeat ? `${repeatText(repeat, today)}, ${reminders.length} sin hacer` : times(reminders.length);
 /** "lun 21 dic", o "lun 21 dic a ayer" si son varios. */
 export const groupDays = ({ reminders }: LateGroup, today: string): string => {
-  const first = dayName(dayOf(reminders[0].dateTime), today);
-  const last = dayName(dayOf(reminders[reminders.length - 1].dateTime), today);
+  const first = dayName(dayOf(dueOf(reminders[0]).dateTime), today);
+  const last = dayName(dayOf(dueOf(reminders[reminders.length - 1]).dateTime), today);
   return first === last ? first : `${first} a ${last.toLowerCase()}`;
 };
 
@@ -71,8 +71,8 @@ export function CatchUp({
                   <span className="reminder-detail">
                     {group.loose
                       ? [
-                          dayName(dayOf(last.dateTime), today),
-                          last.hasTime && timeOf(last.dateTime),
+                          dayName(dayOf(dueOf(last).dateTime), today),
+                          dueOf(last).hasTime && timeOf(dueOf(last).dateTime),
                         ]
                           .filter(Boolean)
                           .join(', ')

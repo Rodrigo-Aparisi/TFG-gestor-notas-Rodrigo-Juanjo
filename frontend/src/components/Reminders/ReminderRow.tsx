@@ -1,9 +1,13 @@
 import { useId, useState } from 'react';
-import { FaCheck, FaRedo, FaStickyNote, FaTasks } from 'react-icons/fa';
+import { FaBell, FaCheck, FaRedo, FaStickyNote, FaTasks } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
 import type { Group, Reminder } from '../../types';
 import { noteTitle } from '../../utils/noteTitle';
-import { dayName, dayOf, isLate, isPending, repeatText, timeOf } from './reminderDates';
+import { dayName, dayOf, dueOf, isLate, isPending, repeatText, timeOf } from './reminderDates';
+
+/** Por dónde avisa; '' si no avisa. */
+export const viaText = ({ sendPush, sendEmail }: Pick<Reminder, 'sendPush' | 'sendEmail'>) =>
+  sendPush && sendEmail ? 'Teléfono y correo' : sendPush ? 'Teléfono' : sendEmail ? 'Correo' : '';
 
 /** El círculo que completa. Mientras se guarda ya se ve cambiado. */
 export function Check({
@@ -70,9 +74,11 @@ export function ReminderRow({
   const folder = reminder.folderId === null ? null : folders.get(String(reminder.folderId));
   const isStepDone = (step: Reminder['steps'][number]) =>
     step.done !== busy.has(`${reminder.id}/${step.id}`);
+  const due = dueOf(reminder);
+  const via = isPending(reminder) && viaText(reminder);
   const when = [
-    dated && dayName(dayOf(reminder.dateTime), today),
-    reminder.hasTime && timeOf(reminder.dateTime),
+    dated && dayName(dayOf(due.dateTime), today),
+    due.hasTime && timeOf(due.dateTime),
   ].filter(Boolean);
 
   return (
@@ -85,7 +91,7 @@ export function ReminderRow({
             {reminder.description && (
               <span className="reminder-detail">{reminder.description}</span>
             )}
-            {(reminder.repeat || folder) && (
+            {(reminder.repeat || folder || via) && (
               <span className="reminder-detail">
                 {reminder.repeat && (
                   <span>
@@ -96,6 +102,11 @@ export function ReminderRow({
                   <span>
                     <i className="folder-dot" style={{ backgroundColor: folder.color }} />
                     {folder.name}
+                  </span>
+                )}
+                {via && (
+                  <span>
+                    <FaBell aria-hidden /> {via}
                   </span>
                 )}
               </span>

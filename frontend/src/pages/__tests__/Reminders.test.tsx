@@ -37,6 +37,8 @@ const reminder = (id: string, more: Partial<Reminder> = {}): Reminder => ({
   dateTime: new Date(2030, 0, 10, 9),
   hasTime: true,
   sendEmail: true,
+  sendPush: false,
+  snoozedUntil: null,
   statusId: 1,
   noticeBefore: 60,
   folderId: null,

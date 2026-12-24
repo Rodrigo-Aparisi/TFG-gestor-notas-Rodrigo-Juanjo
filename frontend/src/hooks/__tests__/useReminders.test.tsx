@@ -2,6 +2,7 @@ import { act, render, renderHook, screen, waitFor } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import toast, { Toaster } from 'react-hot-toast';
 import { calendarService } from '../../services/api';
+import { push } from '../../services/push';
 import { tokenStore } from '../../services/tokenStore';
 import type { Reminder, ReminderInput } from '../../types';
 import { useReminders } from '../useReminders';
@@ -15,6 +16,7 @@ vi.mock('../../services/api', () => ({
     createReminder: vi.fn(),
     updateReminder: vi.fn(),
     updateReminderStatus: vi.fn(),
+    snoozeReminder: vi.fn(),
     setStep: vi.fn(),
     getReminder: vi.fn(),
     deleteReminder: vi.fn(),
@@ -29,6 +31,8 @@ const reminder = (id: string, more: Partial<Reminder> = {}): Reminder => ({
   dateTime: new Date(2030, 0, 10, 9),
   hasTime: true,
   sendEmail: true,
+  sendPush: false,
+  snoozedUntil: null,
   statusId: 1,
   noticeBefore: 60,
   folderId: null,
@@ -195,4 +199,26 @@ it('sin conexión conserva lo que ya se veía', async () => {
   await act(() => view.result.current.reload());
   expect(view.result.current.loadError).toBe('No se pudieron cargar los recordatorios');
   expect(ids(view)).toEqual(['a', 'b']);
+});
+
+it('posponer dice hasta cuándo, y deshacer lo deja como estaba', async () => {
+  const view = await start();
+  const before = new Date(2030, 0, 10, 9, 30);
+  const until = new Date(2030, 0, 10, 18);
+  api.snoozeReminder.mockImplementation(async (id, value) => reminder(id, { snoozedUntil: value }));
+
+  await act(() => view.result.current.snooze(reminder('a', { snoozedUntil: before }), until));
+  expect(view.result.current.byId.get('a')?.snoozedUntil).toEqual(until);
+  expect(await screen.findByText(/^Te lo recuerdo: .*18:00$/)).toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
+  expect(api.snoozeReminder).toHaveBeenLastCalledWith('a', before);
+  await waitFor(() => expect(view.result.current.byId.get('a')?.snoozedUntil).toEqual(before));
+});
+
+it('lo resuelto en un aviso vuelve a pedir la lista', async () => {
+  const view = await start();
+  api.getPending.mockResolvedValue({ reminders: [reminder('b')], more: false });
+  act(() => push.remindersChanged());
+  await waitFor(() => expect(ids(view)).toEqual(['b']));
 });

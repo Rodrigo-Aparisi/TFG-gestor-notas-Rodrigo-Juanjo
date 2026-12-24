@@ -5,6 +5,7 @@ import {
   atTime,
   byDate,
   dayOf,
+  dueOf,
   isLate,
   isPending,
   LETTERS,
@@ -65,12 +66,16 @@ interface Card {
 const cardsOf = (reminders: Reminder[], day: string): Card[] =>
   [
     ...reminders
-      .filter(reminder => dayOf(reminder.dateTime) === day)
+      .filter(reminder => dayOf(dueOf(reminder).dateTime) === day)
       .map(reminder => ({ reminder, next: false })),
     ...reminders
       .filter(reminder => isPending(reminder) && nextTimes(reminder, day, day).length > 0)
       .map(reminder => ({
-        reminder: { ...reminder, dateTime: atTime(day, timeOf(reminder.dateTime)) },
+        reminder: {
+          ...reminder,
+          dateTime: atTime(day, timeOf(reminder.dateTime)),
+          snoozedUntil: null,
+        },
         next: true,
       })),
   ].sort((a, b) => byDate(a.reminder, b.reminder));
@@ -78,7 +83,9 @@ const cardsOf = (reminders: Reminder[], day: string): Card[] =>
 function WeekCard({ reminder, next, actions }: Card & { actions: RowActions }) {
   const isBusy = actions.busy.has(reminder.id);
   const done = isPending(reminder) === isBusy;
-  const time = reminder.hasTime && timeOf(reminder.dateTime);
+  // La próxima vez de una serie sale a su hora, aunque esta se haya pospuesto.
+  const due = next ? reminder : dueOf(reminder);
+  const time = due.hasTime && timeOf(due.dateTime);
   const again = reminder.repeat && (
     <FaRedo role="img" aria-label={next ? 'Próxima vez' : 'Se repite'} />
   );

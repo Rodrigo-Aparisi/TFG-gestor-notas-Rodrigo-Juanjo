@@ -135,17 +135,47 @@ export const nextTimes = (reminder: Reminder, from: string, to: string): string[
 };
 
 export const isPending = (reminder: Reminder): boolean => reminder.statusId === 1;
+/**
+ * Cuándo toca: su fecha o, si se ha pospuesto a más tarde, la hora a la que vuelve a avisar.
+ * Posponer el aviso previo de una cita no cambia cuándo es la cita.
+ */
+export const dueOf = ({
+  dateTime,
+  hasTime,
+  snoozedUntil,
+}: Pick<Reminder, 'dateTime' | 'hasTime' | 'snoozedUntil'>): {
+  dateTime: Date;
+  hasTime: boolean;
+} =>
+  snoozedUntil && (hasTime ? snoozedUntil > dateTime : dayOf(snoozedUntil) >= dayOf(dateTime))
+    ? { dateTime: snoozedUntil, hasTime: true }
+    : { dateTime, hasTime };
+/** Cuándo suena su aviso: a la hora pospuesta o con la antelación elegida; todo el día, a las 9:00. */
+export const noticeAt = (
+  reminder: Pick<Reminder, 'dateTime' | 'hasTime' | 'snoozedUntil' | 'noticeBefore'>
+): Date => {
+  const { dateTime, hasTime } = dueOf(reminder);
+  if (hasTime && !(reminder.hasTime && dateTime === reminder.dateTime)) return dateTime;
+  return hasTime
+    ? new Date(+dateTime - (reminder.noticeBefore ?? 60) * 60_000)
+    : atTime(addDays(dayOf(dateTime), -(reminder.noticeBefore ?? 1)), '09:00');
+};
 /** Con hora, vence al llegar; todo el día, al acabar el día. */
 export const isLate = (reminder: Reminder, now: Date): boolean =>
-  isPending(reminder) &&
-  (reminder.hasTime ? reminder.dateTime <= now : dayOf(reminder.dateTime) < dayOf(now));
+  isPending(reminder) && isPast(dueOf(reminder), now);
+const isPast = ({ dateTime, hasTime }: { dateTime: Date; hasTime: boolean }, now: Date) =>
+  hasTime ? dateTime <= now : dayOf(dateTime) < dayOf(now);
 
 /** Por día y, dentro del día, los de todo el día antes que los que llevan hora. */
-export const byDate = (a: Reminder, b: Reminder): number =>
-  dayOf(a.dateTime).localeCompare(dayOf(b.dateTime)) ||
-  Number(a.hasTime) - Number(b.hasTime) ||
-  +a.dateTime - +b.dateTime ||
-  a.id.localeCompare(b.id);
+export const byDate = (a: Reminder, b: Reminder): number => {
+  const [one, two] = [dueOf(a), dueOf(b)];
+  return (
+    dayOf(one.dateTime).localeCompare(dayOf(two.dateTime)) ||
+    Number(one.hasTime) - Number(two.hasTime) ||
+    +one.dateTime - +two.dateTime ||
+    a.id.localeCompare(b.id)
+  );
+};
 
 export type ReminderSections = Record<'late' | 'today' | 'tomorrow' | 'week' | 'later', Reminder[]>;
 export const inSections = (reminders: Reminder[], now: Date): ReminderSections => {
@@ -154,7 +184,7 @@ export const inSections = (reminders: Reminder[], now: Date): ReminderSections =
   const tomorrow = addDays(today, 1);
   const sunday = addDays(weekStart(today), 6);
   for (const reminder of reminders.filter(isPending).sort(byDate)) {
-    const day = dayOf(reminder.dateTime);
+    const day = dayOf(dueOf(reminder).dateTime);
     if (isLate(reminder, now)) sections.late.push(reminder);
     else if (day === today) sections.today.push(reminder);
     else if (day === tomorrow) sections.tomorrow.push(reminder);

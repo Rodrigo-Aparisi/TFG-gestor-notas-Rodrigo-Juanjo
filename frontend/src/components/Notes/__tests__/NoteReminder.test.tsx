@@ -51,6 +51,8 @@ const saved = (more: Partial<Reminder> = {}): Reminder => ({
   noticeBefore: null,
   statusId: 1,
   sendEmail: false,
+  sendPush: false,
+  snoozedUntil: null,
   folderId: null,
   steps: [],
   repeat: null,

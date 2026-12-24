@@ -4,7 +4,7 @@ import type { RemindersData } from '../../hooks/useReminders';
 import type { Reminder } from '../../types';
 import { groupDays, groupDetail } from './CatchUp';
 import { LateGroup, lateGroups } from './late';
-import { byDate, dayOf, inSections, isPending, longDay, nextTimes } from './reminderDates';
+import { byDate, dayOf, dueOf, inSections, isPending, longDay, nextTimes } from './reminderDates';
 import { NextTimeRow, ReminderRow, RowActions } from './ReminderRow';
 
 const latestFirst = (a: Reminder, b: Reminder) =>
@@ -122,7 +122,7 @@ export function DayReminders({
   actions: RowActions;
 }) {
   const here = reminders
-    .filter(reminder => dayOf(reminder.dateTime) === day)
+    .filter(reminder => dayOf(dueOf(reminder).dateTime) === day)
     .sort((a, b) => Number(isPending(b)) - Number(isPending(a)) || byDate(a, b));
   const next = reminders.filter(
     reminder => isPending(reminder) && nextTimes(reminder, day, day).length > 0

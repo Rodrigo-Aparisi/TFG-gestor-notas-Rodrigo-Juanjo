@@ -161,6 +161,10 @@ export interface Reminder {
   dateTime: Date;
   hasTime: boolean;
   sendEmail: boolean;
+  /** Suena en los aparatos con avisos activados. */
+  sendPush: boolean;
+  /** Pospuesto: vuelve a avisar entonces. La fecha del recordatorio no se mueve. */
+  snoozedUntil: Date | null;
   statusId: number;
   /** Con hora, minutos antes; todo el día, días antes. null: el aviso de siempre. */
   noticeBefore: number | null;
@@ -188,6 +192,7 @@ export interface ReminderInput {
   dateTime: Date;
   hasTime: boolean;
   sendEmail?: boolean;
+  sendPush?: boolean;
   statusId?: number;
   noticeBefore?: number | null;
   folderId?: number | null;
@@ -195,8 +200,8 @@ export interface ReminderInput {
   steps?: ReminderStep[];
   /** Sin poner: no se toca. null: deja de repetirse. */
   repeat?: RepeatInput | null;
-  /** Solo al recuperar uno borrado: si su correo ya había salido, no sale otra vez. */
-  restore?: { emailSent: boolean };
+  /** Solo al recuperar uno borrado: si su aviso ya había salido, no sale otra vez. */
+  restore?: { emailSent: boolean; snoozedUntil?: Date | null };
 }
 
 type When = Pick<Reminder, 'dateTime' | 'hasTime' | 'noticeBefore'>;
@@ -234,4 +239,28 @@ export interface DraftNote {
   content: string;
   images: string[];
   attachments?: Attachment[];
+}
+
+/** Qué avisa a esta cuenta en sus aparatos. */
+export interface PushSettings {
+  reminders: boolean;
+  digest: boolean;
+  sharedNew: boolean;
+  sharedChanged: boolean;
+  showTitle: boolean;
+}
+export interface PushDevice {
+  id: string;
+  name: string;
+  kind: string;
+  /** El de esta sesión. */
+  current: boolean;
+  createdAt: string;
+  lastUsedAt: string;
+}
+export interface PushAccount {
+  /** null: el servidor no tiene llaves y los avisos no se ofrecen. */
+  publicKey: string | null;
+  settings: PushSettings | null;
+  devices: PushDevice[];
 }

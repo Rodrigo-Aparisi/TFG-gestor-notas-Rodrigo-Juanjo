@@ -22,6 +22,7 @@ import PrivateRoute from './components/PrivateRoute';
 import { ToastLimit } from './components/ToastLimit';
 import { SharedNotices } from './components/Inbox/SharedNotices';
 import { PhoneNotices } from './components/Phone/PhoneNotices';
+import { PushNotices } from './components/Phone/PushNotices';
 import { lazyPage } from './lazyPage';
 import './services/offline/events';
 import './services/offline/appShell';
@@ -145,6 +146,7 @@ function App() {
             />
             <ToastLimit />
             <PhoneNotices />
+            <PushNotices />
             <SharedNotices />
             <Shell>
               <main className="main-content">

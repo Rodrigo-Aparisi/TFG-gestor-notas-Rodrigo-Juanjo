@@ -42,6 +42,8 @@ describe('calendarService', () => {
     dateTime: at,
     hasTime: true,
     sendEmail: false,
+    sendPush: false,
+    snoozedUntil: null,
     statusId: 1,
     noticeBefore: null,
     folderId: null,

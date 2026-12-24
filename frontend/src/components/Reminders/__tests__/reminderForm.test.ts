@@ -1,4 +1,5 @@
 import type { Reminder } from '../../../types';
+import { atTime } from '../reminderDates';
 import {
   errorsIn,
   fieldsOf,
@@ -11,8 +12,11 @@ import {
   setDay,
   setEvery,
   setFrequency,
+  setNotice,
   setTime,
+  setVia,
   toggleWeekday,
+  usualNotice,
 } from '../reminderForm';
 
 // 2026-12-23 es miércoles.
@@ -31,6 +35,8 @@ const saved = (more: Partial<Reminder> = {}): Reminder => ({
   dateTime: new Date(2026, 11, 23, 12),
   hasTime: false,
   sendEmail: false,
+  sendPush: false,
+  snoozedUntil: null,
   statusId: 1,
   noticeBefore: null,
   folderId: null,
@@ -101,6 +107,7 @@ it('uno nuevo se envía entero, sin repetición si no se pidió', () => {
     dateTime: new Date(2026, 11, 23, 12),
     hasTime: false,
     sendEmail: false,
+    sendPush: false,
     folderId: null,
     noteId: null,
     steps: [],
@@ -113,6 +120,7 @@ it('al editar solo se envía lo que cambia, y con la repetición va siempre su a
   expect(inputOf({ ...before, folderId: 4 }, before)).toEqual({ folderId: 4 });
   expect(inputOf(setFrequency(before, 'weekly'), before)).toEqual({
     sendEmail: true,
+    sendPush: false,
     noticeBefore: 1,
     repeat: { freq: 'weekly', every: 1, days: [3], until: null },
   });
@@ -178,4 +186,29 @@ describe('cuando llega una versión nueva con el editor abierto', () => {
       { ...one, text: 'Uno bis', done: true },
     ]);
   });
+});
+
+it('elegir por dónde y elegir cuándo van juntos: sin vía no hay aviso', () => {
+  const both = { push: true, email: true };
+  const none = fields();
+  expect(setVia(none, { push: true })).toMatchObject({
+    notice: 0,
+    via: { push: true, email: false },
+  });
+  expect(setNotice(none, 1, both)).toMatchObject({ notice: 1, via: both });
+  const phone = setVia(setNotice(none, 7, both), { email: false });
+  expect(phone).toMatchObject({ notice: 7, via: { push: true, email: false } });
+  expect(setNotice(phone, 0, both).via).toEqual({ push: true, email: false });
+  expect(setVia(phone, { push: false }).notice).toBeNull();
+  expect(setNotice(phone, null, both).via).toEqual({ push: false, email: false });
+});
+
+it('uno nuevo avisa a su hora por las dos vías si hay un aparato, salvo que ya haya pasado', () => {
+  const at = (time: string) => atTime('2026-12-23', time);
+  const today = { day: '2026-12-23', time: null };
+  const both = { notice: 0, via: { push: true, email: true } };
+  expect(usualNotice(today, true, at('08:00'))).toEqual(both);
+  expect(usualNotice(today, true, at('10:00')).notice).toBeNull();
+  expect(usualNotice({ ...today, time: '18:00' }, true, at('10:00'))).toEqual(both);
+  expect(usualNotice({ ...today, time: '18:00' }, false, at('08:00')).notice).toBeNull();
 });

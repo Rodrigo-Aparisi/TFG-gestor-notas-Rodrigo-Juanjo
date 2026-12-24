@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { FaArrowLeft, FaCheck, FaTimes, FaTrash } from 'react-icons/fa';
 import { useFolders } from '../../contexts/FoldersContext';
+import { usePushVia } from '../../hooks/usePush';
 import { useWide } from '../../hooks/useWide';
 import { useLayerFocus } from '../../hooks/useUIEffects';
 import { isSessionClosedError } from '../../services/tokenStore';
@@ -27,7 +28,11 @@ import {
   ReminderFields,
   same,
   setDay,
+  setNotice,
   setTime,
+  setVia,
+  Via,
+  withUsual,
 } from './reminderForm';
 import { RepeatFields } from './RepeatFields';
 import { StepsEditor } from './StepsEditor';
@@ -47,6 +52,17 @@ interface ReminderEditorProps {
   onToggle?: (inputFor: InputFor | null, scope?: 'one') => Promise<void>;
   returnFocus?: () => HTMLElement | null;
 }
+
+const VIAS: [keyof Via, string][] = [
+  ['push', 'Teléfono'],
+  ['email', 'Correo'],
+];
+const viaHint = ({ push, email }: Via) =>
+  push && email
+    ? 'Llega a los dos sitios.'
+    : push
+      ? 'Suena en tus aparatos con avisos activados. Si no queda ninguno, te llega por correo.'
+      : 'Solo te llega un correo.';
 
 const two = (value: number) => String(value).padStart(2, '0');
 const HOURS = Array.from({ length: 24 }, (_, hour) => two(hour));
@@ -102,10 +118,13 @@ export function ReminderEditor({
   onToggle,
   returnFocus,
 }: ReminderEditorProps) {
+  const { offered, devices } = usePushVia();
+  // El aviso que se pone solo cambia con el día y la hora hasta que se elige uno.
+  const [noticeTouched, setNoticeTouched] = useState(false);
   // Lo último que se sabe de él: con eso se compara lo escrito.
   const [base, setBase] = useState(() => ({
     reminder,
-    fields: reminder ? fieldsOf(reminder) : newFields(draft),
+    fields: reminder ? fieldsOf(reminder) : withUsual(newFields(draft), devices, new Date()),
   }));
   const { reminder: original, fields: initial } = base;
   const [fields, setFields] = useState<ReminderFields>(initial);
@@ -140,9 +159,14 @@ export function ReminderEditor({
   const change = (next: ReminderFields) => {
     // Lo que se escribiera mientras guarda se perdería al cerrarse.
     if (working) return;
-    setFields(next);
+    const moved = next.day !== fields.day || next.time !== fields.time;
+    setFields(!original && !noticeTouched && moved ? withUsual(next, devices, new Date()) : next);
     setErrors({});
     setAsking(null);
+  };
+  const changeNotice = (next: ReminderFields) => {
+    setNoticeTouched(true);
+    change(next);
   };
   const set = (patch: Partial<ReminderFields>) => change({ ...fields, ...patch });
 
@@ -360,13 +384,19 @@ export function ReminderEditor({
                 />
               )}
               <div className="field-row">
-                <label htmlFor="reminder-notice">Correo</label>
+                <label htmlFor="reminder-notice">Avisar</label>
                 <div className="field-values">
                   <select
                     id="reminder-notice"
                     value={fields.notice ?? ''}
                     onChange={event =>
-                      set({ notice: event.target.value === '' ? null : Number(event.target.value) })
+                      changeNotice(
+                        setNotice(
+                          fields,
+                          event.target.value === '' ? null : Number(event.target.value),
+                          { push: devices, email: !devices }
+                        )
+                      )
                     }
                   >
                     <option value="">Sin aviso</option>
@@ -378,6 +408,25 @@ export function ReminderEditor({
                   </select>
                 </div>
               </div>
+              {fields.notice !== null && (offered || fields.via.push) && (
+                <div className="field-row" role="group" aria-labelledby="reminder-via">
+                  <span id="reminder-via">Por dónde</span>
+                  <div className="field-values">
+                    {VIAS.map(([via, label]) => (
+                      <button
+                        key={via}
+                        type="button"
+                        className="pill"
+                        aria-pressed={fields.via[via]}
+                        onClick={() => changeNotice(setVia(fields, { [via]: !fields.via[via] }))}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                    <p className="reminder-hint">{viaHint(fields.via)}</p>
+                  </div>
+                </div>
+              )}
               <div className="field-row">
                 <label htmlFor="reminder-folder">Carpeta</label>
                 <div className="field-values">

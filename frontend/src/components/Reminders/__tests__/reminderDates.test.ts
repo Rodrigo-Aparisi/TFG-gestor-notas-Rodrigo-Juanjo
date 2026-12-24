@@ -6,12 +6,14 @@ import {
   byDate,
   dayName,
   dayOf,
+  dueOf,
   inSections,
   isDay,
   isLate,
   longDay,
   monthStart,
   nextTimes,
+  noticeAt,
   repeatText,
   timeOf,
   weekName,
@@ -113,4 +115,41 @@ it('calcula las próximas veces dentro de una semana, sin la que ya existe', () 
   expect(nextTimes(live, '2026-12-28', '2027-01-03')).toEqual(['2026-12-28', '2026-12-31']);
   expect(nextTimes(reminder('suelta', today), today, '2027-12-31')).toEqual([]);
   expect(dayOf(live.dateTime)).toBe('2026-12-24');
+});
+
+describe('la hora efectiva', () => {
+  const at = (day: string, time?: string, more = {}) => ({
+    dateTime: atTime(day, time),
+    hasTime: !!time,
+    snoozedUntil: null as Date | null,
+    noticeBefore: null as number | null,
+    ...more,
+  });
+
+  it('pospuesto cuenta desde la hora nueva, y una hora pospuesta ya superada no manda', () => {
+    const later = atTime('2026-12-24', '18:00');
+    expect(dueOf(at('2026-12-24', '09:00', { snoozedUntil: later })).dateTime).toEqual(later);
+    expect(dueOf(at('2026-12-24', undefined, { snoozedUntil: later }))).toEqual({
+      dateTime: later,
+      hasTime: true,
+    });
+    const moved = at('2026-12-25', '09:00', { snoozedUntil: later });
+    expect(dueOf(moved).dateTime).toEqual(moved.dateTime);
+  });
+
+  it('el aviso suena con su antelación, a las 9 si es de todo el día, y pospuesto a su hora', () => {
+    const later = atTime('2026-12-24', '18:00');
+    expect(noticeAt(at('2026-12-24', '09:00', { noticeBefore: 15 }))).toEqual(
+      atTime('2026-12-24', '08:45')
+    );
+    expect(noticeAt(at('2026-12-24', '09:00'))).toEqual(atTime('2026-12-24', '08:00'));
+    expect(noticeAt(at('2026-12-24', undefined, { noticeBefore: 0 }))).toEqual(
+      atTime('2026-12-24', '09:00')
+    );
+    expect(noticeAt(at('2026-12-24'))).toEqual(atTime('2026-12-23', '09:00'));
+    for (const time of ['09:00', undefined])
+      expect(noticeAt(at('2026-12-24', time, { snoozedUntil: later, noticeBefore: 15 }))).toEqual(
+        later
+      );
+  });
 });

@@ -1,11 +1,13 @@
 import { clientLogger } from '../../utils/clientLogger';
 import { draftStore } from '../draftStore';
 import { installed, phone } from './phone';
+import { pushMark } from './pushMark';
 
 /**
  * La app guardada en el teléfono, para que abra sin conexión: se instala donde hay copia de las
  * notas y se quita al borrarla. Instalada en el teléfono se queda siempre, porque sin ella no
- * llega lo que otra app comparte con Olympus. Aquí se sabe si hay una versión nueva esperando.
+ * llega lo que otra app comparte con Olympus. Con los avisos activados también se queda: es quien
+ * los enseña. Aquí se sabe si hay una versión nueva esperando.
  */
 const EVERY = 60 * 60_000;
 let registration: ServiceWorkerRegistration | undefined;
@@ -66,9 +68,17 @@ export const appShell = {
     next.postMessage('actualizar');
   },
 
+  /** La instala si hace falta y espera a que funcione. */
+  async ready(): Promise<ServiceWorkerRegistration> {
+    await install();
+    // Sin instalar, `ready` no contestaría nunca.
+    if (!registration) throw new Error('Este navegador no deja instalar la app');
+    return await navigator.serviceWorker.ready;
+  },
+
   /** Al borrar la copia, la app vuelve a ser una web normal. */
   async remove() {
-    if (installed() || !('serviceWorker' in navigator)) return;
+    if (installed() || pushMark.get() || !('serviceWorker' in navigator)) return;
     const found = registration ?? (await navigator.serviceWorker.getRegistration('/'));
     registration = undefined;
     look();
@@ -79,7 +89,7 @@ export const appShell = {
 };
 
 const follow = () => {
-  if (phone.state().mode === 'on' || installed()) void install();
+  if (phone.state().mode === 'on' || installed() || pushMark.get()) void install();
 };
 phone.subscribe(follow);
 follow();
