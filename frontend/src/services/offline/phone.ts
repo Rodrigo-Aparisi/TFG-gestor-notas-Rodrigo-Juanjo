@@ -3,6 +3,7 @@ import { clientLogger } from '../../utils/clientLogger';
 import { sessionVersion } from '../sessionLifecycle';
 import { sessionClosedError, tokenStore } from '../tokenStore';
 import { destroyDb } from './db';
+import { ImageKeeper } from './images';
 import { phoneSession, unanswered } from './phoneSession';
 import { server } from './server';
 import { PhoneStore } from './store';
@@ -17,9 +18,11 @@ export interface PhoneState {
   account?: string;
   store?: PhoneStore;
   sync?: Sync;
+  images?: ImageKeeper;
 }
 
 const FLAG = 'olympus.phone.';
+const NO_IMAGES = 'olympus.phone-images.';
 const flag = (account: string) => localStorage.getItem(FLAG + account);
 
 export const installed = (): boolean =>
@@ -56,6 +59,12 @@ function during(version: string, epoch: number): Server {
   };
 }
 
+const keepImages = () => {
+  const { images, store } = state;
+  void images?.run().catch(error => {
+    if (store?.isOpen) clientLogger.error('No se pudieron guardar las imágenes', error);
+  });
+};
 const pull = () => void state.sync?.request({ pull: true });
 const visible = () => {
   if (document.visibilityState === 'visible') pull();
@@ -76,7 +85,12 @@ async function open(account: string, opening: PhoneState) {
       placed: (id, folder) => phoneEvents.placed?.(id, folder),
     });
     localStorage.setItem(FLAG + account, 'on');
-    set({ mode: 'on', account, store, sync });
+    const images = new ImageKeeper(store, () => phone.keepsImages());
+    set({ mode: 'on', account, store, sync, images });
+    // Al terminar cada subida o bajada con conexión, las imágenes que falten.
+    sync.subscribe(() => {
+      if (sync.state.reachable && !sync.state.running) keepImages();
+    });
     pull();
     // Sin esto, el navegador puede borrar la copia si al teléfono le falta sitio.
     void navigator.storage?.persist?.().catch(() => undefined);
@@ -134,6 +148,35 @@ export const phone = {
     if (state.mode === 'off' || state.mode === 'failed') start(account);
     await ready;
     return state.mode === 'on';
+  },
+
+  /** Hay copia y ahora no se llega al servidor. */
+  offline: (): boolean => state.mode === 'on' && state.sync?.state.reachable === false,
+
+  /** Si se guardan también las imágenes recientes. */
+  keepsImages: (): boolean =>
+    !!state.account && localStorage.getItem(NO_IMAGES + state.account) !== 'off',
+  keepImages(keep: boolean) {
+    if (!state.account) return;
+    if (keep) localStorage.removeItem(NO_IMAGES + state.account);
+    else localStorage.setItem(NO_IMAGES + state.account, 'off');
+    keepImages();
+    listeners.forEach(listener => listener());
+  },
+  /** Se ha abierto esta nota. */
+  opened(id: string) {
+    const { images, sync } = state;
+    void images
+      ?.opened(id)
+      .then(() => {
+        if (sync?.state.reachable) keepImages();
+      })
+      .catch(() => undefined);
+  },
+  /** Una imagen guardada aquí. */
+  async image(url: string): Promise<Blob | undefined> {
+    const { store } = await phone.ready();
+    return store?.image(url).catch(() => undefined);
   },
 
   /** Borrar la copia. No lo hace, y devuelve `false`, si aún queda algo por subir. */

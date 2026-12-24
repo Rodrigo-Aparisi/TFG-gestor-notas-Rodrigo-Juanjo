@@ -1,6 +1,6 @@
 import type { Note } from '../../types';
 import { withSaved } from '../../utils/savedNote';
-import { ask, type Copy, type Pending, PhoneDb, type Text, type Tx } from './db';
+import { ask, type Copy, type Pending, PhoneDb, type SavedImage, type Text, type Tx } from './db';
 
 export type SavedNote = Partial<Note> & Pick<Note, 'id'>;
 export type Choice = 'both' | 'mine' | 'other';
@@ -485,6 +485,31 @@ export class PhoneStore {
   async set(key: string, value: unknown) {
     await this.db.run(['kv'], 'readwrite', async tx => {
       tx.kv.put(value, key);
+    });
+  }
+
+  /** Las imágenes guardadas aquí y lo que ocupa cada una. */
+  async images(): Promise<Map<string, number>> {
+    const all = await this.db.run(['images'], 'readonly', tx =>
+      ask<SavedImage[]>(tx.images.getAll())
+    );
+    return new Map(all.map(({ id, blob }) => [id, blob.size]));
+  }
+  async image(id: string): Promise<Blob | undefined> {
+    const saved = await this.db.run(['images'], 'readonly', tx =>
+      ask<SavedImage | undefined>(tx.images.get(id))
+    );
+    return saved?.blob;
+  }
+  async keepImage(id: string, blob: Blob) {
+    await this.db.run(['images'], 'readwrite', async tx => {
+      tx.images.put({ id, blob });
+    });
+  }
+  async dropImages(ids: string[]) {
+    if (!ids.length) return;
+    await this.db.run(['images'], 'readwrite', async tx => {
+      ids.forEach(id => tx.images.delete(id));
     });
   }
 

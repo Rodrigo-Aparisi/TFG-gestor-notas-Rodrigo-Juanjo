@@ -219,14 +219,14 @@ describe('portada y ficha de Olympus Scribe', () => {
   });
 
   it('todos los iconos de la ficha existen en public', () => {
-    const publicImages = import.meta.glob('../../../public/*.{svg,png,ico}', {
+    const publicImages = import.meta.glob('../../../public/**/*.{svg,png,ico}', {
       query: '?url',
       import: 'default',
       eager: true,
     });
     expect(manifest.icons.length).toBeGreaterThan(0);
     for (const icon of manifest.icons) {
-      expect(Object.keys(publicImages), icon.src).toContain(`../../../public/${icon.src}`);
+      expect(Object.keys(publicImages), icon.src).toContain(`../../../public${icon.src}`);
     }
   });
 });

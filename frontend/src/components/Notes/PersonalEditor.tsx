@@ -1,5 +1,6 @@
 import React from 'react';
 import { CloseNote, isNewNoteId } from '../../services/draftStore';
+import { phone } from '../../services/offline/phone';
 import { NoteDrafts } from '../../hooks/useNoteDrafts';
 import type { NoteRemindersData } from '../../hooks/useNoteReminders';
 import { Note } from '../../types';
@@ -67,6 +68,10 @@ const PersonalEditor: React.FC<PersonalEditorProps> = ({
   const [uploading, setUploading] = React.useState(false);
   const { id } = note;
   const saved = !isNewNoteId(id);
+  // En el teléfono se guardan las imágenes de las notas que se abren.
+  React.useEffect(() => {
+    if (saved) phone.opened(id);
+  }, [id, saved]);
   const name = noteTitle({
     title: drafts.valueOf(note, 'title'),
     content: drafts.valueOf(note, 'content'),

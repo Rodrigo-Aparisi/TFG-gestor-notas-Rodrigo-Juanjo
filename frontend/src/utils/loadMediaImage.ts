@@ -1,5 +1,6 @@
 import { recoverMedia } from '../services/mediaRecovery';
 import { tokenStore } from '../services/tokenStore';
+import { phone } from '../services/offline/phone';
 import { mediaPath } from './mediaDescriptor';
 import { trackPrivateImage } from './privateMedia';
 export async function loadMediaImage(
@@ -20,7 +21,8 @@ export async function loadMediaImage(
   const unsubscribe = tokenStore.subscribeClose(stop),
     dispose = trackPrivateImage(image);
   if (signal.aborted) abort.abort();
-  const attempt = () =>
+  let local = '';
+  const attempt = (src: string) =>
     new Promise<boolean>(resolve => {
       let done = false;
       const finish = (ok: boolean) => {
@@ -43,11 +45,17 @@ export async function loadMediaImage(
         failed();
         return;
       }
-      image.src = url;
+      image.src = src;
     });
   let ok = false;
   try {
-    ok = await attempt();
+    // Lo guardado en el teléfono, sin esperar a la red.
+    const saved = phone.state().mode === 'off' ? undefined : await phone.image(url);
+    if (saved && !abort.signal.aborted) {
+      local = URL.createObjectURL(saved);
+      ok = await attempt(local);
+    }
+    if (!ok) ok = await attempt(url);
     if (
       !ok &&
       !abort.signal.aborted &&
@@ -56,14 +64,16 @@ export async function loadMediaImage(
       !abort.signal.aborted &&
       epoch === tokenStore.epoch()
     )
-      ok = await attempt();
+      ok = await attempt(url);
     return ok && !abort.signal.aborted && epoch === tokenStore.epoch();
   } finally {
     unsubscribe();
     signal.removeEventListener('abort', stop);
-    if (!ok || abort.signal.aborted) dispose();
-    else {
-      signal.addEventListener('abort', dispose, { once: true });
-    }
+    const release = () => {
+      dispose();
+      if (local) URL.revokeObjectURL(local);
+    };
+    if (!ok || abort.signal.aborted) release();
+    else signal.addEventListener('abort', release, { once: true });
   }
 }

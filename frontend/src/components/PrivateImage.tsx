@@ -1,16 +1,20 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { usePhone } from '../hooks/usePhone';
 import { useAuth } from '../contexts/AuthContext';
 import { tokenStore } from '../services/tokenStore';
+import { phone } from '../services/offline/phone';
 import { mediaPath } from '../utils/mediaDescriptor';
 import { loadMediaImage } from '../utils/loadMediaImage';
 function PrivateImageContent({
   src,
   alt,
   className,
+  offline,
   ...props
-}: React.ImgHTMLAttributes<HTMLImageElement> & { src: string }) {
+}: React.ImgHTMLAttributes<HTMLImageElement> & { src: string; offline: boolean }) {
   const ref = useRef<HTMLImageElement>(null);
   const [state, setState] = useState<'loading' | 'loaded' | 'error'>('loading');
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     if (!ref.current) return;
     const abort = new AbortController();
@@ -18,11 +22,20 @@ function PrivateImageContent({
       if (!abort.signal.aborted) setState(ok ? 'loaded' : 'error');
     });
     return () => abort.abort();
-  }, [src]);
+  }, [src, tries]);
+  // Lo que no se pudo cargar sin conexión se intenta otra vez cuando vuelve.
+  const was = useRef(offline);
+  useEffect(() => {
+    if (was.current && !offline && state === 'error') {
+      setState('loading');
+      setTries(count => count + 1);
+    }
+    was.current = offline;
+  }, [offline, state]);
   if (state === 'error')
     return (
       <span role="img" aria-label={alt}>
-        Imagen no disponible
+        {offline ? 'La foto se verá con conexión' : 'Imagen no disponible'}
       </span>
     );
   return (
@@ -37,12 +50,22 @@ function PrivateImageContent({
 export function PrivateImage({ src, ...props }: React.ImgHTMLAttributes<HTMLImageElement>) {
   const { user, loading } = useAuth();
   const epoch = useSyncExternalStore(tokenStore.subscribeClose, tokenStore.epoch);
+  const { mode } = usePhone();
   let url = '';
   try {
     url = mediaPath(src);
   } catch {
     return null;
   }
-  if (!user || loading || !tokenStore.get()) return null;
-  return <PrivateImageContent {...props} src={url} key={`${epoch}:${user.id}:${url}`} />;
+  if (!user || loading) return null;
+  // Sin conexión no hay sesión con el servidor, pero la imagen puede estar en el teléfono.
+  if (!tokenStore.get() && !(mode === 'on' && url.startsWith('/api/media/notes/'))) return null;
+  return (
+    <PrivateImageContent
+      {...props}
+      src={url}
+      offline={phone.offline()}
+      key={`${epoch}:${user.id}:${url}`}
+    />
+  );
 }

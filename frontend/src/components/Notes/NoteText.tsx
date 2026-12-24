@@ -23,6 +23,7 @@ import {
 } from '@codemirror/view';
 import { useNoteLinks } from '../../hooks/useNoteLinks';
 import { NoteLink, readLink } from '../../services/noteLinks';
+import { phone } from '../../services/offline/phone';
 import { loadMediaImage } from '../../utils/loadMediaImage';
 import { emphasis, imagesIn, linksIn, linkTo, parseLine, plain } from '../../utils/noteMarkdown';
 import {
@@ -201,7 +202,9 @@ class Picture extends WidgetType {
         if (showing.signal.aborted) return;
         if (!shown) {
           image.remove();
-          say('No se ha podido cargar la imagen');
+          say(
+            phone.offline() ? 'La foto se verá con conexión' : 'No se ha podido cargar la imagen'
+          );
         }
         view.requestMeasure();
       });

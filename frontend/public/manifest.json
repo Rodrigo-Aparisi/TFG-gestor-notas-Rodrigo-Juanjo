@@ -1,7 +1,7 @@
 {
   "id": "/",
   "name": "Olympus Scribe",
-  "short_name": "Olympus",
+  "short_name": "Olympus Scribe",
   "description": "Tus notas, también sin conexión.",
   "lang": "es",
   "start_url": "/notes",

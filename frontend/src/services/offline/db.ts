@@ -38,10 +38,9 @@ export interface Pending extends Text {
   changed: number;
 }
 export interface SavedImage {
+  /** Su dirección en el servidor. */
   id: string;
-  noteId: string;
   blob: Blob;
-  used: number;
 }
 
 export const STORES = ['notes', 'queue', 'kv', 'images'] as const;
