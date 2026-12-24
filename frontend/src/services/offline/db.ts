@@ -100,7 +100,7 @@ export class PhoneDb {
   constructor(readonly account: string) {}
 
   private connect(): Promise<IDBDatabase> {
-    if (this.closed) return Promise.reject(new Error('La copia de este teléfono está cerrada'));
+    if (this.closed) return Promise.reject(new Error('La copia de este dispositivo está cerrada'));
     if (!this.handle) {
       const handle = open(this.account).then(db => {
         // Otra ventana la está borrando: hay que soltarla para que pueda.
@@ -134,7 +134,7 @@ export class PhoneDb {
       const done = new Promise<void>((resolve, reject) => {
         transaction.oncomplete = () => resolve();
         transaction.onabort = () =>
-          reject(transaction.error ?? new Error('No se pudo guardar en el teléfono'));
+          reject(transaction.error ?? new Error('No se pudo guardar en este dispositivo'));
       });
       done.catch(() => undefined);
       const tx = Object.fromEntries(
