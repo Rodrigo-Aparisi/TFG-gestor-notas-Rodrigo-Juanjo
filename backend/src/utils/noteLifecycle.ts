@@ -4,6 +4,7 @@ import { lockPrincipals } from '../services/groupLocks';
 import { lockStorage } from '../attachments/repository';
 import { sessionClock } from '../services/sessionCredentials';
 import { withTransaction } from './db';
+import { dayFree } from './diary';
 import { ConflictError, NotFoundError } from '../errors/AppError';
 export const trashNotice =
   'Enviar a la papelera revoca los permisos. Al restaurar tendrás que compartir de nuevo.';
@@ -55,7 +56,14 @@ export async function mutateOwnedNotes(
     await client.query('DELETE FROM shared_notes WHERE note_id=ANY($1::uuid[])', [all]);
     if (action === 'restore') {
       const restored = await client.query(
-        'UPDATE notes SET is_deleted=false,deleted_at=NULL,is_marked=false WHERE id=ANY($1::uuid[]) RETURNING *',
+        // Su día puede tener ya otra nota, o vuelven dos del mismo: una se lo queda y las demás
+        // siguen en Diario como notas normales.
+        `UPDATE notes n SET is_deleted=false,deleted_at=NULL,is_marked=false,
+           diary_day=CASE WHEN ${dayFree('n.diary_day', 'n.user_id', 'n.id')} AND NOT EXISTS(
+             SELECT 1 FROM notes t WHERE t.id=ANY($1::uuid[]) AND t.user_id=n.user_id
+               AND t.diary_day=n.diary_day AND (t.updated_at,t.id)>(n.updated_at,n.id)
+           ) THEN n.diary_day END
+         WHERE id=ANY($1::uuid[]) RETURNING *`,
         [all]
       );
       return { notes: restored.rows, permanent: false };

@@ -505,50 +505,59 @@ export function createReminderService(db: Pool, clock: () => Date = () => sessio
     return applyStatus(c, await load(c, before.id), patch.statusId ?? before.status, quiet);
   }
 
+  /** Dentro de la transacción de quien llama: la nota que nace con su recordatorio. */
+  async function createIn(
+    c: PoolClient,
+    userId: string,
+    input: ReminderInput & { restore?: ReminderRestore }
+  ): Promise<Reminder> {
+    if (!(await lockUser(c, userId))) {
+      throw notFound();
+    }
+    await lockLinks(c, userId, input);
+    const { rows } = await c.query<{ id: string }>(
+      `INSERT INTO reminders(user_id,title,description,date_time,has_time,send_email,status_id,
+         notice_before,folder_id,note_id,steps,send_push,snoozed_until)
+       VALUES($1,$2,$3,$4::timestamptz ${MADRID},$5,$6,${PENDING},$7,$8,$9,$10::jsonb,$11,$12)
+       RETURNING id`,
+      [
+        userId,
+        input.title,
+        input.description ?? '',
+        input.dateTime,
+        input.hasTime,
+        input.sendEmail ?? false,
+        input.noticeBefore ?? null,
+        input.folderId ?? null,
+        input.noteId ?? null,
+        JSON.stringify(input.steps ?? []),
+        input.sendPush ?? false,
+        input.restore?.snoozedUntil ?? null,
+      ]
+    );
+    const row = await load(c, rows[0].id);
+    checkNotice(row);
+    if (input.repeat) {
+      if (row.expired) {
+        throw inPast();
+      }
+      await saveRule(c, row, buildRule(input.repeat, null, row.day));
+    }
+    await syncReminderJobs(c, row.id, { alreadySent: input.restore?.emailSent });
+    await applyStatus(c, await load(c, row.id), input.statusId ?? PENDING);
+    return read(c, userId, row.id);
+  }
+
   return {
+    createIn,
+
     get: (userId: string, id: string): Promise<Reminder> => read(db, userId, id),
 
     create(
       userId: string,
       input: ReminderInput & { restore?: ReminderRestore }
     ): Promise<Reminder> {
-      return transaction(async c => {
-        if (!(await lockUser(c, userId))) {
-          throw notFound();
-        }
-        await lockLinks(c, userId, input);
-        const { rows } = await c.query<{ id: string }>(
-          `INSERT INTO reminders(user_id,title,description,date_time,has_time,send_email,status_id,
-             notice_before,folder_id,note_id,steps,send_push,snoozed_until)
-           VALUES($1,$2,$3,$4::timestamptz ${MADRID},$5,$6,${PENDING},$7,$8,$9,$10::jsonb,$11,$12)
-           RETURNING id`,
-          [
-            userId,
-            input.title,
-            input.description ?? '',
-            input.dateTime,
-            input.hasTime,
-            input.sendEmail ?? false,
-            input.noticeBefore ?? null,
-            input.folderId ?? null,
-            input.noteId ?? null,
-            JSON.stringify(input.steps ?? []),
-            input.sendPush ?? false,
-            input.restore?.snoozedUntil ?? null,
-          ]
-        );
-        const row = await load(c, rows[0].id);
-        checkNotice(row);
-        if (input.repeat) {
-          if (row.expired) {
-            throw inPast();
-          }
-          await saveRule(c, row, buildRule(input.repeat, null, row.day));
-        }
-        await syncReminderJobs(c, row.id, { alreadySent: input.restore?.emailSent });
-        await applyStatus(c, await load(c, row.id), input.statusId ?? PENDING);
-        return read(c, userId, row.id);
-      });
+      return transaction(c => createIn(c, userId, input));
     },
 
     /** Con `one`, la vez siguiente se crea antes y en su día: lo que cambie es solo de esta. */

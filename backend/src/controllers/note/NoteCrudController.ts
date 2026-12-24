@@ -12,6 +12,8 @@ import { buildOrderByClause } from '../../utils/queryHelpers';
 import { mutateOwnedNotes, trashNotice } from '../../utils/noteLifecycle';
 import { noteConflict, saveNoteText, startHistory } from '../../services/noteHistory';
 import { withTransaction } from '../../utils/db';
+import { dayFree, putInDiary } from '../../utils/diary';
+import { reminderService } from '../../reminders/service';
 import { lockOwnNote } from '../../utils/noteLocks';
 import { AppError, NotFoundError } from '../../errors/AppError';
 import logger from '../../config/logger';
@@ -34,7 +36,7 @@ export class NoteCrudController {
    * Con `id`, repetir el envío no crea otra nota: devuelve la que ya hay, tal como esté ahora, y no
    * cambia nada. Si ese `id` es de otra persona, responde 409 sin decir de quién.
    *
-   * @param req - Request autenticado. Body validado por `createNoteSchema` (id?, title?, content?, attachmentIds?, inbox?)
+   * @param req - Request autenticado. Body validado por `createNoteSchema` (id?, title?, content?, attachmentIds?, inbox?, diaryDay?, reminder?)
    * @param res - Express Response
    * @param next - Manejador de errores
    * @returns 201 con `{ message, note }`; 200 con `{ message, note, existed: true }` si ya estaba
@@ -51,6 +53,8 @@ export class NoteCrudController {
         content,
         attachmentIds = [],
         inbox = false,
+        diaryDay = null,
+        reminder,
       } = req.body;
       const actor = req.user!.id,
         repo = attachmentRepository();
@@ -58,9 +62,11 @@ export class NoteCrudController {
         await repo.target(c, actor, { kind: 'personal' });
         const n = (
           await c.query(
-            `INSERT INTO notes(id,title,content,user_id,inbox) VALUES($1,$2,$3,$4,$5)
+            // Con el día ya ocupado entra como una nota más de Diario: no se pierde lo escrito.
+            `INSERT INTO notes(id,title,content,user_id,inbox,diary_day)
+            VALUES($1,$2,$3,$4,$5,CASE WHEN ${dayFree('$6::date', '$4', '$1')} THEN $6::date END)
             ON CONFLICT (id) DO NOTHING RETURNING *`,
-            [noteId, title, content, actor, inbox]
+            [noteId, title, content, actor, inbox, diaryDay]
           )
         ).rows[0];
         if (!n) {
@@ -76,6 +82,16 @@ export class NoteCrudController {
         await startHistory(c, { kind: 'personal', id: n.id }, actor, n);
         for (const id of attachmentIds) {
           await repo.addLocked(c, actor, { kind: 'personal', id: n.id }, id);
+        }
+        if (diaryDay) {
+          await putInDiary(c, actor, n.id);
+        }
+        if (reminder) {
+          await reminderService.createIn(c, actor, {
+            ...reminder,
+            dateTime: new Date(reminder.dateTime),
+            noteId: n.id,
+          });
         }
         return { note: n, existed: false };
       });

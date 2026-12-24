@@ -67,6 +67,18 @@ const extrasSchema = {
     .optional(),
 };
 
+/** El que nace con una nota. Puede llegar pasada su hora: el alta esperaba a tener conexión. */
+export const noteReminderSchema = z
+  .object({
+    title: titleSchema,
+    dateTime: dateTimeFormatSchema,
+    hasTime: z.boolean(),
+    sendEmail: z.boolean().default(false),
+    sendPush: z.boolean().default(false),
+    noticeBefore: extrasSchema.noticeBefore,
+  })
+  .strict();
+
 /**
  * CREAR RECORDATORIO
  */

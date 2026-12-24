@@ -6,6 +6,7 @@ import { saveNoteText, startHistory } from '../services/noteHistory';
 import { sessionClock } from '../services/sessionCredentials';
 import { withTransaction } from '../utils/db';
 import { mutateOwnedNotes } from '../utils/noteLifecycle';
+import { settleDiary } from '../utils/diary';
 import { addFolder, folderNamed } from '../utils/ownedFolders';
 import { ObsidianChange, ObsidianCreate } from '../validation/schemas/obsidian.schema';
 import { keyGone, REV, STATEMENT_MS } from './read';
@@ -107,6 +108,7 @@ export const createVaultNote = (scope: KeyScope, id: string, note: ObsidianCreat
     await startHistory(c, { kind: 'personal', id }, scope.userId, note);
     if (note.folderId !== null) {
       await putInFolder(c, scope, id, note.folderId);
+      await settleDiary(c, scope.userId, id);
     }
     return stillSeen(c, scope, id);
   });
@@ -134,6 +136,9 @@ export const changeVaultNote = (scope: KeyScope, id: string, change: ObsidianCha
       if (move.to !== null) {
         await putInFolder(c, scope, id, move.to);
       }
+    }
+    if (title !== undefined || move) {
+      await settleDiary(c, scope.userId, id);
     }
     return stillSeen(c, scope, id);
   });

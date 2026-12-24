@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { diaryDaySchema } from '../../utils/diary';
 import { emptyNoteMessage, hasNoteBody } from './operations.schema';
+import { noteReminderSchema } from './reminder.schema';
 const attachmentIds = z
   .array(z.string().uuid())
   .max(10)
@@ -40,6 +42,10 @@ export const createNoteSchema = z
     attachmentIds,
     /** Guardada deprisa: espera en la bandeja hasta que se ordene. */
     inbox: z.boolean().optional(),
+    /** La nota de ese día: nace dentro de Diario. */
+    diaryDay: diaryDaySchema.optional(),
+    /** El recordatorio que pide su plantilla: o nacen los dos o ninguno. */
+    reminder: noteReminderSchema.optional(),
   })
   .strict()
   .refine(hasNoteBody, emptyNoteMessage);

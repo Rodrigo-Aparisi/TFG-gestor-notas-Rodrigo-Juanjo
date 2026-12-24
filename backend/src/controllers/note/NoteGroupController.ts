@@ -3,7 +3,7 @@ import * as schema_operations from '../../validation/schemas/operations.schema';
 import { Request, Response, NextFunction } from 'express';
 import { PoolClient } from 'pg';
 import { pool } from '../../database';
-import { NotFoundError, BadRequestError } from '../../errors/AppError';
+import { NotFoundError, BadRequestError, ConflictError } from '../../errors/AppError';
 import { assertOwnedNotes } from '../../utils/ownedNotes';
 import { withTransaction } from '../../utils/db';
 import { addFolder, assertFolderNameFree } from '../../utils/ownedFolders';
@@ -100,6 +100,13 @@ export class NoteGroupController {
 
       const result = await withTransaction(async client => {
         await assertFolderNameFree(client, userId, name, id);
+        const diary = await client.query(
+          "SELECT name FROM note_groups WHERE id = $1 AND user_id = $2 AND kind = 'diary'",
+          [id, userId]
+        );
+        if (diary.rows[0] && diary.rows[0].name !== name) {
+          throw new ConflictError('Diario no se puede renombrar', 'DIARY_FOLDER');
+        }
         const updated = await client.query(
           'UPDATE note_groups SET name = $1, color = $2, updated_at = NOW() WHERE id = $3 AND user_id = $4 RETURNING *',
           [name, color, id, userId]
@@ -241,11 +248,18 @@ export class NoteGroupController {
       const userId = req.user!.id;
 
       const result = await pool.query(
-        'DELETE FROM note_groups WHERE id = $1 AND user_id = $2 RETURNING *',
+        'DELETE FROM note_groups WHERE id = $1 AND user_id = $2 AND kind IS NULL RETURNING *',
         [id, userId]
       );
 
       if (result.rows.length === 0) {
+        const diary = await pool.query('SELECT 1 FROM note_groups WHERE id = $1 AND user_id = $2', [
+          id,
+          userId,
+        ]);
+        if (diary.rows.length) {
+          return next(new ConflictError('Diario no se puede borrar', 'DIARY_FOLDER'));
+        }
         return next(new NotFoundError('Grupo no encontrado'));
       }
 
