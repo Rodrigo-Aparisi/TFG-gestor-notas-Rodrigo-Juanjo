@@ -27,4 +27,5 @@ export interface EditingReminder {
   dateTime: Date;
   hasTime: boolean;
   sendEmail?: boolean;
+  sendPush?: boolean;
 }

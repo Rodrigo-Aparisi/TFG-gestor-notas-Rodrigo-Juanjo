@@ -15,6 +15,7 @@ import {
   doneRemindersQuery,
   reminderNoteParams,
   reminderStepParams,
+  snoozeReminderSchema,
   updateReminderSchema,
   updateReminderStatusSchema,
   updateReminderStepSchema,
@@ -65,6 +66,13 @@ router.patch(
   checkParams(op.idParams),
   validate(updateReminderStatusSchema),
   asyncHandler(reminderController.updateReminderStatus)
+);
+
+router.patch(
+  '/:id/snooze',
+  checkParams(op.idParams),
+  validate(snoozeReminderSchema),
+  asyncHandler(reminderController.snoozeReminder)
 );
 
 router.patch(

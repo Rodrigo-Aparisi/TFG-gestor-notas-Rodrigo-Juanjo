@@ -70,9 +70,14 @@ export const reminderController = {
   },
 
   async createReminder(req: BodyRequest<typeof schema.createReminderSchema>, res: Response) {
+    const { restore } = req.body;
     const reminder = await reminderService.create(userId(req), {
       ...req.body,
       dateTime: new Date(req.body.dateTime),
+      restore: restore && {
+        ...restore,
+        snoozedUntil: restore.snoozedUntil ? new Date(restore.snoozedUntil) : null,
+      },
     });
     res.status(201).json({ reminder });
   },
@@ -81,6 +86,11 @@ export const reminderController = {
     const { dateTime, scope, ...rest } = req.body;
     const patch = { ...rest, ...(dateTime !== undefined && { dateTime: new Date(dateTime) }) };
     res.json(await reminderService.update(userId(req), req.params.id, patch, scope));
+  },
+
+  async snoozeReminder(req: BodyRequest<typeof schema.snoozeReminderSchema>, res: Response) {
+    const until = req.body.until === null ? null : new Date(req.body.until);
+    res.json({ reminder: await reminderService.snooze(userId(req), req.params.id, until) });
   },
 
   async updateReminderStatus(

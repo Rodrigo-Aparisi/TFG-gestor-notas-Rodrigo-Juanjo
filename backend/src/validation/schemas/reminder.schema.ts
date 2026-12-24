@@ -77,9 +77,13 @@ export const createReminderSchema = z
     dateTime: dateTimeFormatSchema,
     hasTime: z.boolean().default(true),
     sendEmail: z.boolean().default(false),
+    sendPush: z.boolean().default(false),
     statusId: z.number().int().min(1).max(3).optional(),
     // Deshacer un borrado: vuelve tal cual, también si su hora ya ha pasado.
-    restore: z.object({ emailSent: z.boolean() }).strict().optional(),
+    restore: z
+      .object({ emailSent: z.boolean(), snoozedUntil: dateTimeFormatSchema.nullable().optional() })
+      .strict()
+      .optional(),
     ...extrasSchema,
   })
   .strict()
@@ -117,6 +121,7 @@ export const updateReminderSchema = z
     dateTime: dateTimeFormatSchema.optional(),
     hasTime: z.boolean().optional(),
     sendEmail: z.boolean().optional(),
+    sendPush: z.boolean().optional(),
     statusId: z.number().int().min(1).max(3).optional(), // 1=pendiente, 2=completado, 3=cancelado
     ...extrasSchema,
     /** En la que toca de una serie: el cambio es solo de esta vez y las siguientes no se mueven. */
@@ -127,6 +132,9 @@ export const updateReminderSchema = z
     path: ['scope'],
     message: 'La repetición no se puede cambiar solo esta vez',
   });
+
+/** POSPONER: vuelve a avisar a esa hora sin mover la fecha; null lo deshace. */
+export const snoozeReminderSchema = z.object({ until: dateTimeFormatSchema.nullable() }).strict();
 
 // Sin exigir fecha futura: deshacer los devuelve a su día.
 const whenSchema = {

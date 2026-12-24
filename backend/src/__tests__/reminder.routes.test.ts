@@ -22,6 +22,7 @@ jest.mock('../reminders/service', () => ({
     batch: jest.fn(),
     ofNote: jest.fn(),
     setStatus: jest.fn(),
+    snooze: jest.fn(),
     setStep: jest.fn(),
     remove: jest.fn(),
     get: jest.fn(),
@@ -44,6 +45,21 @@ app.use(errorHandler);
 const futureIso = () => new Date(Date.now() + 86400000).toISOString();
 beforeEach(() => jest.resetAllMocks());
 
+describe('PATCH /:id/snooze', () => {
+  it('pospone hasta una hora o lo deshace, y no admite otra cosa', async () => {
+    service.snooze.mockResolvedValue({ id } as never);
+    const snooze = (body: object) => request(app).patch(`${base}/${id}/snooze`).send(body);
+    const until = futureIso();
+    expect((await snooze({ until })).body).toEqual({ reminder: { id } });
+    expect(service.snooze).toHaveBeenLastCalledWith('u-1', id, new Date(until));
+    await snooze({ until: null });
+    expect(service.snooze).toHaveBeenLastCalledWith('u-1', id, null);
+    expect((await snooze({})).status).toBe(400);
+    expect((await snooze({ until: 'mañana' })).status).toBe(400);
+    expect(service.snooze).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('POST /', () => {
   it('pasa al servicio todos los campos, con la fecha como instante', async () => {
     const dateTime = futureIso();
@@ -51,6 +67,7 @@ describe('POST /', () => {
       statusId: 2,
       hasTime: false,
       sendEmail: true,
+      sendPush: true,
       noticeBefore: 1,
       folderId: 4,
       noteId: note,
@@ -78,7 +95,10 @@ describe('POST /', () => {
       .post(base)
       .send({ ...body, restore });
     expect(res.status).toBe(201);
-    expect(service.create).toHaveBeenCalledWith('u-1', expect.objectContaining({ restore }));
+    expect(service.create).toHaveBeenCalledWith(
+      'u-1',
+      expect.objectContaining({ restore: { emailSent: true, snoozedUntil: null } })
+    );
     const wrong = await request(app)
       .post(base)
       .send({ ...body, restore: {} });

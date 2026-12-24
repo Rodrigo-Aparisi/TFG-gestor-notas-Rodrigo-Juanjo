@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { Pool, PoolClient } from 'pg';
+import { Pool } from 'pg';
 import { pool } from '../database';
 import { logger } from '../config/logger';
 import { sessionClock } from '../services/sessionCredentials';
@@ -17,54 +17,6 @@ export interface EmailJob {
 }
 export function createEmailJobs(db: Pool, clock: () => Date = () => sessionClock.now()) {
   return {
-    /**
-     * `alreadySent`: se restaura uno cuyo aviso ya había salido; se recuerda aunque no avise.
-     * `quiet`: si la hora del aviso ya pasó se da por enviado, para que ningún cambio posterior lo mande.
-     */
-    async syncReminderJob(
-      c: PoolClient,
-      reminderId: string,
-      { alreadySent = false, quiet = false }: { alreadySent?: boolean; quiet?: boolean } = {}
-    ): Promise<void> {
-      await c.query(
-        `WITH schedule AS (
-          SELECT r.*,
-            CASE
-              WHEN has_time IS NOT TRUE THEN
-                (date_time::date - COALESCE(notice_before,1) + time '09:00') AT TIME ZONE 'Europe/Madrid'
-              -- Un día antes es a la misma hora de Madrid, también la noche del cambio de hora.
-              WHEN notice_before=1440 THEN (date_time - interval '1 day') AT TIME ZONE 'Europe/Madrid'
-              ELSE (date_time AT TIME ZONE 'Europe/Madrid') - make_interval(mins => COALESCE(notice_before,60))
-            END AS send_at,
-            CASE
-              WHEN has_time IS NOT TRUE THEN (date_time::date + 1)::timestamp AT TIME ZONE 'Europe/Madrid'
-              -- "A la hora" necesita margen: sin él caducaría en el mismo instante en que toca salir.
-              WHEN notice_before=0 THEN (date_time AT TIME ZONE 'Europe/Madrid') + interval '1 hour'
-              ELSE date_time AT TIME ZONE 'Europe/Madrid'
-            END AS deadline_at
-          FROM reminders r WHERE id=$1 AND user_id IS NOT NULL
-            AND (send_email IS TRUE OR $3 OR EXISTS (SELECT 1 FROM email_jobs WHERE reminder_id=r.id))
-        )
-        INSERT INTO email_jobs(kind,user_id,reminder_id,send_at,deadline_at,sent_at,next_attempt_at)
-        SELECT 'reminder',user_id,id,send_at,deadline_at,CASE WHEN told THEN $2::timestamptz END,
-          CASE WHEN NOT told AND send_email IS TRUE AND status_id=1 AND deadline_at>$2
-            THEN greatest(send_at,$2) ELSE NULL END
-        FROM (SELECT *, $3 OR ($4::boolean AND send_at<=$2) AS told FROM schedule) s
-        ON CONFLICT (reminder_id) DO UPDATE SET
-          send_at=EXCLUDED.send_at, deadline_at=EXCLUDED.deadline_at,
-          sent_at=CASE WHEN email_jobs.send_at IS DISTINCT FROM EXCLUDED.send_at THEN EXCLUDED.sent_at
-            ELSE COALESCE(email_jobs.sent_at,EXCLUDED.sent_at) END,
-          attempts=CASE WHEN email_jobs.send_at IS DISTINCT FROM EXCLUDED.send_at THEN 0 ELSE email_jobs.attempts END,
-          next_attempt_at=CASE
-            WHEN EXCLUDED.next_attempt_at IS NULL THEN NULL
-            WHEN email_jobs.send_at IS DISTINCT FROM EXCLUDED.send_at THEN EXCLUDED.next_attempt_at
-            WHEN email_jobs.sent_at IS NOT NULL THEN NULL
-            ELSE COALESCE(email_jobs.next_attempt_at,EXCLUDED.next_attempt_at) END,
-          lease_token=CASE WHEN email_jobs.send_at IS DISTINCT FROM EXCLUDED.send_at THEN NULL ELSE email_jobs.lease_token END,
-          lease_until=CASE WHEN email_jobs.send_at IS DISTINCT FROM EXCLUDED.send_at THEN NULL ELSE email_jobs.lease_until END`,
-        [reminderId, clock(), alreadySent, quiet]
-      );
-    },
     async enqueuePasswordReset(email: string): Promise<void> {
       const now = clock();
       // Una sola sentencia, tanto para cuentas presentes como ausentes. Nunca emite un token.
@@ -156,4 +108,4 @@ export function createEmailJobs(db: Pool, clock: () => Date = () => sessionClock
 }
 export type EmailJobs = ReturnType<typeof createEmailJobs>;
 export const emailJobs = createEmailJobs(pool);
-export const { syncReminderJob, enqueuePasswordReset, claimEmailJob, finishEmailJob } = emailJobs;
+export const { enqueuePasswordReset, claimEmailJob, finishEmailJob } = emailJobs;

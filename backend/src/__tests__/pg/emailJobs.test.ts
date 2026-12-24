@@ -5,7 +5,10 @@ let db: TestDb, now: Date, user: string;
 let jobs: any;
 beforeAll(async () => {
   db = await createTestDb();
-  jobs = jest.requireActual('../../email/jobs').createEmailJobs(db.pool, () => now);
+  jobs = {
+    ...jest.requireActual('../../email/jobs').createEmailJobs(db.pool, () => now),
+    ...jest.requireActual('../../reminders/jobs').createReminderJobs(() => now),
+  };
 });
 beforeEach(async () => {
   await db.pool.query('TRUNCATE users CASCADE');
@@ -43,7 +46,7 @@ async function reminder(date = '2026-01-15 11:20:00', timed = true) {
         ['Sintética', user, date, timed]
       )
     ).rows[0].id;
-    await jobs.syncReminderJob(c, id);
+    await jobs.syncReminderJobs(c, id);
   });
   return id;
 }
@@ -52,7 +55,7 @@ const row = async (id: string) =>
 async function change(id: string, sql: string) {
   await tx(async c => {
     await c.query('UPDATE reminders SET ' + sql + ' WHERE id=$1', [id]);
-    await jobs.syncReminderJob(c, id);
+    await jobs.syncReminderJobs(c, id);
   });
 }
 it.each([
@@ -149,7 +152,7 @@ it('un aviso ya reservado que se da por hecho en silencio no se envía', async (
   const id = await reminder(),
     job = await jobs.claimEmailJob();
   expect(await jobs.readReminder(job)).not.toBeNull();
-  await tx(c => jobs.syncReminderJob(c, id, { quiet: true }));
+  await tx(c => jobs.syncReminderJobs(c, id, { quiet: true }));
   expect((await row(id)).send_at).toEqual(job.send_at);
   expect(await jobs.readReminder(job)).toBeNull();
 });

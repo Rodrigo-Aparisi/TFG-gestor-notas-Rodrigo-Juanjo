@@ -34,6 +34,8 @@ describe('016 recordatorios que se repiten', () => {
           folder_id: null,
           note_id: null,
           steps: [],
+          send_push: false,
+          snoozed_until: null,
         });
         await c.query(
           "INSERT INTO reminders(title,description,date_time,user_id,status_id,has_time,send_email) VALUES('Nuevo','','2030-02-01',$1,1,false,false)",
