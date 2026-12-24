@@ -43,6 +43,7 @@ export class NoteController {
   // Pin/Mark Operations
   togglePin = noteCrudController.togglePin.bind(noteCrudController);
   toggleMark = noteCrudController.toggleMark.bind(noteCrudController);
+  setInbox = noteCrudController.setInbox.bind(noteCrudController);
   unmarkAllNotes = noteCrudController.unmarkAllNotes.bind(noteCrudController);
   getMarkedNotes = noteCrudController.getMarkedNotes.bind(noteCrudController);
 

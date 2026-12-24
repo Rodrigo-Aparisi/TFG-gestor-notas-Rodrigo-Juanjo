@@ -1,10 +1,4 @@
-import {
-  createEmptyDb,
-  withClient,
-  migrationsUntil,
-  MIGRATIONS_DIR,
-  MANIFEST_PATH,
-} from '../helpers/testDb';
+import { createEmptyDb, withClient, migrationsUntil, MANIFEST_PATH } from '../helpers/testDb';
 import { runMigrations } from '../../migrator/runner';
 
 it('018 pasa las viñetas a Markdown con copia de antes, y no toca nada más', async () => {
@@ -42,7 +36,7 @@ it('018 pasa las viñetas a Markdown con copia de antes, y no toca nada más', a
         groupNotes: (await c.query('SELECT * FROM group_notes')).rows,
       };
     });
-    await runMigrations({ ...options, migrationsDir: MIGRATIONS_DIR });
+    await runMigrations({ ...options, migrationsDir: migrationsUntil('018') });
     await withClient(db.connection, async c => {
       const [list, ...others] = before.notes;
       const listed = 'Compra\n- pan\n  - integral\n-\tté • verde\n•';

@@ -59,6 +59,7 @@ const rows: Record<string, string[]> = {
     'notes/:id/permissions/:recipientUserId',
     'notes/:id/pin',
     'notes/:id/mark',
+    'notes/:id/inbox',
     'user-groups/:id/notes/:noteId/pin',
     'reminders/:id/status',
     'reminders/:id/steps/:stepId',

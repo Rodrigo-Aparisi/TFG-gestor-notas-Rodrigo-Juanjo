@@ -11,7 +11,7 @@ import express from 'express';
 import { NoteController } from '../controllers/noteController';
 import { authenticateToken } from '../middleware/auth';
 import { validate } from '../middleware/validate';
-import { createNoteSchema, updateNoteSchema } from '../validation/schemas/note.schema';
+import { createNoteSchema, inboxSchema, updateNoteSchema } from '../validation/schemas/note.schema';
 import { asyncHandler } from '../middleware/errorHandler';
 
 const router = express.Router();
@@ -124,6 +124,12 @@ router.patch(
   checkParams(op.idParams),
   checkBody(op.emptyBody),
   asyncHandler(noteController.toggleMark.bind(noteController))
+);
+router.patch(
+  '/:id/inbox',
+  checkParams(op.idParams),
+  checkBody(inboxSchema),
+  asyncHandler(noteController.setInbox.bind(noteController))
 );
 router.post(
   '/unmark-all',

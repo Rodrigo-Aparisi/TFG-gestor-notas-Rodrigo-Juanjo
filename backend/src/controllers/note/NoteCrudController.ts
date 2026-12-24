@@ -34,7 +34,7 @@ export class NoteCrudController {
    * Con `id`, repetir el envío no crea otra nota: devuelve la que ya hay, tal como esté ahora, y no
    * cambia nada. Si ese `id` es de otra persona, responde 409 sin decir de quién.
    *
-   * @param req - Request autenticado. Body validado por `createNoteSchema` (id?, title?, content?, attachmentIds?)
+   * @param req - Request autenticado. Body validado por `createNoteSchema` (id?, title?, content?, attachmentIds?, inbox?)
    * @param res - Express Response
    * @param next - Manejador de errores
    * @returns 201 con `{ message, note }`; 200 con `{ message, note, existed: true }` si ya estaba
@@ -45,16 +45,22 @@ export class NoteCrudController {
     next: NextFunction
   ): Promise<void> {
     try {
-      const { id: noteId = randomUUID(), title, content, attachmentIds = [] } = req.body;
+      const {
+        id: noteId = randomUUID(),
+        title,
+        content,
+        attachmentIds = [],
+        inbox = false,
+      } = req.body;
       const actor = req.user!.id,
         repo = attachmentRepository();
       const { note, existed } = await repo.tx(async c => {
         await repo.target(c, actor, { kind: 'personal' });
         const n = (
           await c.query(
-            `INSERT INTO notes(id,title,content,user_id) VALUES($1,$2,$3,$4)
+            `INSERT INTO notes(id,title,content,user_id,inbox) VALUES($1,$2,$3,$4,$5)
             ON CONFLICT (id) DO NOTHING RETURNING *`,
-            [noteId, title, content, actor]
+            [noteId, title, content, actor, inbox]
           )
         ).rows[0];
         if (!n) {
@@ -323,6 +329,30 @@ export class NoteCrudController {
         [id, userId]
       );
 
+      res.json({ note: result.rows[0] });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Deja una nota propia en la bandeja o la saca de ella. Repetirlo no cambia nada más.
+   *
+   * @returns 200 con `{ note }`; 404 si no es suya o no existe
+   */
+  async setInbox(
+    req: BodyRequest<typeof schema_note.inboxSchema>,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      const result = await pool.query(
+        'UPDATE notes SET inbox = $3 WHERE id = $1 AND user_id = $2 RETURNING *',
+        [req.params.id, req.user!.id, req.body.inbox]
+      );
+      if (!result.rows[0]) {
+        return next(new NotFoundError('Nota no encontrada'));
+      }
       res.json({ note: result.rows[0] });
     } catch (error) {
       next(error);

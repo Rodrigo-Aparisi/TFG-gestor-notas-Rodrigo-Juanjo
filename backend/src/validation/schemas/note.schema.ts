@@ -38,6 +38,8 @@ export const createNoteSchema = z
     content: contentSchema,
     color: colorSchema,
     attachmentIds,
+    /** Guardada deprisa: espera en la bandeja hasta que se ordene. */
+    inbox: z.boolean().optional(),
   })
   .strict()
   .refine(hasNoteBody, emptyNoteMessage);
@@ -70,6 +72,11 @@ export const moveNoteToGroupSchema = z
  * COMPARTIR NOTA
  */
 export { shareBody as shareNoteSchema } from './operations.schema';
+
+/**
+ * BANDEJA: se dice cómo queda, no que cambie, para que repetir el envío no la devuelva a su sitio.
+ */
+export const inboxSchema = z.object({ inbox: z.boolean() }).strict();
 
 // Types inferidos
 export type CreateNoteInput = z.infer<typeof createNoteSchema>;
