@@ -1,5 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { FaBell, FaEllipsisH, FaPlus, FaStickyNote, FaUsers } from 'react-icons/fa';
+import { useHold } from '../../hooks/useHold';
 import { ActionMenu } from '../ActionMenu';
 import type { BarProps } from './Navigation';
 
@@ -15,11 +16,13 @@ const UNDER_MORE: Record<string, string> = {
 export function BottomBar({
   page,
   onNewNote,
+  onHoldNew,
   onNewReminder,
   onLogout,
 }: BarProps & { onNewReminder: () => void; onLogout: () => void }) {
   const navigate = useNavigate();
   const inReminders = page === '/reminders';
+  const hold = useHold(onNewNote, onHoldNew);
   const current = (path: string) => (page === path ? 'page' : undefined);
   return (
     <nav className="bottom-bar" aria-label="Principal, en el móvil">
@@ -35,7 +38,7 @@ export function BottomBar({
         type="button"
         className="btn-primary bottom-new"
         aria-label={inReminders ? 'Nuevo recordatorio' : 'Nueva nota'}
-        onClick={inReminders ? onNewReminder : onNewNote}
+        {...(inReminders ? { onClick: onNewReminder } : hold)}
       >
         <FaPlus aria-hidden />
       </button>

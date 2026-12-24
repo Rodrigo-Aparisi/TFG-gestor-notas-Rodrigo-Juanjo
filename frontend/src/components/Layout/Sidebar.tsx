@@ -13,6 +13,7 @@ import {
   FaUsers,
   FaInbox,
 } from 'react-icons/fa';
+import { useHold } from '../../hooks/useHold';
 import { usePhone } from '../../hooks/usePhone';
 import { usePush } from '../../hooks/usePush';
 import { installed } from '../../services/offline/phone';
@@ -25,7 +26,8 @@ import { PrivateImage } from '../PrivateImage';
 import type { BarProps } from './Navigation';
 
 /** La barra lateral del ordenador: tus notas y carpetas, lo compartido y tu cuenta. */
-export function Sidebar({ page, onNewNote, week }: BarProps) {
+export function Sidebar({ page, onNewNote, onHoldNew, week }: BarProps) {
+  const hold = useHold(onNewNote, onHoldNew);
   const { user } = useAuth();
   const { groups, activeGroup, newFolder } = useFolders();
   const { profileImageUrl, imageLoaded, imageError } = useProfileImage();
@@ -41,7 +43,7 @@ export function Sidebar({ page, onNewNote, week }: BarProps) {
         <img src="/sandalias_aladas.svg" alt="" />
         <span>Olympus Scribe</span>
       </Link>
-      <button type="button" className="btn-primary sidebar-new" onClick={onNewNote}>
+      <button type="button" className="btn-primary sidebar-new" {...hold}>
         <FaPlus aria-hidden />
         Nueva nota
       </button>

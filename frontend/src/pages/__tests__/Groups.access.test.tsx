@@ -153,7 +153,7 @@ it('no retira un miembro si cambia el grupo mientras se confirma', async () => {
   );
   await screen.findByRole('heading', { name: 'A' });
   fireEvent.click(screen.getByText('Miembros'));
-  fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Eliminar' }));
   fireEvent.click(screen.getByRole('link', { name: 'Volver a Compartido' }));
   fireEvent.click(screen.getByRole('link', { name: 'B' }));
   await screen.findByRole('heading', { name: 'B' });

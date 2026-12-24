@@ -8,6 +8,7 @@ import { ConfirmHost } from '../../components/ConfirmHost';
 import Navigation from '../../components/Layout/Navigation';
 import { PhoneNotices } from '../../components/Phone/PhoneNotices';
 import { FoldersProvider } from '../../contexts/FoldersContext';
+import { TemplatesProvider } from '../../contexts/TemplatesContext';
 import { draftStore } from '../../services/draftStore';
 import '../../services/offline/events';
 import { FakeServer } from '../../services/offline/__tests__/fakeServer';
@@ -98,20 +99,22 @@ const Where = () => <output data-testid="where">{useLocation().search}</output>;
 const show = async (at = '/notes') => {
   const view = render(
     <MemoryRouter initialEntries={[at]}>
-      <FoldersProvider account="ana">
-        <Navigation />
-        <Routes>
-          <Route path="/notes" element={<Notes />} />
-          <Route path="/trash" element={<Trash />} />
-          <Route path="/phone" element={<Phone />} />
-          <Route path="/groups" element={<Groups />} />
-          <Route path="/reminders" element={<Reminders />} />
-        </Routes>
-        <Where />
-        <PhoneNotices />
-        <ConfirmHost />
-        <Toaster />
-      </FoldersProvider>
+      <TemplatesProvider account="ana">
+        <FoldersProvider account="ana">
+          <Navigation />
+          <Routes>
+            <Route path="/notes" element={<Notes />} />
+            <Route path="/trash" element={<Trash />} />
+            <Route path="/phone" element={<Phone />} />
+            <Route path="/groups" element={<Groups />} />
+            <Route path="/reminders" element={<Reminders />} />
+          </Routes>
+          <Where />
+          <PhoneNotices />
+          <ConfirmHost />
+          <Toaster />
+        </FoldersProvider>
+      </TemplatesProvider>
     </MemoryRouter>
   );
   await act(async () => void (await phone.ready()));

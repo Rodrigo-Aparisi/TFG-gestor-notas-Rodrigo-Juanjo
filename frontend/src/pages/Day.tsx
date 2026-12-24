@@ -6,6 +6,7 @@ import { NoteEditor, type EditorPage } from '../components/Notes/NoteEditor';
 import { NoteMentions } from '../components/Notes/NoteMentions';
 import ShareNote from '../components/Notes/ShareNote';
 import { ClashView } from '../components/Phone/ClashView';
+import { AddTemplate } from '../components/Templates/StartSheet';
 import { isClash } from '../components/Phone/uploads';
 import { atTime, dayOf, isDay, longDay, timeOf } from '../components/Reminders/reminderDates';
 import { useAuth } from '../contexts/AuthContext';
@@ -137,6 +138,7 @@ function DayEditor({ day, today, templates, own, draftId }: DayNoteProps & { dra
   const { groups } = useFolders();
   const { notes, drafts, closing } = own;
   const [sharing, setSharing] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [uploading, setUploading] = useState(false);
   const isToday = day === today;
 
@@ -250,16 +252,37 @@ function DayEditor({ day, today, templates, own, draftId }: DayNoteProps & { dra
         }
         onShare={saved ? () => setSharing(true) : undefined}
         history={saved ? { path: `notes/${id}`, onNote: own.showSaved } : undefined}
-        menu={
-          saved
+        menu={[
+          {
+            label: 'Añadir una plantilla',
+            detail: 'Al final de este día',
+            onSelect: () => setAdding(true),
+          },
+          {
+            label: 'Cambiar lo que sale cada día',
+            detail: 'Los días ya escritos no cambian',
+            onSelect: () => navigate('/templates/diario', { state: { from: 'day' } }),
+          },
+          ...(saved
             ? [
                 { label: 'Imprimir / PDF', onSelect: () => own.handleExportNote('pdf', id) },
                 { label: 'Descargar TXT', onSelect: () => own.handleExportNote('txt', id) },
                 { label: 'Mover a la papelera', danger: true, onSelect: () => void remove() },
               ]
-            : []
-        }
+            : []),
+        ]}
       />
+      {adding && (
+        <AddTemplate
+          title="Añadir a este día"
+          content={paged.valueOf(note, 'content') ?? ''}
+          onAdd={content => {
+            paged.setField(note, 'content', content);
+            drafts.commit(note);
+          }}
+          onClose={() => setAdding(false)}
+        />
+      )}
       {sharing && saved && <ShareNote noteId={id} onClose={() => setSharing(false)} />}
     </div>
   );

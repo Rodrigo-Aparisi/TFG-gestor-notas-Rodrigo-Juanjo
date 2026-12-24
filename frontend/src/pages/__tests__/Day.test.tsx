@@ -170,6 +170,35 @@ describe('la página del día', () => {
     expect(noteValue()).not.toContain('{{');
   });
 
+  it('añade una plantilla al final del día y lleva a cambiar la de cada día', async () => {
+    api.templates = [
+      {
+        id: 'compra',
+        name: 'Compra',
+        title: 'Compra',
+        content: '- [ ] Pan',
+        folderId: null,
+        reminder: null,
+        repeat: null,
+        isDiary: false,
+        version: 1,
+      },
+    ];
+    await start('off');
+    await show();
+    const before = await written();
+    fireEvent.click(screen.getByRole('button', { name: 'Más opciones' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Añadir una plantilla/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Compra' }));
+    await waitFor(() => expect(noteValue()).toMatch(/\n- \[ \] Pan$/));
+    expect(noteValue().startsWith(before)).toBe(true);
+    await waitFor(() => expect(stored()[0]?.content).toBe(noteValue()), slow);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Más opciones' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Cambiar lo que sale cada día/ }));
+    await waitFor(() => expect(where()).toBe('/templates/diario'));
+  });
+
   it('trae lo que quedó del último día escrito, sin cambiarlo, y se deshace', async () => {
     const before = '- [ ] Comprar pilas\n- [x] Pan\n- [ ] Escribir a Carmen';
     wrote('2026-12-23', before);

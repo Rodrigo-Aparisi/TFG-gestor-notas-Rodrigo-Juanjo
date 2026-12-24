@@ -12,24 +12,28 @@ import '../../styles/inbox.css';
 type Reminder = TemplateText['reminder'];
 type Repeat = TemplateText['repeat'];
 
-interface Choice {
+export interface Choice {
   key: string;
   label: string;
+  detail?: string;
   icon: ReactNode;
-  chosen: boolean;
+  chosen?: boolean;
   onPick: () => void;
 }
 
 const same = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
 
-function Choices({ items }: { items: Choice[] }) {
+export function Choices({ items }: { items: Choice[] }) {
   return (
     <ul className="inbox-choices">
-      {items.map(({ key, label, icon, chosen, onPick }) => (
+      {items.map(({ key, label, detail, icon, chosen, onPick }) => (
         <li key={key}>
           <button type="button" aria-current={chosen || undefined} onClick={onPick}>
             {icon}
-            <span>{label}</span>
+            <span>
+              {label}
+              {detail && <small>{detail}</small>}
+            </span>
             {chosen && <FaCheck aria-hidden className="choice-mark" />}
           </button>
         </li>
@@ -47,9 +51,11 @@ export function TextSheet({
   placeholder,
   help,
   submit,
+  disabled = false,
   empty,
   onDone,
   onClose,
+  children,
 }: {
   title: string;
   label: string;
@@ -58,10 +64,13 @@ export function TextSheet({
   placeholder?: string;
   help?: string;
   submit: string;
+  disabled?: boolean;
   /** Qué decir si se deja en blanco. */
   empty: string;
   onDone: (value: string) => void;
   onClose: () => void;
+  /** Entre el campo y los botones. */
+  children?: ReactNode;
 }) {
   const id = useId();
   const [text, setText] = useState(value);
@@ -98,7 +107,8 @@ export function TextSheet({
             {error}
           </p>
         )}
-        <button type="submit" className="btn-primary">
+        {children}
+        <button type="submit" className="btn-primary" disabled={disabled}>
           {submit}
         </button>
         <button type="button" onClick={onClose}>

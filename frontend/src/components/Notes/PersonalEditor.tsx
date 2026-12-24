@@ -6,10 +6,14 @@ import type { NoteRemindersData } from '../../hooks/useNoteReminders';
 import { Note } from '../../types';
 import { noteTitle } from '../../utils/noteTitle';
 import { usePhone } from '../../hooks/usePhone';
+import { useFolders } from '../../contexts/FoldersContext';
+import { fillNewNote } from '../../hooks/useStartNote';
 import { ActionMenuItem } from '../ActionMenu';
 import { ClashView } from '../Phone/ClashView';
 import { isClash } from '../Phone/uploads';
 import type { ReminderDraft } from '../Reminders/reminderForm';
+import { SaveAsTemplate } from '../Templates/SaveAsTemplate';
+import { AddTemplate, StartStrip } from '../Templates/StartSheet';
 import { NoteEditor } from './NoteEditor';
 import { NoteEditorHost } from './NoteEditorHost';
 import { NoteMentions } from './NoteMentions';
@@ -69,6 +73,8 @@ const PersonalEditor: React.FC<PersonalEditorProps> = ({
   onRestored,
 }) => {
   const [uploading, setUploading] = React.useState(false);
+  const [sheet, setSheet] = React.useState<'add' | 'save'>();
+  const { groups } = useFolders();
   const { id } = note;
   const saved = !isNewNoteId(id);
   const entry = usePhone().store?.entry(id);
@@ -77,10 +83,23 @@ const PersonalEditor: React.FC<PersonalEditorProps> = ({
   React.useEffect(() => {
     if (saved) phone.opened(id);
   }, [id, saved]);
-  const name = noteTitle({
-    title: drafts.valueOf(note, 'title'),
-    content: drafts.valueOf(note, 'content'),
-  });
+  const text = {
+    title: drafts.valueOf(note, 'title') ?? '',
+    content: drafts.valueOf(note, 'content') ?? '',
+  };
+  const name = noteTitle(text);
+  const templateMenu: ActionMenuItem[] = [
+    {
+      label: 'Añadir una plantilla',
+      detail: 'Al final de esta nota',
+      onSelect: () => setSheet('add'),
+    },
+    {
+      label: 'Guardar como plantilla',
+      detail: 'Para empezar otras iguales',
+      onSelect: () => setSheet('save'),
+    },
+  ];
   const addImage = async (file: File) => {
     setUploading(true);
     try {
@@ -132,18 +151,55 @@ const PersonalEditor: React.FC<PersonalEditorProps> = ({
           history={saved ? { path: `notes/${id}`, onNote: onRestored } : undefined}
           folderMenu={saved ? folderMenu : undefined}
           menu={
-            saved
+            // Sin escribir nada, las plantillas están al pie. Una nueva se guarda sola, quizá con
+            // el menú abierto: las entradas que la necesitan guardada ya ocupan su sitio, para que
+            // ninguna cambie bajo el dedo.
+            saved || text.title || text.content
               ? [
-                  { label: 'Seleccionar varias', onSelect: () => onSelect(id) },
-                  { label: 'Poner recordatorio', onSelect: () => onRemind(name) },
-                  { label: 'Imprimir / PDF', onSelect: () => onExport('pdf', id) },
-                  { label: 'Descargar TXT', onSelect: () => onExport('txt', id) },
-                  { label: 'Mover a la papelera', danger: true, onSelect: () => onDelete(id) },
+                  { label: 'Seleccionar varias', disabled: !saved, onSelect: () => onSelect(id) },
+                  { label: 'Poner recordatorio', disabled: !saved, onSelect: () => onRemind(name) },
+                  ...templateMenu,
+                  {
+                    label: 'Imprimir / PDF',
+                    disabled: !saved,
+                    onSelect: () => onExport('pdf', id),
+                  },
+                  {
+                    label: 'Descargar TXT',
+                    disabled: !saved,
+                    onSelect: () => onExport('txt', id),
+                  },
+                  {
+                    label: 'Mover a la papelera',
+                    danger: true,
+                    disabled: !saved,
+                    onSelect: () => onDelete(id),
+                  },
                 ]
               : []
           }
+          start={
+            <StartStrip
+              onStart={(template, answers) => {
+                fillNewNote(id, template, answers, groups);
+                drafts.commit(note);
+              }}
+            />
+          }
         />
       )}
+      {sheet === 'add' && !other && (
+        <AddTemplate
+          title="Añadir a esta nota"
+          content={text.content}
+          onAdd={content => {
+            drafts.setField(note, 'content', content);
+            drafts.commit(note);
+          }}
+          onClose={() => setSheet(undefined)}
+        />
+      )}
+      {sheet === 'save' && <SaveAsTemplate note={text} onClose={() => setSheet(undefined)} />}
     </NoteEditorHost>
   );
 };

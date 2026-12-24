@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useFolders } from '../contexts/FoldersContext';
 import { draftStore, newNoteId } from '../services/draftStore';
 import { newNote } from '../services/newNote';
@@ -61,6 +61,7 @@ export function fillNewNote(
 /** Empieza una nota con una plantilla y la abre. Se guarda al abrirse. */
 export function useStartNote() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { groups } = useFolders();
   return (template: TemplateText, answers: Answers, replace = false) => {
     const newId = newNoteId();
@@ -69,7 +70,12 @@ export function useStartNote() {
     fillNewNote(newId, template, answers, groups);
     navigate(
       { pathname: '/notes', search: `?${new URLSearchParams({ note: newId })}` },
-      replace ? { replace } : { state: { openedNote: true } }
+      replace
+        ? { replace }
+        : // Con otra nota abierta, la nueva ocupa su sitio: al cerrar no se vuelve a la de antes.
+          location.pathname === '/notes' && new URLSearchParams(location.search).has('note')
+          ? { replace: true, state: location.state as unknown }
+          : { state: { openedNote: true } }
     );
   };
 }

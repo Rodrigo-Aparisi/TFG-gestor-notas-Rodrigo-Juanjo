@@ -175,6 +175,117 @@ describe('empezar una nota', () => {
   });
 });
 
+describe('en una nota', () => {
+  const blank = '/notes?note=new:00000000-0000-4000-8000-000000000001';
+  const strip = () => screen.queryByRole('group', { name: 'Empezar con una plantilla' });
+  const choose = async (menu: RegExp) => {
+    press('Más acciones');
+    fireEvent.click(await screen.findByRole('menuitem', { name: menu }));
+  };
+
+  it('la nueva ofrece las plantillas hasta que se escribe', async () => {
+    await show(blank);
+    await waitFor(() => expect(strip()).toBeInTheDocument());
+    expect(within(strip()!).getAllByRole('button')).toHaveLength(2);
+    expect(within(strip()!).getByRole('link', { name: 'Ver todas' })).toHaveAttribute(
+      'href',
+      '/templates'
+    );
+    expect(screen.queryByRole('button', { name: 'Más acciones' })).not.toBeInTheDocument();
+    writeNote('Algo');
+    await waitFor(() => expect(strip()).not.toBeInTheDocument());
+  });
+
+  it('la tira rellena la nota abierta, con sus preguntas, su carpeta y su recordatorio', async () => {
+    await show(blank);
+    fireEvent.click(await screen.findByRole('button', { name: 'Mi viaje' }));
+    write('Destino', 'Oporto');
+    press('Empezar');
+    await waitFor(() => expect(noteValue()).toContain('Billetes a Oporto'));
+    await waitFor(() => expect(notes()).toMatchObject([{ title: 'Viaje a Oporto' }]), slow);
+    expect(strip()).not.toBeInTheDocument();
+    await waitFor(() => expect(api.casa).toHaveLength(1), slow);
+    expect(api.server.reminders).toHaveLength(1);
+  });
+
+  it('añade una plantilla al final sin tocar lo escrito ni el título', async () => {
+    await show(blank);
+    await screen.findByLabelText('Contenido de la nota');
+    write('Título de la nota', 'Mío');
+    writeNote('Lo mío');
+    await choose(/Añadir una plantilla/);
+    fireEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Añadir a esta nota' })).getByRole(
+        'button',
+        { name: 'Compra' }
+      )
+    );
+    expect(await screen.findByText('Añadida Compra')).toBeInTheDocument();
+    expect(noteValue()).toBe('Lo mío\n\n- [ ] Pan');
+    await waitFor(
+      () => expect(notes()).toMatchObject([{ title: 'Mío', content: 'Lo mío\n\n- [ ] Pan' }]),
+      slow
+    );
+  });
+
+  it('el menú no cambia de sitio cuando la nota se guarda con él abierto', async () => {
+    await show(blank);
+    await screen.findByLabelText('Contenido de la nota');
+    writeNote('Maleta');
+    press('Más acciones');
+    const order = () => screen.getAllByRole('menuitem').map(({ textContent }) => textContent);
+    const before = order();
+    expect(screen.getByRole('menuitem', { name: 'Poner recordatorio' })).toBeDisabled();
+    await waitFor(
+      () => expect(screen.getByRole('menuitem', { name: 'Poner recordatorio' })).toBeEnabled(),
+      slow
+    );
+    expect(order()).toEqual(before);
+  });
+
+  it('no añade una que no cabe', async () => {
+    api.templates = [{ ...plain, content: 'a'.repeat(49_990) }];
+    await show(blank);
+    await screen.findByLabelText('Contenido de la nota');
+    writeNote('Lo mío, que es largo');
+    await choose(/Añadir una plantilla/);
+    fireEvent.click(await screen.findByRole('button', { name: 'Compra' }));
+    expect(await screen.findByText(/No cabe/)).toBeInTheDocument();
+    expect(noteValue()).toBe('Lo mío, que es largo');
+  });
+
+  it('se guarda como plantilla con las casillas sin marcar, y la nota no cambia', async () => {
+    await show(blank);
+    await screen.findByLabelText('Contenido de la nota');
+    write('Título de la nota', 'Maleta');
+    writeNote('- [x] Cepillo');
+    await choose(/Guardar como plantilla/);
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Maleta');
+    write('Nombre', 'Hacer la maleta');
+    press('Guardar');
+    expect(await screen.findByText('Guardada la plantilla Hacer la maleta')).toBeInTheDocument();
+    expect(api.templates.find(({ name }) => name === 'Hacer la maleta')).toMatchObject({
+      title: 'Maleta',
+      content: '- [ ] Cepillo',
+      folderId: null,
+      isDiary: false,
+    });
+    expect(noteValue()).toBe('- [x] Cepillo');
+  });
+
+  it('si no se puede guardar la plantilla, lo dice y la hoja sigue abierta', async () => {
+    await show(blank);
+    await screen.findByLabelText('Contenido de la nota');
+    writeNote('Maleta');
+    await choose(/Guardar como plantilla/);
+    api.broken = 'put templates';
+    press('Guardar');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled());
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Maleta');
+    expect(api.templates).toHaveLength(2);
+  });
+});
+
 describe('el editor', () => {
   it('una nueva empieza por el nombre y se guarda sola', async () => {
     await show();

@@ -1,8 +1,14 @@
+import { useState } from 'react';
+import { FaCalendarDay, FaPlus } from 'react-icons/fa';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useLogout } from '../../hooks/useLogout';
 import { NEW_REMINDER } from '../../hooks/useOpenReminder';
 import { asksForWeek } from '../../hooks/useRemindersView';
+import { useStartNote } from '../../hooks/useStartNote';
 import { newNoteId } from '../../services/draftStore';
+import { plainDay } from '../../utils/templates';
+import { dayOf } from '../Reminders/reminderDates';
+import { StartSheet } from '../Templates/StartSheet';
 import { BottomBar } from './BottomBar';
 import { Sidebar } from './Sidebar';
 import '../../styles/navigation.css';
@@ -12,6 +18,8 @@ export interface BarProps {
   /** Los recordatorios, abiertos por "Semana". */
   week: boolean;
   onNewNote: () => void;
+  /** Al mantener pulsado el botón de nota nueva: con qué empezarla. */
+  onHoldNew: () => void;
 }
 
 /**
@@ -22,6 +30,8 @@ export default function Navigation() {
   const location = useLocation();
   const navigate = useNavigate();
   const logout = useLogout();
+  const start = useStartNote();
+  const [choosing, setChoosing] = useState(false);
 
   // La nota nueva se abre en las notas; si ya estás en una carpeta, dentro de ella.
   const newNote = () => {
@@ -54,11 +64,43 @@ export default function Navigation() {
       : location.pathname.replace(/^(\/templates)\/.*/, '$1'),
     week: location.pathname === '/reminders' && asksForWeek(location.search),
     onNewNote: newNote,
+    onHoldNew: () => setChoosing(true),
   };
   return (
     <>
       <Sidebar {...bar} />
       <BottomBar {...bar} onNewReminder={newReminder} onLogout={() => void logout()} />
+      {choosing && (
+        <StartSheet
+          title="Empezar con"
+          extras={[
+            {
+              key: 'empty',
+              label: 'Nota vacía',
+              icon: <FaPlus aria-hidden />,
+              onPick: () => {
+                setChoosing(false);
+                newNote();
+              },
+            },
+            {
+              key: 'today',
+              label: 'Hoy',
+              detail: `La nota del ${plainDay(dayOf(new Date()))}`,
+              icon: <FaCalendarDay aria-hidden />,
+              onPick: () => {
+                setChoosing(false);
+                navigate('/day');
+              },
+            },
+          ]}
+          onStart={(template, answers) => {
+            setChoosing(false);
+            start(template, answers);
+          }}
+          onClose={() => setChoosing(false)}
+        />
+      )}
     </>
   );
 }

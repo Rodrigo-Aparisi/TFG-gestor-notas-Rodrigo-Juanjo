@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { CloseNote, DraftNote, isNewNoteId } from '../../services/draftStore';
 import { imagesIn } from '../../utils/noteMarkdown';
@@ -71,6 +71,8 @@ interface NoteEditorProps<T extends DraftNote> {
   folderMenu?: ActionMenuItem[];
   menu?: ActionMenuItem[];
   page?: EditorPage;
+  /** Con qué empezar una nota nueva. Se va al escribir algo. */
+  start?: React.ReactNode;
 }
 
 const touch = () => Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
@@ -101,6 +103,7 @@ export function NoteEditor<T extends DraftNote>({
   folderMenu = [],
   menu = [],
   page,
+  start,
 }: NoteEditorProps<T>) {
   const text = useRef<NoteTextHandle>(null);
   const [linking, setLinking] = useState(false);
@@ -110,6 +113,15 @@ export function NoteEditor<T extends DraftNote>({
   const placed = useMemo(() => new Set(imagesIn(content).map(({ id }) => id)), [content]);
   /** Las que no tienen sitio en el texto van debajo de él. */
   const loose = images.filter(({ id }) => !placed.has(id.toLowerCase()));
+
+  const starting = !!start && isNewNoteId(note.id) && !content && !drafts.valueOf(note, 'title');
+  const wasStarting = useRef(starting);
+  useEffect(() => {
+    // La pastilla que se ha pulsado ya no está: se sigue en el texto que ha puesto.
+    if (wasStarting.current && !starting && document.activeElement === document.body && !touch())
+      text.current?.focus();
+    wasStarting.current = starting;
+  }, [starting]);
 
   // Con el dedo, abrir una nota para leerla no debe sacar el teclado.
   const startInText = useRef(
@@ -363,6 +375,7 @@ export function NoteEditor<T extends DraftNote>({
           )}
         </div>
       )}
+      {starting && start}
       {page?.foot?.(pageText)}
     </div>
   );

@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import Notes from '../Notes';
 import Navigation from '../../components/Layout/Navigation';
 import { FoldersProvider } from '../../contexts/FoldersContext';
+import { TemplatesProvider } from '../../contexts/TemplatesContext';
 import { noteService } from '../../services/api';
 import { draftStore } from '../../services/draftStore';
 import { Note } from '../../types';
@@ -76,10 +77,12 @@ afterEach(() => {
 const show = async (at = '/notes') => {
   const view = render(
     <MemoryRouter initialEntries={[at]}>
-      <FoldersProvider account="u">
-        <Navigation />
-        <Notes />
-      </FoldersProvider>
+      <TemplatesProvider account="u">
+        <FoldersProvider account="u">
+          <Navigation />
+          <Notes />
+        </FoldersProvider>
+      </TemplatesProvider>
     </MemoryRouter>
   );
   await screen.findByRole('button', { name: 'Nota a' });

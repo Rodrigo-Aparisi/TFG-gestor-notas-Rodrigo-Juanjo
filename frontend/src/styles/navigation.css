@@ -77,6 +77,14 @@
   padding: 10px;
 }
 
+/* Se mantienen pulsados: que el móvil no seleccione el texto ni saque su propio menú. */
+.sidebar-new,
+.bottom-new {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
 .nav-item {
   display: flex;
   flex: 1;

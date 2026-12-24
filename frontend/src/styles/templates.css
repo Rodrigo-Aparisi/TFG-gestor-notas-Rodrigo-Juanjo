@@ -174,8 +174,25 @@
   color: var(--color-muted);
 }
 
-.template-pill {
+/* En el móvil no caben todas: se deslizan de lado. */
+.template-pills {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.template-strip > span {
   flex-shrink: 0;
+}
+
+.template-pill {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
   min-height: 40px;
   padding: 0 14px;
   border: 1px solid var(--color-gold);
@@ -229,6 +246,12 @@
   flex-shrink: 0;
   margin-top: 3px;
   color: var(--color-gold);
+}
+
+.template-preview .template-lines {
+  max-height: 180px;
+  overflow: auto;
+  white-space: pre-wrap;
 }
 
 .template-preview p {
