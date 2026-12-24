@@ -74,7 +74,11 @@ test('una nota de grupo: ver qué cambió, recuperar cómo estaba y deshacerlo',
   await expect(editorOf(page).getByText('La nota ha cambiado')).toBeVisible();
   await openHistory(page);
   await page.setViewportSize({ width: 360, height: 740 });
+  // El detalle anterior sigue pintado hasta que llega el de esta versión
+  const chosen = await versions(page).nth(1).getAttribute('data-version');
+  const arrived = page.waitForResponse(response => response.url().endsWith(`/history/${chosen}`));
   await versions(page).nth(1).click();
+  await arrived;
   await expect(
     history(page).getByRole('button', { name: 'Recuperar esta versión' })
   ).toBeDisabled();

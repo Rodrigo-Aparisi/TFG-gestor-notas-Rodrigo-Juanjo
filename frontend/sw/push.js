@@ -82,8 +82,10 @@ async function press(data, action) {
 }
 
 async function upload() {
-  const cache = await caches.open(ACTIONS);
   const count = { sent: 0, waiting: 0 };
+  // Abrir una caché la crea, y borrar la copia no debe dejar nada en el teléfono.
+  if (!(await caches.has(ACTIONS))) return count;
+  const cache = await caches.open(ACTIONS);
   for (const { url } of await cache.keys()) {
     const pressed = await (await cache.match(url))?.json();
     if (!pressed) continue;

@@ -104,4 +104,12 @@ describe('lo que otra app comparte', () => {
     expect(told).toHaveBeenCalledTimes(2);
     expect(await ids()).toEqual(['mal']);
   });
+
+  it('mirar si hay algo no deja una caché vacía en el teléfono', async () => {
+    await shared.drain('ana');
+    await shared.accept('x');
+    await shared.drop('x');
+    expect(await shared.read('x', 'ana')).toBeUndefined();
+    expect(await caches.has('olympus-shared')).toBe(false);
+  });
 });

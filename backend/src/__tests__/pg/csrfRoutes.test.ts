@@ -39,6 +39,9 @@ const rows: Record<string, string[]> = {
     'notes/:noteId/attachments',
     'user-groups/:groupId/notes/:noteId/attachments',
     'account/attachments',
+    'push/act',
+    'push/devices',
+    'push/test',
   ],
   put: [
     'notes/:id',
@@ -54,6 +57,8 @@ const rows: Record<string, string[]> = {
     'account/update',
     'account/settings',
     'reminders/:id',
+    'push/settings',
+    'templates/:id',
   ],
   patch: [
     'notes/:id/permissions/:recipientUserId',
@@ -62,6 +67,7 @@ const rows: Record<string, string[]> = {
     'notes/:id/inbox',
     'user-groups/:id/notes/:noteId/pin',
     'reminders/:id/status',
+    'reminders/:id/snooze',
     'reminders/:id/steps/:stepId',
   ],
   delete: [
@@ -80,6 +86,8 @@ const rows: Record<string, string[]> = {
     'user-groups/:groupId/notes/:noteId/attachments/:attachmentId',
     'account/attachments/:attachmentId',
     'attachments/pending/:attachmentId',
+    'push/devices/:id',
+    'templates/:id',
   ],
 };
 let f: SharingFixture;
@@ -124,6 +132,8 @@ it('el inventario coincide con todos los métodos mutantes de los routers montad
     userGroupsRoutes: 'user-groups',
     accountRoutes: 'account',
     reminderRoutes: 'reminders',
+    pushRoutes: 'push',
+    templateRoutes: 'templates',
     attachments: '',
   };
   const actual: string[] = [];

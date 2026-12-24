@@ -25,6 +25,7 @@ export function fakeCaches() {
         keys: async () => [...store.keys()].map(url => ({ url })),
       };
     },
+    has: async (name: string) => stores.has(name),
     delete: async (name: string) => stores.delete(name),
   };
 }
