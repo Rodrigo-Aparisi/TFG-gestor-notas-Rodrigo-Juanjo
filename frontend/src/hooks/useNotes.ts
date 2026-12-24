@@ -31,6 +31,7 @@ import { nameLinks, withoutImages } from '../utils/noteMarkdown';
 import { noteTitle } from '../utils/noteTitle';
 import { toApiError } from '../utils/apiError';
 import { getErrorCode, getFriendlyErrorMessage, NO_CONNECTION } from '../utils/errorMessages';
+import { photoIdOf } from '../utils/localPhoto';
 import { withSaved } from '../utils/savedNote';
 import { clientLogger } from '../utils/clientLogger';
 
@@ -275,15 +276,21 @@ export function useNotes(onCreated?: (newId: string, note: Note, queued: boolean
     }
   };
 
-  const handleDeleteImage = async (noteId: string, attachmentId: string) => {
+  /** Quita una imagen subida o, si es la dirección de una foto de este teléfono, esa foto. */
+  const removeImage = async (noteId: string, image: string) => {
+    const photo = photoIdOf(image);
+    if (photo) return phone.state().store?.photoDone(noteId, photo);
+    await attachments.remove({ kind: 'personal', id: noteId }, image);
+    imageRemoved(noteId, image);
+    const items = current.current.notes.find(n => n.id === noteId)?.attachments ?? [];
+    setImages(
+      noteId,
+      items.filter(a => a.id !== image)
+    );
+  };
+  const handleDeleteImage = async (noteId: string, image: string) => {
     try {
-      await attachments.remove({ kind: 'personal', id: noteId }, attachmentId);
-      imageRemoved(noteId, attachmentId);
-      const items = current.current.notes.find(n => n.id === noteId)?.attachments ?? [];
-      setImages(
-        noteId,
-        items.filter(a => a.id !== attachmentId)
-      );
+      await removeImage(noteId, image);
       toast.success('Imagen eliminada');
     } catch (e) {
       if (isSessionClosedError(e)) return;
@@ -579,6 +586,8 @@ export function useNotes(onCreated?: (newId: string, note: Note, queued: boolean
     closing: { hasImages, trash: discardEmpty },
     handleAddImage,
     handleDeleteImage,
+    setImages,
+    removeImage,
     handleDeleteNote,
     handleDeleteMarkedNotes,
     handleToggleMark,

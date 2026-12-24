@@ -212,6 +212,8 @@ export const noteService = {
     title: string;
     content: string;
     attachmentIds?: string[];
+    /** Nace en la bandeja. */
+    inbox?: boolean;
   }) => {
     try {
       const response = await api.post('notes', noteData);
@@ -322,6 +324,12 @@ export const noteService = {
 
   togglePin: async (id: string) => {
     const response = await api.patch(`notes/${id}/pin`);
+    return response.data;
+  },
+
+  /** La mete en la bandeja o la saca. Repetirlo no cambia nada. */
+  setInbox: async (id: string, inbox: boolean) => {
+    const response = await api.patch(`notes/${id}/inbox`, { inbox });
     return response.data;
   },
 

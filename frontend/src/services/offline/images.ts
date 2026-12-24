@@ -10,7 +10,7 @@ const OPENED = 'opened';
 
 type Got = Blob | 'gone' | 'stop';
 /** Una imagen del servidor. `gone` si esa no se puede tener; `stop` si no merece seguir ahora. */
-async function download(url: string, again = true): Promise<Got> {
+export async function download(url: string, again = true): Promise<Got> {
   try {
     const response = await fetch(url, { credentials: 'same-origin' });
     if (response.status === 401 && again && (await recoverMedia())) return download(url, false);
