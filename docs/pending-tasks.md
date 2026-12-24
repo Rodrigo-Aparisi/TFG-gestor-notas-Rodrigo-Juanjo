@@ -19,11 +19,11 @@ Severidades:
 - **Detalle**: El registro y el cambio exigen la política fuerte; el inicio de sesión solo pide que la contraseña no esté vacía. Una cuenta antigua con contraseña débil sigue entrando.
 - **Recomendación**: Pedir el cambio de contraseña a quien no cumpla la política.
 
-### 1.2 [MEDIO] Dependencias con avisos de `npm audit` (estado actual sin comprobar)
+### 1.2 [BAJO] Aviso moderado de `npm audit` en `node-schedule`
 
-- **Ubicación**: `.github/workflows/ci.yml:91`.
-- **Detalle**: El propio workflow anota un aviso en `zod` 4.1.13 (GHSA-mrhx-c7xc-m3w5) y por eso el job `audit` no bloquea. No se ha vuelto a ejecutar `npm audit`.
-- **Recomendación**: Actualizar `zod` y quitar `continue-on-error`.
+- **Ubicación**: `backend/src/utils/cleanupTasks.ts:1`.
+- **Detalle**: `node-schedule` arrastra un `cron-parser` con un aviso moderado (comprobado el 2026-12-24). El job `audit` del CI solo se para con los de gravedad alta o crítica, y no queda ninguno.
+- **Recomendación**: Cambiar `node-schedule` por otra forma de programar la limpieza; el arreglo que propone npm es bajar a una versión muy antigua.
 
 ### 1.3 [BAJO] El frontend permite estilos en línea en la CSP
 
