@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { codedError } from '../../middleware/errorHandler';
 import { attachmentRepository } from '../../attachments/runtime';
 import { AttachmentError } from '../../attachments/repository';
@@ -30,11 +31,13 @@ export class NoteCrudController {
    * Crea una nueva nota para el usuario autenticado.
    *
    * Guarda el texto tal como llega. El título puede ir vacío si hay texto o adjuntos.
+   * Con `id`, repetir el envío no crea otra nota: devuelve la que ya hay, tal como esté ahora, y no
+   * cambia nada. Si ese `id` es de otra persona, responde 409 sin decir de quién.
    *
-   * @param req - Request autenticado. Body validado por `createNoteSchema` (title?, content?, attachmentIds?)
+   * @param req - Request autenticado. Body validado por `createNoteSchema` (id?, title?, content?, attachmentIds?)
    * @param res - Express Response
    * @param next - Manejador de errores
-   * @returns 201 con `{ message, note }` — objeto nota completo
+   * @returns 201 con `{ message, note }`; 200 con `{ message, note, existed: true }` si ya estaba
    */
   async createNote(
     req: BodyRequest<typeof schema_note.createNoteSchema>,
@@ -42,24 +45,38 @@ export class NoteCrudController {
     next: NextFunction
   ): Promise<void> {
     try {
-      const { title, content, attachmentIds = [] } = req.body;
+      const { id: noteId = randomUUID(), title, content, attachmentIds = [] } = req.body;
       const actor = req.user!.id,
         repo = attachmentRepository();
-      const note = await repo.tx(async c => {
+      const { note, existed } = await repo.tx(async c => {
         await repo.target(c, actor, { kind: 'personal' });
         const n = (
-          await c.query('INSERT INTO notes(title,content,user_id) VALUES($1,$2,$3) RETURNING *', [
-            title,
-            content,
-            actor,
-          ])
+          await c.query(
+            `INSERT INTO notes(id,title,content,user_id) VALUES($1,$2,$3,$4)
+            ON CONFLICT (id) DO NOTHING RETURNING *`,
+            [noteId, title, content, actor]
+          )
         ).rows[0];
+        if (!n) {
+          const mine = await c.query('SELECT * FROM notes WHERE id=$1 AND user_id=$2', [
+            noteId,
+            actor,
+          ]);
+          if (!mine.rows[0]) {
+            throw new AppError('No se pudo crear la nota', 409, true, 'NOTE_ID_TAKEN');
+          }
+          return { note: mine.rows[0], existed: true };
+        }
         await startHistory(c, { kind: 'personal', id: n.id }, actor, n);
         for (const id of attachmentIds) {
           await repo.addLocked(c, actor, { kind: 'personal', id: n.id }, id);
         }
-        return n;
+        return { note: n, existed: false };
       });
+      if (existed) {
+        res.status(200).json({ message: 'La nota ya estaba creada', note, existed });
+        return;
+      }
       res.status(201).json({ message: 'Nota creada exitosamente', note });
     } catch (e) {
       if (e instanceof AttachmentError) {
@@ -154,13 +171,14 @@ export class NoteCrudController {
   ): Promise<void> {
     try {
       const { id } = req.params;
-      const { title, content, version } = req.body;
+      const { title, content, version, separate } = req.body;
       const userId = req.user!.id;
 
       const { note, conflict } = await withTransaction(async c => {
         await lockOwnNote(c, userId, id);
         const target = { kind: 'personal' as const, id };
-        const outcome = await saveNoteText(c, target, userId, { title, content, version });
+        const change = { title, content, version, separate };
+        const outcome = await saveNoteText(c, target, userId, change);
         const current = await c.query('SELECT * FROM notes WHERE id=$1', [id]);
         return { note: current.rows[0], conflict: outcome === 'conflict' };
       });

@@ -21,6 +21,8 @@ export interface TextChange {
   content?: string;
   /** La versión de la que partió quien escribe. Sin ella no se comprueba (pestañas antiguas). */
   version?: number;
+  /** No juntar con la versión anterior: quien elige entre dos textos conserva los dos. */
+  separate?: boolean;
 }
 
 export const JOIN_MS = 10 * 60_000;
@@ -174,13 +176,14 @@ export async function saveNoteText(
     return 'saved';
   }
   const plan = planVersion(last, { ...text, author }, new Date());
-  if (plan.join) {
+  if (plan.join && !change.separate) {
     await c.query(
       `UPDATE note_versions SET title=$2,content=$3,peak_length=$4,saved_at=clock_timestamp() WHERE id=$1`,
       [last.id, text.title, text.content, plan.peak]
     );
   } else {
-    await insertVersion(c, target, text, { origin: 'edit', author, peak: plan.peak });
+    const peak = change.separate ? whole(text).length : plan.peak;
+    await insertVersion(c, target, text, { origin: 'edit', author, peak });
   }
   return 'saved';
 }

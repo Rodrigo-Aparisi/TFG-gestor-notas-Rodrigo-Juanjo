@@ -32,6 +32,8 @@ const colorSchema = z
  */
 export const createNoteSchema = z
   .object({
+    /** Lo pone el teléfono al escribir sin conexión, para que repetir el envío no cree dos notas. */
+    id: z.string().uuid('ID de nota inválido').optional(),
     title: titleSchema.default(''),
     content: contentSchema,
     color: colorSchema,
@@ -50,6 +52,8 @@ export const updateNoteSchema = z
     color: colorSchema,
     is_pinned: z.boolean().optional(),
     version: z.number().int().positive().optional(),
+    /** Al elegir entre dos textos: el guardado va en una versión aparte del historial. */
+    separate: z.boolean().optional(),
   })
   .strict();
 
