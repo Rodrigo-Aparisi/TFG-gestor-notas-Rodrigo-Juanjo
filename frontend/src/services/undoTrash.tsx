@@ -1,7 +1,5 @@
-import toast from 'react-hot-toast';
 import { noteService } from './api';
 import { phone } from './offline/phone';
-import { tokenStore } from './tokenStore';
 import { undoToast } from './undoToast';
 
 const listeners = new Set<() => void>();
@@ -20,7 +18,6 @@ export const notesRestored = () => listeners.forEach(listener => listener());
 
 export const UNDO_TOAST = 'undo-trash';
 export function undoTrash(ids: string[]) {
-  const epoch = tokenStore.epoch();
   undoToast({
     id: UNDO_TOAST,
     text: ids.length === 1 ? 'Nota movida a la papelera' : 'Notas movidas a la papelera',
@@ -35,8 +32,7 @@ export function undoTrash(ids: string[]) {
         })
       );
       void sync?.request();
-      if (epoch !== tokenStore.epoch()) return;
-      toast.success(ids.length === 1 ? 'Nota recuperada' : 'Notas recuperadas');
+      return ids.length === 1 ? 'Nota recuperada' : 'Notas recuperadas';
     },
     failed: 'Error al restaurar la nota',
     after: notesRestored,
