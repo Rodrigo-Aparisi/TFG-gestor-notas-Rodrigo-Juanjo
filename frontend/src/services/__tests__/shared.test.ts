@@ -15,6 +15,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  localStorage.clear();
   window.history.replaceState(null, '', '/');
 });
 
@@ -53,6 +54,33 @@ describe('lo que otra app comparte', () => {
     expect(await ids()).toEqual(['nuevo']);
     await shared.accept('nuevo');
     expect(await shared.drain('ana')).toBe(1);
+  });
+
+  it('compartido con la sesión caducada, espera a quien la tenía', async () => {
+    shared.activate('ana');
+    await share('a', { text: 'pan' });
+    await shared.accept('a');
+    expect(await shared.drain('luis')).toBe(0);
+    expect(await shared.waiting('luis')).toEqual([]);
+    expect(await shared.waiting('ana')).toHaveLength(1);
+    expect(await shared.drain('ana')).toBe(1);
+  });
+
+  it('si la foto no sirve pero traía texto, el texto se guarda', async () => {
+    const told = vi.spyOn(toast, 'error').mockReturnValue('');
+    told.mockClear();
+    await share('a', { text: 'pan', photos: [new Blob(['f'])], accepted: true });
+    const bad = new capture.PhotoError('La foto pesa demasiado');
+    // Sin red a mitad: sigue esperando, con su texto.
+    receive.mockRejectedValueOnce(bad).mockRejectedValueOnce(failure(503));
+    expect(await shared.drain('ana')).toBe(0);
+    expect(await ids()).toEqual(['a']);
+    expect(told).not.toHaveBeenCalled();
+    receive.mockRejectedValueOnce(bad);
+    expect(await shared.drain('ana')).toBe(1);
+    expect(receive).toHaveBeenLastCalledWith({ id: 'a', title: '', text: 'pan', url: '' });
+    expect(told.mock.calls).toEqual([[expect.stringMatching(/Se ha guardado lo demás/)]]);
+    expect(await ids()).toEqual([]);
   });
 
   it('no toca lo que se está viendo en la pantalla', async () => {

@@ -329,6 +329,19 @@ it('al cerrarse la app se apunta lo escrito aunque no dé tiempo a guardarlo', a
   expect(phone.state().store!.pending()).toMatchObject([{ content: 'a medias', create: true }]);
 });
 
+it('lo apuntado al ocultarse la app no reaparece si después se descarta', async () => {
+  const kept = () => Object.keys(localStorage).filter(key => key.startsWith('olympus.phone-last.'));
+  await show();
+  await cut();
+  newNote();
+  writeNote('mejor no');
+  window.dispatchEvent(new Event('pagehide'));
+  expect(kept()).toHaveLength(1);
+  act(() => draftStore.discard(`notes:${draftStore.unsaved('notes')[0].base.id}`));
+  window.dispatchEvent(new Event('pagehide'));
+  expect(kept()).toEqual([]);
+});
+
 it('una nota cambiada en dos sitios enseña las dos y guarda las dos en su carpeta', async () => {
   casa.push('a');
   await show();

@@ -8,6 +8,7 @@ import { closeSession } from '../../services/sessionLifecycle';
 import { PhoneDb, destroyDb } from '../../services/offline/db';
 import { cached, phone } from '../../services/offline/phone';
 import { PhoneStore } from '../../services/offline/store';
+import { fakeCaches, share } from '../../services/__tests__/fakeCaches';
 import { AuthProvider, useAuth } from '../AuthContext';
 
 type Reply = { status: number; data?: unknown } | 'offline';
@@ -152,6 +153,74 @@ it('al cerrar sesión con cambios por subir dice cuáles, y seguir no borra nada
   await waitFor(() => expect(shows()).toBe('closed'));
   expect(localStorage.getItem(FLAG)).toBeNull();
   await waitFor(async () => expect(await disk()).toEqual({ notes: [], pending: 0 }));
+});
+
+/** Una nota escrita sin red en una sesión anterior. */
+const leaveOne = async () => {
+  const store = await PhoneStore.open('u1');
+  await store.save('n2', { title: 'De ayer' }, { ...note, version: 0 });
+  store.close();
+};
+
+it('al salir mientras la copia aún se abre, espera y pregunta por lo que falta por subir', async () => {
+  await leaveOne();
+  reply = () => 'offline';
+  mount();
+  expect(phone.state().mode).toBe('opening');
+  fireEvent.click(screen.getByText('Salir'));
+  await screen.findByText('Queda 1 cambio por subir');
+  expect(screen.getByText('De ayer')).toBeInTheDocument();
+  await act(async () => void fireEvent.click(screen.getByText('Seguir con la sesión abierta')));
+  expect(phone.state().store?.pending()).toHaveLength(1);
+});
+
+it('si la copia no se abre, no se borra sin preguntar', async () => {
+  await leaveOne();
+  const broken = vi.spyOn(PhoneStore, 'open').mockRejectedValue(new Error('No abre'));
+  try {
+    mount();
+    await act(async () => void (await phone.ready()));
+    expect(phone.state().mode).toBe('failed');
+    expect(await phone.disable()).toBe(false);
+    fireEvent.click(screen.getByText('Salir'));
+    await screen.findByText('No se sabe si queda algo por subir');
+    await act(async () => void fireEvent.click(screen.getByText('Seguir con la sesión abierta')));
+    expect(shows()).toBe('u1');
+  } finally {
+    broken.mockRestore();
+  }
+  expect(await disk()).toEqual({ notes: ['De ayer'], pending: 1 });
+});
+
+it('si el servidor cierra la sesión mientras se abre la copia, solo queda lo que falta por subir', async () => {
+  await seed();
+  await leaveOne();
+  reply = () => 'offline';
+  mount();
+  expect(phone.state().mode).toBe('opening');
+  await act(async () => {
+    closeSession();
+    await phone.ready();
+  });
+  await waitFor(async () => expect(await disk()).toEqual({ notes: ['De ayer'], pending: 1 }));
+});
+
+it('al cerrar sesión también pregunta por lo compartido que aún no se ha guardado', async () => {
+  vi.stubGlobal('caches', fakeCaches());
+  try {
+    await share('s1', { title: 'Receta', accepted: true, account: 'u1' });
+    await share('s2', { title: 'De otra persona', accepted: true, account: 'u2' });
+    reply = () => 'offline';
+    mount();
+    await act(async () => void (await phone.ready()));
+    fireEvent.click(screen.getByText('Salir'));
+    await screen.findByText('Queda 1 cambio por subir');
+    expect(screen.getByText('Receta')).toBeInTheDocument();
+    await act(async () => void fireEvent.click(screen.getByText('Cerrar sesión y perderlo')));
+    await waitFor(() => expect(shows()).toBe('closed'));
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it('al cerrar sesión con conexión sube antes lo que falta y no pregunta', async () => {

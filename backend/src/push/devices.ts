@@ -74,7 +74,7 @@ export function createPushDevices(
       [userId]
     );
     for (const { id } of rows) {
-      await syncReminderJobs(c, id, { quiet: true });
+      await syncReminderJobs(c, id, { quiet: 'push' });
     }
   }
 

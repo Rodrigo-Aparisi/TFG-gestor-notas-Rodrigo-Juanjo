@@ -13,7 +13,7 @@ import { sharedTrash } from '../services/offline/events';
 import { cached, onServer, phone } from '../services/offline/phone';
 import { unanswered } from '../services/offline/phoneSession';
 import { newNote } from '../services/newNote';
-import { noteDown } from '../services/offline/lastWords';
+import { dropDiscarded, noteDown } from '../services/offline/lastWords';
 import { baseOf, sameText, type SavedNote } from '../services/offline/store';
 import { onNotesRestored, undoTrash } from '../services/undoTrash';
 import { Attachment, attachments, attachmentMessage } from '../services/attachments';
@@ -39,8 +39,20 @@ import { clientLogger } from '../utils/clientLogger';
 const NOTHING = { title: '', content: '', version: 0 };
 const uuidOf = (newId: string) => newId.slice('new:'.length);
 
+/** Lo que se apuntó al ocultarse la app y después se descartó no puede volver a aparecer. */
+const forgetDiscarded = () => {
+  const { store: copy } = phone.state();
+  if (!copy?.isOpen) return;
+  const written = draftStore.unsaved('notes').map(({ base: { id } }) => id);
+  dropDiscarded(
+    copy.account,
+    written.map(id => (isNewNoteId(id) ? uuidOf(id) : id))
+  );
+};
+
 /** La app se oculta o se cierra: se apunta lo que aún no ha llegado a la copia del teléfono. */
 const keepLastWords = () => {
+  forgetDiscarded();
   const { store: copy } = phone.state();
   if (!copy?.isOpen) return;
   for (const { base, fields } of draftStore.unsaved('notes')) {
@@ -55,7 +67,8 @@ const keepLastWords = () => {
             folder: waitingFolder(id),
             born: newNote.birth(id),
           }
-        : { id, fields, base: baseOf({ title: title ?? '', content: content ?? '', version }) }
+        : { id, fields, base: baseOf({ title: title ?? '', content: content ?? '', version }) },
+      true
     );
   }
 };
@@ -105,6 +118,7 @@ export function useNotes(onCreated?: (newId: string, note: Note, queued: boolean
     return () => {
       document.removeEventListener('visibilitychange', hidden);
       window.removeEventListener('pagehide', keepLastWords);
+      forgetDiscarded();
     };
   }, []);
   const current = useRef({ notes, trashNotes, markedNotes, location, live: true });

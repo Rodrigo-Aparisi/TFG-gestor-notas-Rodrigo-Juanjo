@@ -92,8 +92,10 @@ export async function runPushJob(deps: Partial<PushDeps> = {}): Promise<boolean>
       { id: reminder.id, at: reminder.at }
     );
     // Un recordatorio no se pierde: si no hay ningún aparato que lo reciba y no iba ya por correo,
-    // sale por correo. Con el servicio de avisos caído, tras unos minutos de intentos.
-    if (!sent && !reminder.sendEmail && (!failed || job.attempts >= EMAIL_AFTER_ATTEMPTS)) {
+    // sale por correo. Con el servicio de avisos caído, tras unos minutos de intentos o en el
+    // último que cabe en su plazo.
+    const giveUp = !failed || job.attempts >= EMAIL_AFTER_ATTEMPTS || jobs.lastTry(job);
+    if (!sent && !reminder.sendEmail && giveUp) {
       const mailed = await email.sendReminderEmail(
         job.user_id,
         reminder.title,

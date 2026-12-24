@@ -25,35 +25,59 @@ interface AuthContextType {
   ) => Promise<boolean>;
 }
 const UPLOAD_WAIT = 4000;
+const atMost = (job: Promise<unknown>) =>
+  Promise.race([
+    job,
+    new Promise(resolve => {
+      setTimeout(resolve, UPLOAD_WAIT);
+    }),
+  ]);
 /**
- * Al cerrar sesión se borra la copia del teléfono: antes se intenta subir lo que falta y, si no se
- * puede, se pregunta. Devuelve si se puede cerrar.
+ * Al cerrar sesión se borra lo guardado en el teléfono: antes se intenta subir lo que falta y, si no
+ * se puede, se pregunta. Devuelve si se puede cerrar.
  */
-async function leavePhone(): Promise<boolean> {
+async function leavePhone(account: string): Promise<boolean> {
+  if (phone.unread()) await atMost(phone.enable(account));
+  if (phone.unread()) {
+    const accepted = await confirmDialog({
+      title: 'No se sabe si queda algo por subir',
+      message:
+        'Las notas guardadas en este teléfono no se pueden abrir ahora. Si cierras la sesión, se borran, y lo que no se haya subido no se puede recuperar.',
+      confirmText: 'Cerrar sesión y borrarlas',
+      cancelText: 'Seguir con la sesión abierta',
+      danger: true,
+    });
+    // Si se han abierto durante la pregunta, ya se puede mirar.
+    return accepted && (phone.unread() || leavePhone(account));
+  }
   const { store, sync } = phone.state();
-  if (!store?.pending().length) return true;
-  if (sync?.state.reachable)
-    await Promise.race([
-      sync.request(),
-      new Promise(resolve => {
-        setTimeout(resolve, UPLOAD_WAIT);
-      }),
-    ]);
-  const pending = store.pending();
-  if (!pending.length) return true;
-  const one = pending.length === 1;
+  if (store?.pending().length && sync?.state.reachable) await atMost(sync.request());
+  const pending = store?.pending() ?? [];
+  const waiting = () => shared.waiting(account).catch(() => []);
+  const received = shared.available() ? await waiting() : [];
+  const count = pending.length + received.length;
+  if (!count) return true;
+  const one = count === 1;
   const accepted = await confirmDialog({
-    title: one ? 'Queda 1 cambio por subir' : `Quedan ${pending.length} cambios por subir`,
+    title: one ? 'Queda 1 cambio por subir' : `Quedan ${count} cambios por subir`,
     message:
       'Solo están en este teléfono. Si cierras la sesión ahora, se borran y no se pueden recuperar.',
-    items: pending.map(entry => noteTitle(shown(entry))),
+    items: [
+      ...pending.map(entry => noteTitle(shown(entry))),
+      ...received.map(({ title, text, url }) => title || text || url || 'Foto compartida'),
+    ],
     confirmText: one ? 'Cerrar sesión y perderlo' : 'Cerrar sesión y perderlos',
     cancelText: 'Seguir con la sesión abierta',
     danger: true,
   });
   // Lo escrito durante la pregunta, por ejemplo en otra ventana, no estaba en ella.
   const asked = new Map(pending.map(entry => [entry.id, entry.changed]));
-  return accepted && store.pending().every(entry => asked.get(entry.id) === entry.changed);
+  const listed = new Set(received.map(({ id }) => id));
+  return (
+    accepted &&
+    (await waiting()).every(({ id }) => listed.has(id)) &&
+    (store?.pending() ?? []).every(entry => asked.get(entry.id) === entry.changed)
+  );
 }
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
@@ -63,6 +87,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (initial?.id) {
       draftStore.activate(initial.id);
       phone.activate(initial.id);
+      shared.activate(initial.id);
     } else draftStore.suspend();
     return initial;
   });
@@ -98,6 +123,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     account.current = value.id;
     draftStore.activate(value.id);
     phone.activate(value.id);
+    shared.activate(value.id);
     setUserState(value);
     localStorage.setItem('user', JSON.stringify(value));
   };
@@ -147,9 +173,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       )
         return false;
     }
-    if (!preserve && !discard && phone.state().store?.pending().length) {
+    const kept = phone.state().store?.pending().length || phone.unread() || shared.available();
+    if (!preserve && !discard && owner && kept) {
       if (
-        !(await leavePhone()) ||
+        !(await leavePhone(owner)) ||
         epoch !== tokenStore.epoch() ||
         version !== sessionVersion() ||
         owner !== account.current

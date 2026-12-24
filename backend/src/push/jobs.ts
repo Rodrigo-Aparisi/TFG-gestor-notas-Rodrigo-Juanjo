@@ -39,6 +39,10 @@ const MADRID = "AT TIME ZONE 'Europe/Madrid'";
 const HELD = 'j.id=$1 AND j.lease_token=$2 AND j.lease_until>$3 AND j.deadline_at>$3';
 const DELIVERY_DAYS = 7;
 
+/** Cuándo tocaría volver a probar si este intento falla. */
+const nextTry = (job: PushJob, now: Date) =>
+  new Date(+now + ([1, 5, 15, 30][job.attempts - 1] ?? 60) * 60000);
+
 export function createPushJobs(db: Pool, clock: () => Date = () => sessionClock.now()) {
   const held = (job: PushJob) => [job.id, job.lease_token, clock()];
   return {
@@ -56,9 +60,12 @@ export function createPushJobs(db: Pool, clock: () => Date = () => sessionClock.
       return result.rows[0] || null;
     },
 
+    /** El siguiente intento ya caería fuera de plazo: si hay otra vía, es ahora. */
+    lastTry(job: PushJob): boolean {
+      return nextTry(job, clock()) >= job.deadline_at;
+    },
     async finish(job: PushJob, ok: boolean): Promise<void> {
       const now = clock();
-      const minutes = [1, 5, 15, 30][job.attempts - 1] ?? 60;
       let willRetry: boolean | null = null;
       try {
         const result = await db.query<{ next_attempt_at: Date | null }>(
@@ -66,7 +73,7 @@ export function createPushJobs(db: Pool, clock: () => Date = () => sessionClock.
           next_attempt_at=CASE WHEN $3 OR next_attempt_at IS NULL OR $5::timestamptz>=deadline_at THEN NULL ELSE $5 END,
           lease_token=NULL,lease_until=NULL WHERE id=$1 AND lease_token=$2
           RETURNING next_attempt_at`,
-          [job.id, job.lease_token, ok, now, new Date(+now + minutes * 60000)]
+          [job.id, job.lease_token, ok, now, nextTry(job, now)]
         );
         willRetry = Boolean(result.rows[0]?.next_attempt_at);
       } finally {

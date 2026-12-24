@@ -26,8 +26,9 @@ export interface Shared {
 }
 
 const CACHE = 'olympus-shared';
+/** La última cuenta que ha entrado aquí. Sigue apuntada si caduca la sesión, no si se cierra. */
+const OWNER = 'olympus.shared-owner';
 const DAY = 24 * 60 * 60_000;
-const available = () => 'caches' in window;
 const open = () => caches.open(CACHE);
 const place = (id: string, photo?: number) =>
   `/shared/${encodeURIComponent(id)}${photo === undefined ? '' : `/${photo}`}`;
@@ -61,9 +62,29 @@ async function store(id: string, account: string): Promise<Note[] | undefined> {
   return notes;
 }
 
+/** Una foto no sirve: se guarda lo demás, si lo hay. Dice si lo había. */
+async function withoutPhotos({ id, title, text, url }: Shared, error: PhotoError) {
+  const rest = !!(title || text || url);
+  if (rest) await receive({ id, title, text, url });
+  await shared.drop(id);
+  toast.error(
+    rest
+      ? `${error.message}. Se ha guardado lo demás, sin fotos: siguen en tu galería.`
+      : `${error.message}. No se ha guardado, pero sigue en tu galería.`
+  );
+  return rest;
+}
+
 export const shared = {
+  available: (): boolean => 'caches' in window,
+
+  /** Ha entrado esta cuenta: lo que se comparta desde ahora es suyo. */
+  activate(account: string) {
+    localStorage.setItem(OWNER, account);
+  },
+
   async list(): Promise<Shared[]> {
-    if (!available()) return [];
+    if (!shared.available()) return [];
     const cache = await open();
     const records: Shared[] = [];
     for (const { url } of await cache.keys()) {
@@ -76,7 +97,7 @@ export const shared = {
 
   /** Lo compartido, si sigue esperando y no es de otra cuenta. */
   async read(id: string, account: string): Promise<Shared | undefined> {
-    if (!available()) return undefined;
+    if (!shared.available()) return undefined;
     const record: Shared | undefined = await (await (await open()).match(place(id)))?.json();
     return record?.account && record.account !== account ? undefined : record;
   },
@@ -92,9 +113,12 @@ export const shared = {
   },
 
   async accept(id: string): Promise<void> {
-    if (!available()) return;
+    if (!shared.available()) return;
     const record: Shared | undefined = await (await (await open()).match(place(id)))?.json();
-    if (record && !record.accepted) await write({ ...record, accepted: true });
+    if (!record || record.accepted) return;
+    // Con la sesión caducada también se sabe de quién es: puede entrar después otra persona.
+    const account = record.account ?? localStorage.getItem(OWNER) ?? undefined;
+    await write({ ...record, accepted: true, account });
   },
 
   /** A la bandeja. `undefined` si ya no estaba. La pantalla y `drain` comparten el mismo intento. */
@@ -107,7 +131,7 @@ export const shared = {
   },
 
   async drop(id: string): Promise<void> {
-    if (!available()) return;
+    if (!shared.available()) return;
     const cache = await open();
     // El registro, primero: sin él, una foto suelta no es nada que se pueda guardar.
     await cache.delete(place(id));
@@ -115,14 +139,23 @@ export const shared = {
       if (new URL(url).pathname.startsWith(`${place(id)}/`)) await cache.delete(url);
   },
 
+  /** Lo que esta cuenta ha compartido y aún no se ha guardado. */
+  async waiting(account: string): Promise<Shared[]> {
+    return (await shared.list()).filter(
+      ({ accepted, account: owner }) => accepted && (!owner || owner === account)
+    );
+  },
+
   async clear(): Promise<void> {
-    if (available()) await caches.delete(CACHE);
+    localStorage.removeItem(OWNER);
+    if (shared.available()) await caches.delete(CACHE);
   },
 
   /** Guarda lo que quedó esperando, menos lo que se está viendo. Dice cuántas cosas ha guardado. */
   async drain(account: string): Promise<number> {
     let saved = 0;
-    for (const { id, at, accepted, account: owner } of await shared.list()) {
+    for (const record of await shared.list()) {
+      const { id, at, accepted, account: owner } = record;
       if (id === viewing()) continue;
       if (!accepted) {
         // Nadie dijo que sí: puede haberlo mandado otra web.
@@ -131,13 +164,16 @@ export const shared = {
       }
       if (owner && owner !== account) continue;
       try {
-        if ((await shared.save(id, account))?.length) saved++;
+        const done = await shared.save(id, account).then(
+          notes => !!notes?.length,
+          error => {
+            if (error instanceof PhotoError) return withoutPhotos(record, error);
+            throw error;
+          }
+        );
+        if (done) saved++;
       } catch (error) {
-        if (passing(error)) continue;
-        if (error instanceof PhotoError) {
-          await shared.drop(id);
-          toast.error(`${error.message}. No se ha guardado, pero sigue en tu galería.`);
-        } else if (!told.has(id)) {
+        if (!passing(error) && !told.has(id)) {
           told.add(id);
           toast.error(getFriendlyErrorMessage(error, 'No se ha podido guardar lo compartido'));
         }

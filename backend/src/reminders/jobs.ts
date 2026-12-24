@@ -51,21 +51,26 @@ const syncSql = ({ table, wanted }: (typeof QUEUES)[number]) =>
       ELSE COALESCE(${table}.next_attempt_at,EXCLUDED.next_attempt_at) END,
     lease_token=CASE WHEN ${table}.send_at IS DISTINCT FROM EXCLUDED.send_at THEN NULL ELSE ${table}.lease_token END,
     lease_until=CASE WHEN ${table}.send_at IS DISTINCT FROM EXCLUDED.send_at THEN NULL ELSE ${table}.lease_until END`;
-const SYNC = QUEUES.map(syncSql);
+const SYNC = QUEUES.map(queue => ({ table: queue.table, sql: syncSql(queue) }));
 
 export function createReminderJobs(clock: () => Date = () => sessionClock.now()) {
   return {
     /**
      * `alreadySent`: se restaura uno cuyo aviso ya había salido; se recuerda aunque no avise.
      * `quiet`: si la hora del aviso ya pasó se da por enviado, para que ningún cambio posterior lo mande.
+     * Con 'push', solo el de los aparatos: un correo vencido que aún se reintenta tiene que salir.
      */
     async syncReminderJobs(
       c: PoolClient,
       reminderId: string,
-      { alreadySent = false, quiet = false }: { alreadySent?: boolean; quiet?: boolean } = {}
+      {
+        alreadySent = false,
+        quiet = false,
+      }: { alreadySent?: boolean; quiet?: boolean | 'push' } = {}
     ): Promise<void> {
-      for (const sql of SYNC) {
-        await c.query(sql, [reminderId, clock(), alreadySent, quiet]);
+      for (const { table, sql } of SYNC) {
+        const hush = quiet === true || (quiet === 'push' && table === 'push_jobs');
+        await c.query(sql, [reminderId, clock(), alreadySent, hush]);
       }
     },
   };

@@ -90,6 +90,7 @@ it('la carpeta tiene que ser suya, no puede ser Diario y, si se borra, queda sin
   const inFolder = async (folderId: number) => api('put', id, { ...trip, folderId });
   expect(code(await inFolder(await folder(stranger, null)))).toEqual([404, 'FOLDER_NOT_FOUND']);
   expect(code(await inFolder(await folder(owner, 'diary')))).toEqual([409, 'DIARY_FOLDER']);
+  await api('put', id, { ...trip, folderId: 2 ** 40 }).expect(400);
   const mine = await folder(owner, null);
   expect((await inFolder(mine)).body.template.folderId).toBe(mine);
   await f.db.pool.query('DELETE FROM note_groups WHERE id=$1', [mine]);

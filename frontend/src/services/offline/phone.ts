@@ -32,6 +32,8 @@ export const installed = (): boolean =>
 
 let state: PhoneState = { mode: 'off' };
 let ready: Promise<void> = Promise.resolve();
+/** Copias que aún se abrían cuando el servidor cerró la sesión. */
+const rejected = new WeakSet<PhoneState>();
 const listeners = new Set<() => void>();
 const set = (next: PhoneState) => {
   state = next;
@@ -101,12 +103,25 @@ const visible = () => {
   if (document.visibilityState === 'visible') pull();
 };
 
+/** Borra la copia salvo lo que falta por subir, que espera a que la misma cuenta vuelva a entrar. */
+function leavePending(account: string, store: PhoneStore) {
+  if (flag(account) !== 'on') {
+    store.close();
+    return;
+  }
+  void store
+    .keepOnlyPending()
+    .catch(() => clientLogger.error('No se pudo borrar la copia del teléfono'))
+    .finally(() => store.close());
+}
+
 async function open(account: string, opening: PhoneState) {
   const check = during(sessionVersion(), tokenStore.epoch());
   try {
     const store = await PhoneStore.open(account);
     if (state !== opening) {
-      store.close();
+      if (rejected.has(opening)) leavePending(account, store);
+      else store.close();
       return;
     }
     const sync = new Sync(store, checked(check), {
@@ -186,6 +201,12 @@ export const phone = {
     return state.mode === 'on';
   },
 
+  /** Hay una copia de antes que aún no se ha abierto: no se sabe si le queda algo por subir. */
+  unread: (): boolean =>
+    (state.mode === 'opening' || state.mode === 'failed') &&
+    !!state.account &&
+    flag(state.account) === 'on',
+
   /** Hay copia y ahora no se llega al servidor. */
   offline: (): boolean => state.mode === 'on' && state.sync?.state.reachable === false,
 
@@ -219,8 +240,12 @@ export const phone = {
 
   /** Borrar la copia. No lo hace, y devuelve `false`, si aún queda algo por subir. */
   async disable(): Promise<boolean> {
-    const { account, store, sync } = state;
+    const { account } = state;
     if (!account) return true;
+    // Sin abrirla no se sabe si queda algo.
+    if (!(await phone.enable(account))) return false;
+    if (state.account !== account) return true;
+    const { store, sync } = state;
     await sync?.request();
     if (store?.pending().length) return false;
     if (state.account !== account) return true;
@@ -236,19 +261,11 @@ export const phone = {
   },
 };
 
-// La sesión se ha cerrado sin que nadie lo pida aquí. La copia se borra, pero lo que falta por
-// subir espera a que la misma cuenta vuelva a entrar.
+// La sesión se ha cerrado sin que nadie lo pida aquí.
 tokenStore.subscribeClose(() => {
-  const { account, store } = detach();
-  if (!account || !store) return;
-  if (flag(account) !== 'on') {
-    store.close();
-    return;
-  }
-  void store
-    .keepOnlyPending()
-    .catch(() => clientLogger.error('No se pudo borrar la copia del teléfono'))
-    .finally(() => store.close());
+  const before = detach();
+  if (before.account && before.store) leavePending(before.account, before.store);
+  else if (before.mode === 'opening') rejected.add(before);
 });
 
 window.addEventListener('online', pull);

@@ -249,7 +249,9 @@ export class PhoneStore {
         // delante es una versión anterior de lo propio, no un cambio de otro sitio.
         const own = copy && base.version >= copy.mine && base.version <= (copy.note.version ?? 1);
         entry = newEntry(id, own ? baseOf(copy.note) : base, at);
-        if (!copy && base.version === 0) entry.create = true;
+        // La de un día tiene siempre el mismo id: puede haber bajado ya, hecha en otro aparato, sin
+        // que se viera al escribir. Se crea igual, y el servidor contesta que ya existe.
+        if (base.version === 0 && (!copy || born?.diaryDay)) entry.create = true;
       }
       const text = { ...shown(entry), ...fields };
       const next: Pending = { ...entry, changed: at, error: undefined };
@@ -444,11 +446,15 @@ export class PhoneStore {
     });
   }
 
-  /** Ya está en la papelera. Si se ha deshecho mientras tanto, la entrada se queda para volver. */
+  /**
+   * Ya está en la papelera. Si se ha deshecho mientras tanto, la entrada se queda para volver; si
+   * se ha escrito algo más, para que también eso llegue a la papelera.
+   */
   async trashDone(id: string) {
     await this.change([id], async tx => {
       const entry = await ask<Pending | undefined>(tx.queue.get(id));
       if (entry && !entry.trash) return;
+      if (entry && (entry.then || entry.photos?.length || !sameText(entry, entry.base))) return;
       tx.notes.delete(id);
       this.erase(tx, entry);
     });
@@ -496,12 +502,29 @@ export class PhoneStore {
       const entry = await ask<Pending | undefined>(tx.queue.get(id));
       const merged = this.merge(copy, saved);
       if (!merged) return;
+      // Mientras contestaba, la copia ya había traído algo más nuevo de otro sitio.
+      const newer =
+        (merged.note.version ?? 1) > (saved.version ?? 1) && !sameText(merged.note, sent);
       const from = entry?.base.version;
-      if (copy && from !== undefined && from >= copy.mine && from <= (copy.note.version ?? 1))
+      if (newer) merged.mine = merged.note.version ?? 1;
+      else if (copy && from !== undefined && from >= copy.mine && from <= (copy.note.version ?? 1))
         merged.mine = copy.mine;
       else merged.mine = from ?? merged.note.version ?? 1;
       tx.notes.put(merged);
       if (!entry) return;
+      const wrote = !entry.then && !sameText(entry, sent);
+      if (newer && wrote && !entry.trash && !sameText(entry, merged.note)) {
+        tx.queue.put({
+          ...entry,
+          create: undefined,
+          born: undefined,
+          separate: undefined,
+          error: undefined,
+          sent: [],
+          other: merged.note,
+        });
+        return;
+      }
       const next: Pending = {
         ...entry,
         create: undefined,
@@ -518,6 +541,9 @@ export class PhoneStore {
         Object.assign(next, textOf(entry.then), { then: undefined });
         // Lo elegido queda en su propia versión, sin juntarse con la que se acaba de guardar.
         next.separate = sameText(next, next.base) ? undefined : true;
+      } else if (newer && !wrote) {
+        // Lo de aquí ya está guardado debajo: vale lo más nuevo, sin volver a subir lo propio.
+        Object.assign(next, textOf(merged.note));
       }
       this.write(tx, next);
     });

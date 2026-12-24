@@ -446,6 +446,9 @@ export class Sync {
     const message = getErrorCode(error)?.startsWith('ATTACHMENT_')
       ? attachmentMessage(error)
       : getFriendlyErrorMessage(error, 'El servidor no la ha aceptado');
+    const entry = this.store.entry(id);
+    // Nunca llegó a existir allí y aquí ya se ha tirado: no queda nada que decir ni que subir.
+    if (entry?.create && entry.trash) return this.store.drop(id);
     await this.store.update(id, entry => ({
       ...entry,
       sent: entry.create ? [] : without(entry.sent, entry),

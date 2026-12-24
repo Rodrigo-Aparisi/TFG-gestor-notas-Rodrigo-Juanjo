@@ -25,10 +25,19 @@ const keysOf = (account: string): string[] => {
   }
 };
 
-/** Si no cabe, no pasa nada: el guardado en la base de datos sigue su curso. */
-export function noteDown(account: string, words: LastWords) {
+/** Lo que se apuntó al ocultarse la app. Ningún guardado lo va a borrar si se descarta. */
+const unclaimed = new Set<string>();
+
+/**
+ * Si no cabe, no pasa nada: el guardado en la base de datos sigue su curso. `hiding`: se apunta al
+ * ocultarse la app, sin que haya empezado a guardarse.
+ */
+export function noteDown(account: string, words: LastWords, hiding = false) {
+  const key = prefixOf(account) + words.id;
+  if (hiding) unclaimed.add(key);
+  else unclaimed.delete(key);
   try {
-    localStorage.setItem(prefixOf(account) + words.id, JSON.stringify(words));
+    localStorage.setItem(key, JSON.stringify(words));
   } catch {
     // Sin sitio o sin localStorage.
   }
@@ -44,6 +53,20 @@ export function wordsSaved(account: string, id: string, text: Text) {
     if (title === text.title && content === text.content) localStorage.removeItem(key);
   } catch {
     // Sin localStorage no había nada apuntado.
+  }
+}
+
+/** Lo apuntado al ocultarse la app que ya no está entre lo escrito (`ids`): se descartó. */
+export function dropDiscarded(account: string, ids: string[]) {
+  const prefix = prefixOf(account);
+  for (const key of unclaimed) {
+    if (!key.startsWith(prefix) || ids.includes(key.slice(prefix.length))) continue;
+    unclaimed.delete(key);
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      // Sin localStorage no había nada apuntado.
+    }
   }
 }
 

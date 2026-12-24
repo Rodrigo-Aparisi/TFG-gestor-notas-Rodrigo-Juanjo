@@ -14,7 +14,7 @@ export const saveTemplateSchema = z
     name: z.string().trim().min(1, 'La plantilla necesita un nombre').max(60),
     title: z.string().max(200),
     content: z.string().max(50000, 'El contenido no puede exceder 50000 caracteres'),
-    folderId: z.number().int().positive().nullable(),
+    folderId: z.number().int().positive().max(2147483647).nullable(),
     reminder: z
       .object({ days: z.number().int().min(0).max(365), time })
       .strict()

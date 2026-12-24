@@ -114,6 +114,8 @@ export class FakeServer implements Server {
     });
   update = (id: string, change: Text & { version: number }) =>
     this.request('update', () => {
+      // Como el de verdad: una versión 0 no pasa la validación.
+      if (change.version < 1) throw failure(400);
       const row = this.rows.get(id);
       if (!row || row.is_deleted) throw failure(404);
       if (row.version !== change.version) throw failure(409, 'NOTE_CONFLICT', { note: plain(row) });

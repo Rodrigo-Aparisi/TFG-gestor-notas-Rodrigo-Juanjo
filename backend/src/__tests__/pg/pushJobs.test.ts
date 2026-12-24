@@ -138,6 +138,18 @@ describe('recordatorios', () => {
     expect(await workAt(at('18:00'))).toEqual([]);
   });
 
+  it('con poco plazo no espera al tercer intento, que ya no llegaría', async () => {
+    await device('movil');
+    await make({ noticeBefore: 15 });
+    answers = { movil: 'failed' };
+    // La cola estuvo parada y empieza a seis minutos de la hora.
+    await workAt(at('16:54'));
+    expect(mails).toEqual([]);
+    await workAt(at('16:55'));
+    expect(mails).toEqual(['Regar']);
+    expect(await workAt(at('16:59'))).toEqual([]);
+  });
+
   it('si ya iba por correo, no lo manda otra vez desde aquí', async () => {
     await make({ sendEmail: true });
     await workAt(at('17:00'));

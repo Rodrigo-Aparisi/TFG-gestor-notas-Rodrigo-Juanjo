@@ -142,6 +142,24 @@ it('el primer aparato pone también el teléfono en los pendientes con correo, y
   expect(await push()).toEqual(['Con correo']);
 });
 
+it('registrar un aparato no da por enviado un correo que aún se reintenta', async () => {
+  await createReminderService(db.pool, () => now).create(user, {
+    title: 'Dentista',
+    dateTime: new Date('2026-01-15T17:00:00Z'),
+    hasTime: true,
+    sendEmail: true,
+    sendPush: false,
+    noticeBefore: 60,
+  });
+  // 17:30 en Madrid: tocaba a las 17:00 y el correo todavía no ha podido salir.
+  now = new Date('2026-01-15T16:30:00Z');
+  await svc.register(user, (await login()).id, phone('movil'));
+  const pending = 'sent_at IS NULL AND next_attempt_at IS NOT NULL';
+  expect(await rows(`SELECT 1 FROM email_jobs WHERE ${pending}`)).toHaveLength(1);
+  // El teléfono, en cambio, no avisa de algo que ya tocó antes de existir.
+  expect(await rows(`SELECT 1 FROM push_jobs WHERE ${pending}`)).toHaveLength(0);
+});
+
 it('cerrar sesión apaga ese aparato; cambiar la contraseña, todos', async () => {
   const here = await login();
   const other = await login();

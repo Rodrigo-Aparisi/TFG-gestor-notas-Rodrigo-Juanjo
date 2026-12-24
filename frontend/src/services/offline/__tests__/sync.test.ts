@@ -161,6 +161,50 @@ describe('subir', () => {
     expect(store.pending()[0]?.other).toMatchObject({ content: 'allí' });
   });
 
+  it('también si la del otro aparato bajó antes del primer guardado', async () => {
+    server.create({ id: 'dia', title: 'd', content: 'allí', diaryDay: '2026-12-24' });
+    await full();
+    await store.save('dia', { title: 'd', content: 'aquí' }, NEW, undefined, {
+      diaryDay: '2026-12-24',
+    });
+    await up();
+    expect(server.text('dia')).toBe('d|allí');
+    expect(store.pending()[0]?.other).toMatchObject({ content: 'allí' });
+  });
+
+  /** Otro sitio cambia la nota, y la lista la trae, antes de que se lea la respuesta. */
+  const overtaken = async (meanwhile?: () => Promise<unknown>) => {
+    server.put('a', 'A');
+    await full();
+    await write('a', 'A', 'de aquí');
+    const update = server.update;
+    server.update = async (id, change) => {
+      const note = await update(id, change);
+      server.update = update;
+      await meanwhile?.();
+      server.put('a', 'A', 'de allí, después');
+      await store.pull(() => server.list());
+      return note;
+    };
+    await up();
+  };
+
+  it('si otro sitio la cambia justo después de subir, no se le pisa', async () => {
+    await overtaken();
+    expect(server.text('a')).toBe('A|de allí, después');
+    expect(store.note('a')).toMatchObject({ content: 'de allí, después' });
+    expect(store.pending()).toEqual([]);
+  });
+
+  it('y si además se seguía escribiendo aquí, se pregunta', async () => {
+    await overtaken(() => write('a', 'A', 'de aquí y más'));
+    expect(server.text('a')).toBe('A|de allí, después');
+    expect(store.pending()[0]).toMatchObject({
+      content: 'de aquí y más',
+      other: { content: 'de allí, después' },
+    });
+  });
+
   it('lo escrito mientras sube sigue pendiente y sube después', async () => {
     server.put('a', 'A');
     await full();
@@ -301,6 +345,35 @@ describe('papelera', () => {
     await up();
     expect(server.titles()).toEqual(['A']);
     expect(titles()).toEqual(['A']);
+    expect(store.pending()).toEqual([]);
+  });
+
+  it('lo escrito mientras se tiraba también llega a la papelera', async () => {
+    server.put('a', 'A', 'uno');
+    await full();
+    await store.trash(['a']);
+    const trash = server.trash;
+    server.trash = async (id, confirmed) => {
+      await trash(id, confirmed);
+      server.trash = trash;
+      await store.save('a', { content: 'uno y dos' }, baseOf({ title: 'A', content: 'uno' }));
+    };
+    await up();
+    await up();
+    const texts = Array.from(server.rows.values()).map(row => row.content);
+    expect(texts).toContain('uno y dos');
+    expect(server.titles()).toEqual([]);
+    expect(store.pending()).toEqual([]);
+  });
+
+  it('una nueva que el servidor no acepta se puede tirar', async () => {
+    await write('n', 'Rechazada');
+    server.faults = [400];
+    await up();
+    expect(store.pending()[0]?.error).toBeTruthy();
+    await store.trash(['n']);
+    server.faults = [400];
+    await up();
     expect(store.pending()).toEqual([]);
   });
 
