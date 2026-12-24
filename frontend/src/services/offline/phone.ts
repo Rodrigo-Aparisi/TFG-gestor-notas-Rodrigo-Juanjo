@@ -130,6 +130,7 @@ async function open(account: string, opening: PhoneState) {
       folderFailed: id => phoneEvents.folderFailed?.(id),
       placed: (id, folder) => phoneEvents.placed?.(id, folder),
       born: birth => phoneEvents.born?.(birth),
+      inUse: id => !!phoneEvents.inUse?.(id),
     });
     localStorage.setItem(FLAG + account, 'on');
     const images = new ImageKeeper(store, () => phone.keepsImages());

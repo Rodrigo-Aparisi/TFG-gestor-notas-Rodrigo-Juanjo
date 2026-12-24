@@ -614,8 +614,8 @@ export class PhoneStore {
     });
   }
 
-  /** Baja la lista entera. Lo que cambie aquí mientras llega no se pisa. */
-  async pull(fetch: () => Promise<Note[]>) {
+  /** Baja la lista entera. Lo que cambie aquí mientras llega no se pisa, y lo que esté en uso no se quita. */
+  async pull(fetch: () => Promise<Note[]>, inUse: (id: string) => boolean = () => false) {
     const touched = new Set<string>();
     this.touched = touched;
     try {
@@ -639,7 +639,7 @@ export class PhoneStore {
             const before = known.get(id);
             const copy = this.merge(before, note);
             if (copy && JSON.stringify(copy) !== JSON.stringify(before)) tx.notes.put(copy);
-          } else if (!waiting.has(id)) tx.notes.delete(id);
+          } else if (!waiting.has(id) && !inUse(id)) tx.notes.delete(id);
         }
       });
       this.pulledAt = Date.now();

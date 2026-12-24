@@ -34,6 +34,8 @@ export interface SyncEvents {
   placed?: (id: string, folder: string) => void;
   /** Una nota nueva ha llegado con su día o su recordatorio. */
   born?: (birth: NoteBirth) => void;
+  /** Está abierta o a medio escribir: aunque ya no esté en el servidor, no se quita aún. */
+  inUse?: (id: string) => boolean;
 }
 export interface SyncState {
   /** Si la última petición llegó al servidor. */
@@ -431,7 +433,10 @@ export class Sync {
     if (this.wantsPull) {
       this.wantsPull = false;
       try {
-        await this.store.pull(() => call(() => this.server.list()));
+        await this.store.pull(
+          () => call(() => this.server.list()),
+          id => !!this.events.inUse?.(id)
+        );
       } catch (error) {
         this.wantsPull = true;
         if (error instanceof Failed) return true;

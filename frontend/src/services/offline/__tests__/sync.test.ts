@@ -41,6 +41,7 @@ beforeEach(async () => {
     folderFailed: vi.fn(),
     placed: vi.fn(),
     born: vi.fn(),
+    inUse: vi.fn(() => false),
   };
   await start();
 });
@@ -645,6 +646,23 @@ describe('bajar', () => {
     };
     await store.pull(server.list);
     expect(titles()).toEqual(['Mío', 'Nueva']);
+  });
+
+  it('tirada en otro sitio con ella abierta: sigue hasta cerrarla y lo escrito no se pierde', async () => {
+    server.put('a', 'Abierta');
+    server.put('b', 'Leída');
+    await full();
+    vi.mocked(events.inUse).mockReturnValue(true);
+    server.rows.get('a')!.is_deleted = true;
+    server.rows.get('b')!.is_deleted = true;
+    await full();
+    expect(titles()).toEqual(['Abierta', 'Leída']);
+    await write('a', 'Abierta', 'escrito después');
+    await up();
+    expect(events.moved).toHaveBeenCalledWith('a', expect.any(String));
+    vi.mocked(events.inUse).mockReturnValue(false);
+    await full();
+    expect(store.notes()).toMatchObject([{ title: 'Abierta', content: 'escrito después' }]);
   });
 });
 

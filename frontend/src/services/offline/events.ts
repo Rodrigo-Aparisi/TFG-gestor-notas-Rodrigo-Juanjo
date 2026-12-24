@@ -55,3 +55,7 @@ phoneEvents.folderFailed = () => {
 };
 phoneEvents.placed = (id, folder) => placedListeners.forEach(listener => listener(id, folder));
 phoneEvents.born = birth => newNote.arrived(birth);
+phoneEvents.inUse = id => {
+  const key = `notes:${id}`;
+  return draftStore.isCardMounted(key) || draftStore.pending().some(entry => entry.key === key);
+};
