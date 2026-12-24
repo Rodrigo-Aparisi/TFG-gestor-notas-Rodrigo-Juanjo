@@ -1,0 +1,256 @@
+import 'fake-indexeddb/auto';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
+import { Toaster, toast } from 'react-hot-toast';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { noteText, noteValue, writeNote } from '../../__tests__/noteText';
+import { ConfirmHost } from '../../components/ConfirmHost';
+import Navigation from '../../components/Layout/Navigation';
+import { FoldersProvider } from '../../contexts/FoldersContext';
+import { draftStore } from '../../services/draftStore';
+import '../../services/offline/events';
+import { FakeServer } from '../../services/offline/__tests__/fakeServer';
+import { destroyDb } from '../../services/offline/db';
+import { phone } from '../../services/offline/phone';
+import { closeSession } from '../../services/sessionLifecycle';
+import { tokenStore } from '../../services/tokenStore';
+import Notes from '../Notes';
+import Trash from '../Trash';
+
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'ana' } }) }));
+
+let server: FakeServer;
+const casa: string[] = [];
+
+/** Las rutas de la API, sobre el servidor de mentira. */
+async function route(config: InternalAxiosRequestConfig): Promise<unknown> {
+  const url = config.url!.replace(/^\//, '');
+  const body = config.data ? JSON.parse(String(config.data)) : {};
+  const id = url.split('/')[1];
+  switch (
+    `${config.method} ${url.replace(/[0-9a-f-]{36}|\/[ab]\b/, match => (match[0] === '/' ? '/ID' : 'ID'))}`
+  ) {
+    case 'get notes':
+      return { notes: await server.list() };
+    case 'post notes':
+      return server.create(body);
+    case 'put notes/ID':
+      return { note: await server.update(id, body) };
+    case 'post notes/trash':
+      return server.trash(body.noteIds[0], body.confirmShared);
+    case 'post notes/trash/ID/restore':
+      return { note: await server.restore(url.split('/')[2]) };
+    case 'patch notes/ID/pin': {
+      if (!server.online) throw new Error('Network Error');
+      const row = server.rows.get(id)!;
+      row.is_pinned = !row.is_pinned;
+      return { note: { ...row, attachments: undefined } };
+    }
+    case 'post groups/add-note':
+      await server.addToFolder(body.groupId, body.noteId);
+      casa.push(body.noteId);
+      return {};
+  }
+  if (!server.online) throw new Error('Network Error');
+  if (url === 'groups')
+    return { groups: [{ id: '1', name: 'Casa', color: '#336699', note_ids: [...casa] }] };
+  if (url === 'notes/trash')
+    return { notes: Array.from(server.rows.values()).filter(row => row.is_deleted) };
+  return {};
+}
+let handle = route;
+vi.mock('axios', async () => {
+  const actual = await vi.importActual<typeof import('axios')>('axios');
+  actual.default.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+    const base = { config, statusText: '', headers: {} };
+    try {
+      return { ...base, status: 200, data: (await handle(config)) ?? {} } as AxiosResponse;
+    } catch (error) {
+      const failed = error as { response?: { status: number; data: object }; note?: unknown };
+      if (!failed.response) throw new AxiosError('Network Error', 'ERR_NETWORK', config);
+      const response = {
+        ...base,
+        ...failed.response,
+        data: { ...failed.response.data, note: failed.note },
+      } as AxiosResponse;
+      throw new AxiosError('No', 'ERR_BAD_REQUEST', config, null, response);
+    }
+  };
+  return actual;
+});
+
+const Where = () => <output data-testid="where">{useLocation().search}</output>;
+const show = async (at = '/notes') => {
+  const view = render(
+    <MemoryRouter initialEntries={[at]}>
+      <FoldersProvider account="ana">
+        <Navigation />
+        <Routes>
+          <Route path="/notes" element={<Notes />} />
+          <Route path="/trash" element={<Trash />} />
+        </Routes>
+        <Where />
+        <ConfirmHost />
+        <Toaster />
+      </FoldersProvider>
+    </MemoryRouter>
+  );
+  await act(async () => void (await phone.ready()));
+  return view;
+};
+const card = (title: string) => screen.findByRole('button', { name: title });
+const write = async (text: string) => {
+  writeNote(text);
+  await act(async () => void fireEvent.blur(noteText()));
+};
+const settled = () => waitFor(() => expect(phone.state().sync!.state.running).toBe(false));
+/** La red se corta, y la app ya se ha dado cuenta. */
+const cut = async () => {
+  server.online = false;
+  await act(async () => void (await phone.state().sync!.request({ pull: true })));
+  expect(phone.state().sync!.state.reachable).toBe(false);
+};
+const back = async () => {
+  server.online = true;
+  await act(async () => void (await phone.state().sync!.request()));
+  expect(phone.state().store!.pending()).toHaveLength(0);
+};
+const newNote = () =>
+  fireEvent.click(
+    within(screen.getByRole('navigation', { name: 'Principal' })).getByRole('button', {
+      name: 'Nueva nota',
+    })
+  );
+const trashFromCard = async (container: HTMLElement, id: string) => {
+  const tile = within(container.querySelector<HTMLElement>(`.note-card[data-note-id="${id}"]`)!);
+  fireEvent.click(tile.getByRole('button', { name: 'Más acciones' }));
+  await act(
+    async () => void fireEvent.click(screen.getByRole('menuitem', { name: 'Mover a la papelera' }))
+  );
+};
+
+beforeEach(async () => {
+  toast.remove();
+  localStorage.clear();
+  closeSession();
+  draftStore.clear();
+  draftStore.activate('ana');
+  tokenStore.set('token');
+  casa.length = 0;
+  handle = route;
+  server = new FakeServer();
+  server.put('a', 'Compra', 'pan');
+  server.put('b', 'Viaje', 'maleta');
+  localStorage.setItem('olympus.phone.ana', 'on');
+  phone.activate('ana');
+  await phone.ready();
+  await settled();
+});
+afterEach(async () => {
+  await act(async () => {
+    closeSession();
+    await phone.logout();
+  });
+  await new Promise(resolve => setTimeout(resolve, 20));
+  await destroyDb('ana');
+});
+
+it('sin conexión se abre, se lee y se edita, y al volver sube', async () => {
+  await cut();
+  const { unmount } = await show();
+  fireEvent.click(await card('Compra'));
+  expect(noteValue()).toBe('pan');
+  await write('pan y leche');
+  await waitFor(() => expect(phone.state().store!.note('a')!.content).toBe('pan y leche'));
+  expect(server.text('a')).toBe('Compra|pan');
+  // Salir y volver a entrar sin conexión enseña lo escrito.
+  unmount();
+  await show();
+  fireEvent.click(await card('Compra'));
+  expect(noteValue()).toBe('pan y leche');
+  await back();
+  expect(server.text('a')).toBe('Compra|pan y leche');
+});
+
+it('una nota nueva sin conexión se queda abierta con su id, y sube una sola vez a su carpeta', async () => {
+  await show('/notes?group=1');
+  await cut();
+  newNote();
+  await write('Llamar al fontanero');
+  await waitFor(() => expect(phone.state().store!.pending()).toHaveLength(1));
+  const [{ id }] = phone.state().store!.pending();
+  await waitFor(() => expect(screen.getByTestId('where').textContent).toContain(`note=${id}`));
+  expect(noteValue()).toBe('Llamar al fontanero');
+  await write('Llamar al fontanero hoy');
+  await back();
+  expect(server.text(id)).toBe('|Llamar al fontanero hoy');
+  expect(server.rows.size).toBe(3);
+  expect(casa).toEqual([id]);
+  // Sigue en la vista de la carpeta aunque ya no esté en la cola.
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar nota' }));
+  await waitFor(() => expect(document.querySelector(`[data-note-id="${id}"]`)).not.toBeNull());
+});
+
+it('tirar y deshacer sin conexión no deja nada por hacer en el servidor', async () => {
+  await cut();
+  const { container } = await show();
+  await card('Compra');
+  await trashFromCard(container, 'a');
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Compra' })).toBeNull());
+  await act(async () => void fireEvent.click(await screen.findByText('Deshacer')));
+  await card('Compra');
+  await back();
+  expect(server.titles()).toEqual(['Compra', 'Viaje']);
+});
+
+it('lo tirado sin conexión se ve en la papelera y se puede restaurar desde allí', async () => {
+  await cut();
+  await phone.state().store!.trash(['a']);
+  await show('/trash');
+  await screen.findByRole('heading', { name: 'Compra' });
+  await act(async () => void fireEvent.click(screen.getByText('Restaurar')));
+  await screen.findByText('Nota recuperada');
+  expect(
+    phone
+      .state()
+      .store!.notes()
+      .map(note => note.id)
+  ).toContain('a');
+});
+
+it('si al subir resulta que estaba compartida, vuelve y se pregunta antes de tirarla', async () => {
+  server.shared.add('a');
+  const { container } = await show();
+  await card('Compra');
+  await trashFromCard(container, 'a');
+  await screen.findByText(/Esta nota está compartida/);
+  await card('Compra');
+  expect(server.titles()).toContain('Compra');
+  await act(
+    async () => void fireEvent.click(screen.getByRole('button', { name: 'Mover a la papelera' }))
+  );
+  await waitFor(() => expect(server.titles()).toEqual(['Viaje']));
+});
+
+it('fijar una nota que se está editando no pierde el texto que falta por subir', async () => {
+  await show();
+  await card('Compra');
+  await cut();
+  await act(
+    async () =>
+      void (await phone.state().store!.save(
+        'a',
+        { content: 'pan y leche' },
+        {
+          title: 'Compra',
+          content: 'pan',
+          version: 1,
+        }
+      ))
+  );
+  const pin = () => screen.getAllByRole('button', { name: /^Fijar/ })[0];
+  await act(async () => void fireEvent.click(pin()));
+  expect(phone.state().store!.note('a')!.is_pinned).toBe(false);
+  await back();
+  expect(server.text('a')).toBe('Compra|pan y leche');
+});

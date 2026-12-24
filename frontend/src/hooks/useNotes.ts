@@ -543,7 +543,7 @@ export function useNotes(onCreated?: (newId: string, note: Note, queued: boolean
     isLoading: isLoading && !(store && trashNotes.length),
     loadNotes,
     loadTrashNotes,
-    trashError,
+    trashError: store && trashNotes.length ? '' : trashError,
     drafts,
     saveNote,
     showSaved,
