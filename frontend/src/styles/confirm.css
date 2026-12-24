@@ -30,6 +30,23 @@
   white-space: pre-line;
 }
 
+.confirm-host .confirm-items {
+  max-height: 30vh;
+  margin: -0.5rem 0 1.5rem;
+  padding: 0;
+  overflow: auto;
+  border-block: 1px solid var(--color-line);
+  list-style: none;
+}
+
+.confirm-host .confirm-items li {
+  padding: 0.625rem 0;
+}
+
+.confirm-host .confirm-items li + li {
+  border-top: 1px solid var(--color-line);
+}
+
 .confirm-host .confirm-actions {
   display: flex;
   flex-wrap: wrap;

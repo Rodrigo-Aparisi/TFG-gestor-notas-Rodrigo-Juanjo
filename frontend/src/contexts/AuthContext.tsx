@@ -1,8 +1,12 @@
 import { draftStore } from '../services/draftStore';
 import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
 import { cancelPendingConfirm, confirmDialog } from '../utils/confirmDialog';
+import { noteTitle } from '../utils/noteTitle';
 import { User } from '../types';
 import { authService } from '../services/auth';
+import { phone } from '../services/offline/phone';
+import { endsSession, phoneSession } from '../services/offline/phoneSession';
+import { shown } from '../services/offline/store';
 import { tokenStore, isSessionClosedError, trackLogout } from '../services/tokenStore';
 import { beginLogout, closeSession, sessionVersion } from '../services/sessionLifecycle';
 import { authEvents, PRIVATE_SESSION_CLOSED_EVENT, TOKEN_UPDATED_EVENT } from '../utils/authEvents';
@@ -18,18 +22,54 @@ interface AuthContextType {
     options?: { preserveDrafts?: boolean; discardDrafts?: boolean } | React.MouseEvent
   ) => Promise<boolean>;
 }
+const UPLOAD_WAIT = 4000;
+/**
+ * Al cerrar sesión se borra la copia del teléfono: antes se intenta subir lo que falta y, si no se
+ * puede, se pregunta. Devuelve si se puede cerrar.
+ */
+async function leavePhone(): Promise<boolean> {
+  const { store, sync } = phone.state();
+  if (!store?.pending().length) return true;
+  if (sync?.state.reachable)
+    await Promise.race([
+      sync.request(),
+      new Promise(resolve => {
+        setTimeout(resolve, UPLOAD_WAIT);
+      }),
+    ]);
+  const pending = store.pending();
+  if (!pending.length) return true;
+  const one = pending.length === 1;
+  const accepted = await confirmDialog({
+    title: one ? 'Queda 1 cambio por subir' : `Quedan ${pending.length} cambios por subir`,
+    message:
+      'Solo están en este teléfono. Si cierras la sesión ahora, se borran y no se pueden recuperar.',
+    items: pending.map(entry => noteTitle(shown(entry))),
+    confirmText: one ? 'Cerrar sesión y perderlo' : 'Cerrar sesión y perderlos',
+    cancelText: 'Seguir con la sesión abierta',
+    danger: true,
+  });
+  // Lo escrito durante la pregunta, por ejemplo en otra ventana, no estaba en ella.
+  const asked = new Map(pending.map(entry => [entry.id, entry.changed]));
+  return accepted && store.pending().every(entry => asked.get(entry.id) === entry.changed);
+}
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUserState] = useState<User | null>(() => {
     const saved = localStorage.getItem('user');
     const initial = saved ? JSON.parse(saved) : null;
-    if (initial?.id) draftStore.activate(initial.id);
-    else draftStore.suspend();
+    if (initial?.id) {
+      draftStore.activate(initial.id);
+      phone.activate(initial.id);
+    } else draftStore.suspend();
     return initial;
   });
   const [token, setTokenState] = useState<string | null>(() => tokenStore.get());
   const account = useRef(user?.id);
-  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('user')));
+  // Con copia en el teléfono no se espera a la sesión para enseñar las notas.
+  const [loading, setLoading] = useState(
+    () => Boolean(localStorage.getItem('user')) && !phoneSession.active
+  );
   const renderEpoch = tokenStore.epoch();
   const renderVersion = sessionVersion();
   useEffect(() => {
@@ -55,6 +95,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (account.current !== value.id) cancelPendingConfirm();
     account.current = value.id;
     draftStore.activate(value.id);
+    phone.activate(value.id);
     setUserState(value);
     localStorage.setItem('user', JSON.stringify(value));
   };
@@ -104,7 +145,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       )
         return false;
     }
+    if (!preserve && !discard && phone.state().store?.pending().length) {
+      if (
+        !(await leavePhone()) ||
+        epoch !== tokenStore.epoch() ||
+        version !== sessionVersion() ||
+        owner !== account.current
+      )
+        return false;
+    }
     cancelPendingConfirm();
+    const erased = preserve ? undefined : phone.logout().catch(() => undefined);
     if (preserve) draftStore.suspend();
     else draftStore.clear();
     const access = tokenStore.get();
@@ -133,7 +184,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       }
     })();
     trackLogout(ending);
-    await ending;
+    await Promise.all([ending, erased]);
     return true;
   };
   useEffect(() => {
@@ -151,7 +202,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         const value = await authService.refreshAccessToken();
         if (current()) setTokenState(value);
       } catch (error) {
-        if (current() && !isSessionClosedError(error)) closeSession();
+        if (current() && !isSessionClosedError(error) && endsSession(error)) closeSession();
       } finally {
         if (current()) setLoading(false);
       }

@@ -1,11 +1,12 @@
 import { noteSaveError } from '../utils/apiError';
 import { getFriendlyErrorMessage } from '../utils/errorMessages';
 import { acceptMedia } from '../utils/mediaDescriptor';
-import axios, { InternalAxiosRequestConfig } from 'axios';
+import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { authService } from './auth';
 import type { BatchItem, Reminder, ReminderChange, ReminderInput, User } from '../types';
 import { authEvents, emitSessionExpired, PRIVATE_SESSION_CLOSED_EVENT } from '../utils/authEvents';
 import { isSessionClosedError, sessionClosedError, tokenStore } from './tokenStore';
+import { endsSession } from './offline/phoneSession';
 import { sessionVersion, synchronizeSession } from './sessionLifecycle';
 
 export interface NotePermission {
@@ -132,6 +133,9 @@ api.interceptors.response.use(
       return api(original);
     } catch (refreshError) {
       if (isSessionClosedError(refreshError) || outdated(original)) throw sessionClosedError();
+      // Sin respuesta que mirar, quien ha hecho la petición la trata como lo que es: sin conexión.
+      if (!endsSession(refreshError))
+        throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, original);
       authService.logout();
       emitSessionExpired();
       throw error;

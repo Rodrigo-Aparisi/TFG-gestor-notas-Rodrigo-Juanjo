@@ -89,14 +89,21 @@ export function ConfirmHost() {
       >
         <h2 id={title}>{question.title}</h2>
         <p id={message}>{question.message}</p>
+        {question.items && (
+          <ul className="confirm-items">
+            {question.items.map((item, index) => (
+              <li key={index}>{item}</li>
+            ))}
+          </ul>
+        )}
         <div className="confirm-actions">
           <button
             ref={cancel}
             type="button"
-            className="btn"
+            className={question.cancelText ? 'btn btn-primary' : 'btn'}
             onClick={() => answerConfirm(question, false)}
           >
-            Cancelar
+            {question.cancelText ?? 'Cancelar'}
           </button>
           <button
             ref={accept}

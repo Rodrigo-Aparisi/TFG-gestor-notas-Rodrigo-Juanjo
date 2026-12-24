@@ -1,0 +1,208 @@
+import { clientLogger } from '../../utils/clientLogger';
+import { sessionVersion } from '../sessionLifecycle';
+import { sessionClosedError, tokenStore } from '../tokenStore';
+import { destroyDb } from './db';
+import { phoneSession, unanswered } from './phoneSession';
+import { server } from './server';
+import { PhoneStore } from './store';
+import { type Server, Sync, type SyncEvents } from './sync';
+
+/**
+ * La copia de las notas en este aparato: si la hay, para qué cuenta, y cuándo se abre, se sube y se
+ * borra. Se enciende sola donde la app está instalada; abierta en el navegador, solo si se pide.
+ */
+export interface PhoneState {
+  mode: 'off' | 'opening' | 'on' | 'failed';
+  account?: string;
+  store?: PhoneStore;
+  sync?: Sync;
+}
+
+const FLAG = 'olympus.phone.';
+const flag = (account: string) => localStorage.getItem(FLAG + account);
+
+export const installed = (): boolean =>
+  window.matchMedia?.('(display-mode: standalone)')?.matches === true ||
+  (navigator as Navigator & { standalone?: boolean }).standalone === true;
+
+let state: PhoneState = { mode: 'off' };
+let ready: Promise<void> = Promise.resolve();
+const listeners = new Set<() => void>();
+const set = (next: PhoneState) => {
+  state = next;
+  phoneSession.active = next.mode === 'opening' || next.mode === 'on';
+  listeners.forEach(listener => listener());
+};
+
+/** Lo que las pantallas hacen con lo que descubre la subida. */
+export const phoneEvents: SyncEvents = {};
+
+/** El servidor, solo mientras siga abierta la sesión con la que se encendió la copia. */
+function during(version: string, epoch: number): Server {
+  const check =
+    <A extends unknown[], T>(call: (...args: A) => Promise<T>) =>
+    async (...args: A): Promise<T> => {
+      if (version !== sessionVersion() || epoch !== tokenStore.epoch()) throw sessionClosedError();
+      return call(...args);
+    };
+  return {
+    list: check(server.list),
+    create: check(server.create),
+    update: check(server.update),
+    trash: check(server.trash),
+    restore: check(server.restore),
+    addToFolder: check(server.addToFolder),
+  };
+}
+
+const pull = () => void state.sync?.request({ pull: true });
+const visible = () => {
+  if (document.visibilityState === 'visible') pull();
+};
+
+async function open(account: string, opening: PhoneState) {
+  const remote = during(sessionVersion(), tokenStore.epoch());
+  try {
+    const store = await PhoneStore.open(account);
+    if (state !== opening) {
+      store.close();
+      return;
+    }
+    const sync = new Sync(store, remote, {
+      moved: (id, newId) => phoneEvents.moved?.(id, newId),
+      shared: id => phoneEvents.shared?.(id),
+      folderFailed: id => phoneEvents.folderFailed?.(id),
+    });
+    localStorage.setItem(FLAG + account, 'on');
+    set({ mode: 'on', account, store, sync });
+    pull();
+    // Sin esto, el navegador puede borrar la copia si al teléfono le falta sitio.
+    void navigator.storage?.persist?.().catch(() => undefined);
+  } catch (error) {
+    clientLogger.error('No se pudo abrir la copia del teléfono', error);
+    if (state === opening) set({ mode: 'failed', account });
+  }
+}
+
+function start(account: string) {
+  const opening: PhoneState = { mode: 'opening', account };
+  set(opening);
+  ready = open(account, opening);
+}
+
+/** Deja de usar la copia. Devuelve la que había para terminar de cerrarla. */
+function detach(): PhoneState {
+  const before = state;
+  before.sync?.stop();
+  if (before.mode !== 'off') set({ mode: 'off' });
+  return before;
+}
+
+async function erase(account: string, store: PhoneStore | undefined, choice?: 'off') {
+  if (choice) localStorage.setItem(FLAG + account, choice);
+  else if (flag(account) === 'on') localStorage.removeItem(FLAG + account);
+  store?.close();
+  await destroyDb(account);
+}
+
+export const phone = {
+  state: (): PhoneState => state,
+  subscribe(listener: () => void): () => void {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  },
+  /** Espera a que la copia esté abierta, si la hay. */
+  async ready(): Promise<PhoneState> {
+    await ready;
+    return state;
+  },
+
+  /** Hay una sesión de esta cuenta. */
+  activate(account: string) {
+    if (state.account === account) return;
+    detach();
+    const choice = flag(account);
+    if (choice === 'on' || (choice !== 'off' && installed())) start(account);
+  },
+
+  /** Guardar las notas aquí. */
+  async enable(account: string): Promise<boolean> {
+    if (state.mode === 'off' || state.mode === 'failed') start(account);
+    await ready;
+    return state.mode === 'on';
+  },
+
+  /** Borrar la copia. No lo hace, y devuelve `false`, si aún queda algo por subir. */
+  async disable(): Promise<boolean> {
+    const { account, store, sync } = state;
+    if (!account) return true;
+    await sync?.request();
+    if (store?.pending().length) return false;
+    if (state.account !== account) return true;
+    detach();
+    await erase(account, store, 'off');
+    return true;
+  },
+
+  /** Se cierra la sesión a propósito: aquí no queda nada. */
+  async logout(): Promise<void> {
+    const { account, store } = detach();
+    if (account) await erase(account, store);
+  },
+};
+
+// La sesión se ha cerrado sin que nadie lo pida aquí. La copia se borra, pero lo que falta por
+// subir espera a que la misma cuenta vuelva a entrar.
+tokenStore.subscribeClose(() => {
+  const { account, store } = detach();
+  if (!account || !store) return;
+  if (flag(account) !== 'on') {
+    store.close();
+    return;
+  }
+  void store
+    .keepOnlyPending()
+    .catch(error => clientLogger.error('No se pudo borrar la copia del teléfono', error))
+    .finally(() => store.close());
+});
+
+window.addEventListener('online', pull);
+document.addEventListener('visibilitychange', visible);
+// Otra ventana ha encendido o borrado la copia.
+window.addEventListener('storage', event => {
+  if (!event.key?.startsWith(FLAG)) return;
+  const account = event.key.slice(FLAG.length);
+  if (event.newValue !== 'on' && state.account === account) detach().store?.close();
+});
+
+const PATIENCE = 6000;
+/**
+ * Una lectura que se guarda en el teléfono y, sin conexión, sale de lo guardado. Con mala
+ * cobertura no se espera a que la petición falle si ya hay algo que enseñar.
+ */
+export async function cached<T>(key: string, request: () => Promise<T>): Promise<T> {
+  const { store, sync } = await phone.ready();
+  if (!store || !sync) return request();
+  const fresh = request().then(value => {
+    if (store.isOpen) void store.set(key, value).catch(() => undefined);
+    return value;
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slow = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Sin respuesta')), PATIENCE);
+  });
+  try {
+    return await Promise.race([fresh, slow]);
+  } catch (error) {
+    if (!unanswered(error) || !store.isOpen) return fresh;
+    const saved = await store.get<T>(key).catch(() => undefined);
+    if (saved === undefined) return fresh;
+    fresh.catch(() => undefined);
+    sync.lost();
+    return saved;
+  } finally {
+    clearTimeout(timer);
+  }
+}

@@ -2,6 +2,7 @@ import type { Note } from '../../types';
 import { getErrorCode, getErrorStatus, getFriendlyErrorMessage } from '../../utils/errorMessages';
 import { isSessionClosedError } from '../tokenStore';
 import type { Pending, Text } from './db';
+import { unanswered } from './phoneSession';
 import { type PhoneStore, sameText, type SavedNote } from './store';
 
 /** Lo que la pasada necesita del servidor. */
@@ -42,9 +43,8 @@ async function call<T>(request: () => Promise<T>): Promise<T> {
   } catch (error) {
     const status = getErrorStatus(error);
     if (isSessionClosedError(error) || status === 401) throw new NoSession();
-    if (status === undefined || [408, 425, 429, 502, 503, 504].includes(status))
-      throw new Unreachable();
-    if (status >= 500) throw new Failed();
+    if (unanswered(error)) throw new Unreachable();
+    if (status !== undefined && status >= 500) throw new Failed();
     throw error;
   }
 }
@@ -225,6 +225,8 @@ export class Sync {
 
   /** Se sabe por otra petición que no hay conexión. */
   lost() {
+    if (!this.state.reachable || !this.live) return;
+    this.wantsPull = true;
     this.set({ reachable: false });
     this.later();
   }

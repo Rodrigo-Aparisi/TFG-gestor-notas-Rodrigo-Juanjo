@@ -3,7 +3,11 @@ import { tokenStore } from '../services/tokenStore';
 export interface ConfirmOptions {
   title: string;
   message: string;
+  /** Lo que se perdería o cambiaría, uno por línea. */
+  items?: string[];
   confirmText: string;
+  /** Si seguir como se está es lo recomendable, dicho con sus palabras y como botón principal. */
+  cancelText?: string;
   danger?: boolean;
 }
 interface PendingConfirm extends ConfirmOptions {
