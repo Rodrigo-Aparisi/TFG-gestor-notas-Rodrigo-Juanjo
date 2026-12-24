@@ -10,6 +10,7 @@ const PUBLIC = [
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/apple-touch-icon.png',
+  'icons/badge-96.png',
 ];
 
 /** `sw.js` para estos ficheros: su versión cambia si cambia cualquiera de ellos o el propio programa. */
@@ -39,7 +40,9 @@ export function offlineApp(): Plugin {
       }
       for (const name of PUBLIC) files.set(`/${name}`, readFileSync(join(root, 'public', name)));
       if (!files.has('/index.html')) this.error('La web no tiene index.html');
-      const worker = readFileSync(join(root, 'sw/worker.js'), 'utf8');
+      const worker = ['sw/worker.js', 'sw/push.js']
+        .map(name => readFileSync(join(root, name), 'utf8'))
+        .join('\n');
       writeFileSync(join(options.dir!, 'sw.js'), serviceWorker(worker, files));
     },
   };

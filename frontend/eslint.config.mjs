@@ -46,7 +46,7 @@ export default defineConfig(
     languageOptions: { globals: globals.node },
   },
   {
-    files: ['sw/worker.js'],
+    files: ['sw/worker.js', 'sw/push.js'],
     extends: [js.configs.recommended],
     languageOptions: { globals: globals.serviceworker },
   },
