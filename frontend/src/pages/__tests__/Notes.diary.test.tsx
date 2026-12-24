@@ -94,6 +94,7 @@ describe.each(['on', 'off'] as const)('el diario, con la copia del teléfono en 
     fireEvent.change(screen.getByLabelText('Buscar en notas'), { target: { value: 'centeno' } });
     const found = await screen.findByRole('region', { name: 'En el diario' });
     expect(found.querySelector('[data-note-id="d"]')).not.toBeNull();
+    expect(screen.queryByText(/Ninguna nota coincide/)).toBeNull();
     fireEvent.change(screen.getByLabelText('Buscar en notas'), { target: { value: '' } });
     await waitFor(() => expect(cards()).toEqual(['a']));
     fireEvent.click(

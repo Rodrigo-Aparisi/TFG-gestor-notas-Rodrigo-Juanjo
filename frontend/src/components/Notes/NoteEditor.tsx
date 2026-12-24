@@ -13,6 +13,8 @@ import NoteImage from './NoteImage';
 import { NoteSearch } from './NoteSearch';
 import { NoteText, NoteTextHandle } from './NoteText';
 import SaveStatus from './SaveStatus';
+// La nota del día usa el editor sin NoteEditorHost: sin esto, al abrirla directamente no tenía estilo.
+import '../../styles/noteEditor.css';
 
 const IMAGE_TYPES = 'image/jpeg,image/png,image/webp,image/gif';
 

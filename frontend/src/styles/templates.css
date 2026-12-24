@@ -93,7 +93,7 @@
 }
 
 .template-warning {
-  margin: 0 0 12px;
+  margin: 12px 0;
   padding: 10px 14px;
   border: 1px solid var(--color-gold);
   border-radius: 10px;
@@ -114,12 +114,17 @@
   margin: 0;
   overflow: hidden;
   font-size: 0.875rem;
-  font-weight: 400;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.template-title .cm-editor {
+/* El título es una línea: no guarda el alto que se le deja al texto de una nota. */
+.template-page .template-title .note-editor-text .cm-editor .cm-content {
+  min-height: 0;
+}
+
+.template-page .template-title .note-editor-text .cm-editor .cm-scroller {
   margin-bottom: 8px;
   font-size: 1.5rem;
   font-weight: 700;
@@ -275,7 +280,7 @@
 }
 
 .template-other > div {
-  flex: 1 1 90px;
+  flex: 1 1 110px;
   min-width: 0;
 }
 

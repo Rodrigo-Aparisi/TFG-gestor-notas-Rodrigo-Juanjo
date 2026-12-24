@@ -14,6 +14,8 @@ import { ActionMenu } from '../ActionMenu';
 import { LocalIcon } from '../LocalIcon';
 import { NoteText, type NoteTextHandle } from '../Notes/NoteText';
 import { FolderSheet, ReminderSheet, RepeatSheet, TextSheet } from './sheets';
+// Abierta por su dirección, nadie más ha traído los estilos del editor.
+import '../../styles/noteEditor.css';
 import '../../styles/day.css';
 import '../../styles/templates.css';
 

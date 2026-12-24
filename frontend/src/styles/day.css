@@ -11,6 +11,12 @@
   color: var(--color-ink);
 }
 
+/* App.css da a todo lo que cuelga de aquí el ancho entero, que no cuenta la barra lateral */
+.main-content > .day-page {
+  width: auto;
+  height: auto;
+}
+
 .day-page > * {
   max-width: 760px;
 }
@@ -186,7 +192,7 @@
   margin: 18px 0 4px;
   color: var(--color-muted);
   font-size: 0.875rem;
-  font-weight: 400;
+  font-weight: 600;
 }
 
 .day-notes ul {

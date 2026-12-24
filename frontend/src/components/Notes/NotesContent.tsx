@@ -94,6 +94,9 @@ const NotesContent: React.FC<NotesContentProps> = ({
 }) => {
   const folder = groups.find(g => g.id === activeGroup);
   const inInbox = activeGroup === 'inbox';
+  // Con resultados solo en la bandeja o en el diario, decir encima que nada coincide confunde.
+  const onlyElsewhere =
+    notes.length > 0 && !filteredNotes.length && !!(inbox?.found.length || diaryFound?.length);
   const count = inbox?.count ?? 0;
 
   // Instalada pero sin copia: sin conexión no hay nada que enseñar.
@@ -187,7 +190,8 @@ const NotesContent: React.FC<NotesContentProps> = ({
           <p>Lo que compartas desde otra app aparecerá aquí.</p>
         </div>
       ) : (
-        (!loadError || notes.length > 0) && (
+        (!loadError || notes.length > 0) &&
+        !onlyElsewhere && (
           <NotesGrid
             notes={filteredNotes}
             isLoading={listLoading && notes.length === 0}
