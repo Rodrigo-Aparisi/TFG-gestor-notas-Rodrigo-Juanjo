@@ -1,5 +1,8 @@
-/* La bandeja: lo capturado que aún no está en su sitio */
+/* La bandeja: lo capturado que aún no está en su sitio. Por encima de la zona que abre la nota,
+   que cubre la tarjeta entera y se quedaría con los toques. */
 .inbox-actions {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-column: 1 / -1;
   flex-basis: 100%;
@@ -280,6 +283,31 @@ a.phone-strip {
   border: 1px solid var(--color-line);
   background: transparent;
   color: var(--color-ink);
+}
+
+/* El aviso de guardado, igual que en la tarjeta de una nota: su línea está siempre reservada */
+.capture-page .save-status {
+  min-height: 20px;
+  margin: 6px 0;
+}
+
+.capture-page .saving-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.capture-page .saving-indicator b {
+  font-weight: 400;
+}
+
+.capture-page .saving-indicator span {
+  margin-left: -2px;
 }
 
 .quick-head {

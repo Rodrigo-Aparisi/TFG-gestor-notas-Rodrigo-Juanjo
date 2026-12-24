@@ -129,6 +129,7 @@ it('«Más» lleva a la papelera, a la copia del teléfono, a la cuenta y a la s
   expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual([
     'Semana',
     'Papelera',
+    'Captura rápida',
     'En este teléfono',
     'Mi cuenta',
     'Cerrar sesión',

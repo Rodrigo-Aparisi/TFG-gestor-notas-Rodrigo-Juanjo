@@ -6,6 +6,7 @@ import type { BarProps } from './Navigation';
 const UNDER_MORE: Record<string, string> = {
   '/trash': 'Papelera',
   '/settings': 'Mi cuenta',
+  '/quick-capture': 'Captura rápida',
   '/phone': 'En este teléfono',
 };
 
@@ -54,6 +55,7 @@ export function BottomBar({
           items={[
             { label: 'Semana', onSelect: () => navigate('/reminders?view=semana') },
             { label: 'Papelera', onSelect: () => navigate('/trash') },
+            { label: 'Captura rápida', onSelect: () => navigate('/quick-capture') },
             { label: 'En este teléfono', onSelect: () => navigate('/phone') },
             { label: 'Mi cuenta', onSelect: () => navigate('/settings') },
             { label: 'Cerrar sesión', onSelect: onLogout },

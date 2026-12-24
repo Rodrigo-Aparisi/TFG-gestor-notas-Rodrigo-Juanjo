@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { AiOutlineUser } from 'react-icons/ai';
 import {
   FaBell,
+  FaBolt,
   FaCalendarWeek,
   FaMobileAlt,
   FaPlus,
@@ -111,6 +112,16 @@ export function Sidebar({ page, onNewNote, week }: BarProps) {
           <FaTrash aria-hidden />
           <span className="nav-name">Papelera</span>
         </Link>
+        {installed() && (
+          <Link
+            to="/quick-capture"
+            className="nav-item"
+            aria-current={current(page === '/quick-capture')}
+          >
+            <FaBolt aria-hidden />
+            <span className="nav-name">Captura rápida</span>
+          </Link>
+        )}
         {(mode === 'on' || installed()) && (
           <Link to="/phone" className="nav-item" aria-current={current(page === '/phone')}>
             <FaMobileAlt aria-hidden />
