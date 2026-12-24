@@ -1,6 +1,6 @@
 import React from 'react';
 import { FaMobileAlt } from 'react-icons/fa';
-import { usePhone } from '../../hooks/usePhone';
+import { useOffline } from '../../hooks/usePhone';
 import '../../styles/phone.css';
 
 /** Lo que no se puede hacer sin conexión en una pantalla. Nada mientras la hay. */
@@ -11,8 +11,7 @@ export function OfflineStrip({
   title?: string;
   detail: string;
 }) {
-  const { mode, progress } = usePhone();
-  const offline = mode === 'on' && progress?.reachable === false;
+  const offline = useOffline();
   return (
     <div role="status">
       {offline && (

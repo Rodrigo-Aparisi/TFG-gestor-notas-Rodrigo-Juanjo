@@ -1,7 +1,7 @@
 import { useLayerFocus } from '../hooks/useUIEffects';
 import { getFriendlyErrorMessage } from '../utils/errorMessages';
 import { OfflineStrip } from '../components/Phone/OfflineStrip';
-import { useBackOnline, usePhone } from '../hooks/usePhone';
+import { useBackOnline, useOffline } from '../hooks/usePhone';
 import { useGroupInvitations } from '../hooks/useGroupInvitations';
 import { IncomingInvitations } from '../components/UserGroups/IncomingInvitations';
 import { attachments, attachmentMessage } from '../services/attachments';
@@ -52,8 +52,7 @@ const Groups: React.FC = () => {
   const groupId = new URLSearchParams(useLocation().search).get('group');
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { mode: copy, progress } = usePhone();
-  const offline = copy === 'on' && progress?.reachable === false;
+  const offline = useOffline();
   const {
     userGroups = [],
     selectedGroup: chosen,
@@ -180,7 +179,11 @@ const Groups: React.FC = () => {
     fetchUserGroups
   );
 
-  useBackOnline(() => void fetchUserGroups());
+  useBackOnline(() => {
+    void fetchUserGroups();
+    invitations.reload();
+    if (selectedGroup) void fetchGroupNotes(selectedGroup.id);
+  });
 
   const handleCreateGroup = async () => {
     const id = await createGroup();
@@ -427,15 +430,17 @@ const Groups: React.FC = () => {
             <h1 ref={heading} tabIndex={-1} className="shared-title">
               Compartido
             </h1>
-            <IncomingInvitations
-              // Una aceptada solo cuenta mientras sigues en el grupo.
-              items={invitations.incoming.filter(
-                i => i.state !== 'aceptada' || userGroups.some(g => g.id === i.group_id)
-              )}
-              busy={invitations.busy}
-              error={invitations.error}
-              onAnswer={invitations.answer}
-            />
+            <div hidden={offline}>
+              <IncomingInvitations
+                // Una aceptada solo cuenta mientras sigues en el grupo.
+                items={invitations.incoming.filter(
+                  i => i.state !== 'aceptada' || userGroups.some(g => g.id === i.group_id)
+                )}
+                busy={invitations.busy}
+                error={invitations.error}
+                onAnswer={invitations.answer}
+              />
+            </div>
           </>
         )}
 
@@ -465,7 +470,7 @@ const Groups: React.FC = () => {
             Cargando notas del grupo...
           </p>
         )}
-        {selectedGroup && notesError && (
+        {selectedGroup && notesError && !offline && (
           <div role="alert">
             <p>{notesError}</p>
             <button
@@ -555,7 +560,7 @@ const Groups: React.FC = () => {
         )}
         {!groupId && (
           <>
-            <div className="shared-part">
+            <div className="shared-part" hidden={offline}>
               <div className="shared-part-title">
                 <h2>Grupos</h2>
                 <button
@@ -573,7 +578,7 @@ const Groups: React.FC = () => {
                 loaded={!groupsLoading && !groupsError}
               />
             </div>
-            <SharedNotes />
+            <SharedNotes offline={offline} />
           </>
         )}
       </div>

@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { Toaster, toast } from 'react-hot-toast';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -17,6 +17,8 @@ import { closeSession } from '../../services/sessionLifecycle';
 import { tokenStore } from '../../services/tokenStore';
 import Notes from '../Notes';
 import Phone from '../Phone';
+import Groups from '../Groups';
+import Reminders from '../Reminders';
 import Trash from '../Trash';
 
 vi.mock('../../contexts/AuthContext', () => ({
@@ -58,6 +60,14 @@ async function route(config: InternalAxiosRequestConfig): Promise<unknown> {
   if (!server.online) throw new Error('Network Error');
   if (url === 'groups')
     return { groups: [{ id: '1', name: 'Casa', color: '#336699', note_ids: [...casa] }] };
+  if (url === 'user-groups')
+    return { groups: [{ id: 'g', name: 'Familia', is_owner: true, members: [] }] };
+  if (url === 'notes/shared-notes')
+    return {
+      sharedNotes: [{ id: 's', title: 'Receta', content: 'Harina', version: 1, images: [] }],
+    };
+  if (url === 'user-groups/invitations') return { invitations: [] };
+  if (url.startsWith('reminders')) return { reminders: [] };
   if (url === 'notes/trash')
     return { notes: Array.from(server.rows.values()).filter(row => row.is_deleted) };
   return {};
@@ -93,6 +103,8 @@ const show = async (at = '/notes') => {
           <Route path="/notes" element={<Notes />} />
           <Route path="/trash" element={<Trash />} />
           <Route path="/phone" element={<Phone />} />
+          <Route path="/groups" element={<Groups />} />
+          <Route path="/reminders" element={<Reminders />} />
         </Routes>
         <Where />
         <PhoneNotices />
@@ -373,4 +385,29 @@ it('con algo por subir no se deja borrar la copia, y sin nada se borra al confir
   );
   await waitFor(() => expect(copy()).toHaveAttribute('aria-checked', 'false'));
   expect(phone.state().mode).toBe('off');
+});
+
+it('sin conexión, Compartido solo lo dice, y al volver se carga solo', async () => {
+  await show();
+  await card('Compra');
+  await cut();
+  cleanup();
+  await show('/groups');
+  expect(await screen.findByText('Compartido necesita conexión')).toBeVisible();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Crear grupo' })).toBeNull();
+  await back();
+  expect(await screen.findByRole('link', { name: /Familia/ })).toBeVisible();
+  expect(await screen.findByRole('button', { name: /Receta/ })).toBeVisible();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('sin conexión, Recordatorios no deja añadir, y al volver sí', async () => {
+  await show('/reminders');
+  const add = () => screen.queryByRole('textbox', { name: 'Nuevo recordatorio' });
+  await waitFor(() => expect(add()).toBeVisible());
+  await cut();
+  expect(add()).toBeNull();
+  await back();
+  expect(add()).toBeVisible();
 });

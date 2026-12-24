@@ -7,6 +7,7 @@ import { cancelPrint, exportAsPDF as exportAsPDFHelper } from '../utils/exportHe
 import { nameLinks, withoutImages } from '../utils/noteMarkdown';
 import { noteTitle } from '../utils/noteTitle';
 import { getRequestErrorMessage } from '../utils/errorMessages';
+import { useBackOnline } from './usePhone';
 
 export function useSharedNotes() {
   useEffect(() => () => cancelPrint(), []);
@@ -104,6 +105,7 @@ export function useSharedNotes() {
       inFlight.current = false;
     };
   }, [loadSharedNotes]);
+  useBackOnline(() => void loadSharedNotes());
 
   return {
     sharedNotes,

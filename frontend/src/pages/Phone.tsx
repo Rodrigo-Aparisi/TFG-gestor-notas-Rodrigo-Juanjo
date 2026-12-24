@@ -113,7 +113,7 @@ const Phone: React.FC = () => {
         <Switch
           label="Guardar mis notas aquí"
           detail="Para leerlas y escribir sin conexión"
-          on={on}
+          on={on || mode === 'opening'}
           disabled={busy || mode === 'opening'}
           onChange={wanted => void keep(wanted)}
         />

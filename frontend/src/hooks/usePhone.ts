@@ -14,6 +14,12 @@ export function usePhone() {
   return { ...state, notes, progress };
 }
 
+/** Si se está usando la copia porque no hay conexión. */
+export function useOffline(): boolean {
+  const { mode, progress } = usePhone();
+  return mode === 'on' && progress?.reachable === false;
+}
+
 /** Llama a `again` cuando vuelve la conexión, para traer lo que no se pudo cargar sin ella. */
 export function useBackOnline(again: () => void) {
   const { progress } = usePhone();

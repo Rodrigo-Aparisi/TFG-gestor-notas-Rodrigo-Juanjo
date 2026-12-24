@@ -321,6 +321,7 @@
 }
 
 .saved-here > svg {
+  display: inline-block;
   margin-right: 6px;
   color: var(--color-gold);
   vertical-align: -1px;

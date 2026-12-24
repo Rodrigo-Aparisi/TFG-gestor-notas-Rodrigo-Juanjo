@@ -24,6 +24,7 @@ import { RemindersWeek, WeekNav } from '../components/Reminders/RemindersWeek';
 import { useFolders } from '../contexts/FoldersContext';
 import { useKeepFocus } from '../hooks/useKeepFocus';
 import { useNow } from '../hooks/useNow';
+import { useOffline } from '../hooks/usePhone';
 import { NEW_REMINDER, useOpenReminder } from '../hooks/useOpenReminder';
 import { useNoteLinks } from '../hooks/useNoteLinks';
 import { useReminders } from '../hooks/useReminders';
@@ -64,6 +65,7 @@ export default function Reminders() {
   const [search, setSearch] = useState('');
   const query = plain(search.trim());
   const links = useNoteLinks();
+  const offline = useOffline();
   const lookedAt = weekDay ?? today;
   const range =
     view === 'week'
@@ -292,7 +294,7 @@ export default function Reminders() {
       ) : (
         <div className="reminders-columns">
           <div className="reminders-main">
-            {view === 'list' && (
+            {view === 'list' && !offline && (
               <QuickAdd
                 draft={quick}
                 day={addDay}

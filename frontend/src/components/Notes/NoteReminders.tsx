@@ -3,7 +3,7 @@ import { useFolders } from '../../contexts/FoldersContext';
 import { useKeepFocus } from '../../hooks/useKeepFocus';
 import type { NoteRemindersData } from '../../hooks/useNoteReminders';
 import { useNow } from '../../hooks/useNow';
-import { usePhone } from '../../hooks/usePhone';
+import { useOffline } from '../../hooks/usePhone';
 import type { ReminderDraft } from '../Reminders/reminderForm';
 import { EMPTY_DRAFT, QuickAdd } from '../Reminders/QuickAdd';
 import { dayOf } from '../Reminders/reminderDates';
@@ -28,7 +28,7 @@ export function NoteReminders({ noteId, data, onOpen, onNew }: NoteRemindersProp
   const root = useRef<HTMLElement>(null);
   useKeepFocus(root, '.reminder-check, .quick-add > input');
   const { reminders, failed } = data;
-  const offline = usePhone().progress?.reachable === false;
+  const offline = useOffline();
 
   return (
     <section
