@@ -8,7 +8,8 @@ import { CancelConfirmOnNavigation, ConfirmHost } from '../../components/Confirm
 import type { RepeatRule } from '../../components/Reminders/repeat';
 import { FoldersProvider } from '../../contexts/FoldersContext';
 import { calendarService, noteService } from '../../services/api';
-import type { Reminder } from '../../types';
+import { push } from '../../services/push';
+import type { PushDevice, Reminder } from '../../types';
 
 vi.mock('../../services/api', () => ({
   noteService: { getGroups: vi.fn(), getNotes: vi.fn() },
@@ -139,12 +140,36 @@ describe('crear rápido', () => {
       dateTime: new Date(2030, 0, 9, 12),
       hasTime: false,
       sendEmail: false,
+      sendPush: false,
     });
     expect(
       await section('Hoy').findByRole('checkbox', { name: 'Completar: Comprar pan' })
     ).toBeVisible();
     expect(field).toHaveValue('');
     expect(field).toHaveFocus();
+  });
+
+  it('con avisos activados suena a las 9 y llega el correo; el de hoy ya ha pasado', async () => {
+    const devices = [{ id: 'd' }] as PushDevice[];
+    vi.spyOn(push, 'state').mockReturnValue(
+      Object.freeze({
+        status: 'on',
+        device: 'd',
+        account: { publicKey: 'k', settings: null, devices },
+      })
+    );
+    api.createReminder.mockResolvedValue(reminder('n'));
+    await show('/reminders?date=2030-01-11');
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Nuevo recordatorio' }),
+      'Comprar pan{Enter}'
+    );
+    expect(api.createReminder.mock.calls[0][0]).toMatchObject({
+      dateTime: new Date(2030, 0, 11, 12),
+      sendEmail: true,
+      sendPush: true,
+      noticeBefore: 0,
+    });
   });
 
   it('si falla, lo escrito sigue ahí', async () => {

@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useInstall } from '../components/Phone/Install';
+import { PushSettings } from '../components/Phone/PushSettings';
 import { QueueDialog } from '../components/Phone/QueueDialog';
+import { Switch } from '../components/Phone/Switch';
 import { changes } from '../components/Phone/uploads';
 import { useAuth } from '../contexts/AuthContext';
 import { useLogout } from '../hooks/useLogout';
@@ -14,37 +16,6 @@ import '../styles/phone.css';
 
 const megas = (bytes: number) =>
   `${(bytes / 1_000_000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} MB`;
-
-function Switch({
-  label,
-  detail,
-  on,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  detail: string;
-  on: boolean;
-  disabled?: boolean;
-  onChange: (on: boolean) => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      className="phone-row phone-switch"
-      disabled={disabled}
-      onClick={() => onChange(!on)}
-    >
-      <span>
-        {label}
-        <small>{detail}</small>
-      </span>
-      <i aria-hidden="true" />
-    </button>
-  );
-}
 
 /** Lo que Olympus guarda en este teléfono, y cómo quitarlo. */
 const Phone: React.FC = () => {
@@ -167,6 +138,7 @@ const Phone: React.FC = () => {
           se borra.
         </p>
       )}
+      <PushSettings onInstall={() => void install()} />
       <button type="button" className="phone-wide" onClick={() => void logout()}>
         Cerrar sesión
       </button>

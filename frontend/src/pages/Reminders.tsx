@@ -35,6 +35,7 @@ import { isSessionClosedError } from '../services/tokenStore';
 import type { Reminder, ReminderInput } from '../types';
 import { getFriendlyErrorMessage } from '../utils/errorMessages';
 import { OfflineStrip } from '../components/Phone/OfflineStrip';
+import { PushOffer } from '../components/Phone/PushOffer';
 import { noteTitle } from '../utils/noteTitle';
 import '../styles/reminders.css';
 
@@ -231,6 +232,7 @@ export default function Reminders() {
         )}
       </header>
       <OfflineStrip detail="Puedes leerlos. Para crear o cambiar hace falta conexión." />
+      <PushOffer />
 
       {used.length > 0 && (
         <div className="folder-filter" role="group" aria-label="Carpeta">

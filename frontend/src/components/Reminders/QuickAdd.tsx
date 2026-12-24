@@ -1,11 +1,13 @@
 import { FormEvent, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { FaArrowUp, FaEllipsisH } from 'react-icons/fa';
+import { usePushVia } from '../../hooks/usePush';
 import { isSessionClosedError } from '../../services/tokenStore';
 import type { ReminderInput } from '../../types';
 import { getFriendlyErrorMessage } from '../../utils/errorMessages';
 import { DayPill } from './DayPill';
 import { atTime, dayName } from './reminderDates';
+import { usualNotice } from './reminderForm';
 
 export interface QuickDraft {
   title: string;
@@ -36,6 +38,7 @@ export function QuickAdd({
   onSave,
   onMore,
 }: QuickAddProps) {
+  const { devices } = usePushVia();
   const [saving, setSaving] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const chosen = draft.day ?? day;
@@ -47,7 +50,15 @@ export function QuickAdd({
     if (saving) return;
     setSaving(true);
     try {
-      await onSave({ title, dateTime: atTime(chosen), hasTime: false, sendEmail: false });
+      const { notice, via } = usualNotice({ day: chosen, time: null }, devices, new Date());
+      await onSave({
+        title,
+        dateTime: atTime(chosen),
+        hasTime: false,
+        sendEmail: via.email,
+        sendPush: via.push,
+        ...(notice !== null && { noticeBefore: notice }),
+      });
       onChange(EMPTY_DRAFT);
       toast.success(`Recordatorio creado: ${dayName(chosen, today).toLowerCase()}`);
     } catch (error) {

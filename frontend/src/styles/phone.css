@@ -316,6 +316,36 @@
   color: var(--color-muted);
 }
 
+.push-settings {
+  margin: 28px 0 20px;
+}
+
+.push-settings h2 {
+  margin: 0 0 12px;
+  font-size: 20px;
+}
+
+.push-settings > h3 {
+  margin: 20px 0 8px;
+  color: var(--color-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.push-blocked {
+  padding: 16px;
+}
+
+.push-blocked h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.push-choices {
+  display: grid;
+  gap: 8px;
+}
+
 .saved-here > b {
   font-weight: inherit;
 }

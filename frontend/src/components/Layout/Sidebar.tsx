@@ -12,6 +12,7 @@ import {
   FaInbox,
 } from 'react-icons/fa';
 import { usePhone } from '../../hooks/usePhone';
+import { usePush } from '../../hooks/usePush';
 import { installed } from '../../services/offline/phone';
 import { useAuth } from '../../contexts/AuthContext';
 import { useFolders } from '../../contexts/FoldersContext';
@@ -27,6 +28,8 @@ export function Sidebar({ page, onNewNote, week }: BarProps) {
   const { groups, activeGroup, newFolder } = useFolders();
   const { profileImageUrl, imageLoaded, imageError } = useProfileImage();
   const { mode } = usePhone();
+  const { status } = usePush();
+  const pushHere = !['unknown', 'unavailable', 'unsupported'].includes(status);
   const own = ownFolders(groups);
   const current = (here: boolean) => (here ? 'page' : undefined);
 
@@ -122,7 +125,7 @@ export function Sidebar({ page, onNewNote, week }: BarProps) {
             <span className="nav-name">Captura rápida</span>
           </Link>
         )}
-        {(mode === 'on' || installed()) && (
+        {(mode === 'on' || installed() || pushHere) && (
           <Link to="/phone" className="nav-item" aria-current={current(page === '/phone')}>
             <FaMobileAlt aria-hidden />
             <span className="nav-name">En este teléfono</span>

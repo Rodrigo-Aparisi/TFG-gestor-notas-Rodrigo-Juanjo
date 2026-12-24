@@ -7,6 +7,7 @@ import { draftStore } from '../services/draftStore';
 import { download } from '../services/offline/images';
 import { onServer, phone } from '../services/offline/phone';
 import type { SavedNote } from '../services/offline/store';
+import { push } from '../services/push';
 import { isSessionClosedError, tokenStore } from '../services/tokenStore';
 import { undoToast } from '../services/undoToast';
 import { notesRestored } from '../services/undoTrash';
@@ -128,7 +129,9 @@ export function useInbox(source: InboxSource) {
           hasTime: true,
           noteId: id,
           statusId: 1,
-          sendEmail: false,
+          ...(push.state().account?.devices.length
+            ? { sendEmail: true, sendPush: true, noticeBefore: 0 }
+            : { sendEmail: false }),
         });
         if (!same()) return;
         const when = whenText(date);

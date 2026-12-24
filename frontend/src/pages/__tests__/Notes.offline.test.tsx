@@ -68,6 +68,7 @@ async function route(config: InternalAxiosRequestConfig): Promise<unknown> {
     };
   if (url === 'user-groups/invitations') return { invitations: [] };
   if (url.startsWith('reminders')) return { reminders: [] };
+  if (url === 'push') return { publicKey: null, settings: null, devices: [] };
   if (url === 'notes/trash')
     return { notes: Array.from(server.rows.values()).filter(row => row.is_deleted) };
   return {};
