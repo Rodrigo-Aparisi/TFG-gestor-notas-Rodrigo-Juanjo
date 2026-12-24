@@ -1,3 +1,5 @@
+import type { Template } from '../templates/service';
+
 /** Los datos de una nota que van en las propiedades del principio de su archivo. */
 export interface NoteProperties {
   id: string;
@@ -97,13 +99,29 @@ export function noteFile(
     created: note.created,
     updated: note.updated,
   };
-  const head = Object.entries(properties)
+  const pictures = images.map(image => `![](${upFrom(path)}${encodeURI(image)})`).join('\n');
+  return `${frontMatter(properties)}${body}${pictures && `\n\n${pictures}`}\n`;
+}
+
+/** Una plantilla, con lo que rellena al usarla. Sus huecos quedan como se guardan: `{{fecha}}`. */
+export const templateFile = (
+  { id, name, title, content, reminder, repeat }: Omit<Template, 'version'>,
+  folder: string | undefined
+): string =>
+  `${frontMatter({
+    olympus_template: id,
+    name,
+    title: title.trim() ? title : undefined,
+    folder,
+    reminder: reminder ?? undefined,
+    repeat: repeat ?? undefined,
+  })}${content}\n`;
+
+const frontMatter = (properties: object): string =>
+  `---\n${Object.entries(properties)
     .filter(([, value]) => value !== undefined)
     .map(([key, value]) => `${key}: ${yaml(value)}`)
-    .join('\n');
-  const pictures = images.map(image => `![](${upFrom(path)}${encodeURI(image)})`).join('\n');
-  return `---\n${head}\n---\n${body}${pictures && `\n\n${pictures}`}\n`;
-}
+    .join('\n')}\n---\n`;
 
 /** JSON es YAML válido: ningún título puede añadir propiedades. Se escapan además los separadores
  * de línea que YAML 1.1 cuenta como salto y JSON deja tal cual. */

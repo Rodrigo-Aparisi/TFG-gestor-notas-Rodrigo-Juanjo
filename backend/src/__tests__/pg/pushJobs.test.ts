@@ -248,3 +248,66 @@ describe('resumen de la mañana', () => {
     ]);
   });
 });
+
+describe('notas que se repiten', () => {
+  const template = (repeat: string, since = '2026-01-01T00:00:00Z') =>
+    insert(`note_templates(id,user_id,name,repeat,repeat_day,repeat_time,repeat_since)
+      VALUES(gen_random_uuid(),'${user}','Revisión',${repeat},'${since}')`);
+
+  it('avisa a su hora, una vez, y al tocarlo abre la nota desde su plantilla', async () => {
+    await device('movil');
+    const id = await template("'weekly',4,'17:00'");
+    expect(await morning(at('15:59'))).toEqual([]);
+    expect(await morning(at('16:00'))).toEqual([
+      expect.objectContaining({
+        title: 'Revisión',
+        body: 'Tócalo y se abre ya empezada.',
+        url: `/notes?template=${id}`,
+      }),
+    ]);
+    expect(await morning(at('16:01'))).toEqual([]);
+    expect(await morning(at('16:00', 16))).toEqual([]);
+    expect(await morning(at('16:00', 22))).toHaveLength(1);
+  });
+
+  it('con el servidor parado sale tarde, también pasada la medianoche, pero no tras doce horas', async () => {
+    await device('movil');
+    await template("'daily',NULL,'20:00'");
+    expect(await morning(at('00:30', 16))).toHaveLength(1);
+    expect(await morning(at('07:00', 17))).toEqual([]);
+  });
+
+  it('la del día 31 sale el último día de los meses cortos', async () => {
+    await device('movil');
+    await template("'monthly',31,'09:00'");
+    expect(await morning(new Date('2026-02-27T08:00:00Z'))).toEqual([]);
+    expect(await morning(new Date('2026-02-28T08:00:00Z'))).toHaveLength(1);
+    expect(await morning(new Date('2026-03-28T08:00:00Z'))).toEqual([]);
+    expect(await morning(new Date('2026-03-31T07:00:00Z'))).toHaveLength(1);
+  });
+
+  it('no avisa de una hora que ya había pasado al ponerla, ni en un aparato posterior', async () => {
+    await device('movil');
+    await template("'daily',NULL,'08:00'", '2026-01-15T07:30:00Z');
+    expect(await morning(at('08:00'))).toEqual([]);
+    await db.pool.query('UPDATE push_devices SET created_at=$1', [at('07:30', 16)]);
+    expect(await morning(at('08:00', 16))).toEqual([]);
+    expect(await morning(at('07:00', 17))).toHaveLength(1);
+  });
+
+  it('si deja de repetirse o cambia de hora con el aviso en la cola, ese ya no sale', async () => {
+    await device('movil');
+    const id = await template("'daily',NULL,'08:00'");
+    now = at('07:00');
+    expect(await jobs().enqueueTemplates()).toBe(1);
+    await db.pool.query("UPDATE note_templates SET repeat_time='18:00',repeat_since=$1", [
+      at('07:01'),
+    ]);
+    expect(await workAt(at('07:02'))).toEqual([]);
+    expect(await morning(at('17:00', 16))).toHaveLength(1);
+    now = at('17:00', 17);
+    expect(await jobs().enqueueTemplates()).toBe(1);
+    await db.pool.query('DELETE FROM note_templates WHERE id=$1', [id]);
+    expect(await workAt(at('17:01', 17))).toEqual([]);
+  });
+});

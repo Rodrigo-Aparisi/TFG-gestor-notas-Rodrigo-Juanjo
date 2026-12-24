@@ -18,6 +18,7 @@ cualquier editor de texto.
 - \`Notas\`: las tuyas, cada una en su primera carpeta. Las demás salen en \`folders\`, dentro de la nota.
 - \`Compartidas conmigo\` y \`Grupos\`: las de otras personas que puedes leer hoy.
 - \`Papelera\`: las que borraste y aún se pueden recuperar.
+- \`Plantillas\`: las que has guardado para empezar notas.
 - \`Recordatorios.md\`: tus recordatorios, con la hora de Madrid.
 - \`olympus.json\`: lo mismo, para programas. Conserva los enlaces como los guarda Olympus.
 
@@ -67,7 +68,7 @@ export async function sendArchive(
 
   const now = new Date();
   try {
-    for (const note of snapshot.notes) {
+    for (const note of [...snapshot.notes, ...snapshot.templates]) {
       await add(note.path, snapshot.text.read(note.text), note.modified);
     }
     await add('Recordatorios.md', snapshot.text.read(snapshot.reminders), now);

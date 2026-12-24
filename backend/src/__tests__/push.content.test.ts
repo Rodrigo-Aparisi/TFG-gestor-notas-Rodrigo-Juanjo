@@ -1,4 +1,4 @@
-import { digestNotice, reminderNotice, sharedNotice } from '../push/content';
+import { digestNotice, reminderNotice, sharedNotice, templateNotice } from '../push/content';
 import { isPushService, pushKeys } from '../push/transport';
 
 const reminder = {
@@ -30,6 +30,7 @@ it('con el título oculto ningún aviso cuenta nada', () => {
     digestNotice([item], false, 60),
     sharedNotice('shared_new', shared, false),
     sharedNotice('shared_changed', shared, false),
+    templateNotice({ id: reminder.id, name: 'Secreto' }, false),
   ]);
   expect(said).not.toMatch(/Secreto|Marta|Piso|Casa|12:00/);
 });
@@ -63,6 +64,7 @@ it('el aviso más largo cabe en los 4 KB que admite el servicio', () => {
   }));
   for (const notice of [
     reminderNotice({ ...reminder, title: long, folder: long }, true, 'x'.repeat(43)),
+    templateNotice({ id: reminder.id, name: long }, true),
     digestNotice([...items, { ...items[0], days: -1 }], true, 60),
   ]) {
     expect(Buffer.byteLength(JSON.stringify(notice?.message))).toBeLessThan(3900);

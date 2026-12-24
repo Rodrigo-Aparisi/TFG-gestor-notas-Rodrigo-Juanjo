@@ -4,7 +4,7 @@ import { PushOptions } from './transport';
 
 /** Lo que recibe el service worker. `token` solo va en los recordatorios: vale para sus botones. */
 export interface PushMessage {
-  kind: 'reminder' | 'digest' | 'shared' | 'test';
+  kind: 'reminder' | 'digest' | 'shared' | 'template' | 'test';
   tag: string;
   title: string;
   body: string;
@@ -160,6 +160,23 @@ export function sharedNotice(
     options: { ttl: 3 * DAY_S, urgency: 'normal', topic: noteId.replace(/-/g, '') },
   };
 }
+
+export interface TemplateContent {
+  id: string;
+  name: string;
+}
+
+/** Aún no hay ninguna nota: se crea al tocarlo. El de la semana que viene sustituye al de esta. */
+export const templateNotice = ({ id, name }: TemplateContent, showTitle: boolean): PushNotice => ({
+  message: {
+    kind: 'template',
+    tag: `plantilla-${id}`,
+    title: showTitle ? titled(name) : 'Tienes una nota por empezar',
+    body: showTitle ? 'Tócalo y se abre ya empezada.' : HIDDEN,
+    url: `/notes?template=${id}`,
+  },
+  options: { ttl: DAY_S, urgency: 'normal', topic: id.replace(/-/g, '') },
+});
 
 export const testNotice: PushNotice = {
   message: {

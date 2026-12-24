@@ -1,9 +1,17 @@
 import { Pool, PoolClient } from 'pg';
 import { MediaKind, MediaRow, visibleAttachments } from '../media/registry';
 import { REMINDERS_OF_USER } from '../reminders/service';
+import { Template, TEMPLATES_OF_USER } from '../templates/service';
 import { withTransaction } from '../utils/db';
 import { PathBook, safeName } from './names';
-import { linkedBody, noteFile, noteName, NoteProperties, placedImages } from './noteFile';
+import {
+  linkedBody,
+  noteFile,
+  templateFile,
+  noteName,
+  NoteProperties,
+  placedImages,
+} from './noteFile';
 import { ExportReminder, reminderLines } from './reminderList';
 import { Segment, Spool } from './spool';
 
@@ -23,6 +31,7 @@ export interface TextEntry {
 /** Todo lo que irá en la copia. El texto está en disco; quien lo recibe cierra `spools`. */
 export interface Snapshot {
   notes: TextEntry[];
+  templates: TextEntry[];
   reminders: Segment;
   manifest: Segment;
   images: ExportImage[];
@@ -286,10 +295,30 @@ export async function collect(
           break;
         }
       }
+      const reminders = { start, bytes: text.all().bytes - start };
+
+      await manifest.write('\n],\n"templates":[');
+      limit.throwIfAborted();
+      const templates: TextEntry[] = [];
+      const book = new PathBook();
+      for (const template of (
+        await client.query<Template>(`${TEMPLATES_OF_USER} ORDER BY position,created_at`, [user])
+      ).rows) {
+        const { version: _version, ...rest } = template;
+        const path = book.take('Plantillas', safeName(template.name, 'Plantilla'), '.md');
+        await line({ ...rest, path }, !templates.length);
+        const folder = template.folderId === null ? undefined : folderNames.get(template.folderId);
+        templates.push({
+          path,
+          modified: now,
+          text: await text.write(templateFile(template, folder)),
+        });
+      }
       await manifest.write('\n]}\n');
       return {
         notes,
-        reminders: { start, bytes: text.all().bytes - start },
+        templates,
+        reminders,
         manifest: manifest.all(),
         images,
         text,

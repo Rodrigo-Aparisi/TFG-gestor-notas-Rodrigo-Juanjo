@@ -4,16 +4,17 @@ import { logger } from '../config/logger';
 import { pool } from '../database';
 import { WANTS_PUSH } from '../reminders/jobs';
 import { sessionClock } from '../services/sessionCredentials';
-import { DigestItem, ReminderContent, SharedContent } from './content';
+import { DigestItem, ReminderContent, SharedContent, TemplateContent } from './content';
 import { PushTarget } from './transport';
 
 export interface PushJob {
   id: string;
-  kind: 'reminder' | 'digest' | 'shared_new' | 'shared_changed';
+  kind: 'reminder' | 'digest' | 'shared_new' | 'shared_changed' | 'template';
   user_id: string;
   reminder_id: string | null;
   note_id: string | null;
   group_note_id: string | null;
+  template_id: string | null;
   send_at: Date;
   deadline_at: Date;
   attempts: number;
@@ -200,6 +201,44 @@ export function createPushJobs(db: Pool, clock: () => Date = () => sessionClock.
         held(job)
       );
       return result.rows[0] || null;
+    },
+
+    /** Si entre tanto dejó de repetirse, o cambió de día u hora, este aviso ya no toca. */
+    async readTemplate(job: PushJob): Promise<(TemplateContent & { showTitle: boolean }) | null> {
+      const result = await db.query<TemplateContent & { showTitle: boolean }>(
+        `SELECT t.id,t.name,s.show_title AS "showTitle"
+         FROM push_jobs j JOIN push_settings s ON s.user_id=j.user_id
+         JOIN note_templates t ON t.id=j.template_id
+         WHERE ${HELD} AND t.repeat_since<=j.send_at`,
+        held(job)
+      );
+      return result.rows[0] || null;
+    },
+
+    /**
+     * Las notas que se repiten y tocan ya, con doce horas de margen por si el servidor estaba parado:
+     * por eso mira también lo de ayer. Solo salen por aparatos que ya estaban a esa hora.
+     */
+    async enqueueTemplates(now = clock()): Promise<number> {
+      const result = await db.query(
+        `INSERT INTO push_jobs(kind,user_id,template_id,day,send_at,deadline_at,next_attempt_at,created_at)
+         SELECT 'template',t.user_id,t.id,d.day,h.at,h.at+interval '12 hours',h.at,$1
+         FROM (SELECT ($1::timestamptz ${MADRID})::date-n AS day FROM generate_series(0,1) n) d
+         CROSS JOIN note_templates t JOIN users u ON u.id=t.user_id
+         CROSS JOIN LATERAL (SELECT (d.day+t.repeat_time::time) ${MADRID} AS at) h
+         WHERE t.repeat IS NOT NULL AND t.repeat_since<=h.at
+           AND $1>=h.at AND $1<h.at+interval '12 hours'
+           AND CASE t.repeat WHEN 'daily' THEN true
+             WHEN 'weekly' THEN extract(isodow FROM d.day)=t.repeat_day
+             ELSE extract(day FROM d.day)=LEAST(t.repeat_day,
+               extract(day FROM date_trunc('month',d.day::timestamp)+interval '1 month -1 day')) END
+           AND EXISTS(SELECT 1 FROM push_devices v WHERE v.user_id=t.user_id AND v.created_at<h.at)
+           AND NOT EXISTS(SELECT 1 FROM push_jobs j WHERE j.kind='template' AND j.template_id=t.id AND j.day=d.day)
+         FOR KEY SHARE OF u,t SKIP LOCKED
+         ON CONFLICT DO NOTHING`,
+        [now]
+      );
+      return result.rowCount ?? 0;
     },
 
     /**

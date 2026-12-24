@@ -3,7 +3,7 @@ import { emailService } from '../services/emailService';
 import { digest, opaque } from '../services/sessionCredentials';
 import { createQueue } from '../utils/queueWorker';
 import { ScheduledTask, trackRuns } from '../utils/shutdown';
-import { digestNotice, PushNotice, reminderNotice, sharedNotice } from './content';
+import { digestNotice, PushNotice, reminderNotice, sharedNotice, templateNotice } from './content';
 import { PushDevice, PushJob, PushJobs, pushJobs } from './jobs';
 import { pushKeys, PushSender, sendPush } from './transport';
 
@@ -122,6 +122,10 @@ async function otherNotice(jobs: PushJobs, job: PushJob): Promise<PushNotice | n
     const ttl = (+job.deadline_at + 12 * 3_600_000 - Date.now()) / 1000;
     return digestNotice(found.items, found.showTitle, ttl);
   }
+  if (job.kind === 'template') {
+    const template = await jobs.readTemplate(job);
+    return template && templateNotice(template, template.showTitle);
+  }
   const shared = await jobs.readShared(job);
   return shared && job.kind !== 'reminder'
     ? sharedNotice(job.kind, shared, shared.showTitle)
@@ -135,9 +139,9 @@ export function startPushWorker({
   return queue.start({ intervalMs, run });
 }
 
-/** Cada minuto: pone en la cola los resúmenes de la mañana cuando toca y quita lo viejo. */
+/** Cada minuto: pone en la cola los resúmenes y las notas que se repiten cuando tocan, y quita lo viejo. */
 export async function runPushRounds(jobs: PushJobs = pushJobs): Promise<void> {
-  if ((await jobs.enqueueDigests()) > 0) {
+  if ((await jobs.enqueueDigests()) + (await jobs.enqueueTemplates()) > 0) {
     wakePushWorker();
   }
   await jobs.cleanUp();
@@ -156,7 +160,7 @@ export function startPushRounds({
     try {
       await run();
     } catch {
-      logger.error('No se pudieron preparar los resúmenes de la mañana');
+      logger.error('No se pudieron preparar los avisos que salen a su hora');
     } finally {
       busy = false;
     }
@@ -164,7 +168,7 @@ export function startPushRounds({
   const timer = setInterval(() => void runs.run(tick), intervalMs);
   void runs.run(tick);
   return {
-    name: 'resumen de la mañana',
+    name: 'avisos a su hora',
     inFlight: runs.inFlight,
     stop: () => clearInterval(timer),
   };

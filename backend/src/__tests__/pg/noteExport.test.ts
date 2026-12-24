@@ -369,3 +369,31 @@ it('quien se va mientras se hace el índice no espera a las consultas que quedan
   const selects = asked.filter(text => /^\s*(SELECT|WITH)/i.test(text));
   expect(selects).toHaveLength(1);
 });
+
+it('lleva las plantillas aparte, con sus huecos y lo que rellenan', async () => {
+  const [folder] = await sql(
+    "INSERT INTO note_groups(name,user_id) VALUES('Viajes',$1) RETURNING id",
+    [f.ids.Owner]
+  );
+  const add = `INSERT INTO note_templates(id,user_id,name,title,content,folder_id,reminder_days,reminder_time)
+     VALUES(gen_random_uuid(),$1,$2,'Viaje a {{?Destino}}','- [ ] Billetes',$3,1,'09:00')`;
+  await sql(add, [f.ids.Owner, 'Viaje', folder.id]);
+  await sql(add, [f.ids.Owner, 'viaje', null]);
+  await sql(add, [f.ids.Stranger, 'Secreta', null]);
+
+  const zip = await download('Owner');
+  const paths = zip.names.filter(name => name.startsWith('Plantillas/'));
+  expect(paths).toHaveLength(2);
+  expect(paths).toContain('Plantillas/Viaje.md');
+  const file = zip.text('Plantillas/Viaje.md');
+  expect(file).toContain('title: "Viaje a {{?Destino}}"');
+  expect(file).toContain('folder: "Viajes"');
+  expect(file).toMatch(/---\n- \[ \] Billetes\n$/);
+  expect(zip.json.templates).toHaveLength(2);
+  expect(zip.json.templates[0]).toMatchObject({
+    name: 'Viaje',
+    path: 'Plantillas/Viaje.md',
+    reminder: { days: 1, time: '09:00' },
+  });
+  expect(JSON.stringify(zip.json)).not.toContain('Secreta');
+});
