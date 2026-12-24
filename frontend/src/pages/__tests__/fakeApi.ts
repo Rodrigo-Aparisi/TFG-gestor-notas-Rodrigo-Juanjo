@@ -8,6 +8,8 @@ export const api = {
   casa: [] as string[],
   reminders: [] as { id: string; title: string; dateTime: string; noteId: string }[],
   templates: [] as NoteTemplate[],
+  /** Lo que da `GET /reminders/pending`. */
+  pending: [] as object[],
   /** La petición que debe fallar, por su método y su ruta. */
   broken: '',
   reset() {
@@ -16,6 +18,7 @@ export const api = {
       casa: [],
       reminders: [],
       templates: [],
+      pending: [],
       broken: '',
     });
   },
@@ -101,6 +104,7 @@ async function route({ method, url: path, data }: InternalAxiosRequestConfig): P
     api.reminders = [];
     return { emailSent: false };
   }
+  if (url === 'reminders/pending') return { reminders: api.pending, more: false };
   if (area === 'reminders') return { reminders: [] };
   return {};
 }

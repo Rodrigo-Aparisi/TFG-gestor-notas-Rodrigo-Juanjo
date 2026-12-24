@@ -132,7 +132,10 @@ async function step(store: PhoneStore, server: Server, id: string, events: SyncE
     }
     const { note, existed } = result;
     if (existed && note.is_deleted) {
-      await gone(store, id, { ...entry, base: { ...text, version: 1 }, sent: [] }, events);
+      // En la papelera puede estar la que hubo antes ese día, no esta: entonces no se da por subida.
+      const other = entry.born?.diaryDay && !sameText(note as Note, text);
+      const base = other ? entry.base : { ...text, version: 1 };
+      await gone(store, id, { ...entry, base, sent: [] }, events);
     } else if (existed && !sameText(note as Note, text)) {
       await store.update(id, now => ({
         ...now,

@@ -143,6 +143,20 @@ button:hover,
   position: fixed;
 }
 
+.action-menu-heading {
+  display: flex;
+  flex-direction: column;
+  max-width: 300px;
+  padding: 8px 12px;
+}
+
+.action-menu-popup small {
+  display: block;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
 .action-menu-button {
   display: inline-flex;
   flex-shrink: 0;
@@ -189,8 +203,9 @@ button:hover,
   font: inherit;
 }
 
-/* Explicación bajo el calendario de los filtros de fecha */
-.date-hint {
+/* Explicación bajo el calendario de los filtros de fecha y bajo el nombre de la carpeta Diario */
+.date-hint,
+#group-name-help {
   margin: 10px 0 0;
   color: var(--color-muted);
   font-size: 0.8125rem;

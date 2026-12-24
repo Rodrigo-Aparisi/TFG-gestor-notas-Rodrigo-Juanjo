@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { FaPlus } from 'react-icons/fa';
+import { FaCalendarDay, FaPlus } from 'react-icons/fa';
 import { useFolders } from '../../contexts/FoldersContext';
 import { ownFolders } from './FolderMenu';
 import { FoldersStatus } from './FoldersStatus';
@@ -20,6 +20,10 @@ export function FolderStrip({ captured = 0 }: { captured?: number }) {
 
   return (
     <nav ref={strip} className="folder-strip" aria-label="Carpetas">
+      <Link to="/day" className="today-pill">
+        <FaCalendarDay aria-hidden />
+        Hoy
+      </Link>
       <Link to="/notes?group=inbox" aria-current={activeGroup === 'inbox' ? 'page' : undefined}>
         Bandeja
         {captured > 0 && <span className="inbox-count">{captured}</span>}

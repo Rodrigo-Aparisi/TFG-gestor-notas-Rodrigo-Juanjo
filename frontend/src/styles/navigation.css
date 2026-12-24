@@ -354,6 +354,11 @@
     color: var(--color-gold);
   }
 
+  .folder-strip > .today-pill {
+    border-color: var(--color-gold);
+    color: var(--color-gold);
+  }
+
   .folder-strip .folders-status {
     display: flex;
     flex-shrink: 0;

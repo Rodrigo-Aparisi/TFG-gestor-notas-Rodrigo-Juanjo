@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Note } from '../../types';
 import {
+  dayExcerpt,
   bring,
   createdOn,
   dayLabel,
@@ -95,4 +96,11 @@ it('encuentra la nota de un día, la del último escrito antes y las creadas ese
 it('hace un año es el mismo día, y el 29 de febrero no tiene', () => {
   expect(yearBefore('2026-12-24')).toBe('2025-12-24');
   expect(yearBefore('2028-02-29')).toBeUndefined();
+});
+
+it('de un día se recuerdan sus apuntes o, si no hay, lo que tenga escrito', () => {
+  expect(dayExcerpt('## Hoy\n- [x] Pan\n\n## Apuntes\n- 9:05 **Nieva**\n- 10:00 Mercado')).toBe(
+    '9:05 Nieva 10:00 Mercado'
+  );
+  expect(dayExcerpt('## Hoy\n\nFuimos al monte')).toBe('Fuimos al monte');
 });

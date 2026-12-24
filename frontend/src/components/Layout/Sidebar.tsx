@@ -3,6 +3,7 @@ import { AiOutlineUser } from 'react-icons/ai';
 import {
   FaBell,
   FaBolt,
+  FaCalendarDay,
   FaCalendarWeek,
   FaMobileAlt,
   FaPlus,
@@ -44,6 +45,10 @@ export function Sidebar({ page, onNewNote, week }: BarProps) {
         Nueva nota
       </button>
 
+      <Link to="/day" className="nav-item" aria-current={current(page.startsWith('/day'))}>
+        <FaCalendarDay aria-hidden />
+        <span className="nav-name">Hoy</span>
+      </Link>
       <Link
         to="/notes"
         className="nav-item"

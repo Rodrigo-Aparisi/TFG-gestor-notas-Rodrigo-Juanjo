@@ -4,6 +4,8 @@ import { FaEllipsisV } from 'react-icons/fa';
 
 export interface ActionMenuItem {
   label: string;
+  /** Segunda línea, más pequeña: qué pasa al elegirla. */
+  detail?: string;
   onSelect: () => void;
   danger?: boolean;
   disabled?: boolean;
@@ -18,12 +20,20 @@ interface ActionMenuProps {
   chosen?: string;
   items: ActionMenuItem[];
   icon?: React.ReactNode;
+  /** Lo que se lee encima de las acciones. */
+  heading?: React.ReactNode;
 }
 
 const GAP = 4;
 
 /** Botón que abre un menú de acciones. Se usa con ratón, con el dedo y con el teclado. */
-export function ActionMenu({ label, chosen, items, icon = <FaEllipsisV /> }: ActionMenuProps) {
+export function ActionMenu({
+  label,
+  chosen,
+  items,
+  icon = <FaEllipsisV />,
+  heading,
+}: ActionMenuProps) {
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState({ top: 0, left: 0 });
   const root = useRef<HTMLDivElement>(null);
@@ -132,6 +142,11 @@ export function ActionMenu({ label, chosen, items, icon = <FaEllipsisV /> }: Act
             className="floating-menu action-menu-popup"
             style={place}
           >
+            {heading && (
+              <div role="presentation" className="action-menu-heading">
+                {heading}
+              </div>
+            )}
             {items.map((item, index) => (
               <button
                 key={index}
@@ -147,6 +162,7 @@ export function ActionMenu({ label, chosen, items, icon = <FaEllipsisV /> }: Act
                 }}
               >
                 {item.label}
+                {item.detail && <small>{item.detail}</small>}
               </button>
             ))}
           </div>,

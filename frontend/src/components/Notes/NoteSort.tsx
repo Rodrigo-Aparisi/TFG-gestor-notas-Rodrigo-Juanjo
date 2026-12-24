@@ -20,6 +20,9 @@ export const initialNoteFilters: NoteFilters = {
   startDate: null,
   endDate: null,
 };
+// Con el título tal como está escrito: así el Diario queda por fechas y no por días de la semana.
+const writtenName = ({ title, content }: Note) => noteTitle({ title, content });
+
 export function filterNotes(notes: Note[], filters: NoteFilters): Note[] {
   const { sortType, sortDirection, searchText, startDate, endDate } = filters;
   const query = searchText.trim().toLowerCase();
@@ -38,7 +41,7 @@ export function filterNotes(notes: Note[], filters: NoteFilters): Note[] {
       if (pin) return sortType === 'pinned' && sortDirection === 'asc' ? -pin : pin;
       const comparison =
         sortType === 'title'
-          ? noteTitle(a).localeCompare(noteTitle(b))
+          ? writtenName(a).localeCompare(writtenName(b))
           : new Date(a.updated_at || a.created_at).getTime() -
             new Date(b.updated_at || b.created_at).getTime();
       return sortDirection === 'asc' ? comparison : -comparison;

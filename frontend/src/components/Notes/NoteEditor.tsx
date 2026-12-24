@@ -21,6 +21,26 @@ export interface EditorImage {
   url: string;
 }
 
+/** Lo que necesitan las piezas de una página para leer y cambiar el texto de la nota. */
+export interface PageText {
+  content: string;
+  change: (content: string) => void;
+}
+
+/** La nota ocupa la pantalla entera y su título no se escribe: la nota del día. */
+export interface EditorPage {
+  /** En el sitio del título. */
+  heading: React.ReactNode;
+  /** Entre el título y el texto. */
+  above?: (text: PageText) => React.ReactNode;
+  /** Fijo abajo, tras las herramientas. */
+  foot?: (text: PageText) => React.ReactNode;
+  /** Lo que dice el estado mientras la nota no existe. */
+  unborn?: string;
+  /** Lo que se lee encima de las acciones del menú. */
+  menuHeading?: React.ReactNode;
+}
+
 interface NoteEditorProps<T extends DraftNote> {
   note: T;
   drafts: NoteDrafts<T>;
@@ -50,6 +70,7 @@ interface NoteEditorProps<T extends DraftNote> {
   /** Carpetas con casilla: en cuáles está la nota. */
   folderMenu?: ActionMenuItem[];
   menu?: ActionMenuItem[];
+  page?: EditorPage;
 }
 
 const touch = () => Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
@@ -79,6 +100,7 @@ export function NoteEditor<T extends DraftNote>({
   history,
   folderMenu = [],
   menu = [],
+  page,
 }: NoteEditorProps<T>) {
   const text = useRef<NoteTextHandle>(null);
   const [linking, setLinking] = useState(false);
@@ -90,7 +112,9 @@ export function NoteEditor<T extends DraftNote>({
   const loose = images.filter(({ id }) => !placed.has(id.toLowerCase()));
 
   // Con el dedo, abrir una nota para leerla no debe sacar el teclado.
-  const startInText = useRef(!readOnly && (isNewNoteId(note.id) || !touch())).current;
+  const startInText = useRef(
+    !readOnly && (page ? !touch() : isNewNoteId(note.id) || !touch())
+  ).current;
 
   const { save, change } = useAutosave(note, drafts, closing, readOnly);
 
@@ -114,10 +138,18 @@ export function NoteEditor<T extends DraftNote>({
     }
   };
 
+  const pageText: PageText = {
+    content,
+    change: value => {
+      change('content', value);
+      void save();
+    },
+  };
+
   const editor = (
     <div
       ref={root}
-      className="note-editor"
+      className={page ? 'note-editor note-page' : 'note-editor'}
       hidden={inHistory}
       tabIndex={-1}
       data-autofocus={startInText || inHistory ? undefined : ''}
@@ -128,9 +160,21 @@ export function NoteEditor<T extends DraftNote>({
       }}
     >
       <div className="note-editor-header">
+        {page && (
+          <button
+            type="button"
+            className="note-tool"
+            aria-label="Volver a las notas"
+            title="Volver a las notas"
+            onClick={onClose}
+          >
+            <LocalIcon className="fas fa-arrow-left" />
+          </button>
+        )}
         <div className="note-editor-info">
           {caption && <p className="note-editor-caption">{caption}</p>}
           {!readOnly && <SaveStatus note={note} drafts={drafts} />}
+          {page?.unborn && <p className="note-editor-caption">{page.unborn}</p>}
         </div>
         {onTogglePin && (
           <button
@@ -174,25 +218,38 @@ export function NoteEditor<T extends DraftNote>({
             <LocalIcon className="fas fa-share-alt" />
           </button>
         )}
-        {menu.length > 0 && <ActionMenu label="Más acciones" items={menu} />}
-        <button
-          type="button"
-          className="note-tool"
-          aria-label="Cerrar nota"
-          title="Cerrar nota"
-          onClick={onClose}
-        >
-          <LocalIcon className="fas fa-times" />
-        </button>
+        {(menu.length > 0 || page?.menuHeading) && (
+          <ActionMenu
+            label={page ? 'Más opciones' : 'Más acciones'}
+            items={menu}
+            heading={page?.menuHeading}
+          />
+        )}
+        {!page && (
+          <button
+            type="button"
+            className="note-tool"
+            aria-label="Cerrar nota"
+            title="Cerrar nota"
+            onClick={onClose}
+          >
+            <LocalIcon className="fas fa-times" />
+          </button>
+        )}
       </div>
       <div className="note-editor-body">
-        <NoteTitle
-          value={drafts.valueOf(note, 'title')}
-          focused
-          onChange={readOnly ? undefined : value => change('title', value)}
-          onBlur={save}
-          onEnter={() => text.current?.focus()}
-        />
+        {page ? (
+          page.heading
+        ) : (
+          <NoteTitle
+            value={drafts.valueOf(note, 'title')}
+            focused
+            onChange={readOnly ? undefined : value => change('title', value)}
+            onBlur={save}
+            onEnter={() => text.current?.focus()}
+          />
+        )}
+        {page?.above?.(pageText)}
         <NoteText
           ref={text}
           value={content}
@@ -306,6 +363,7 @@ export function NoteEditor<T extends DraftNote>({
           )}
         </div>
       )}
+      {page?.foot?.(pageText)}
     </div>
   );
   return (

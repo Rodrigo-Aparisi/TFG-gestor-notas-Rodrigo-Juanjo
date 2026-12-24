@@ -1,3 +1,4 @@
+import { dayOf, longDay } from '../components/Reminders/reminderDates';
 import { LinkReader, unreadLink } from '../services/noteLinks';
 import { clip, nameLinks, plainLine, withoutImages } from './noteMarkdown';
 
@@ -11,16 +12,21 @@ const asRead = (line: string, read?: LinkReader) => plainLine(clip(line, 1000), 
  */
 const hasText = (line: string) => !/^(?:[-*+•]|#{1,3})?$/.test(asRead(line, unreadLink));
 
+/** "Jueves 24 de diciembre", y el año si no es el de ahora. */
+export const dayTitle = (day: string, today = dayOf(new Date())): string =>
+  longDay(day) + (day.slice(0, 4) === today.slice(0, 4) ? '' : ` de ${day.slice(0, 4)}`);
+
 /**
- * Cómo se llama una nota: su título o, si no tiene, su primera línea con texto.
+ * Cómo se llama una nota: su título o, si no tiene, su primera línea con texto. La de un día se
+ * titula "2026-12-24" y se lee "Jueves 24 de diciembre", salvo que se le haya cambiado el nombre.
  * El título es opcional, así que nada debe enseñar `note.title` a secas.
  */
 export function noteTitle(
-  note: { title?: string | null; content?: string | null },
+  note: { title?: string | null; content?: string | null; diary_day?: string | null },
   read?: LinkReader
 ): string {
   const title = note.title?.trim();
-  if (title) return title;
+  if (title) return title === note.diary_day ? dayTitle(title) : title;
   const line = (note.content ?? '').split('\n').find(hasText);
   if (line === undefined) return EMPTY_NOTE;
   const text = asRead(line, read);

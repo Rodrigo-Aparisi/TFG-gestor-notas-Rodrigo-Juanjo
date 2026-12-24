@@ -17,6 +17,8 @@ interface MonthProps {
   min?: string;
   /** Los días con algo, entre dos fechas. */
   marked?: (from: string, to: string) => ReadonlySet<string>;
+  /** Qué se dice de los días marcados. */
+  markedAs?: string;
   onSelect: (day: string) => void;
   /** Al abrirse en una ventana propia, se empieza en el día elegido. */
   startOnDay?: boolean;
@@ -53,7 +55,15 @@ const moveBy = (event: KeyboardEvent, day: string): string | null => {
 };
 
 /** Un mes para elegir día, con el ratón o con las flechas. */
-export function Month({ selected, today, min, marked, onSelect, startOnDay }: MonthProps) {
+export function Month({
+  selected,
+  today,
+  min,
+  marked,
+  markedAs = 'con recordatorios',
+  onSelect,
+  startOnDay,
+}: MonthProps) {
   const from = (day: string) => (min && day < min ? min : day);
   const [active, setActive] = useState(() => from(selected ?? today));
   const [seen, setSeen] = useState(selected);
@@ -130,7 +140,7 @@ export function Month({ selected, today, min, marked, onSelect, startOnDay }: Mo
                     type="button"
                     className="month-day"
                     data-marked={marks?.has(day) || undefined}
-                    aria-label={`${longDay(day)}${marks?.has(day) ? ', con recordatorios' : ''}`}
+                    aria-label={`${longDay(day)}${marks?.has(day) ? `, ${markedAs}` : ''}`}
                     aria-current={day === today ? 'date' : undefined}
                     disabled={!!min && day < min}
                     tabIndex={day === active ? 0 : -1}

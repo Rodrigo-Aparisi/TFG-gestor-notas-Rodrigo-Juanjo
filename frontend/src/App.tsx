@@ -37,6 +37,7 @@ const Notes = lazyPage(() => import('./pages/Notes'));
 const Trash = lazyPage(() => import('./pages/Trash'));
 const Capture = lazyPage(() => import('./pages/Capture'));
 const Quick = lazyPage(() => import('./pages/Quick'));
+const Day = lazyPage(() => import('./pages/Day'));
 const Phone = lazyPage(() => import('./pages/Phone'));
 const QuickCapture = lazyPage(() => import('./pages/QuickCapture'));
 const Settings = lazyPage(() => import('./pages/settings'));
@@ -182,6 +183,14 @@ function App() {
                       }
                     />
 
+                    <Route
+                      path="/day/:day?"
+                      element={
+                        <PrivateRoute>
+                          <Day />
+                        </PrivateRoute>
+                      }
+                    />
                     <Route
                       path="/quick"
                       element={

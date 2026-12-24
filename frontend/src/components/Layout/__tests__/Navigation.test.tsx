@@ -57,6 +57,8 @@ describe('dónde estás', () => {
   it.each([
     ['/notes', 'Todas las notas'],
     ['/notes?group=2', 'Casa'],
+    ['/day', 'Hoy'],
+    ['/day/2026-12-20', 'Hoy'],
     ['/trash', 'Papelera'],
     ['/groups', 'Compartido'],
     ['/reminders', 'Recordatorios'],

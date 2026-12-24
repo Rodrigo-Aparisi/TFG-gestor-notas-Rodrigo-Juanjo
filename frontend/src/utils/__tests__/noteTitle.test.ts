@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { buildPrintDocument } from '../printDocument';
 import { filterNotes, initialNoteFilters } from '../../components/Notes/NoteSort';
 import type { Note } from '../../types';
-import { noteExcerpt, noteTitle } from '../noteTitle';
+import { dayTitle, noteExcerpt, noteTitle } from '../noteTitle';
 
 it.each([
   ['el título, si lo hay', { title: ' Compra ', content: 'leche' }, 'Compra'],
@@ -38,6 +38,22 @@ it('por título, una nota sin título se ordena por su primera línea', () => {
     sortDirection: 'asc',
   });
   expect(sorted.map(note => note.id)).toEqual(['a', 'b', 'c']);
+});
+
+it('la nota de un día se lee con su día y se ordena por su fecha', () => {
+  expect(dayTitle('2026-12-24', '2026-12-30')).toBe('Jueves 24 de diciembre');
+  expect(dayTitle('2025-12-24', '2026-12-30')).toBe('Miércoles 24 de diciembre de 2025');
+  const day = (title: string, diary_day = title) =>
+    ({ id: title, title, content: '', diary_day, created_at: '', updated_at: '' }) as Note;
+  expect(noteTitle(day('2026-12-24'))).toMatch(/^Jueves 24 de diciembre/);
+  expect(noteTitle(day('Nochebuena', '2026-12-24'))).toBe('Nochebuena');
+  // Por el nombre del día, el jueves iría antes que el martes.
+  const sorted = filterNotes([day('2026-12-24'), day('2026-12-22')], {
+    ...initialNoteFilters,
+    sortType: 'title',
+    sortDirection: 'asc',
+  });
+  expect(sorted.map(note => note.id)).toEqual(['2026-12-22', '2026-12-24']);
 });
 
 it('se busca tanto por lo que se lee como por lo que se escribió', () => {

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import '../styles/notes.css';
 import NoteReminder from '../components/Notes/NoteReminder';
 import NotesContent from '../components/Notes/NotesContent';
@@ -230,6 +230,9 @@ const Notes: React.FC = () => {
       inbox,
     ]
   );
+
+  // La nota de un día tiene su propia página, se llegue desde donde se llegue.
+  if (opened?.diary_day) return <Navigate to={`/day/${opened.diary_day}`} replace />;
 
   return (
     <NotesProvider value={contextValue}>

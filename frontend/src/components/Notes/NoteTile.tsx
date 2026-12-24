@@ -12,7 +12,7 @@ import { PrivateImage } from '../PrivateImage';
 import '../../styles/notes.css';
 
 export interface NoteTileProps {
-  note: DraftNote & { created_at?: string };
+  note: DraftNote & { created_at?: string; diary_day?: string | null };
   /** De qué lista es: la misma que usa su editor para guardar lo que se escribe. */
   scope?: string;
   onOpen: (id: string) => void;
@@ -91,6 +91,7 @@ export default function NoteTile({
   const shown = {
     title: draftStore.value(note, key, 'title'),
     content: draftStore.value(note, key, 'content'),
+    diary_day: note.diary_day,
   };
   const upload = useUpload(scope === 'notes' ? note.id : undefined);
   useNoteLinks();

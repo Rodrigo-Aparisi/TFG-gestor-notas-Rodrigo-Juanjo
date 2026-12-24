@@ -130,3 +130,16 @@ it('se cierra si su botón se mueve, no por un aviso de desplazamiento que lo de
   expect(screen.queryByRole('menu')).toBeNull();
   expect(button).toHaveFocus();
 });
+
+it('enseña lo que va encima y qué pasa al elegir cada cosa', () => {
+  render(
+    <ActionMenu
+      label="Del día"
+      heading={<p>Se guarda en Diario</p>}
+      items={[{ label: 'Quitar', detail: 'Va a la papelera', onSelect: vi.fn() }]}
+    />
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Del día' }));
+  expect(screen.getByText('Se guarda en Diario')).toBeInTheDocument();
+  expect(screen.getByRole('menuitem')).toHaveTextContent('QuitarVa a la papelera');
+});

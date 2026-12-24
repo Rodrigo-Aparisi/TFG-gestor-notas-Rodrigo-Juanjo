@@ -1,5 +1,6 @@
 import { addDays, dayOf } from '../components/Reminders/reminderDates';
 import type { Note } from '../types';
+import { plainLine } from './noteMarkdown';
 import { clock } from './templates';
 
 const BOX = /^(\s*)[-*+] \[([ xX])\](?: (.*))?$/;
@@ -114,3 +115,13 @@ export const createdOn = (notes: Note[], day: string): Note[] =>
   notes
     .filter(note => !note.diary_day && dayOf(new Date(note.created_at)) === day)
     .sort((a, b) => a.created_at.localeCompare(b.created_at));
+
+/** Lo que se cuenta de un día al recordarlo: sus apuntes o, si no hay, lo que tenga escrito. */
+export function dayExcerpt(content: string): string {
+  const lines = content.split('\n');
+  const said = lines.filter(line => /^\s*[-*+] \S/.test(line) && !BOX.test(line));
+  return (said.length ? said : lines.filter(line => !HEADING.test(line)))
+    .map(line => plainLine(line).trim())
+    .filter(Boolean)
+    .join(' ');
+}
