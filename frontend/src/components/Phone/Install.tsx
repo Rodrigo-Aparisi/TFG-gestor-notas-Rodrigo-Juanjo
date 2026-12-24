@@ -19,8 +19,8 @@ export function useInstall() {
     if (way !== 'button') return setSteps(STEPS[way]);
     try {
       await installApp.ask();
-    } catch (error) {
-      clientLogger.error('No se pudo abrir la instalación', error);
+    } catch {
+      clientLogger.error('No se pudo abrir la instalación');
       setSteps(STEPS.menu);
     }
   };

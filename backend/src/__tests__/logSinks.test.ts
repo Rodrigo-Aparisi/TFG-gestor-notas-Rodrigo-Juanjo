@@ -22,6 +22,8 @@ const safe: Record<string, string[]> = {
   'backend/src/controllers/auth.controller.ts': ['userResponse.id', 'user.id', 'userId'],
   // Tipo limitado a reminder/password_reset, intentos numéricos y reintento booleano o null; sin datos privados.
   'backend/src/email/jobs.ts': ['job.kind', 'job.attempts', 'willRetry'],
+  // Tipo de aviso (lista cerrada en la tabla), intentos y reintento; ni aparato, ni dirección, ni texto.
+  'backend/src/push/jobs.ts': ['job.kind', 'job.attempts', 'willRetry'],
   // Identificador interno (UUID) de la serie que no se pudo avanzar; ni título ni persona.
   'backend/src/reminders/service.ts': ['series'],
   'backend/src/middleware/errorHandler.ts': ['error.statusCode'],

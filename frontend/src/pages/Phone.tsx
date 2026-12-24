@@ -69,8 +69,8 @@ const Phone: React.FC = () => {
         else toast.error('Este navegador no deja guardar notas aquí');
       } else if (await phone.disable()) await appShell.remove();
       else setQueue(true);
-    } catch (error) {
-      clientLogger.error('No se pudo cambiar la copia del teléfono', error);
+    } catch {
+      clientLogger.error('No se pudo cambiar la copia del teléfono');
       toast.error('No se ha podido cambiar. Inténtalo otra vez');
     } finally {
       setBusy(false);

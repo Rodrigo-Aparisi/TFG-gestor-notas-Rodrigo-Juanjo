@@ -71,8 +71,8 @@ export function ClashView({
       await store?.choose(entry.id, choice, undefined, folder?.id);
       toast.success(DONE[choice]);
       void sync?.request();
-    } catch (error) {
-      clientLogger.error('No se pudo guardar la elección', error);
+    } catch {
+      clientLogger.error('No se pudo guardar la elección');
       toast.error('No se ha podido guardar. Inténtalo otra vez');
       setBusy(false);
     }

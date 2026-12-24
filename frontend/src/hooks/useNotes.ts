@@ -181,9 +181,7 @@ export function useNotes(onCreated?: (newId: string, note: Note, queued: boolean
     setNotes(previous => withSaved(previous, saved));
     const copy = phone.state().store;
     if (copy)
-      copy
-        .learn(saved)
-        .catch(error => clientLogger.error('No se pudo guardar en el teléfono', error));
+      copy.learn(saved).catch(() => clientLogger.error('No se pudo guardar en el teléfono'));
   };
   const setImages = (id: string, items: Attachment[]) =>
     showSaved({ id, attachments: items, images: items.map(item => item.url) });

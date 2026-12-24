@@ -40,8 +40,8 @@ async function install() {
     );
     navigator.serviceWorker.addEventListener('controllerchange', look);
     look();
-  } catch (error) {
-    clientLogger.error('No se pudo guardar la app en el teléfono', error);
+  } catch {
+    clientLogger.error('No se pudo guardar la app en el teléfono');
   }
 }
 

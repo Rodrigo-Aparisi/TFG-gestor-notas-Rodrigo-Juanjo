@@ -69,8 +69,8 @@ function checked(check: Check): Server {
 
 const keepImages = () => {
   const { images, store } = state;
-  void images?.run().catch(error => {
-    if (store?.isOpen) clientLogger.error('No se pudieron guardar las imágenes', error);
+  void images?.run().catch(() => {
+    if (store?.isOpen) clientLogger.error('No se pudieron guardar las imágenes');
   });
 };
 const LISTS_EVERY = 60_000;
@@ -91,7 +91,7 @@ function listKeeper(store: PhoneStore, check: Check) {
           // A la próxima bajada se vuelve a intentar.
           kept = 0;
           if (store.isOpen && !unanswered(error))
-            clientLogger.error('No se pudo guardar una lista en el teléfono', error);
+            clientLogger.error('No se pudo guardar una lista en el teléfono');
         });
     }
   };
@@ -129,8 +129,8 @@ async function open(account: string, opening: PhoneState) {
     pull();
     // Sin esto, el navegador puede borrar la copia si al teléfono le falta sitio.
     void navigator.storage?.persist?.().catch(() => undefined);
-  } catch (error) {
-    clientLogger.error('No se pudo abrir la copia del teléfono', error);
+  } catch {
+    clientLogger.error('No se pudo abrir la copia del teléfono');
     if (state === opening) set({ mode: 'failed', account });
   }
 }
@@ -246,7 +246,7 @@ tokenStore.subscribeClose(() => {
   }
   void store
     .keepOnlyPending()
-    .catch(error => clientLogger.error('No se pudo borrar la copia del teléfono', error))
+    .catch(() => clientLogger.error('No se pudo borrar la copia del teléfono'))
     .finally(() => store.close());
 });
 

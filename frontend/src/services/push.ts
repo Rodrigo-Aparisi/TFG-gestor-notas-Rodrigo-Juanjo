@@ -141,8 +141,8 @@ async function forget() {
     await subscription?.unsubscribe();
     for (const shown of (await registration?.getNotifications?.()) ?? []) shown.close();
     if ('caches' in window) await caches.delete(ACTIONS);
-  } catch (error) {
-    clientLogger.error('No se pudieron quitar los avisos de este navegador', error);
+  } catch {
+    clientLogger.error('No se pudieron quitar los avisos de este navegador');
   }
 }
 
@@ -202,8 +202,7 @@ export const push = {
       }
     } catch (error) {
       // Sin conexión se vuelve a intentar al recuperarla.
-      if (!isSessionClosedError(error))
-        clientLogger.error('No se pudieron mirar los avisos', error);
+      if (!isSessionClosedError(error)) clientLogger.error('No se pudieron mirar los avisos');
     }
     if (current()) changed();
   },
