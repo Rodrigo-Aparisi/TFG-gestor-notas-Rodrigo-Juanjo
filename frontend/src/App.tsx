@@ -39,6 +39,7 @@ const Capture = lazyPage(() => import('./pages/Capture'));
 const Quick = lazyPage(() => import('./pages/Quick'));
 const Day = lazyPage(() => import('./pages/Day'));
 const Phone = lazyPage(() => import('./pages/Phone'));
+const Templates = lazyPage(() => import('./pages/Templates'));
 const QuickCapture = lazyPage(() => import('./pages/QuickCapture'));
 const Settings = lazyPage(() => import('./pages/settings'));
 const Reminders = lazyPage(() => import('./pages/Reminders'));
@@ -205,6 +206,15 @@ function App() {
                       element={
                         <PrivateRoute>
                           <Phone />
+                        </PrivateRoute>
+                      }
+                    />
+
+                    <Route
+                      path="/templates/:id?"
+                      element={
+                        <PrivateRoute>
+                          <Templates />
                         </PrivateRoute>
                       }
                     />

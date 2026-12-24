@@ -5,6 +5,7 @@ import {
   FaBolt,
   FaCalendarDay,
   FaCalendarWeek,
+  FaClone,
   FaMobileAlt,
   FaPlus,
   FaStickyNote,
@@ -64,6 +65,10 @@ export function Sidebar({ page, onNewNote, week }: BarProps) {
       >
         <FaInbox aria-hidden />
         <span className="nav-name">Bandeja</span>
+      </Link>
+      <Link to="/templates" className="nav-item" aria-current={current(page === '/templates')}>
+        <FaClone aria-hidden />
+        <span className="nav-name">Plantillas</span>
       </Link>
 
       <div className="sidebar-section">

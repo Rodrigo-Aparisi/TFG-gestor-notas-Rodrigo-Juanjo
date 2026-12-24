@@ -1,0 +1,268 @@
+/* Plantillas: la lista, una abierta y las hojas que preguntan */
+.template-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.phone-page .template-heading h1 {
+  margin-bottom: 0;
+}
+
+.template-action {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 8px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-gold);
+  font-weight: 600;
+}
+
+.template-action:hover:not(:disabled) {
+  background-color: var(--color-line);
+}
+
+.template-list,
+.template-options {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.template-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.template-list li + li,
+.template-options li + li {
+  border-top: 1px solid var(--color-line);
+}
+
+.template-list li > :first-child {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 64px;
+  padding: 8px 0;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+.template-list li > :first-child > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.template-list small {
+  display: block;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+.template-icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-panel);
+  color: var(--color-gold);
+}
+
+.template-icon.quiet {
+  color: var(--color-muted);
+}
+
+.template-more {
+  margin: 28px 0 8px;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.template-warning {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-gold);
+  border-radius: 10px;
+  background: var(--color-panel);
+}
+
+.template-warning a {
+  color: var(--color-gold);
+}
+
+.template-warning button {
+  min-height: 44px;
+  margin: 8px 8px 0 0;
+}
+
+/* Una plantilla abierta */
+.template-page .note-editor-caption {
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.template-title .cm-editor {
+  margin-bottom: 8px;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.template-about {
+  margin-bottom: 12px;
+}
+
+.template-options {
+  margin: 16px 0;
+  border-top: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.template-options button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 4px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-ink);
+  text-align: left;
+}
+
+.template-options svg,
+.template-options i {
+  flex-shrink: 0;
+  color: var(--color-muted);
+}
+
+.template-options b {
+  margin-left: auto;
+  color: var(--color-gold);
+  font-weight: 500;
+  text-align: right;
+}
+
+.template-add,
+.template-strip {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--color-line);
+  background: var(--color-page);
+  color: var(--color-muted);
+}
+
+.template-pill {
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--color-gold);
+  border-radius: 20px;
+  background: transparent;
+  color: var(--color-gold);
+}
+
+/* Las hojas */
+.choice-mark {
+  margin-left: auto;
+}
+
+.template-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.template-form p {
+  margin: 0;
+}
+
+.template-form input {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+}
+
+.template-form > button {
+  width: 100%;
+  min-height: 48px;
+}
+
+.template-preview {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-card);
+  overflow-wrap: anywhere;
+}
+
+.template-preview > div {
+  min-width: 0;
+}
+
+.template-preview svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--color-gold);
+}
+
+.template-preview p {
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+.template-other {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.template-other h3 {
+  width: 100%;
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.template-other > div {
+  flex: 1 1 90px;
+  min-width: 0;
+}
+
+.template-other input,
+.template-other select {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+}
+
+.template-other button {
+  min-height: 44px;
+}

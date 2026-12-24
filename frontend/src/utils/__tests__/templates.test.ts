@@ -7,7 +7,10 @@ import {
   fillTemplate,
   questionsOf,
   reminderDate,
+  reminderText,
+  repeatText,
   SAMPLES,
+  startedTitle,
 } from '../templates';
 
 // En Madrid son las 0:05 del 25; en UTC todavía es 24.
@@ -73,4 +76,22 @@ it('la nota del día usa la suya o, si no la hay, la que viene con la app', () =
 it('las de muestra no llevan huecos que no se rellenen', () => {
   for (const sample of SAMPLES)
     expect(fillTemplate(`${sample.title}\n${sample.content}`, { now })).not.toMatch(/\{\{|\}\}/);
+});
+
+it.each([
+  ['Viaje a {{?Destino}}', { Destino: 'Roma' }, 'Viaje a Roma'],
+  ['Viaje a {{?Destino}}', {}, 'Viaje'],
+  ['Reunión con {{?Con quién}}', { 'Con quién': ' ' }, 'Reunión'],
+  ['{{?Tema}}, {{fecha}}', {}, '..., 25 de diciembre'],
+  ['{{?Tema}}', {}, ''],
+])('el título «%s» con %o queda «%s»', (title, answers, expected) => {
+  expect(startedTitle(title, answers as Record<string, string>, now)).toBe(expected);
+});
+
+it('dice cuándo avisa y cada cuánto se empieza', () => {
+  expect(reminderText({ days: 0, time: '18:00' })).toBe('El mismo día, 18:00');
+  expect(reminderText({ days: 12, time: '09:00' })).toBe('A los 12 días, 9:00');
+  expect(repeatText({ every: 'daily', day: null, time: '09:00' })).toMatch(/9:00$/);
+  expect(repeatText({ every: 'weekly', day: 7, time: '18:30' })).toMatch(/domingo.*18:30$/i);
+  expect(repeatText({ every: 'monthly', day: 31, time: '18:30' })).toMatch(/31.*18:30$/);
 });

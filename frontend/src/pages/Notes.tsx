@@ -148,6 +148,18 @@ const Notes: React.FC = () => {
   });
 
   const savedId = opened && !isNewNoteId(opened.id) ? opened.id : null;
+  // Una nota que empieza ya escrita (desde una plantilla) se guarda al abrirse, sin esperar a que
+  // se toque nada.
+  const saveStarted = useRef(() => {});
+  saveStarted.current = () => {
+    if (!opened || savedId) return;
+    if (drafts.valueOf(opened, 'title') || drafts.valueOf(opened, 'content'))
+      void drafts.commit(opened);
+  };
+  const startedKey = opened && !savedId ? openNote.key : null;
+  useEffect(() => {
+    if (startedKey) saveStarted.current();
+  }, [startedKey]);
   const noteReminders = useNoteReminders(savedId);
 
   const [view, setView] = useNoteView();

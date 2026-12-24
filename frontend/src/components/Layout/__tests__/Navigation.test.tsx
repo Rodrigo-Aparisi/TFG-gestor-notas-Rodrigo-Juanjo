@@ -62,6 +62,8 @@ describe('dónde estás', () => {
     ['/trash', 'Papelera'],
     ['/groups', 'Compartido'],
     ['/reminders', 'Recordatorios'],
+    ['/templates', 'Plantillas'],
+    ['/templates/abc', 'Plantillas'],
     ['/settings', 'Mi cuenta'],
   ])('la barra lateral, en %s, marca solo «%s»', async (path, name) => {
     await show(path);
@@ -130,6 +132,7 @@ it('«Más» lleva a la papelera, a la copia del teléfono, a la cuenta y a la s
   await openMenu('Más');
   expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual([
     'Semana',
+    'PlantillasLas tuyas y la de cada día',
     'Papelera',
     'Captura rápida',
     'En este teléfono',

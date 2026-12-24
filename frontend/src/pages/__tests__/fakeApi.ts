@@ -95,6 +95,22 @@ async function route({ method, url: path, data }: InternalAxiosRequestConfig): P
     };
   }
   if (url === 'templates') return { templates: api.templates };
+  if (area === 'templates') {
+    const no = (status: number, code: string) => ({
+      response: { status, data: { error: { code } } },
+    });
+    const current = api.templates.find(template => template.id === id);
+    if (method === 'delete') {
+      api.templates = api.templates.filter(template => template !== current);
+      return { success: true };
+    }
+    const { version, ...text } = body;
+    if (!current && version) throw no(404, 'TEMPLATE_GONE');
+    if (current && current.version !== version) throw no(409, 'TEMPLATE_CHANGED');
+    const template = { isDiary: false, ...text, id, version: (version ?? 0) + 1 };
+    api.templates = [...api.templates.filter(item => item !== current), template];
+    return { template };
+  }
   if (url === 'reminders' && method === 'post') {
     const reminder = { ...body, id: 'r', createdAt: body.dateTime, updatedAt: body.dateTime };
     api.reminders.push(reminder);

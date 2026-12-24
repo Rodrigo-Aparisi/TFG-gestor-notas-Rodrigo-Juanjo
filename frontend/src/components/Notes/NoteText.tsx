@@ -405,6 +405,10 @@ const mode = (
 const oneLine = [
   Prec.highest(keymap.of([{ key: 'Enter', run: () => true }])),
   EditorView.clipboardInputFilter.of(text => text.replace(/\s*[\r\n]+\s*/g, ' ')),
+  // El servidor no admite más. Acortarlo sí, también si ya era más largo.
+  EditorState.changeFilter.of(
+    ({ newDoc, startState }) => newDoc.length <= 200 || newDoc.length < startState.doc.length
+  ),
 ];
 
 const wantsLink = ({ docChanged, state, transactions }: ViewUpdate) => {

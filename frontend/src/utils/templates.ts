@@ -29,13 +29,17 @@ export function questionsOf({ title, content }: Pick<TemplateText, 'title' | 'co
 /** El texto ya relleno. Lo que no se contesta queda como "...". */
 export const fillTemplate = (
   text: string,
-  { now = new Date(), answers = {} }: { now?: Date; answers?: Record<string, string> } = {}
+  {
+    now = new Date(),
+    answers = {},
+    missing = '...',
+  }: { now?: Date; answers?: Record<string, string>; missing?: string } = {}
 ): string =>
   text.replace(HOLE, (_, hole: string) => {
     if (hole === 'fecha') return plainDay(dayOf(now));
     if (hole === 'hora') return clock(now);
     const question = hole.slice(1).trim();
-    return (Object.hasOwn(answers, question) && answers[question]?.trim()) || '...';
+    return (Object.hasOwn(answers, question) && answers[question]?.trim()) || missing;
   });
 
 /** Cuándo avisa la nota empezada ahora. */
@@ -43,6 +47,38 @@ export const reminderDate = (
   { days, time }: NonNullable<TemplateText['reminder']>,
   now = new Date()
 ): Date => atTime(addDays(dayOf(now), days), time);
+
+const MISSING = '\uE000';
+/** El título ya relleno: "Reunión con" sin contestar con quién se queda en "Reunión". */
+export const startedTitle = (title: string, answers: Record<string, string>, now: Date): string =>
+  fillTemplate(title, { now, answers, missing: MISSING })
+    .replace(/(?:\s+(?:con|a|del|de))?\s*\uE000\s*$/, '')
+    .replaceAll(MISSING, '...')
+    .trim()
+    .slice(0, 200);
+
+export const WEEKDAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+const short = (time: string) => time.replace(/^0/, '');
+
+/** "Al día siguiente, 9:00". */
+export function reminderText({ days, time }: NonNullable<TemplateText['reminder']>): string {
+  const when: Record<number, string> = {
+    0: 'El mismo día',
+    1: 'Al día siguiente',
+    7: 'A la semana',
+  };
+  return `${when[days] ?? `A los ${days} días`}, ${short(time)}`;
+}
+
+/** "Cada jueves, 17:00". */
+export function repeatText({ every, day, time }: NonNullable<TemplateText['repeat']>): string {
+  const when = {
+    daily: 'Cada día',
+    weekly: `Cada ${WEEKDAYS[(day ?? 1) - 1]}`,
+    monthly: `El día ${day} de cada mes`,
+  }[every];
+  return `${when}, ${short(time)}`;
+}
 
 /** El texto de una nota para guardarlo como plantilla: las casillas, sin marcar. */
 export const asTemplate = (content: string): string =>

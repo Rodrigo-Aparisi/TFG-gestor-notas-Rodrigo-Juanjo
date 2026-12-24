@@ -47,6 +47,10 @@ Object.defineProperty(window, 'scrollTo', {
   value: vi.fn(),
 });
 
+// jsdom no mide texto. CodeMirror lo pide al desplazarse hasta lo que se acaba de insertar, y sin
+// esto la prueba falla después de haber terminado.
+Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+
 // Suppress console.error for specific expected warnings
 const originalError = console.error;
 beforeAll(() => {

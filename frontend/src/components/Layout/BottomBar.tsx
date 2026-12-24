@@ -8,6 +8,7 @@ const UNDER_MORE: Record<string, string> = {
   '/settings': 'Mi cuenta',
   '/quick-capture': 'Captura rápida',
   '/phone': 'En este teléfono',
+  '/templates': 'Plantillas',
 };
 
 /** La barra inferior del móvil: lo de cada día al alcance del pulgar y el resto en "Más". */
@@ -54,6 +55,11 @@ export function BottomBar({
           }
           items={[
             { label: 'Semana', onSelect: () => navigate('/reminders?view=semana') },
+            {
+              label: 'Plantillas',
+              detail: 'Las tuyas y la de cada día',
+              onSelect: () => navigate('/templates'),
+            },
             { label: 'Papelera', onSelect: () => navigate('/trash') },
             { label: 'Captura rápida', onSelect: () => navigate('/quick-capture') },
             { label: 'En este teléfono', onSelect: () => navigate('/phone') },
