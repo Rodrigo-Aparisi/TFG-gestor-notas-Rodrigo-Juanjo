@@ -10,7 +10,7 @@ import { useFolders } from '../contexts/FoldersContext';
 import { NotesProvider } from '../contexts/NotesContext';
 import { useGroupActions } from '../hooks/useGroupActions';
 import { useHeldOrder } from '../hooks/useHeldOrder';
-import { useNoteFolders } from '../hooks/useNoteFolders';
+import { queuedFolder, useNoteFolders } from '../hooks/useNoteFolders';
 import { useNoteView, useRoomForPanel } from '../hooks/useNoteView';
 import { useNotes } from '../hooks/useNotes';
 import { useOpenedNote } from '../hooks/useOpenedNote';
@@ -81,7 +81,7 @@ const Notes: React.FC = () => {
     handleTogglePin,
     setMarkedNotes,
     handleExportNote,
-  } = useNotes((newId, note) => void noteFolders.placeCreated(newId, note));
+  } = useNotes((newId, note, queued) => void noteFolders.placeCreated(newId, note, queued));
 
   const { handleSaveGroup, handleAddNotesToGroup, handleRemoveNotesFromGroup } = useGroupActions({
     markedNotes,
@@ -128,7 +128,11 @@ const Notes: React.FC = () => {
     () =>
       activeGroup === 'main'
         ? notes
-        : notes.filter(note => groups.find(g => g.id === activeGroup)?.noteIds.includes(note.id)),
+        : notes.filter(
+            note =>
+              groups.find(g => g.id === activeGroup)?.noteIds.includes(note.id) ||
+              queuedFolder(note.id) === activeGroup
+          ),
     [notes, groups, activeGroup]
   );
   const links = useNoteLinks();

@@ -206,7 +206,13 @@ export const noteService = {
     }
   },
 
-  createNote: async (noteData: { title: string; content: string; attachmentIds?: string[] }) => {
+  createNote: async (noteData: {
+    /** Si se repite el alta con el mismo id, no se crea otra. */
+    id?: string;
+    title: string;
+    content: string;
+    attachmentIds?: string[];
+  }) => {
     try {
       const response = await api.post('notes', noteData);
       return response.data;

@@ -1,0 +1,30 @@
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+import { phone } from '../services/offline/phone';
+
+const idle = () => () => undefined;
+
+/** La copia de este teléfono, si la hay: sus notas y cómo va la subida. */
+export function usePhone() {
+  const state = useSyncExternalStore(phone.subscribe, phone.state);
+  const { store, sync } = state;
+  const onStore = useCallback((fn: () => void) => (store ? store.subscribe(fn) : idle()), [store]);
+  const onSync = useCallback((fn: () => void) => (sync ? sync.subscribe(fn) : idle()), [sync]);
+  const notes = useSyncExternalStore(onStore, () => store?.notes());
+  const progress = useSyncExternalStore(onSync, () => sync?.state);
+  return { ...state, notes, progress };
+}
+
+/** Llama a `again` cuando vuelve la conexión, para traer lo que no se pudo cargar sin ella. */
+export function useBackOnline(again: () => void) {
+  const { progress } = usePhone();
+  const reachable = progress?.reachable;
+  const before = useRef(reachable);
+  const latest = useRef(again);
+  useEffect(() => {
+    latest.current = again;
+  });
+  useEffect(() => {
+    if (before.current === false && reachable) latest.current();
+    before.current = reachable;
+  }, [reachable]);
+}

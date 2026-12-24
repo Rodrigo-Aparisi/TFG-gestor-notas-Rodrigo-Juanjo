@@ -29,13 +29,14 @@ export const hasNoteImages = (id: string) =>
 /**
  * Sube una imagen a una nota. En una nota nueva la crea con ella, aunque no tenga texto.
  * Devuelve la nota y, si ya existía, sus imágenes; nada si no se pudo crear (el editor lo dice)
- * o si la sesión cambió mientras tanto.
+ * o si la sesión cambió mientras tanto. `ensure` espera a que la nota esté en el servidor.
  */
 export async function addNoteImage<T extends DraftNote>(
   note: T,
   drafts: NoteDrafts<T>,
   target: (id?: string) => AttachmentTarget,
-  file: File
+  file: File,
+  ensure?: (id: string) => Promise<void>
 ): Promise<{ id: string; items?: Attachment[] } | undefined> {
   const epoch = draftStore.epoch();
   const known = () => {
@@ -45,6 +46,8 @@ export async function addNoteImage<T extends DraftNote>(
   const current = () => drafts.idOf(note.id);
   adding.add(current);
   try {
+    const before = known();
+    if (before) await ensure?.(before);
     const image = await attachments.upload(target(known()), file);
     if (epoch !== draftStore.epoch()) return undefined;
     if (known() === undefined) {
@@ -56,6 +59,7 @@ export async function addNoteImage<T extends DraftNote>(
       imagesSaved(note.id, [image.id]);
     }
     const id = known()!;
+    if (!before) await ensure?.(id);
     const items = await attachments.add(target(id), image.id);
     added.set(
       id,

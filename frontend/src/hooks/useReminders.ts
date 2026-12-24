@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { atTime, addDays } from '../components/Reminders/reminderDates';
 import { calendarService } from '../services/api';
+import { cached, unlessOffline } from '../services/offline/phone';
 import { isSessionClosedError, tokenStore } from '../services/tokenStore';
 import type { Reminder } from '../types';
+import { useBackOnline } from './usePhone';
 import { useReminderActions, useReminderChanges, type Change } from './useReminderActions';
 
 interface Wanted {
@@ -53,15 +55,18 @@ export function useReminders({ from, to, search, today }: Wanted) {
     setLoading(true);
     try {
       const [pending, done, week, found] = await Promise.all([
-        calendarService.getPending(),
-        doneUpTo(),
+        cached('reminders', () => calendarService.getPending()),
+        unlessOffline(doneUpTo(), { reminders: [], next: null }),
         from && to
-          ? calendarService.getReminders({
-              startDate: atTime(from, '00:00'),
-              endDate: atTime(addDays(to, 1), '00:00'),
-            })
+          ? unlessOffline(
+              calendarService.getReminders({
+                startDate: atTime(from, '00:00'),
+                endDate: atTime(addDays(to, 1), '00:00'),
+              }),
+              []
+            )
           : [],
-        query ? calendarService.searchReminders(query) : [],
+        query ? unlessOffline(calendarService.searchReminders(query), []) : [],
       ]);
       if (!current()) return;
       if (seen !== changes.current) return await load();
@@ -96,6 +101,8 @@ export function useReminders({ from, to, search, today }: Wanted) {
       request.current += 1;
     };
   }, [load]);
+
+  useBackOnline(() => void load());
 
   const apply = useCallback(({ reminder, next, removedId }: Change) => {
     changes.current += 1;

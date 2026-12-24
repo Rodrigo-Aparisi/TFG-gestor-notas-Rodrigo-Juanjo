@@ -4,6 +4,9 @@ import { tokenStore } from '../services/tokenStore';
 import { useNavigate, useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { noteService } from '../services/api';
+import { onNotePlaced } from '../services/offline/events';
+import { cached } from '../services/offline/phone';
+import { useBackOnline } from './usePhone';
 import { Group, GroupResponse } from '../types';
 import { getFriendlyErrorMessage } from '../utils/errorMessages';
 
@@ -302,7 +305,7 @@ export function useGroups(account: string | null) {
       const before = changes.current;
       let loaded: Group[] | null = null;
       try {
-        const response = await noteService.getGroups();
+        const response = await cached('folders', () => noteService.getGroups());
         loaded = (response?.groups ?? []).map((group: GroupResponse) => ({
           id: group.id.toString(),
           name: group.name,
@@ -327,6 +330,20 @@ export function useGroups(account: string | null) {
   useEffect(() => {
     void fetchGroups();
   }, [fetchGroups, pathname]);
+  useBackOnline(() => void fetchGroups());
+  useEffect(
+    () =>
+      onNotePlaced((noteId, folder) =>
+        changeGroups(previous =>
+          previous.map(group =>
+            group.id === folder && !group.noteIds.includes(noteId)
+              ? { ...group, noteIds: [...group.noteIds, noteId] }
+              : group
+          )
+        )
+      ),
+    [changeGroups]
+  );
 
   return {
     isLoading,

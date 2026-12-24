@@ -73,9 +73,14 @@ function current(note: DraftNote, entry?: DraftEntry): DraftNote {
 }
 const isBlank = ({ fields, base }: DraftEntry) =>
   !(fields.title ?? base.title ?? '').trim() && !(fields.content ?? base.content ?? '').trim();
-/** La nota ha cambiado fuera de este borrador: desde el historial o en otro aparato. */
+/**
+ * La nota ha cambiado fuera de este borrador: desde el historial o en otro aparato. Con el mismo
+ * texto no ha cambiado nada: es la copia del teléfono, que ya ha subido.
+ */
 const outdated = ({ base }: DraftEntry, note: DraftNote) =>
-  note.id === base.id && (note.version ?? 0) > (base.version ?? 0);
+  note.id === base.id &&
+  (note.version ?? 0) > (base.version ?? 0) &&
+  (note.title !== base.title || (note.content ?? '') !== (base.content ?? ''));
 function rename(entry: DraftEntry, from: string, to: string) {
   const key = entry.key.slice(0, -from.length) + to;
   // Si la nota ya se abrió desde la lista y tiene su propio borrador, ese no se pisa.
@@ -170,6 +175,23 @@ export const draftStore = {
     };
   },
   snapshot: () => revision,
+  /** La nota sigue con otro id: lo que se escribe en el editor abierto va detrás de ella. */
+  moved(from: string, to: string) {
+    const old = resolve(`notes:${from}`);
+    const key = `notes:${to}`;
+    const entry = entries.get(old);
+    if (entry) {
+      entries.delete(old);
+      entry.key = key;
+      entry.base = { ...entry.base, id: to, version: 0 };
+      entries.set(key, entry);
+    }
+    renamed.forEach((value, first) => {
+      if (value === old) renamed.set(first, key);
+    });
+    renamed.set(old, key);
+    emit();
+  },
   epoch: () => generation,
   activate(account: string) {
     if (owner !== account) {

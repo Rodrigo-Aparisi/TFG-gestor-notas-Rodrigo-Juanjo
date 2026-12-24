@@ -21,6 +21,7 @@ import Navigation from './components/Layout/Navigation';
 import PrivateRoute from './components/PrivateRoute';
 import { ToastLimit } from './components/ToastLimit';
 import { lazyPage } from './lazyPage';
+import './services/offline/events';
 import './App.css';
 
 // Lazy load pages for better initial bundle size

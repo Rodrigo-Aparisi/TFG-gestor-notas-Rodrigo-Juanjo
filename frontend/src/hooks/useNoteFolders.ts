@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { ActionMenuItem } from '../components/ActionMenu';
 import { isNewNoteId } from '../services/draftStore';
+import { phone } from '../services/offline/phone';
 import { Group, Note } from '../types';
 
 /**
@@ -9,6 +10,12 @@ import { Group, Note } from '../types';
  * primer guardado puede terminar cuando ya se ha salido de ella.
  */
 const waiting = new Map<string, string>();
+export const waitingFolder = (newId: string): string | undefined => {
+  const folder = waiting.get(newId);
+  return folder === 'main' ? undefined : folder;
+};
+/** La carpeta en la que entrará al subir una nota creada en este teléfono. */
+export const queuedFolder = (noteId: string) => phone.state().store?.entry(noteId)?.folder;
 
 interface Options {
   /** La nota abierta y la carpeta que dice la dirección. */
@@ -36,11 +43,14 @@ export function useNoteFolders({ openId, folderId, groups, add, remove, onNewFol
 
   const nameOf = (id: string) => latest.current.groups.find(group => group.id === id)?.name;
 
-  /** La nota ya está guardada: si no entra en su carpeta, se dice y no se pierde nada. */
-  const placeCreated = async (newId: string, note: Note) => {
+  /**
+   * La nota ya está guardada: si no entra en su carpeta, se dice y no se pierde nada. `queued`:
+   * está en la cola del teléfono, que la pondrá en su carpeta al subirla.
+   */
+  const placeCreated = async (newId: string, note: Note, queued = false) => {
     const folder = waiting.get(newId);
     if (!folder || folder === 'main') return;
-    const placed = await latest.current.add(folder, note.id);
+    const placed = queued || (await latest.current.add(folder, note.id));
     waiting.delete(newId);
     refresh();
     if (placed) return;
@@ -70,7 +80,12 @@ export function useNoteFolders({ openId, folderId, groups, add, remove, onNewFol
     /** `editorKey` es el id con el que nació: sirve hasta que entra en su carpeta. */
     namesFor: (noteId: string, editorKey: string) =>
       folders
-        .filter(group => group.noteIds.includes(noteId) || waiting.get(editorKey) === group.id)
+        .filter(
+          group =>
+            group.noteIds.includes(noteId) ||
+            waiting.get(editorKey) === group.id ||
+            queuedFolder(noteId) === group.id
+        )
         .map(group => group.name),
     menuFor: (noteId: string): ActionMenuItem[] => [
       ...folders.map(group => {

@@ -1,3 +1,4 @@
+import { AxiosError } from 'axios';
 import { clientLogger } from '../../utils/clientLogger';
 import { sessionVersion } from '../sessionLifecycle';
 import { sessionClosedError, tokenStore } from '../tokenStore';
@@ -72,6 +73,7 @@ async function open(account: string, opening: PhoneState) {
       moved: (id, newId) => phoneEvents.moved?.(id, newId),
       shared: id => phoneEvents.shared?.(id),
       folderFailed: id => phoneEvents.folderFailed?.(id),
+      placed: (id, folder) => phoneEvents.placed?.(id, folder),
     });
     localStorage.setItem(FLAG + account, 'on');
     set({ mode: 'on', account, store, sync });
@@ -176,6 +178,39 @@ window.addEventListener('storage', event => {
   const account = event.key.slice(FLAG.length);
   if (event.newValue !== 'on' && state.account === account) detach().store?.close();
 });
+
+/**
+ * Espera a que el servidor conozca estas notas como están aquí (creadas, o ya en la papelera),
+ * para lo que solo se puede hacer allí. Si no se consigue, falla como cualquier petición sin red.
+ */
+export async function onServer(...ids: string[]): Promise<void> {
+  const { store, sync } = phone.state();
+  const waiting = () =>
+    ids.some(id => {
+      const entry = store?.entry(id);
+      return entry?.create || entry?.trash;
+    });
+  if (!sync || !waiting()) return;
+  await sync.request();
+  if (!waiting()) return;
+  throw sync.state.reachable
+    ? new Error('La nota no ha podido subir')
+    : new AxiosError('Sin conexión', AxiosError.ERR_NETWORK);
+}
+
+/** Una lectura que no se guarda en el teléfono: si se pierde la conexión, `empty`. */
+export function unlessOffline<T>(request: Promise<T>, empty: T): Promise<T> {
+  const { sync } = phone.state();
+  if (!sync) return request;
+  return new Promise((resolve, reject) => {
+    const stop = sync.subscribe(() => {
+      if (!sync.state.reachable) resolve(empty);
+    });
+    request
+      .then(resolve, error => (unanswered(error) ? resolve(empty) : reject(error)))
+      .finally(stop);
+  });
+}
 
 const PATIENCE = 6000;
 /**

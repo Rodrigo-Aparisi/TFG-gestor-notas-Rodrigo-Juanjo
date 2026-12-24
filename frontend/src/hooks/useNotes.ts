@@ -1,4 +1,6 @@
 import { useNoteDrafts } from './useNoteDrafts';
+import { waitingFolder } from './useNoteFolders';
+import { useBackOnline, usePhone } from './usePhone';
 import { draftStore, DraftFields, isNewNoteId } from '../services/draftStore';
 import {
   addNoteImage,
@@ -7,11 +9,15 @@ import {
   imagesSaved,
   waitingImages,
 } from '../services/noteImages';
+import { sharedTrash } from '../services/offline/events';
+import { cached, onServer, phone } from '../services/offline/phone';
+import { unanswered } from '../services/offline/phoneSession';
+import { baseOf, type SavedNote } from '../services/offline/store';
 import { onNotesRestored, undoTrash } from '../services/undoTrash';
 import { Attachment, attachments, attachmentMessage } from '../services/attachments';
 import { isSessionClosedError, tokenStore } from '../services/tokenStore';
 import { confirmDialog } from '../utils/confirmDialog';
-import { useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react';
+import { useState, useEffect, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { noteService } from '../services/api';
@@ -23,15 +29,38 @@ import { cancelPrint, exportAsPDF as exportAsPDFHelper } from '../utils/exportHe
 import { nameLinks, withoutImages } from '../utils/noteMarkdown';
 import { noteTitle } from '../utils/noteTitle';
 import { toApiError } from '../utils/apiError';
-import { getErrorCode, getFriendlyErrorMessage } from '../utils/errorMessages';
+import { getErrorCode, getFriendlyErrorMessage, NO_CONNECTION } from '../utils/errorMessages';
 import { withSaved } from '../utils/savedNote';
 import { clientLogger } from '../utils/clientLogger';
 
-/** `onCreated`: una nota nueva acaba de guardarse por primera vez en esta sesión. */
-export function useNotes(onCreated?: (newId: string, note: Note) => void) {
-  const [notes, setNotes] = useState<Note[]>([]);
-  const [trashNotes, setTrashNotes] = useState<Note[]>([]);
+const imageError = (error: unknown) =>
+  phone.state().store && unanswered(error) ? NO_CONNECTION : attachmentMessage(error);
+
+/**
+ * Las notas de la cuenta. Con copia en el teléfono, la lista es la suya y los cambios de texto y la
+ * papelera se guardan ahí antes de subir; sin ella, todo va directo al servidor.
+ *
+ * `onCreated`: una nota nueva acaba de guardarse por primera vez en esta sesión. `queued`: está en
+ * el teléfono y aún tiene que subir.
+ */
+export function useNotes(onCreated?: (newId: string, note: Note, queued: boolean) => void) {
+  const { mode, store, notes: phoneNotes } = usePhone();
+  const [list, setNotes] = useState<Note[]>([]);
+  const notes = phoneNotes ?? list;
+  // Si la copia se borra con la lista a la vista, se sigue viendo lo que había.
+  const lastPhoneNotes = useRef(phoneNotes);
+  useLayoutEffect(() => {
+    if (!phoneNotes && lastPhoneNotes.current) setNotes(lastPhoneNotes.current);
+    lastPhoneNotes.current = phoneNotes;
+  }, [phoneNotes]);
+  const [serverTrash, setTrashNotes] = useState<Note[]>([]);
   const [markedNotes, setMarkedNotes] = useState<string[]>([]);
+  const trashNotes = useMemo(() => {
+    if (!store) return serverTrash;
+    const going = store.trashed();
+    const here = new Set([...going, ...(phoneNotes ?? [])].map(note => note.id));
+    return [...going, ...serverTrash.filter(note => !here.has(note.id))];
+  }, [store, phoneNotes, serverTrash]);
   const [loaded, setLoaded] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isFetching, setIsFetching] = useState(true);
@@ -51,12 +80,29 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
 
   // Antes de cargarlas, la lista vacía no significa que no haya notas.
   useLayoutEffect(() => {
-    if (loaded) linkNotes(notes);
-  }, [loaded, notes]);
+    if (store ? store.complete : loaded) linkNotes(notes);
+  }, [store, loaded, notes]);
+
+  const marks = phoneNotes
+    ?.filter(note => note.is_marked)
+    .map(note => note.id)
+    .join(',');
+  useEffect(() => {
+    if (marks !== undefined) setMarkedNotes(marks ? marks.split(',') : []);
+  }, [marks]);
 
   const loadNotes = useCallback(async () => {
     setIsFetching(true);
     setLoadError('');
+    if (phone.state().mode === 'opening') await phone.ready();
+    const { store: copy, sync } = phone.state();
+    if (copy && sync) {
+      await sync.request({ pull: true });
+      noteLinks.forget();
+      if (!copy.complete && !copy.notes().length) setLoadError('No se pudieron cargar las notas');
+      setIsFetching(false);
+      return;
+    }
     try {
       const response = await noteService.getNotes();
       const fetchedNotes = response.notes || [];
@@ -84,7 +130,7 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
     try {
       setIsLoading(true);
       setTrashError('');
-      const response = await noteService.getTrashNotes();
+      const response = await cached('trash', () => noteService.getTrashNotes());
       setTrashNotes(response.notes || []);
     } catch (err) {
       const apiErr = toApiError(err);
@@ -99,30 +145,62 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
     }
   }, [navigate]);
 
+  /** Pone en la lista lo que ha devuelto el servidor al guardar, fijar o recuperar una nota. */
+  const showSaved = (saved: SavedNote) => {
+    setNotes(previous => withSaved(previous, saved));
+    const copy = phone.state().store;
+    if (copy)
+      copy
+        .learn(saved)
+        .catch(error => clientLogger.error('No se pudo guardar en el teléfono', error));
+  };
   const setImages = (id: string, items: Attachment[]) =>
-    setNotes(rows =>
-      rows.map(note =>
-        note.id === id ? { ...note, attachments: items, images: items.map(item => item.url) } : note
-      )
-    );
-
-  /** Pone en la lista lo que ha devuelto el servidor al guardar o recuperar una nota. */
-  const showSaved = (saved: Note) => setNotes(previous => withSaved(previous, saved));
+    showSaved({ id, attachments: items, images: items.map(item => item.url) });
   /** El primer guardado de una nota nueva la crea; los demás la cambian. */
   const saveNote = async (id: string, fields: DraftFields, version?: number): Promise<Note> => {
     const epoch = draftStore.epoch();
+    const { store: copy, sync } = phone.state();
     if (isNewNoteId(id)) {
       const attachmentIds = waitingImages(id);
-      const { note } = (await noteService.createNote({
-        title: fields.title ?? '',
-        content: fields.content ?? '',
-        attachmentIds,
-      })) as { note: Note };
+      const text = { title: fields.title ?? '', content: fields.content ?? '' };
+      // Nace con el id del borrador: si se pierde la respuesta y se repite, no salen dos notas.
+      const uuid = id.slice('new:'.length);
+      const queue = async () => {
+        const base = { title: '', content: '', version: 0 };
+        const note = await copy!.save(uuid, text, base, waitingFolder(id));
+        void sync?.request();
+        if (epoch === draftStore.epoch()) onCreated?.(id, note, true);
+        return note;
+      };
+      if (copy && !attachmentIds.length) return queue();
+      let note: Note;
+      try {
+        ({ note } = (await noteService.createNote({
+          ...(copy && { id: uuid }),
+          ...text,
+          attachmentIds,
+        })) as { note: Note });
+      } catch (error) {
+        // Sin conexión la imagen no puede ir, pero el texto no se pierde.
+        if (copy?.isOpen && unanswered(error) && (text.title + text.content).trim()) return queue();
+        throw error;
+      }
       imagesSaved(id, attachmentIds, note.id);
+      if (copy?.isOpen) await copy.learn(note);
       if (epoch === draftStore.epoch()) {
         setNotes(previous => [note, ...previous.filter(other => other.id !== note.id)]);
-        onCreated?.(id, note);
+        onCreated?.(id, note, false);
       }
+      return note;
+    }
+    if (copy) {
+      const known = draftStore.get(drafts.keyOf(id))?.base ?? copy.note(id);
+      const base = {
+        ...baseOf({ title: known?.title ?? '', content: known?.content ?? '' }),
+        version: version ?? known?.version ?? 1,
+      };
+      const note = await copy.save(id, fields, base);
+      void sync?.request();
       return note;
     }
     const response = await noteService.updateNote(id, {
@@ -138,7 +216,13 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
     hasNoteImages(id) || !!current.current.notes.find(note => note.id === id)?.images?.length;
   /** Una nota recién creada que se cierra vacía: nadie la ha visto, así que no se pregunta. */
   const discardEmpty = async (id: string) => {
+    const { store: copy, sync } = phone.state();
     try {
+      if (copy) {
+        await copy.trash([id]);
+        void sync?.request();
+        return;
+      }
       await noteService.trashNotes([id]);
       setNotes(rows => rows.filter(note => note.id !== id));
     } catch {
@@ -148,11 +232,17 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
 
   const handleAddImage = async (note: Note, file: File) => {
     try {
-      const added = await addNoteImage(note, drafts, id => ({ kind: 'personal', id }), file);
+      const added = await addNoteImage(
+        note,
+        drafts,
+        id => ({ kind: 'personal', id }),
+        file,
+        onServer
+      );
       if (added?.items) setImages(added.id, added.items);
     } catch (e) {
       if (isSessionClosedError(e)) return;
-      toast.error(attachmentMessage(e));
+      toast.error(imageError(e));
     }
   };
 
@@ -160,17 +250,15 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
     try {
       await attachments.remove({ kind: 'personal', id: noteId }, attachmentId);
       imageRemoved(noteId, attachmentId);
-      setNotes(ns =>
-        ns.map(n => {
-          if (n.id !== noteId) return n;
-          const items = (n.attachments || []).filter(a => a.id !== attachmentId);
-          return { ...n, attachments: items, images: items.map(a => a.url) };
-        })
+      const items = current.current.notes.find(n => n.id === noteId)?.attachments ?? [];
+      setImages(
+        noteId,
+        items.filter(a => a.id !== attachmentId)
       );
       toast.success('Imagen eliminada');
     } catch (e) {
       if (isSessionClosedError(e)) return;
-      toast.error(attachmentMessage(e));
+      toast.error(imageError(e));
     }
   };
 
@@ -186,19 +274,14 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
         toast.error('Hay cambios sin guardar. Guárdalos o descártalos antes de mover la nota.');
         return;
       }
+      const { store: copy, sync } = phone.state();
       try {
-        await noteService.trashNotes(ids);
+        // Con copia, si están compartidas se sabrá al subirlo, y entonces se pregunta.
+        if (copy) await copy.trash(ids);
+        else await noteService.trashNotes(ids);
       } catch (error) {
         if (getErrorCode(error) !== 'NOTE_SHARED') throw error;
-        const accepted = await confirmDialog({
-          title: 'Mover a la papelera',
-          message:
-            ids.length === 1
-              ? 'Esta nota está compartida: quien la recibe dejará de verla. ¿Moverla a la papelera?'
-              : 'Hay notas compartidas: quien las recibe dejará de verlas. ¿Moverlas a la papelera?',
-          confirmText: 'Mover a la papelera',
-          danger: true,
-        });
+        const accepted = await confirmDialog(sharedTrash(ids.length));
         if (!accepted || epoch !== tokenStore.epoch() || !current.current.live) return;
         await noteService.trashNotes(ids, true);
       }
@@ -208,6 +291,7 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
       setNotes(rows => rows.filter(note => !ids.includes(note.id)));
       setMarkedNotes(rows => rows.filter(id => !ids.includes(id)));
       undoTrash(ids);
+      void sync?.request();
     } catch (error) {
       if (isSessionClosedError(error)) return;
       clientLogger.error('Error moving notes to trash');
@@ -236,6 +320,7 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
       return;
 
     try {
+      await onServer(id);
       await noteService.deleteNote(id);
       noteLinks.forget();
       setTrashNotes(rows => rows.filter(note => note.id !== id));
@@ -247,10 +332,17 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
   };
 
   const handleRestoreNote = async (id: string) => {
+    const { store: copy, sync } = phone.state();
     try {
+      if (copy && !(await copy.untrash([id])).length) {
+        void sync?.request();
+        toast.success('Nota recuperada');
+        return;
+      }
       const response = await noteService.restoreNote(id);
       if (response && response.note) {
         noteLinks.forget();
+        if (copy?.isOpen) await copy.learn(response.note);
         setTrashNotes(prevNotes => prevNotes.filter(note => note.id !== id));
         toast.success('Nota restaurada en privado. Puedes compartirla de nuevo.');
       }
@@ -287,6 +379,7 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
       return;
 
     try {
+      await onServer(...trashNotes.map(note => note.id));
       await noteService.emptyTrash();
       noteLinks.forget();
       setTrashNotes([]);
@@ -319,6 +412,7 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
     )
       return;
     try {
+      await onServer(...ids);
       await noteService.deleteMultipleNotes(ids);
       noteLinks.forget();
       setTrashNotes(rows => rows.filter(note => !ids.includes(note.id)));
@@ -343,8 +437,12 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
       });
 
       // Llamada a la API sin actualizar el estado de las notas
+      const marked = !current.current.markedNotes.includes(id);
+      await onServer(id);
       await noteService.toggleMark(id);
-    } catch {
+      await phone.state().store?.learn({ id, is_marked: marked });
+    } catch (error) {
+      if (phone.state().store && unanswered(error)) toast.error(NO_CONNECTION, { id: 'marks' });
       clientLogger.error('Error al marcar/desmarcar nota');
       // Restaurar el estado anterior en caso de error
       setMarkedNotes(prev => {
@@ -356,20 +454,10 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
 
   const handleTogglePin = async (id: string) => {
     try {
+      await onServer(id);
       const response = await noteService.togglePin(id);
       if (response && response.note) {
-        setNotes(prevNotes =>
-          prevNotes.map(note =>
-            note.id === id
-              ? {
-                  ...note,
-                  ...response.note,
-                  attachments: response.note.attachments ?? note.attachments,
-                }
-              : note
-          )
-        );
-
+        showSaved(response.note);
         toast.success(response.note.is_pinned ? 'Nota fijada' : 'Nota desfijada');
       }
     } catch (error) {
@@ -421,18 +509,38 @@ export function useNotes(onCreated?: (newId: string, note: Note) => void) {
     [loadNotes, loadTrashNotes]
   );
 
-  // Inicialización de datos
+  // La papelera del servidor, al volver la conexión o cuando le llega algo tirado aquí.
+  const reloadTrash = useCallback(() => {
+    if (window.location.pathname === '/trash') void loadTrashNotes();
+  }, [loadTrashNotes]);
+  useBackOnline(reloadTrash);
+  const going = store
+    ?.trashed()
+    .map(note => note.id)
+    .join(',');
+  const wasGoing = useRef(going);
   useEffect(() => {
-    loadNotes();
-  }, [loadNotes]);
+    if (wasGoing.current && going !== undefined && wasGoing.current !== going) reloadTrash();
+    wasGoing.current = going;
+  }, [going, reloadTrash]);
+
+  // Inicialización de datos: al montar, y al encenderse la copia del teléfono.
+  const before = useRef<string>();
+  useEffect(() => {
+    const was = before.current;
+    before.current = mode;
+    if (mode === 'opening' || (was === 'on' && mode === 'off')) return;
+    void loadNotes();
+  }, [mode, loadNotes]);
 
   return {
     notes,
     trashNotes,
-    isFetching,
-    loadError,
+    isFetching:
+      mode === 'opening' || (store ? isFetching && !store.complete && !notes.length : isFetching),
+    loadError: store && (store.complete || notes.length) ? '' : loadError,
     markedNotes,
-    isLoading,
+    isLoading: isLoading && !(store && trashNotes.length),
     loadNotes,
     loadTrashNotes,
     trashError,

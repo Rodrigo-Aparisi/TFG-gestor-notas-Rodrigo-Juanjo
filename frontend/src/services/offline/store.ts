@@ -54,12 +54,15 @@ export class PhoneStore {
   private touched?: Set<string>;
   private live = true;
   private shownNotes?: Note[];
+  /** Si la lista del servidor se ha bajado entera alguna vez: sin eso, faltan notas. */
+  complete = false;
 
   private constructor(private db: PhoneDb) {}
 
   static async open(account: string): Promise<PhoneStore> {
     const store = new PhoneStore(new PhoneDb(account));
     await store.reload();
+    store.complete = !!(await store.get('pulled'));
     if (typeof BroadcastChannel !== 'undefined') {
       store.channel = new BroadcastChannel(CHANNEL);
       store.channel.onmessage = event => {
@@ -163,6 +166,12 @@ export class PhoneStore {
       );
     }
     return this.shownNotes;
+  }
+  /** Las que van a la papelera y el servidor aún no lo sabe. */
+  trashed(): Note[] {
+    return Array.from(this.queue.values())
+      .filter(entry => entry.trash)
+      .map(entry => this.over(this.copies.get(entry.id)?.note, entry));
   }
   note(id: string): Note | undefined {
     return this.notes().find(note => note.id === id);
@@ -441,6 +450,8 @@ export class PhoneStore {
     this.touched = touched;
     try {
       const list = await fetch();
+      const first = !this.complete;
+      this.complete = true;
       const news = new Map(list.map(note => [note.id, note]));
       const ids = Array.from(new Set([...Array.from(this.copies.keys()), ...news.keys()])).filter(
         id => !touched.has(id)
@@ -462,6 +473,7 @@ export class PhoneStore {
           } else if (!waiting.has(id)) tx.notes.delete(id);
         }
       });
+      if (first) await this.set('pulled', true);
     } finally {
       if (this.touched === touched) this.touched = undefined;
     }
@@ -483,6 +495,7 @@ export class PhoneStore {
       tx.kv.clear();
       tx.images.clear();
     });
+    this.complete = false;
     await this.reload();
   }
 }

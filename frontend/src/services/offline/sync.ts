@@ -21,6 +21,8 @@ export interface SyncEvents {
   shared?: (id: string) => void;
   /** Se creó, pero no pudo entrar en su carpeta. */
   folderFailed?: (id: string) => void;
+  /** Una nota nueva ya está en su carpeta. */
+  placed?: (id: string, folder: string) => void;
 }
 export interface SyncState {
   /** Si la última petición llegó al servidor. */
@@ -123,6 +125,7 @@ async function step(store: PhoneStore, server: Server, id: string, events: SyncE
   if (entry.folder && !entry.trash) {
     try {
       await call(() => server.addToFolder(entry.folder!, id));
+      events.placed?.(id, entry.folder);
     } catch (error) {
       if (getErrorStatus(error) === undefined) throw error;
       events.folderFailed?.(id);

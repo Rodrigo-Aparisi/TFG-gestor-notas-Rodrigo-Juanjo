@@ -33,7 +33,7 @@ const titles = () =>
 
 beforeEach(async () => {
   server = new FakeServer();
-  events = { moved: vi.fn(), shared: vi.fn(), folderFailed: vi.fn() };
+  events = { moved: vi.fn(), shared: vi.fn(), folderFailed: vi.fn(), placed: vi.fn() };
   await start();
 });
 afterEach(async () => {
