@@ -142,7 +142,8 @@ const Groups: React.FC = () => {
   const [transferRequest, setTransferRequest] = useState(0);
   const [transferTarget, setTransferTarget] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'notes' | 'members'>('notes');
-  useEffect(() => {
+  // Antes de pintar el grupo: con useEffect, un toque rápido en "Miembros" se perdía.
+  useLayoutEffect(() => {
     setTransferTarget(null);
     setActiveTab('notes');
   }, [selectedGroup?.id]);

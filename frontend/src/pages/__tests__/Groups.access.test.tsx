@@ -135,6 +135,31 @@ async function openManaged(owner = true) {
   await screen.findByRole('heading', { name: 'A' });
 }
 
+it('pulsar Miembros nada más aparecer el grupo no se pierde', async () => {
+  vi.mocked(api.get).mockImplementation(async url => ({
+    data: url === '/user-groups' ? { groups: [managedGroup()] } : { notes: [] },
+  }));
+  // Un equipo lento: React deja paso entre pintar y correr los efectos.
+  let clock = performance.now();
+  const slow = vi.spyOn(performance, 'now').mockImplementation(() => (clock += 6));
+  // Pulsa en cuanto la pestaña entra en la página, antes de que corra nada más.
+  let pressed = false;
+  const watcher = new MutationObserver(() => {
+    const tab = screen.queryByText('Miembros');
+    if (!tab || pressed) return;
+    pressed = true;
+    tab.click();
+  });
+  watcher.observe(document.body, { childList: true, subtree: true });
+  render(
+    <MemoryRouter initialEntries={['/groups?group=A']}>
+      <Groups />
+    </MemoryRouter>
+  );
+  expect(await screen.findByRole('button', { name: 'Eliminar' })).toBeVisible();
+  watcher.disconnect();
+  slow.mockRestore();
+});
 it('no retira un miembro si cambia el grupo mientras se confirma', async () => {
   vi.mocked(api.get).mockImplementation(async url => ({
     data: url === '/user-groups' ? { groups: [managedGroup(), group('B')] } : { notes: [] },
