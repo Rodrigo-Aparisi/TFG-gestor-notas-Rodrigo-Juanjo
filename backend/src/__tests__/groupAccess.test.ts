@@ -3,7 +3,6 @@ import request from 'supertest';
 import userGroups from '../routes/userGroupsRoutes';
 import personalGroups from '../routes/noteGroupRoutes';
 import { pool } from '../database';
-import { upload, deleteImage } from '../middleware/upload';
 import { errorHandler } from '../middleware/errorHandler';
 jest.mock('../database', () => ({ pool: { query: jest.fn(), connect: jest.fn() } }));
 jest.mock('../middleware/auth', () => ({
@@ -12,17 +11,6 @@ jest.mock('../middleware/auth', () => ({
     next();
   },
 }));
-jest.mock('../middleware/upload', () => {
-  const parser = jest.fn((req, _res, next) => {
-    req.file = { filename: 'prueba.png', path: '/archivo-sintetico' };
-    next();
-  });
-  return {
-    upload: { single: () => parser },
-    handleMulterError: (_req: unknown, _res: unknown, next: () => void) => next(),
-    deleteImage: jest.fn().mockResolvedValue(undefined),
-  };
-});
 const group = '550e8400-e29b-41d4-a716-446655440001';
 const actor = '550e8400-e29b-41d4-a716-446655440002';
 const noteId = '550e8400-e29b-41d4-a716-446655440003';
@@ -35,7 +23,6 @@ const note = {
   images: [image],
   is_pinned: true,
 };
-const parser = upload.single('image') as jest.Mock;
 const query = pool.query as jest.Mock;
 let member = false;
 const app = express();
@@ -45,8 +32,6 @@ app.use('/api/groups', personalGroups);
 app.use(errorHandler);
 beforeEach(() => {
   member = false;
-  parser.mockClear();
-  (deleteImage as jest.Mock).mockClear();
   query.mockReset().mockImplementation(async (sql: string) => {
     if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(sql) || sql.startsWith('SET LOCAL')) {
       return { rows: [], rowCount: 0 };
@@ -96,7 +81,6 @@ it.each(['put', 'delete', 'patch'] as const)('autor expulsado recibe 403 en %s',
     .send(method === 'put' ? { title: 'Editada' } : {});
   expect(response.status).toBe(403);
   expect(query.mock.calls.some(([sql]) => /UPDATE|DELETE/.test(sql))).toBe(false);
-  expect(deleteImage).not.toHaveBeenCalled();
 });
 
 it.each(['put', 'delete', 'patch'] as const)(
@@ -114,7 +98,6 @@ it.each(['put', 'delete', 'patch'] as const)(
     expect(query.mock.calls.some(([sql]) => /UPDATE|DELETE/.test(sql))).toBe(true);
     if (method === 'delete') {
       expect(pool.connect).toHaveBeenCalledTimes(1);
-      expect(deleteImage).not.toHaveBeenCalled();
     }
   }
 );
@@ -124,7 +107,6 @@ it('alias de borrado por índice no existe para ningún actor', async () => {
   expect((await request(app).delete(route)).status).toBe(404);
   member = true;
   expect((await request(app).delete(route)).status).toBe(404);
-  expect(deleteImage).not.toHaveBeenCalled();
 });
 
 it.each(['/api/groups/notes/upload-image', '/api/user-groups/notes/upload-image'])(
@@ -132,6 +114,5 @@ it.each(['/api/groups/notes/upload-image', '/api/user-groups/notes/upload-image'
   async path => {
     member = true;
     expect((await request(app).post(path).send({})).status).toBe(404);
-    expect(parser).not.toHaveBeenCalled();
   }
 );

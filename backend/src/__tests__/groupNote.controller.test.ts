@@ -15,14 +15,6 @@ jest.mock('../attachments/runtime', () => ({
 
 // backend/src/__tests__/groupNote.controller.test.ts
 jest.mock('../database', () => ({ pool: { query: jest.fn() } }));
-jest.mock('../utils/urlHelpers', () => ({
-  getGroupNoteImageUrl: jest.fn(url => url),
-  isGroupNoteImageUrl: jest.fn(() => true),
-}));
-jest.mock('../middleware/upload', () => ({
-  deleteImage: jest.fn().mockResolvedValue(undefined),
-  RequestWithFile: {},
-}));
 jest.mock('../config/logger', () => ({
   logger: { info: jest.fn(), error: jest.fn(), warn: jest.fn(), debug: jest.fn() },
   default: { info: jest.fn(), error: jest.fn(), warn: jest.fn(), debug: jest.fn() },

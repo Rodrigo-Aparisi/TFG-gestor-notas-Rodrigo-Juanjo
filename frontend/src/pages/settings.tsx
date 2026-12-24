@@ -365,7 +365,7 @@ const Settings = () => {
               )}
             </div>
             <div className="profile-section">
-              <label>Imagen de perfil</label>
+              <span>Imagen de perfil</span>
               <div className="profile-image-container">
                 {profileImageUrl && !imageError ? (
                   <PrivateImage

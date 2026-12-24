@@ -1,16 +1,9 @@
 import request from 'supertest';
 import express, { Request, Response } from 'express';
 import { errorHandler, notFoundHandler } from '../middleware/errorHandler';
-import {
-  validateSafePath,
-  safeDeleteFile,
-  isSafeFilename,
-  extractSafeRelativePath,
-} from '../utils/pathHelpers';
 import { logger } from '../config/logger';
 import contact from '../routes/contact';
 import { emailService } from '../services/emailService';
-import fs from 'fs';
 jest.mock('../config/logger', () => ({ logger: { error: jest.fn(), warn: jest.fn() } }));
 jest.mock('../services/emailService', () => ({ emailService: { sendContactEmail: jest.fn() } }));
 jest.mock('../middleware/rateLimiter', () => ({
@@ -51,25 +44,5 @@ it('un fallo SMTP de contacto tampoco se devuelve al cliente', async () => {
     expect(JSON.stringify([response.body, spy.mock.calls])).not.toContain(marker);
   } finally {
     spy.mockRestore();
-  }
-});
-it('los rechazos de paths y los fallos de unlink conservan categoría sin path ni error', async () => {
-  const unlink = jest
-    .spyOn(fs.promises, 'unlink')
-    .mockRejectedValueOnce(Object.assign(new Error(marker), { detail: marker }));
-  try {
-    expect(validateSafePath('../' + marker, '/uploads')).toBeNull();
-    expect(isSafeFilename('../' + marker)).toBe(false);
-    expect(extractSafeRelativePath('/uploads/../' + marker)).toBeNull();
-    expect(await safeDeleteFile(marker + '.png', '/uploads')).toBe(false);
-    expect(logger.error).toHaveBeenCalledWith('Error deleting file');
-    expect(
-      JSON.stringify([
-        (logger.warn as jest.Mock).mock.calls,
-        (logger.error as jest.Mock).mock.calls,
-      ])
-    ).not.toContain(marker);
-  } finally {
-    unlink.mockRestore();
   }
 });

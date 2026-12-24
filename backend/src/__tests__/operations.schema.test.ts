@@ -6,7 +6,6 @@ import {
   updateReminderStatusSchema,
 } from '../validation/schemas/reminder.schema';
 import { moveNoteToGroupSchema } from '../validation/schemas/note.schema';
-import { getGroupNoteImageUrl } from '../utils/urlHelpers';
 const id = '550e8400-e29b-41d4-a716-446655440000';
 it.each([
   [s.sharedEditBody, { images: [] }],
@@ -70,7 +69,7 @@ it('rechaza grupo vacío después del trim y conserva contraseña antigua', () =
   expect(loginSchema.parse({ email: 'a@example.test', password: ' abc ' }).password).toBe(' abc ');
 });
 it('valida una imagen absoluta sin alterar lo que se guarda', () => {
-  const image = getGroupNoteImageUrl('persistida.png');
+  const image = 'http://localhost:3001/uploads/group-note-images/persistida.png';
   expect(s.groupNoteCreateBody.safeParse({ title: 'Nota', images: [image] }).success).toBe(false);
   expect(s.groupNoteUpdateBody.safeParse({ images: [image] }).success).toBe(false);
   expect(

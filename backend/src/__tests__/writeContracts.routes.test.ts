@@ -14,19 +14,6 @@ jest.mock('../middleware/auth', () => ({
     next();
   },
 }));
-jest.mock('../middleware/upload', () => ({
-  ...jest.requireActual('../middleware/upload'),
-  upload: {
-    single: () => (_req: express.Request, _res: express.Response, next: express.NextFunction) =>
-      next(),
-  },
-  profileImageUpload: {
-    single: () => (_req: express.Request, _res: express.Response, next: express.NextFunction) =>
-      next(),
-  },
-  handleMulterError: (_req: express.Request, _res: express.Response, next: express.NextFunction) =>
-    next(),
-}));
 const id = '550e8400-e29b-41d4-a716-446655440000';
 const app = express();
 app.use(express.json());

@@ -29,14 +29,6 @@ export function getAppUrl(): string {
 }
 
 /**
- * Gets the secondary app URL (used for image uploads in group notes)
- * @returns Secondary URL or base server URL
- */
-export function getAppUrl2(): string {
-  return process.env.APP_URL_2 || getBaseServerUrl();
-}
-
-/**
  * Builds a full URL for a profile image
  * @param relativePath - Relative path like "/profile-images/photo.jpg"
  * @returns Full URL (e.g., "http://localhost:3001/profile-images/photo.jpg")
@@ -50,40 +42,6 @@ export function getProfileImageUrl(relativePath: string | null | undefined): str
   // Handle both "/profile-images/..." and "profile-images/..." formats
   const cleanPath = relativePath.startsWith('/') ? relativePath : `/${relativePath}`;
   return `${baseUrl}${cleanPath}`;
-}
-
-/**
- * Builds a full URL for a group note image
- * @param filename - Image filename
- * @returns Full URL for the group note image
- */
-export function getGroupNoteImageUrl(filename: string): string {
-  const baseUrl = getAppUrl2();
-  return `${baseUrl}/uploads/group-note-images/${filename}`;
-}
-
-/**
- * Checks if a URL is a group note image URL
- * @param url - URL to check
- * @returns True if URL points to group note images
- */
-export function isGroupNoteImageUrl(url: string): boolean {
-  const baseUrl = getAppUrl2();
-  return url.startsWith(`${baseUrl}/uploads/group-note-images/`);
-}
-
-/**
- * Extracts filename from a group note image URL
- * @param url - Full image URL
- * @returns Filename or null if not a valid group note image URL
- */
-export function extractGroupNoteImageFilename(url: string): string | null {
-  if (!isGroupNoteImageUrl(url)) {
-    return null;
-  }
-
-  const parts = url.split('/');
-  return parts[parts.length - 1] || null;
 }
 
 /**

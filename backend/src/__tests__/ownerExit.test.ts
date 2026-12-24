@@ -10,11 +10,6 @@ jest.mock('../middleware/auth', () => ({
     next();
   },
 }));
-jest.mock('../middleware/upload', () => ({
-  upload: { single: () => (_req: unknown, _res: unknown, next: () => void) => next() },
-  handleMulterError: (_req: unknown, _res: unknown, next: () => void) => next(),
-  deleteImage: jest.fn(),
-}));
 const owner = '550e8400-e29b-41d4-a716-446655440001';
 const member = '550e8400-e29b-41d4-a716-446655440002';
 const group = '550e8400-e29b-41d4-a716-446655440003';

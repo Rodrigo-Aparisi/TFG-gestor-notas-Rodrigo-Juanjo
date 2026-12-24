@@ -26,7 +26,6 @@ beforeEach(() => {
  */
 
 import { Request, Response, NextFunction } from 'express';
-import { safeDeleteFile } from '../utils/pathHelpers';
 import { accountController } from '../controllers/accountController';
 import { NotFoundError, ForbiddenError, BadRequestError } from '../errors/AppError';
 
@@ -39,11 +38,6 @@ jest.mock('bcrypt', () => ({
 // Mock the database
 jest.mock('../database', () => ({
   pool: { query: jest.fn(), connect: jest.fn() },
-}));
-
-jest.mock('../utils/pathHelpers', () => ({
-  safeDeleteFile: jest.fn().mockResolvedValue(true),
-  extractSafeRelativePath: jest.fn((p: string) => p),
 }));
 
 jest.mock('../utils/urlHelpers', () => ({
@@ -234,19 +228,6 @@ describe('accountController.deleteAccount', () => {
     });
     expect(next).not.toHaveBeenCalled();
     expect(res.clearCookie).not.toHaveBeenCalled();
-    expect(safeDeleteFile).not.toHaveBeenCalled();
-  });
-
-  it('borra el perfil en la misma raíz que Multer y el estático', async () => {
-    jest.mocked(deleteAccountSafely).mockResolvedValueOnce(null);
-    const next = mockNext();
-    await accountController.deleteAccount(
-      authReq({ password: 'CorrectPass1' }) as Request,
-      mockRes() as Response,
-      next
-    );
-    expect(next).not.toHaveBeenCalled();
-    expect(safeDeleteFile).not.toHaveBeenCalled();
   });
 
   it('calls next with an error when password is missing from the body', async () => {
@@ -291,6 +272,5 @@ describe('accountController.deleteAccount', () => {
     );
     expect(next).not.toHaveBeenCalled();
     expect(res.clearCookie).toHaveBeenCalled();
-    expect(safeDeleteFile).not.toHaveBeenCalled();
   });
 });
