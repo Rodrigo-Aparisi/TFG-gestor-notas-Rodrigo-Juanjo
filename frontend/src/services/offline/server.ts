@@ -1,6 +1,6 @@
 import type { Note } from '../../types';
 import { noteSaveError } from '../../utils/apiError';
-import api from '../api';
+import api, { calendarService, noteService } from '../api';
 import type { SavedNote } from './store';
 import type { Server } from './sync';
 
@@ -29,4 +29,11 @@ export const server: Server = {
   addToFolder: async (groupId, noteId) => {
     await api.post('/groups/add-note', { groupId, noteId }, options);
   },
+};
+
+/** Las listas que se guardan enteras, con la clave que les dan las pantallas que las enseñan. */
+export const lists: Record<string, () => Promise<unknown>> = {
+  folders: () => noteService.getGroups(),
+  reminders: () => calendarService.getPending(),
+  trash: () => noteService.getTrashNotes(),
 };

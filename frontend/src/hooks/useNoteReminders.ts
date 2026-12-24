@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { byDate, isPending } from '../components/Reminders/reminderDates';
 import { calendarService } from '../services/api';
+import { cached } from '../services/offline/phone';
 import { isSessionClosedError, tokenStore } from '../services/tokenStore';
 import type { Reminder } from '../types';
+import { useBackOnline } from './usePhone';
 import { useReminderActions, useReminderChanges, type Change } from './useReminderActions';
 
 type Items = ReadonlyMap<string, Reminder>;
@@ -30,7 +32,11 @@ export function useNoteReminders(noteId: string | null) {
     const current = () => mine === request.current && epoch === tokenStore.epoch();
     const seen = changes.current;
     try {
-      const reminders = await calendarService.getNoteReminders(id);
+      const reminders = await cached(
+        'reminders',
+        () => calendarService.getNoteReminders(id),
+        (saved: { reminders: Reminder[] }) => saved.reminders.filter(one => one.noteId === id)
+      );
       if (!current()) return;
       if (seen !== changes.current) return await load();
       setList({ noteId: id, items: new Map(reminders.map(one => [one.id, one])) });
@@ -49,6 +55,7 @@ export function useNoteReminders(noteId: string | null) {
       request.current += 1;
     };
   }, [load, noteId]);
+  useBackOnline(load);
 
   const apply = useCallback(({ reminder, next, removedId }: Change) => {
     changes.current += 1;

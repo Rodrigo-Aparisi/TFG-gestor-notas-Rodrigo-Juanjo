@@ -3,6 +3,7 @@ import { useFolders } from '../../contexts/FoldersContext';
 import { useKeepFocus } from '../../hooks/useKeepFocus';
 import type { NoteRemindersData } from '../../hooks/useNoteReminders';
 import { useNow } from '../../hooks/useNow';
+import { usePhone } from '../../hooks/usePhone';
 import type { ReminderDraft } from '../Reminders/reminderForm';
 import { EMPTY_DRAFT, QuickAdd } from '../Reminders/QuickAdd';
 import { dayOf } from '../Reminders/reminderDates';
@@ -27,6 +28,7 @@ export function NoteReminders({ noteId, data, onOpen, onNew }: NoteRemindersProp
   const root = useRef<HTMLElement>(null);
   useKeepFocus(root, '.reminder-check, .quick-add > input');
   const { reminders, failed } = data;
+  const offline = usePhone().progress?.reachable === false;
 
   return (
     <section
@@ -61,7 +63,7 @@ export function NoteReminders({ noteId, data, onOpen, onNew }: NoteRemindersProp
           </ul>
         </>
       )}
-      {failed && (
+      {failed && !offline && (
         <p role="alert" className="note-reminders-error">
           No se pudieron cargar los recordatorios.{' '}
           <button type="button" className="pill" onClick={() => void data.reload()}>
@@ -69,19 +71,24 @@ export function NoteReminders({ noteId, data, onOpen, onNew }: NoteRemindersProp
           </button>
         </p>
       )}
-      <QuickAdd
-        draft={quick}
-        day={today}
-        today={today}
-        wide
-        submitLabel="Añadir"
-        onChange={setQuick}
-        onSave={input => data.create({ ...input, noteId })}
-        onMore={() => {
-          setQuick(EMPTY_DRAFT);
-          onNew({ title: quick.title.trim(), day: quick.day ?? today });
-        }}
-      />
+      {/* Lo que ya se estuviera escribiendo no desaparece al perder la conexión. */}
+      {offline && !quick.title.trim() ? (
+        <p className="note-reminders-offline">Para añadir recordatorios hace falta conexión.</p>
+      ) : (
+        <QuickAdd
+          draft={quick}
+          day={today}
+          today={today}
+          wide
+          submitLabel="Añadir"
+          onChange={setQuick}
+          onSave={input => data.create({ ...input, noteId })}
+          onMore={() => {
+            setQuick(EMPTY_DRAFT);
+            onNew({ title: quick.title.trim(), day: quick.day ?? today });
+          }}
+        />
+      )}
     </section>
   );
 }

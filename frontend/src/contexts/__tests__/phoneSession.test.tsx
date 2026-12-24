@@ -194,6 +194,37 @@ it('sin conexión, una lectura sale de la última que se guardó', async () => {
   await expect(cached('papelera', failing)).rejects.toMatchObject({ response: { status: 403 } });
 });
 
+it('las listas de otras pantallas se guardan sin haberlas abierto', async () => {
+  localStorage.setItem(FLAG, 'on');
+  const reminder = (id: string, noteId: string | null) => ({ id, noteId, title: id, dateTime: at });
+  reply = config => {
+    if (config.url?.endsWith('reminders/pending')) {
+      const reminders = [reminder('r1', 'n1'), reminder('r2', null)];
+      return { status: 200, data: { reminders, more: false } };
+    }
+    if (config.url?.endsWith('trash')) return { status: 200, data: { notes: [note] } };
+    return online(config);
+  };
+  mount();
+  await waitFor(() => expect(shows()).toBe('u1'));
+  const { store } = await phone.ready();
+  await waitFor(async () => {
+    expect(await store!.get('trash')).toMatchObject({ notes: [{ id: 'n1' }] });
+    expect(await store!.get('reminders')).toMatchObject({
+      reminders: [{ id: 'r1' }, { id: 'r2' }],
+    });
+  });
+  // Los de una nota salen de la lista de todos, que se queda como estaba.
+  const failing = () => Promise.reject(new AxiosError('Network Error', 'ERR_NETWORK'));
+  const ofNote = await cached<{ id: string }[], { reminders: { id: string; noteId: string }[] }>(
+    'reminders',
+    failing,
+    saved => saved.reminders.filter(one => one.noteId === 'n1')
+  );
+  expect(ofNote.map(one => one.id)).toEqual(['r1']);
+  expect(await store!.get('reminders')).toMatchObject({ reminders: [{ id: 'r1' }, { id: 'r2' }] });
+});
+
 it('la cuenta que entra no ve la copia de la anterior', async () => {
   const other = new PhoneDb('u2');
   await other.run(['notes'], 'readwrite', async tx => {

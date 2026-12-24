@@ -108,6 +108,18 @@ export function NoteEditor<T extends DraftNote>({
     },
     []
   );
+  // En un teléfono, la app que pasa a segundo plano puede no volver: no se espera para guardar.
+  useEffect(() => {
+    const hidden = () => {
+      if (document.visibilityState === 'hidden') save();
+    };
+    document.addEventListener('visibilitychange', hidden);
+    window.addEventListener('pagehide', save);
+    return () => {
+      document.removeEventListener('visibilitychange', hidden);
+      window.removeEventListener('pagehide', save);
+    };
+  }, [save]);
   const change = (field: 'title' | 'content', value: string) => {
     drafts.setField(note, field, value);
     clearTimeout(timer.current);

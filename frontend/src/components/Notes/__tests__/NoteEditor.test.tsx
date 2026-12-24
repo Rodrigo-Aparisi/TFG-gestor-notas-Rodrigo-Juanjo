@@ -104,6 +104,28 @@ describe('escribir', () => {
     expect(screen.getByText('Guardado')).toBeInTheDocument();
   });
 
+  it.each([
+    [
+      'pasar a segundo plano',
+      () => {
+        vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+        document.dispatchEvent(new Event('visibilitychange'));
+      },
+    ],
+    ['cerrar la página', () => window.dispatchEvent(new Event('pagehide'))],
+  ])('al %s guarda sin esperar', async (_, leave) => {
+    vi.useFakeTimers();
+    const save = saved();
+    render(<Page save={save} />);
+    writeNote('Pan y');
+    await act(async () => leave());
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0]![1]).toMatchObject({ content: 'Pan y' });
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(save).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+  });
+
   it('Enter en el título pasa al texto', async () => {
     render(<Page save={saved()} />);
     await userEvent.type(title(), '{Enter}');

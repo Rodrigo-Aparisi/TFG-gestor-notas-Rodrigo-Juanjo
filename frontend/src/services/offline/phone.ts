@@ -5,7 +5,7 @@ import { sessionClosedError, tokenStore } from '../tokenStore';
 import { destroyDb } from './db';
 import { ImageKeeper } from './images';
 import { phoneSession, unanswered } from './phoneSession';
-import { server } from './server';
+import { lists, server } from './server';
 import { PhoneStore } from './store';
 import { type Server, Sync, type SyncEvents } from './sync';
 
@@ -41,14 +41,18 @@ const set = (next: PhoneState) => {
 /** Lo que las pantallas hacen con lo que descubre la subida. */
 export const phoneEvents: SyncEvents = {};
 
-/** El servidor, solo mientras siga abierta la sesión con la que se encendió la copia. */
-function during(version: string, epoch: number): Server {
-  const check =
-    <A extends unknown[], T>(call: (...args: A) => Promise<T>) =>
-    async (...args: A): Promise<T> => {
+type Check = <A extends unknown[], T>(
+  call: (...args: A) => Promise<T>
+) => (...args: A) => Promise<T>;
+/** Solo se llama al servidor mientras siga abierta la sesión con la que se encendió la copia. */
+function during(version: string, epoch: number): Check {
+  return call =>
+    async (...args) => {
       if (version !== sessionVersion() || epoch !== tokenStore.epoch()) throw sessionClosedError();
       return call(...args);
     };
+}
+function checked(check: Check): Server {
   return {
     list: check(server.list),
     create: check(server.create),
@@ -65,20 +69,43 @@ const keepImages = () => {
     if (store?.isOpen) clientLogger.error('No se pudieron guardar las imágenes', error);
   });
 };
+const LISTS_EVERY = 60_000;
+/**
+ * Carpetas, recordatorios y papelera se guardan aunque nadie haya abierto aún su pantalla. Se piden
+ * con las notas, y no más de una vez por minuto.
+ */
+function listKeeper(store: PhoneStore, check: Check) {
+  let kept = 0;
+  return () => {
+    const pulled = store.pulledAt ?? 0;
+    if (pulled < kept + LISTS_EVERY) return;
+    kept = pulled;
+    for (const [key, load] of Object.entries(lists)) {
+      void check(load)()
+        .then(value => (store.isOpen ? store.set(key, value) : undefined))
+        .catch(error => {
+          // A la próxima bajada se vuelve a intentar.
+          kept = 0;
+          if (store.isOpen && !unanswered(error))
+            clientLogger.error('No se pudo guardar una lista en el teléfono', error);
+        });
+    }
+  };
+}
 const pull = () => void state.sync?.request({ pull: true });
 const visible = () => {
   if (document.visibilityState === 'visible') pull();
 };
 
 async function open(account: string, opening: PhoneState) {
-  const remote = during(sessionVersion(), tokenStore.epoch());
+  const check = during(sessionVersion(), tokenStore.epoch());
   try {
     const store = await PhoneStore.open(account);
     if (state !== opening) {
       store.close();
       return;
     }
-    const sync = new Sync(store, remote, {
+    const sync = new Sync(store, checked(check), {
       moved: (id, newId) => phoneEvents.moved?.(id, newId),
       shared: id => phoneEvents.shared?.(id),
       folderFailed: id => phoneEvents.folderFailed?.(id),
@@ -87,9 +114,13 @@ async function open(account: string, opening: PhoneState) {
     localStorage.setItem(FLAG + account, 'on');
     const images = new ImageKeeper(store, () => phone.keepsImages());
     set({ mode: 'on', account, store, sync, images });
-    // Al terminar cada subida o bajada con conexión, las imágenes que falten.
+    const pulledBefore = store.pulledAt;
+    const keepLists = listKeeper(store, check);
+    // Al terminar cada subida o bajada con conexión, las listas y las imágenes que falten.
     sync.subscribe(() => {
-      if (sync.state.reachable && !sync.state.running) keepImages();
+      if (!sync.state.reachable || sync.state.running) return;
+      if (store.pulledAt !== pulledBefore) keepLists();
+      keepImages();
     });
     pull();
     // Sin esto, el navegador puede borrar la copia si al teléfono le falta sitio.
@@ -258,13 +289,18 @@ export function unlessOffline<T>(request: Promise<T>, empty: T): Promise<T> {
 const PATIENCE = 6000;
 /**
  * Una lectura que se guarda en el teléfono y, sin conexión, sale de lo guardado. Con mala
- * cobertura no se espera a que la petición falle si ya hay algo que enseñar.
+ * cobertura no se espera a que la petición falle si ya hay algo que enseñar. Con `pick`, lo pedido
+ * es solo una parte de lo guardado: se saca de ahí y no se guarda.
  */
-export async function cached<T>(key: string, request: () => Promise<T>): Promise<T> {
+export async function cached<T, S = T>(
+  key: string,
+  request: () => Promise<T>,
+  pick?: (saved: S) => T
+): Promise<T> {
   const { store, sync } = await phone.ready();
   if (!store || !sync) return request();
   const fresh = request().then(value => {
-    if (store.isOpen) void store.set(key, value).catch(() => undefined);
+    if (!pick && store.isOpen) void store.set(key, value).catch(() => undefined);
     return value;
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -275,11 +311,11 @@ export async function cached<T>(key: string, request: () => Promise<T>): Promise
     return await Promise.race([fresh, slow]);
   } catch (error) {
     if (!unanswered(error) || !store.isOpen) return fresh;
-    const saved = await store.get<T>(key).catch(() => undefined);
+    const saved = await store.get<T | S>(key).catch(() => undefined);
     if (saved === undefined) return fresh;
     fresh.catch(() => undefined);
     sync.lost();
-    return saved;
+    return pick ? pick(saved as S) : (saved as T);
   } finally {
     clearTimeout(timer);
   }

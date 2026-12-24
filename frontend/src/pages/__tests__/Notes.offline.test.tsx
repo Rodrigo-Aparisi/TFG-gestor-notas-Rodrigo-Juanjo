@@ -286,7 +286,9 @@ it('la franja y la cola dicen lo que falta por subir, y al volver avisa una vez'
   expect(await screen.findByText(/Tus notas, como estaban/)).toBeInTheDocument();
   fireEvent.click(await card('Compra'));
   await write('pan y leche');
-  await screen.findByText('Guardado en el teléfono');
+  await screen.findByText('en el teléfono');
+  expect(screen.getByText(/Para añadir recordatorios hace falta conexión/)).toBeInTheDocument();
+  expect(screen.queryByText(/No se pudieron cargar los recordatorios/)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Cerrar nota' }));
   await screen.findByText('Por subir');
   fireEvent.click(screen.getByRole('button', { name: /Sin conexión.*1 cambio por subir/ }));

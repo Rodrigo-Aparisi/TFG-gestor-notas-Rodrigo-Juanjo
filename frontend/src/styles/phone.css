@@ -315,3 +315,44 @@
   margin: 16px 0;
   color: var(--color-muted);
 }
+
+.saved-here > b {
+  font-weight: inherit;
+}
+
+.saved-here > svg {
+  margin-right: 6px;
+  color: var(--color-gold);
+  vertical-align: -1px;
+}
+
+/* En la cabecera de la nota apenas cabe: el dibujo del teléfono dice dónde. */
+@media (max-width: 768px) {
+  .note-editor-info .saved-here {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .note-editor-info .saved-here > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (max-width: 385px) {
+  .note-editor-info .saved-here > svg {
+    margin-right: 0;
+    font-size: 16px;
+  }
+
+  .note-editor-info .saved-here > b {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

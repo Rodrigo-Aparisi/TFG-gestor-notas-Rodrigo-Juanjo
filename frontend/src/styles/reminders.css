@@ -748,6 +748,12 @@
   font-size: 0.9rem;
 }
 
+.note-reminders-offline {
+  margin: 8px 0;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
 @media (max-width: 768px) {
   /* Una fila y media: se ve que hay más */
   .note-reminders > ul {

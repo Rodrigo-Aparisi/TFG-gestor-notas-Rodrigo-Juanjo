@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { DraftNote, draftStore } from '../../services/draftStore';
 import { NoteDrafts } from '../../hooks/useNoteDrafts';
+import { FaMobileAlt } from 'react-icons/fa';
 import { useUpload } from '../Phone/uploads';
 
 const SAVED_NOTICE_MS = 2000;
@@ -41,7 +42,11 @@ export default function SaveStatus<T extends DraftNote>({
     >
       {state === 'saving' && <p className="saving-indicator">Guardando...</p>}
       {stored && upload === 'waiting' && (
-        <p className="saving-indicator">Guardado en el teléfono</p>
+        <p className="saving-indicator saved-here">
+          <FaMobileAlt aria-hidden="true" />
+          <b>Guardado</b>
+          <span> en el teléfono</span>
+        </p>
       )}
       {stored && upload === 'uploading' && <p className="saving-indicator">Subiendo...</p>}
       {stored && upload === 'rejected' && <p role="alert">Guardado aquí, pero no se ha subido</p>}
