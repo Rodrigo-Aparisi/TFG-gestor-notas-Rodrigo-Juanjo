@@ -16,6 +16,7 @@ import {
   SessionIdentity,
   digest,
   opaque,
+  successorOf,
   mint,
   readAccess,
   sessionClock,
@@ -204,6 +205,13 @@ export function createSessionService(db: Pool, clock: () => Date = () => session
             !successor.consumed_at &&
             now.getTime() - r.consumed_at.getTime() <= 5000
           ) {
+            // La página pudo irse antes de recibir la llave nueva (dos recargas seguidas, mala
+            // cobertura): se le entrega otra vez la misma, y dos peticiones a la vez acaban igual.
+            const again = successorOf(raw, s.id);
+            if (digest(again) === successor.digest) {
+              return { value: await grant(c, u, s, again, now) };
+            }
+            // Llave emitida antes de este cambio, o con otro secreto: no se puede repetir.
             return { error: new ConflictError('Renovación en curso', 'REFRESH_CONFLICT') };
           }
           await c.query('UPDATE auth_sessions SET revoked_at=$2 WHERE id=$1', [s.id, now]);
@@ -211,7 +219,7 @@ export function createSessionService(db: Pool, clock: () => Date = () => session
           await c.query('DELETE FROM push_devices WHERE session_id=$1', [s.id]);
           return { error: denied() };
         }
-        const next = opaque(),
+        const next = successorOf(raw, s.id),
           nextDigest = digest(next);
         await c.query(
           'UPDATE auth_refresh_digests SET consumed_at=$2,successor_digest=$3 WHERE digest=$1',

@@ -58,17 +58,16 @@ it('login entrega acceso y ambas cookies, nunca refresh en el body', async () =>
   expect(cookies(a).join('\n')).toMatch(/Path=\/api\/media/);
   expect((await profile(a.body.token)).status).toBe(200);
 });
-it('rota y un conflicto no emite token ni modifica cookies', async () => {
+it('si la respuesta se pierde, repetir la cookie vieja entrega la misma llave nueva', async () => {
   const a = await actor(),
-    b = await refresh(refreshCookie(a)),
-    conflict = await refresh(refreshCookie(a));
-  expect(b.status).toBe(200);
-  expect(refreshCookie(b)).not.toBe(refreshCookie(a));
-  expect(conflict.status).toBe(409);
-  expect(conflict.body.error.code).toBe('REFRESH_CONFLICT');
-  expect(conflict.body.token).toBeUndefined();
-  expect(cookies(conflict)).toEqual([]);
-  expect(conflict.headers['retry-after']).toBe('1');
+    lost = await refresh(refreshCookie(a)),
+    again = await refresh(refreshCookie(a));
+  expect(again.status).toBe(200);
+  expect(refreshCookie(lost)).not.toBe(refreshCookie(a));
+  expect(refreshCookie(again)).toBe(refreshCookie(lost));
+  expect(cookies(again)).toHaveLength(2);
+  expect((await profile(again.body.token)).status).toBe(200);
+  expect((await refresh(refreshCookie(again))).status).toBe(200);
 });
 it('replay fuera de ventana revoca también el acceso ya emitido', async () => {
   const a = await actor(),
@@ -77,11 +76,11 @@ it('replay fuera de ventana revoca también el acceso ya emitido', async () => {
   expect((await refresh(refreshCookie(a))).status).toBe(401);
   expect((await profile(b.body.token)).status).toBe(401);
 });
-it('refresh simultáneo HTTP produce un 200 y un 409', async () => {
+it('refresh simultáneo HTTP: las dos pestañas acaban con la misma cookie', async () => {
   const a = await actor();
-  const r = await Promise.all([refresh(refreshCookie(a)), refresh(refreshCookie(a))]);
-  expect(r.map(v => v.status).sort()).toEqual([200, 409]);
-  expect(cookies(r.find(v => v.status === 409)!)).toEqual([]);
+  const [first, second] = await Promise.all([refresh(refreshCookie(a)), refresh(refreshCookie(a))]);
+  expect([first.status, second.status]).toEqual([200, 200]);
+  expect(refreshCookie(first)).toBe(refreshCookie(second));
 });
 it('rollback de rotación HTTP conserva cookie anterior y no entrega ninguna nueva', async () => {
   const a = await actor();
