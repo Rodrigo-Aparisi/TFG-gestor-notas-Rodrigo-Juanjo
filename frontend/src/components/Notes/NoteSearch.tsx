@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { FaTimes } from 'react-icons/fa';
 import { useNoteLinks } from '../../hooks/useNoteLinks';
 import { noteService } from '../../services/api';
@@ -17,15 +17,22 @@ interface NoteSearchProps {
   onCancel?: () => void;
   /** La nota desde la que se busca. */
   exclude?: string;
+  /** Las notas entre las que buscar, si ya se tienen: así vale sin conexión. */
+  notes?: Note[];
+  /** Lo que se dice de cada una debajo de su nombre. */
+  detail?: (note: Note) => ReactNode;
 }
 
 /** Buscar una nota propia para enlazarla. */
-export function NoteSearch({ onPick, onCancel, exclude }: NoteSearchProps) {
+export function NoteSearch({ onPick, onCancel, exclude, notes: given, detail }: NoteSearchProps) {
   useNoteLinks();
-  const [notes, setNotes] = useState<Note[] | null>(null);
+  const [loaded, setNotes] = useState<Note[] | null>(null);
+  const notes = given ?? loaded;
+  const ready = !!given;
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   useEffect(() => {
+    if (ready) return;
     let here = true;
     noteService
       .getNotes()
@@ -39,9 +46,12 @@ export function NoteSearch({ onPick, onCancel, exclude }: NoteSearchProps) {
     return () => {
       here = false;
     };
-  }, []);
+  }, [ready]);
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => input.current?.focus(), []);
+  // Con la lista ya a la vista no se abre el teclado del móvil, que la taparía.
+  useEffect(() => {
+    if (!ready) input.current?.focus();
+  }, [ready]);
   const query = plain(search.trim());
   const found = notes?.filter(
     note => note.id !== exclude && plain(noteSearchText(note)).includes(query)
@@ -53,7 +63,7 @@ export function NoteSearch({ onPick, onCancel, exclude }: NoteSearchProps) {
         <input
           ref={input}
           type="search"
-          data-autofocus=""
+          data-autofocus={ready ? undefined : ''}
           aria-label="Buscar la nota"
           placeholder="Buscar en tus notas"
           value={search}
@@ -93,6 +103,7 @@ export function NoteSearch({ onPick, onCancel, exclude }: NoteSearchProps) {
             <li key={note.id}>
               <button type="button" onClick={() => onPick(note)}>
                 {noteTitle(note)}
+                {detail?.(note)}
               </button>
             </li>
           ))}

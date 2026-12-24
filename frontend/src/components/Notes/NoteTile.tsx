@@ -22,6 +22,8 @@ export interface NoteTileProps {
   background?: string | null;
   /** De quién es, o qué se puede hacer con ella. */
   footer?: React.ReactNode;
+  /** Botones propios, debajo de todo. */
+  actions?: React.ReactNode;
   pinned?: boolean;
   onTogglePin?: () => void;
   menu?: ActionMenuItem[];
@@ -72,6 +74,7 @@ export default function NoteTile({
   accent,
   background,
   footer,
+  actions,
   pinned = false,
   onTogglePin,
   menu = [],
@@ -163,6 +166,7 @@ export default function NoteTile({
         )}
         {footer}
       </div>
+      {actions}
     </div>
   );
 }

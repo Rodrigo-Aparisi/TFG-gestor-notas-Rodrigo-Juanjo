@@ -8,6 +8,7 @@ import {
   FaStickyNote,
   FaTrash,
   FaUsers,
+  FaInbox,
 } from 'react-icons/fa';
 import { usePhone } from '../../hooks/usePhone';
 import { installed } from '../../services/offline/phone';
@@ -46,6 +47,14 @@ export function Sidebar({ page, onNewNote, week }: BarProps) {
       >
         <FaStickyNote aria-hidden />
         <span className="nav-name">Todas las notas</span>
+      </Link>
+      <Link
+        to="/notes?group=inbox"
+        className="nav-item"
+        aria-current={current(page === '/notes' && activeGroup === 'inbox')}
+      >
+        <FaInbox aria-hidden />
+        <span className="nav-name">Bandeja</span>
       </Link>
 
       <div className="sidebar-section">

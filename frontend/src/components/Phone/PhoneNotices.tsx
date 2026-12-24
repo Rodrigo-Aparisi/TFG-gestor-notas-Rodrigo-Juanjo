@@ -39,13 +39,17 @@ export function PhoneNotices() {
 /** Dice cómo ha acabado lo que se esperaba, y deja de esperarlo. */
 function tell(store: PhoneStore, watched: Set<string>, openNote: (id: string) => void) {
   let done = 0;
+  let captured = 0;
   const clashes: string[] = [];
   watched.forEach(id => {
     const entry = store.entry(id);
     if (entry && !isClash(entry)) return;
     watched.delete(id);
     if (entry) clashes.push(id);
-    else done += 1;
+    else {
+      done += 1;
+      if (store.note(id)?.inbox) captured += 1;
+    }
   });
   const left = store.pending().length;
   if (clashes.length) {
@@ -69,7 +73,10 @@ function tell(store: PhoneStore, watched: Set<string>, openNote: (id: string) =>
       { id: TOAST, duration: 8000, style: { maxWidth: 'min(26rem, calc(100vw - 1rem))' } }
     );
   } else if (done) {
-    const text = `${changes(done)} ${done === 1 ? 'subido' : 'subidos'}`;
+    const text =
+      captured === done
+        ? `${done} ${done === 1 ? 'captura subida' : 'capturas subidas'}`
+        : `${changes(done)} ${done === 1 ? 'subido' : 'subidos'}`;
     toast.success(left ? text : `${text}. Todo al día`, { id: TOAST });
   }
 }

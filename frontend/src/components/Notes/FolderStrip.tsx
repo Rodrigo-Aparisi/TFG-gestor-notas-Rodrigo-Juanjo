@@ -6,7 +6,7 @@ import { ownFolders } from './FolderMenu';
 import { FoldersStatus } from './FoldersStatus';
 
 /** Las carpetas en el móvil: una tira sobre las notas que se desliza con el dedo. */
-export function FolderStrip() {
+export function FolderStrip({ captured = 0 }: { captured?: number }) {
   const { groups, activeGroup, newFolder } = useFolders();
   const own = ownFolders(groups);
   const strip = useRef<HTMLElement>(null);
@@ -20,6 +20,10 @@ export function FolderStrip() {
 
   return (
     <nav ref={strip} className="folder-strip" aria-label="Carpetas">
+      <Link to="/notes?group=inbox" aria-current={activeGroup === 'inbox' ? 'page' : undefined}>
+        Bandeja
+        {captured > 0 && <span className="inbox-count">{captured}</span>}
+      </Link>
       <Link to="/notes" aria-current={activeGroup === 'main' ? 'page' : undefined}>
         Todas
       </Link>

@@ -69,7 +69,7 @@ const BulkActionsMenu: React.FC<BulkActionsMenuProps> = ({
         )}
 
         {/* Sacar de la carpeta que se está viendo */}
-        {activeGroup !== 'main' && activeGroup !== 'trash' && (
+        {!['main', 'trash', 'inbox'].includes(activeGroup) && (
           <button
             className="remove-from-group-button"
             onClick={() => onRemoveFromGroup(activeGroup)}

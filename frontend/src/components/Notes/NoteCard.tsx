@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNotesContext } from '../../contexts/NotesContext';
 import { Note } from '../../types';
+import { InboxActions } from '../Inbox/InboxActions';
 import NoteTile from './NoteTile';
 
 /** Una nota propia en la lista. */
@@ -19,6 +20,7 @@ const NoteCard: React.FC<{ note: Note; row?: boolean; current?: boolean }> = ({
     handleExportNote,
     handleToggleMark,
     handleTogglePin,
+    inbox,
   } = useNotesContext();
   const accent =
     activeGroup === 'main' ? undefined : groups.find(group => group.id === activeGroup)?.color;
@@ -41,6 +43,7 @@ const NoteCard: React.FC<{ note: Note; row?: boolean; current?: boolean }> = ({
           {folder.name}
         </span>
       ))}
+      actions={note.inbox && inbox && !selecting && <InboxActions note={note} actions={inbox} />}
       pinned={note.is_pinned}
       onTogglePin={() => void handleTogglePin(note.id)}
       marked={markedNotes.includes(note.id)}

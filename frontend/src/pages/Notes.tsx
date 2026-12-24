@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import '../styles/notes.css';
 import NoteReminder from '../components/Notes/NoteReminder';
@@ -10,7 +10,8 @@ import { useFolders } from '../contexts/FoldersContext';
 import { NotesProvider } from '../contexts/NotesContext';
 import { useGroupActions } from '../hooks/useGroupActions';
 import { useHeldOrder } from '../hooks/useHeldOrder';
-import { queuedFolder, useNoteFolders } from '../hooks/useNoteFolders';
+import { useInbox } from '../hooks/useInbox';
+import { INBOX, queuedFolder, useNoteFolders } from '../hooks/useNoteFolders';
 import { useNoteView, useRoomForPanel } from '../hooks/useNoteView';
 import { useNotes } from '../hooks/useNotes';
 import { useOpenedNote } from '../hooks/useOpenedNote';
@@ -42,12 +43,37 @@ const Notes: React.FC = () => {
     activeGroup,
     showGroupModal,
     newNoteGroup,
-    handleCreateGroup,
+    handleCreateGroup: createGroup,
     setShowGroupModal,
     setNoteNewGroup,
     handleAddNoteToGroup,
     handleRemoveNoteFromGroup,
   } = useFolders();
+
+  /** Lo de la bandeja, para lo que se usa antes de tener las notas. */
+  const tray = useRef<{
+    setInbox: (id: string, inbox: boolean) => Promise<boolean>;
+    has: (id: string) => boolean;
+  }>(null!);
+  /** Una nota a la que se le pone carpeta ya está ordenada: sale de la bandeja. */
+  const addToFolder = useCallback(
+    async (groupId: string, noteId: string) => {
+      if (groupId === INBOX) return tray.current.setInbox(noteId, true);
+      const added = await handleAddNoteToGroup(groupId, noteId);
+      if (added && tray.current.has(noteId)) await tray.current.setInbox(noteId, false);
+      return added;
+    },
+    [handleAddNoteToGroup]
+  );
+  const handleCreateGroup = useCallback(
+    async (noteIds: string[]) => {
+      const created = await createGroup(noteIds);
+      if (created)
+        for (const id of noteIds) if (tray.current.has(id)) await tray.current.setInbox(id, false);
+      return created;
+    },
+    [createGroup]
+  );
 
   const openNote = useOpenNote();
   const [folderFor, setFolderFor] = useState<string | null>(null);
@@ -55,7 +81,7 @@ const Notes: React.FC = () => {
     openId: openNote.id,
     folderId: new URLSearchParams(useLocation().search).get('group'),
     groups,
-    add: handleAddNoteToGroup,
+    add: addToFolder,
     remove: handleRemoveNoteFromGroup,
     onNewFolder: noteId => {
       setFolderFor(noteId);
@@ -81,14 +107,33 @@ const Notes: React.FC = () => {
     handleTogglePin,
     setMarkedNotes,
     handleExportNote,
+    setImages,
+    removeImage,
   } = useNotes((newId, note, queued) => void noteFolders.placeCreated(newId, note, queued));
+
+  const inbox = useInbox({
+    notes,
+    groups,
+    drafts,
+    showSaved,
+    loadNotes,
+    setImages,
+    removeImage,
+    handleAddNoteToGroup,
+    handleRemoveNoteFromGroup,
+    handleDeleteNote,
+  });
+  tray.current = {
+    setInbox: inbox.setInbox,
+    has: id => !!notes.find(note => note.id === id)?.inbox,
+  };
 
   const { handleSaveGroup, handleAddNotesToGroup, handleRemoveNotesFromGroup } = useGroupActions({
     markedNotes,
     setMarkedNotes,
     loadNotes,
     handleCreateGroup,
-    handleAddNoteToGroup,
+    handleAddNoteToGroup: addToFolder,
     handleRemoveNoteFromGroup,
     setShowGroupModal,
     setNoteNewGroup,
@@ -124,22 +169,32 @@ const Notes: React.FC = () => {
   const beside = view === 'list' && room;
 
   const [filters, setFilters] = useState(initialNoteFilters);
+  // Lo que está en la bandeja no se mezcla con lo demás hasta que se ordena.
+  const inboxNotes = useMemo(() => notes.filter(note => note.inbox), [notes]);
   const groupNotes = useMemo(
     () =>
-      activeGroup === 'main'
-        ? notes
+      activeGroup === INBOX
+        ? inboxNotes
         : notes.filter(
             note =>
+              (activeGroup === 'main' && !note.inbox) ||
               groups.find(g => g.id === activeGroup)?.noteIds.includes(note.id) ||
               queuedFolder(note.id) === activeGroup
           ),
-    [notes, groups, activeGroup]
+    [notes, inboxNotes, groups, activeGroup]
   );
   const links = useNoteLinks();
   const sortedNotes = useMemo(
     () => filterNotes(groupNotes, filters),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- los nombres de los enlaces también se buscan
     [groupNotes, filters, links]
+  );
+  // Al buscar en todas, también sale lo de la bandeja, en su propio apartado.
+  const searching = activeGroup === 'main' && !!filters.searchText.trim();
+  const inboxFound = useMemo(
+    () => (searching ? filterNotes(inboxNotes, filters) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- igual que arriba
+    [searching, inboxNotes, filters, links]
   );
   const filteredNotes = useHeldOrder(
     sortedNotes,
@@ -162,6 +217,8 @@ const Notes: React.FC = () => {
       handleExportNote,
       sharingNoteId,
       setSharingNoteId,
+      notes,
+      inbox,
     }),
     [
       markedNotes,
@@ -173,6 +230,8 @@ const Notes: React.FC = () => {
       handleTogglePin,
       handleExportNote,
       sharingNoteId,
+      notes,
+      inbox,
     ]
   );
 
@@ -198,6 +257,7 @@ const Notes: React.FC = () => {
           view={view}
           onViewChange={setView}
           currentId={beside ? opened?.id : undefined}
+          inbox={{ count: inboxNotes.length, found: inboxFound, onPaste: inbox.paste }}
           showGroupModal={showGroupModal}
           newNoteGroup={newNoteGroup}
           setNoteNewGroup={setNoteNewGroup}

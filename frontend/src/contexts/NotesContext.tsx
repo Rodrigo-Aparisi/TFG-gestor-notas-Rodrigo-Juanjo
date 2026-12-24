@@ -1,5 +1,6 @@
 import React, { createContext, ReactNode, useContext } from 'react';
-import { Group } from '../types';
+import type { InboxActions } from '../hooks/useInbox';
+import { Group, Note } from '../types';
 
 /** Lo que necesita una tarjeta de la lista para actuar sobre su nota. */
 interface NotesContextType {
@@ -14,6 +15,9 @@ interface NotesContextType {
   handleExportNote: (format: string, noteId: string) => void;
   sharingNoteId: string | null;
   setSharingNoteId: (id: string | null) => void;
+  /** Todas las notas propias, para juntar con una de ellas lo de la bandeja. */
+  notes?: Note[];
+  inbox?: InboxActions;
 }
 
 const NotesContext = createContext<NotesContextType | undefined>(undefined);

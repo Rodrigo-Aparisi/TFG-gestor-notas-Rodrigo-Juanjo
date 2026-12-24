@@ -1,4 +1,6 @@
 import React from 'react';
+import { FaCheckCircle, FaInbox } from 'react-icons/fa';
+import { Link } from 'react-router-dom';
 import { Note, Group } from '../../types';
 import BulkActionsMenu from './BulkActionsMenu';
 import NotesGrid from './NotesGrid';
@@ -10,7 +12,10 @@ import { LocalIcon } from '../LocalIcon';
 import { InstallNotice } from '../Phone/Install';
 import { PhoneStrip } from '../Phone/PhoneStrip';
 import { installed, phone } from '../../services/offline/phone';
+import type { InboxActions } from '../../hooks/useInbox';
 import { NoteView } from '../../hooks/useNoteView';
+import { PasteButton } from '../Inbox/PasteButton';
+import '../../styles/inbox.css';
 
 interface NotesContentProps {
   // Group state
@@ -39,6 +44,8 @@ interface NotesContentProps {
   onViewChange: (view: NoteView) => void;
   /** La nota que se ve al lado de la lista. */
   currentId?: string;
+  /** Cuántas cosas hay en la bandeja, las que salen en la búsqueda y cómo pegar otra. */
+  inbox?: { count: number; found: Note[]; onPaste: InboxActions['paste'] };
 
   // Modal state
   showGroupModal: boolean;
@@ -74,6 +81,7 @@ const NotesContent: React.FC<NotesContentProps> = ({
   view,
   onViewChange,
   currentId,
+  inbox,
   // Modal
   showGroupModal,
   newNoteGroup,
@@ -81,17 +89,9 @@ const NotesContent: React.FC<NotesContentProps> = ({
   setShowGroupModal,
   onSaveGroup,
 }) => {
-  // Get notes for current group
-  const getNotesForGroup = (notesList: Note[]) => {
-    if (activeGroup === 'main') return notesList;
-
-    const currentGroup = groups.find(g => g.id === activeGroup);
-    if (!currentGroup || !Array.isArray(currentGroup.noteIds)) return [];
-
-    return notesList.filter(note => currentGroup.noteIds.includes(note.id.toString()));
-  };
-
   const folder = groups.find(g => g.id === activeGroup);
+  const inInbox = activeGroup === 'inbox';
+  const count = inbox?.count ?? 0;
 
   // Instalada pero sin copia: sin conexión no hay nada que enseñar.
   const noCopy = phone.state().mode === 'off' && installed() && !navigator.onLine;
@@ -125,15 +125,25 @@ const NotesContent: React.FC<NotesContentProps> = ({
         </div>
       )}
 
-      <FolderStrip />
+      <FolderStrip captured={count} />
 
       <div className="folder-header">
-        <h1 className="active-group-header">{folder?.name || 'Todas las notas'}</h1>
+        <h1 className="active-group-header">
+          {inInbox ? 'Bandeja' : folder?.name || 'Todas las notas'}
+        </h1>
+        {inInbox && inbox && <PasteButton onPaste={inbox.onPaste} />}
         {folder && !folder.isDefault && <FolderMenu folder={folder} />}
       </div>
 
       <InstallNotice />
       <PhoneStrip />
+      {activeGroup === 'main' && count > 0 && (
+        <Link to="/notes?group=inbox" className="phone-strip">
+          <FaInbox aria-hidden />
+          <span>{count === 1 ? '1 cosa' : `${count} cosas`} en la bandeja</span>
+          <b>Ordenar</b>
+        </Link>
+      )}
 
       {/* Bulk actions menu */}
       <BulkActionsMenu
@@ -150,33 +160,54 @@ const NotesContent: React.FC<NotesContentProps> = ({
       {/* Search and view */}
       <div className="note-tools-container">
         <NoteSort notes={notes} filters={filters} onFiltersChange={onFiltersChange}>
-          <button
-            type="button"
-            className="view-button"
-            aria-label={view === 'list' ? 'Ver como tablero' : 'Ver como lista'}
-            title={view === 'list' ? 'Ver como tablero' : 'Ver como lista'}
-            onClick={() => onViewChange(view === 'list' ? 'board' : 'list')}
-          >
-            <LocalIcon className={`fas fa-${view === 'list' ? 'th-large' : 'list'}`} />
-          </button>
+          {!inInbox && (
+            <button
+              type="button"
+              className="view-button"
+              aria-label={view === 'list' ? 'Ver como tablero' : 'Ver como lista'}
+              title={view === 'list' ? 'Ver como tablero' : 'Ver como lista'}
+              onClick={() => onViewChange(view === 'list' ? 'board' : 'list')}
+            >
+              <LocalIcon className={`fas fa-${view === 'list' ? 'th-large' : 'list'}`} />
+            </button>
+          )}
         </NoteSort>
       </div>
 
       {/* Notes grid */}
-      {(!loadError || notes.length > 0) && (
-        <NotesGrid
-          notes={getNotesForGroup(filteredNotes)}
-          isLoading={listLoading && notes.length === 0}
-          view={view}
-          currentId={currentId}
-          emptyText={
-            getNotesForGroup(notes).length > 0
-              ? 'Ninguna nota coincide con la búsqueda o los filtros'
-              : activeGroup === 'main'
-                ? undefined
-                : 'Esta carpeta no tiene notas'
-          }
-        />
+      {inInbox && !notes.length && !listLoading && !loadError ? (
+        <div className="no-notes inbox-empty">
+          <FaCheckCircle aria-hidden />
+          <p>
+            <b>Todo ordenado</b>
+          </p>
+          <p>Lo que compartas desde otra app aparecerá aquí.</p>
+        </div>
+      ) : (
+        (!loadError || notes.length > 0) && (
+          <NotesGrid
+            notes={filteredNotes}
+            isLoading={listLoading && notes.length === 0}
+            // Cada cosa lleva sus botones: en columnas estrechas no caben.
+            view={inInbox ? 'list' : view}
+            currentId={currentId}
+            emptyText={
+              notes.length > 0
+                ? 'Ninguna nota coincide con la búsqueda o los filtros'
+                : activeGroup === 'main'
+                  ? undefined
+                  : 'Esta carpeta no tiene notas'
+            }
+          />
+        )
+      )}
+      {!!inbox?.found.length && (
+        <section aria-labelledby="inbox-found">
+          <h2 id="inbox-found" className="inbox-found">
+            En la bandeja
+          </h2>
+          <NotesGrid notes={inbox.found} view="list" currentId={currentId} />
+        </section>
       )}
 
       {/* Group modal */}
