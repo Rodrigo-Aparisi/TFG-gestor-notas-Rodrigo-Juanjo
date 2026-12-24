@@ -4,6 +4,14 @@ import type { NoteTemplate, TemplateText } from '../types';
 /** Lo que una plantilla rellena al empezar una nota: la fecha, la hora y las preguntas. */
 const HOLE = /\{\{(fecha|hora|\?[^{}\n]+)\}\}/g;
 
+/** Dónde están, para enseñarlos por su nombre: "Fecha", "Hora" o la pregunta. */
+export const holesIn = (text: string): { from: number; to: number; name: string }[] =>
+  Array.from(text.matchAll(HOLE), ({ 0: all, 1: hole = '', index }) => ({
+    from: index,
+    to: index + all.length,
+    name: hole === 'fecha' ? 'Fecha' : hole === 'hora' ? 'Hora' : hole.slice(1).trim() || '...',
+  }));
+
 /** "24 de diciembre". */
 export const plainDay = (day: string): string => longDay(day).split(' ').slice(1, 4).join(' ');
 /** "9:05". */

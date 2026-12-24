@@ -201,6 +201,19 @@
   font-size: 1.0625rem;
 }
 
+/* Lo que una plantilla rellena al empezar la nota. */
+.note-hole {
+  display: inline-block;
+  padding: 0 0.5em;
+  border: 1px solid var(--color-gold);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-gold) 14%, transparent);
+  color: var(--color-gold);
+  font-size: 0.9em;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
 .note-editor-text strong {
   font-weight: 700;
 }

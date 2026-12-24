@@ -36,6 +36,7 @@ import {
   toggleMark,
   toggleTask,
 } from '../../utils/noteList';
+import { holesIn } from '../../utils/templates';
 import '../../styles/noteLinks.css';
 
 export interface NoteTextHandle {
@@ -45,6 +46,8 @@ export interface NoteTextHandle {
   bold: () => void;
   /** Enlaza otra nota donde está el cursor. Si se acaba de escribir `[[`, ocupa su sitio. */
   link: (id: string) => void;
+  /** Pone un texto donde está el cursor. */
+  insert: (text: string) => void;
 }
 
 interface NoteTextProps {
@@ -61,6 +64,8 @@ interface NoteTextProps {
   onOpenLink: (id: string) => void;
   /** Se ha escrito `[[`: quien escribe quiere enlazar una nota. */
   onWantLink?: () => void;
+  /** Es de una plantilla: sus huecos se ven por su nombre. El título es una sola línea sin formato. */
+  template?: 'title' | 'content';
 }
 
 /** Líneas más largas que esto se enseñan sin negrita ni cursiva, para no frenar la escritura. */
@@ -74,6 +79,7 @@ const openLink = Facet.define<(id: string) => void>();
 const pictures = Facet.define<ReadonlyMap<string, string>>();
 /** Lo que se dice donde va una imagen que no ha llegado con la nota. */
 const missingPicture = Facet.define<string>();
+const templatePart = Facet.define<'title' | 'content'>();
 
 type Editing = (text: string, from: number, to: number) => TextEdit | null;
 const command =
@@ -172,6 +178,21 @@ class LinkName extends WidgetType {
   }
 }
 
+class Hole extends WidgetType {
+  constructor(readonly name: string) {
+    super();
+  }
+  eq({ name }: Hole) {
+    return name === this.name;
+  }
+  toDOM() {
+    const chip = document.createElement('span');
+    chip.className = 'note-hole';
+    chip.textContent = this.name;
+    return chip;
+  }
+}
+
 class Picture extends WidgetType {
   constructor(
     readonly url: string | undefined,
@@ -258,6 +279,7 @@ function decorate(view: EditorView): { all: DecorationSet; marks: DecorationSet 
     all.push(range);
     marks.push(range);
   };
+  const part = state.facet(templatePart)[0];
   let done = -1;
   for (const visible of view.visibleRanges) {
     for (let at = visible.from; at <= visible.to; ) {
@@ -265,6 +287,12 @@ function decorate(view: EditorView): { all: DecorationSet; marks: DecorationSet 
       at = line.to + 1;
       if (line.from <= done) continue;
       done = line.from;
+      if (part)
+        for (const { from, to, name } of holesIn(line.text))
+          mark(
+            Decoration.replace({ widget: new Hole(name) }).range(line.from + from, line.from + to)
+          );
+      if (part === 'title') continue;
       const { kind, prefix, indent, text, level = 1, checked } = parseLine(line.text);
       const start = line.from + prefix.length;
       if (kind === 'heading') {
@@ -350,16 +378,17 @@ const mode = (
   readOnly: boolean,
   autofocus: boolean,
   shown: ReadonlyMap<string, string>,
-  hidden: boolean
+  hidden: boolean,
+  part?: 'title' | 'content'
 ) => [
   pictures.of(shown),
   missingPicture.of(hidden ? 'Imagen no compartida' : 'Imagen quitada'),
   EditorState.readOnly.of(readOnly),
   EditorView.editable.of(!readOnly),
-  placeholder(readOnly ? '' : 'Escribe aquí'),
+  placeholder(readOnly ? '' : part === 'title' ? 'Título' : 'Escribe aquí'),
   EditorView.contentAttributes.of({
-    'aria-label': 'Contenido de la nota',
-    'data-note-content': '',
+    'aria-label': part === 'title' ? 'Título de la nota' : 'Contenido de la nota',
+    ...(part !== 'title' && { 'data-note-content': '' }),
     spellcheck: 'true',
     autocapitalize: 'sentences',
     autocorrect: 'on',
@@ -372,6 +401,12 @@ const mode = (
 ];
 
 /** Si lo que se acaba de escribir a mano termina en `[[`. */
+/** El título no tiene saltos de línea, tampoco al pegar. */
+const oneLine = [
+  Prec.highest(keymap.of([{ key: 'Enter', run: () => true }])),
+  EditorView.clipboardInputFilter.of(text => text.replace(/\s*[\r\n]+\s*/g, ' ')),
+];
+
 const wantsLink = ({ docChanged, state, transactions }: ViewUpdate) => {
   if (!docChanged || !transactions.some(transaction => transaction.isUserEvent('input.type')))
     return false;
@@ -392,6 +427,7 @@ export const NoteText = forwardRef<NoteTextHandle, NoteTextProps>(
       imagesHidden = false,
       onOpenLink,
       onWantLink,
+      template,
     },
     ref
   ) => {
@@ -403,7 +439,7 @@ export const NoteText = forwardRef<NoteTextHandle, NoteTextProps>(
     // La lista llega nueva en cada pintado: solo cuenta si cambia lo que dice.
     const listed = JSON.stringify(images.map(({ id, url }) => [id.toLowerCase(), url]));
     const shown = useMemo(() => new Map(JSON.parse(listed) as [string, string][]), [listed]);
-    const initial = useRef({ value, readOnly, autofocus, shown, imagesHidden }).current;
+    const initial = useRef({ value, readOnly, autofocus, shown, imagesHidden, template }).current;
 
     useLayoutEffect(() => {
       const editor = new EditorView({
@@ -413,6 +449,8 @@ export const NoteText = forwardRef<NoteTextHandle, NoteTextProps>(
           selection: { anchor: EditorState.create({ doc: initial.value }).doc.length },
           extensions: [
             history(),
+            initial.template ? templatePart.of(initial.template) : [],
+            initial.template === 'title' ? oneLine : [],
             Prec.high(
               keymap.of([
                 { key: 'Enter', run: command(continueList) },
@@ -430,7 +468,13 @@ export const NoteText = forwardRef<NoteTextHandle, NoteTextProps>(
             openLink.of(id => calls.current.onOpenLink(id)),
             look,
             modes.of(
-              mode(initial.readOnly, initial.autofocus, initial.shown, initial.imagesHidden)
+              mode(
+                initial.readOnly,
+                initial.autofocus,
+                initial.shown,
+                initial.imagesHidden,
+                initial.template
+              )
             ),
             EditorView.updateListener.of(update => {
               if (
@@ -450,9 +494,11 @@ export const NoteText = forwardRef<NoteTextHandle, NoteTextProps>(
 
     useLayoutEffect(() => {
       view.current?.dispatch({
-        effects: modes.reconfigure(mode(readOnly, autofocus, shown, imagesHidden)),
+        effects: modes.reconfigure(
+          mode(readOnly, autofocus, shown, imagesHidden, initial.template)
+        ),
       });
-    }, [modes, readOnly, autofocus, shown, imagesHidden]);
+    }, [modes, readOnly, autofocus, shown, imagesHidden, initial]);
 
     const links = useNoteLinks();
     useLayoutEffect(() => {
@@ -489,6 +535,11 @@ export const NoteText = forwardRef<NoteTextHandle, NoteTextProps>(
         list: kind => run((...at) => toggleList(...at, kind)),
         heading: () => run(nextHeading),
         bold: () => run((...at) => toggleMark(...at, '**')),
+        insert: added =>
+          run((_, from, to) => {
+            const end = from + added.length;
+            return { from, to, insert: added, select: [end, end] };
+          }),
         link: id =>
           run((text, _, to) => {
             const from = text.slice(0, to).endsWith('[[') ? to - 2 : to;

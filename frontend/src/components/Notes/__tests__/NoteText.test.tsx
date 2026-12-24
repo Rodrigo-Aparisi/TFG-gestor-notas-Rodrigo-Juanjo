@@ -264,3 +264,56 @@ describe('imágenes con sitio en el texto', () => {
     expect(screen.queryByAltText('Imagen')).toBeNull();
   });
 });
+
+describe('en una plantilla', () => {
+  const part = (template: 'title' | 'content', value: string) => {
+    const onChange = vi.fn();
+    const handle = createRef<NoteTextHandle>();
+    const { container } = render(
+      <NoteText
+        ref={handle}
+        template={template}
+        value={value}
+        onChange={onChange}
+        onBlur={vi.fn()}
+        readOnly={false}
+        autofocus={false}
+        images={[]}
+        onOpenLink={vi.fn()}
+        onWantLink={vi.fn()}
+      />
+    );
+    return {
+      container,
+      onChange,
+      insert: (text: string) => act(() => handle.current!.insert(text)),
+    };
+  };
+
+  it('los huecos se ven por su nombre y se ponen donde está el cursor', () => {
+    const { container, onChange, insert } = part(
+      'content',
+      '# Clase\n{{fecha}}, con {{?Con quién}}'
+    );
+    const holes = () => [...container.querySelectorAll('.note-hole')].map(hole => hole.textContent);
+    expect(holes()).toEqual(['Fecha', 'Con quién']);
+    expect(onChange).not.toHaveBeenCalled();
+    selectInNote(7);
+    insert(' {{hora}}');
+    expect(onChange).toHaveBeenLastCalledWith('# Clase {{hora}}\n{{fecha}}, con {{?Con quién}}');
+    expect(holes()).toEqual(['Hora', 'Fecha', 'Con quién']);
+  });
+
+  it('el título es una línea sin formato', () => {
+    const { container, onChange } = part('title', '# Con **{{?Con quién}}**');
+    expect(container.querySelector('.cm-line')).toHaveTextContent('# Con **Con quién**');
+    fireEvent.keyDown(screen.getByLabelText('Título de la nota'), { key: 'Enter', keyCode: 13 });
+    expect(container.querySelectorAll('.cm-line')).toHaveLength(1);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('en una nota normal las llaves se quedan como están', () => {
+    const { container } = show('{{fecha}}');
+    expect(container.querySelector('.cm-line')).toHaveTextContent('{{fecha}}');
+  });
+});
