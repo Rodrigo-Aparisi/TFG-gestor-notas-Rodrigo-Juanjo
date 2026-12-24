@@ -2,6 +2,8 @@ import { codedError } from '../../middleware/errorHandler';
 import { purgeTargets } from '../../attachments/purge';
 import { writeGroupNote } from '../../services/groupOperations';
 import { noteConflict, startHistory } from '../../services/noteHistory';
+import { enqueueShared } from '../../push/shared';
+import { wakePushWorker } from '../../push/worker';
 import { attachmentRepository } from '../../attachments/runtime';
 import { AttachmentError } from '../../attachments/repository';
 import { BodyRequest } from '../../middleware/validate';
@@ -81,11 +83,13 @@ export class GroupNoteController {
           )
         ).rows[0];
         await startHistory(c, { kind: 'group', id: n.id }, userId, n);
+        await enqueueShared(c, 'shared_new', { kind: 'group', id: n.id }, userId);
         for (const id of attachmentIds) {
           await repo.addLocked(c, userId, { kind: 'group', groupId, id: n.id }, id);
         }
         return n;
       });
+      wakePushWorker();
 
       // Get creator username
       const userResult = await pool.query(

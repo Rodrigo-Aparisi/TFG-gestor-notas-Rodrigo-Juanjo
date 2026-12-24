@@ -1,6 +1,8 @@
 import { withTransaction } from '../../utils/db';
 import { lockAccounts, lockNote } from '../../utils/noteLocks';
 import { noteConflict, saveNoteText } from '../../services/noteHistory';
+import { enqueueShared } from '../../push/shared';
+import { wakePushWorker } from '../../push/worker';
 import { searchUsersQuery } from '../../validation/schemas/operations.schema';
 import { BodyRequest, queryInput } from '../../middleware/validate';
 import * as schema_operations from '../../validation/schemas/operations.schema';
@@ -57,8 +59,11 @@ export class NoteSharingController {
             'INSERT INTO shared_notes(note_id,owner_id,shared_with_id,can_edit,include_images) VALUES($1,$2,$3,$4,$5)',
             [noteId, ownerId, recipientUserId, canEdit, includeImages]
           );
+          const target = { kind: 'personal', id: noteId } as const;
+          await enqueueShared(client, 'shared_new', target, ownerId, recipientUserId);
         }
       });
+      wakePushWorker();
       res.status(200).json({ success: true, message: 'Permisos de nota compartida actualizados' });
     } catch (error) {
       next(error);

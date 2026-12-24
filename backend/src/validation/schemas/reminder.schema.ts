@@ -20,7 +20,7 @@ const descriptionSchema = z
   .optional();
 
 // Schema de fecha/hora
-const dateTimeFormatSchema = z
+export const dateTimeFormatSchema = z
   .string()
   .datetime({ message: 'Formato de fecha inválido (debe ser ISO 8601)' })
   .or(z.date());

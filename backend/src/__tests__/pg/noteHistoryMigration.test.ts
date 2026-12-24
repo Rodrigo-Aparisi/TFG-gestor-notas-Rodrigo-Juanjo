@@ -1,10 +1,4 @@
-import {
-  createEmptyDb,
-  withClient,
-  migrationsUntil,
-  MIGRATIONS_DIR,
-  MANIFEST_PATH,
-} from '../helpers/testDb';
+import { createEmptyDb, withClient, migrationsUntil, MANIFEST_PATH } from '../helpers/testDb';
 import { runMigrations } from '../../migrator/runner';
 
 it('017 da a cada nota su primera versión sin tocar las notas, y admite el código anterior', async () => {
@@ -41,7 +35,7 @@ it('017 da a cada nota su primera versión sin tocar las notas, y admite el cód
         groupNotes: (await c.query('SELECT * FROM group_notes')).rows,
       };
     });
-    await runMigrations({ ...options, migrationsDir: MIGRATIONS_DIR });
+    await runMigrations({ ...options, migrationsDir: migrationsUntil('017') });
     await withClient(db.connection, async c => {
       expect((await c.query('SELECT * FROM notes ORDER BY title')).rows).toEqual(before.notes);
       expect((await c.query('SELECT * FROM group_notes')).rows).toEqual(

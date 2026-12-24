@@ -1,5 +1,6 @@
 import { PoolClient } from 'pg';
 import { NotFoundError } from '../errors/AppError';
+import { enqueueShared } from '../push/shared';
 
 /**
  * Historial de las notas. La versión más reciente es siempre igual al texto actual, así que guardar
@@ -169,6 +170,7 @@ export async function saveNoteText(
     `UPDATE ${tables[target.kind].note} SET title=$2,content=$3,version=version+1 WHERE id=$1`,
     [target.id, title, content]
   );
+  await enqueueShared(c, 'shared_changed', target, author);
   const text = { title, content: content ?? '' };
   if (restoredFrom) {
     const peak = whole(text).length;

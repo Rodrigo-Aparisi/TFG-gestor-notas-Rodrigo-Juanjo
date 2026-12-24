@@ -90,6 +90,16 @@ const mailShape = {
   EMAIL_APP_PASSWORD: optionalText(z.string()),
 };
 
+/** Avisos al teléfono: las llaves que los firman. Sin ellas la aplicación no los ofrece. */
+const pushShape = {
+  PUSH_PUBLIC_KEY: optionalText(
+    z.string().regex(/^[A-Za-z0-9_-]{87}$/, 'PUSH_PUBLIC_KEY must be a VAPID public key')
+  ),
+  PUSH_PRIVATE_KEY: optionalText(
+    z.string().regex(/^[A-Za-z0-9_-]{43}$/, 'PUSH_PRIVATE_KEY must be a VAPID private key')
+  ),
+};
+
 /** Máximo de peticiones de un limitador (spec A 3.4): entero positivo; vacío o ausente, el de hoy. */
 const maxVar = (def: number) =>
   optionalText(z.coerce.number().int().positive()).transform(value => value ?? def);
@@ -131,6 +141,7 @@ const envShape = {
   FRONTEND_URL: originList('FRONTEND_URL'),
   APP_URL: originList('APP_URL'),
   ...mailShape,
+  ...pushShape,
   ...rateLimitShape,
 };
 
@@ -173,6 +184,13 @@ const rateLimitEnvSchema = z.object(rateLimitShape);
 const envSchema = z.object(envShape).superRefine((env, ctx) => {
   checkDbSsl(env, ctx);
   checkSmtpAuth(env, ctx);
+  if ((env.PUSH_PUBLIC_KEY === undefined) !== (env.PUSH_PRIVATE_KEY === undefined)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['PUSH_PUBLIC_KEY'],
+      message: 'PUSH_PUBLIC_KEY and PUSH_PRIVATE_KEY go together',
+    });
+  }
   // Una URL de imagen rota no se ve hasta que alguien la abre: en producción, sin API_URL el
   // backend no arranca (spec A 3.1, K-20).
   if (env.NODE_ENV === 'production' && env.API_URL === undefined) {

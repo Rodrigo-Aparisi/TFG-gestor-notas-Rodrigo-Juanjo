@@ -59,6 +59,7 @@ async function main(): Promise<void> {
   const { createApp } = await import('./app');
   const { setupTrashCleanup } = await import('./utils/cleanupTasks');
   const { startEmailWorker } = await import('./email/worker');
+  const { startPushRounds, startPushWorker } = await import('./push/worker');
   const { startReminderWorker } = await import('./reminders/worker');
   const { startAttachmentWorker } = await import('./attachments/worker');
   const { attachmentRepository } = await import('./attachments/runtime');
@@ -101,6 +102,8 @@ async function main(): Promise<void> {
     // Iniciar tareas programadas
     tasks.push(setupTrashCleanup(), startEmailWorker({ intervalMs: 60000 }));
     tasks.push(startAttachmentWorker(attachmentRepository(), uploadsDir), startReminderWorker());
+    // Arrancan también sin llaves de avisos: lo que solo iba al teléfono sale entonces por correo.
+    tasks.push(startPushWorker(), startPushRounds());
   });
 
   const shutdown = createShutdown({

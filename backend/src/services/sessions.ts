@@ -65,6 +65,8 @@ export async function revokeUserCredentials(
   ]);
   // Quien cambia la contraseña porque alguien entró no quiere dejarle una llave de lectura.
   await c.query('DELETE FROM read_keys WHERE user_id=$1', [userId]);
+  // Y sus aparatos dejan de recibir avisos: quien cambia la contraseña echa a todos.
+  await c.query('DELETE FROM push_devices WHERE user_id=$1', [userId]);
   await c.query(
     'UPDATE auth_reset_digests SET invalidated_at=COALESCE(invalidated_at,$2) WHERE user_id=$1',
     [userId, now]
@@ -205,6 +207,8 @@ export function createSessionService(db: Pool, clock: () => Date = () => session
             return { error: new ConflictError('Renovación en curso', 'REFRESH_CONFLICT') };
           }
           await c.query('UPDATE auth_sessions SET revoked_at=$2 WHERE id=$1', [s.id, now]);
+          // Alguien más tenía esa llave: sus aparatos tampoco siguen recibiendo avisos.
+          await c.query('DELETE FROM push_devices WHERE session_id=$1', [s.id]);
           return { error: denied() };
         }
         const next = opaque(),
@@ -276,6 +280,11 @@ export function createSessionService(db: Pool, clock: () => Date = () => session
             'UPDATE auth_sessions SET revoked_at=COALESCE(revoked_at,$3) WHERE id=$1 AND user_id=$2',
             [s.session_id, s.user_id, clock()]
           );
+          // El aparato en el que se cierra la sesión deja de recibir avisos en ese momento.
+          await c.query('DELETE FROM push_devices WHERE session_id=$1 AND user_id=$2', [
+            s.session_id,
+            s.user_id,
+          ]);
         }
       });
     },
