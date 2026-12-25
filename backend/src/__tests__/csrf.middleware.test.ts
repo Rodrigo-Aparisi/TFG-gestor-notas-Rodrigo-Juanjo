@@ -43,4 +43,36 @@ describe('requireXRequestedWith', () => {
     expect(res.status).toHaveBeenCalledWith(403);
     expect(next).not.toHaveBeenCalled();
   });
+
+  describe('desde la app de iPhone', () => {
+    const before = process.env.ALLOWED_ORIGINS;
+    afterEach(() => {
+      if (before === undefined) {
+        delete process.env.ALLOWED_ORIGINS;
+      } else {
+        process.env.ALLOWED_ORIGINS = before;
+      }
+    });
+    const post = (allowed: string) => {
+      process.env.ALLOWED_ORIGINS = allowed;
+      const req = {
+        method: 'POST',
+        headers: { 'x-requested-with': 'XMLHttpRequest', origin: 'capacitor://localhost' },
+      } as unknown as Request;
+      const res = mockRes();
+      const next = jest.fn();
+      requireXRequestedWith(req, res as Response, next as NextFunction);
+      return { res, next };
+    };
+
+    it('pasa si su origen está en la lista', () => {
+      expect(post('https://notas.example.test,capacitor://localhost').next).toHaveBeenCalled();
+    });
+
+    it('no pasa si nadie lo ha puesto', () => {
+      const { res, next } = post('https://notas.example.test');
+      expect(res.status).toHaveBeenCalledWith(403);
+      expect(next).not.toHaveBeenCalled();
+    });
+  });
 });

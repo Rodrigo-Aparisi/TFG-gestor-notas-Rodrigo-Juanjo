@@ -1,5 +1,6 @@
 import fs from 'fs';
 import { z } from 'zod';
+import { IOS_APP_ORIGIN } from '../middleware/csrf';
 
 /**
  * Entero de una variable de entorno: si falta, vale `def`; si está, tiene que ser un entero en
@@ -38,7 +39,7 @@ const isAbsoluteHttpUrl = (value: string): boolean => {
 };
 
 /** Mismas entradas y orígenes que csrfOrigins, sin incluir valores en los errores. */
-const originList = (name: string) =>
+const originList = (name: string, extra: string[] = []) =>
   optionalText(
     z.string().refine(
       value =>
@@ -47,6 +48,9 @@ const originList = (name: string) =>
           .map(s => s.trim())
           .filter(Boolean)
           .every(s => {
+            if (extra.includes(s)) {
+              return true;
+            }
             try {
               const url = new URL(s);
               return (url.protocol === 'http:' || url.protocol === 'https:') && url.origin === s;
@@ -137,7 +141,7 @@ const envShape = {
   ),
   APP_URL_2: optionalText(z.string()),
   UPLOADS_DIR: optionalText(z.string()),
-  ALLOWED_ORIGINS: originList('ALLOWED_ORIGINS'),
+  ALLOWED_ORIGINS: originList('ALLOWED_ORIGINS', [IOS_APP_ORIGIN]),
   FRONTEND_URL: originList('FRONTEND_URL'),
   APP_URL: originList('APP_URL'),
   ...mailShape,

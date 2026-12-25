@@ -1,5 +1,10 @@
 import { Request, Response, NextFunction } from 'express';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+/**
+ * De dónde dice venir la app de iPhone (Capacitor): su web va dentro del teléfono, no en un servidor. Solo
+ * vale este texto exacto, y solo si está puesto en ALLOWED_ORIGINS.
+ */
+export const IOS_APP_ORIGIN = 'capacitor://localhost';
 export function csrfOrigins(): string[] {
   const raw =
     process.env.ALLOWED_ORIGINS ||
@@ -11,6 +16,9 @@ export function csrfOrigins(): string[] {
     .map(s => s.trim())
     .filter(Boolean)
     .map(s => {
+      if (s === IOS_APP_ORIGIN) {
+        return s;
+      }
       const u = new URL(s);
       if (!['http:', 'https:'].includes(u.protocol) || u.origin !== s) {
         throw new Error('origen_invalido');

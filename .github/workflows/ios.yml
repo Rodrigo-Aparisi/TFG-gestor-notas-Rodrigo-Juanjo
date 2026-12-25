@@ -1,6 +1,7 @@
 name: iOS (simulador)
 
-# Compila la app de iPhone en un Mac de GitHub, la abre en un simulador y devuelve una captura.
+# Compila la app de iPhone en un Mac de GitHub, entra con una cuenta de prueba en un simulador contra un servidor de
+# ese mismo Mac, comprueba que se ve una nota y devuelve una captura.
 # A mano, o al cambiar la parte de iOS en su rama: no en cada commit. Sin firma: aquí no hay ni debe haber
 # certificados, y lo que sale solo sirve para el simulador.
 on:
@@ -10,6 +11,7 @@ on:
     paths:
       - 'frontend/ios/**'
       - 'frontend/capacitor.config.ts'
+      - '.github/ios/**'
       - '.github/workflows/ios.yml'
 
 permissions:
@@ -27,6 +29,14 @@ jobs:
     env:
       DISPOSITIVO: iPhone 17
       APP_ID: net.dynv6.olympuscribe
+      # Base, cuenta y nota de usar y tirar: viven lo que dura este trabajo.
+      DB_HOST: 127.0.0.1
+      DB_PORT: '5432'
+      DB_USER: olympus
+      DB_NAME: olympus
+      PRUEBA_USUARIO: prueba_ios
+      PRUEBA_CORREO: prueba-ios@example.test
+      PRUEBA_NOTA: Nota leída en el iPhone
     steps:
       - uses: actions/checkout@v7
         with:
@@ -35,7 +45,9 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: |
+            frontend/package-lock.json
+            backend/package-lock.json
       - name: Versiones
         run: |
           xcodebuild -version
@@ -43,33 +55,38 @@ jobs:
       - name: Dependencias
         working-directory: frontend
         run: npm ci
-      # Paso 1 del plan: una página vacía. Pinta lo que contesta Capacitor, así la captura demuestra que la parte
-      # nativa responde y no solo que se ha pintado un HTML.
-      - name: Página de prueba
-        working-directory: frontend
+      - name: Claves de esta prueba
         run: |
-          mkdir -p dist
-          cat > dist/index.html <<'HTML'
-          <!doctype html>
-          <html lang="es">
-            <head>
-              <meta charset="utf-8" />
-              <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-              <title>Olympus</title>
-            </head>
-            <body style="font: 20px system-ui; padding: 6rem 1.5rem">
-              <h1>Olympus</h1>
-              <p id="estado">Sin respuesta de la parte nativa</p>
-              <script>
-                const c = window.Capacitor;
-                if (c) {
-                  document.getElementById('estado').textContent =
-                    `Plataforma: ${c.getPlatform()}. Nativa: ${c.isNativePlatform() ? 'sí' : 'no'}.`;
-                }
-              </script>
-            </body>
-          </html>
-          HTML
+          echo "DB_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+          echo "PRUEBA_CLAVE=Ios-$(openssl rand -hex 8)-1A" >> "$GITHUB_ENV"
+      - name: Postgres
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          brew install --quiet postgresql@16
+          bin="$(brew --prefix postgresql@16)/bin"
+          "$bin/initdb" -D "$RUNNER_TEMP/pg" -U "$DB_USER" --auth=trust -E UTF8 >/dev/null
+          "$bin/pg_ctl" -D "$RUNNER_TEMP/pg" -o "-p $DB_PORT -k /tmp" -l "$RUNNER_TEMP/pg.log" -w start
+          "$bin/createdb" -h 127.0.0.1 -p "$DB_PORT" -U "$DB_USER" "$DB_NAME"
+      - name: Servidor con una cuenta y una nota
+        run: |
+          export SERVIDOR_LOG="$RUNNER_TEMP/servidor.log" UPLOADS_DIR="$RUNNER_TEMP/adjuntos"
+          npm --prefix backend ci
+          npm --prefix backend run build
+          .github/ios/servidor.sh
+      # La web de verdad, compilada contra el servidor de este ordenador. Dos cosas son solo de la prueba y no van en
+      # el repo: el guion que entra por el formulario y el permiso para hablar por http con localhost.
+      - name: La web dentro de la app
+        working-directory: frontend
+        env:
+          VITE_API_URL: http://localhost:3001/api
+        run: |
+          npm run build
+          sed -e "s|__CORREO__|$PRUEBA_CORREO|" -e "s|__CLAVE__|$PRUEBA_CLAVE|" -e "s|__NOTA__|$PRUEBA_NOTA|" \
+            ../.github/ios/entrar.js > dist/prueba-ios.js
+          perl -pi -e 's|</body>|<script src="/prueba-ios.js"></script></body>|' dist/index.html
+          grep -q prueba-ios.js dist/index.html
+          plutil -replace NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' ios/App/App/Info.plist
           npx cap sync ios
       - name: Compilar para el simulador
         working-directory: frontend/ios/App
@@ -79,7 +96,7 @@ jobs:
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/derivados" \
             CODE_SIGNING_ALLOWED=NO build | tee "$RUNNER_TEMP/xcodebuild.log" | tail -n 60
-      - name: Abrir en el simulador y capturar
+      - name: Entrar en el simulador y ver la nota
         run: |
           app="$RUNNER_TEMP/derivados/Build/Products/Debug-iphonesimulator/App.app"
           udid=$(xcrun simctl list devices available -j |
@@ -88,10 +105,16 @@ jobs:
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
           xcrun simctl install "$udid" "$app"
-          xcrun simctl launch "$udid" "$APP_ID"
-          sleep 20
+          # La consola de la web sale por aquí: es lo que dice si se ha visto la nota.
+          nohup xcrun simctl launch --console-pty "$udid" "$APP_ID" > "$RUNNER_TEMP/app.log" 2>&1 &
+          for _ in $(seq 60); do
+            grep -q 'PRUEBA_IOS nota vista' "$RUNNER_TEMP/app.log" && break
+            sleep 2
+          done
+          sleep 3
           xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/captura.png"
-          # Una app que se cierra al abrirse también deja captura (la del escritorio): se exige que siga viva.
+          grep -a 'PRUEBA_IOS' "$RUNNER_TEMP/app.log" || true
+          grep -aq 'PRUEBA_IOS nota vista' "$RUNNER_TEMP/app.log"
           xcrun simctl spawn "$udid" launchctl list | grep -F "$APP_ID"
       - name: Guardar la captura y el registro
         if: always()
@@ -101,4 +124,7 @@ jobs:
           path: |
             ${{ runner.temp }}/captura.png
             ${{ runner.temp }}/xcodebuild.log
+            ${{ runner.temp }}/app.log
+            ${{ runner.temp }}/servidor.log
+            ${{ runner.temp }}/pg.log
           retention-days: 14

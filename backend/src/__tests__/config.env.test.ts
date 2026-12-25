@@ -198,6 +198,28 @@ describe('validateEnv: variables del arranque (K-11, K-20, K-88)', () => {
     });
   });
 
+  describe('the origin of the iPhone app', () => {
+    const value = 'https://notas.example.test, capacitor://localhost';
+
+    it('is accepted in ALLOWED_ORIGINS', () => {
+      expect(validateEnv({ ...base, ALLOWED_ORIGINS: value }).ALLOWED_ORIGINS).toBe(value);
+    });
+
+    // De estas dos salen los enlaces de los correos y de los avisos: tienen que abrirse en un navegador.
+    it.each(['FRONTEND_URL', 'APP_URL'])('is rejected in %s', name => {
+      expect(() => validateEnv({ ...base, [name]: value })).toThrow(`${name} must be a list`);
+    });
+
+    it.each(['capacitor://localhost/', 'capacitor://otra.example.test', 'ionic://localhost'])(
+      'does not open the door to %p',
+      other => {
+        expect(() => validateEnv({ ...base, ALLOWED_ORIGINS: other })).toThrow(
+          'ALLOWED_ORIGINS must be a list'
+        );
+      }
+    );
+  });
+
   it.each([undefined, ''])('refuses to start in production with ALLOWED_ORIGINS=%p', value => {
     expect(() =>
       validateEnv({
