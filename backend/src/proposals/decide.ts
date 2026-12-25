@@ -106,18 +106,22 @@ async function hold(
       [id, userId]
     )
   ).rows[0];
+  // Sin saber de qué nota es no se sabe qué bloquear: quien acaba de ganar el permiso lo repite.
+  if (!about) {
+    throw gone();
+  }
   await lockPrincipals(
     c,
-    about?.author_id ? [userId, about.author_id] : [userId],
-    about?.group_id ? [about.group_id] : []
+    about.author_id ? [userId, about.author_id] : [userId],
+    about.group_id ? [about.group_id] : []
   );
-  if (about?.note_id) {
+  if (about.note_id) {
     await c.query('SELECT 1 FROM notes WHERE id=$1 FOR UPDATE', [about.note_id]);
   }
-  if (about?.group_note_id) {
+  if (about.group_note_id) {
     await c.query('SELECT 1 FROM group_notes WHERE id=$1 FOR UPDATE', [about.group_note_id]);
   }
-  if (about?.folder_id) {
+  if (about.folder_id) {
     await c.query('SELECT 1 FROM note_groups WHERE id=$1 FOR KEY SHARE', [about.folder_id]);
   }
   const proposal = (

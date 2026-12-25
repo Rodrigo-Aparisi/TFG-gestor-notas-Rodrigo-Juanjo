@@ -483,6 +483,32 @@ describe('a la vez', () => {
     expect(await kept(id)).toEqual({ state: 'waiting' });
   });
 
+  it('aceptar antes de que acabe el ascenso que da permiso: no se decide sin bloquear el grupo', async () => {
+    const id = await sent();
+    const role = 'UPDATE group_members SET role=$3 WHERE group_id=$1 AND user_id=$2';
+    await sql(role, [group, s.ids.Admin, 'member']);
+    const c: PoolClient = await f.db.pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query('SELECT 1 FROM users WHERE id=$1 FOR UPDATE', [s.ids.Admin]);
+      await c.query(role, [group, s.ids.Admin, 'admin']);
+      let answered = false;
+      const answer = accept(id, 'Admin')().finally(() => {
+        answered = true;
+      });
+      while (!answered && !(await queued())) {
+        await new Promise(done => setTimeout(done, 10));
+      }
+      await c.query('COMMIT');
+      expect(await answer).toBe(404);
+    } finally {
+      await c.query('ROLLBACK').catch(() => undefined);
+      c.release();
+    }
+    expect(await noteNow()).toEqual(UNTOUCHED);
+    expect(await accept(id, 'Admin')()).toBe(200);
+  });
+
   it('salir mientras se propone: no queda nada esperando', async () => {
     const propose = raw('Marta', 'post', `/api/proposals/group/${note}`, change());
     expect((await inOrder(leave(), propose))[1]).toBe(404);
