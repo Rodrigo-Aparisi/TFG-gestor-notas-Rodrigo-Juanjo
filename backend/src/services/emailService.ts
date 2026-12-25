@@ -204,4 +204,58 @@ export const emailService = {
       throw new Error('No se pudo enviar la recuperación');
     }
   },
+
+  // Aviso de seguridad: alguien con la contraseña ha añadido una passkey a la cuenta
+  async sendPasskeyAddedEmail(email: string, username: string): Promise<boolean> {
+    try {
+      const subject = 'Nueva passkey en tu cuenta - Olympus Scribe';
+      const added = 'Se ha añadido una passkey a tu cuenta. Con ella se entra sin contraseña.';
+      const warning =
+        'Si no has sido tú, cambia la contraseña cuanto antes: al cambiarla se quitan todas las passkeys y se cierran las demás sesiones.';
+      const settingsLink = new URL('/settings', getAppUrl()).toString();
+      const htmlContent = `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${subject}</title>
+</head>
+<body style="margin: 0; background-color: #f9f9f9; color: #333; font-family: Arial, sans-serif; line-height: 1.6;">
+<div style="max-width: 600px; margin: 0 auto; padding: 20px; background-color: #ffffff;">
+  <h1 style="color: #6b5200; font-size: 24px;">Nueva passkey en tu cuenta</h1>
+  <p>Hola ${escapeHtml(username)},</p>
+  <p>${added}</p>
+  <p>${warning}</p>
+  <p><a href="${escapeHtml(settingsLink)}" style="color: #6b5200;">Abrir Ajustes</a></p>
+  <p>Saludos,<br>Olympus Scribe</p>
+</div>
+</body>
+</html>`;
+      const textContent = [
+        'Nueva passkey en tu cuenta',
+        '',
+        `Hola ${username},`,
+        '',
+        added,
+        '',
+        warning,
+        '',
+        settingsLink,
+        '',
+        'Saludos,',
+        'Olympus Scribe',
+      ].join('\n');
+
+      await getTransporter().sendMail({
+        from: `"Olympus Scribe" <${mailFrom()}>`,
+        to: email,
+        subject,
+        text: textContent,
+        html: htmlContent,
+      });
+      return true;
+    } catch (error) {
+      throw new Error('No se pudo enviar el aviso de passkey');
+    }
+  },
 };

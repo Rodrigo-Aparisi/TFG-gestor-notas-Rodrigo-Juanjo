@@ -20,6 +20,16 @@ it('escapa HTML de reset y mantiene el texto plano', async () => {
   expect(mail.text).toContain(name);
   expect(mail.html).toContain('/reset-password#token=');
 });
+it('el aviso de passkey escapa el nombre y dice qué hacer si no has sido tú', async () => {
+  const name = '<img src=x onerror=alert(1)> & "Ana"';
+  await emailService.sendPasskeyAddedEmail('b@example.test', name);
+  const mail = sender().mock.calls[0][0];
+  expect(mail.to).toBe('b@example.test');
+  expect(mail.html).not.toContain('<img src=x');
+  expect(mail.html).toContain('&lt;img');
+  expect(mail.text).toContain(name);
+  expect(mail.text).toContain('cambia la contraseña');
+});
 it('plantillas reciben únicamente reminder y appUrl', async () => {
   (pool.query as jest.Mock).mockResolvedValue({
     rows: [{ email: 'b@example.test', username: '<Ana>&' }],
