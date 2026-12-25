@@ -199,6 +199,7 @@ export interface NoteRead {
   id: string;
   title: string;
   content: string;
+  version: number;
   folders: string[];
   images: number;
   created: string | null;
@@ -210,7 +211,7 @@ export interface NoteRead {
 export async function readNote(db: Db, scope: KeyScope, id: string): Promise<NoteRead> {
   const note = (
     await db.query<Omit<NoteRead, 'links'>>(
-      `SELECT n.id,n.title,COALESCE(n.content,'') AS content,${FOLDERS_OF_NOTE} AS folders,
+      `SELECT n.id,n.title,COALESCE(n.content,'') AS content,n.version,${FOLDERS_OF_NOTE} AS folders,
       ${IMAGES} AS images,${moment('n.created_at')} AS created,${moment('n.updated_at')} AS changed
       FROM notes n WHERE ${NOTE_SEEN} AND n.id=$3`,
       [scope.keyId, scope.userId, id]

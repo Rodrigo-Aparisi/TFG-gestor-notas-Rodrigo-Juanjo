@@ -1,0 +1,37 @@
+import { z } from 'zod';
+
+export const MAX_TITLE = 200;
+export const MAX_CONTENT = 50_000;
+export const MAX_DESCRIPTION = 1000;
+export const MAX_REASON = 300;
+
+const NO_NUL = /^[^\0]*$/;
+const invalid = 'El texto tiene un carácter que no se puede guardar';
+
+/**
+ * Lo que la persona tiene delante al aceptar. Sin textos se guarda lo propuesto; con ellos, lo que
+ * haya dejado escrito. En un cambio, `version` es la de la nota que está viendo.
+ */
+export const acceptProposalBody = z
+  .object({
+    version: z.number().int().positive().optional(),
+    title: z
+      .string()
+      .max(MAX_TITLE, 'El título no puede exceder 200 caracteres')
+      .regex(NO_NUL, invalid)
+      .optional(),
+    content: z
+      .string()
+      .max(MAX_CONTENT, 'El contenido no puede exceder 50000 caracteres')
+      .regex(NO_NUL, invalid)
+      .optional(),
+    dateTime: z.iso.datetime({ offset: true, message: 'Formato de fecha inválido' }).optional(),
+    hasTime: z.boolean().optional(),
+  })
+  .strict()
+  .refine(
+    data => (data.dateTime === undefined) === (data.hasTime === undefined),
+    'La fecha y si lleva hora van juntas'
+  );
+
+export type AcceptProposal = z.infer<typeof acceptProposalBody>;

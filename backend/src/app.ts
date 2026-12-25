@@ -12,6 +12,7 @@ import groupRoutes from './routes/noteGroupRoutes';
 import userGroupRoutes from './routes/userGroupsRoutes';
 import accountRoutes from './routes/accountRoutes';
 import pushRoutes from './routes/pushRoutes';
+import proposalRoutes from './proposals/route';
 import templateRoutes from './routes/templateRoutes';
 import reminderRoutes from './routes/reminderRoutes';
 import contactRoutes from './routes/contact';
@@ -112,6 +113,8 @@ export function createApp(
 
   // Mover mil recordatorios de una vez no cabe en los 100 KiB de los demás.
   app.use('/api/reminders/batch', express.json({ limit: '256kb' }));
+  // Una propuesta puede traer una nota entera.
+  app.use(['/api/mcp', '/api/proposals'], express.json({ limit: '400kb' }));
   app.use(express.json());
   app.use(cookieParser());
 
@@ -138,6 +141,7 @@ export function createApp(
   app.use('/api/reminders', reminderRoutes);
   app.use('/api/push', pushRoutes);
   app.use('/api/templates', templateRoutes);
+  app.use('/api/proposals', proposalRoutes);
   app.use('/api/contact', contactRoutes);
   app.use('/api/password', passwordRoutes);
 
