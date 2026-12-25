@@ -102,6 +102,8 @@ jobs:
           udid=$(xcrun simctl list devices available -j |
             jq -r --arg d "$DISPOSITIVO" '[.devices[][] | select(.name == $d)] | last | .udid')
           test "$udid" != null
+          # Sin esto el simulador usa el teclado del Mac y no enseña el suyo.
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
           xcrun simctl install "$udid" "$app"
@@ -119,11 +121,18 @@ jobs:
           done
           sleep 3
           xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/captura-nota.png"
+          for _ in $(seq 30); do
+            grep -q 'PRUEBA_IOS teclado' "$RUNNER_TEMP/app.log" && break
+            sleep 2
+          done
+          xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/captura-teclado.png"
           grep -a 'PRUEBA_IOS' "$RUNNER_TEMP/app.log" || true
           grep -aq 'PRUEBA_IOS nota vista' "$RUNNER_TEMP/app.log"
           grep -aq 'PRUEBA_IOS nota abierta' "$RUNNER_TEMP/app.log"
           # La web sabe cuánto ocupa el reloj, y no ofrece instalarse a quien ya tiene la app.
           grep -aqE 'PRUEBA_IOS margen=[1-9][0-9.]*px cartel=false' "$RUNNER_TEMP/app.log"
+          # Con el teclado abierto la página encoge: lo de abajo queda a la vista.
+          grep -aqE 'PRUEBA_IOS teclado encoge=[1-9][0-9]{2} ' "$RUNNER_TEMP/app.log"
           xcrun simctl spawn "$udid" launchctl list | grep -F "$APP_ID"
       - name: Guardar la captura y el registro
         if: always()
@@ -133,6 +142,7 @@ jobs:
           path: |
             ${{ runner.temp }}/captura.png
             ${{ runner.temp }}/captura-nota.png
+            ${{ runner.temp }}/captura-teclado.png
             ${{ runner.temp }}/xcodebuild.log
             ${{ runner.temp }}/app.log
             ${{ runner.temp }}/servidor.log

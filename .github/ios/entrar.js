@@ -17,6 +17,8 @@
   let enviado = false;
   let vista = false;
   let abierta = false;
+  // Antes de que nada saque el teclado: abrir una nota ya puede hacerlo.
+  const antes = window.innerHeight;
   setInterval(() => {
     const form = document.querySelector('.form-box.login');
     const correo = form?.querySelector('input[name="email"]');
@@ -44,6 +46,16 @@
     if (!abierta && document.querySelector('.note-editor-window')) {
       abierta = true;
       di('nota abierta');
+      // Tras la segunda captura, escribir: las herramientas tienen que quedar encima del teclado.
+      setTimeout(() => {
+        document.querySelector('.note-editor-window .cm-content').focus();
+        setTimeout(() => {
+          const pie = document.querySelector('.note-editor-tools').getBoundingClientRect().bottom;
+          di(
+            `teclado encoge=${antes - window.innerHeight} pie=${Math.round(pie)} alto=${window.innerHeight}`
+          );
+        }, 3000);
+      }, 20000);
     }
   }, 500);
 })();
