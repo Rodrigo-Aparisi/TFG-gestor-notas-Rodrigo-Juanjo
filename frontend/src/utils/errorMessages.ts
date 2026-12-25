@@ -34,6 +34,8 @@ export const CODE_MESSAGES: Record<string, string> = {
   TEMPLATE_GONE: 'Esta plantilla se ha quitado en otro sitio.',
   DIARY_TEMPLATE: 'La nota del día siempre tiene una plantilla. Puedes dejarla en blanco.',
   TOO_MANY_TEMPLATES: 'Ya tienes 100 plantillas. Quita alguna para añadir otra.',
+  IMPORT_UNDONE:
+    'Esta importación se ha deshecho en otro sitio. Elige otra vez el archivo para empezar otra.',
   PASSWORD_UNCHANGED: 'La contraseña nueva debe ser distinta de la actual.',
   USER_EXISTS: 'Ese usuario o correo ya está registrado.',
   USER_NOT_FOUND: 'No existe una cuenta con ese correo.',

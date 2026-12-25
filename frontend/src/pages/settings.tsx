@@ -9,6 +9,7 @@ import { useAuth } from '../contexts/AuthContext';
 import PasswordStrengthIndicator from '../components/Auth/PasswordStrengthIndicator';
 import { AccountDeletion } from '../components/AccountDeletion';
 import { NotesExport } from '../components/NotesExport';
+import { NotesImport } from '../components/NotesImport';
 import { ReadKeys } from '../components/ReadKeys';
 import { FieldError } from '../components/FieldError';
 import { accountService } from '../services/accountService';
@@ -100,6 +101,7 @@ const Settings = () => {
       { key: 'email', label: 'Email' },
       { key: 'contrasena', label: 'Contraseña' },
       { key: 'notas', label: 'Tus notas' },
+      { key: 'importar', label: 'Traer notas' },
       { key: 'asistente', label: 'Conectar otros programas' },
       { key: 'eliminar', label: 'Eliminar cuenta' },
     ],
@@ -617,6 +619,10 @@ const Settings = () => {
 
             <div id="cuenta-notas" className="account-section">
               <NotesExport />
+            </div>
+
+            <div id="cuenta-importar" className="account-section">
+              {user && <NotesImport key={user.id} />}
             </div>
 
             <div id="cuenta-asistente" className="account-section">

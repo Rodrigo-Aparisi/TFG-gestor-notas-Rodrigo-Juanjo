@@ -20,6 +20,7 @@ export interface DraftNote {
   text: string;
   /** La última línea: etiquetas o sitio que tenía. */
   tail: string;
+  labels?: string[];
   pinned: boolean;
   trashed: boolean;
   created: Date | undefined;
@@ -46,6 +47,7 @@ export interface NotePart {
 export interface ReadyNote {
   name: string;
   trashed: boolean;
+  labels: string[];
   parts: NotePart[];
   leftOut: LeftOut[];
 }

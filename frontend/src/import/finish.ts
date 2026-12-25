@@ -111,6 +111,7 @@ export async function finish(
   const notes: ReadyNote[] = [...prints.keys()].map(draft => ({
     name: nameOf(draft),
     trashed: draft.trashed,
+    labels: draft.labels ?? [],
     parts: partsOf(draft, keys.get(draft) ?? draft.key),
     leftOut: draft.leftOut,
   }));

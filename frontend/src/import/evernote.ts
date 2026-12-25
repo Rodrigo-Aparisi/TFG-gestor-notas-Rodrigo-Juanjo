@@ -184,7 +184,7 @@ function draftOf(note: Element, file: Blob, data: Range[]): DraftNote {
     leftOut.push({ name: 'Su recordatorio', reason: 'los recordatorios no se traen' });
   const tags = [...note.children]
     .filter(({ localName }) => localName === 'tag')
-    .map(tag => tag.textContent?.trim())
+    .map(tag => tag.textContent?.trim() ?? '')
     .filter(Boolean);
   const source = textOf(attributes, 'source-url');
   const title = textOf(note, 'title');
@@ -199,6 +199,7 @@ function draftOf(note: Element, file: Blob, data: Range[]): DraftNote {
     ]
       .filter(Boolean)
       .join('\n'),
+    labels: tags,
     pinned: false,
     trashed: false,
     created: date(textOf(note, 'created')),

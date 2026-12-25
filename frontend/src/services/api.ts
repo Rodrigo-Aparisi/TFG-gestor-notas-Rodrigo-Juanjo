@@ -81,6 +81,7 @@ api.interceptors.request.use((config: SessionRequest) => {
     config.data &&
     typeof config.data === 'object' &&
     !(config.data instanceof FormData) &&
+    !(config.data instanceof Blob) &&
     /(?:^|\/)(?:notes|user-groups)(?:\/|$)/.test(config.url || '')
   ) {
     const data = { ...config.data };

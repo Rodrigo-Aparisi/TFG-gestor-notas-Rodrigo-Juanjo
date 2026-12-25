@@ -75,6 +75,7 @@ function draftOf(json: Json, entry: ZipEntry, files: ZipFiles): DraftNote {
     title: text(json.title),
     text: [body, saved].filter(Boolean).join('\n\n'),
     tail: labels.length ? `Etiquetas: ${labels.join(', ')}` : '',
+    labels,
     pinned: json.isPinned === true,
     trashed: json.isTrashed === true,
     created: date(json.createdTimestampUsec),
