@@ -11,7 +11,7 @@ import {
 } from '../validation/schemas/proposal.schema';
 import { acceptProposal, NoteChangedError, rejectProposal, undoProposal } from './decide';
 import { listProposals, readProposal } from './list';
-import { listMine, sendProposal, withdrawProposal } from './people';
+import { listMine, sendGroupProposal, sendProposal, withdrawProposal } from './people';
 
 /** Decide siempre la sesión de la persona: una llave no entra por aquí. */
 const router = Router();
@@ -55,6 +55,16 @@ router.post(
   orConflict(async (req, res) => {
     const userId = req.user!.id;
     const id = await sendProposal(userId, req.params.noteId as string, req.body);
+    res.status(201).json({ proposal: (await listMine(userId, id))[0] });
+  })
+);
+router.post(
+  '/group/:noteId',
+  validateParams(sharedProposalParams),
+  validate(personProposalBody),
+  orConflict(async (req, res) => {
+    const userId = req.user!.id;
+    const id = await sendGroupProposal(userId, req.params.noteId as string, req.body);
     res.status(201).json({ proposal: (await listMine(userId, id))[0] });
   })
 );

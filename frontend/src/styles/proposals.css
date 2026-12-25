@@ -65,10 +65,12 @@ a.proposal-card:hover {
 }
 
 .proposal-kind svg {
+  flex-shrink: 0;
   color: var(--color-gold);
 }
 
 .proposal-kind span {
+  flex-shrink: 0;
   margin-left: auto;
 }
 

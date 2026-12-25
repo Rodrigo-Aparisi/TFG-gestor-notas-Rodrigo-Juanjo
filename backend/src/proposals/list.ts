@@ -3,6 +3,7 @@ import { pool } from '../database';
 import { NotFoundError } from '../errors/AppError';
 import { sessionClock } from '../services/sessionCredentials';
 import type { NoteNow } from './decide';
+import { decidedBy } from './groupNotes';
 
 export const DONE_DAYS = 30;
 export const MAX_DONE = 50;
@@ -29,6 +30,9 @@ export interface ListedProposal {
   /** La nota como está ahora. Su texto solo viene en los cambios que esperan. */
   note: (Omit<NoteNow, 'content'> & { content: string | null; trashed: boolean }) | null;
   folder: { id: number; name: string } | null;
+  /** El grupo de la nota, si es de uno, y quién decidió si no fue quien la lee. */
+  group: { id: string; name: string } | null;
+  decider: string | null;
   reminder: { id: string | null; dateTime: Date; hasTime: boolean } | null;
   createdAt: Date;
   expiresAt: Date;
@@ -43,17 +47,26 @@ const LISTED = `SELECT p.id,p.kind,p.state,p.decided_by AS "decidedBy",p.reason,
     'version',p.base_version,'read',p.base_read) END AS base,
   CASE WHEN n.id IS NOT NULL THEN jsonb_build_object('id',n.id,'title',n.title,'version',n.version,
     'content',CASE WHEN p.kind='change' AND p.state='waiting' THEN COALESCE(n.content,'') END,
-    'trashed',n.is_deleted IS NOT FALSE) END AS note,
+    'trashed',n.trashed) END AS note,
   CASE WHEN g.id IS NOT NULL THEN jsonb_build_object('id',g.id,'name',g.name) END AS folder,
+  CASE WHEN ug.id IS NOT NULL THEN jsonb_build_object('id',ug.id,'name',ug.name) END AS "group",
+  CASE WHEN ug.id IS NOT NULL AND p.state<>'waiting' AND p.decider_id IS DISTINCT FROM $1
+    THEN COALESCE(d.username,'Cuenta eliminada') END AS decider,
   p.remind_at,p.has_time,p.reminder_id,
   p.created_at AS "createdAt",p.expires_at AS "expiresAt",p.decided_at AS "decidedAt",
   p.state='accepted' AND CASE p.kind
     WHEN 'reminder' THEN COALESCE(r.updated_at::timestamptz=p.result_at,false)
-    ELSE COALESCE(n.is_deleted IS FALSE AND n.version=p.result_version AND (p.kind='change'
+    ELSE COALESCE(NOT n.trashed AND n.version=p.result_version AND (p.kind='change'
       OR NOT EXISTS(SELECT 1 FROM shared_notes s WHERE s.note_id=n.id)),false) END AS undoable
-  FROM proposals p LEFT JOIN notes n ON n.id=p.note_id LEFT JOIN note_groups g ON g.id=p.folder_id
+  FROM proposals p LEFT JOIN LATERAL (
+    SELECT id,title,content,version,is_deleted IS NOT FALSE AS trashed,NULL::uuid AS group_id
+      FROM notes WHERE id=p.note_id
+    UNION ALL SELECT id,title,content,version,false,group_id FROM group_notes
+      WHERE id=p.group_note_id) n ON true
+  LEFT JOIN user_groups ug ON ug.id=n.group_id LEFT JOIN users d ON d.id=p.decider_id
+  LEFT JOIN note_groups g ON g.id=p.folder_id
   LEFT JOIN reminders r ON r.id=p.reminder_id LEFT JOIN users a ON a.id=p.author_id
-  WHERE p.user_id=$1`;
+  WHERE ${decidedBy('$1')}`;
 
 type Row = Omit<ListedProposal, 'reminder'> & {
   remind_at: Date | null;

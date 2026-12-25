@@ -10,7 +10,14 @@ import { getFriendlyErrorMessage } from '../../utils/errorMessages';
 import { noteTitle } from '../../utils/noteTitle';
 import { ChangedText } from '../Notes/ChangedText';
 import { UNDO_FAILED, useUndo } from './decisions';
-import { KIND, proposalName, proposalSummary } from './proposalText';
+import {
+  kindText,
+  noteLink,
+  ownerName,
+  personName,
+  proposalName,
+  proposalSummary,
+} from './proposalText';
 import { useWithdraw } from './useWithdraw';
 
 const ICON = { change: FaPen, note: FaStickyNote, reminder: FaBell };
@@ -20,7 +27,7 @@ function About({ proposal, when }: { proposal: Proposal; when: string }) {
   return (
     <small className="proposal-kind">
       <Icon aria-hidden />
-      {KIND[proposal.kind]}
+      {kindText(proposal)}
       <span>{when}</span>
     </small>
   );
@@ -42,9 +49,10 @@ export function WaitingCard({ proposal }: { proposal: Proposal }) {
   );
 }
 
-const outcome = ({ state, decidedBy, name }: Proposal) => {
-  if (state === 'undone') return 'Deshecho';
-  return decidedBy === 'level' ? `Lo hizo ${name}` : `De ${name}, lo aceptaste tú`;
+const outcome = ({ state, decidedBy, decider, name }: Proposal) => {
+  if (state === 'undone') return decider ? `Lo deshizo ${personName(decider)}` : 'Deshecho';
+  if (decidedBy === 'level') return `Lo hizo ${name}`;
+  return `De ${name}, ${decider ? `lo aceptó ${personName(decider)}` : 'lo aceptaste tú'}`;
 };
 
 /** Una ya hecha, con lo que cambió y cómo volver atrás mientras se pueda. */
@@ -76,7 +84,11 @@ export function DoneCard({ proposal }: { proposal: Proposal }) {
       </span>
       <div className="proposal-actions">
         {note && !note.trashed && (
-          <Link to={`/notes?note=${note.id}`} className="btn" aria-label={`Abrir la nota ${name}`}>
+          <Link
+            to={noteLink(proposal, note.id, 'notes')}
+            className="btn"
+            aria-label={`Abrir la nota ${name}`}
+          >
             Abrir la nota
           </Link>
         )}
@@ -110,7 +122,7 @@ const ANSWER = {
 
 /** Una que he hecho yo en la nota de otra persona. */
 export function MineCard({ proposal }: { proposal: MyProposal }) {
-  const { state, owner, note, createdAt, decidedAt } = proposal;
+  const { state, group, note, createdAt, decidedAt } = proposal;
   const offline = useOffline();
   const { busy, withdraw } = useWithdraw();
   const name = note ? noteTitle(note) : 'Una nota que ya no ves';
@@ -118,14 +130,18 @@ export function MineCard({ proposal }: { proposal: MyProposal }) {
     <li className="proposal-card">
       <small className="proposal-kind">
         <FaPen aria-hidden />
-        {KIND.change}
+        {kindText({ kind: 'change', group })}
         <span>{getTimeAgo(decidedAt ?? createdAt)}</span>
       </small>
       <b>{name}</b>
-      <span className="proposal-summary">{ANSWER[state](owner)}</span>
+      <span className="proposal-summary">{ANSWER[state](ownerName(proposal))}</span>
       <div className="proposal-actions">
         {note && (
-          <Link to={`/groups?note=${note.id}`} className="btn" aria-label={`Abrir la nota ${name}`}>
+          <Link
+            to={noteLink(proposal, note.id, 'groups')}
+            className="btn"
+            aria-label={`Abrir la nota ${name}`}
+          >
             Abrir la nota
           </Link>
         )}

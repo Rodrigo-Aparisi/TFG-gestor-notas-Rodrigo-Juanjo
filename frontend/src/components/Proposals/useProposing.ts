@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useProposals } from '../../contexts/ProposalsContext';
 import type { MyProposal, NoteNow, NoteText } from '../../services/proposals';
-import type { SharedNote } from '../../types';
 import { confirmDialog } from '../../utils/confirmDialog';
 
+/** Lo que hace falta saber de la nota, compartida o de un grupo. */
+type Note = { id: string; title: string; content: string | null; version?: number };
 type Fields = NoteText & { reason: string };
 
 /** Lo que se lleva escrito para proponer. */
@@ -16,7 +17,7 @@ export interface Writing extends Fields {
   now?: NoteNow;
 }
 
-const start = (note: SharedNote, waiting?: MyProposal): Writing => {
+const start = (note: Note, waiting?: MyProposal): Writing => {
   const from = {
     title: (waiting ? waiting.title : note.title) ?? '',
     content: (waiting ? waiting.content : note.content) ?? '',
@@ -28,8 +29,8 @@ const start = (note: SharedNote, waiting?: MyProposal): Writing => {
 export const isTyped = ({ from, title, content, reason }: Writing) =>
   title !== from.title || content !== from.content || reason !== from.reason;
 
-/** Proponer un cambio en una nota que solo puedo leer: lo que espera, lo escrito y si se ve. */
-export function useProposing(note: SharedNote) {
+/** Proponer un cambio en una nota en vez de hacerlo: lo que espera, lo escrito y si se ve. */
+export function useProposing(note: Note) {
   const { mine, writing } = useProposals();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Writing>();
@@ -51,9 +52,10 @@ export function useProposing(note: SharedNote) {
     /** Con la que espere a la vista, para no sustituirla sin saberlo. */
     ready: !!mine,
     draft: open ? draft : undefined,
-    begin: () => {
+    /** `from`: la nota como ha quedado, si se acaba de guardar. */
+    begin: (from = note) => {
       // Lo guardado sin nada escrito puede ser de una nota que ya ha cambiado: se empieza de nuevo.
-      keep(kept && isTyped(kept) ? kept : start(note, waiting));
+      keep(kept && isTyped(kept) ? kept : start(from, waiting));
       setOpen(true);
     },
     change: (fields: Partial<Writing>) => {

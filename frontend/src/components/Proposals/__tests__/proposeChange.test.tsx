@@ -30,6 +30,7 @@ const waiting: MyProposal = {
   id: 'm1',
   state: 'waiting',
   owner: 'Ana',
+  group: null,
   reason: 'Falta',
   title: 'Compra',
   content: 'pan y leche',

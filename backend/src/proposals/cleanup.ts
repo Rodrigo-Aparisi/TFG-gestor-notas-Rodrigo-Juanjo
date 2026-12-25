@@ -15,3 +15,19 @@ export async function dropWaiting(
     [noteIds, authorId]
   );
 }
+
+/**
+ * Lo mismo al salir de un grupo. Poder editar ya sus notas no quita las que esperan: en un grupo se
+ * sigue pudiendo proponer. Quien llama tiene el grupo bloqueado, igual que quien propone y decide.
+ */
+export async function dropWaitingInGroup(
+  c: PoolClient,
+  groupId: string,
+  authorId: string
+): Promise<void> {
+  await c.query(
+    `DELETE FROM proposals WHERE state='waiting' AND author_id=$2
+      AND group_note_id IN (SELECT id FROM group_notes WHERE group_id=$1)`,
+    [groupId, authorId]
+  );
+}

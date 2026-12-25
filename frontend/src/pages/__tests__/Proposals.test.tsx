@@ -23,6 +23,8 @@ const proposal = (over: Partial<Proposal>): Proposal => ({
   base: { title: 'Compra', content: text('leche', 'pan'), version: 3, read: true },
   note: { id: 'n1', title: 'Compra', content: text('leche', 'pan'), version: 3, trashed: false },
   folder: null,
+  group: null,
+  decider: null,
   reminder: null,
   createdAt: '2026-12-25T10:00:00.000Z',
   expiresAt: '2027-01-24T10:00:00.000Z',
@@ -109,6 +111,59 @@ it('la de otra persona dice quién es, en la lista y al mirarla', async () => {
   await userEvent.click(within(waiting).getByRole('link'));
   expect(await screen.findByText(/^Marta, /)).toBeInTheDocument();
   expect(screen.queryByText(/asistente/)).toBeNull();
+});
+
+it('la de un grupo dice cuál es, y lo decidido, quién lo decidió', async () => {
+  const group = { id: 'g1', name: 'Familia' };
+  const theirs = (over: Partial<Proposal>) =>
+    proposal({ by: 'person', name: 'Marta', group, ...over });
+  lists = {
+    waiting: [theirs({ note: { ...proposal({}).note!, content: 'otra cosa', version: 4 } })],
+    done: [
+      theirs({ id: 'p2', state: 'accepted', decider: 'Bea' }),
+      theirs({ id: 'p3', state: 'accepted' }),
+      theirs({ id: 'p4', state: 'undone', decider: 'Cuenta eliminada' }),
+    ],
+  };
+  show();
+  const done = within(await screen.findByRole('list', { name: 'Hecho hace poco' }));
+  const said = done.getAllByRole('listitem').map(item => item.textContent);
+  expect(said[0]).toContain('De Marta, lo aceptó Bea');
+  expect(said[1]).toContain('De Marta, lo aceptaste tú');
+  expect(said[2]).toContain('Lo deshizo una cuenta eliminada');
+  expect(done.getAllByRole('link', { name: 'Abrir la nota Compra' })[0]).toHaveAttribute(
+    'href',
+    '/groups?group=g1&note=n1'
+  );
+  const waiting = screen.getByRole('list', { name: 'Esperan' });
+  expect(waiting).toHaveTextContent('Cambio en una nota de Familia');
+  await userEvent.click(within(waiting).getByRole('link'));
+  expect(await screen.findByText(/^Marta, .*, en Familia$/)).toBeInTheDocument();
+  expect(screen.getByText('Han cambiado esta nota después')).toBeInTheDocument();
+});
+
+it('las mías de un grupo llevan a él y dicen a quién esperan aunque su autor ya no esté', async () => {
+  const mine = (id: string, over: Partial<MyProposal>) =>
+    ({
+      id,
+      state: 'waiting',
+      owner: null,
+      group: { id: 'g1', name: 'Familia' },
+      note: { id: 'n1', title: 'Compra', version: 1, content: 'pan' },
+      createdAt: '2026-12-25T10:00:00.000Z',
+      decidedAt: null,
+      ...over,
+    }) as MyProposal;
+  lists.proposals = [mine('m1', {}), mine('m2', { state: 'accepted', owner: 'Cuenta eliminada' })];
+  const confirm = vi.spyOn(confirmDialogs, 'confirmDialog').mockResolvedValue(false);
+  show();
+  const list = within(await screen.findByRole('list', { name: 'Las tuyas' }));
+  const [first, second] = list.getAllByRole('listitem');
+  expect(first).toHaveTextContent('Espera a quien administra Familia');
+  expect(second).toHaveTextContent('Aceptada por una cuenta eliminada');
+  expect(within(first).getByRole('link')).toHaveAttribute('href', '/groups?group=g1&note=n1');
+  await userEvent.click(within(first).getByRole('button', { name: /^Retirar/ }));
+  expect(confirm.mock.calls[0][0].message).toMatch(/^Quien administra Familia dejará de verla/);
 });
 
 it('las que he hecho yo dicen qué ha sido de cada una, y la que espera se retira', async () => {

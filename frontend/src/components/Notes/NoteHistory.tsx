@@ -7,6 +7,7 @@ import { undoToast } from '../../services/undoToast';
 import { NoteConflictError } from '../../utils/apiError';
 import { getFriendlyErrorMessage } from '../../utils/errorMessages';
 import { LocalIcon } from '../LocalIcon';
+import { GONE, personName } from '../Proposals/proposalText';
 import { dayName, dayOf, timeOf } from '../Reminders/reminderDates';
 import { ChangedText } from './ChangedText';
 import '../../styles/noteHistory.css';
@@ -19,6 +20,8 @@ interface NoteHistoryProps<T> {
   /** Guarda lo que quede por guardar, para que el historial lo tenga. */
   flush: () => Promise<void>;
   onNote: (note: T) => void;
+  /** En un grupo, quién mira: otra persona pudo aceptar la propuesta. */
+  me?: string;
   onBack: () => void;
 }
 
@@ -34,18 +37,18 @@ const momentOf = (moment: string, other: string): string => {
     ? timeOf(date)
     : `${dayName(day, today()).toLowerCase()} a las ${timeOf(date)}`;
 };
-/** Así llama el servidor a quien ya no tiene cuenta. */
-const GONE = 'Cuenta eliminada';
-const reasonOf = (version: NoteVersion, before?: NoteVersion): string => {
+const reasonOf = (version: NoteVersion, before?: NoteVersion, me?: string): string => {
   if (version.origin === 'before_format') return 'Antes de pasar a texto con formato';
   if (version.origin === 'start') {
     if (before?.origin === 'before_format') return 'Al pasar a texto con formato';
     return before ? 'Cambio de autor desconocido' : 'Como estaba al empezar el historial';
   }
   if (version.origin === 'proposal') {
-    const { proposedBy } = version;
-    const by = proposedBy === GONE ? 'una cuenta eliminada' : (proposedBy ?? 'un asistente');
-    return version.byLevel ? `La escribió ${by}` : `Propuesta de ${by}, la aceptaste tú`;
+    const by = personName(version.proposedBy ?? 'un asistente');
+    if (version.byLevel) return `La escribió ${by}`;
+    const mine = !me || version.author === me;
+    const who = mine ? 'la aceptaste tú' : `la aceptó ${personName(version.author ?? GONE)}`;
+    return `Propuesta de ${by}, ${who}`;
   }
   const author = version.author ?? GONE;
   return version.restoredFrom
@@ -68,6 +71,7 @@ export function NoteHistory<T extends { version?: number }>({
   blocked,
   flush,
   onNote,
+  me,
   onBack,
 }: NoteHistoryProps<T>) {
   const root = useRef<HTMLDivElement>(null);
@@ -245,7 +249,9 @@ export function NoteHistory<T extends { version?: number }>({
                         {timeOf(new Date(version.savedAt))}
                         {version.id === current && ', la de ahora'}
                       </span>
-                      <small>{reasonOf(version, versions[versions.indexOf(version) + 1])}</small>
+                      <small>
+                        {reasonOf(version, versions[versions.indexOf(version) + 1], me)}
+                      </small>
                     </button>
                   </li>
                 ))}
