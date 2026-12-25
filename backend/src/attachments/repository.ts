@@ -20,6 +20,20 @@ export async function lockStorage(c: PoolClient, scopes?: string[]) {
     scopes ? [scopes] : []
   );
 }
+/**
+ * Quita los ámbitos que se quedan sin dueño y sin nada que los use. Los que aún tienen registro de
+ * imágenes se conservan: el borrado pendiente de sus ficheros los necesita.
+ */
+export async function dropEmptyScopes(c: PoolClient, scopes: string[]) {
+  await c.query(
+    `DELETE FROM attachment_scopes s WHERE s.id=ANY($1::uuid[])
+      AND s.user_id IS NULL AND s.group_id IS NULL
+      AND NOT EXISTS(SELECT 1 FROM attachments WHERE scope_id=s.id)
+      AND NOT EXISTS(SELECT 1 FROM attachment_reservations WHERE scope_id=s.id)
+      AND NOT EXISTS(SELECT 1 FROM file_deletion_jobs WHERE scope_id=s.id)`,
+    [scopes]
+  );
+}
 export async function enqueueUnreferenced(c: PoolClient, ids: string[], now: Date) {
   for (const id of [...new Set(ids)].sort()) {
     const a = (await c.query('SELECT * FROM attachments WHERE id=$1 FOR UPDATE', [id])).rows[0];
