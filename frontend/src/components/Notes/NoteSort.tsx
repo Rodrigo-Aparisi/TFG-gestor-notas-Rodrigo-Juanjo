@@ -4,6 +4,7 @@ import { Note, SortType, SortDirection } from '../../types';
 import { noteService } from '../../services/api';
 import { ActionMenu } from '../ActionMenu';
 import { noteSearchText, noteTitle } from '../../utils/noteTitle';
+import { plain } from '../Reminders/plain';
 import '../../styles/noteSort.css';
 import DateFilter from './DateFilter';
 export type NoteFilters = {
@@ -25,10 +26,13 @@ const writtenName = ({ title, content }: Note) => noteTitle({ title, content });
 
 export function filterNotes(notes: Note[], filters: NoteFilters): Note[] {
   const { sortType, sortDirection, searchText, startDate, endDate } = filters;
-  const query = searchText.trim().toLowerCase();
+  const words = plain(searchText).split(/\s+/).filter(Boolean);
   return notes
     .filter(note => {
-      if (query && !noteSearchText(note).toLowerCase().includes(query)) return false;
+      if (words.length) {
+        const text = plain(noteSearchText(note));
+        if (!words.every(word => text.includes(word))) return false;
+      }
       if (!startDate) return true;
       const date = new Date(note.created_at);
       if (!endDate) return date.toDateString() === startDate.toDateString();
