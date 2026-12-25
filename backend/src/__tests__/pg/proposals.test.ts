@@ -267,6 +267,26 @@ it('aceptar y deshacer no pisan un cambio posterior', async () => {
   expect(await sql('SELECT title FROM reminders')).toEqual([{ title: 'B' }]);
 });
 
+it('cambiar el título de la nota de un día no le quita su día, ni al deshacer', async () => {
+  const id = await f.addNote('Navidad', { content: 'turrón' });
+  const folder = await f.addFolder('Diario', [id]);
+  await sql("UPDATE note_groups SET kind='diary' WHERE id=$1", [folder]);
+  await sql("UPDATE notes SET diary_day='2026-12-24' WHERE id=$1", [id]);
+  const day = async () =>
+    (await sql('SELECT diary_day::text AS day FROM notes WHERE id=$1', [id]))[0].day;
+  const { client } = await assistant('propone');
+  const { id: asked } = await ask(client, 'proponer_cambio', {
+    id,
+    version: 1,
+    titulo: 'Nochebuena',
+    texto: 'turrón',
+  });
+  await web('post', `/${asked}/accept`, { body: { version: 1 } });
+  expect(await day()).toBe('2026-12-24');
+  await web('post', `/${asked}/undo`);
+  expect(await day()).toBe('2026-12-24');
+});
+
 it('una llave no toca lo que no ve, lo compartido ni lo de la papelera, ni sale de sus carpetas', async () => {
   const inside = await f.addNote('Dentro', { content: 'a' });
   const outside = await f.addNote('Fuera', { content: 'a' });

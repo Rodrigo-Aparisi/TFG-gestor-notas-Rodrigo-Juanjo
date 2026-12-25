@@ -60,6 +60,7 @@ export async function deleteAccountSafely(userId: string, password: unknown): Pr
     await c.query('DELETE FROM group_members WHERE user_id=$1', [userId]);
     await c.query('DELETE FROM notes WHERE user_id=$1', [userId]);
     await c.query('DELETE FROM group_tasks WHERE user_id=$1', [userId]);
+    await c.query('DELETE FROM group_tasks_gone WHERE user_id=$1', [userId]);
     await c.query('DELETE FROM users WHERE id=$1', [userId]);
     return null;
   });
