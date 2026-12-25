@@ -3,6 +3,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import ResetPassword from '../ResetPassword';
+import { passkeysOn } from '../../services/passkeySupport';
 import { captureResetToken, clearResetToken, getResetToken } from '../../services/resetToken';
 const mockNavigate = vi.fn();
 const mockPost =
@@ -31,6 +32,7 @@ vi.mock('../../services/api', () => ({
     post: (...args: Parameters<typeof mockPost>) => mockPost(...args),
   },
 }));
+vi.mock('../../services/passkeySupport', () => ({ passkeysOn: vi.fn(async () => false) }));
 beforeEach(() => {
   mockPost.mockReset();
   mockClose.mockImplementation(() => undefined);
@@ -204,4 +206,12 @@ it('éxito cierra sesión, borra el token y exige login sin emitir otra sesión'
     state: { message: 'Contraseña actualizada. Inicia sesión de nuevo.' },
   });
   expect(mockPost.mock.calls.filter(([url]) => url === '/auth/logout')).toHaveLength(0);
+});
+
+it.each([true, false])('avisa de que se quitan las passkeys solo si existen: %s', async on => {
+  vi.mocked(passkeysOn).mockResolvedValue(on);
+  mount();
+  await screen.findByLabelText('Nueva contraseña');
+  await act(async () => {});
+  expect(screen.queryAllByText(/se quitarán las passkeys/)).toHaveLength(on ? 1 : 0);
 });

@@ -6,7 +6,7 @@ import { sessionClock } from '../services/sessionCredentials';
 
 export interface EmailJob {
   id: string;
-  kind: 'reminder' | 'password_reset';
+  kind: 'reminder' | 'password_reset' | 'passkey_added';
   user_id: string;
   reminder_id: string | null;
   send_at: Date;
@@ -33,7 +33,7 @@ export function createEmailJobs(db: Pool, clock: () => Date = () => sessionClock
     },
     async claimEmailJob(now = clock()): Promise<EmailJob | null> {
       await db.query(
-        "DELETE FROM email_jobs WHERE kind='password_reset' AND created_at<$1::timestamptz-interval '1 day'",
+        "DELETE FROM email_jobs WHERE kind<>'reminder' AND created_at<$1::timestamptz-interval '1 day'",
         [now]
       );
       const result = await db.query<EmailJob>(
@@ -90,6 +90,15 @@ export function createEmailJobs(db: Pool, clock: () => Date = () => sessionClock
          FROM reminders r JOIN email_jobs j ON j.reminder_id=r.id
          WHERE j.id=$1 AND j.lease_token=$2 AND j.lease_until>$3 AND j.deadline_at>$3
            AND j.sent_at IS NULL AND r.status_id=1 AND r.send_email IS TRUE`,
+        [job.id, job.lease_token, clock()]
+      );
+      return result.rows[0] || null;
+    },
+    async readAccount(job: EmailJob) {
+      const result = await db.query<{ email: string; username: string }>(
+        `SELECT u.email,u.username FROM users u JOIN email_jobs j ON j.user_id=u.id
+         WHERE j.id=$1 AND j.lease_token=$2 AND j.lease_until>$3 AND j.deadline_at>$3
+           AND j.sent_at IS NULL`,
         [job.id, job.lease_token, clock()]
       );
       return result.rows[0] || null;

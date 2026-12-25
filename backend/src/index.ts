@@ -55,7 +55,8 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const { cleanupSessions, cleanupResets } = await import('./services/sessionCleanup');
+  const { cleanupSessions, cleanupResets, cleanupPasskeyChallenges } =
+    await import('./services/sessionCleanup');
   const { createApp } = await import('./app');
   const { setupTrashCleanup } = await import('./utils/cleanupTasks');
   const { startEmailWorker } = await import('./email/worker');
@@ -76,6 +77,11 @@ async function main(): Promise<void> {
       await cleanupResets(pool);
     } catch {
       logger.error('Error al limpiar tokens de restablecimiento');
+    }
+    try {
+      await cleanupPasskeyChallenges(pool);
+    } catch {
+      logger.error('Error al limpiar retos de passkeys');
     }
   }
 

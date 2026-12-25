@@ -47,7 +47,6 @@ export const CODE_MESSAGES: Record<string, string> = {
   DIARY_TEMPLATE: 'La nota del día siempre tiene una plantilla. Puedes dejarla en blanco.',
   TOO_MANY_TEMPLATES: 'Ya tienes 100 plantillas. Quita alguna para añadir otra.',
   TASK_CHANGED: 'La nota ha cambiado y esa tarea ya no está igual.',
-||||||| 9c51198
   IMPORT_UNDONE:
     'Esta importación se ha deshecho en otro sitio. Elige otra vez el archivo para empezar otra.',
   PASSWORD_UNCHANGED: 'La contraseña nueva debe ser distinta de la actual.',

@@ -1,4 +1,4 @@
-import { sessions } from '../services/sessions';
+import { OpenedSession, sessions } from '../services/sessions';
 import { setSessionCookies, clearSessionCookies } from '../services/sessionCredentials';
 import { BodyRequest } from '../middleware/validate';
 import * as schema_user from '../validation/schemas/user.schema';
@@ -64,6 +64,19 @@ export const register = async (
   }
 };
 
+/** La respuesta de una entrada, venga de la contraseña o de una passkey. */
+export function sendSession(res: Response, opened: OpenedSession): void {
+  setSessionCookies(res, opened.refresh, opened.media, opened.expiresAt, opened.issuedAt);
+  log.auth('Login exitoso');
+  res.json({
+    success: true,
+    message: 'Login exitoso',
+    token: opened.token,
+    user: { ...opened.user, profile_image: getProfileImageUrl(opened.user.profile_image) },
+    settings: opened.settings,
+  });
+}
+
 export const login = async (
   req: BodyRequest<typeof schema_user.loginSchema>,
   res: Response,
@@ -74,16 +87,7 @@ export const login = async (
     if (!email || !password) {
       throw new BadRequestError('Todos los campos son requeridos', 'MISSING_FIELDS');
     }
-    const result = await sessions.login(email, password);
-    setSessionCookies(res, result.refresh, result.media, result.expiresAt, result.issuedAt);
-    log.auth('Login exitoso');
-    res.json({
-      success: true,
-      message: 'Login exitoso',
-      token: result.token,
-      user: { ...result.user, profile_image: getProfileImageUrl(result.user.profile_image) },
-      settings: result.settings,
-    });
+    sendSession(res, await sessions.login(email, password));
   } catch (error) {
     if ((error as { code?: string })?.code === 'INVALID_CREDENTIALS') {
       log.security('Intento de login fallido', { reason: 'credentials_invalid' });

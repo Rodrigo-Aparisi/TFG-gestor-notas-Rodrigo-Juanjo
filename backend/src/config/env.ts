@@ -100,6 +100,18 @@ const pushShape = {
   ),
 };
 
+/** El dominio de las passkeys. Sin él la aplicación no las ofrece. */
+const passkeyShape = {
+  PASSKEY_RP_ID: optionalText(
+    z
+      .string()
+      .regex(
+        /^[a-z0-9-]+(\.[a-z0-9-]+)*$/,
+        'PASSKEY_RP_ID must be a domain such as notas.example.com, without https:// or port'
+      )
+  ),
+};
+
 /** Máximo de peticiones de un limitador (spec A 3.4): entero positivo; vacío o ausente, el de hoy. */
 const maxVar = (def: number) =>
   optionalText(z.coerce.number().int().positive()).transform(value => value ?? def);
@@ -142,6 +154,7 @@ const envShape = {
   APP_URL: originList('APP_URL'),
   ...mailShape,
   ...pushShape,
+  ...passkeyShape,
   ...rateLimitShape,
 };
 
@@ -177,6 +190,31 @@ const checkSmtpAuth = (env: { SMTP_USER?: string; SMTP_PASS?: string }, ctx: z.R
   }
 };
 
+/** Una passkey solo vale en su dominio y los que cuelgan de él: los demás orígenes no entrarían. */
+const checkPasskeyDomain = (
+  env: Partial<Record<'PASSKEY_RP_ID' | 'ALLOWED_ORIGINS' | 'FRONTEND_URL' | 'APP_URL', string>>,
+  ctx: z.RefinementCtx
+) => {
+  const domain = env.PASSKEY_RP_ID;
+  if (domain === undefined) {
+    return;
+  }
+  const origins = env.ALLOWED_ORIGINS || env.FRONTEND_URL || env.APP_URL || 'http://localhost:3000';
+  const outside = origins
+    .split(',')
+    .map(s => s.trim())
+    .filter(s => URL.canParse(s))
+    .map(s => new URL(s).hostname)
+    .some(host => host !== domain && !host.endsWith('.' + domain));
+  if (outside) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['PASSKEY_RP_ID'],
+      message: 'PASSKEY_RP_ID must be the domain, or a parent domain, of every allowed origin',
+    });
+  }
+};
+
 const dbEnvSchema = z.object(dbShape).superRefine(checkDbSsl);
 const mailEnvSchema = z.object(mailShape).superRefine(checkSmtpAuth);
 const rateLimitEnvSchema = z.object(rateLimitShape);
@@ -184,6 +222,7 @@ const rateLimitEnvSchema = z.object(rateLimitShape);
 const envSchema = z.object(envShape).superRefine((env, ctx) => {
   checkDbSsl(env, ctx);
   checkSmtpAuth(env, ctx);
+  checkPasskeyDomain(env, ctx);
   if ((env.PUSH_PUBLIC_KEY === undefined) !== (env.PUSH_PRIVATE_KEY === undefined)) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,

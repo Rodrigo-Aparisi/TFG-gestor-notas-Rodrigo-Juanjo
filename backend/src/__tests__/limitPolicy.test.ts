@@ -81,6 +81,14 @@ it('los éxitos no consumen fallos y normaliza la clave de cuenta', async () => 
   }
   expect((await request(f.app).post('/loginLimiter').send({ email: 'a@x.test' })).status).toBe(429);
 });
+it('la entrada con passkey cuenta por IP, aparte de la contraseña', async () => {
+  const f = fixture();
+  for (let i = 0; i < 3; i++) {
+    expect((await request(f.app).post('/passkeyLimiter')).status).toBe(200);
+  }
+  expect((await request(f.app).post('/passkeyLimiter')).status).toBe(429);
+  expect((await request(f.app).post('/loginLimiter').send({ email: 'a@x.test' })).status).toBe(200);
+});
 it('el reloj vence cada ventana sin dormir', async () => {
   const f = fixture({ ...config, RATE_LIMIT_MINUTE_MS: '1000' });
   for (let i = 0; i < 2; i++) {

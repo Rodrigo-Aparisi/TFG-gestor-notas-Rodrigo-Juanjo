@@ -1,6 +1,7 @@
 import { acceptMedia } from '../utils/mediaDescriptor';
 import { isRefreshConflict, waitRefreshConflict } from './refreshConflict';
 import axios from 'axios';
+import { startAuthentication } from '@simplewebauthn/browser';
 import { User } from '../types';
 import { tokenStore, sessionClosedError, isSessionClosedError, trackLogout } from './tokenStore';
 import { createSessionCoordinator } from './sessionCoordinator';
@@ -15,7 +16,8 @@ import {
   synchronizeSession,
   waitForSessionLogouts,
 } from './sessionLifecycle';
-import { getFriendlyErrorMessage } from '../utils/errorMessages';
+import { ceremony } from './passkeySupport';
+import { getFriendlyErrorMessage, getRequestErrorMessage } from '../utils/errorMessages';
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
@@ -83,55 +85,75 @@ interface AuthResponse {
   user: User;
 }
 
+// La única forma de abrir una sesión, con contraseña o con passkey.
+// `signal` la cancela: quien se va de la pantalla no debe quedar dentro. La petición sigue
+// hasta 3 s porque el servidor puede haberla aceptado ya: entonces se cierra esa sesión, y la
+// siguiente entrada espera a que termine para que el cierre no caiga sobre ella.
+async function enter(path: string, body: object, signal?: AbortSignal): Promise<AuthResponse> {
+  await waitForSessionLogouts();
+  if (signal?.aborted) throw sessionClosedError();
+  synchronizeSession();
+  const epoch = tokenStore.epoch();
+  const version = sessionVersion();
+  const request = new AbortController();
+  const sent = api.post<AuthResponse>(path, body, { signal: request.signal });
+  const onCancel = () => {
+    const limit = setTimeout(() => request.abort(), 3000);
+    trackLogout(
+      sent
+        .finally(() => clearTimeout(limit))
+        .then(({ data }) => {
+          // Otra pestaña ha cambiado la sesión: la cookie ya puede ser la suya
+          if (tokenStore.epoch() !== epoch || sessionVersion() !== version) return;
+          return data?.token ? authService.revokeSession(data.token) : undefined;
+        })
+        .catch(() => undefined)
+    );
+  };
+  signal?.addEventListener('abort', onCancel, { once: true });
+  try {
+    const response = await sent;
+    if (signal?.aborted) throw sessionClosedError();
+    if (tokenStore.epoch() !== epoch || sessionVersion() !== version) throw sessionClosedError();
+    if (response.data?.token) {
+      beginSession();
+      markMediaCookies();
+      tokenStore.set(response.data.token);
+      localStorage.setItem('user', JSON.stringify(response.data.user));
+    }
+    return response.data;
+  } catch (error: unknown) {
+    if (isSessionClosedError(error)) throw error;
+    if (signal?.aborted) throw sessionClosedError();
+    throw new Error(getFriendlyErrorMessage(error, 'Error en el inicio de sesión'));
+  } finally {
+    signal?.removeEventListener('abort', onCancel);
+  }
+}
+
 export const authService = {
   refreshMediaCookies: (revision: string): Promise<string> => {
     if (synchronizeSession()) return Promise.reject(sessionClosedError());
     return refresh.refresh(tokenStore.get(), revision);
   },
 
-  // `signal` la cancela: quien se va de la pantalla no debe quedar dentro. La petición sigue
-  // hasta 3 s porque el servidor puede haberla aceptado ya: entonces se cierra esa sesión, y la
-  // siguiente entrada espera a que termine para que el cierre no caiga sobre ella.
-  login: async (credentials: LoginCredentials, signal?: AbortSignal): Promise<AuthResponse> => {
-    await waitForSessionLogouts();
-    if (signal?.aborted) throw sessionClosedError();
-    synchronizeSession();
-    const epoch = tokenStore.epoch();
-    const version = sessionVersion();
-    const request = new AbortController();
-    const sent = api.post<AuthResponse>('/auth/login', credentials, { signal: request.signal });
-    const onCancel = () => {
-      const limit = setTimeout(() => request.abort(), 3000);
-      trackLogout(
-        sent
-          .finally(() => clearTimeout(limit))
-          .then(({ data }) => {
-            // Otra pestaña ha cambiado la sesión: la cookie ya puede ser la suya
-            if (tokenStore.epoch() !== epoch || sessionVersion() !== version) return;
-            return data?.token ? authService.revokeSession(data.token) : undefined;
-          })
-          .catch(() => undefined)
-      );
-    };
-    signal?.addEventListener('abort', onCancel, { once: true });
+  login: (credentials: LoginCredentials, signal?: AbortSignal): Promise<AuthResponse> =>
+    enter('/auth/login', credentials, signal),
+
+  /** `null` si la persona no quiso usar la passkey. */
+  enterWithPasskey: async (signal?: AbortSignal): Promise<AuthResponse | null> => {
+    let response;
     try {
-      const response = await sent;
-      if (signal?.aborted) throw sessionClosedError();
-      if (tokenStore.epoch() !== epoch || sessionVersion() !== version) throw sessionClosedError();
-      if (response.data?.token) {
-        beginSession();
-        markMediaCookies();
-        tokenStore.set(response.data.token);
-        localStorage.setItem('user', JSON.stringify(response.data.user));
-      }
-      return response.data;
+      const { data } = await api.post('/auth/passkey/options', {}, { signal });
+      response = await ceremony(() => startAuthentication({ optionsJSON: data }), signal);
     } catch (error: unknown) {
-      if (isSessionClosedError(error)) throw error;
       if (signal?.aborted) throw sessionClosedError();
-      throw new Error(getFriendlyErrorMessage(error, 'Error en el inicio de sesión'));
-    } finally {
-      signal?.removeEventListener('abort', onCancel);
+      throw new Error(
+        getRequestErrorMessage(error, 'No se ha podido usar la passkey en este navegador.')
+      );
     }
+    if (signal?.aborted) throw sessionClosedError();
+    return response && enter('/auth/passkey', response, signal);
   },
 
   register: async (userData: RegisterData): Promise<AuthResponse> => {
