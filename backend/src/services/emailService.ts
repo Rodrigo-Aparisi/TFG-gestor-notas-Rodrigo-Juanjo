@@ -39,6 +39,48 @@ function getTransporter(): Transporter {
   return transporter;
 }
 
+interface SecurityNotice {
+  title: string;
+  greeting: string;
+  lines: string[];
+  link: { label: string; path: string };
+}
+async function sendSecurityNotice(to: string, notice: SecurityNotice): Promise<boolean> {
+  try {
+    const { title, greeting, lines } = notice;
+    const subject = `${title} - Olympus Scribe`;
+    const link = new URL(notice.link.path, getAppUrl()).toString();
+    const html = `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin: 0; background-color: #f9f9f9; color: #333; font-family: Arial, sans-serif; line-height: 1.6;">
+<div style="max-width: 600px; margin: 0 auto; padding: 20px; background-color: #ffffff;">
+  <h1 style="color: #6b5200; font-size: 24px;">${escapeHtml(title)}</h1>
+  <p>${escapeHtml(greeting)}</p>
+${lines.map(line => `  <p>${escapeHtml(line)}</p>`).join('\n')}
+  <p><a href="${escapeHtml(link)}" style="color: #6b5200;">${escapeHtml(notice.link.label)}</a></p>
+  <p>Saludos,<br>Olympus Scribe</p>
+</div>
+</body>
+</html>`;
+    const text = [title, greeting, ...lines, link, 'Saludos,\nOlympus Scribe'].join('\n\n');
+    await getTransporter().sendMail({
+      from: `"Olympus Scribe" <${mailFrom()}>`,
+      to,
+      subject,
+      text,
+      html,
+    });
+    return true;
+  } catch {
+    throw new Error('No se pudo enviar el aviso de seguridad');
+  }
+}
+
 export const emailService = {
   // Función existente para recordatorios
   async sendReminderEmail(
@@ -207,55 +249,28 @@ export const emailService = {
 
   // Aviso de seguridad: alguien con la contraseña ha añadido una passkey a la cuenta
   async sendPasskeyAddedEmail(email: string, username: string): Promise<boolean> {
-    try {
-      const subject = 'Nueva passkey en tu cuenta - Olympus Scribe';
-      const added = 'Se ha añadido una passkey a tu cuenta. Con ella se entra sin contraseña.';
-      const warning =
-        'Si no has sido tú, cambia la contraseña cuanto antes: al cambiarla se quitan todas las passkeys y se cierran las demás sesiones.';
-      const settingsLink = new URL('/settings', getAppUrl()).toString();
-      const htmlContent = `<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${subject}</title>
-</head>
-<body style="margin: 0; background-color: #f9f9f9; color: #333; font-family: Arial, sans-serif; line-height: 1.6;">
-<div style="max-width: 600px; margin: 0 auto; padding: 20px; background-color: #ffffff;">
-  <h1 style="color: #6b5200; font-size: 24px;">Nueva passkey en tu cuenta</h1>
-  <p>Hola ${escapeHtml(username)},</p>
-  <p>${added}</p>
-  <p>${warning}</p>
-  <p><a href="${escapeHtml(settingsLink)}" style="color: #6b5200;">Abrir Ajustes</a></p>
-  <p>Saludos,<br>Olympus Scribe</p>
-</div>
-</body>
-</html>`;
-      const textContent = [
-        'Nueva passkey en tu cuenta',
-        '',
-        `Hola ${username},`,
-        '',
-        added,
-        '',
-        warning,
-        '',
-        settingsLink,
-        '',
-        'Saludos,',
-        'Olympus Scribe',
-      ].join('\n');
+    return sendSecurityNotice(email, {
+      title: 'Nueva passkey en tu cuenta',
+      greeting: `Hola ${username},`,
+      lines: [
+        'Se ha añadido una passkey a tu cuenta. Con ella se entra sin contraseña.',
+        'Si no has sido tú, cambia la contraseña cuanto antes: al cambiarla se quitan todas las passkeys y se cierran las demás sesiones.',
+      ],
+      link: { label: 'Abrir Ajustes', path: '/settings' },
+    });
+  },
 
-      await getTransporter().sendMail({
-        from: `"Olympus Scribe" <${mailFrom()}>`,
-        to: email,
-        subject,
-        text: textContent,
-        html: htmlContent,
-      });
-      return true;
-    } catch {
-      throw new Error('No se pudo enviar el aviso de passkey');
-    }
+  // A la dirección que la cuenta acaba de dejar. Sin el nombre (lo elige quien ha hecho el cambio)
+  // ni la dirección nueva.
+  async sendEmailChangedEmail(email: string): Promise<boolean> {
+    return sendSecurityNotice(email, {
+      title: 'Tu cuenta ya no usa este correo',
+      greeting: 'Hola,',
+      lines: [
+        'La cuenta que usaba este correo ha cambiado a otro. Desde ahora se entra con el nuevo.',
+        'Si no has sido tú, escríbenos con el formulario de contacto, al final de la página de inicio.',
+      ],
+      link: { label: 'Ir a la página de inicio', path: '/' },
+    });
   },
 };

@@ -30,6 +30,15 @@ it('el aviso de passkey escapa el nombre y dice qué hacer si no has sido tú', 
   expect(mail.text).toContain(name);
   expect(mail.text).toContain('cambia la contraseña');
 });
+it('el aviso de cambio de correo va a la dirección dada y dice qué hacer si no has sido tú', async () => {
+  await emailService.sendEmailChangedEmail('antiguo@example.test');
+  const mail = sender().mock.calls[0][0];
+  expect(mail.to).toBe('antiguo@example.test');
+  for (const body of [mail.text, mail.html]) {
+    expect(body).toContain('Si no has sido tú');
+    expect(body).toContain('formulario de contacto');
+  }
+});
 it('plantillas reciben únicamente reminder y appUrl', async () => {
   (pool.query as jest.Mock).mockResolvedValue({
     rows: [{ email: 'b@example.test', username: '<Ana>&' }],

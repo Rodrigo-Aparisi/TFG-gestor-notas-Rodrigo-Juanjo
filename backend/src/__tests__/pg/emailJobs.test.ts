@@ -236,6 +236,16 @@ it('cada reintento de reset emite un enlace nuevo y anula el anterior', async ()
   );
 });
 
+it('el aviso de cambio de correo va a la dirección antigua', async () => {
+  await db.pool.query(
+    `INSERT INTO email_jobs(kind,user_id,to_email,send_at,deadline_at,next_attempt_at,created_at)
+    VALUES('email_changed',$1,'antiguo@example.test',$2,$2::timestamptz + interval '1 day',$2,$2)`,
+    [user, now]
+  );
+  const job = await jobs.claimEmailJob(now);
+  expect((await jobs.readAccount(job)).email).toBe('antiguo@example.test');
+});
+
 it('el aviso de passkey lee la cuenta solo mientras la reserva es suya', async () => {
   await db.pool.query(
     `INSERT INTO email_jobs(kind,user_id,send_at,deadline_at,next_attempt_at,created_at)

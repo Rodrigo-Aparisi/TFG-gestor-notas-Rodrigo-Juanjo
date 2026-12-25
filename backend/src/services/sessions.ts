@@ -333,6 +333,17 @@ export function createSessionService(db: Pool, clock: () => Date = () => session
             [input.username ?? u.username, input.email ?? u.email, hash, changed ? 1 : 0, u.id]
           )
         ).rows[0];
+        // Quien deja de poder entrar con su dirección se entera en ella. Una al día por dirección:
+        // cambiar de correo una y otra vez no sirve para llenar el buzón de nadie.
+        await c.query(
+          `INSERT INTO email_jobs(kind,user_id,to_email,send_at,deadline_at,next_attempt_at,created_at)
+           SELECT 'email_changed',id,$2,$3,$3::timestamptz + interval '1 day',$3,$3
+           FROM users WHERE id=$1 AND email_key<>lower(btrim($2)) AND NOT EXISTS (
+             SELECT 1 FROM email_jobs
+             WHERE kind='email_changed' AND lower(btrim(to_email))=lower(btrim($2))
+               AND created_at>$3::timestamptz - interval '1 day')`,
+          [u.id, u.email, now]
+        );
         if (changed) {
           await revokeUserCredentials(c, u.id, now);
         }
