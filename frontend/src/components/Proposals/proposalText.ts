@@ -31,7 +31,8 @@ const count = (lines: ChangeLine[], which: ChangeLine['kind']) =>
 export function proposalSummary(proposal: Proposal): string {
   const { kind, title, content, base, note } = proposal;
   if (kind === 'reminder') return whenText(proposal);
-  if (kind === 'note' || !base) return noteExcerpt({ title, content });
+  if (kind === 'note' || !base)
+    return noteExcerpt({ title, content }).replace(/^\s*[-*] \[[ x]\] /gim, '');
   const lines = placeChange(base.content, content ?? '', note?.content ?? base.content, base.read);
   if (!lines) return 'Cambia casi todo el texto';
   const [come, go] = [count(lines, 'in'), count(lines, 'out')];
