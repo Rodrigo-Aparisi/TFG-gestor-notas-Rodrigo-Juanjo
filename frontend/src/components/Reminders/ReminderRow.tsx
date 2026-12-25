@@ -7,7 +7,13 @@ import { dayName, dayOf, dueOf, isLate, isPending, repeatText, timeOf } from './
 
 /** Por dónde avisa; '' si no avisa. */
 export const viaText = ({ sendPush, sendEmail }: Pick<Reminder, 'sendPush' | 'sendEmail'>) =>
-  sendPush && sendEmail ? 'Teléfono y correo' : sendPush ? 'Teléfono' : sendEmail ? 'Correo' : '';
+  sendPush && sendEmail
+    ? 'Dispositivo y correo'
+    : sendPush
+      ? 'Dispositivo'
+      : sendEmail
+        ? 'Correo'
+        : '';
 
 /** El círculo que completa. Mientras se guarda ya se ve cambiado. */
 export function Check({

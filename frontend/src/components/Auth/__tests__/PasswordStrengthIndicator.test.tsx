@@ -164,6 +164,14 @@ describe('PasswordStrengthIndicator', () => {
       expect(screen.getByText('Contraseña válida')).toBeInTheDocument();
     });
 
+    it('should count an emoji as one character, like the server', () => {
+      const { rerender } = render(<PasswordStrengthIndicator password="Ab1😀😀😀" />);
+      expect(screen.queryByText('Contraseña válida')).not.toBeInTheDocument();
+
+      rerender(<PasswordStrengthIndicator password="Ab1😀😀😀😀😀" />);
+      expect(screen.getByText('Contraseña válida')).toBeInTheDocument();
+    });
+
     it('should handle unicode characters', () => {
       render(<PasswordStrengthIndicator password="Pässwörd1" />);
 

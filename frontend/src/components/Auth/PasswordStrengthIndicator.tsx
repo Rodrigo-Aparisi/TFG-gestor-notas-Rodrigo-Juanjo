@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { hasMinLength } from '../../utils/password';
 
 /**
  * PasswordStrengthIndicator - Componente de feedback visual para contraseñas
@@ -28,7 +29,7 @@ const PasswordStrengthIndicator: React.FC<PasswordStrengthIndicatorProps> = ({
     () => [
       {
         label: 'Mínimo 8 caracteres',
-        met: password.length >= 8,
+        met: hasMinLength(password),
       },
       {
         label: 'Al menos una mayúscula (A-Z)',

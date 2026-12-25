@@ -5,6 +5,7 @@ import { returnPath } from '../services/returnPath';
 import { sessionVersion } from '../services/sessionLifecycle';
 import { useAuth } from '../contexts/AuthContext';
 import { AiOutlineEye, AiOutlineEyeInvisible } from 'react-icons/ai';
+import { hasMinLength } from '../utils/password';
 import PasswordStrengthIndicator from '../components/Auth/PasswordStrengthIndicator';
 import '../styles/auth.css';
 
@@ -24,7 +25,7 @@ interface RegisterData {
 }
 
 const isValidPassword = (password: string) =>
-  password.length >= 8 && [/[A-Z]/, /[a-z]/, /[0-9]/].every(rule => rule.test(password));
+  hasMinLength(password) && [/[A-Z]/, /[a-z]/, /[0-9]/].every(rule => rule.test(password));
 
 const Login: React.FC = () => {
   const navigate = useNavigate();

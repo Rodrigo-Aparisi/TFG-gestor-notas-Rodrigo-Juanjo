@@ -5,6 +5,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import api from '../services/api';
 import { closeSession } from '../services/sessionLifecycle';
 import { getResetToken, clearResetToken } from '../services/resetToken';
+import { hasMinLength } from '../utils/password';
 import PasswordStrengthIndicator from '../components/Auth/PasswordStrengthIndicator';
 import '../styles/auth.css';
 
@@ -172,11 +173,9 @@ const ResetPassword: React.FC = () => {
             placeholder="Ingresa tu nueva contraseña"
             {...register('newPassword', {
               required: 'La contraseña es requerida',
-              minLength: {
-                value: 8,
-                message: 'La contraseña debe tener al menos 8 caracteres',
-              },
               validate: {
+                length: value =>
+                  hasMinLength(value) || 'La contraseña debe tener al menos 8 caracteres',
                 uppercase: value =>
                   /[A-Z]/.test(value) || 'La contraseña debe incluir al menos una letra mayúscula',
                 lowercase: value =>

@@ -158,17 +158,22 @@ it('avisa si la contraseña nueva es la de siempre y deja probar otra', async ()
   expect(screen.getByRole('button', { name: 'Actualizar contraseña' })).toBeEnabled();
   expect(getResetToken()).toBe('sintetico');
 });
-it('rechaza una contraseña sin mayúscula ni número antes de enviar el POST', async () => {
+it.each([
+  [
+    'sin mayúscula ni número',
+    'abcdefgh',
+    'La contraseña debe incluir al menos una letra mayúscula',
+  ],
+  ['corta con emojis', 'Ab1😀😀😀', 'La contraseña debe tener al menos 8 caracteres'],
+])('rechaza una contraseña %s antes de enviar el POST', async (_name, password, message) => {
   mount();
   await screen.findByText('Crear nueva contraseña');
   mockPost.mockClear();
   await act(async () => {
-    submit('abcdefgh');
+    submit(password);
   });
   expect(mockPost).not.toHaveBeenCalled();
-  expect(
-    screen.getByText('La contraseña debe incluir al menos una letra mayúscula')
-  ).not.toBeNull();
+  expect(screen.getByText(message)).not.toBeNull();
   expect(getResetToken()).toBe('sintetico');
   expect(mockClose).not.toHaveBeenCalled();
 });

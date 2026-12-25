@@ -55,7 +55,7 @@ interface ReminderEditorProps {
 }
 
 const VIAS: [keyof Via, string][] = [
-  ['push', 'Teléfono'],
+  ['push', 'Dispositivo'],
   ['email', 'Correo'],
 ];
 const viaHint = ({ push, email }: Via) =>

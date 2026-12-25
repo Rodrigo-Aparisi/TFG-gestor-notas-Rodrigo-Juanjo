@@ -207,7 +207,7 @@ test('se activan en este teléfono y un recordatorio nuevo avisa por los dos sit
   await page.getByRole('button', { name: /^\S+ 15 de / }).click();
   await editor.getByRole('combobox', { name: 'Avisar' }).scrollIntoViewIfNeeded();
   const via = editor.getByRole('group', { name: 'Por dónde' });
-  for (const name of ['Teléfono', 'Correo'])
+  for (const name of ['Dispositivo', 'Correo'])
     await expect(via.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
   await shot(page, 'editor');
   const created = page.waitForResponse(

@@ -198,14 +198,17 @@ it('un fallo al entrar se dice una sola vez, dentro del formulario', async () =>
   expect(await screen.findByRole('alert')).toHaveTextContent('Email o contraseña incorrectos');
   expect(toast.error).not.toHaveBeenCalled();
 });
-it('una contraseña que no cumple se avisa en el formulario y no se envía', () => {
+it.each([
+  ['corta', 'corta'],
+  ['que solo llega a 8 contando dobles los emojis', 'Ab1😀😀😀'],
+])('una contraseña %s se avisa en el formulario y no se envía', (_name, password) => {
   const { container } = render(
     <MemoryRouter initialEntries={['/login?mode=register']}>
       <Login />
     </MemoryRouter>
   );
   fireEvent.change(screen.getByLabelText('Contraseña', { selector: '.register input' }), {
-    target: { value: 'corta' },
+    target: { value: password },
   });
   fireEvent.submit(container.querySelector('.form-box.register form')!);
   expect(screen.getByRole('alert')).toHaveTextContent('La contraseña no cumple los requisitos');
