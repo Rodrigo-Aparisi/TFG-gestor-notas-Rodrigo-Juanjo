@@ -4,19 +4,16 @@
   const di = texto => console.log(`PRUEBA_IOS ${texto}`);
   const c = window.Capacitor;
   di(
-    `plataforma=${c?.getPlatform()} nativa=${c?.isNativePlatform()} origen=${window.location.origin}`
+    `plataforma=${c?.getPlatform()} nativa=${c?.isNativePlatform()} origen=${window.location.origin} ruta=${window.location.pathname}`
   );
   const escribe = (campo, valor) => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(campo, valor);
     campo.dispatchEvent(new Event('input', { bubbles: true }));
   };
-  if (window.location.pathname === '/') {
-    window.location.replace('/login');
-    return;
-  }
   let enviado = false;
   let vista = false;
   let abierta = false;
+  let sinConexion = false;
   // Antes de que nada saque el teclado: abrir una nota ya puede hacerlo.
   const antes = window.innerHeight;
   setInterval(() => {
@@ -42,6 +39,11 @@
       di('nota vista');
       // Da tiempo a la primera captura antes de abrir la nota.
       setTimeout(() => document.querySelector('.note-open').click(), 20000);
+    }
+    // La segunda vez que se abre la app el servidor está apagado: la nota sale de la copia del teléfono.
+    if (vista && !sinConexion && document.body.innerText.includes('Sin conexión')) {
+      sinConexion = true;
+      di('sin conexion a la vista');
     }
     if (!abierta && document.querySelector('.note-editor-window')) {
       abierta = true;

@@ -126,13 +126,29 @@ jobs:
             sleep 2
           done
           xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/captura-teclado.png"
-          grep -a 'PRUEBA_IOS' "$RUNNER_TEMP/app.log" || true
+          # Sin servidor, cerrar la app y volver a abrirla.
+          pkill -f dist/index.js
+          xcrun simctl terminate "$udid" "$APP_ID"
+          nohup xcrun simctl launch --console-pty "$udid" "$APP_ID" > "$RUNNER_TEMP/app-sin-conexion.log" 2>&1 &
+          for _ in $(seq 30); do
+            grep -q 'PRUEBA_IOS sin conexion' "$RUNNER_TEMP/app-sin-conexion.log" && break
+            sleep 2
+          done
+          sleep 3
+          xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/captura-sin-conexion.png"
+          grep -a 'PRUEBA_IOS' "$RUNNER_TEMP/app.log" "$RUNNER_TEMP/app-sin-conexion.log" || true
+          # Abre en las notas, no en la portada.
+          grep -aq 'PRUEBA_IOS plataforma=ios nativa=true .*ruta=/notes' "$RUNNER_TEMP/app.log"
           grep -aq 'PRUEBA_IOS nota vista' "$RUNNER_TEMP/app.log"
           grep -aq 'PRUEBA_IOS nota abierta' "$RUNNER_TEMP/app.log"
           # La web sabe cuánto ocupa el reloj, y no ofrece instalarse a quien ya tiene la app.
           grep -aqE 'PRUEBA_IOS margen=[1-9][0-9.]*px cartel=false' "$RUNNER_TEMP/app.log"
           # Con el teclado abierto la página encoge: lo de abajo queda a la vista.
           grep -aqE 'PRUEBA_IOS teclado encoge=[1-9][0-9]{2} ' "$RUNNER_TEMP/app.log"
+          # Sin conexión se ve la nota guardada, se avisa y no se pide entrar otra vez.
+          grep -aq 'PRUEBA_IOS nota vista' "$RUNNER_TEMP/app-sin-conexion.log"
+          grep -aq 'PRUEBA_IOS sin conexion' "$RUNNER_TEMP/app-sin-conexion.log"
+          ! grep -aq 'PRUEBA_IOS formulario' "$RUNNER_TEMP/app-sin-conexion.log" || exit 1
           xcrun simctl spawn "$udid" launchctl list | grep -F "$APP_ID"
       - name: Guardar la captura y el registro
         if: always()
@@ -143,8 +159,10 @@ jobs:
             ${{ runner.temp }}/captura.png
             ${{ runner.temp }}/captura-nota.png
             ${{ runner.temp }}/captura-teclado.png
+            ${{ runner.temp }}/captura-sin-conexion.png
             ${{ runner.temp }}/xcodebuild.log
             ${{ runner.temp }}/app.log
+            ${{ runner.temp }}/app-sin-conexion.log
             ${{ runner.temp }}/servidor.log
             ${{ runner.temp }}/pg.log
           retention-days: 14
