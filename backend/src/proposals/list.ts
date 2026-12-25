@@ -19,8 +19,11 @@ export interface ListedProposal {
   title: string;
   /** En un recordatorio, su descripción. */
   content: string | null;
-  /** El texto del que partió; una vez aceptado, el que se sustituyó. Solo en los cambios. */
-  base: Omit<NoteNow, 'id'> | null;
+  /**
+   * El texto del que partió; una vez aceptado, el que se sustituyó. Solo en los cambios.
+   * Sin `read`, la nota ya había cambiado al pedirlo y ese texto no es el que leyó el asistente.
+   */
+  base: (Omit<NoteNow, 'id'> & { read: boolean }) | null;
   /** La nota como está ahora. Su texto solo viene en los cambios que esperan. */
   note: (Omit<NoteNow, 'content'> & { content: string | null; trashed: boolean }) | null;
   folder: { id: number; name: string } | null;
@@ -34,7 +37,7 @@ export interface ListedProposal {
 const LISTED = `SELECT p.id,p.kind,p.state,p.decided_by AS "decidedBy",p.key_name AS assistant,p.reason,
   p.title,p.content,
   CASE WHEN p.kind='change' THEN jsonb_build_object('title',p.base_title,'content',p.base_content,
-    'version',p.base_version) END AS base,
+    'version',p.base_version,'read',p.base_read) END AS base,
   CASE WHEN n.id IS NOT NULL THEN jsonb_build_object('id',n.id,'title',n.title,'version',n.version,
     'content',CASE WHEN p.kind='change' AND p.state='waiting' THEN COALESCE(n.content,'') END,
     'trashed',n.is_deleted IS NOT FALSE) END AS note,

@@ -27,6 +27,8 @@ CREATE TABLE IF NOT EXISTS proposals (
   base_title text,
   base_content text,
   base_version integer,
+  -- Falso si la nota ya había cambiado al pedirlo: el texto de partida no es el que leyó el asistente.
+  base_read boolean NOT NULL DEFAULT true,
   remind_at timestamptz,
   has_time boolean,
   state text NOT NULL DEFAULT 'waiting' CHECK (state IN ('waiting','accepted','rejected','undone')),

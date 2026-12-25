@@ -138,7 +138,7 @@ it('propone: nada se guarda hasta que la persona acepta, y luego se puede deshac
     assistant: 'Prueba',
     reason: 'Faltaba el pan',
     content: 'leche y pan',
-    base: { title: 'Compra', content: 'leche', version },
+    base: { title: 'Compra', content: 'leche', version, read: true },
     note: { id, title: 'Compra', content: 'leche', version, trashed: false },
     decidedBy: null,
     undoable: false,
@@ -231,6 +231,12 @@ it('escribe: guarda, pero nunca encima de lo que cambió después de leerlo', as
   const stale = await ask(client, 'proponer_cambio', { id, version: 1, texto: 'huevos' });
   expect(stale).toMatchObject({ estado: 'esperando' });
   expect(stale.mensaje).toContain('ha cambiado');
+  // El texto que leyó ya no está: la web no puede fiarse de esa comparación.
+  expect((await web('get')).waiting[0].base).toMatchObject({
+    content: 'pan',
+    version: 1,
+    read: false,
+  });
   expect(await noteOf(id)).toMatchObject({ content: 'pan', version: 2 });
 
   const refused = await web('post', `/${stale.id}/accept`, { body: { version: 2 }, status: 409 });

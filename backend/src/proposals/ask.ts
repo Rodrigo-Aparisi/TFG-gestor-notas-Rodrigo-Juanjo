@@ -149,8 +149,8 @@ async function insert(
 ): Promise<string> {
   const { rows } = await c.query<{ id: string }>(
     `INSERT INTO proposals(user_id,key_id,key_name,asked_by,kind,reason,note_id,folder_id,title,content,
-      base_title,base_content,base_version,remind_at,has_time,created_at,expires_at)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id`,
+      base_title,base_content,base_version,base_read,remind_at,has_time,created_at,expires_at)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING id`,
     [
       scope.userId,
       scope.keyId,
@@ -165,6 +165,7 @@ async function insert(
       draft.base?.title ?? null,
       draft.base?.content ?? null,
       draft.base?.version ?? null,
+      !draft.stale,
       draft.remindAt ?? null,
       draft.hasTime ?? null,
       now,
