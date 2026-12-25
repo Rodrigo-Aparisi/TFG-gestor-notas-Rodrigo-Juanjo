@@ -2,6 +2,7 @@ import { withTransaction } from '../../utils/db';
 import { lockAccounts, lockNote } from '../../utils/noteLocks';
 import { noteConflict, saveNoteText } from '../../services/noteHistory';
 import { enqueueShared } from '../../push/shared';
+import { dropWaiting } from '../../proposals/cleanup';
 import { wakePushWorker } from '../../push/worker';
 import { searchUsersQuery } from '../../validation/schemas/operations.schema';
 import { BodyRequest, queryInput } from '../../middleware/validate';
@@ -60,7 +61,10 @@ export class NoteSharingController {
             [noteId, ownerId, recipientUserId, canEdit, includeImages]
           );
           const target = { kind: 'personal', id: noteId } as const;
-          await enqueueShared(client, 'shared_new', target, ownerId, recipientUserId);
+          await enqueueShared(client, 'shared_new', target, ownerId, { only: recipientUserId });
+        }
+        if (canEdit) {
+          await dropWaiting(client, [noteId], recipientUserId);
         }
       });
       wakePushWorker();
@@ -130,6 +134,9 @@ export class NoteSharingController {
         WHERE note_id=$1 AND owner_id=$2 AND shared_with_id=$3`,
           [req.params.id, req.user!.id, recipientUserId, ...values]
         );
+        if (canEdit) {
+          await dropWaiting(client, [req.params.id], recipientUserId);
+        }
       });
       res.json({ message: 'Permisos actualizados exitosamente' });
     } catch (error) {
@@ -250,6 +257,7 @@ export class NoteSharingController {
           req.params.id,
           req.params.recipientUserId,
         ]);
+        await dropWaiting(client, [req.params.id], req.params.recipientUserId);
       });
       res.status(204).end();
     } catch (error) {
@@ -264,6 +272,7 @@ export class NoteSharingController {
           'DELETE FROM shared_notes WHERE note_id=$1 AND shared_with_id=$2 AND owner_id<>$2',
           [req.params.id, req.user!.id]
         );
+        await dropWaiting(client, [req.params.id], req.user!.id);
       });
       res.status(204).end();
     } catch (error) {

@@ -181,9 +181,11 @@ export const templateNotice = ({ id, name }: TemplateContent, showTitle: boolean
 export interface ProposalContent {
   id: string;
   kind: 'note' | 'change' | 'reminder';
-  /** El nombre que la persona le puso a la llave. */
+  /** `answer`: a quien propuso, cómo quedó lo suyo. */
+  from: 'assistant' | 'person' | 'answer';
+  /** El nombre de la llave, el de quien propone o, en una respuesta, el del dueño. */
   name: string;
-  /** Ya está hecho, sin preguntar. */
+  /** Aceptada. De un asistente, que ya está hecho sin preguntar. */
   done: boolean;
 }
 const PROPOSED = {
@@ -194,16 +196,26 @@ const PROPOSED = {
 
 /** Quién y qué clase de cosa. Nunca el título ni el texto: eso se ve al entrar. */
 export function proposalNotice(
-  { id, kind, name, done }: ProposalContent,
+  { id, kind, from, name, done }: ProposalContent,
   showTitle: boolean
 ): PushNotice {
-  const what = done ? 'Tócalo para verlo o deshacerlo.' : 'Tócalo para verlo y decidir.';
-  const hidden = done ? 'Un asistente ha hecho algo' : 'Un asistente te propone algo';
+  const { says, what, hidden } =
+    from === 'answer'
+      ? {
+          says: done ? 'ha aceptado tu propuesta' : 'no ha aceptado tu propuesta',
+          what: 'Tócalo para verlo.',
+          hidden: 'Han respondido a tu propuesta',
+        }
+      : {
+          says: PROPOSED[kind][done ? 1 : 0],
+          what: done ? 'Tócalo para verlo o deshacerlo.' : 'Tócalo para verlo y decidir.',
+          hidden: `${from === 'person' ? 'Alguien' : 'Un asistente'} ${done ? 'ha hecho algo' : 'te propone algo'}`,
+        };
   return {
     message: {
       kind: 'proposal',
       tag: `propuesta-${id}`,
-      title: showTitle ? `${clip(name)} ${PROPOSED[kind][done ? 1 : 0]}` : hidden,
+      title: showTitle ? `${clip(name)} ${says}` : hidden,
       body: showTitle ? what : HIDDEN,
       url: '/proposals',
     },

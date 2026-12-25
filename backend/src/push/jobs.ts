@@ -255,14 +255,22 @@ export function createPushJobs(db: Pool, clock: () => Date = () => sessionClock.
       return result.rows[0] || null;
     },
 
-    /** Lo que ya decidió la persona, o caducó, no se avisa. Lo hecho sin preguntar, siempre. */
+    /**
+     * Lo que ya decidió la persona, o caducó, no se avisa. Lo hecho sin preguntar, siempre. A quien
+     * propuso, cómo quedó: entonces el nombre es el del dueño.
+     */
     async readProposal(job: PushJob): Promise<(ProposalContent & { showTitle: boolean }) | null> {
       const result = await db.query<ProposalContent & { showTitle: boolean }>(
-        `SELECT p.id,p.kind,p.key_name AS name,p.state='accepted' AS done,s.show_title AS "showTitle"
+        `SELECT p.id,p.kind,p.state='accepted' AS done,s.show_title AS "showTitle",
+           COALESCE(CASE WHEN j.user_id=p.user_id THEN p.key_name END,w.username) AS name,
+           CASE WHEN j.user_id=p.author_id THEN 'answer' WHEN p.author_id IS NULL THEN 'assistant'
+             ELSE 'person' END AS "from"
          FROM push_jobs j JOIN push_settings s ON s.user_id=j.user_id
-         JOIN proposals p ON p.id=j.proposal_id AND p.user_id=j.user_id
-         WHERE ${HELD} AND ((p.state='waiting' AND p.expires_at>$3)
-           OR (p.state='accepted' AND p.decided_by='level'))`,
+         JOIN proposals p ON p.id=j.proposal_id AND j.user_id IN (p.user_id,p.author_id)
+         LEFT JOIN users w ON w.id=CASE WHEN j.user_id=p.author_id THEN p.user_id ELSE p.author_id END
+         WHERE ${HELD} AND CASE WHEN j.user_id=p.author_id THEN p.state IN ('accepted','rejected')
+           ELSE (p.state='waiting' AND p.expires_at>$3)
+             OR (p.state='accepted' AND p.decided_by='level') END`,
         held(job)
       );
       return result.rows[0] || null;

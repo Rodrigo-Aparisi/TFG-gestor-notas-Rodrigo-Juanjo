@@ -2,7 +2,8 @@ import { PoolClient } from 'pg';
 import { sessionClock } from '../services/sessionCredentials';
 
 /**
- * Un aviso por cada cosa que un asistente propone o hace, DENTRO de la transacción que la guarda.
+ * Un aviso por cada propuesta y persona, DENTRO de la transacción que la guarda o la decide: al
+ * dueño cuando le proponen o le hacen algo, y a la persona que propuso cuando le contestan.
  * Solo si la persona tiene los avisos encendidos en algún aparato.
  */
 export async function enqueueProposal(c: PoolClient, id: string, userId: string): Promise<void> {
