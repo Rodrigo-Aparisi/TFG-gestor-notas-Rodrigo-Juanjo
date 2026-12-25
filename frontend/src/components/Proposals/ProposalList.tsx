@@ -1,0 +1,98 @@
+import { useState } from 'react';
+import toast from 'react-hot-toast';
+import { FaBell, FaPen, FaStickyNote } from 'react-icons/fa';
+import { Link } from 'react-router-dom';
+import { useOffline } from '../../hooks/usePhone';
+import type { Proposal } from '../../services/proposals';
+import { isSessionClosedError } from '../../services/tokenStore';
+import { getTimeAgo } from '../../utils/dateFormatter';
+import { getFriendlyErrorMessage } from '../../utils/errorMessages';
+import { ChangedText } from '../Notes/ChangedText';
+import { UNDO_FAILED, useUndo } from './decisions';
+import { KIND, proposalName, proposalSummary } from './proposalText';
+
+const ICON = { change: FaPen, note: FaStickyNote, reminder: FaBell };
+
+function About({ proposal, when }: { proposal: Proposal; when: string }) {
+  const Icon = ICON[proposal.kind];
+  return (
+    <small className="proposal-kind">
+      <Icon aria-hidden />
+      {KIND[proposal.kind]}
+      <span>{when}</span>
+    </small>
+  );
+}
+
+/** Una que espera. Entera es un enlace a mirarla. */
+export function WaitingCard({ proposal }: { proposal: Proposal }) {
+  return (
+    <li>
+      <Link to={`/proposals?id=${proposal.id}`} className="proposal-card">
+        <About proposal={proposal} when={getTimeAgo(proposal.createdAt)} />
+        <b>{proposalName(proposal)}</b>
+        <span className="proposal-summary">{proposalSummary(proposal)}</span>
+      </Link>
+    </li>
+  );
+}
+
+const outcome = ({ state, decidedBy, assistant }: Proposal) => {
+  if (state === 'undone') return 'Deshecho';
+  return decidedBy === 'level' ? `Lo hizo ${assistant}` : `De ${assistant}, lo aceptaste tú`;
+};
+
+/** Una ya hecha, con lo que cambió y cómo volver atrás mientras se pueda. */
+export function DoneCard({ proposal }: { proposal: Proposal }) {
+  const { kind, state, title, content, base, note } = proposal;
+  const offline = useOffline();
+  const { refresh, undo } = useUndo();
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  const name = proposalName(proposal);
+  const undoIt = async () => {
+    setBusy(true);
+    try {
+      toast.success(await undo(proposal));
+    } catch (error) {
+      if (isSessionClosedError(error)) return;
+      toast.error(getFriendlyErrorMessage(error, UNDO_FAILED));
+    }
+    setBusy(false);
+    refresh();
+  };
+  return (
+    <li className="proposal-card">
+      <About proposal={proposal} when={getTimeAgo(proposal.decidedAt ?? proposal.createdAt)} />
+      <b>{name}</b>
+      <span className="proposal-summary">
+        {outcome(proposal)}
+        {kind === 'reminder' && `. ${proposalSummary(proposal)}`}
+      </span>
+      <div className="proposal-actions">
+        {note && !note.trashed && (
+          <Link to={`/notes?note=${note.id}`} className="btn" aria-label={`Abrir la nota ${name}`}>
+            Abrir la nota
+          </Link>
+        )}
+        {kind === 'change' && state === 'accepted' && (
+          <button type="button" className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>
+            Qué cambió
+          </button>
+        )}
+        {proposal.undoable && (
+          <button
+            type="button"
+            className="btn"
+            aria-label={`Deshacer ${name}`}
+            disabled={busy || offline}
+            onClick={() => void undoIt()}
+          >
+            Deshacer
+          </button>
+        )}
+      </div>
+      {open && <ChangedText now={{ title, content: content ?? '' }} before={base} />}
+    </li>
+  );
+}
