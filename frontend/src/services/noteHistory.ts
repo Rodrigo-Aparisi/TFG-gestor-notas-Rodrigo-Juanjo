@@ -7,7 +7,7 @@ export interface NoteVersion {
   author: string | null;
   /** De cuándo era la versión que se recuperó, si esta nació de recuperar otra. */
   restoredFrom: string | null;
-  /** Qué asistente la propuso; nada si la llave ya no existe. */
+  /** Quién la propuso, asistente o persona; nada si la llave del asistente ya no existe. */
   proposedBy?: string | null;
   /** La escribió por su nivel, sin que la persona la aceptara. */
   byLevel?: boolean;

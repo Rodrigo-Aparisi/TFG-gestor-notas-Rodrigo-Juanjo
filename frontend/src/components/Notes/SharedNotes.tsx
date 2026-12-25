@@ -62,6 +62,7 @@ const SharedNotes: React.FC<{ offline?: boolean }> = ({ offline = false }) => {
       </div>
       {opened && (
         <SharedEditor
+          key={opened.id}
           note={opened}
           drafts={drafts}
           onClose={openNote.close}

@@ -10,7 +10,7 @@ import { ProposalsProvider } from '../../../contexts/ProposalsContext';
 import Notes from '../../../pages/Notes';
 import { noteService } from '../../../services/api';
 import { draftStore } from '../../../services/draftStore';
-import { Proposal, proposalService } from '../../../services/proposals';
+import { MyProposal, Proposal, proposalService } from '../../../services/proposals';
 
 vi.mock('../../../contexts/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'u', username: 'ana' }, isAuthenticated: true, logout: vi.fn() }),
@@ -21,7 +21,7 @@ vi.mock('../../../services/api', () => ({
 }));
 vi.mock('../../../services/proposals', async original => ({
   ...(await original<typeof import('../../../services/proposals')>()),
-  proposalService: { list: vi.fn() },
+  proposalService: { list: vi.fn(), mine: vi.fn() },
 }));
 
 const note = (id: string, title: string, state: Proposal['state'] = 'waiting') =>
@@ -29,7 +29,8 @@ const note = (id: string, title: string, state: Proposal['state'] = 'waiting') =
     id,
     kind: 'note',
     state,
-    assistant: 'Claude',
+    by: 'assistant',
+    name: 'Claude',
     title,
     content: '',
     createdAt: '2026-12-20T10:00:00Z',
@@ -39,7 +40,8 @@ const Here = () => {
   here = useLocation().pathname;
   return null;
 };
-const show = async (waiting: Proposal[], done: Proposal[] = []) => {
+const show = async (waiting: Proposal[], done: Proposal[] = [], mine: MyProposal[] = []) => {
+  vi.mocked(proposalService.mine).mockResolvedValue(mine);
   vi.mocked(proposalService.list).mockResolvedValue({ waiting, done });
   render(
     <MemoryRouter initialEntries={['/notes']}>
@@ -85,7 +87,12 @@ it('sin ninguna esperando no hay franja, pero lo hecho hace poco sigue a mano', 
   expect(screen.queryByText(/propuestas? espera/)).toBeNull();
 });
 
-it('quien no tiene nada de ningún asistente no ve ninguna entrada', async () => {
+it('quien solo ha propuesto a otros también tiene por dónde ver qué ha sido', async () => {
+  await show([], [], [{ id: 'm', state: 'waiting' } as MyProposal]);
+  expect(await side().findByRole('link', { name: 'Propuestas' })).toBeInTheDocument();
+});
+
+it('quien no tiene ninguna propuesta no ve ninguna entrada', async () => {
   await show([]);
   await openMenu('Más');
   expect(screen.getByRole('menuitem', { name: 'Papelera' })).toBeInTheDocument();

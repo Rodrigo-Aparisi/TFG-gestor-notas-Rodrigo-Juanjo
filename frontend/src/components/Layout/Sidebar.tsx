@@ -34,7 +34,7 @@ export function Sidebar({ page, onNewNote, onHoldNew, week }: BarProps) {
   const { groups, activeGroup, newFolder } = useFolders();
   const { profileImageUrl, imageLoaded, imageError } = useProfileImage();
   const { mode } = usePhone();
-  const { waiting = [], done } = useProposals();
+  const { waiting = [], done, mine = [] } = useProposals();
   const { status } = usePush();
   const pushHere = !['unknown', 'unavailable', 'unsupported'].includes(status);
   const own = ownFolders(groups);
@@ -126,7 +126,7 @@ export function Sidebar({ page, onNewNote, onHoldNew, week }: BarProps) {
           <FaCalendarWeek aria-hidden />
           <span className="nav-name">Semana</span>
         </Link>
-        {waiting.length + done.length > 0 && (
+        {waiting.length + done.length + mine.length > 0 && (
           <Link
             to="/proposals"
             className="nav-item"

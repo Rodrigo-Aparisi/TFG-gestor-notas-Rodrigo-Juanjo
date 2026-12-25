@@ -3,13 +3,15 @@ import toast from 'react-hot-toast';
 import { FaBell, FaPen, FaStickyNote } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
 import { useOffline } from '../../hooks/usePhone';
-import type { Proposal } from '../../services/proposals';
+import type { MyProposal, Proposal } from '../../services/proposals';
 import { isSessionClosedError } from '../../services/tokenStore';
 import { getTimeAgo } from '../../utils/dateFormatter';
 import { getFriendlyErrorMessage } from '../../utils/errorMessages';
+import { noteTitle } from '../../utils/noteTitle';
 import { ChangedText } from '../Notes/ChangedText';
 import { UNDO_FAILED, useUndo } from './decisions';
 import { KIND, proposalName, proposalSummary } from './proposalText';
+import { useWithdraw } from './useWithdraw';
 
 const ICON = { change: FaPen, note: FaStickyNote, reminder: FaBell };
 
@@ -31,15 +33,18 @@ export function WaitingCard({ proposal }: { proposal: Proposal }) {
       <Link to={`/proposals?id=${proposal.id}`} className="proposal-card">
         <About proposal={proposal} when={getTimeAgo(proposal.createdAt)} />
         <b>{proposalName(proposal)}</b>
-        <span className="proposal-summary">{proposalSummary(proposal)}</span>
+        <span className="proposal-summary">
+          {proposal.by === 'person' && `${proposal.name} propone: `}
+          {proposalSummary(proposal)}
+        </span>
       </Link>
     </li>
   );
 }
 
-const outcome = ({ state, decidedBy, assistant }: Proposal) => {
+const outcome = ({ state, decidedBy, name }: Proposal) => {
   if (state === 'undone') return 'Deshecho';
-  return decidedBy === 'level' ? `Lo hizo ${assistant}` : `De ${assistant}, lo aceptaste tú`;
+  return decidedBy === 'level' ? `Lo hizo ${name}` : `De ${name}, lo aceptaste tú`;
 };
 
 /** Una ya hecha, con lo que cambió y cómo volver atrás mientras se pueda. */
@@ -93,6 +98,49 @@ export function DoneCard({ proposal }: { proposal: Proposal }) {
         )}
       </div>
       {open && <ChangedText now={{ title, content: content ?? '' }} before={base} />}
+    </li>
+  );
+}
+
+const ANSWER = {
+  waiting: (owner: string) => `Espera a ${owner}`,
+  accepted: (owner: string) => `Aceptada por ${owner}`,
+  rejected: (owner: string) => `No aceptada por ${owner}`,
+};
+
+/** Una que he hecho yo en la nota de otra persona. */
+export function MineCard({ proposal }: { proposal: MyProposal }) {
+  const { state, owner, note, createdAt, decidedAt } = proposal;
+  const offline = useOffline();
+  const { busy, withdraw } = useWithdraw();
+  const name = note ? noteTitle(note) : 'Una nota que ya no ves';
+  return (
+    <li className="proposal-card">
+      <small className="proposal-kind">
+        <FaPen aria-hidden />
+        {KIND.change}
+        <span>{getTimeAgo(decidedAt ?? createdAt)}</span>
+      </small>
+      <b>{name}</b>
+      <span className="proposal-summary">{ANSWER[state](owner)}</span>
+      <div className="proposal-actions">
+        {note && (
+          <Link to={`/groups?note=${note.id}`} className="btn" aria-label={`Abrir la nota ${name}`}>
+            Abrir la nota
+          </Link>
+        )}
+        {state === 'waiting' && (
+          <button
+            type="button"
+            className="btn"
+            aria-label={`Retirar la propuesta de ${name}`}
+            disabled={busy || offline}
+            onClick={() => void withdraw(proposal)}
+          >
+            Retirarla
+          </button>
+        )}
+      </div>
     </li>
   );
 }
