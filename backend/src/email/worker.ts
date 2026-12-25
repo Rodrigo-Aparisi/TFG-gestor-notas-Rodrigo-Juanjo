@@ -37,13 +37,17 @@ export async function runEmailJob(
       ) {
         throw new Error('correo_no_enviado');
       }
-    } else if (job.kind === 'passkey_added') {
+    } else if (job.kind === 'passkey_added' || job.kind === 'email_changed') {
       const account = await jobs.readAccount(job);
       if (!account) {
         await jobs.releaseEmailJob(job);
         return true;
       }
-      if (!(await sender.sendPasskeyAddedEmail(account.email, account.username))) {
+      const sent =
+        job.kind === 'email_changed'
+          ? await sender.sendEmailChangedEmail(account.email)
+          : await sender.sendPasskeyAddedEmail(account.email, account.username);
+      if (!sent) {
         throw new Error('correo_no_enviado');
       }
     } else {

@@ -67,8 +67,8 @@ const gone = () => new NotFoundError('Esa passkey ya no existe');
 const rejected = () =>
   new BadRequestError('No se ha podido añadir la passkey. Inténtalo de nuevo.', 'PASSKEY_REJECTED');
 /** Hacia fuera, todos los fallos son el mismo. El motivo, sin datos de nadie, queda en el registro. */
-function noEntry(reason: string): UnauthorizedError {
-  log.security('Intento de entrada con passkey fallido', { reason });
+function noEntry(reason: 'reto' | 'desconocida' | 'firma' | 'contador'): UnauthorizedError {
+  log.security('Intento de entrada con passkey fallido', { reason: reason });
   return new UnauthorizedError('No se ha podido entrar con la passkey', 'INVALID_CREDENTIALS');
 }
 

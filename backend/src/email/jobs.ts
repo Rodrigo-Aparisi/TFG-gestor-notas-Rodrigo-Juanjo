@@ -6,7 +6,7 @@ import { sessionClock } from '../services/sessionCredentials';
 
 export interface EmailJob {
   id: string;
-  kind: 'reminder' | 'password_reset' | 'passkey_added';
+  kind: 'reminder' | 'password_reset' | 'passkey_added' | 'email_changed';
   user_id: string;
   reminder_id: string | null;
   send_at: Date;
@@ -96,7 +96,7 @@ export function createEmailJobs(db: Pool, clock: () => Date = () => sessionClock
     },
     async readAccount(job: EmailJob) {
       const result = await db.query<{ email: string; username: string }>(
-        `SELECT u.email,u.username FROM users u JOIN email_jobs j ON j.user_id=u.id
+        `SELECT COALESCE(j.to_email,u.email) AS email,u.username FROM users u JOIN email_jobs j ON j.user_id=u.id
          WHERE j.id=$1 AND j.lease_token=$2 AND j.lease_until>$3 AND j.deadline_at>$3
            AND j.sent_at IS NULL`,
         [job.id, job.lease_token, clock()]

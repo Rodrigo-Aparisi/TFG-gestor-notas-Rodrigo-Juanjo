@@ -290,6 +290,24 @@ it('solo identidad no revoca y una petición con versión antigua no cambia cont
     })
   ).rejects.toMatchObject({ statusCode: 401 });
 });
+it('cambiar el correo avisa a la dirección antigua, una vez al día por dirección', async () => {
+  const a = await login();
+  const old = (await db.pool.query('SELECT email FROM users')).rows[0].email;
+  const change = (email: string) =>
+    svc.updateAccount(readAccess(a.token, now), { currentPassword: password, email });
+  const queued = async () =>
+    (await db.pool.query("SELECT to_email FROM email_jobs WHERE kind='email_changed' ORDER BY id"))
+      .rows;
+  await change(old.toUpperCase());
+  expect(await queued()).toEqual([]);
+  await change('nuevo@example.test');
+  expect(await queued()).toEqual([{ to_email: old.toUpperCase() }]);
+  await change(old);
+  await change('nuevo@example.test');
+  expect((await queued()).map(row => row.to_email).sort()).toEqual(
+    [old.toUpperCase(), 'nuevo@example.test'].sort()
+  );
+});
 it('un digest anterior al último consumido revoca incluso dentro de 5000 ms', async () => {
   const a = await login();
   const b = await svc.rotate(a.refresh);

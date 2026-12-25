@@ -30,18 +30,12 @@
   flex-shrink: 0;
 }
 
-.passkey-actions {
+.read-keys-list li > .passkey-actions {
   display: flex;
-  flex-shrink: 0;
+  flex: 0 1 auto;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
-}
-
-@media (max-width: 600px) {
-  .read-keys-list li:has(.passkey-actions) {
-    flex-direction: column;
-  }
 }
 
 .read-keys-list p {

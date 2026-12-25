@@ -29,7 +29,12 @@ CREATE INDEX IF NOT EXISTS passkey_challenges_caducidad ON passkey_challenges(ex
 CREATE INDEX IF NOT EXISTS passkey_challenges_usuario ON passkey_challenges(user_id);
 CREATE INDEX IF NOT EXISTS passkey_challenges_sesion ON passkey_challenges(session_id);
 
--- El aviso de que se ha añadido una passkey sale por la cola de correo de siempre.
+-- Los avisos de seguridad salen por la cola de correo de siempre. El de cambio de correo va a la
+-- dirección que la cuenta acaba de dejar, que ya no está en users: se guarda aquí, un día.
+ALTER TABLE email_jobs ADD COLUMN IF NOT EXISTS to_email text;
 ALTER TABLE email_jobs DROP CONSTRAINT IF EXISTS email_jobs_kind_check;
 ALTER TABLE email_jobs ADD CONSTRAINT email_jobs_kind_check
-  CHECK (kind IN ('reminder','password_reset','passkey_added'));
+  CHECK (kind IN ('reminder','password_reset','passkey_added','email_changed'));
+ALTER TABLE email_jobs DROP CONSTRAINT IF EXISTS email_jobs_to_email_check;
+ALTER TABLE email_jobs ADD CONSTRAINT email_jobs_to_email_check
+  CHECK ((kind = 'email_changed') = (to_email IS NOT NULL));

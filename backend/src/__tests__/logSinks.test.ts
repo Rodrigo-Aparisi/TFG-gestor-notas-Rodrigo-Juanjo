@@ -26,6 +26,8 @@ const safe: Record<string, string[]> = {
   'backend/src/push/jobs.ts': ['job.kind', 'job.attempts', 'willRetry'],
   // Identificador interno (UUID) de la serie que no se pudo avanzar; ni título ni persona.
   'backend/src/reminders/service.ts': ['series'],
+  // Motivo de una lista cerrada en su tipo; ni persona, ni passkey, ni dirección.
+  'backend/src/passkeys/service.ts': ['reason'],
   'backend/src/middleware/errorHandler.ts': ['error.statusCode'],
   'frontend/src/components/Notes/SharedNoteCard.tsx': ['apiError.response?.status'],
   'frontend/src/hooks/useTextEditor.ts': ['noteId'],
