@@ -3,7 +3,14 @@ import { emailService } from '../services/emailService';
 import { digest, opaque } from '../services/sessionCredentials';
 import { createQueue } from '../utils/queueWorker';
 import { ScheduledTask, trackRuns } from '../utils/shutdown';
-import { digestNotice, PushNotice, reminderNotice, sharedNotice, templateNotice } from './content';
+import {
+  digestNotice,
+  proposalNotice,
+  PushNotice,
+  reminderNotice,
+  sharedNotice,
+  templateNotice,
+} from './content';
 import { PushDevice, PushJob, PushJobs, pushJobs } from './jobs';
 import { pushKeys, PushSender, sendPush } from './transport';
 
@@ -127,6 +134,10 @@ async function otherNotice(jobs: PushJobs, job: PushJob): Promise<PushNotice | n
   if (job.kind === 'template') {
     const template = await jobs.readTemplate(job);
     return template && templateNotice(template, template.showTitle);
+  }
+  if (job.kind === 'proposals') {
+    const proposal = await jobs.readProposal(job);
+    return proposal && proposalNotice(proposal, proposal.showTitle);
   }
   const shared = await jobs.readShared(job);
   return shared && job.kind !== 'reminder'

@@ -4,17 +4,24 @@ import { logger } from '../config/logger';
 import { pool } from '../database';
 import { WANTS_PUSH } from '../reminders/jobs';
 import { sessionClock } from '../services/sessionCredentials';
-import { DigestItem, ReminderContent, SharedContent, TemplateContent } from './content';
+import {
+  DigestItem,
+  ReminderContent,
+  SharedContent,
+  ProposalContent,
+  TemplateContent,
+} from './content';
 import { PushTarget } from './transport';
 
 export interface PushJob {
   id: string;
-  kind: 'reminder' | 'digest' | 'shared_new' | 'shared_changed' | 'template';
+  kind: 'reminder' | 'digest' | 'shared_new' | 'shared_changed' | 'template' | 'proposals';
   user_id: string;
   reminder_id: string | null;
   note_id: string | null;
   group_note_id: string | null;
   template_id: string | null;
+  proposal_id: string | null;
   send_at: Date;
   deadline_at: Date;
   attempts: number;
@@ -217,6 +224,19 @@ export function createPushJobs(db: Pool, clock: () => Date = () => sessionClock.
          FROM push_jobs j JOIN push_settings s ON s.user_id=j.user_id
          JOIN note_templates t ON t.id=j.template_id
          WHERE ${HELD} AND t.repeat_since<=j.send_at`,
+        held(job)
+      );
+      return result.rows[0] || null;
+    },
+
+    /** Lo que ya decidió la persona, o caducó, no se avisa. Lo hecho sin preguntar, siempre. */
+    async readProposal(job: PushJob): Promise<(ProposalContent & { showTitle: boolean }) | null> {
+      const result = await db.query<ProposalContent & { showTitle: boolean }>(
+        `SELECT p.id,p.kind,p.key_name AS name,p.state='accepted' AS done,s.show_title AS "showTitle"
+         FROM push_jobs j JOIN push_settings s ON s.user_id=j.user_id
+         JOIN proposals p ON p.id=j.proposal_id AND p.user_id=j.user_id
+         WHERE ${HELD} AND ((p.state='waiting' AND p.expires_at>$3)
+           OR (p.state='accepted' AND p.decided_by='level'))`,
         held(job)
       );
       return result.rows[0] || null;

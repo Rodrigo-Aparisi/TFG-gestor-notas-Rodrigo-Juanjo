@@ -4,7 +4,7 @@ import { PushOptions } from './transport';
 
 /** Lo que recibe el service worker. `token` solo va en los recordatorios: vale para sus botones. */
 export interface PushMessage {
-  kind: 'reminder' | 'digest' | 'shared' | 'template' | 'test';
+  kind: 'reminder' | 'digest' | 'shared' | 'template' | 'proposal' | 'test';
   tag: string;
   title: string;
   body: string;
@@ -177,6 +177,39 @@ export const templateNotice = ({ id, name }: TemplateContent, showTitle: boolean
   },
   options: { ttl: DAY_S, urgency: 'normal', topic: id.replace(/-/g, '') },
 });
+
+export interface ProposalContent {
+  id: string;
+  kind: 'note' | 'change' | 'reminder';
+  /** El nombre que la persona le puso a la llave. */
+  name: string;
+  /** Ya está hecho, sin preguntar. */
+  done: boolean;
+}
+const PROPOSED = {
+  note: ['propone una nota nueva', 'ha apuntado una nota'],
+  change: ['propone un cambio en una nota', 'ha cambiado una nota'],
+  reminder: ['propone un recordatorio', 'ha puesto un recordatorio'],
+} as const;
+
+/** Quién y qué clase de cosa. Nunca el título ni el texto: eso se ve al entrar. */
+export function proposalNotice(
+  { id, kind, name, done }: ProposalContent,
+  showTitle: boolean
+): PushNotice {
+  const what = done ? 'Tócalo para verlo o deshacerlo.' : 'Tócalo para verlo y decidir.';
+  const hidden = done ? 'Un asistente ha hecho algo' : 'Un asistente te propone algo';
+  return {
+    message: {
+      kind: 'proposal',
+      tag: `propuesta-${id}`,
+      title: showTitle ? `${clip(name)} ${PROPOSED[kind][done ? 1 : 0]}` : hidden,
+      body: showTitle ? what : HIDDEN,
+      url: '/proposals',
+    },
+    options: { ttl: DAY_S, urgency: 'normal', topic: id.replace(/-/g, '') },
+  };
+}
 
 export const testNotice: PushNotice = {
   message: {
