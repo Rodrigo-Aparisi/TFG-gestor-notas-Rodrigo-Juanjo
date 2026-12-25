@@ -30,6 +30,10 @@ const MINUTES: Record<string, number> = {
   veinticinco: 25,
   media: 30,
 };
+/** Los números en letra que pueden seguir a una fecha. Sin «una»: «mañana una tarta». */
+const SPOKEN =
+  'primero|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|' +
+  'dieci(?:seis|siete|ocho|nueve)|veint(?:e|i[a-z]+)|treinta|cuarenta|cincuenta|cuarto|media';
 const DAY_NAMES = WEEKDAYS.map(plain);
 const MONTH_NAMES = MONTHS.map(plain);
 
@@ -38,6 +42,7 @@ const END = '(?![\\p{L}\\p{N}])';
 const NUMBER = `(\\d{1,2}|${Object.keys(NUMBERS).join('|')})`;
 const DAY = `(${DAY_NAMES.join('|')})`;
 const MONTH = `(${MONTH_NAMES.join('|')})`;
+const SHORT_MONTH = '(?:ene|feb|mar|abr|may|jun|jul|ago|sept?|oct|nov|dic)';
 const word = (source: string) => new RegExp(START + source + END, 'u');
 
 /** Lo que cambia el sentido de la fecha que va detrás: «la reunión de mañana», «por la mañana». */
@@ -50,10 +55,19 @@ const LIMIT = new RegExp(START + '(?:desde|hasta) $', 'u');
 
 /** Otra fecha que no se sabe leer: con ella, lo entendido puede estar mal. */
 const UNREAD = word(
-  `(?:${DAY_NAMES.join('|')}|sabados|domingos|(?:primero|uno|${NUMBER}) de ${MONTH}|\\d{1,2}/\\d{1,2}|cada|` +
-    'tod[oa]s l[oa]s (?:dias|mananas|tardes|noches|semanas|meses)|' +
-    `(?:en|dentro de) (?:\\d+|un[oa]s|${NUMBER}) (?:minutos?|horas?|semanas?|mes|meses|anos?)|` +
-    'que viene|proxim[oa]|finde|fin de semana)'
+  '(?:' +
+    [
+      ...DAY_NAMES,
+      ...MONTH_NAMES,
+      'sabados|domingos|santo|ramos|pascua|pasad[oa]|ayer|anteayer',
+      `\\d{1,2} (?:de )?${SHORT_MONTH}`,
+      '\\d{1,2}[/–-]\\d{1,2}',
+      `(?:dia|del|este) (?:\\d{1,2}|${SPOKEN})|el (?:${SPOKEN})`,
+      'cada|a diario|diariamente|l[oa]s (?:dias|mananas|tardes|noches|madrugadas|semanas|meses)',
+      `(?:en|dentro de) (?:\\d+|un[oa]?s?|${SPOKEN}|un par de) (?:minutos?|horas?|dias?|semanas?|mes|meses|anos?)`,
+      'que viene|proxim[oa]|finde|fin(?:al|ales)? de (?:semana|mes|ano)',
+    ].join('|') +
+    ')'
 );
 /** «Esta noche a las 9»: la hora a solas se leería como las 9 de la mañana. */
 const UNREAD_WITH_TIME = word('(?:hoy|manana|mediodia|tarde|noche|madrugada)');
@@ -76,17 +90,28 @@ const PARTS: Record<string, (hour: number) => number | null> = {
 
 const TIME =
   `a las? ${NUMBER}(?:[:.](\\d{2})| (y|menos) (${Object.keys(MINUTES).join('|')}))?` +
-  '(?: ?h(?:oras)?)?(?: ?([ap])\\.?m\\.?)?(?: en punto)?' +
+  '(?: ?h(?:oras|\\.)?)?(?: ?([ap])\\.?m\\.?)?(?: en punto)?' +
   '(?: (?:de|por) la (manana|tarde|noche|madrugada)| del (mediodia))?';
-const readTime = (match: string[], rest: string): Found<string> => {
+/** «9 o 10», «9'30», «9 y treinta», «9–10», «9 hasta las 10»: la hora no acaba ahí. */
+const MORE_TIME = new RegExp(
+  `^(?: ?['’´\`:.,/–—-] ?\\d| (?:hasta|menos|y pico|y algo)(?![\\p{L}])|(?: [aeouy])? (?:\\d|(?:${SPOKEN})${END})| [aeouy] una${END})`,
+  'u'
+);
+/** «De 5 a las 7», «desde las 5 a las 7». */
+const FROM_TIME = new RegExp(
+  START + `(?:de|desde|entre)(?: las?)? ${NUMBER}(?:[:.]\\d{2}| y \\p{L}+)? $`,
+  'u'
+);
+/** «A las 3 mujeres» no es una hora. */
+const COUNTED = /^ (?!(?:antes|despues|tras)(?!\p{L}))\p{L}{2,}[aeo]s(?!\p{L})/u;
+const readTime = (match: string[], rest: string, before: string): Found<string> => {
   const [, , written, digits, sign, spoken, half, part, noon] = match;
-  // «a las 9 o 10», «a las 9 menos algo», «a las 9.5»
-  if (new RegExp(`^(?:[:.,/]\\d| ?- ?\\d| menos | [yoau] ${NUMBER}${END})`, 'u').test(rest))
-    return DOUBT;
+  if (MORE_TIME.test(rest) || FROM_TIME.test(before)) return DOUBT;
+  // «A las 2 horas de comer»
+  if (match[0].endsWith('horas') && /^ (?:de|antes|despues) /.test(rest)) return DOUBT;
   const said = part ?? noon;
   if (half && said) return DOUBT;
-  // «Llamar a las 3 hermanas» no es una hora.
-  if (!digits && !spoken && !half && !said && /^ \p{L}{2,}as(?!\p{L})/u.test(rest)) return DOUBT;
+  if (!digits && !spoken && !half && !said && COUNTED.test(rest)) return DOUBT;
   const spokenHour = toNumber(written);
   const toDay = PARTS[said ?? half];
   // Sin decir más, de 1 a 7 es por la tarde; «05:00» ya está en 24 horas.
@@ -109,7 +134,24 @@ const firstDay = (candidates: string[], today: string, weekday?: string): Found<
   return day && (!weekday || DAY_NAMES[isoWeekday(day) - 1] === weekday) ? day : DOUBT;
 };
 
-type DayRule = [source: string, read: (match: string[], rest: string) => Found<string>];
+/** Pegado a otra cosa: «ana@hoy.es», «#mañana», «el 24-26», «el 1.er». */
+const GLUED_BEFORE = /[@./#_–—-]$/;
+const GLUED_AFTER = /^[@./#_–—-][\p{L}\p{N}]/u;
+/** «El 24 al 26», «el 24, 25 y 26», «el lunes, 11», «el 15 de enero 2028». */
+const MORE_DAYS = /^(?: ?[,:/–—-]| al?| [yoe])? ?\d/;
+const MONTH_AFTER = new RegExp(`^ (?:de )?${SHORT_MONTH}${END}|^ del? \\d`, 'u');
+/** Lo que puede ir detrás de «el 5» en medio de una frase; «el 5 capítulo» no es un día. */
+const AFTER_NUMBER = new RegExp(
+  '^(?: *(?:$|[^\\p{L}\\p{N} ])|' +
+    ' (?:al?|con|para|por|en|sin|y|o|si|que|antes|despues|desde|hasta|porque|sobre|el|l[ao]s?|una?|mis?|sus?|' +
+    `\\p{L}+[aei]r(?:se|l[aeo]s?|me|te|nos)?)${END})`,
+  'u'
+);
+
+type DayRule = [
+  source: string,
+  read: (match: string[], rest: string, before: string) => Found<string>,
+];
 const dayRules = (today: string): DayRule[] => {
   const year = Number(today.slice(0, 4));
   const month = Number(today.slice(5, 7));
@@ -121,8 +163,9 @@ const dayRules = (today: string): DayRule[] => {
     ['hoy(?: mismo)?', () => today],
     [`(?:en|dentro de) ${NUMBER} dias?`, ([, , days]) => addDays(today, toNumber(days))],
     [
-      `el (?:${DAY} )?(\\d{1,2}) de ${MONTH}(?: del? (\\d{4}))?`,
-      ([, , weekday, day, name, written]) => {
+      `el (?:${DAY} )?(?:dia )?(\\d{1,2}) de ${MONTH}(?: del? (\\d{4}))?`,
+      ([, , weekday, day, name, written], rest) => {
+        if (MORE_DAYS.test(rest)) return DOUBT;
         const number = MONTH_NAMES.indexOf(name) + 1;
         // Hasta ocho años, por el 29 de febrero.
         const years = written ? [Number(written)] : Array.from({ length: 9 }, (_, i) => year + i);
@@ -135,10 +178,11 @@ const dayRules = (today: string): DayRule[] => {
       },
     ],
     [
-      `el (?:${DAY} )?(\\d{1,2})`,
-      ([, , weekday, day], rest) => {
+      `el (?:${DAY} )?(?:dia )?(\\d{1,2})`,
+      ([, , weekday, day], rest, before) => {
+        if (MORE_DAYS.test(rest) || MONTH_AFTER.test(rest)) return DOUBT;
         if (/^(?: ?[%€$]| del? | por ciento)/.test(rest)) return weekday ? DOUBT : undefined;
-        if (/^(?:[:.,/-]\d| [yoau] \d)/.test(rest)) return DOUBT;
+        if (!weekday && before.trim() && !AFTER_NUMBER.test(rest)) return DOUBT;
         const months = [0, 1, 2].map(more => month - 1 + more);
         return firstDay(
           months.map(one => date(year + Math.floor(one / 12), (one % 12) + 1, day)),
@@ -149,12 +193,27 @@ const dayRules = (today: string): DayRule[] => {
     ],
     [
       `(?:el|este|el proximo) ${DAY}(?: que viene)?`,
-      ([, , name]) => {
+      ([, , name], rest) => {
+        if (MORE_DAYS.test(rest)) return DOUBT;
         const days = (DAY_NAMES.indexOf(name) + 1 - isoWeekday(today) + 7) % 7;
         return addDays(today, days || 7);
       },
     ],
   ];
+};
+
+/** Une lo que queda a los lados de un corte, y solo limpia ahí. */
+const join = (left: string, right: string, first: boolean) => {
+  if (first) return right;
+  // Entre dos cortes, o detrás del último, no queda nada: «mañana, a las 9».
+  if (/^[\s,;:-]*$/.test(right)) return left.replace(/[\s,;:-]+$/, '') + ' ';
+  if (!left.trim()) return right.replace(/^[\s,;:.-]+/, '');
+  if (/\(\s*$/.test(left))
+    return /^\s*\)/.test(right)
+      ? left.replace(/\s*\(\s*$/, '') + right.replace(/^\s*\)/, '')
+      : left.trimEnd() + right.replace(/^[\s,;:]+/, '');
+  if (/^[,;:.!?)]/.test(right)) return left.replace(/[\s,;:-]+$/, '') + right;
+  return `${left.trimEnd()} ${right.trimStart()}`;
 };
 
 /** `now` es el instante; los días se cuentan en la hora de Madrid. */
@@ -188,7 +247,9 @@ export const readDate = (text: string, now: Date): WrittenDate | null => {
   const days = dayRules(dayOf(now)).flatMap(([source, read]) =>
     search(source, (match, rest, before) => {
       if (LIMIT.test(before)) return DOUBT;
-      return NOT_A_DATE.test(before) ? undefined : read(match, rest);
+      if (NOT_A_DATE.test(before)) return undefined;
+      if (GLUED_BEFORE.test(before) || GLUED_AFTER.test(rest)) return DOUBT;
+      return read(match, rest, before);
     })
   );
   if (doubt || days.length > 1 || times.length > 1 || !cuts.length) return null;
@@ -197,14 +258,10 @@ export const readDate = (text: string, now: Date): WrittenDate | null => {
   let title = '';
   let from = 0;
   for (const [start, end] of cuts.sort(([one], [other]) => one - other)) {
-    title += written.slice(from, start);
+    title = join(title, written.slice(from, start), from === 0);
     from = end;
   }
-  title = (title + written.slice(from))
-    .replace(/\(\s*\)/g, ' ')
-    .replace(/\s+/g, ' ')
-    .replace(/ (?=[,;:.!?)])/g, '')
-    .replace(/^[\s,;:.-]+|[\s,;:-]+$/g, '');
+  title = join(title, written.slice(from), false).replace(/\s+/g, ' ').trim();
   if (!/[^\s\p{P}]/u.test(title)) return null;
   if (/^\s*\p{Lu}/u.test(written)) title = title[0].toLocaleUpperCase('es') + title.slice(1);
   return { title, day: days[0] ?? null, time: times[0] ?? null };

@@ -15,7 +15,7 @@ export interface QuickDraft {
   title: string;
   /** null: el que enseña la página. */
   day: string | null;
-  /** La fecha escrita que se ha dejado como texto, hasta que se escriba otra. */
+  /** La fecha escrita que se ha dejado como texto, hasta que se borre o se escriba otra. */
   refused?: string;
 }
 const keyOf = ({ day, time }: WrittenDate) => `${day} ${time}`;
@@ -92,7 +92,13 @@ export function QuickAdd({
         maxLength={200}
         value={draft.title}
         readOnly={saving}
-        onChange={event => onChange({ ...draft, title: event.target.value })}
+        onChange={({ target: { value } }) =>
+          onChange({
+            ...draft,
+            title: value,
+            refused: readDate(value, now) ? draft.refused : undefined,
+          })
+        }
       />
       <DayPill
         label="Día"

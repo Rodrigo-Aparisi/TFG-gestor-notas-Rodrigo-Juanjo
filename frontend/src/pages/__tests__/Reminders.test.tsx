@@ -245,6 +245,15 @@ describe('crear rápido', () => {
       });
     });
 
+    it('borrar la fecha dejada como texto olvida la x', async () => {
+      await show();
+      await write('Ver mañana');
+      await userEvent.click(button('Dejar la fecha como texto'));
+      await userEvent.clear(screen.getByRole('textbox', { name: 'Nuevo recordatorio' }));
+      await write('Llamar a Ana mañana');
+      expect(button('Día: Mañana')).toBeVisible();
+    });
+
     it('el día elegido a mano gana, y la hora escrita se queda', async () => {
       api.createReminder.mockResolvedValue(reminder('n'));
       await show();
