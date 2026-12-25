@@ -6,18 +6,20 @@ import { enqueueProposal } from '../push/proposals';
 import { wakePushWorker } from '../push/worker';
 import { reminderService } from '../reminders/service';
 import { lockPrincipals } from '../services/groupLocks';
-import { ProposedBy, saveNoteText, startHistory } from '../services/noteHistory';
+import { NoteTarget, ProposedBy, saveNoteText, startHistory } from '../services/noteHistory';
 import { sessionClock } from '../services/sessionCredentials';
 import { withTransaction } from '../utils/db';
 import { settleDiary } from '../utils/diary';
 import { mutateOwnedNotes } from '../utils/noteLifecycle';
 import { AcceptProposal, MAX_DESCRIPTION, MAX_TITLE } from '../validation/schemas/proposal.schema';
+import { decidedBy } from './groupNotes';
 
 /** Quién dice que sí: la persona con el botón, o el nivel que ella le puso a la llave. */
 export type Decider = 'person' | 'level';
 
 interface Proposal {
   id: string;
+  /** La cuenta que decide. En las de una nota de grupo, quien está decidiendo. */
   user_id: string;
   key_id: string | null;
   /** El asistente que la hizo; en las de una persona, `author_id`. */
@@ -26,6 +28,7 @@ interface Proposal {
   kind: 'note' | 'change' | 'reminder';
   state: 'waiting' | 'accepted' | 'rejected' | 'undone';
   note_id: string | null;
+  group_note_id: string | null;
   folder_id: number | null;
   reminder_id: string | null;
   title: string;
@@ -72,16 +75,19 @@ const gone = () => new NotFoundError('Esta propuesta ya no está', 'PROPOSAL_NOT
 const unreachable = () =>
   new ConflictError('El asistente ya no llega a esa nota o carpeta', 'PROPOSAL_OUT_OF_REACH');
 
-const MINE = 'id=$1 AND user_id=$2';
+const MINE = `p.id=$1 AND ${decidedBy('$2')}`;
 
 /** Con qué nombre queda en el historial. */
 const signed = (p: Proposal, by: Decider): ProposedBy =>
   p.author_id ? { person: p.author_id } : { name: p.key_name!, byLevel: by === 'level' };
 
+const targetOf = (p: Proposal): NoteTarget =>
+  p.group_note_id ? { kind: 'group', id: p.group_note_id } : { kind: 'personal', id: p.note_id! };
+
 /**
- * Bloquea las cuentas del dueño y de quien propuso, la nota, la carpeta y al final la propuesta. Es
- * el orden de quien borra una nota o una carpeta, que se lleva por delante sus propuestas: al revés
- * se esperarían los dos.
+ * Bloquea las cuentas de quien decide y de quien propuso, el grupo, la nota, la carpeta y al final la
+ * propuesta. Es el orden de quien borra una nota o una carpeta, que se lleva por delante sus
+ * propuestas: al revés se esperarían los dos. Quién decide se vuelve a mirar con todo bloqueado.
  */
 async function hold(
   c: PoolClient,
@@ -90,20 +96,35 @@ async function hold(
   state: Proposal['state']
 ): Promise<Proposal> {
   const about = (
-    await c.query<Pick<Proposal, 'note_id' | 'folder_id' | 'author_id'>>(
-      `SELECT note_id,folder_id,author_id FROM proposals WHERE ${MINE}`,
+    await c.query<
+      Pick<Proposal, 'note_id' | 'group_note_id' | 'folder_id' | 'author_id'> & {
+        group_id: string | null;
+      }
+    >(
+      `SELECT p.note_id,p.group_note_id,p.folder_id,p.author_id,n.group_id
+      FROM proposals p LEFT JOIN group_notes n ON n.id=p.group_note_id WHERE ${MINE}`,
       [id, userId]
     )
   ).rows[0];
-  await lockPrincipals(c, about?.author_id ? [userId, about.author_id] : [userId]);
+  await lockPrincipals(
+    c,
+    about?.author_id ? [userId, about.author_id] : [userId],
+    about?.group_id ? [about.group_id] : []
+  );
   if (about?.note_id) {
     await c.query('SELECT 1 FROM notes WHERE id=$1 FOR UPDATE', [about.note_id]);
+  }
+  if (about?.group_note_id) {
+    await c.query('SELECT 1 FROM group_notes WHERE id=$1 FOR UPDATE', [about.group_note_id]);
   }
   if (about?.folder_id) {
     await c.query('SELECT 1 FROM note_groups WHERE id=$1 FOR KEY SHARE', [about.folder_id]);
   }
   const proposal = (
-    await c.query<Proposal>(`SELECT * FROM proposals WHERE ${MINE} FOR UPDATE`, [id, userId])
+    await c.query<Proposal>(`SELECT p.* FROM proposals p WHERE ${MINE} FOR UPDATE OF p`, [
+      id,
+      userId,
+    ])
   ).rows[0];
   if (!proposal) {
     throw gone();
@@ -116,7 +137,32 @@ async function hold(
   if (state === 'waiting' && proposal.expires_at <= sessionClock.now()) {
     throw gone();
   }
-  return proposal;
+  return { ...proposal, user_id: userId };
+}
+
+/** La nota de grupo de la propuesta, si quien la hizo sigue en el grupo. */
+async function reachableGroupNote(c: PoolClient, p: Proposal): Promise<NoteNow> {
+  const note = await groupNoteNow(c, p);
+  const { rowCount } = await c.query(
+    `SELECT 1 FROM group_members m JOIN group_notes n ON n.group_id=m.group_id
+    WHERE n.id=$1 AND m.user_id=$2`,
+    [note.id, p.author_id]
+  );
+  if (!rowCount) {
+    throw new ConflictError('Quien lo propuso ya no ve esta nota', 'PROPOSAL_OUT_OF_REACH');
+  }
+  return note;
+}
+
+async function groupNoteNow(c: PoolClient, p: Proposal): Promise<NoteNow> {
+  const { rows } = await c.query<NoteNow>(
+    `SELECT id,title,COALESCE(content,'') AS content,version FROM group_notes WHERE id=$1`,
+    [p.group_note_id]
+  );
+  if (!rows[0]) {
+    throw gone();
+  }
+  return rows[0];
 }
 
 /**
@@ -124,6 +170,9 @@ async function hold(
  * compartida; la de una persona tiene que seguir compartida con ella.
  */
 async function reachableNote(c: PoolClient, p: Proposal): Promise<NoteNow> {
+  if (p.group_note_id) {
+    return reachableGroupNote(c, p);
+  }
   const note = (
     await c.query<NoteNow & { trashed: boolean; shared: boolean; seen: boolean }>(
       `SELECT n.id,n.title,COALESCE(n.content,'') AS content,n.version,
@@ -219,9 +268,8 @@ async function acceptChange(
   const title = final.title ?? p.title;
   const content = final.content ?? p.content!;
   written(title, content);
-  const target = { kind: 'personal', id: note.id } as const;
   const change = { title, content, version: note.version };
-  const outcome = await saveNoteText(c, target, p.user_id, change, {
+  const outcome = await saveNoteText(c, targetOf(p), p.user_id, change, {
     proposal: signed(p, by),
   });
   return {
@@ -299,7 +347,7 @@ export async function acceptIn(
   await c.query(
     `UPDATE proposals SET state='accepted',key_id=NULL,decided_by=$2,decided_at=$3,note_id=$4,
       reminder_id=$5,title=$6,content=$7,base_title=$8,base_content=$9,base_version=$10,
-      remind_at=$11,has_time=$12,result_version=$13,
+      remind_at=$11,has_time=$12,result_version=$13,decider_id=$14,
       result_at=(SELECT r.updated_at::timestamptz FROM reminders r WHERE r.id=$5)
     WHERE id=$1`,
     [
@@ -316,11 +364,15 @@ export async function acceptIn(
       after.remind_at,
       after.has_time,
       after.result_version,
+      deciderOf(p),
     ]
   );
   await answer(c, p);
   return outcome;
 }
+
+/** En un grupo se guarda quién decidió; en una cuenta ya se sabe. */
+const deciderOf = (p: Proposal) => (p.group_note_id ? p.user_id : null);
 
 /** A la persona que propuso se le dice cómo quedó. Un asistente lo pregunta él. */
 async function answer(c: PoolClient, p: Proposal): Promise<void> {
@@ -342,9 +394,9 @@ export async function rejectProposal(userId: string, id: string): Promise<void> 
   await withTransaction(async c => {
     const p = await hold(c, userId, id, 'waiting');
     await c.query(
-      `UPDATE proposals SET state='rejected',key_id=NULL,decided_by='person',decided_at=$2
-      WHERE id=$1`,
-      [id, sessionClock.now()]
+      `UPDATE proposals SET state='rejected',key_id=NULL,decided_by='person',decided_at=$2,
+        decider_id=$3 WHERE id=$1`,
+      [id, sessionClock.now(), deciderOf(p)]
     );
     await answer(c, p);
   });
@@ -356,6 +408,14 @@ const markUndone = (c: PoolClient, id: string) =>
 
 /** La nota tal como la dejó la propuesta. Si alguien la tocó después, no se deshace. */
 async function untouchedNote(c: PoolClient, p: Proposal): Promise<NoteNow> {
+  const now = p.group_note_id ? await groupNoteNow(c, p) : await ownNoteNow(c, p);
+  if (now.version !== p.result_version) {
+    throw new NoteChangedError(now);
+  }
+  return now;
+}
+
+async function ownNoteNow(c: PoolClient, p: Proposal): Promise<NoteNow> {
   const note = (
     await c.query<NoteNow & { trashed: boolean }>(
       `SELECT id,title,COALESCE(content,'') AS content,version,is_deleted IS NOT FALSE AS trashed
@@ -370,26 +430,25 @@ async function untouchedNote(c: PoolClient, p: Proposal): Promise<NoteNow> {
   if (trashed) {
     throw new ConflictError('La nota está en la papelera', 'NOTE_IN_TRASH');
   }
-  if (now.version !== p.result_version) {
-    throw new NoteChangedError(now);
-  }
   return now;
 }
 
 async function undoChange(c: PoolClient, userId: string, id: string): Promise<void> {
   const p = await hold(c, userId, id, 'accepted');
   const note = await untouchedNote(c, p);
+  const target = targetOf(p);
   const [title, content] = [p.base_title!, p.base_content!];
   const before = (
     await c.query<{ saved_at: Date }>(
-      `SELECT saved_at FROM note_versions WHERE note_id=$1 AND title=$2 AND content=$3
+      `SELECT saved_at FROM note_versions
+      WHERE ${target.kind === 'group' ? 'group_note_id' : 'note_id'}=$1 AND title=$2 AND content=$3
       ORDER BY id DESC LIMIT 1`,
       [note.id, title, content]
     )
   ).rows[0];
   await saveNoteText(
     c,
-    { kind: 'personal', id: note.id },
+    target,
     userId,
     { title, content, version: note.version, separate: true },
     { restoredFrom: before?.saved_at }
@@ -417,7 +476,7 @@ async function undoReminder(c: PoolClient, userId: string, id: string): Promise<
 export async function undoProposal(userId: string, id: string): Promise<void> {
   const p = (
     await pool.query<Pick<Proposal, 'kind' | 'state' | 'note_id'>>(
-      `SELECT kind,state,note_id FROM proposals WHERE ${MINE}`,
+      `SELECT p.kind,p.state,p.note_id FROM proposals p WHERE ${MINE}`,
       [id, userId]
     )
   ).rows[0];

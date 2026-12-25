@@ -1,6 +1,7 @@
 import bcrypt from 'bcrypt';
 import { PoolClient } from 'pg';
 import { attachmentRepository } from '../attachments/runtime';
+import { dropWaitingInGroup } from '../proposals/cleanup';
 import { lockPrincipals } from './groupLocks';
 import { checkPassword } from './passwordAttempts';
 import { TextChange, saveNoteText } from './noteHistory';
@@ -71,6 +72,7 @@ export async function transferGroup(
       target,
     ]);
     await c.query('UPDATE user_groups SET owner_id=$1 WHERE id=$2', [target, group]);
+    await dropWaitingInGroup(c, group, target);
   });
 }
 /** Salida y cesión bajo los mismos bloqueos de usuarios y grupo. */
@@ -114,10 +116,12 @@ export async function leaveGroup(
           successor.id,
         ]);
         await c.query('UPDATE user_groups SET owner_id=$1 WHERE id=$2', [successor.id, group]);
+        await dropWaitingInGroup(c, group, successor.id);
       } else if (successor) {
         throw new ForbiddenError('Solo el propietario puede ceder el grupo');
       }
       await c.query('DELETE FROM group_members WHERE group_id=$1 AND user_id=$2', [group, actor]);
+      await dropWaitingInGroup(c, group, actor);
     }
   );
 }
@@ -153,6 +157,9 @@ export async function changeMember(
         target,
         wanted,
       ]);
+      if (wanted === 'admin') {
+        await dropWaitingInGroup(c, group, target);
+      }
     } else {
       if (
         target !== actor &&
@@ -162,6 +169,7 @@ export async function changeMember(
         throw new ForbiddenError('No puedes eliminar a este miembro');
       }
       await c.query('DELETE FROM group_members WHERE group_id=$1 AND user_id=$2', [group, target]);
+      await dropWaitingInGroup(c, group, target);
       return null;
     }
     return (

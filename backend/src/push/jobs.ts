@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import { Pool } from 'pg';
 import { logger } from '../config/logger';
 import { pool } from '../database';
+import { decidedBy } from '../proposals/groupNotes';
 import { WANTS_PUSH } from '../reminders/jobs';
 import { sessionClock } from '../services/sessionCredentials';
 import {
@@ -257,17 +258,20 @@ export function createPushJobs(db: Pool, clock: () => Date = () => sessionClock.
 
     /**
      * Lo que ya decidió la persona, o caducó, no se avisa. Lo hecho sin preguntar, siempre. A quien
-     * propuso, cómo quedó: entonces el nombre es el del dueño.
+     * propuso, cómo quedó: entonces el nombre es el de quien decidió. En un grupo, quien ya no puede
+     * decidirla tampoco recibe el aviso.
      */
     async readProposal(job: PushJob): Promise<(ProposalContent & { showTitle: boolean }) | null> {
       const result = await db.query<ProposalContent & { showTitle: boolean }>(
         `SELECT p.id,p.kind,p.state='accepted' AS done,s.show_title AS "showTitle",
-           COALESCE(CASE WHEN j.user_id=p.user_id THEN p.key_name END,w.username) AS name,
+           COALESCE(CASE WHEN j.user_id=p.user_id THEN p.key_name END,w.username,'Alguien') AS name,
            CASE WHEN j.user_id=p.author_id THEN 'answer' WHEN p.author_id IS NULL THEN 'assistant'
              ELSE 'person' END AS "from"
          FROM push_jobs j JOIN push_settings s ON s.user_id=j.user_id
-         JOIN proposals p ON p.id=j.proposal_id AND j.user_id IN (p.user_id,p.author_id)
-         LEFT JOIN users w ON w.id=CASE WHEN j.user_id=p.author_id THEN p.user_id ELSE p.author_id END
+         JOIN proposals p ON p.id=j.proposal_id 
+           AND (j.user_id=p.author_id OR ${decidedBy('j.user_id')})
+         LEFT JOIN users w ON w.id=CASE WHEN j.user_id=p.author_id 
+           THEN COALESCE(p.decider_id,p.user_id) ELSE p.author_id END
          WHERE ${HELD} AND CASE WHEN j.user_id=p.author_id THEN p.state IN ('accepted','rejected')
            ELSE (p.state='waiting' AND p.expires_at>$3)
              OR (p.state='accepted' AND p.decided_by='level') END`,
