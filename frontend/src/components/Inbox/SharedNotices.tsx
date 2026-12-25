@@ -6,8 +6,8 @@ import { shared } from '../../services/shared';
 import { notesRestored } from '../../services/undoTrash';
 
 /**
- * Pasa a la bandeja lo compartido que se quedó esperando: al abrir la app, al volver la conexión y
- * al salir de la pantalla de compartir.
+ * Pasa a la bandeja lo compartido que se quedó esperando: al abrir la app o volver a ella, al
+ * volver la conexión y al salir de la pantalla de compartir.
  */
 export function SharedNotices() {
   const { user, loading } = useAuth();
@@ -33,11 +33,17 @@ export function SharedNotices() {
     const run = () => {
       job.current = job.current.then(drain);
     };
+    // En el iPhone se comparte desde otra app, sin salir de aquí ni pasar por `/capture`.
+    const back = () => {
+      if (document.visibilityState === 'visible') run();
+    };
     run();
     window.addEventListener('online', run);
+    document.addEventListener('visibilitychange', back);
     return () => {
       current = false;
       window.removeEventListener('online', run);
+      document.removeEventListener('visibilitychange', back);
     };
   }, [account, arriving]);
   return null;

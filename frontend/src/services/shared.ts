@@ -4,35 +4,14 @@ import { getErrorStatus, getFriendlyErrorMessage } from '../utils/errorMessages'
 import { PhotoError, receive } from './capture';
 import { installed } from './offline/phone';
 import { unanswered } from './offline/phoneSession';
+import { Shared, sharedBox } from './sharedBox';
 import { isSessionClosedError } from './tokenStore';
 
-/**
- * Lo que otra app ha compartido con Olympus. El worker (`sw/worker.js`) lo deja en una caché del
- * teléfono y aquí se pasa a la bandeja. No se borra hasta que está guardado, así que aguanta sin
- * conexión, con la sesión caducada y con la app cerrada a medias.
- */
-export interface Shared {
-  id: string;
-  at: number;
-  title: string;
-  text: string;
-  url: string;
-  /** Cuántas fotos lleva; cada una está en `/shared/<id>/<n>`. */
-  photos: number;
-  /** La persona lo ha compartido de verdad: puede guardarse solo. */
-  accepted?: boolean;
-  /** La cuenta que lo intentó guardar. No puede acabar en la bandeja de otra. */
-  account?: string;
-}
+export type { Shared };
 
-const CACHE = 'olympus-shared';
 /** La última cuenta que ha entrado aquí. Sigue apuntada si caduca la sesión, no si se cierra. */
 const OWNER = 'olympus.shared-owner';
 const DAY = 24 * 60 * 60_000;
-/** Solo para leer: abrir una caché la crea, y borrar la copia no debe dejar nada en el teléfono. */
-const stored = async () => ((await caches.has(CACHE)) ? caches.open(CACHE) : undefined);
-const place = (id: string, photo?: number) =>
-  `/shared/${encodeURIComponent(id)}${photo === undefined ? '' : `/${photo}`}`;
 
 /** Se arregla solo con el tiempo: sin red, el servidor caído o la sesión caducada. */
 export const passing = (error: unknown): boolean => {
@@ -50,13 +29,10 @@ const viewing = () =>
 const running = new Map<string, Promise<Note[] | undefined>>();
 const told = new Set<string>();
 
-const write = async (record: Shared) =>
-  (await caches.open(CACHE)).put(place(record.id), new Response(JSON.stringify(record)));
-
 async function store(id: string, account: string): Promise<Note[] | undefined> {
   const record = await shared.read(id, account);
   if (!record) return undefined;
-  await write({ ...record, accepted: true, account });
+  await sharedBox().write({ ...record, accepted: true, account });
   const { title, text, url } = record;
   const notes = await receive({ id, title, text, url, files: await shared.photos(record) });
   await shared.drop(id);
@@ -76,52 +52,41 @@ async function withoutPhotos({ id, title, text, url }: Shared, error: PhotoError
   return rest;
 }
 
+/**
+ * Lo que otra app ha compartido con Olympus. Espera fuera de la web (`sharedBox`) y aquí se pasa a
+ * la bandeja. No se borra hasta que está guardado, así que aguanta sin conexión, con la sesión
+ * caducada y con la app cerrada a medias.
+ */
 export const shared = {
-  available: (): boolean => 'caches' in window,
+  available: (): boolean => sharedBox().available(),
 
   /** Ha entrado esta cuenta: lo que se comparta desde ahora es suyo. */
   activate(account: string) {
     localStorage.setItem(OWNER, account);
+    sharedBox().owner(account);
   },
 
   async list(): Promise<Shared[]> {
     if (!shared.available()) return [];
-    const cache = await stored();
-    if (!cache) return [];
-    const records: Shared[] = [];
-    for (const { url } of await cache.keys()) {
-      if (!/^\/shared\/[^/]+$/.test(new URL(url).pathname)) continue;
-      const found = await cache.match(url);
-      if (found) records.push(await found.json());
-    }
-    return records.sort((a, b) => a.at - b.at);
+    return (await sharedBox().records()).sort((a, b) => a.at - b.at);
   },
 
   /** Lo compartido, si sigue esperando y no es de otra cuenta. */
   async read(id: string, account: string): Promise<Shared | undefined> {
     if (!shared.available()) return undefined;
-    const record: Shared | undefined = await (await (await stored())?.match(place(id)))?.json();
+    const record = await sharedBox().read(id);
     return record?.account && record.account !== account ? undefined : record;
   },
 
-  async photos({ id, photos }: Shared): Promise<Blob[]> {
-    const cache = await stored();
-    if (!cache) return [];
-    const found = await Promise.all(
-      Array.from({ length: photos }, async (_, index) =>
-        (await cache.match(place(id, index)))?.blob()
-      )
-    );
-    return found.filter(photo => !!photo);
-  },
+  photos: (record: Shared): Promise<Blob[]> => sharedBox().photos(record),
 
   async accept(id: string): Promise<void> {
     if (!shared.available()) return;
-    const record: Shared | undefined = await (await (await stored())?.match(place(id)))?.json();
+    const record = await sharedBox().read(id);
     if (!record || record.accepted) return;
     // Con la sesión caducada también se sabe de quién es: puede entrar después otra persona.
     const account = record.account ?? localStorage.getItem(OWNER) ?? undefined;
-    await write({ ...record, accepted: true, account });
+    await sharedBox().write({ ...record, accepted: true, account });
   },
 
   /** A la bandeja. `undefined` si ya no estaba. La pantalla y `drain` comparten el mismo intento. */
@@ -134,13 +99,7 @@ export const shared = {
   },
 
   async drop(id: string): Promise<void> {
-    if (!shared.available()) return;
-    const cache = await stored();
-    if (!cache) return;
-    // El registro, primero: sin él, una foto suelta no es nada que se pueda guardar.
-    await cache.delete(place(id));
-    for (const { url } of await cache.keys())
-      if (new URL(url).pathname.startsWith(`${place(id)}/`)) await cache.delete(url);
+    if (shared.available()) await sharedBox().drop(id);
   },
 
   /** Lo que esta cuenta ha compartido y aún no se ha guardado. */
@@ -152,7 +111,7 @@ export const shared = {
 
   async clear(): Promise<void> {
     localStorage.removeItem(OWNER);
-    if (shared.available()) await caches.delete(CACHE);
+    if (shared.available()) await sharedBox().clear();
   },
 
   /** Guarda lo que quedó esperando, menos lo que se está viendo. Dice cuántas cosas ha guardado. */

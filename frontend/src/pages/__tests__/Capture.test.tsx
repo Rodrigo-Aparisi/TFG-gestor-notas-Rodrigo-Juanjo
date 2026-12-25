@@ -165,6 +165,14 @@ describe.each(['on', 'off'] as const)('capturar, con la copia del teléfono en %
     expect(await screen.findByRole('link', { name: /1 cosa en la bandeja/ })).toBeInTheDocument();
   });
 
+  it('lo que se comparte con la app abierta detrás entra al volver a ella', async () => {
+    await show('/notes');
+    await share(ID, { text: 'pan', accepted: true });
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(await screen.findByText('1 captura guardada en la bandeja')).toBeInTheDocument();
+    await waitFor(() => expect(row()!.inbox).toBe(true));
+  });
+
   it('la nota rápida se guarda al salir', async () => {
     await show('/quick');
     const field = screen.getByLabelText('Texto');
