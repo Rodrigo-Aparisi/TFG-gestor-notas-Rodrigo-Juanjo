@@ -127,16 +127,18 @@ export function ProposeChange({
             </p>
           </div>
         )}
-        <TextFields text={{ title, content }} onChange={change} rows={10} />
-        <label className="proposal-field">
-          Por qué (opcional)
-          <input
-            type="text"
-            value={reason}
-            maxLength={300}
-            onChange={event => change({ reason: event.target.value })}
-          />
-        </label>
+        <fieldset className="propose-fields" disabled={busy}>
+          <TextFields text={{ title, content }} onChange={change} rows={10} />
+          <label className="proposal-field">
+            Por qué (opcional)
+            <input
+              type="text"
+              value={reason}
+              maxLength={300}
+              onChange={event => change({ reason: event.target.value })}
+            />
+          </label>
+        </fieldset>
         {now && (
           <section aria-labelledby={nowId} className="proposal-now">
             <h2 id={nowId}>Así está la nota ahora</h2>

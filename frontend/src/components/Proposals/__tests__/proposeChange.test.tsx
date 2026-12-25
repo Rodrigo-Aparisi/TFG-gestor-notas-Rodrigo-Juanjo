@@ -137,6 +137,31 @@ it('lo escrito sigue ahí si la nota se cierra con "atrás" y se vuelve', async 
   expect(field('Texto')).toHaveValue('pan!');
 });
 
+it('abierta sin escribir nada, al volver parte de la nota de ahora', async () => {
+  const { rerender } = render(page(note));
+  await press('Proponer un cambio');
+  rerender(page());
+  rerender(page({ ...note, content: 'pan integral', version: 4 }));
+  await press('Proponer un cambio');
+  expect(field('Texto')).toHaveValue('pan integral');
+  await userEvent.type(field('Texto'), '!');
+  await press('Enviar a Ana');
+  expect(post.mock.calls[0][1]).toMatchObject({ version: 4, content: 'pan integral!' });
+});
+
+it('mientras se envía no se puede escribir: se perdería al llegar la respuesta', async () => {
+  let fail = (_: unknown) => {};
+  post.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+  render(page(note));
+  await press('Proponer un cambio');
+  await userEvent.type(field('Texto'), '!');
+  await press('Enviar a Ana');
+  for (const name of ['Título', 'Texto', 'Por qué (opcional)']) expect(field(name)).toBeDisabled();
+  fail(new Error('red'));
+  await waitFor(() => expect(field('Texto')).toBeEnabled());
+  expect(field('Texto')).toHaveValue('pan!');
+});
+
 it('si la nota ha cambiado conserva lo escrito, la enseña y se envía sobre la de ahora', async () => {
   const now = { id: 'n1', title: 'Compra', content: 'pan integral', version: 4 };
   post.mockRejectedValueOnce(

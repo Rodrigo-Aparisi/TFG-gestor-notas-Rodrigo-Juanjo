@@ -141,6 +141,11 @@ describe('qué se puede proponer', () => {
     expect(await sql('SELECT 1 FROM proposals')).toEqual([]);
   });
 
+  it('sobre una nota que ha cambiado y no tiene texto: la de ahora llega vacía, no nula', async () => {
+    await sql('UPDATE notes SET content=NULL,version=2 WHERE id=$1', [s.note]);
+    expect((await send({}, 409)).note.content).toBe('');
+  });
+
   it.each([
     ['sin cambios', { content: 'Texto' }],
     ['vacía', { title: ' ', content: '' }],
