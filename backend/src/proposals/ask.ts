@@ -123,7 +123,7 @@ async function countAsk(c: PoolClient, scope: KeyScope, now: Date): Promise<void
   const { rows } = await c.query<{ hour: number; waiting: number }>(
     `SELECT (SELECT count(*)::int FROM proposal_asks WHERE key_id=$1) AS hour,
       (SELECT count(*)::int FROM proposals
-        WHERE user_id=$2 AND state='waiting' AND expires_at>$3) AS waiting`,
+        WHERE user_id=$2 AND state='waiting' AND expires_at>$3 AND key_name IS NOT NULL) AS waiting`,
     [scope.keyId, scope.userId, now]
   );
   if (rows[0].hour >= MAX_PER_HOUR) {

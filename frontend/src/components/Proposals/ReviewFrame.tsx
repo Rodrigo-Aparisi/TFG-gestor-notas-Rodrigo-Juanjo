@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { FaArrowLeft, FaMagic } from 'react-icons/fa';
+import { FaArrowLeft, FaMagic, FaUser } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
 import { useOffline } from '../../hooks/usePhone';
 import type { Accepted, NoteNow, Proposal } from '../../services/proposals';
@@ -38,10 +38,10 @@ export function ReviewFrame({
         {title}
       </h1>
       <div className="proposal-box">
-        <FaMagic aria-hidden />
+        {proposal.by === 'person' ? <FaUser aria-hidden /> : <FaMagic aria-hidden />}
         <p>
           <b>
-            {proposal.assistant}, {getTimeAgo(proposal.createdAt)}
+            {proposal.name}, {getTimeAgo(proposal.createdAt)}
           </b>
           {proposal.reason ?? 'No ha dicho por qué.'}
         </p>

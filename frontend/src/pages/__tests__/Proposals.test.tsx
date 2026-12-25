@@ -5,7 +5,8 @@ import toast, { Toaster } from 'react-hot-toast';
 import { MemoryRouter } from 'react-router-dom';
 import { ProposalsProvider } from '../../contexts/ProposalsContext';
 import api from '../../services/api';
-import type { Proposal } from '../../services/proposals';
+import type { MyProposal, Proposal } from '../../services/proposals';
+import * as confirmDialogs from '../../utils/confirmDialog';
 import Proposals from '../Proposals';
 
 const text = (...lines: string[]) => lines.join('\n');
@@ -14,7 +15,8 @@ const proposal = (over: Partial<Proposal>): Proposal => ({
   kind: 'change',
   state: 'waiting',
   decidedBy: null,
-  assistant: 'Claude',
+  by: 'assistant',
+  name: 'Claude',
   reason: 'Lo dijiste ayer',
   title: 'Compra',
   content: text('leche entera', 'pan', 'huevos'),
@@ -40,7 +42,7 @@ const aReminder = (dateTime: string, hasTime = true) =>
     reminder: { id: null, dateTime, hasTime },
   });
 
-let lists: { waiting: Proposal[]; done: Proposal[] };
+let lists: { waiting: Proposal[]; done: Proposal[]; proposals?: MyProposal[] };
 const post = vi.spyOn(api, 'post');
 const get = vi.spyOn(api, 'get');
 /** Un fallo de la API, como llega de axios. Sin estado, no ha habido respuesta. */
@@ -97,6 +99,51 @@ it('enseña las que esperan y lo hecho, y de la lista se pasa a cada una', async
   expect(await screen.findByRole('heading', { name: 'Ideas' })).toHaveFocus();
   await userEvent.click(screen.getByRole('link', { name: 'Volver a las propuestas' }));
   expect(await screen.findByRole('list', { name: 'Esperan' })).toBeInTheDocument();
+});
+
+it('la de otra persona dice quién es, en la lista y al mirarla', async () => {
+  lists.waiting = [proposal({ by: 'person', name: 'Marta', reason: null })];
+  show();
+  const waiting = await screen.findByRole('list', { name: 'Esperan' });
+  expect(waiting).toHaveTextContent('Marta propone: Entran 2 líneas');
+  await userEvent.click(within(waiting).getByRole('link'));
+  expect(await screen.findByText(/^Marta, /)).toBeInTheDocument();
+  expect(screen.queryByText(/asistente/)).toBeNull();
+});
+
+it('las que he hecho yo dicen qué ha sido de cada una, y la que espera se retira', async () => {
+  const mine = (id: string, over: Partial<MyProposal>) =>
+    ({
+      id,
+      state: 'waiting',
+      owner: 'Ana',
+      note: { id: 'n1', title: 'Compra', version: 1, content: 'pan' },
+      createdAt: '2026-12-25T10:00:00.000Z',
+      decidedAt: null,
+      ...over,
+    }) as MyProposal;
+  lists.proposals = [
+    mine('m1', {}),
+    mine('m2', { state: 'accepted' }),
+    mine('m3', { state: 'rejected', note: null }),
+  ];
+  vi.spyOn(confirmDialogs, 'confirmDialog').mockResolvedValue(true);
+  const remove = vi.spyOn(api, 'delete').mockResolvedValue({ data: '' });
+  show();
+  const cards = within(await screen.findByRole('list', { name: 'Las tuyas' })).getAllByRole(
+    'listitem'
+  );
+  expect(cards[0]).toHaveTextContent('Espera a Ana');
+  expect(cards[1]).toHaveTextContent('Aceptada por Ana');
+  expect(cards[2]).toHaveTextContent('Una nota que ya no vesNo aceptada por Ana');
+  expect(screen.getAllByRole('link', { name: 'Abrir la nota Compra' })[0]).toHaveAttribute(
+    'href',
+    '/groups?note=n1'
+  );
+  lists.proposals = [];
+  await userEvent.click(button('Retirar la propuesta de Compra'));
+  expect(remove).toHaveBeenCalledWith('/proposals/mine/m1');
+  await waitFor(() => expect(screen.queryByRole('list', { name: 'Las tuyas' })).toBeNull());
 });
 
 it('un cambio se acepta entero con la versión que se tiene delante', async () => {
@@ -251,6 +298,6 @@ it('una recarga de fondo no toca la que se está mirando', async () => {
   await act(async () => {
     window.dispatchEvent(new Event('focus'));
   });
-  expect(get).toHaveBeenCalledTimes(2);
+  expect(get.mock.calls.filter(([url]) => url === '/proposals')).toHaveLength(2);
   expect(button('Entra: huevos')).toHaveAttribute('aria-pressed', 'false');
 });

@@ -4,8 +4,8 @@ import { NotFoundError } from '../errors/AppError';
 import { sessionClock } from '../services/sessionCredentials';
 import type { NoteNow } from './decide';
 
-const DONE_DAYS = 30;
-const MAX_DONE = 50;
+export const DONE_DAYS = 30;
+export const MAX_DONE = 50;
 type Db = Pick<Pool | PoolClient, 'query'>;
 
 export interface ListedProposal {
@@ -14,7 +14,9 @@ export interface ListedProposal {
   state: 'waiting' | 'accepted' | 'rejected' | 'undone';
   /** `level`: lo hizo el asistente sin preguntar. `null` mientras espera. */
   decidedBy: 'person' | 'level' | null;
-  assistant: string;
+  /** Quién la hizo. El de una persona es su nombre de ahora; el de un asistente, el de su llave. */
+  by: 'assistant' | 'person';
+  name: string;
   reason: string | null;
   title: string;
   /** En un recordatorio, su descripción. */
@@ -34,8 +36,9 @@ export interface ListedProposal {
   undoable: boolean;
 }
 
-const LISTED = `SELECT p.id,p.kind,p.state,p.decided_by AS "decidedBy",p.key_name AS assistant,p.reason,
-  p.title,p.content,
+const LISTED = `SELECT p.id,p.kind,p.state,p.decided_by AS "decidedBy",p.reason,p.title,p.content,
+  CASE WHEN p.author_id IS NULL THEN 'assistant' ELSE 'person' END AS by,
+  COALESCE(p.key_name,a.username) AS name,
   CASE WHEN p.kind='change' THEN jsonb_build_object('title',p.base_title,'content',p.base_content,
     'version',p.base_version,'read',p.base_read) END AS base,
   CASE WHEN n.id IS NOT NULL THEN jsonb_build_object('id',n.id,'title',n.title,'version',n.version,
@@ -49,8 +52,8 @@ const LISTED = `SELECT p.id,p.kind,p.state,p.decided_by AS "decidedBy",p.key_nam
     ELSE COALESCE(n.is_deleted IS FALSE AND n.version=p.result_version AND (p.kind='change'
       OR NOT EXISTS(SELECT 1 FROM shared_notes s WHERE s.note_id=n.id)),false) END AS undoable
   FROM proposals p LEFT JOIN notes n ON n.id=p.note_id LEFT JOIN note_groups g ON g.id=p.folder_id
-  LEFT JOIN reminders r ON r.id=p.reminder_id
-  WHERE p.user_id=$1 AND p.key_name IS NOT NULL`;
+  LEFT JOIN reminders r ON r.id=p.reminder_id LEFT JOIN users a ON a.id=p.author_id
+  WHERE p.user_id=$1`;
 
 type Row = Omit<ListedProposal, 'reminder'> & {
   remind_at: Date | null;

@@ -31,11 +31,11 @@ export const CODE_MESSAGES: Record<string, string> = {
   REMINDER_TEXT:
     'El recordatorio necesita un título, y ni el título ni la descripción pueden ser tan largos.',
   PROPOSAL_NOT_FOUND:
-    'Esta propuesta ya no está: ha caducado o se ha quitado la llave de su asistente.',
+    'Esta propuesta ya no está: ha caducado, la han retirado o quien la hizo ya no tiene acceso.',
   PROPOSAL_DECIDED: 'Esta propuesta ya se había decidido en otro sitio.',
   PROPOSAL_NOT_UNDOABLE: 'Ya no se puede deshacer: ha cambiado después.',
   PROPOSAL_OUT_OF_REACH:
-    'Ese asistente ya no llega a esa nota o carpeta, así que no se puede aceptar.',
+    'Quien lo propuso ya no llega a esa nota o carpeta, así que no se puede aceptar.',
   NOTE_IN_TRASH: 'Esa nota está en la papelera. Recupérala antes de seguir.',
   VERSION_REQUIRED: 'Falta saber qué texto tenías delante. Vuelve a abrir la propuesta.',
   NOTE_EMPTY: 'La nota no puede quedar vacía.',

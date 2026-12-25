@@ -135,7 +135,8 @@ it('propone: nada se guarda hasta que la persona acepta, y luego se puede deshac
   const listed = (which: { id: string }) => waiting.find((p: { id: string }) => p.id === which.id);
   expect(listed(change)).toMatchObject({
     kind: 'change',
-    assistant: 'Prueba',
+    by: 'assistant',
+    name: 'Prueba',
     reason: 'Faltaba el pan',
     content: 'leche y pan',
     base: { title: 'Compra', content: 'leche', version, read: true },
@@ -491,7 +492,7 @@ it('sin sesión, sin la cabecera contra CSRF o con una llave, las rutas no abren
   expect(await withText('x')).toEqual([]);
 });
 
-it('la 026 y la 029 se pueden repetir', async () => {
+it('la 026, la 029 y la 030 se pueden repetir', async () => {
   const rules = () =>
     sql(
       `SELECT conrelid::regclass::text AS t,conname,pg_get_constraintdef(oid) AS rule FROM pg_constraint
@@ -499,8 +500,12 @@ it('la 026 y la 029 se pueden repetir', async () => {
       ORDER BY 1,2`
     );
   const before = await rules();
-  // La 029 amplía una regla de la 026: se repiten las dos, en su orden.
-  for (const file of ['026_propuestas.sql', '029_tareas_de_grupo.sql']) {
+  // La 029 y la 030 amplían reglas de la 026: se repiten las tres, en su orden.
+  for (const file of [
+    '026_propuestas.sql',
+    '029_tareas_de_grupo.sql',
+    '030_propuestas_de_personas.sql',
+  ]) {
     await sql(readFileSync(join(__dirname, '../../../migrations', file), 'utf8'));
   }
   expect(await rules()).toEqual(before);

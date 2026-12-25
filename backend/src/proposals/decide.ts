@@ -2,9 +2,11 @@ import { PoolClient } from 'pg';
 import { pool } from '../database';
 import { BadRequestError, ConflictError, NotFoundError } from '../errors/AppError';
 import { FOLDER_SEEN, NOTE_SEEN } from '../noteAccess';
+import { enqueueProposal } from '../push/proposals';
+import { wakePushWorker } from '../push/worker';
 import { reminderService } from '../reminders/service';
 import { lockPrincipals } from '../services/groupLocks';
-import { saveNoteText, startHistory } from '../services/noteHistory';
+import { ProposedBy, saveNoteText, startHistory } from '../services/noteHistory';
 import { sessionClock } from '../services/sessionCredentials';
 import { withTransaction } from '../utils/db';
 import { settleDiary } from '../utils/diary';
@@ -18,7 +20,9 @@ interface Proposal {
   id: string;
   user_id: string;
   key_id: string | null;
-  key_name: string;
+  /** El asistente que la hizo; en las de una persona, `author_id`. */
+  key_name: string | null;
+  author_id: string | null;
   kind: 'note' | 'change' | 'reminder';
   state: 'waiting' | 'accepted' | 'rejected' | 'undone';
   note_id: string | null;
@@ -59,7 +63,7 @@ type Outcome = Partial<
 
 /** La nota ya no es la que se vio: la respuesta lleva la de ahora. */
 export class NoteChangedError extends Error {
-  constructor(readonly note: NoteNow) {
+  constructor(readonly note: object) {
     super('NOTE_CONFLICT');
   }
 }
@@ -68,12 +72,16 @@ const gone = () => new NotFoundError('Esta propuesta ya no está', 'PROPOSAL_NOT
 const unreachable = () =>
   new ConflictError('El asistente ya no llega a esa nota o carpeta', 'PROPOSAL_OUT_OF_REACH');
 
-// Solo las de una llave: las de personas tendrán sus propias reglas.
-const MINE = 'id=$1 AND user_id=$2 AND key_name IS NOT NULL';
+const MINE = 'id=$1 AND user_id=$2';
+
+/** Con qué nombre queda en el historial. */
+const signed = (p: Proposal, by: Decider): ProposedBy =>
+  p.author_id ? { person: p.author_id } : { name: p.key_name!, byLevel: by === 'level' };
 
 /**
- * Bloquea la cuenta, la nota, la carpeta y al final la propuesta. Es el orden de quien borra una
- * nota o una carpeta, que se lleva por delante sus propuestas: al revés se esperarían los dos.
+ * Bloquea las cuentas del dueño y de quien propuso, la nota, la carpeta y al final la propuesta. Es
+ * el orden de quien borra una nota o una carpeta, que se lleva por delante sus propuestas: al revés
+ * se esperarían los dos.
  */
 async function hold(
   c: PoolClient,
@@ -81,13 +89,13 @@ async function hold(
   id: string,
   state: Proposal['state']
 ): Promise<Proposal> {
-  await lockPrincipals(c, [userId]);
   const about = (
-    await c.query<Pick<Proposal, 'note_id' | 'folder_id'>>(
-      `SELECT note_id,folder_id FROM proposals WHERE ${MINE}`,
+    await c.query<Pick<Proposal, 'note_id' | 'folder_id' | 'author_id'>>(
+      `SELECT note_id,folder_id,author_id FROM proposals WHERE ${MINE}`,
       [id, userId]
     )
   ).rows[0];
+  await lockPrincipals(c, about?.author_id ? [userId, about.author_id] : [userId]);
   if (about?.note_id) {
     await c.query('SELECT 1 FROM notes WHERE id=$1 FOR UPDATE', [about.note_id]);
   }
@@ -111,15 +119,19 @@ async function hold(
   return proposal;
 }
 
-/** La nota de la propuesta, si el asistente sigue llegando a ella y no es de nadie más. */
+/**
+ * La nota de la propuesta, si quien la hizo sigue llegando a ella. La de un asistente no puede estar
+ * compartida; la de una persona tiene que seguir compartida con ella.
+ */
 async function reachableNote(c: PoolClient, p: Proposal): Promise<NoteNow> {
   const note = (
     await c.query<NoteNow & { trashed: boolean; shared: boolean; seen: boolean }>(
       `SELECT n.id,n.title,COALESCE(n.content,'') AS content,n.version,
         n.is_deleted IS NOT FALSE AS trashed,(${NOTE_SEEN}) AS seen,
-        EXISTS(SELECT 1 FROM shared_notes s WHERE s.note_id=n.id) AS shared
+        EXISTS(SELECT 1 FROM shared_notes s WHERE s.note_id=n.id AND ($4::uuid IS NULL
+          OR s.shared_with_id=$4 AND s.owner_id=n.user_id)) AS shared
       FROM notes n WHERE n.id=$3 AND n.user_id=$2`,
-      [p.key_id, p.user_id, p.note_id]
+      [p.key_id, p.user_id, p.note_id, p.author_id]
     )
   ).rows[0];
   if (!note) {
@@ -128,13 +140,16 @@ async function reachableNote(c: PoolClient, p: Proposal): Promise<NoteNow> {
   if (note.trashed) {
     throw new ConflictError('La nota está en la papelera', 'NOTE_IN_TRASH');
   }
-  if (note.shared) {
+  if (p.author_id && !note.shared) {
+    throw new ConflictError('Quien lo propuso ya no ve esta nota', 'PROPOSAL_OUT_OF_REACH');
+  }
+  if (!p.author_id && note.shared) {
     throw new ConflictError(
       'La nota está compartida: un asistente no puede cambiarla',
       'NOTE_SHARED'
     );
   }
-  if (!note.seen) {
+  if (!p.author_id && !note.seen) {
     throw unreachable();
   }
   const { id, title, content, version } = note;
@@ -173,10 +188,7 @@ async function acceptNote(
       [title, content, p.user_id]
     )
   ).rows[0];
-  await startHistory(c, { kind: 'personal', id: note.id }, p.user_id, note, {
-    name: p.key_name,
-    byLevel: by === 'level',
-  });
+  await startHistory(c, { kind: 'personal', id: note.id }, p.user_id, note, signed(p, by));
   if (p.folder_id !== null) {
     await c.query('INSERT INTO note_group_items(group_id,note_id) VALUES($1,$2)', [
       p.folder_id,
@@ -210,7 +222,7 @@ async function acceptChange(
   const target = { kind: 'personal', id: note.id } as const;
   const change = { title, content, version: note.version };
   const outcome = await saveNoteText(c, target, p.user_id, change, {
-    proposal: { name: p.key_name, byLevel: by === 'level' },
+    proposal: signed(p, by),
   });
   return {
     title,
@@ -278,6 +290,9 @@ export async function acceptIn(
   final: AcceptProposal = {}
 ): Promise<Outcome> {
   const p = await hold(c, userId, id, 'waiting');
+  if (p.author_id && by === 'level') {
+    throw gone();
+  }
   const outcome = await accepting[p.kind](c, p, by, final);
   const after = { ...p, ...outcome };
   // La fecha del recordatorio se copia dentro de la base: al pasar por aquí perdería los microsegundos.
@@ -303,7 +318,15 @@ export async function acceptIn(
       after.result_version,
     ]
   );
+  await answer(c, p);
   return outcome;
+}
+
+/** A la persona que propuso se le dice cómo quedó. Un asistente lo pregunta él. */
+async function answer(c: PoolClient, p: Proposal): Promise<void> {
+  if (p.author_id) {
+    await enqueueProposal(c, p.id, p.author_id);
+  }
 }
 
 export async function acceptProposal(
@@ -312,17 +335,20 @@ export async function acceptProposal(
   final: AcceptProposal
 ): Promise<void> {
   await withTransaction(c => acceptIn(c, userId, id, 'person', final));
+  wakePushWorker();
 }
 
 export async function rejectProposal(userId: string, id: string): Promise<void> {
   await withTransaction(async c => {
-    await hold(c, userId, id, 'waiting');
+    const p = await hold(c, userId, id, 'waiting');
     await c.query(
       `UPDATE proposals SET state='rejected',key_id=NULL,decided_by='person',decided_at=$2
       WHERE id=$1`,
       [id, sessionClock.now()]
     );
+    await answer(c, p);
   });
+  wakePushWorker();
 }
 
 const markUndone = (c: PoolClient, id: string) =>

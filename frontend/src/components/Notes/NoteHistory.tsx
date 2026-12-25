@@ -34,6 +34,8 @@ const momentOf = (moment: string, other: string): string => {
     ? timeOf(date)
     : `${dayName(day, today()).toLowerCase()} a las ${timeOf(date)}`;
 };
+/** Así llama el servidor a quien ya no tiene cuenta. */
+const GONE = 'Cuenta eliminada';
 const reasonOf = (version: NoteVersion, before?: NoteVersion): string => {
   if (version.origin === 'before_format') return 'Antes de pasar a texto con formato';
   if (version.origin === 'start') {
@@ -41,10 +43,11 @@ const reasonOf = (version: NoteVersion, before?: NoteVersion): string => {
     return before ? 'Cambio de autor desconocido' : 'Como estaba al empezar el historial';
   }
   if (version.origin === 'proposal') {
-    const by = version.proposedBy ?? 'un asistente';
+    const { proposedBy } = version;
+    const by = proposedBy === GONE ? 'una cuenta eliminada' : (proposedBy ?? 'un asistente');
     return version.byLevel ? `La escribió ${by}` : `Propuesta de ${by}, la aceptaste tú`;
   }
-  const author = version.author ?? 'Cuenta eliminada';
+  const author = version.author ?? GONE;
   return version.restoredFrom
     ? `${author}, recuperada la de ${momentOf(version.restoredFrom, version.savedAt)}`
     : author;

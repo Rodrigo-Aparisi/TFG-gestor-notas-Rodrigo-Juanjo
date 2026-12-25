@@ -24,7 +24,7 @@ export async function enqueueShared(
   kind: 'shared_new' | 'shared_changed',
   target: NoteTarget,
   actorId: string,
-  recipientId: string | null = null
+  { only = null, skip = null }: { only?: string | null; skip?: string | null } = {}
 ): Promise<void> {
   const now = sessionClock.now();
   const isNew = kind === 'shared_new';
@@ -34,7 +34,8 @@ export async function enqueueShared(
     `INSERT INTO push_jobs(kind,user_id,${column[target.kind]},actor_id,send_at,deadline_at,next_attempt_at,created_at)
      SELECT $1,u.id,$2,$3,$4,$4::timestamptz+interval '1 day',$4,$5
      FROM users u JOIN push_settings s ON s.user_id=u.id
-     WHERE u.id<>$3 AND s.${kind} AND ($6::uuid IS NULL OR u.id=$6) AND u.id IN (${people[target.kind]})
+     WHERE u.id<>$3 AND s.${kind} AND ($6::uuid IS NULL OR u.id=$6)
+       AND u.id IS DISTINCT FROM $7::uuid AND u.id IN (${people[target.kind]})
        AND EXISTS(SELECT 1 FROM push_devices d WHERE d.user_id=u.id)
      FOR KEY SHARE OF u SKIP LOCKED
      ON CONFLICT (user_id,(COALESCE(note_id,group_note_id))) ${
@@ -43,6 +44,6 @@ export async function enqueueShared(
          : `WHERE kind='shared_changed' AND sent_at IS NULL DO UPDATE SET actor_id=
              CASE WHEN push_jobs.actor_id=EXCLUDED.actor_id THEN push_jobs.actor_id END`
      }`,
-    [kind, target.id, actorId, sendAt, now, recipientId]
+    [kind, target.id, actorId, sendAt, now, only, skip]
   );
 }

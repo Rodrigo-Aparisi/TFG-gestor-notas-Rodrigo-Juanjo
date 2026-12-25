@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { OfflineStrip } from '../components/Phone/OfflineStrip';
 import type { Drafts } from '../components/Proposals/decisions';
-import { DoneCard, WaitingCard } from '../components/Proposals/ProposalList';
+import { DoneCard, MineCard, WaitingCard } from '../components/Proposals/ProposalList';
 import { ReviewChange } from '../components/Proposals/ReviewChange';
 import { ReviewNote } from '../components/Proposals/ReviewNote';
 import { ReviewReminder } from '../components/Proposals/ReviewReminder';
@@ -12,9 +12,9 @@ import '../styles/proposals.css';
 
 const REVIEW = { change: ReviewChange, note: ReviewNote, reminder: ReviewReminder };
 
-/** Lo que los asistentes proponen, para decidirlo de una en una, y lo que ya han hecho. */
+/** Lo que me proponen, para decidirlo de una en una, lo que ya se ha hecho y lo que propongo yo. */
 const Proposals: React.FC = () => {
-  const { waiting, done, failed, reload } = useProposals();
+  const { waiting, done, mine = [], failed, reload } = useProposals();
   const [params] = useSearchParams();
   const id = params.get('id');
   const [drafts] = useState<Drafts>(() => new Map());
@@ -63,7 +63,7 @@ const Proposals: React.FC = () => {
           {!waiting && !failed && <p role="status">Cargando...</p>}
           {waiting?.length === 0 && (
             <p className="proposal-hint">
-              Nada que mirar. Cuando un asistente te proponga algo, estará aquí.
+              Nada que mirar. Cuando un asistente u otra persona te proponga algo, estará aquí.
             </p>
           )}
           {!!waiting?.length && (
@@ -76,6 +76,16 @@ const Proposals: React.FC = () => {
               <p className="proposal-hint">
                 Cada una se mira por separado. Las que no toques caducan a los 30 días.
               </p>
+            </>
+          )}
+          {mine.length > 0 && (
+            <>
+              <h2 id="proposals-mine">Las tuyas</h2>
+              <ul aria-labelledby="proposals-mine" className="proposal-list">
+                {mine.map(proposal => (
+                  <MineCard key={proposal.id} proposal={proposal} />
+                ))}
+              </ul>
             </>
           )}
           {done.length > 0 && (
