@@ -3,19 +3,20 @@ import { sessionClock } from '../services/sessionCredentials';
 import { NoteTask, readTasks } from './read';
 
 const WAIT_MS = 60_000;
+const GONE_MS = 24 * 60 * 60_000;
 
 const perPerson = (tasks: NoteTask[]) => {
-  const counts = new Map<string, { all: number; open: number }>();
-  for (const { userId, done } of tasks) {
-    const count = counts.get(userId) ?? { all: 0, open: 0 };
-    counts.set(userId, { all: count.all + 1, open: count.open + (done ? 0 : 1) });
+  const people = new Map<string, NoteTask[]>();
+  for (const task of tasks) {
+    people.set(task.userId, [...(people.get(task.userId) ?? []), task]);
   }
-  return counts;
+  return people;
 };
 
 /**
  * Pone al día las tareas de una nota de grupo con el texto que se acaba de guardar, DENTRO de la
- * misma transacción y con la nota bloqueada, y avisa a quien tenga alguna más que antes.
+ * misma transacción y con la nota bloqueada, y avisa a quien tenga alguna nueva por hacer: tiene
+ * más que antes (cambiarle el texto a una no avisa) y su texto no estaba ni se acaba de quitar.
  *
  * Se guarda también la de quien ahora no está en el grupo: quien lee mira si es miembro, y así la
  * recupera si vuelve.
@@ -57,12 +58,57 @@ export async function syncTasks(
   );
 
   const had = perPerson(before);
-  const assigned = [...perPerson(now)]
-    .filter(([id, { all, open }]) => id !== author && open > 0 && all > (had.get(id)?.all ?? 0))
+  const has = perPerson(now);
+  const gone = await rememberGone(
+    c,
+    groupNoteId,
+    before.filter(
+      ({ userId, text }) =>
+        had.get(userId)!.length > (has.get(userId)?.length ?? 0) &&
+        !has.get(userId)?.some(task => task.text === text)
+    )
+  );
+  const known = new Set([...before, ...gone].map(({ userId, text }) => `${userId} ${text}`));
+  const assigned = [...has]
+    .filter(
+      ([id, tasks]) =>
+        id !== author &&
+        tasks.length > (had.get(id)?.length ?? 0) &&
+        tasks.some(({ done, text }) => !done && !known.has(`${id} ${text}`))
+    )
     .map(([id]) => id);
   if (assigned.length) {
     await enqueueAssigned(c, groupNoteId, author, assigned);
   }
+}
+
+/**
+ * Apunta las que se acaban de quitar y devuelve las del último día. Si a esa persona le queda un
+ * aviso de la nota por salir no se apuntan: puede que no salga, y al volver tienen que avisar.
+ */
+async function rememberGone(c: PoolClient, note: string, removed: NoteTask[]) {
+  const now = sessionClock.now();
+  await c.query('DELETE FROM group_tasks_gone WHERE group_note_id=$1 AND gone_at<$2', [
+    note,
+    new Date(+now - GONE_MS),
+  ]);
+  if (removed.length) {
+    await c.query(
+      `INSERT INTO group_tasks_gone(group_note_id,user_id,text,gone_at)
+       SELECT DISTINCT $1::uuid,t.user_id,t.text,$2::timestamptz
+       FROM unnest($3::uuid[],$4::text[]) AS t(user_id,text)
+       WHERE NOT EXISTS(SELECT 1 FROM push_jobs j WHERE j.kind='task_assigned'
+         AND j.group_note_id=$1 AND j.user_id=t.user_id AND j.sent_at IS NULL)
+       ON CONFLICT (group_note_id,user_id,text) DO UPDATE SET gone_at=EXCLUDED.gone_at`,
+      [note, now, removed.map(task => task.userId), removed.map(task => task.text)]
+    );
+  }
+  return (
+    await c.query<{ userId: string; text: string }>(
+      'SELECT user_id AS "userId",text FROM group_tasks_gone WHERE group_note_id=$1',
+      [note]
+    )
+  ).rows;
 }
 
 /** Espera un minuto por si llegan más. `SKIP LOCKED`, por lo mismo que en `enqueueShared`. */

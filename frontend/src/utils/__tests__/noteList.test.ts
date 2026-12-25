@@ -141,6 +141,11 @@ describe('la persona de una tarea', () => {
   it('una línea que no es una casilla pasa a serlo', () => {
     expect(give('  Pan|', ana)).toBe(`  - [ ] Pan [[@${ana}]]|`);
     expect(give('- Pan|', ana)).toBe(`- [ ] Pan [[@${ana}]]|`);
+    // También con el cursor al principio, o en medio de la viñeta.
+    for (const line of ['|- Pan', '-| Pan', '|# Pan', '|1. Pan', '|Pan']) {
+      expect(give(line, ana)).toBe(`- [ ] Pan [[@${ana}]]|`);
+    }
+    expect(give('|  Pan', ana)).toBe(`  - [ ] Pan [[@${ana}]]|`);
   });
 
   it('se sabe de quién es la línea del cursor', () => {

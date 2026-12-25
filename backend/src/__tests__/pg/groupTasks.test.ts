@@ -213,6 +213,12 @@ describe('Marcar una tarea', () => {
     expect((await note(id)).content).toBe(`- [ ] Pan ${to('Reader')}\n- [x] Pan ${to('Reader')}`);
   });
 
+  it('una muy larga con un emoji donde se corta también se marca', async () => {
+    const id = await write(`- [ ] ${'a'.repeat(499)}😀 ${to('Reader')}`);
+    await check('Reader', (await tasks('Reader'))[0]);
+    expect((await note(id)).content).toMatch(/^- \[x\] a/);
+  });
+
   it('marcar dos veces a la vez la marca una', async () => {
     const id = await write(`- [ ] Pan ${to('Reader')}`);
     const [task] = await tasks('Reader');
@@ -255,6 +261,40 @@ describe('Aviso al asignar', () => {
       `- [ ] Pan ${to('Reader')}\n- [x] Vino ${to('Reader')}\n- [ ] Té ${to('Reader')}`
     );
     expect(await said()).toEqual(['Reader: Owner te ha asignado tareas en Piso / Cena']);
+  });
+
+  it('cortar una tarea ya avisada y pegarla en otro sitio no la avisa otra vez', async () => {
+    const id = await write(`- [ ] Pan ${to('Reader')}\n- [ ] Vino ${to('Reader')}`);
+    expect(await said()).toHaveLength(1);
+    await rewrite(id, `- [ ] Vino ${to('Reader')}`);
+    await rewrite(id, `- [ ] Vino ${to('Reader')}\n- [ ] Pan ${to('Reader')}`);
+    expect(await said()).toEqual([]);
+
+    // Pasado un día ya no es moverla: es pedirla otra vez.
+    await rewrite(id, `- [ ] Vino ${to('Reader')}`);
+    await sql("UPDATE group_tasks_gone SET gone_at=gone_at-interval '25 hours'");
+    await rewrite(id, `- [ ] Vino ${to('Reader')}\n- [ ] Pan ${to('Reader')}`);
+    expect(await said()).toHaveLength(1);
+  });
+
+  it('si se cortó antes de salir el aviso, al pegarla sí llega', async () => {
+    const id = await write(`- [ ] Pan ${to('Reader')}`);
+    await rewrite(id, 'Nada');
+    expect(await said()).toEqual([]);
+    await rewrite(id, `- [ ] Pan ${to('Reader')}`);
+    expect(await said()).toHaveLength(1);
+  });
+
+  it('añadir una ya hecha no avisa; una nueva sí, aunque a la vez se marque otra', async () => {
+    const id = await write(`- [ ] Pan ${to('Reader')}`);
+    expect(await said()).toHaveLength(1);
+    await rewrite(id, `- [ ] Pan ${to('Reader')}\n- [x] Sal ${to('Reader')}`);
+    expect(await said()).toEqual([]);
+    await rewrite(
+      id,
+      `- [x] Pan ${to('Reader')}\n- [x] Sal ${to('Reader')}\n- [ ] Vino ${to('Reader')}`
+    );
+    expect(await said()).toHaveLength(1);
   });
 
   it('no llega si se quitó a tiempo, si salió del grupo, si no es del grupo o si lo apagó', async () => {

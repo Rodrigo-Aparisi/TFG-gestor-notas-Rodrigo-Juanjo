@@ -60,7 +60,9 @@ export function readTasks(content: string | null): NoteTask[] {
       text: namePeople(body, () => ' ')
         .replace(/[ \t]+/g, ' ')
         .trim()
-        .slice(0, MAX_TEXT),
+        .slice(0, MAX_TEXT)
+        // Medio emoji no se puede guardar: al leerlo, la tarea ya no sería la misma.
+        .replace(/[\uD800-\uDBFF]$/, ''),
     });
   }
   return tasks;
