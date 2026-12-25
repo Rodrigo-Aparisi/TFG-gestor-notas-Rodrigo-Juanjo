@@ -1,0 +1,104 @@
+name: iOS (simulador)
+
+# Compila la app de iPhone en un Mac de GitHub, la abre en un simulador y devuelve una captura.
+# A mano, o al cambiar la parte de iOS en su rama: no en cada commit. Sin firma: aquí no hay ni debe haber
+# certificados, y lo que sale solo sirve para el simulador.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['producto/17-iphone']
+    paths:
+      - 'frontend/ios/**'
+      - 'frontend/capacitor.config.ts'
+      - '.github/workflows/ios.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulador:
+    name: Compilar y capturar
+    runs-on: xcode-27
+    timeout-minutes: 40
+    env:
+      DISPOSITIVO: iPhone 17
+      APP_ID: net.dynv6.olympuscribe
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Versiones
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available
+      - name: Dependencias
+        working-directory: frontend
+        run: npm ci
+      # Paso 1 del plan: una página vacía. Pinta lo que contesta Capacitor, así la captura demuestra que la parte
+      # nativa responde y no solo que se ha pintado un HTML.
+      - name: Página de prueba
+        working-directory: frontend
+        run: |
+          mkdir -p dist
+          cat > dist/index.html <<'HTML'
+          <!doctype html>
+          <html lang="es">
+            <head>
+              <meta charset="utf-8" />
+              <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+              <title>Olympus</title>
+            </head>
+            <body style="font: 20px system-ui; padding: 6rem 1.5rem">
+              <h1>Olympus</h1>
+              <p id="estado">Sin respuesta de la parte nativa</p>
+              <script>
+                const c = window.Capacitor;
+                if (c) {
+                  document.getElementById('estado').textContent =
+                    `Plataforma: ${c.getPlatform()}. Nativa: ${c.isNativePlatform() ? 'sí' : 'no'}.`;
+                }
+              </script>
+            </body>
+          </html>
+          HTML
+          npx cap sync ios
+      - name: Compilar para el simulador
+        working-directory: frontend/ios/App
+        run: |
+          set -o pipefail
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/derivados" \
+            CODE_SIGNING_ALLOWED=NO build | tee "$RUNNER_TEMP/xcodebuild.log" | tail -n 60
+      - name: Abrir en el simulador y capturar
+        run: |
+          app="$RUNNER_TEMP/derivados/Build/Products/Debug-iphonesimulator/App.app"
+          udid=$(xcrun simctl list devices available -j |
+            jq -r --arg d "$DISPOSITIVO" '[.devices[][] | select(.name == $d)] | last | .udid')
+          test "$udid" != null
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" "$app"
+          xcrun simctl launch "$udid" "$APP_ID"
+          sleep 20
+          xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/captura.png"
+          # Una app que se cierra al abrirse también deja captura (la del escritorio): se exige que siga viva.
+          xcrun simctl spawn "$udid" launchctl list | grep -F "$APP_ID"
+      - name: Guardar la captura y el registro
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-simulador
+          path: |
+            ${{ runner.temp }}/captura.png
+            ${{ runner.temp }}/xcodebuild.log
+          retention-days: 14
