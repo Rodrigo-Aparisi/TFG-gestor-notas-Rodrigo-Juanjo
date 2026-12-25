@@ -53,6 +53,19 @@ vi.mock('../../services/accountService', () => ({
   },
 }));
 
+const passkeysSeen = vi.hoisted(() => ({ count: undefined as number | undefined }));
+vi.mock('../../components/Passkeys', async () => {
+  const { useEffect } = await import('react');
+  return {
+    Passkeys: ({ onCount }: { onCount: (count: number) => void }) => {
+      useEffect(() => {
+        if (passkeysSeen.count !== undefined) onCount(passkeysSeen.count);
+      }, [onCount]);
+      return null;
+    },
+  };
+});
+
 const mockUpdateUser = accountService.updateUser as Mock;
 const mockDeleteUserAccount = accountService.deleteUserAccount as Mock;
 
@@ -466,5 +479,32 @@ describe('Settings page', () => {
         state: { message: 'Tu cuenta se ha eliminado.' },
       });
     });
+  });
+});
+
+describe('passkeys en Ajustes', () => {
+  const warning = /se quitarán tus passkeys/;
+  afterEach(() => {
+    passkeysSeen.count = undefined;
+  });
+  const editPassword = async () => {
+    await userEvent.click(screen.getByRole('button', { name: 'Editar datos' }));
+    await userEvent.type(accountField('newPassword'), 'Nueva1234');
+  };
+
+  it('apagadas, ni el menú ni la contraseña hablan de ellas', async () => {
+    renderSettings();
+    await editPassword();
+    expect(screen.queryByRole('button', { name: 'Acceso' })).toBeNull();
+    expect(screen.queryByText(warning)).toBeNull();
+  });
+
+  it('avisa de que la contraseña nueva las quita, si hay alguna', async () => {
+    passkeysSeen.count = 1;
+    renderSettings();
+    expect(screen.getByRole('button', { name: 'Acceso' })).toBeInTheDocument();
+    expect(screen.queryByText(warning)).toBeNull();
+    await editPassword();
+    expect(accountField('newPassword')).toHaveAccessibleDescription(warning);
   });
 });
