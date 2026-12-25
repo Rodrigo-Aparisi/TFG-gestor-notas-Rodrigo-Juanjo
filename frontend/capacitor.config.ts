@@ -4,6 +4,8 @@ const config: CapacitorConfig = {
   appId: 'net.dynv6.olympuscribe',
   appName: 'Olympus',
   webDir: 'dist',
+  // El de la web, para que no asome el blanco del sistema mientras carga la primera página.
+  backgroundColor: '#161513',
 };
 
 export default config;
