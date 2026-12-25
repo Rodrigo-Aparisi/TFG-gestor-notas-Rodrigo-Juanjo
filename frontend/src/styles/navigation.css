@@ -5,7 +5,7 @@
 }
 
 :root:has(.app-signed) {
-  --header-total: 0px;
+  --header-total: var(--safe-top);
   --side-width: 248px;
 }
 
@@ -26,6 +26,18 @@
   padding-left: var(--side-width);
 }
 
+/* Lo que se desplaza no se ve pasar por detrás del reloj */
+.app-signed::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 899;
+  height: var(--safe-top);
+  background-color: var(--color-page);
+}
+
 .app-signed .main-content {
   padding-bottom: calc(20px + var(--bottom-bar));
 }
@@ -41,7 +53,7 @@
   flex-direction: column;
   gap: 2px;
   width: var(--side-width);
-  padding: 14px 12px;
+  padding: calc(14px + var(--safe-top)) 12px 14px;
   overflow-y: auto;
   border-right: 1px solid var(--color-line);
   background-color: var(--color-panel);

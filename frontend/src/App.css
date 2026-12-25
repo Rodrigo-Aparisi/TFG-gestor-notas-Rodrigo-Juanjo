@@ -2,8 +2,10 @@
   /* Casillas, calendarios y barras del navegador en oscuro */
   color-scheme: dark;
   --header-height: 64px;
+  /* Lo que ocupan el reloj y la cámara en la app de iPhone; en el navegador, cero */
+  --safe-top: env(safe-area-inset-top, 0px);
   /* Lo que tapa la cabecera fija: su alto más la línea de abajo */
-  --header-total: calc(var(--header-height) + 1px);
+  --header-total: calc(var(--header-height) + 1px + var(--safe-top));
 }
 
 html,
@@ -41,6 +43,7 @@ body {
   top: 0;
   left: 0;
   width: 100%;
+  padding-top: var(--safe-top);
   background-color: var(--color-panel);
   z-index: 1000;
   border-bottom: 1px solid var(--color-line);

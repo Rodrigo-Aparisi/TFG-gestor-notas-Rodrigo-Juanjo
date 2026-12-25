@@ -1,6 +1,7 @@
 import { AxiosError } from 'axios';
 import { clientLogger } from '../../utils/clientLogger';
 import { photoIdOf } from '../../utils/localPhoto';
+import { isNativeApp } from '../nativeApp';
 import { sessionVersion } from '../sessionLifecycle';
 import { sessionClosedError, tokenStore } from '../tokenStore';
 import { destroyDb } from './db';
@@ -27,6 +28,7 @@ const NO_IMAGES = 'olympus.phone-images.';
 const flag = (account: string) => localStorage.getItem(FLAG + account);
 
 export const installed = (): boolean =>
+  isNativeApp() ||
   window.matchMedia?.('(display-mode: standalone)')?.matches === true ||
   (navigator as Navigator & { standalone?: boolean }).standalone === true;
 

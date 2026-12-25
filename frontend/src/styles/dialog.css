@@ -6,7 +6,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: calc(16px + var(--safe-top)) 16px calc(16px + env(safe-area-inset-bottom, 0px));
   background: rgba(0, 0, 0, 0.7);
 }
 
@@ -73,7 +73,7 @@ body:has(.dialog-backdrop) {
 /* En el móvil ocupa casi toda la pantalla */
 @media (max-width: 600px) {
   .dialog-backdrop {
-    padding: 8px;
+    padding: calc(8px + var(--safe-top)) 8px calc(8px + env(safe-area-inset-bottom, 0px));
   }
 
   .dialog {
@@ -88,7 +88,7 @@ body:has(.dialog-backdrop) {
 @media (max-width: 600px) {
   .dialog-sheet {
     align-items: flex-end;
-    padding: 0;
+    padding: var(--safe-top) 0 0;
   }
 
   .dialog-sheet .dialog {

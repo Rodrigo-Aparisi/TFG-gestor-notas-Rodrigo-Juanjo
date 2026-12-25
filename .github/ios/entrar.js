@@ -16,6 +16,7 @@
   }
   let enviado = false;
   let vista = false;
+  let abierta = false;
   setInterval(() => {
     const form = document.querySelector('.form-box.login');
     const correo = form?.querySelector('input[name="email"]');
@@ -34,7 +35,15 @@
       document.body.innerText.includes('__NOTA__')
     ) {
       vista = true;
+      const margen = getComputedStyle(document.querySelector('.app-signed'), '::before').height;
+      di(`margen=${margen} cartel=${document.body.innerText.includes('Ten Olympus en tu móvil')}`);
       di('nota vista');
+      // Da tiempo a la primera captura antes de abrir la nota.
+      setTimeout(() => document.querySelector('.note-open').click(), 20000);
+    }
+    if (!abierta && document.querySelector('.note-editor-window')) {
+      abierta = true;
+      di('nota abierta');
     }
   }, 500);
 })();

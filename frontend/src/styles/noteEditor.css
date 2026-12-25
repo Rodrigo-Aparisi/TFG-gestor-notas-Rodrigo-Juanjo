@@ -294,6 +294,7 @@
   .note-editor-window {
     height: 100%;
     max-width: none;
+    padding: var(--safe-top) 0 env(safe-area-inset-bottom, 0px);
     border: none;
     border-radius: 0;
   }

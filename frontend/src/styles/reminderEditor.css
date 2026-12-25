@@ -606,6 +606,7 @@
   .reminder-editor {
     max-width: none;
     height: 100%;
+    padding-top: var(--safe-top);
     border: none;
     border-radius: 0;
     background-color: var(--color-page);

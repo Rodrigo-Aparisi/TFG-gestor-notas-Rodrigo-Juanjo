@@ -113,8 +113,17 @@ jobs:
           done
           sleep 3
           xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/captura.png"
+          for _ in $(seq 30); do
+            grep -q 'PRUEBA_IOS nota abierta' "$RUNNER_TEMP/app.log" && break
+            sleep 2
+          done
+          sleep 3
+          xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/captura-nota.png"
           grep -a 'PRUEBA_IOS' "$RUNNER_TEMP/app.log" || true
           grep -aq 'PRUEBA_IOS nota vista' "$RUNNER_TEMP/app.log"
+          grep -aq 'PRUEBA_IOS nota abierta' "$RUNNER_TEMP/app.log"
+          # La web sabe cuánto ocupa el reloj, y no ofrece instalarse a quien ya tiene la app.
+          grep -aqE 'PRUEBA_IOS margen=[1-9][0-9.]*px cartel=false' "$RUNNER_TEMP/app.log"
           xcrun simctl spawn "$udid" launchctl list | grep -F "$APP_ID"
       - name: Guardar la captura y el registro
         if: always()
@@ -123,6 +132,7 @@ jobs:
           name: ios-simulador
           path: |
             ${{ runner.temp }}/captura.png
+            ${{ runner.temp }}/captura-nota.png
             ${{ runner.temp }}/xcodebuild.log
             ${{ runner.temp }}/app.log
             ${{ runner.temp }}/servidor.log
