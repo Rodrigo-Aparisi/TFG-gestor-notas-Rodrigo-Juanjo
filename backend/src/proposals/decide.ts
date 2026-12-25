@@ -212,9 +212,6 @@ async function acceptChange(
   const outcome = await saveNoteText(c, target, p.user_id, change, {
     proposal: { name: p.key_name, byLevel: by === 'level' },
   });
-  if (title !== note.title) {
-    await settleDiary(c, p.user_id, note.id);
-  }
   return {
     title,
     content,
@@ -371,9 +368,6 @@ async function undoChange(c: PoolClient, userId: string, id: string): Promise<vo
     { title, content, version: note.version, separate: true },
     { restoredFrom: before?.saved_at }
   );
-  if (title !== note.title) {
-    await settleDiary(c, userId, note.id);
-  }
   await markUndone(c, id);
 }
 
