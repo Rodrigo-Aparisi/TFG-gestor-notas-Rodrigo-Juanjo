@@ -36,7 +36,9 @@ for (const [name, viewport] of Object.entries({
     await page.screenshot({ path: `test-results/passkeys-formulario-${name}.png` });
     await expectInsideOf(page, '.read-key-form button', '[role="dialog"]');
     expect(await lowContrastTexts(page, '.read-key-form')).toEqual([]);
-    expect(await offStyle(page)).toEqual([]);
+    // En el móvil el botón cae bajo el ratón, y su color cambia poco a poco
+    await page.mouse.move(0, 0);
+    await expect.poll(() => offStyle(page)).toEqual([]);
     await dialog.getByRole('button', { name: 'Añadir passkey' }).click();
 
     await expect(section.getByRole('status')).toHaveText('Passkey «Mi portátil» añadida.');
@@ -67,7 +69,7 @@ for (const [name, viewport] of Object.entries({
     // El dispositivo la sigue ofreciendo, pero el servidor ya no la acepta
     await logoutUI(page);
     await enter.click();
-    await expect(page.getByText('No se ha podido entrar con la passkey')).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveText('No se ha podido entrar con la passkey');
     await expect(page).toHaveURL(/\/login$/);
   });
 }
