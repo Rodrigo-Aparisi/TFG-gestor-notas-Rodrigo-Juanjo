@@ -152,6 +152,15 @@ describe('crear y leer', () => {
     expect(await found('\\')).toEqual(['C:\\fotos']);
   });
 
+  it('la búsqueda pide todas las palabras, en cualquier orden y entre título y descripción', async () => {
+    await make({ title: 'Viaje en avión', description: 'Con Ana' });
+    await make({ title: 'Viaje en tren' });
+    const found = async (text: string) => (await service.search(user, text)).map(r => r.title);
+    expect(await found('ana  avión viaje')).toEqual(['Viaje en avión']);
+    expect(await found('tren viaje')).toEqual(['Viaje en tren']);
+    expect(await found('viaje barco')).toEqual([]);
+  });
+
   it('los completados se leen por páginas, sin repetir ni saltar', async () => {
     for (const title of ['a', 'b', 'c']) {
       await service.setStatus(user, (await make({ title })).id, 2);

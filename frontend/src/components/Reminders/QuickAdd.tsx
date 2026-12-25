@@ -100,6 +100,10 @@ export function QuickAdd({
           })
         }
       />
+      {/* El botón del día cambia sin que se note de oídas. */}
+      <span role="status" className="sr-only" aria-label="Fecha entendida">
+        {read && when}
+      </span>
       <DayPill
         label="Día"
         day={chosen}

@@ -799,13 +799,18 @@ export function createReminderService(db: Pool, clock: () => Date = () => sessio
       return rows;
     },
 
+    /** Con todas las palabras, en cualquier orden. */
     async search(userId: string, text: string, from?: Date, to?: Date): Promise<Reminder[]> {
+      const words = text
+        .trim()
+        .split(/\s+/)
+        .map(word => `%${escapeLikeValue(word)}%`);
       const { rows } = await db.query<Reminder>(
-        `${REMINDERS_OF_USER} AND (r.title ILIKE $2 OR r.description ILIKE $2)
+        `${REMINDERS_OF_USER} AND concat_ws(E'\\n',r.title,r.description) ILIKE ALL($2::text[])
          AND ($3::timestamptz IS NULL OR r.date_time >= $3::timestamptz ${MADRID})
          AND ($4::timestamptz IS NULL OR r.date_time < $4::timestamptz ${MADRID})
          ORDER BY r.date_time,r.id`,
-        [userId, `%${escapeLikeValue(text)}%`, from ?? null, to ?? null]
+        [userId, words, from ?? null, to ?? null]
       );
       return rows;
     },

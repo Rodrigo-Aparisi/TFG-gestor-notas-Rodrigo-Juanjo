@@ -6,7 +6,7 @@ import { isSessionClosedError } from '../../services/tokenStore';
 import type { Note } from '../../types';
 import { getFriendlyErrorMessage } from '../../utils/errorMessages';
 import { noteSearchText, noteTitle } from '../../utils/noteTitle';
-import { plain } from '../Reminders/plain';
+import { matcher } from '../Reminders/plain';
 import '../../styles/noteSearch.css';
 
 const SHOWN = 6;
@@ -52,10 +52,9 @@ export function NoteSearch({ onPick, onCancel, exclude, notes: given, detail }: 
   useEffect(() => {
     if (!ready) input.current?.focus();
   }, [ready]);
-  const query = plain(search.trim());
-  const found = notes?.filter(
-    note => note.id !== exclude && plain(noteSearchText(note)).includes(query)
-  );
+  const query = search.trim();
+  const matches = matcher(query);
+  const found = notes?.filter(note => note.id !== exclude && matches(noteSearchText(note)));
 
   return (
     <div className="note-search">
