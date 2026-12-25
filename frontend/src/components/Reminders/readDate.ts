@@ -266,3 +266,13 @@ export const readDate = (text: string, now: Date): WrittenDate | null => {
   if (/^\s*\p{Lu}/u.test(written)) title = title[0].toLocaleUpperCase('es') + title.slice(1);
   return { title, day: days[0] ?? null, time: times[0] ?? null };
 };
+
+/** El día, cuando no se escribe nada más: «3 de enero», «el lunes», «mañana». */
+export const readDay = (text: string, now: Date): string | null => {
+  // `readDate` lee frases: se le da una con lo justo para que quede algo al quitar la fecha.
+  for (const start of ['x ', 'x el ']) {
+    const read = readDate(start + text, now);
+    if (read?.title === 'x' && read.day && !read.time) return read.day;
+  }
+  return null;
+};

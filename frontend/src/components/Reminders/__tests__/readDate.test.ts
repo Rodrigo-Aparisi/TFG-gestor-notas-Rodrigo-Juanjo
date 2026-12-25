@@ -1,4 +1,4 @@
-import { readDate } from '../readDate';
+import { readDate, readDay } from '../readDate';
 import { atTime } from '../reminderDates';
 
 // Viernes, 25 de diciembre de 2026, a las seis de la tarde.
@@ -179,4 +179,22 @@ it('lo raro que se escriba no descuadra el recorte', () => {
     '2026-12-26',
     '09:00',
   ]);
+});
+
+describe('un campo donde solo se escribe el día', () => {
+  const now = new Date('2026-12-24T08:05:00Z');
+  it.each([
+    ['3 de enero', '2027-01-03'],
+    ['El 3 de enero', '2027-01-03'],
+    ['lunes', '2026-12-28'],
+    ['para el lunes', '2026-12-28'],
+    ['Pasado mañana', '2026-12-26'],
+    [' hoy ', '2026-12-24'],
+    ['31', '2026-12-31'],
+  ])('%s', (text, day) => expect(readDay(text, now)).toBe(day));
+
+  it.each(['', 'cuando sea', 'cuando pueda, mañana', 'mañana a las 9', 'a las 9', '30 de febrero'])(
+    'no es un día: «%s»',
+    text => expect(readDay(text, now)).toBeNull()
+  );
 });

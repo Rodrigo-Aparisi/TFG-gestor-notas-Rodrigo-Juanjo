@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { NoteDrafts } from '../../hooks/useNoteDrafts';
 import { CloseNote, isNewNoteId } from '../../services/draftStore';
-import { GroupNote } from '../../types';
+import { GroupMember, GroupNote } from '../../types';
 import { useNoteLinks } from '../../hooks/useNoteLinks';
 import { useOpenOwnNote } from '../../hooks/useOpenNote';
 import { noteTitle } from '../../utils/noteTitle';
@@ -14,6 +14,7 @@ interface GroupEditorProps {
   /** No cambia mientras la nota está abierta, aunque al crearse cambie su id. */
   editorKey: string;
   groupName: string;
+  members: GroupMember[];
   drafts: NoteDrafts<GroupNote>;
   closing: CloseNote;
   onClose: () => void;
@@ -31,6 +32,7 @@ const GroupEditor: React.FC<GroupEditorProps> = ({
   note,
   editorKey,
   groupName,
+  members,
   drafts,
   closing,
   onClose,
@@ -76,6 +78,7 @@ const GroupEditor: React.FC<GroupEditorProps> = ({
         closing={closing}
         onClose={onClose}
         onOpenLink={openOwnNote}
+        members={editable ? members : undefined}
         readOnly={!editable}
         caption={saved ? `${groupName} · ${groupNoteCaption(note)}` : groupName}
         images={note.attachments}

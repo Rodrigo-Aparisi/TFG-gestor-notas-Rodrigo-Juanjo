@@ -1,4 +1,5 @@
 import { LinkReader, NoteLink, readLink } from '../services/noteLinks';
+import { Person, PersonReader, readPerson } from '../services/people';
 
 /**
  * Lo que la app entiende de Markdown: títulos (# a ###), listas, casillas, **negrita** y *cursiva*.
@@ -97,9 +98,14 @@ export function emphasis(text: string): Emphasis[] {
 const LINK = /\[\[([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\]\]/gi;
 /** El sitio de una imagen adjunta dentro del texto: `![[img:id]]`. */
 const IMAGE = /!\[\[img:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\]\]/gi;
-/** Lo que ocupa la marca más larga, la de una imagen. */
-const MARK_LENGTH = 45;
+/** Una persona del grupo, con el día si lo tiene: `[[@id|2027-01-02]]`. El servidor lee la misma marca en `tasks/read.ts`. */
+const PERSON =
+  /\[\[@([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:\|([12]\d{3}-\d{2}-\d{2}))?\]\]/gi;
+/** Lo que ocupa la marca más larga, la de una persona con su día. */
+const MARK_LENGTH = 52;
 export const linkTo = (id: string): string => `[[${id}]]`;
+export const personTo = (id: string, due?: string | null): string =>
+  `[[@${id}${due ? `|${due}` : ''}]]`;
 
 interface Mark {
   from: number;
@@ -118,6 +124,21 @@ const marksIn = (text: string, mark: RegExp): Mark[] =>
 export const linksIn = (text: string): Mark[] => marksIn(text, LINK);
 /** Las imágenes que tienen sitio en un texto y dónde están. */
 export const imagesIn = (text: string): Mark[] => marksIn(text, IMAGE);
+/** Un día que no existe, como el 31 de febrero, cuenta como si no hubiera fecha. */
+const realDay = (day: string | undefined): string | null => {
+  const date = new Date(`${day}T00:00:00Z`);
+  return day && !isNaN(+date) && date.toISOString().startsWith(day) ? day : null;
+};
+/** Las personas que nombra un texto, dónde están y con qué día. */
+export const peopleIn = (text: string): (Mark & { due: string | null })[] =>
+  text.includes('[[@')
+    ? [...text.matchAll(PERSON)].map(({ 0: whole, 1: id, 2: day, index = 0 }) => ({
+        from: index,
+        to: index + whole.length,
+        id: id.toLowerCase(),
+        due: realDay(day),
+      }))
+    : [];
 /** El texto con una palabra en el sitio de cada imagen. */
 export const nameImages = (text: string): string =>
   text.includes('![[') ? text.replace(IMAGE, '(imagen)') : text;
@@ -132,15 +153,19 @@ export const withoutImages = (text: string): string =>
         })
         .join('\n')
     : text;
-/** El texto con el nombre de cada nota en lugar de su enlace. Lo demás no se toca. */
+/** El texto con el nombre de cada nota y de cada persona en lugar de su marca. Lo demás no se toca. */
 export const nameLinks = (text: string, read: LinkReader = readLink): string =>
-  text.includes('[[') ? text.replace(LINK, (_, id: string) => read(id.toLowerCase()).text) : text;
-/** El principio de un texto, sin dejar a medias un enlace ni una imagen. */
+  text.includes('[[')
+    ? text
+        .replace(PERSON, (_, id: string) => `@${readPerson(id.toLowerCase()).name}`)
+        .replace(LINK, (_, id: string) => read(id.toLowerCase()).text)
+    : text;
+/** El principio de un texto, sin dejar a medias un enlace, una imagen ni una persona. */
 export function clip(text: string, max: number): string {
   if (text.length <= max) return text;
   const near = Math.max(0, max - MARK_LENGTH + 1);
   const around = text.slice(near, max + MARK_LENGTH);
-  const cut = [...imagesIn(around), ...linksIn(around)].find(
+  const cut = [...imagesIn(around), ...linksIn(around), ...peopleIn(around)].find(
     ({ from, to }) => near + from < max && near + to > max
   );
   return text.slice(0, cut ? near + cut.from : max);
@@ -153,10 +178,16 @@ export interface Segment {
   link?: NoteLink;
   /** El id de la imagen que va aquí. */
   image?: string;
+  /** La persona del grupo que se nombra aquí, y para qué día. */
+  person?: Person & { due: string | null };
 }
 
-/** El texto sin las marcas, en trozos con el mismo aspecto. Cada enlace es un trozo, ya con su nombre; cada imagen, otro. */
-export function segments(text: string, read: LinkReader = readLink): Segment[] {
+/** El texto sin las marcas, en trozos con el mismo aspecto. Cada enlace y cada persona es un trozo, ya con su nombre; cada imagen, otro. */
+export function segments(
+  text: string,
+  read: LinkReader = readLink,
+  who: PersonReader = readPerson
+): Segment[] {
   const spans = emphasis(text);
   const steps = spans
     .flatMap(({ from, to, size }) => [
@@ -173,16 +204,23 @@ export function segments(text: string, read: LinkReader = readLink): Segment[] {
     const piece = text.slice(previous, end);
     let at = 0;
     const marks = [
-      ...linksIn(piece).map(mark => ({ ...mark, image: false })),
-      ...imagesIn(piece).map(mark => ({ ...mark, image: true })),
-    ].sort((a, b) => a.from - b.from);
-    for (const { from, to, id, image } of marks) {
-      if (from > at) result.push({ text: piece.slice(at, from), ...look });
-      if (image) result.push({ text: 'Imagen', ...look, image: id });
-      else {
+      ...linksIn(piece).map(({ from, to, id }) => {
         const link = read(id);
-        result.push({ text: link.text, ...look, link });
-      }
+        return { from, to, shown: { text: link.text, link } };
+      }),
+      ...imagesIn(piece).map(({ from, to, id }) => ({
+        from,
+        to,
+        shown: { text: 'Imagen', image: id },
+      })),
+      ...peopleIn(piece).map(({ from, to, id, due }) => {
+        const person = { ...who(id), due };
+        return { from, to, shown: { text: `@${person.name}`, person } };
+      }),
+    ].sort((a, b) => a.from - b.from);
+    for (const { from, to, shown } of marks) {
+      if (from > at) result.push({ text: piece.slice(at, from), ...look });
+      result.push({ ...look, ...shown });
       at = to;
     }
     if (piece.length > at) result.push({ text: piece.slice(at), ...look });

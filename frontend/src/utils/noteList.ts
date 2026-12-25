@@ -1,4 +1,4 @@
-import { emphasis, parseLine, type Emphasis } from './noteMarkdown';
+import { emphasis, parseLine, peopleIn, personTo, type Emphasis } from './noteMarkdown';
 
 /** Un cambio en el texto y qué queda elegido después. */
 export interface TextEdit {
@@ -101,6 +101,55 @@ export function toggleTask(text: string, at: number): TextEdit | null {
   if (kind !== 'task') return null;
   const box = start + prefix.indexOf('[') + 1;
   return { from: box, to: box + 1, insert: checked ? ' ' : 'x', select: [at, at] };
+}
+
+/** Si lo último escrito es una @ que empieza palabra. */
+const endsInAt = (before: string) => /(^|\s)@$/.test(before);
+/** Se acaba de escribir @ en una casilla: quien escribe quiere decir quién la hace. */
+export const asksPerson = (text: string, at: number): boolean =>
+  endsInAt(text.slice(lineStart(text, at), at)) && lineAt(text, at).kind === 'task';
+
+/** De quién es la tarea de la línea, si es una casilla y la tiene alguien. */
+export function personOfLine(text: string, at: number): { id: string; due: string | null } | null {
+  const line = lineAt(text, at);
+  const [person] = line.kind === 'task' ? peopleIn(line.text) : [];
+  return person ? { id: person.id, due: person.due } : null;
+}
+
+/** Dice quién hace la tarea de la línea, y para qué día; `null`, nadie. Una línea normal pasa a ser casilla. */
+export function assignTask(
+  text: string,
+  at: number,
+  id: string | null,
+  due: string | null = null
+): TextEdit {
+  const from = lineStart(text, at);
+  const to = lineEnd(text, at);
+  let left = text.slice(from, at);
+  let right = text.slice(at, to);
+  const typed = endsInAt(left);
+  if (typed) left = left.slice(0, -1);
+  if (id && lineAt(text, at).kind !== 'task') {
+    const { kind, prefix } = parseLine(left + right);
+    const lead = /^[ \t]*/.exec(left)?.[0] ?? '';
+    left = `${lead}- [ ] ${left.slice(kind === 'text' ? lead.length : prefix.length)}`;
+  }
+  const mark = id ? personTo(id, due) : '';
+  const [old] = peopleIn(left + right);
+  if (old) {
+    // La @ escrita sobra, y con ella uno de sus espacios.
+    if (typed && /^(\s|$)/.test(right)) left = left.replace(/\s$/, '');
+    const line = left + right;
+    const [{ from: start, to: end }] = peopleIn(line);
+    left = line.slice(0, start);
+    if (!mark) left = left.replace(/[ \t]$/, '');
+    right = line.slice(end);
+  } else if (mark && !typed) {
+    left = `${left}${right}`.replace(/([^ \t])[ \t]*$/, '$1 ');
+    right = '';
+  }
+  const select = from + left.length + mark.length;
+  return { from, to, insert: left + mark + right, select: [select, select] };
 }
 
 /** Ctrl+B sin nada elegido: abre la marca, sale de ella por el final o la quita si se está en medio. */

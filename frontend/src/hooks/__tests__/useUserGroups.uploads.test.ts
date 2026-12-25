@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { readPerson } from '../../services/people';
 import { useUserGroups } from '../useUserGroups';
 const mockGet = vi.fn();
 vi.mock('../../services/api', () => ({ __esModule: true, default: { get: () => mockGet() } }));
@@ -15,4 +16,15 @@ it('no exporta handlers de subida sin grupo que la página no consume', async ()
   expect(result.current).not.toHaveProperty('handleNoteImageUpload');
   expect(result.current).not.toHaveProperty('handleImageUpload');
   expect(result.current).not.toHaveProperty('handleDeleteNoteImage');
+});
+
+it('mientras se ve un grupo se sabe el nombre de sus miembros', async () => {
+  const group = { id: 'g', name: 'Casa', members: [{ user_id: 'a1', username: 'ana' }] };
+  mockGet.mockResolvedValue({ data: { groups: [group], notes: [] } });
+  const { result, unmount } = renderHook(() => useUserGroups());
+  await waitFor(() => expect(result.current.userGroups).toHaveLength(1));
+  await act(() => result.current.selectGroup('g'));
+  expect(readPerson('a1')).toMatchObject({ name: 'ana', known: true });
+  unmount();
+  expect(readPerson('a1').known).toBe(false);
 });

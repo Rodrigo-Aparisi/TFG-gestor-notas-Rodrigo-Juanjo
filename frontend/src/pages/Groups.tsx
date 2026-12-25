@@ -589,6 +589,7 @@ const Groups: React.FC = () => {
           note={opened}
           editorKey={openNote.key}
           groupName={selectedGroup.name}
+          members={selectedGroup.members}
           drafts={drafts}
           closing={closing}
           onClose={openNote.close}

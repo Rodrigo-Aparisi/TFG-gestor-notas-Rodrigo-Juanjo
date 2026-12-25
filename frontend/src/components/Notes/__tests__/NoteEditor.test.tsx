@@ -30,6 +30,7 @@ const Page = ({
   open: initial = true,
   images,
   onDeleteImage,
+  members,
 }: {
   save: SaveNote<DraftNote>;
   first?: DraftNote;
@@ -37,6 +38,7 @@ const Page = ({
   open?: boolean;
   images?: { id: string; url: string }[];
   onDeleteImage?: (id: string) => void;
+  members?: { user_id: string; username: string }[];
 }) => {
   const drafts = useNoteDrafts<DraftNote>(save);
   const [open, setOpen] = useState(initial);
@@ -61,6 +63,7 @@ const Page = ({
             readOnly={readOnly}
             images={images}
             onDeleteImage={onDeleteImage}
+            members={members}
             onClose={() => setOpen(false)}
             onOpenLink={vi.fn()}
           />
@@ -241,4 +244,76 @@ it('debajo del texto solo van las imágenes que no tienen sitio en él', async (
   await userEvent.click(screen.getByRole('button', { name: 'Quitar la imagen del texto' }));
   expect(noteValue()).toBe('Plano ');
   expect(below()).toHaveLength(2);
+});
+
+describe('decir quién hace una tarea', () => {
+  const ana = '11111111-1111-4111-8111-111111111111';
+  const luis = '22222222-2222-4222-8222-222222222222';
+  const members = [
+    { user_id: ana, username: 'ana' },
+    { user_id: luis, username: 'luis' },
+  ];
+  const open = (content: string) =>
+    render(<Page save={saved()} first={{ ...note, content }} members={members} />);
+  const pick = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-24T08:05:00Z') });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('con @ en una casilla se elige a la persona y luego el día', async () => {
+    open('- [ ] Pan ');
+    selectInNote(10);
+    typeInNote('@');
+    expect(screen.getByRole('dialog', { name: '¿Quién lo hace?' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Nadie' })).toBeNull();
+    await pick('luis');
+    expect(screen.getByRole('dialog', { name: '¿Para qué día?' })).toBeInTheDocument();
+    await pick('Mañana');
+    expect(screen.queryByRole('dialog', { name: '¿Para qué día?' })).toBeNull();
+    expect(noteValue()).toBe(`- [ ] Pan [[@${luis}|2026-12-25]]`);
+  });
+
+  it('el día también se escribe, y lo que no es un día no se puede poner', async () => {
+    open('- [ ] Pan');
+    selectInNote(9);
+    await pick('Asignar a alguien');
+    await pick('ana');
+    const day = screen.getByLabelText('Otro día');
+    await userEvent.type(day, 'cuando sea{Enter}');
+    expect(noteValue()).toBe('- [ ] Pan');
+    expect(screen.queryByRole('button', { name: /^Poner/ })).toBeNull();
+    await userEvent.clear(day);
+    await userEvent.type(day, '3 de enero');
+    await pick('Poner: Domingo 3 de enero');
+    expect(noteValue()).toBe(`- [ ] Pan [[@${ana}|2027-01-03]]`);
+  });
+
+  it('cerrar sin elegir deja la @ como un texto más', async () => {
+    open('- [ ] Pan ');
+    selectInNote(10);
+    typeInNote('@');
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: '¿Quién lo hace?' })).toBeNull();
+    expect(noteValue()).toBe('- [ ] Pan @');
+  });
+
+  it('la que ya tiene a alguien se puede dejar sin nadie', async () => {
+    open(`- [ ] Pan [[@${ana}]]`);
+    selectInNote(9);
+    await pick('Asignar a alguien');
+    await pick('Nadie');
+    expect(noteValue()).toBe('- [ ] Pan');
+  });
+
+  it('fuera de un grupo no hay a quién pedírselo', () => {
+    render(<Page save={saved()} first={{ ...note, content: '- [ ] Pan ' }} />);
+    selectInNote(10);
+    typeInNote('@');
+    expect(screen.queryByRole('dialog', { name: '¿Quién lo hace?' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Asignar a alguien' })).toBeNull();
+  });
 });

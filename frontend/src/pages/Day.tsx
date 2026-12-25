@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { DayHeading } from '../components/Day/DayHeading';
 import { DayAround, DayReminders, JotBar, LeftOver } from '../components/Day/DayParts';
+import { DayTasks } from '../components/Day/DayTasks';
 import { NoteEditor, type EditorPage } from '../components/Notes/NoteEditor';
 import { NoteMentions } from '../components/Notes/NoteMentions';
 import ShareNote from '../components/Notes/ShareNote';
@@ -210,6 +211,7 @@ function DayEditor({ day, today, templates, own, draftId }: DayNoteProps & { dra
       ? text => (
           <>
             <DayReminders day={day} />
+            <DayTasks day={day} />
             {before && <LeftOver before={before} day={day} text={text} />}
           </>
         )
