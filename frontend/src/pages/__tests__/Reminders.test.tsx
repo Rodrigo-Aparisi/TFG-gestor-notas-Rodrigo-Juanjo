@@ -193,6 +193,105 @@ describe('crear rápido', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(field).toHaveValue('Comprar pan');
   });
+
+  describe('con la fecha escrita', () => {
+    const write = (text: string) =>
+      userEvent.type(screen.getByRole('textbox', { name: 'Nuevo recordatorio' }), text);
+    const created = () => api.createReminder.mock.calls[0][0];
+
+    it('enseña el día y la hora, y guarda sin esas palabras', async () => {
+      api.createReminder.mockResolvedValue(reminder('n'));
+      const devices = [{ id: 'd' }] as PushDevice[];
+      vi.spyOn(push, 'state').mockReturnValue(
+        Object.freeze({
+          status: 'on',
+          device: 'd',
+          account: { publicKey: 'k', settings: null, devices },
+        })
+      );
+      await show();
+      await write('Llamar al taller mañana a las 9');
+      expect(button('Día: Mañana, 09:00')).toBeVisible();
+      await write('{Enter}');
+      expect(created()).toEqual({
+        title: 'Llamar al taller',
+        dateTime: new Date(2030, 0, 10, 9),
+        hasTime: true,
+        sendEmail: true,
+        sendPush: true,
+        noticeBefore: 0,
+      });
+      expect(await screen.findByText('Recordatorio creado: mañana, 09:00')).toBeInTheDocument();
+      expect(button('Día: Hoy')).toBeVisible();
+    });
+
+    it('la x lo deja como texto, hasta que lo escrito diga otra cosa', async () => {
+      api.createReminder.mockResolvedValue(reminder('n'));
+      await show();
+      await write('Leer Mañana');
+      await userEvent.click(button('Dejar la fecha como texto'));
+      expect(button('Día: Hoy')).toBeVisible();
+      expect(screen.getByRole('textbox', { name: 'Nuevo recordatorio' })).toHaveFocus();
+      await write(' de Ana');
+      expect(button('Día: Hoy')).toBeVisible();
+      await write(' a las 9');
+      expect(button('Día: Mañana, 09:00')).toBeVisible();
+      await userEvent.click(button('Dejar la fecha como texto'));
+      await write('{Enter}');
+      expect(created()).toMatchObject({
+        title: 'Leer Mañana de Ana a las 9',
+        dateTime: new Date(2030, 0, 9, 12),
+        hasTime: false,
+      });
+    });
+
+    it('el día elegido a mano gana, y la hora escrita se queda', async () => {
+      api.createReminder.mockResolvedValue(reminder('n'));
+      await show();
+      await write('Comer mañana a las 2');
+      await userEvent.click(button('Día: Mañana, 14:00'));
+      await userEvent.click(
+        within(screen.getByRole('dialog', { name: 'Elegir día' })).getByRole('button', {
+          name: /11 de enero/,
+        })
+      );
+      await write('{Enter}');
+      expect(created()).toMatchObject({
+        title: 'Comer',
+        dateTime: new Date(2030, 0, 11, 14),
+        hasTime: true,
+      });
+    });
+
+    it.each([
+      ['sin día es hoy', '/reminders', 'Salir a las 5', new Date(2030, 0, 9, 17)],
+      ['sin día y ya pasada es mañana', '/reminders', 'Salir a las 9', new Date(2030, 0, 10, 9)],
+      [
+        'sin día vale para el día que se está mirando',
+        '/reminders?date=2030-01-11',
+        'Salir a las 9',
+        new Date(2030, 0, 11, 9),
+      ],
+    ])('una hora %s', async (_, path, text, dateTime) => {
+      api.createReminder.mockResolvedValue(reminder('n'));
+      await show(path);
+      await write(`${text}{Enter}`);
+      expect(created()).toMatchObject({ title: 'Salir', dateTime, hasTime: true });
+    });
+
+    it('«Más opciones» se lleva el título limpio, el día y la hora', async () => {
+      await show();
+      await write('Llamar al taller mañana a las 9');
+      await userEvent.click(button('Más opciones'));
+      await editor();
+      expect(screen.getByLabelText('Título del recordatorio')).toHaveValue('Llamar al taller');
+      expect(screen.getByRole('checkbox', { name: 'Todo el día' })).not.toBeChecked();
+      expect(screen.getByRole('combobox', { name: 'Hora' })).toHaveValue('09');
+      expect(
+        within(await editor()).getByRole('button', { name: /^Fecha: .*10 de enero/ })
+      ).toBeVisible();
+    });
+  });
 });
 
 describe('el editor', () => {

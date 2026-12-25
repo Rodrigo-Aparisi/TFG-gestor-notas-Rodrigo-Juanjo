@@ -305,9 +305,7 @@ export default function Reminders() {
                 wide={wide}
                 onChange={setQuick}
                 onSave={input => create({ ...input, ...inFolder })}
-                onMore={() =>
-                  openNew({ title: quick.title.trim(), day: quick.day ?? addDay }, true)
-                }
+                onMore={fields => openNew(fields, true)}
               />
             )}
             <RemindersList

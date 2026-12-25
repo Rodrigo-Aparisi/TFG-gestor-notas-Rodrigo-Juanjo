@@ -51,7 +51,7 @@ export const isDay = (text: string | null): text is string =>
 export const WEEKDAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 /** Las iniciales de la semana, con la X del miércoles. */
 export const LETTERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-const MONTHS = [
+export const MONTHS = [
   'enero',
   'febrero',
   'marzo',
