@@ -270,6 +270,7 @@ describe('decir quién hace una tarea', () => {
     typeInNote('@');
     expect(screen.getByRole('dialog', { name: '¿Quién lo hace?' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Nadie' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'ana' })).toHaveFocus();
     await pick('luis');
     expect(screen.getByRole('dialog', { name: '¿Para qué día?' })).toBeInTheDocument();
     await pick('Mañana');

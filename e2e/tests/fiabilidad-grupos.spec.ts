@@ -1,32 +1,8 @@
-import { APIRequestContext, Page, expect, test } from '@playwright/test';
+import { Page, expect, test } from '@playwright/test';
 import { cardOf, contentOf, expectContent, openNote, titleOf } from '../helpers/notes';
-import { apiToken, auth, createUser, loginUI } from '../helpers/users';
-import { openGroupMenu } from '../helpers/groups';
+import { loginUI } from '../helpers/users';
+import { groupWithMember, openGroupMenu } from '../helpers/groups';
 
-async function groupWithMember(request: APIRequestContext) {
-  const owner = await createUser(request);
-  const member = await createUser(request);
-  const ownerHeaders = auth(await apiToken(request, owner));
-  const memberHeaders = auth(await apiToken(request, member));
-  const created = await request.post('/api/user-groups', {
-    headers: ownerHeaders,
-    data: { name: 'Grupo de fiabilidad' },
-  });
-  expect(created.status()).toBe(201);
-  const group = (await created.json()).group.id as string;
-  const invited = await request.post(`/api/user-groups/${group}/members`, {
-    headers: ownerHeaders,
-    data: { recipientUserId: member.id },
-  });
-  expect(invited.status()).toBe(201);
-  const invitation = (await invited.json()).invitation.id;
-  const accepted = await request.post(`/api/user-groups/invitations/${invitation}/accept`, {
-    headers: memberHeaders,
-    data: {},
-  });
-  expect(accepted.status()).toBe(200);
-  return { owner, member, ownerHeaders, memberHeaders, group };
-}
 async function openGroup(page: Page, group: string) {
   const loaded = page.waitForResponse(
     r => r.url().endsWith(`/api/user-groups/${group}/notes`) && r.request().method() === 'GET'

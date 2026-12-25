@@ -30,9 +30,13 @@ export function AssignTask({ members, now, returnFocus, onClose, onPick }: Assig
           <PickDay due={now?.due ?? null} onPick={due => onPick(who, due)} />
         ) : (
           <ul>
-            {members.map(({ user_id, username }) => (
+            {members.map(({ user_id, username }, i) => (
               <li key={user_id}>
-                <button type="button" onClick={() => setWho(user_id)}>
+                <button
+                  type="button"
+                  data-autofocus={i === 0 || undefined}
+                  onClick={() => setWho(user_id)}
+                >
                   {username}
                 </button>
               </li>
