@@ -9,6 +9,11 @@ type Done = (error: unknown, bytes?: Buffer) => void;
 export const receiveImage = (req: Request, read: (done: Done) => void) =>
   new Promise<Buffer>((resolve, reject) => {
     const cut = () => new AttachmentError('ATTACHMENT_TEMPORARY', 503);
+    // Si se cortó antes de llegar aquí, ya no avisará nadie.
+    if (req.destroyed) {
+      reject(cut());
+      return;
+    }
     const timer = setTimeout(() => {
       req.destroy();
       reject(cut());
