@@ -1,3 +1,4 @@
+import { digest } from './finish';
 import { htmlToText } from './html';
 import { imageFromBase64, refusal } from './media';
 import { DraftNote, LeftOut, MAX_IMAGE_BYTES, MAX_NOTE_BYTES, SourceImage } from './types';
@@ -153,11 +154,21 @@ function imagesNamed(content: string): number {
   return hashes.size;
 }
 
-function draftOf(note: Element, file: Blob, data: Range[]): DraftNote {
+/**
+ * En XML cualquier elemento vacío puede cerrarse solo; en HTML se tragaría lo que le sigue. Los que
+ * en HTML nunca llevan nada dentro se quedan como están: `<br></br>` serían dos.
+ */
+const closed = (xml: string) =>
+  xml.replace(
+    /<(?!(?:br|hr|img|area|base|col|embed|input|link|meta|source|track|wbr)\b)([a-z][\w:-]*)((?:[^"'<>]|"[^"<]*"|'[^'<]*')*)\/>/gi,
+    '<$1$2></$1>'
+  );
+
+async function draftOf(note: Element, file: Blob, data: Range[]): Promise<DraftNote> {
   const content = textOf(note, 'content');
   const tasks = tasksOf(note);
   let secrets = 0;
-  const { text, images, leftOut } = htmlToText(content, {
+  const { text, images, leftOut } = htmlToText(closed(content), {
     replace(element) {
       if (element.localName === 'en-crypt') {
         secrets++;
@@ -189,7 +200,9 @@ function draftOf(note: Element, file: Blob, data: Range[]): DraftNote {
   const source = textOf(attributes, 'source-url');
   const title = textOf(note, 'title');
   return {
-    key: textOf(note, 'created') || 'sin fecha',
+    // Evernote no da un id, y varias notas pueden ser del mismo segundo. El contenido nombra cada
+    // imagen por su huella, así que otra imagen también es otra nota.
+    key: `${textOf(note, 'created') || 'sin fecha'}:${await digest(`${title}\0${content}`)}`,
     title,
     // Las tareas cuyo sitio no aparece en el texto van al final.
     text: [text, [...tasks.values()].flat().join('\n')].filter(Boolean).join('\n\n'),
@@ -232,7 +245,7 @@ export async function readEvernote(
     try {
       const parsed = new DOMParser().parseFromString(await xml.text(), 'application/xml');
       if (parsed.querySelector('parsererror')) throw new Error('XML');
-      drafts.push(draftOf(parsed.documentElement, file, range.data));
+      drafts.push(await draftOf(parsed.documentElement, file, range.data));
     } catch {
       await skip('está dañada y no se puede leer');
     }

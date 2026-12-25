@@ -74,6 +74,32 @@ describe('Evernote', () => {
     expect(notes[0].parts[0].content).toContain('</note>');
   });
 
+  it('dos notas del mismo segundo no comparten clave, ni en dos archivos ni con otra imagen', async () => {
+    const media = (hash: string) => `Foto<en-media type="image/png" hash="${hash}"/>`;
+    const keys = await Promise.all(
+      [note('uno'), note('dos'), note('uno', '', 'Otra'), note(media('a')), note(media('b'))].map(
+        async one => (await read(enex(one))).notes[0].parts[0].key
+      )
+    );
+    expect(new Set(keys).size).toBe(5);
+    expect((await read(enex(note('uno'), note('dos')))).notes.map(n => n.parts[0].key)).toEqual(
+      keys.slice(0, 2)
+    );
+  });
+
+  it('un elemento que se cierra solo no se lleva lo que le sigue', async () => {
+    const task =
+      '<task><title>Comprar</title><taskStatus>open</taskStatus>' +
+      '<taskGroupNoteLevelID>g1</taskGroupNoteLevelID></task>';
+    const group = '<div style="--en-task-group:true; --en-id:g1;"/>';
+    const { notes } = await read(
+      enex(note(`<div>Antes</div>${group}<div>Uno<br/>Dos</div><hr/><div>Fin</div>`, task))
+    );
+    expect(notes[0].parts[0].content).toBe(
+      'Antes\n- [ ] Comprar\nUno\nDos\n---\nFin\n\nEtiquetas: casa'
+    );
+  });
+
   it('una nota dañada o cortada a medias sale con su nombre y el resto entra', async () => {
     const whole = enex(note('a'), note('b', '<mal>', 'Mala'), note('c', '', 'Corta'));
     const { notes, leftOut } = await read(whole.slice(0, whole.lastIndexOf('</content>')));
