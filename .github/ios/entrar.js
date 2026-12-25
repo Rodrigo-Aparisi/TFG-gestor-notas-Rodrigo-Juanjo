@@ -37,8 +37,12 @@
       const margen = getComputedStyle(document.querySelector('.app-signed'), '::before').height;
       di(`margen=${margen} cartel=${document.body.innerText.includes('Ten Olympus en tu móvil')}`);
       di('nota vista');
-      // Da tiempo a la primera captura antes de abrir la nota.
-      setTimeout(() => document.querySelector('.note-open').click(), 20000);
+      // Da tiempo a la primera captura antes de abrir la nota. Solo la primera vez: después la app la lleva
+      // la prueba de compartir.
+      if (!localStorage.getItem('prueba-ios')) {
+        localStorage.setItem('prueba-ios', 'hecha');
+        setTimeout(() => document.querySelector('.note-open').click(), 20000);
+      }
     }
     // La segunda vez que se abre la app el servidor está apagado: la nota sale de la copia del teléfono.
     if (vista && !sinConexion && document.body.innerText.includes('Sin conexión')) {
