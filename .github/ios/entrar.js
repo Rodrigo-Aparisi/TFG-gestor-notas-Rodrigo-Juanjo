@@ -9,6 +9,18 @@
       `plataforma=${c?.getPlatform()} nativa=${c?.isNativePlatform()} origen=${window.location.origin} ruta=${window.location.pathname}`
     )
   );
+  // Qué contesta el servidor a cada foto: si una no llega, aquí se ve por qué. 0 es que no hubo respuesta.
+  const abre = XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open = function (metodo, url, ...resto) {
+    if (/upload-image|\/attachments/.test(url)) {
+      const inicio = Date.now();
+      const ruta = String(url).replace(/^.*\/api|\?.*$/g, '');
+      this.addEventListener('loadend', () =>
+        di(`foto ${metodo} ${ruta} estado=${this.status} ms=${Date.now() - inicio}`)
+      );
+    }
+    return abre.call(this, metodo, url, ...resto);
+  };
   const escribe = (campo, valor) => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(campo, valor);
     campo.dispatchEvent(new Event('input', { bubbles: true }));

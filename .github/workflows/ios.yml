@@ -151,11 +151,24 @@ jobs:
             xcodebuild test-without-building -project frontend/ios/App/App.xcodeproj -scheme App \
             -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/derivados" -parallel-testing-enabled NO |
             tee "$RUNNER_TEMP/pruebas.log" | tail -n 60
-          # Lo que cuenta es lo que ha llegado al servidor.
-          "$(brew --prefix postgresql@16)/bin/psql" -h 127.0.0.1 -p "$DB_PORT" -U "$DB_USER" "$DB_NAME" -At -c "
-            SELECT replace(concat_ws(' / ', n.title, n.content), chr(10), ' / ') || ' fotos=' ||
+          # Lo que cuenta es lo que ha llegado al servidor. La prueba cierra la app al acabar, puede que con la foto a
+          # medio subir: al abrirla otra vez tiene que terminar sola.
+          nohup xcrun simctl launch --console-pty "$UDID" "$APP_ID" > "$RUNNER_TEMP/app-compartir.log" 2>&1 &
+          consulta() { "$(brew --prefix postgresql@16)/bin/psql" -h 127.0.0.1 -p "$DB_PORT" -U "$DB_USER" "$DB_NAME" -At -c "$1"; }
+          bandeja() {
+            consulta "SELECT replace(concat_ws(' / ', n.title, n.content), chr(10), ' / ') || ' fotos=' ||
               (SELECT count(*) FROM note_attachments a WHERE a.note_id = n.id)
-            FROM notes n WHERE n.inbox" | tee "$RUNNER_TEMP/bandeja.txt"
+              FROM notes n WHERE n.inbox" > "$RUNNER_TEMP/bandeja.txt"
+          }
+          for intento in $(seq 45); do
+            bandeja
+            grep -q 'Foto de prueba.* fotos=1$' "$RUNNER_TEMP/bandeja.txt" && break
+            sleep 2
+          done
+          echo "Consultas hasta tener la foto o rendirse: $intento"
+          cat "$RUNNER_TEMP/bandeja.txt"
+          consulta 'SELECT row_to_json(a) FROM attachments a' | tee "$RUNNER_TEMP/adjuntos.txt"
+          grep -a 'PRUEBA_IOS' "$RUNNER_TEMP/app-compartir.log" || true
           grep -q 'Tarta de queso.*http://localhost:8099/.*Para el domingo.* fotos=0$' "$RUNNER_TEMP/bandeja.txt"
           grep -q 'Foto de prueba.* fotos=1$' "$RUNNER_TEMP/bandeja.txt"
           test "$(wc -l < "$RUNNER_TEMP/bandeja.txt")" -eq 2
@@ -189,6 +202,8 @@ jobs:
             ${{ runner.temp }}/captura-sin-conexion.png
             ${{ runner.temp }}/compartir
             ${{ runner.temp }}/bandeja.txt
+            ${{ runner.temp }}/adjuntos.txt
+            ${{ runner.temp }}/app-compartir.log
             ${{ runner.temp }}/pruebas.log
             ${{ runner.temp }}/xcodebuild.log
             ${{ runner.temp }}/app.log
