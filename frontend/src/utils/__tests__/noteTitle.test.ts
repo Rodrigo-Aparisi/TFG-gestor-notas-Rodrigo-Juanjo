@@ -72,6 +72,16 @@ it('se busca sin que importen los acentos ni el orden de las palabras', () => {
   expect(found('camión invierno')).toBe(0);
 });
 
+it('si solo se escriben signos, se buscan tal cual', () => {
+  const notes = ['- [ ] pan', '- [x] leche', '2^3'].map(
+    (content, i) => ({ id: `${i}`, title: '', content }) as Note
+  );
+  const found = (searchText: string) =>
+    filterNotes(notes, { ...initialNoteFilters, searchText }).map(note => note.content);
+  expect(found('[ ]')).toEqual(['- [ ] pan']);
+  expect(found('^')).toEqual(['2^3']);
+});
+
 it('al imprimir una nota sin título, la primera línea no sale dos veces', () => {
   const doc = document.implementation.createHTMLDocument('');
   buildPrintDocument(doc, '', 'Banco\nlunes', {});

@@ -26,11 +26,15 @@ const writtenName = ({ title, content }: Note) => noteTitle({ title, content });
 
 export function filterNotes(notes: Note[], filters: NoteFilters): Note[] {
   const { sortType, sortDirection, searchText, startDate, endDate } = filters;
-  const words = plain(searchText).split(/\s+/).filter(Boolean);
+  const query = searchText.trim();
+  // Solo signos, como "[ ]": se buscan tal cual.
+  const signs = !/[\p{L}\p{N}]/u.test(query);
+  const words = signs ? [query] : plain(query).split(/\s+/).filter(Boolean);
   return notes
     .filter(note => {
-      if (words.length) {
-        const text = plain(noteSearchText(note));
+      if (query) {
+        const written = noteSearchText(note);
+        const text = signs ? written : plain(written);
         if (!words.every(word => text.includes(word))) return false;
       }
       if (!startDate) return true;
