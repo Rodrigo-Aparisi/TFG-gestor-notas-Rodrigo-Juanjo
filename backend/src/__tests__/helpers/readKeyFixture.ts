@@ -35,11 +35,18 @@ export async function readKeyFixture() {
     reminders = true,
     who = 'Owner',
     purpose = 'asistente',
-  }: { folders?: number[]; reminders?: boolean; who?: string; purpose?: string } = {}) => {
+    autonomy = 'lee',
+  }: {
+    folders?: number[];
+    reminders?: boolean;
+    who?: string;
+    purpose?: string;
+    autonomy?: string;
+  } = {}) => {
     const token = 'olk_' + randomBytes(32).toString('base64url');
     const keyId: string = await one(
-      `INSERT INTO read_keys(user_id,name,digest,all_notes,reminders,created_at,expires_at,purpose)
-      VALUES($1,'Prueba',$2,$3,$4,$5,$6,$7) RETURNING id`,
+      `INSERT INTO read_keys(user_id,name,digest,all_notes,reminders,created_at,expires_at,purpose,autonomy)
+      VALUES($1,'Prueba',$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
       [
         f.ids[who],
         digest(token),
@@ -48,6 +55,7 @@ export async function readKeyFixture() {
         f.now(),
         new Date(f.now().getTime() + 86_400_000),
         purpose,
+        autonomy,
       ]
     );
     for (const id of folders ?? []) {

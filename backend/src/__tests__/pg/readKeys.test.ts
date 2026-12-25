@@ -45,6 +45,7 @@ it('enseña la llave una vez y guarda solo su huella', async () => {
     allNotes: true,
     folders: [],
     reminders: true,
+    autonomy: 'lee',
     createdAt: '2030-01-01T00:00:00.000Z',
     expiresAt: '2030-04-01T00:00:00.000Z',
     lastUsedAt: null,
@@ -59,6 +60,7 @@ it('enseña la llave una vez y guarda solo su huella', async () => {
     keyId: row.id,
     userId: f.ids.Owner,
     reminders: true,
+    autonomy: 'lee',
   });
   expect(await keys.holderOf('olk_' + 'A'.repeat(43), 'asistente', f.db.pool)).toBeUndefined();
 });
@@ -95,7 +97,8 @@ it('no deja pasar de diez ni pidiéndolas a la vez', async () => {
     [f.ids.Owner]
   );
   const who = { id: f.ids.Owner, sessionId, authVersion };
-  const input = { ...body, purpose: 'asistente' as const, days: 90 as const, folderIds: [] };
+  const choice = { ...body, purpose: 'asistente' as const, autonomy: 'lee' as const };
+  const input = { ...choice, days: 90 as const, folderIds: [] };
   const all = await Promise.allSettled(
     Array.from({ length: 12 }, () => keys.createReadKey(who, input, f.db.pool))
   );
@@ -175,4 +178,39 @@ it('borrar la cuenta borra sus llaves', async () => {
   await create({}, 'Stranger').expect(201);
   await sql('DELETE FROM users WHERE id=$1', [f.ids.Stranger]);
   expect(await sql('SELECT 1 FROM read_keys')).toHaveLength(1);
+});
+
+const change = (id: string, sent: object, who = 'Owner') =>
+  request(f.app).patch(`${URL}/${id}`).set(f.headers[who]).send(sent);
+
+it('se crea con su nivel; bajarlo vale al momento y subirlo pide la contraseña', async () => {
+  const { key, token } = (await create({ autonomy: 'apunta' }).expect(201)).body;
+  expect(key.autonomy).toBe('apunta');
+  const level = async () => (await keys.holderOf(token, 'asistente', f.db.pool))?.autonomy;
+  expect(await level()).toBe('apunta');
+
+  expect((await change(key.id, { autonomy: 'propone' }).expect(200)).body.key.autonomy).toBe(
+    'propone'
+  );
+  expect((await change(key.id, { autonomy: 'escribe' }).expect(400)).body.error.code).toBe(
+    'PASSWORD_REQUIRED'
+  );
+  await change(key.id, { autonomy: 'escribe', password: 'otra' }).expect(403);
+  expect(await level()).toBe('propone');
+  await change(key.id, { autonomy: 'escribe', password: PASSWORD }).expect(200);
+  expect(await level()).toBe('escribe');
+  expect((await list())[0].autonomy).toBe('escribe');
+});
+
+it('nadie cambia el nivel de otra cuenta, ni el de la llave de Obsidian', async () => {
+  const { key } = (await create({ autonomy: 'propone' }).expect(201)).body;
+  await change(key.id, { autonomy: 'lee' }, 'Stranger').expect(404);
+  await change(key.id, { autonomy: 'todo' }).expect(400);
+  await create({ purpose: 'obsidian', reminders: false, autonomy: 'escribe' }).expect(400);
+  const obsidian = (await create({ purpose: 'obsidian', reminders: false }).expect(201)).body.key;
+  await change(obsidian.id, { autonomy: 'escribe', password: PASSWORD }).expect(404);
+  expect((await list()).map((k: { autonomy: string }) => k.autonomy).sort()).toEqual([
+    'lee',
+    'propone',
+  ]);
 });
