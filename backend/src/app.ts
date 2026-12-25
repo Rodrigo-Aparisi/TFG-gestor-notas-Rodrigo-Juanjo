@@ -8,6 +8,7 @@ import authRoutes from './routes/auth';
 import mediaRoutes from './routes/media';
 import { mediaResponses } from './media/responses';
 import notesRoutes from './routes/noteRoutes';
+import importRoutes from './routes/importRoutes';
 import groupRoutes from './routes/noteGroupRoutes';
 import userGroupRoutes from './routes/userGroupsRoutes';
 import accountRoutes from './routes/accountRoutes';
@@ -111,6 +112,9 @@ export function createApp(
   // Antes del lector de los demás: una nota entera no cabe en sus 100 KiB, y aquí la llave se
   // comprueba antes de leer nada. Tampoco valen las cookies, así que no hay defensa CSRF.
   app.use('/api/obsidian', ipLimiter, obsidianRoutes);
+
+  // También antes: comprueba la sesión y luego lee lotes de notas.
+  app.use('/api/imports', ipLimiter, requireXRequestedWith, importRoutes);
 
   // Mover mil recordatorios de una vez no cabe en los 100 KiB de los demás.
   app.use('/api/reminders/batch', express.json({ limit: '256kb' }));

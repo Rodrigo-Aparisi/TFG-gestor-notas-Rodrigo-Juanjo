@@ -105,6 +105,8 @@ export function createLimiters(
     obsidianLimiter: bucket(600, c.RATE_LIMIT_MINUTE_MS, (_req, res) =>
       digest(String(res.locals.readKey?.keyId || 'anonymous'))
     ),
+    // Miles de notas e imágenes seguidas: no gastan el límite con el que la persona usa la web.
+    importLimiter: bucket(600, c.RATE_LIMIT_MINUTE_MS, actor),
     attachmentLimiter: bucket(c.RATE_LIMIT_ATTACHMENT_MAX, c.RATE_LIMIT_UPLOAD_MS, actor),
     loginLimiter: chain(
       bucket(c.RATE_LIMIT_LOGIN_IP_MAX, c.RATE_LIMIT_LOGIN_MS, ip, true),
@@ -162,6 +164,7 @@ export const loginLimiter = use('loginLimiter'),
   exportLimiter = use('exportLimiter'),
   mcpLimiter = use('mcpLimiter'),
   obsidianLimiter = use('obsidianLimiter'),
+  importLimiter = use('importLimiter'),
   attachmentLimiter = use('attachmentLimiter'),
   ipLimiter = use('ipLimiter');
 export const authenticatedLimits: RequestHandler = (req, res, next) => {
@@ -171,6 +174,10 @@ export const authenticatedLimits: RequestHandler = (req, res, next) => {
   }
   res.locals.apiCounted = true;
   const route = req.originalUrl.split('?')[0].toLowerCase().replace(/\/+$/, '');
+  if (/^\/api\/imports(?:\/|$)/.test(route)) {
+    importLimiter(req, res, next);
+    return;
+  }
   const operation = /\/upload-(?:profile-)?image$/.test(route)
     ? attachmentLimiter
     : /\/(?:users|search-users)$/.test(route)
