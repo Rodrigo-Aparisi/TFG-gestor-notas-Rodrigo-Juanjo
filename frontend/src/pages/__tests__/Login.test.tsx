@@ -5,11 +5,21 @@ import toast from 'react-hot-toast';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import Login from '../Login';
 import { authService } from '../../services/auth';
+import { canUsePasskeys, passkeysOn } from '../../services/passkeySupport';
 import { beginSession } from '../../services/sessionLifecycle';
 const session = vi.hoisted(() => ({ setToken: vi.fn(), setUser: vi.fn() }));
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => session }));
 vi.mock('../../services/auth', () => ({
-  authService: { isAuthenticated: () => false, login: vi.fn(), register: vi.fn() },
+  authService: {
+    isAuthenticated: () => false,
+    login: vi.fn(),
+    register: vi.fn(),
+    enterWithPasskey: vi.fn(),
+  },
+}));
+vi.mock('../../services/passkeySupport', () => ({
+  canUsePasskeys: vi.fn(() => false),
+  passkeysOn: vi.fn(async () => true),
 }));
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }));
 beforeEach(() => {
@@ -226,4 +236,67 @@ it('solo hay un formulario a la vista y sus campos tienen nombre', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Regístrate' }));
   expect(screen.getByRole('textbox', { name: 'Usuario' })).toBeInTheDocument();
   expect(screen.getAllByRole('textbox', { name: 'Email' })).toHaveLength(1);
+});
+
+describe('entrar con passkey', () => {
+  const ana = {
+    token: 't',
+    user: { id: 'u', username: 'Ana', email: 'ana@example.test' },
+  } as Awaited<ReturnType<typeof authService.login>>;
+  const label = { name: 'Entrar con passkey' };
+  const show = () =>
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/notes" element={<p>Notas</p>} />
+        </Routes>
+      </MemoryRouter>
+    );
+  beforeEach(() => {
+    vi.mocked(canUsePasskeys).mockReturnValue(true);
+    vi.mocked(passkeysOn).mockResolvedValue(true);
+  });
+
+  it('no aparece, ni se pregunta al servidor, donde no se puede usar', async () => {
+    vi.mocked(canUsePasskeys).mockReturnValue(false);
+    show();
+    await act(async () => {});
+    expect(screen.queryByRole('button', label)).toBeNull();
+    expect(passkeysOn).not.toHaveBeenCalled();
+  });
+
+  it('no aparece si el servidor las tiene apagadas', async () => {
+    vi.mocked(passkeysOn).mockResolvedValue(false);
+    show();
+    await act(async () => {});
+    expect(screen.queryByRole('button', label)).toBeNull();
+  });
+
+  it('entra sin correo ni contraseña', async () => {
+    vi.mocked(authService.enterWithPasskey).mockResolvedValue(ana);
+    show();
+    fireEvent.click(await screen.findByRole('button', label));
+    expect(await screen.findByText('Notas')).toBeInTheDocument();
+    expect(session.setToken).toHaveBeenCalledWith('t');
+    expect(session.setUser).toHaveBeenCalledWith(ana.user);
+    expect(authService.login).not.toHaveBeenCalled();
+  });
+
+  it('cancelarla no es un error, y un fallo sí se dice', async () => {
+    vi.mocked(authService.enterWithPasskey)
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(new Error('No se ha podido entrar con la passkey'));
+    show();
+    const button = await screen.findByRole('button', label);
+    fireEvent.click(button);
+    expect(button).toBeDisabled();
+    await act(async () => {});
+    expect(button).toBeEnabled();
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(button);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se ha podido entrar con la passkey'
+    );
+  });
 });
