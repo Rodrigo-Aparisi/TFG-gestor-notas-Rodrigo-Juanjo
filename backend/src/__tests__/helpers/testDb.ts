@@ -5,10 +5,11 @@
  * corren con `npm run test:pg`; `npm run test:ci` no necesita base.
  */
 import crypto from 'crypto';
+import { once } from 'events';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { Client, ClientConfig, Pool } from 'pg';
+import { Client, ClientConfig, Pool, PoolClient } from 'pg';
 import { buildClientConfig } from '../../config/dbConfig';
 import { runMigrations } from '../../migrator/runner';
 
@@ -75,11 +76,19 @@ export async function createTestDb(): Promise<TestDb> {
     throw error;
   }
   const pool = new Pool({ ...db.connection, max: 5 });
+  // `pool.end()` no espera a que sus clientes se desconecten, y borrar la base con uno dentro lo
+  // corta con un error que nadie recoge. `remove` llega cuando el cliente se ha ido de verdad.
+  const inside = new Set<PoolClient>();
+  pool.on('connect', client => inside.add(client));
+  pool.on('remove', client => inside.delete(client));
   return {
     ...db,
     pool,
     drop: async () => {
       await pool.end();
+      while (inside.size > 0) {
+        await once(pool, 'remove');
+      }
       await db.drop();
     },
   };
