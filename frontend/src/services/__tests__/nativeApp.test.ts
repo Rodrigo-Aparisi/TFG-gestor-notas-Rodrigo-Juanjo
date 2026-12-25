@@ -1,4 +1,4 @@
-import { fillScreen, isNativeApp } from '../nativeApp';
+import { fillScreen, isNativeApp, openInNotes } from '../nativeApp';
 import { installed } from '../offline/phone';
 
 const inside = (native: boolean) => vi.stubGlobal('Capacitor', { isNativePlatform: () => native });
@@ -11,6 +11,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   document.head.innerHTML = '';
+  window.history.replaceState(null, '', '/');
 });
 
 it('dentro de la app cuenta como instalada y ocupa toda la pantalla', () => {
@@ -29,4 +30,16 @@ it('en el navegador no cambia nada, tampoco con Capacitor en modo web', () => {
     fillScreen();
     expect(viewport()).toBe('width=device-width, initial-scale=1');
   }
+});
+
+it('la app abre en las notas y no en la portada; otra ruta y el navegador se quedan igual', () => {
+  const opens = (native: boolean, path: string) => {
+    inside(native);
+    window.history.replaceState(null, '', path);
+    openInNotes();
+    return window.location.pathname;
+  };
+  expect(opens(true, '/')).toBe('/notes');
+  expect(opens(true, '/inbox')).toBe('/inbox');
+  expect(opens(false, '/')).toBe('/');
 });

@@ -9,11 +9,12 @@ import ReactDOM from 'react-dom/client';
 import './index.css';
 import App from './App';
 import reportWebVitals from './reportWebVitals';
-import { fillScreen } from './services/nativeApp';
+import { fillScreen, openInNotes } from './services/nativeApp';
 import { captureResetToken } from './services/resetToken';
 
 captureResetToken();
 fillScreen();
+openInNotes();
 
 const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);
 

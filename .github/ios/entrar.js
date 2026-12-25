@@ -3,8 +3,11 @@
 (() => {
   const di = texto => console.log(`PRUEBA_IOS ${texto}`);
   const c = window.Capacitor;
-  di(
-    `plataforma=${c?.getPlatform()} nativa=${c?.isNativePlatform()} origen=${window.location.origin} ruta=${window.location.pathname}`
+  // Este guion corre antes que la web: la ruta se mira cuando ella ya ha arrancado.
+  document.addEventListener('DOMContentLoaded', () =>
+    di(
+      `plataforma=${c?.getPlatform()} nativa=${c?.isNativePlatform()} origen=${window.location.origin} ruta=${window.location.pathname}`
+    )
   );
   const escribe = (campo, valor) => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(campo, valor);

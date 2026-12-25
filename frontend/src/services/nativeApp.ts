@@ -13,3 +13,12 @@ export const fillScreen = () => {
   const viewport = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
   if (viewport && isNativeApp()) viewport.content += ', viewport-fit=cover';
 };
+
+/**
+ * Como la web instalada (`start_url` de manifest.json): la app abre en las notas, no en la portada. Se hace
+ * aquí porque `appStartPath` de Capacitor solo admite un fichero que exista, no una ruta de la web.
+ */
+export const openInNotes = () => {
+  if (isNativeApp() && window.location.pathname === '/')
+    window.history.replaceState(null, '', '/notes');
+};
