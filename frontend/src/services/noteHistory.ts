@@ -3,10 +3,14 @@ import { noteSaveError } from '../utils/apiError';
 
 export interface NoteVersion {
   id: string;
-  origin: 'start' | 'edit' | 'restore' | 'before_format';
+  origin: 'start' | 'edit' | 'restore' | 'before_format' | 'proposal';
   author: string | null;
   /** De cuándo era la versión que se recuperó, si esta nació de recuperar otra. */
   restoredFrom: string | null;
+  /** Qué asistente la propuso; nada si la llave ya no existe. */
+  proposedBy?: string | null;
+  /** La escribió por su nivel, sin que la persona la aceptara. */
+  byLevel?: boolean;
   savedAt: string;
 }
 

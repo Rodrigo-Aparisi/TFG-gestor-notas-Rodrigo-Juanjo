@@ -32,6 +32,7 @@ self.addEventListener('push', event => {
     ];
   // Hace lo mismo que tocar el aviso, pero dice qué va a pasar.
   else if (message.kind === 'template') options.actions = [{ action: 'start', title: 'Empezar' }];
+  else if (message.kind === 'proposal') options.actions = [{ action: 'see', title: 'Verla' }];
   event.waitUntil(show(title, options));
 });
 

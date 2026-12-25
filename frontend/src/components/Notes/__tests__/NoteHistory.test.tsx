@@ -131,6 +131,20 @@ describe('ver el historial', () => {
     expect(body).not.toHaveTextContent('img:');
   });
 
+  it('dice qué escribió un asistente y si la persona lo aceptó', async () => {
+    const versions = [
+      version('3', { origin: 'proposal', proposedBy: 'Claude', byLevel: true }),
+      version('2', { origin: 'proposal', proposedBy: 'Claude', byLevel: false }),
+      version('1', { origin: 'proposal', proposedBy: null, byLevel: false }),
+    ];
+    vi.mocked(noteHistory.list).mockResolvedValue({ version: 4, versions });
+    render(<Page save={saved()} />);
+    await open();
+    expect(await screen.findByText('La escribió Claude')).toBeInTheDocument();
+    expect(screen.getByText('Propuesta de Claude, la aceptaste tú')).toBeInTheDocument();
+    expect(screen.getByText('Propuesta de un asistente, la aceptaste tú')).toBeInTheDocument();
+  });
+
   it('la de ahora no se puede recuperar', async () => {
     render(<Page save={saved()} />);
     await open();

@@ -115,6 +115,21 @@ describe('enseñar', () => {
     expect(app.fetch).not.toHaveBeenCalled();
   });
 
+  it('una propuesta lleva "Verla", que abre la página donde se decide', async () => {
+    const app = start();
+    await app.push({
+      kind: 'proposal',
+      tag: 'propuesta-p1',
+      title: 'Claude propone una nota',
+      body: 'Receta de lentejas',
+      url: '/proposals',
+    });
+    expect(app.shown()[0].options.actions).toEqual([{ action: 'see', title: 'Verla' }]);
+    await app.click('see');
+    expect(app.clients.openWindow).toHaveBeenCalledWith('/proposals');
+    expect(app.fetch).not.toHaveBeenCalled();
+  });
+
   it('uno que no se entiende también se enseña: el sistema lo exige', async () => {
     const app = start();
     await app.garbage();
