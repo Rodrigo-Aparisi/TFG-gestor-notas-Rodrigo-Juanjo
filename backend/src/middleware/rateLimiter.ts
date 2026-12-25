@@ -110,6 +110,8 @@ export function createLimiters(
       bucket(c.RATE_LIMIT_LOGIN_IP_MAX, c.RATE_LIMIT_LOGIN_MS, ip, true),
       bucket(c.RATE_LIMIT_LOGIN_MAX, c.RATE_LIMIT_LOGIN_MS, account, true)
     ),
+    // Pedir el reto y entrar cuentan los dos: aquí no hay cuenta por la que contar.
+    passkeyLimiter: bucket(c.RATE_LIMIT_LOGIN_IP_MAX, c.RATE_LIMIT_LOGIN_MS, ip),
     registerLimiter: bucket(c.RATE_LIMIT_REGISTER_MAX, c.RATE_LIMIT_HOUR_MS, ip),
     contactLimiter: bucket(c.RATE_LIMIT_CONTACT_MAX, c.RATE_LIMIT_HOUR_MS, ip),
     passwordResetLimiter: chain(
@@ -151,6 +153,7 @@ const use =
   (req, res, next) =>
     limitsFor(res).handlers[name](req, res, next);
 export const loginLimiter = use('loginLimiter'),
+  passkeyLimiter = use('passkeyLimiter'),
   registerLimiter = use('registerLimiter'),
   passwordResetLimiter = use('passwordResetLimiter'),
   passwordResetValidateLimiter = use('passwordResetValidateLimiter'),

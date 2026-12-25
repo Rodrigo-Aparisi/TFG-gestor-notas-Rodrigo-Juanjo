@@ -254,7 +254,7 @@ export const emailService = {
         html: htmlContent,
       });
       return true;
-    } catch (error) {
+    } catch {
       throw new Error('No se pudo enviar el aviso de passkey');
     }
   },
