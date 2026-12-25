@@ -9,14 +9,20 @@ export interface NoteNow extends NoteText {
   id: string;
   version: number;
 }
+/** El grupo de la nota, si es de uno. */
+export interface OfGroup {
+  group: { id: string; name: string } | null;
+}
 /** Lo que alguien propone o ha hecho en mis notas, como lo cuenta el servidor. Las fechas, en ISO. */
-export interface Proposal {
+export interface Proposal extends OfGroup {
   id: string;
   kind: 'note' | 'change' | 'reminder';
   state: 'waiting' | 'accepted' | 'rejected' | 'undone';
   /** `level`: lo hizo el asistente sin preguntar. */
   decidedBy: 'person' | 'level' | null;
-  /** Un asistente mío, u otra persona que solo puede leer la nota. */
+  /** Quién la decidió o la deshizo, si no fui yo. */
+  decider: string | null;
+  /** Un asistente mío, u otra persona que ve la nota. */
   by: 'assistant' | 'person';
   name: string;
   reason: string | null;
@@ -45,11 +51,11 @@ export interface Proposal {
 }
 
 /** Lo que he propuesto yo a otra persona. Los textos solo vienen mientras espera. */
-export interface MyProposal {
+export interface MyProposal extends OfGroup {
   id: string;
   state: 'waiting' | 'accepted' | 'rejected';
-  /** De quién es la nota. */
-  owner: string;
+  /** A quién espera o quién la decidió. Nada si espera a quien administra el grupo. */
+  owner: string | null;
   reason: string | null;
   title: string | null;
   content: string | null;
@@ -77,9 +83,13 @@ export const proposalService = {
     return { waiting: data?.waiting ?? [], done: data?.done ?? [] };
   },
   mine: async (): Promise<MyProposal[]> => (await api.get('/proposals/mine')).data?.proposals ?? [],
-  /** A quien comparte la nota. Sustituye a la que ya le esperase en ella. */
-  send: async (noteId: string, body: NoteText & { version: number; reason?: string }) => {
-    await api.post(`/proposals/shared/${noteId}`, body);
+  /** A quien comparte la nota, o a quien puede decidir en el grupo. Sustituye a la que ya esperase en ella. */
+  send: async (
+    place: 'shared' | 'group',
+    noteId: string,
+    body: NoteText & { version: number; reason?: string }
+  ) => {
+    await api.post(`/proposals/${place}/${noteId}`, body);
   },
   withdraw: async (id: string) => {
     await api.delete(`/proposals/mine/${id}`);

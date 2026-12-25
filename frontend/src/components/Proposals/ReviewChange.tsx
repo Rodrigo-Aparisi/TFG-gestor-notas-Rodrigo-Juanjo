@@ -102,13 +102,13 @@ export function ReviewChange({ proposal, drafts }: { proposal: Proposal; drafts:
           <p>
             <b>
               {base.read
-                ? 'Has cambiado esta nota después'
+                ? `${proposal.group ? 'Han' : 'Has'} cambiado esta nota después`
                 : 'La nota ya había cambiado cuando lo pidió'}
             </b>
             {typed && 'Lo que guardes sustituye al texto de ahora, que tienes debajo.'}
             {!typed &&
               (base.read
-                ? 'Tus cambios se quedan. Lo que ya no encaja sale apagado.'
+                ? `${proposal.group ? 'Esos' : 'Tus'} cambios se quedan. Lo que ya no encaja sale apagado.`
                 : 'No se sabe qué líneas son tuyas, así que las que saldrían están apagadas.')}
           </p>
         </div>

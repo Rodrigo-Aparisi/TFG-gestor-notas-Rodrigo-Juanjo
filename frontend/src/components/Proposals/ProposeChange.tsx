@@ -12,7 +12,7 @@ import { isTyped, Proposing, Writing } from './useProposing';
 import { useWithdraw } from './useWithdraw';
 import '../../styles/proposals.css';
 
-/** Al pie de una nota que solo puedo leer: proponer un cambio, o el que ya espera. */
+/** Al pie de la nota: proponer un cambio, o el que ya espera. */
 export function ProposeBar({
   owner,
   proposing: { waiting, unsent, ready, begin },
@@ -35,7 +35,7 @@ export function ProposeBar({
   return (
     <div className="propose-bar">
       {waiting && <p>Tu propuesta espera a {owner}</p>}
-      <button ref={button} type="button" className="btn" onClick={begin}>
+      <button ref={button} type="button" className="btn" onClick={() => begin()}>
         {label}
       </button>
       {waiting && (
@@ -54,14 +54,16 @@ export function ProposeBar({
 
 /**
  * El texto de la nota, aparte de los borradores: aquí nada se guarda como edición, solo se envía a
- * su dueño para que decida.
+ * quien decide.
  */
 export function ProposeChange({
+  place,
   noteId,
   owner,
   draft,
   proposing: { change, close, leave },
 }: {
+  place: 'shared' | 'group';
   noteId: string;
   owner: string;
   draft: Writing;
@@ -88,7 +90,7 @@ export function ProposeChange({
     setBusy(true);
     setError('');
     try {
-      await proposalService.send(noteId, {
+      await proposalService.send(place, noteId, {
         version,
         title,
         content,

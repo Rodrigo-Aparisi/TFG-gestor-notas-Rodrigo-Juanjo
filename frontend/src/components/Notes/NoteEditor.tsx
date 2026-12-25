@@ -72,7 +72,7 @@ interface NoteEditorProps<T extends DraftNote> {
   onTogglePin?: () => void;
   onShare?: () => void;
   /** Dónde está el historial de la nota y qué hacer con la que sale de recuperar una versión. */
-  history?: { path: string; onNote: (note: T) => void };
+  history?: { path: string; onNote: (note: T) => void; me?: string };
   /** Carpetas con casilla: en cuáles está la nota. */
   folderMenu?: ActionMenuItem[];
   menu?: ActionMenuItem[];
@@ -407,6 +407,7 @@ export function NoteEditor<T extends DraftNote>({
           blocked={['error', 'conflict'].includes(drafts.state(note.id))}
           flush={save}
           onNote={history.onNote}
+          me={history.me}
           onBack={() => setHistory(null)}
         />
       )}

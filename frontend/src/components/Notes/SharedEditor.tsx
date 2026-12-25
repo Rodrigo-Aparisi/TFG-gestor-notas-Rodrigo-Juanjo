@@ -52,6 +52,7 @@ const SharedEditor: React.FC<SharedEditorProps> = ({
     >
       {draft ? (
         <ProposeChange
+          place="shared"
           noteId={note.id}
           owner={note.shared_by}
           draft={draft}

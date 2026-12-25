@@ -32,7 +32,7 @@ const list = {
   versions: [version('3'), version('2'), version('1', { origin: 'start', author: null })],
 };
 
-const Page = ({ save }: { save: SaveNote<DraftNote> }) => {
+const Page = ({ save, me }: { save: SaveNote<DraftNote>; me?: string }) => {
   const drafts = useNoteDrafts<DraftNote>(save);
   const [note, setNote] = useState<DraftNote>(first);
   return (
@@ -42,7 +42,7 @@ const Page = ({ save }: { save: SaveNote<DraftNote> }) => {
       closing={{ hasImages: () => false, trash: vi.fn() }}
       onClose={vi.fn()}
       onOpenLink={vi.fn()}
-      history={{ path: 'notes/n1', onNote: setNote }}
+      history={{ path: 'notes/n1', onNote: setNote, me }}
     />
   );
 };
@@ -142,6 +142,23 @@ describe('ver el historial', () => {
     expect(await screen.findByText('Propuesta de Marta, la aceptaste tú')).toBeInTheDocument();
     expect(
       screen.getByText('Propuesta de una cuenta eliminada, la aceptaste tú')
+    ).toBeInTheDocument();
+  });
+
+  it('en un grupo dice quién aceptó la propuesta, si no fue quien mira', async () => {
+    const by = { origin: 'proposal', proposedBy: 'Marta', byLevel: false } as const;
+    const versions = [
+      version('3', { ...by, author: 'Bea' }),
+      version('2', { ...by, author: 'Ana' }),
+      version('1', { ...by, author: 'Cuenta eliminada' }),
+    ];
+    vi.mocked(noteHistory.list).mockResolvedValue({ version: 4, versions });
+    render(<Page save={saved()} me="Ana" />);
+    await open();
+    expect(await screen.findByText('Propuesta de Marta, la aceptó Bea')).toBeInTheDocument();
+    expect(screen.getByText('Propuesta de Marta, la aceptaste tú')).toBeInTheDocument();
+    expect(
+      screen.getByText('Propuesta de Marta, la aceptó una cuenta eliminada')
     ).toBeInTheDocument();
   });
 

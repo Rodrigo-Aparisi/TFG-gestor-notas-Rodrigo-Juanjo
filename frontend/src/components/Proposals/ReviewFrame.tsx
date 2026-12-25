@@ -42,6 +42,7 @@ export function ReviewFrame({
         <p>
           <b>
             {proposal.name}, {getTimeAgo(proposal.createdAt)}
+            {proposal.group && `, en ${proposal.group.name}`}
           </b>
           {proposal.reason ?? 'No ha dicho por qué.'}
         </p>

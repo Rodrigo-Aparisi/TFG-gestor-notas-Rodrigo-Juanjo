@@ -11,6 +11,7 @@ import { getFriendlyErrorMessage } from '../utils/errorMessages';
 import { withSaved } from '../utils/savedNote';
 import { addNoteImage, hasNoteImages, imagesSaved, waitingImages } from '../services/noteImages';
 import { attachmentMessage } from '../services/attachments';
+import { onNotesRestored } from '../services/undoTrash';
 
 export const useUserGroups = () => {
   // Estados para grupos y miembros
@@ -126,6 +127,15 @@ export const useUserGroups = () => {
       if (interceptor !== undefined) api.interceptors.response.eject(interceptor);
     };
   }, [fetchUserGroups]);
+
+  // Deshacer un cambio propuesto también cambia la nota del grupo.
+  useEffect(
+    () =>
+      onNotesRestored(() => {
+        if (selectedId.current) void fetchGroupNotes(selectedId.current);
+      }),
+    [fetchGroupNotes]
+  );
 
   // Crear un nuevo grupo
   /** Devuelve el id del grupo creado; quien lo pide decide si lo abre. */

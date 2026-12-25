@@ -4,9 +4,10 @@ import { useProposals } from '../../contexts/ProposalsContext';
 import { proposalName } from './proposalText';
 import '../../styles/phone.css';
 
-/** En Notas, solo si espera alguna: cuántas y de qué van. */
-export function ProposalsStrip() {
-  const { waiting } = useProposals();
+/** Solo si espera alguna: cuántas y de qué van. Dentro de un grupo, las de sus notas. */
+export function ProposalsStrip({ group }: { group?: string }) {
+  const { waiting: all } = useProposals();
+  const waiting = group ? all?.filter(proposal => proposal.group?.id === group) : all;
   if (!waiting?.length) return null;
   return (
     <Link to="/proposals" className="phone-strip">
