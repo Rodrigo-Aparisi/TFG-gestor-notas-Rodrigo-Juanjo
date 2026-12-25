@@ -1,5 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { FaBell, FaEllipsisH, FaPlus, FaStickyNote, FaUsers } from 'react-icons/fa';
+import { useProposals } from '../../contexts/ProposalsContext';
 import { useHold } from '../../hooks/useHold';
 import { ActionMenu } from '../ActionMenu';
 import type { BarProps } from './Navigation';
@@ -10,6 +11,7 @@ const UNDER_MORE: Record<string, string> = {
   '/quick-capture': 'Captura rápida',
   '/phone': 'En este dispositivo',
   '/templates': 'Plantillas',
+  '/proposals': 'Propuestas',
 };
 
 /** La barra inferior del móvil: lo de cada día al alcance del pulgar y el resto en "Más". */
@@ -23,6 +25,7 @@ export function BottomBar({
   const navigate = useNavigate();
   const inReminders = page === '/reminders';
   const hold = useHold(onNewNote, onHoldNew);
+  const { waiting = [], done } = useProposals();
   const current = (path: string) => (page === path ? 'page' : undefined);
   return (
     <nav className="bottom-bar" aria-label="Principal, en el móvil">
@@ -63,6 +66,15 @@ export function BottomBar({
               detail: 'Las tuyas y la de cada día',
               onSelect: () => navigate('/templates'),
             },
+            ...(waiting.length + done.length > 0
+              ? [
+                  {
+                    label: waiting.length ? `Propuestas (${waiting.length})` : 'Propuestas',
+                    detail: 'Lo que un asistente quiere apuntar',
+                    onSelect: () => navigate('/proposals'),
+                  },
+                ]
+              : []),
             { label: 'Papelera', onSelect: () => navigate('/trash') },
             { label: 'Captura rápida', onSelect: () => navigate('/quick-capture') },
             { label: 'En este dispositivo', onSelect: () => navigate('/phone') },
