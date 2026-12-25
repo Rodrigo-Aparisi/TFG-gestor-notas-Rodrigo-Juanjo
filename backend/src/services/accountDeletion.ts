@@ -1,6 +1,6 @@
 import { PoolClient } from 'pg';
 import { attachmentRepository } from '../attachments/runtime';
-import { lockStorage } from '../attachments/repository';
+import { dropEmptyScopes, lockStorage } from '../attachments/repository';
 import { purgeTargets } from '../attachments/purge';
 import { ConflictError, NotFoundError } from '../errors/AppError';
 import { lockAccountGroups } from './groupLocks';
@@ -61,6 +61,7 @@ export async function deleteAccountSafely(userId: string, password: unknown): Pr
     await c.query('DELETE FROM notes WHERE user_id=$1', [userId]);
     await c.query('DELETE FROM group_tasks WHERE user_id=$1', [userId]);
     await c.query('DELETE FROM users WHERE id=$1', [userId]);
+    await dropEmptyScopes(c, scopes);
     return null;
   });
 }
