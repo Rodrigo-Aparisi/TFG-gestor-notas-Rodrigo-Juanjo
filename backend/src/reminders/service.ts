@@ -4,7 +4,7 @@ import { pool } from '../database';
 import { BadRequestError, ConflictError, NotFoundError } from '../errors/AppError';
 import { sessionClock } from '../services/sessionCredentials';
 import { withTransaction } from '../utils/db';
-import { escapeLikeValue } from '../utils/queryHelpers';
+import { escapeLikeValue, plain, plainSql } from '../utils/queryHelpers';
 import { createReminderJobs } from './jobs';
 import { isoWeekday, minGapDays, nextDate, RepeatFrequency, RepeatRule } from './repeat';
 
@@ -151,6 +151,12 @@ export const REMINDERS_OF_USER = `
 /** Con hora vence al llegar; todo el día, al acabar el día en Madrid. */
 const expired = (now: string) => `CASE WHEN r.has_time IS TRUE THEN r.date_time ${MADRID} <= ${now}
   ELSE r.date_time::date < (${now}::timestamptz ${MADRID})::date END`;
+
+/** Donde se busca: título, descripción, pasos y el nombre de su nota (o la línea que hace de título). */
+const WRITTEN = plainSql(`concat_ws(E'\\n',r.title,r.description,
+  (SELECT string_agg(step->>'text',E'\\n') FROM jsonb_array_elements(r.steps) step),
+  CASE WHEN n.is_deleted IS NOT TRUE THEN COALESCE(NULLIF(btrim(n.title),''),
+    split_part(ltrim(n.content,E' \\t\\r\\n'),E'\\n',1)) END)`);
 
 const notFound = () => new NotFoundError('Recordatorio no encontrado');
 const inPast = () =>
@@ -799,13 +805,18 @@ export function createReminderService(db: Pool, clock: () => Date = () => sessio
       return rows;
     },
 
+    /** Con todas las palabras, en cualquier orden y sin mirar acentos. */
     async search(userId: string, text: string, from?: Date, to?: Date): Promise<Reminder[]> {
+      const words = plain(text)
+        .trim()
+        .split(/\s+/)
+        .map(word => `%${escapeLikeValue(word)}%`);
       const { rows } = await db.query<Reminder>(
-        `${REMINDERS_OF_USER} AND (r.title ILIKE $2 OR r.description ILIKE $2)
+        `${REMINDERS_OF_USER} AND ${WRITTEN} LIKE ALL($2::text[])
          AND ($3::timestamptz IS NULL OR r.date_time >= $3::timestamptz ${MADRID})
          AND ($4::timestamptz IS NULL OR r.date_time < $4::timestamptz ${MADRID})
          ORDER BY r.date_time,r.id`,
-        [userId, `%${escapeLikeValue(text)}%`, from ?? null, to ?? null]
+        [userId, words, from ?? null, to ?? null]
       );
       return rows;
     },

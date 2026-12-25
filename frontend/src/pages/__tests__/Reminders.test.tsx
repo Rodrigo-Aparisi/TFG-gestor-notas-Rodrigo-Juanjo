@@ -210,8 +210,11 @@ describe('crear rápido', () => {
         })
       );
       await show();
+      const heard = screen.getByRole('status', { name: 'Fecha entendida' });
+      expect(heard).toBeEmptyDOMElement();
       await write('Llamar al taller mañana a las 9');
       expect(button('Día: Mañana, 09:00')).toBeVisible();
+      expect(heard).toHaveTextContent('Mañana, 09:00');
       await write('{Enter}');
       expect(created()).toEqual({
         title: 'Llamar al taller',
@@ -231,6 +234,7 @@ describe('crear rápido', () => {
       await write('Leer Mañana');
       await userEvent.click(button('Dejar la fecha como texto'));
       expect(button('Día: Hoy')).toBeVisible();
+      expect(screen.getByRole('status', { name: 'Fecha entendida' })).toBeEmptyDOMElement();
       expect(screen.getByRole('textbox', { name: 'Nuevo recordatorio' })).toHaveFocus();
       await write(' de Ana');
       expect(button('Día: Hoy')).toBeVisible();
@@ -621,6 +625,22 @@ it('el buscador mira también pasos y notas, sin tildes, y suma lo que tiene el 
   await userEvent.keyboard('{Escape}');
   expect(screen.getByLabelText('Buscar en recordatorios')).toHaveValue('');
   expect(await screen.findByRole('checkbox', { name: 'Completar: Otra cosa' })).toBeVisible();
+});
+
+it('el buscador no pide las palabras seguidas ni en orden', async () => {
+  api.getPending.mockResolvedValue({
+    reminders: [
+      reminder('Viaje', { steps: [{ id: '1', text: 'Reservar avión', done: false }] }),
+      reminder('Viaje en tren'),
+    ],
+    more: false,
+  });
+  await show();
+  await userEvent.type(screen.getByLabelText('Buscar en recordatorios'), 'avion viaje');
+  await waitFor(() =>
+    expect(screen.queryByRole('checkbox', { name: 'Completar: Viaje en tren' })).toBeNull()
+  );
+  expect(screen.getByRole('checkbox', { name: 'Completar: Viaje' })).toBeInTheDocument();
 });
 
 describe('lista o semana', () => {

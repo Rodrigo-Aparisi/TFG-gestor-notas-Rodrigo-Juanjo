@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { beforeEach, afterEach, it, expect, vi } from 'vitest';
-import NoteSort, { initialNoteFilters } from '../NoteSort';
+import NoteSort, { filterNotes, initialNoteFilters } from '../NoteSort';
 import DateFilter from '../DateFilter';
 import { Note } from '../../../types';
 import { noteService } from '../../../services/api';
@@ -22,24 +22,33 @@ afterEach(() => {
   vi.useRealTimers();
   localStorage.clear();
 });
-it('N7 ordena por modificación y mantiene las fijadas en otros órdenes', async () => {
-  const filtered = vi.fn();
-  const view = render(<NoteSort notes={notes} onNotesFiltered={filtered} />);
-  await waitFor(() => expect(filtered).toHaveBeenLastCalledWith(notes));
-  view.rerender(
-    <NoteSort notes={[notes[0], { ...notes[1], is_pinned: true }]} onNotesFiltered={filtered} />
+/** Los filtros y lo que sale con ellos, como en la página Notas. */
+function Page({ notes }: { notes: Note[] }) {
+  const [filters, setFilters] = React.useState(initialNoteFilters);
+  return (
+    <>
+      <NoteSort notes={notes} filters={filters} onFiltersChange={setFilters} />
+      <output>{filterNotes(notes, filters).map(note => note.id)}</output>
+    </>
   );
-  await waitFor(() => expect(filtered.mock.lastCall?.[0][0].id).toBe('b'));
+}
+const shown = () => screen.getByRole('status').textContent;
+it('N7 ordena por modificación y mantiene las fijadas en otros órdenes', async () => {
+  const view = render(<Page notes={notes} />);
+  await act(async () => {});
+  expect(shown()).toBe('ab');
+  view.rerender(<Page notes={[notes[0], { ...notes[1], is_pinned: true }]} />);
+  expect(shown()).toBe('ba');
 });
 it('N3 mantiene búsqueda al refrescar y vacía resultados al borrar la última', async () => {
-  const filtered = vi.fn();
-  const view = render(<NoteSort notes={notes} onNotesFiltered={filtered} />);
-  await waitFor(() => expect(filtered).toHaveBeenCalled());
+  const view = render(<Page notes={notes} />);
+  await act(async () => {});
   fireEvent.change(screen.getByPlaceholderText('Buscar en notas...'), {
     target: { value: 'Alfa' },
   });
-  view.rerender(<NoteSort notes={[]} onNotesFiltered={filtered} />);
-  await waitFor(() => expect(filtered).toHaveBeenLastCalledWith([]));
+  expect(shown()).toBe('a');
+  view.rerender(<Page notes={[]} />);
+  expect(shown()).toBe('');
   expect(screen.getByPlaceholderText('Buscar en notas...')).toHaveValue('Alfa');
 });
 it('N8 desde enero 31 avanza a febrero', () => {
@@ -82,18 +91,16 @@ it('G5 un rango activo muestra indicador y permite limpiarlo tras montar', () =>
 });
 
 it('el primer clic en Título ordena de la A a la Z y el segundo al revés', async () => {
-  const filtered = vi.fn();
-  render(<NoteSort notes={[notes[1], notes[0]]} onNotesFiltered={filtered} />);
+  render(<Page notes={[notes[1], notes[0]]} />);
+  await act(async () => {});
   const byTitle = () => {
     fireEvent.click(screen.getByRole('button', { name: /^Ordenar notas/ }));
     return screen.getByRole('menuitem', { name: 'Por título' });
   };
-  await waitFor(() => expect(filtered).toHaveBeenCalled());
-  const ids = () => (filtered.mock.lastCall?.[0] as Note[]).map(n => n.id);
   fireEvent.click(byTitle());
-  await waitFor(() => expect(ids()).toEqual(['a', 'b']));
+  await waitFor(() => expect(shown()).toBe('ab'));
   fireEvent.click(byTitle());
-  await waitFor(() => expect(ids()).toEqual(['b', 'a']));
+  await waitFor(() => expect(shown()).toBe('ba'));
 });
 it('U10 el filtro de fecha explica cómo elegir un día o un rango', () => {
   render(<DateFilter notes={notes} onDateFilter={vi.fn()} onClearFilter={vi.fn()} />);
@@ -110,11 +117,7 @@ it('el botón de ordenar dice el orden que hay puesto', async () => {
   await waitFor(() => expect(button).toHaveAccessibleName('Ordenar notas: Por título, ascendente'));
 });
 it('Escape y la equis vacían la búsqueda y dejan el cursor en ella', async () => {
-  function Harness() {
-    const [filters, setFilters] = React.useState(initialNoteFilters);
-    return <NoteSort notes={notes} filters={filters} onFiltersChange={setFilters} />;
-  }
-  render(<Harness />);
+  render(<Page notes={notes} />);
   await act(async () => {});
   const search = screen.getByRole('textbox', { name: 'Buscar en notas' });
   search.focus();
