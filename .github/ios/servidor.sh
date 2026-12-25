@@ -7,6 +7,8 @@ cd "$(dirname "$0")/../../backend"
 export NODE_ENV=development PORT=3001 ALLOWED_ORIGINS=capacitor://localhost APP_URL=http://localhost:3001
 JWT_SECRET=$(openssl rand -hex 32)
 export JWT_SECRET
+# Sin esto el servidor rechaza todas las imágenes (503) antes de recibirlas. Los mismos valores que las pruebas e2e.
+export ATTACHMENTS_BUDGET_BYTES=10737418240 ATTACHMENTS_FREE_RESERVE_BYTES=1048576 ATTACHMENTS_BACKUP_SAME_DEVICE=false
 node dist/migrate.js
 adaptador=()
 [ -e /proc/self/fd ] || adaptador=(--require "$PWD/../.github/ios/proc-en-mac.cjs")
@@ -22,4 +24,8 @@ pide "$api/auth/register" -o /dev/null \
 llave=$(pide "$api/auth/login" -d "{\"email\":\"$PRUEBA_CORREO\",\"password\":\"$PRUEBA_CLAVE\"}" | jq -er .token)
 pide "$api/notes" -o /dev/null -H "Authorization: Bearer $llave" \
   -d "{\"title\":\"$PRUEBA_NOTA\",\"content\":\"Escrita en el servidor y leída desde la app.\"}"
+# Si el servidor no puede guardar imágenes, mejor saberlo aquí que tras media hora de simulador.
+curl -sS --fail-with-body "$api/notes/upload-image" -H 'X-Requested-With: XMLHttpRequest' \
+  -H 'Origin: capacitor://localhost' -H "Authorization: Bearer $llave" \
+  -F 'image=@../frontend/public/sandalias_aladas.png;type=image/png' >/dev/null
 echo "Servidor listo"

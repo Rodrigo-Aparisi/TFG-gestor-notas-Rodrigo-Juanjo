@@ -43,6 +43,7 @@ final class CompartirTests: XCTestCase {
         photos.element(boundBy: photos.count - 1).tap()
         XCTAssertTrue(tap(["Share", "Compartir"]), "Fotos no enseña Compartir")
         try share(adding: "Foto de prueba", capture: "compartir-foto")
+        dismissSystemAlert()
         olympus.launch()
         assertArrived(capture: "bandeja-foto")
     }
@@ -61,17 +62,25 @@ final class CompartirTests: XCTestCase {
         field.tap()
         field.typeText(line + "\n")
         XCTAssertTrue(tap(["Guardar en la bandeja"]))
-        XCTAssertTrue(element("Guardado", in: otherApp).waitForExistence(timeout: 10), "No se ha guardado")
-        XCTAssertTrue(field.waitForNonExistence(timeout: 10))
+        // "Guardado" se ve un momento y a un Mac cargado se le escapa. Si falla, la hoja se queda abierta con el error.
+        XCTAssertTrue(field.waitForNonExistence(timeout: 30), "No se ha guardado")
     }
 
     private func assertArrived(capture name: String) {
         let notice = olympus.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS '1 captura guardada en la bandeja'")).firstMatch
+        dismissSystemAlert()
         XCTAssertTrue(notice.waitForExistence(timeout: 60), "No ha llegado a la bandeja")
         capture(name)
         // Que dé tiempo a mandarlo al servidor antes de que la prueba cierre la app.
         Thread.sleep(forTimeInterval: 8)
+    }
+
+    /// Fotos pide permiso para avisar cuando le parece, y su cartel puede salir encima de Olympus.
+    private func dismissSystemAlert() {
+        let refuse = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons
+            .matching(NSPredicate(format: "label IN %@", ["Don’t Allow", "Don't Allow", "No permitir"])).firstMatch
+        if refuse.waitForExistence(timeout: 3) { refuse.tap() }
     }
 
     private func element(_ label: String, in place: XCUIElement) -> XCUIElement {
