@@ -125,14 +125,16 @@ export function assignTask(
 ): TextEdit {
   const from = lineStart(text, at);
   const to = lineEnd(text, at);
-  let left = text.slice(from, at);
-  let right = text.slice(at, to);
+  // Con el cursor dentro de la viñeta o de la sangría se escribe detrás de ellas.
+  const { kind, prefix } = lineAt(text, at);
+  const indent = /^[ \t]*/.exec(text.slice(from, to))?.[0] ?? '';
+  const cut = Math.max(at, from + (prefix || indent).length);
+  let left = text.slice(from, cut);
+  let right = text.slice(cut, to);
   const typed = endsInAt(left);
   if (typed) left = left.slice(0, -1);
-  if (id && lineAt(text, at).kind !== 'task') {
-    const { kind, prefix } = parseLine(left + right);
-    const lead = /^[ \t]*/.exec(left)?.[0] ?? '';
-    left = `${lead}- [ ] ${left.slice(kind === 'text' ? lead.length : prefix.length)}`;
+  if (id && kind !== 'task') {
+    left = `${indent}- [ ] ${left.slice((prefix || indent).length)}`;
   }
   const mark = id ? personTo(id, due) : '';
   const [old] = peopleIn(left + right);

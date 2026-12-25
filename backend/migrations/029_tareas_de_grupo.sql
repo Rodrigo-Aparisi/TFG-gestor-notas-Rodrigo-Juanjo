@@ -14,6 +14,17 @@ CREATE TABLE IF NOT EXISTS group_tasks (
 );
 CREATE INDEX IF NOT EXISTS group_tasks_persona ON group_tasks(user_id, done, due);
 
+-- Lo que se quitó hace poco de una nota y ya se había avisado: cortar una tarea y pegarla en otro
+-- sitio son dos guardados, y sin esto el segundo parecería una tarea nueva.
+CREATE TABLE IF NOT EXISTS group_tasks_gone (
+  group_note_id uuid NOT NULL REFERENCES group_notes(id) ON DELETE CASCADE,
+  -- Sin clave ajena, por lo mismo que en group_tasks.
+  user_id uuid NOT NULL,
+  text text NOT NULL,
+  gone_at timestamptz NOT NULL,
+  PRIMARY KEY (group_note_id, user_id, text)
+);
+
 ALTER TABLE push_settings ADD COLUMN IF NOT EXISTS tasks boolean NOT NULL DEFAULT true;
 
 ALTER TABLE push_jobs DROP CONSTRAINT IF EXISTS push_jobs_kind_check;
