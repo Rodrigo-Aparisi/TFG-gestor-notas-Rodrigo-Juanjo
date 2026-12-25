@@ -57,20 +57,23 @@ router.post(
 const putImage: RequestHandler = async (req, res, next) => {
   try {
     const spot = spotOf(req.user!.id, req.params.id, req.params.noteId, req.params.place);
-    let state = await startImage(spot);
-    if (state === 'missing') {
+    const start = await startImage(spot);
+    if (typeof start === 'string') {
+      res.json({ state: start });
+      return;
+    }
+    if (!start.stored) {
       if (!req.is(['image/jpeg', 'image/png', 'image/webp', 'image/gif'])) {
         throw new AttachmentError('ATTACHMENT_FORMAT');
       }
       await limitsFor(res).decode(spot.userId, async () => {
-        const place = await reserveImage(spot);
+        const place = await reserveImage(spot, start.imageId);
         await uploadPipeline(attachmentRepository(), getUploadsDir(), place, () =>
           receiveRawImage(req)
         );
       });
-      state = 'stored';
     }
-    res.json({ state: state === 'stored' ? await placeImage(spot) : state });
+    res.json({ state: await placeImage(spot, start.imageId) });
   } catch (error) {
     const image = attachmentFailure(error);
     if (res.headersSent || res.destroyed) {

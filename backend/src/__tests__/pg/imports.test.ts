@@ -160,6 +160,19 @@ it('las imágenes entran una vez, siguen tras un corte y la quitada no vuelve', 
   expect((await image(id, note, 10)).status).toBe(400);
 });
 
+it('una imagen que no llegó entera entra al repetirla, y si luego se quita no vuelve', async () => {
+  const { id } = await open();
+  const [note] = idsOf(await send(id, some(1)));
+  for (let i = 0; i < 4; i++) {
+    expect((await image(id, note, 0, png.subarray(0, 20))).status).toBe(400);
+  }
+  expect((await image(id, note).expect(200)).body.state).toBe('attached');
+  expect((await image(id, note).expect(200)).body.state).toBe('attached');
+  expect(await sql('SELECT 1 FROM note_attachments WHERE note_id=$1', [note])).toHaveLength(1);
+  await sql('DELETE FROM note_attachments WHERE note_id=$1', [note]);
+  expect((await image(id, note).expect(200)).body.state).toBe('removed');
+});
+
 it('otra cuenta ni ve, ni toca, ni deduce nada', async () => {
   const { id, folderId } = await open();
   const [note] = idsOf(await send(id, some(1)));
