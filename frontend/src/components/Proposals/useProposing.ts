@@ -52,7 +52,8 @@ export function useProposing(note: SharedNote) {
     ready: !!mine,
     draft: open ? draft : undefined,
     begin: () => {
-      keep(kept ?? start(note, waiting));
+      // Lo guardado sin nada escrito puede ser de una nota que ya ha cambiado: se empieza de nuevo.
+      keep(kept && isTyped(kept) ? kept : start(note, waiting));
       setOpen(true);
     },
     change: (fields: Partial<Writing>) => {

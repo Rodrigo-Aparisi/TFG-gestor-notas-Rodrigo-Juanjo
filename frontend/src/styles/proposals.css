@@ -250,6 +250,11 @@ a.proposal-card:hover {
   flex: 1 1 140px;
 }
 
+/* Solo agrupa para desactivarlos a la vez mientras se envía. */
+.propose-fields {
+  display: contents;
+}
+
 .proposal-field {
   display: block;
   margin-bottom: 14px;

@@ -109,7 +109,7 @@ export async function sendProposal(
       throw new ConflictError('Ya puedes editar esta nota: cámbiala tú', 'CAN_EDIT');
     }
     if (note.version !== version) {
-      throw new NoteChangedError(projectSharedNote({ ...note }));
+      throw new NoteChangedError(projectSharedNote({ ...note, content: note.content ?? '' }));
     }
     checkChange(note, title, content);
     const now = sessionClock.now();

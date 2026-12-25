@@ -52,7 +52,7 @@ test('proponer un cambio en una nota de solo lectura y verlo aceptado', async ({
     await theirs.getByRole('button', { name: 'Proponer un cambio' }).click();
     const form = theirs.locator('.propose');
     await expect(form.getByRole('heading', { name: 'Proponer un cambio' })).toBeFocused();
-    await form.getByLabel('Texto', { exact: true }).fill('Tortilla\nEnsalada\nHelado');
+    await form.getByRole('textbox', { name: 'Texto' }).fill('Tortilla\nEnsalada\nHelado');
     await form.getByLabel('Por qué (opcional)').fill('Falta el postre');
     await theirs.screenshot({ path: 'test-results/personas-proponer-movil.png' });
     await expectInsideOf(theirs, '.propose button', '.propose');
@@ -64,7 +64,7 @@ test('proponer un cambio en una nota de solo lectura y verlo aceptado', async ({
     await form.getByRole('button', { name: 'Cancelar' }).click();
     const sure = theirs.getByRole('dialog', { name: 'Descartar la propuesta' });
     await sure.getByRole('button', { name: 'Cancelar' }).click();
-    await expect(form.getByLabel('Texto', { exact: true })).toHaveValue(
+    await expect(form.getByRole('textbox', { name: 'Texto' })).toHaveValue(
       'Tortilla\nEnsalada\nHelado'
     );
 
