@@ -1,5 +1,6 @@
 import { PoolClient } from 'pg';
 import { IMAGE, LINK, noteName } from '../export/noteFile';
+import { namePeople } from '../tasks/read';
 import { FOLDER_SEEN, KeyScope, NOTE_SEEN } from '../noteAccess';
 
 /** Lo que se lee en lugar de un enlace: el id de una nota que la llave no ve tampoco se da. */
@@ -98,7 +99,9 @@ const START = 2000;
 
 /** Un trozo de nota sin los ids de sus enlaces, tampoco los que el corte dejó a medias. */
 function fragmentOf(n: { fragment: string | null; before: boolean; after: boolean }): string {
-  let text = (n.fragment ?? '').replace(IMAGE, PICTURE).replace(LINK, ELSEWHERE);
+  let text = namePeople(n.fragment ?? '', () => '@alguien')
+    .replace(IMAGE, PICTURE)
+    .replace(LINK, ELSEWHERE);
   if (n.before) {
     text = text.replace(CUT_START, '');
   }

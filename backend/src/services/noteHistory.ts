@@ -1,6 +1,7 @@
 import { PoolClient } from 'pg';
 import { NotFoundError } from '../errors/AppError';
 import { enqueueShared } from '../push/shared';
+import { syncTasks } from '../tasks/sync';
 
 /**
  * Historial de las notas. La versión más reciente es siempre igual al texto actual, así que guardar
@@ -142,6 +143,9 @@ export async function startHistory(
   const text = { title: note.title, content: note.content ?? '' };
   const origin = proposal ? 'proposal' : 'edit';
   await insertVersion(c, target, text, { origin, author, peak: whole(text).length, proposal });
+  if (target.kind === 'group') {
+    await syncTasks(c, target.id, author, note.content);
+  }
 }
 
 /** Bloquea la nota y, si algo la cambió sin apuntarlo, apunta su texto antes de seguir. */
@@ -186,6 +190,9 @@ export async function saveNoteText(
     [target.id, title, content]
   );
   await enqueueShared(c, 'shared_changed', target, author);
+  if (target.kind === 'group') {
+    await syncTasks(c, target.id, author, content);
+  }
   const text = { title, content: content ?? '' };
   if (how.restoredFrom || how.proposal) {
     const origin = how.proposal ? 'proposal' : 'restore';

@@ -4,7 +4,7 @@ import { PushOptions } from './transport';
 
 /** Lo que recibe el service worker. `token` solo va en los recordatorios: vale para sus botones. */
 export interface PushMessage {
-  kind: 'reminder' | 'digest' | 'shared' | 'template' | 'proposal' | 'test';
+  kind: 'reminder' | 'digest' | 'shared' | 'template' | 'proposal' | 'task' | 'test';
   tag: string;
   title: string;
   body: string;
@@ -208,6 +208,37 @@ export function proposalNotice(
       url: '/proposals',
     },
     options: { ttl: DAY_S, urgency: 'normal', topic: id.replace(/-/g, '') },
+  };
+}
+
+export interface TaskContent {
+  noteId: string;
+  title: string | null;
+  /** `null`: cuenta borrada o varias personas. */
+  actor: string | null;
+  group: string;
+  /** Las que le quedan sin hacer en esa nota. */
+  count: number;
+}
+/** Quién, dónde y en qué nota. Lo que hay que hacer se ve al entrar. */
+export function taskNotice(
+  { noteId, title, actor, group, count }: TaskContent,
+  showTitle: boolean
+): PushNotice {
+  const who = clip(actor, 60);
+  const what = `${count === 1 ? 'una tarea' : 'tareas'} en ${clip(group, 60)}`;
+  return {
+    message: {
+      kind: 'task',
+      tag: `tareas-${noteId}`,
+      title: showTitle
+        ? `${who ? `${who} te ha` : 'Te han'} asignado ${what}`
+        : 'Tienes una tarea nueva',
+      body: showTitle ? titled(title, 200) : HIDDEN,
+      url: '/day',
+    },
+    // El de la nota cambiada usa su id entero, y uno no debe tapar al otro. Caben 32 caracteres.
+    options: { ttl: DAY_S, urgency: 'normal', topic: `t${noteId.replace(/-/g, '').slice(1)}` },
   };
 }
 

@@ -471,7 +471,7 @@ it('sin sesión, sin la cabecera contra CSRF o con una llave, las rutas no abren
   expect(await withText('x')).toEqual([]);
 });
 
-it('la 026 se puede repetir', async () => {
+it('la 026 y la 029 se pueden repetir', async () => {
   const rules = () =>
     sql(
       `SELECT conrelid::regclass::text AS t,conname,pg_get_constraintdef(oid) AS rule FROM pg_constraint
@@ -479,6 +479,9 @@ it('la 026 se puede repetir', async () => {
       ORDER BY 1,2`
     );
   const before = await rules();
-  await sql(readFileSync(join(__dirname, '../../../migrations/026_propuestas.sql'), 'utf8'));
+  // La 029 amplía una regla de la 026: se repiten las dos, en su orden.
+  for (const file of ['026_propuestas.sql', '029_tareas_de_grupo.sql']) {
+    await sql(readFileSync(join(__dirname, '../../../migrations', file), 'utf8'));
+  }
   expect(await rules()).toEqual(before);
 });

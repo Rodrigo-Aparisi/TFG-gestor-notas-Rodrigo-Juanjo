@@ -172,7 +172,19 @@ async function index(client: PoolClient, user: string, limit?: AbortSignal) {
   const shared = (await client.query<Row>(SHARED, [user])).rows;
   limit?.throwIfAborted();
   const group = (await client.query<GroupRow>(GROUP, [user])).rows;
-  return { folders, items: place(folders, own, shared, group) };
+  limit?.throwIfAborted();
+  const members = await client.query<{ groupId: string; id: string; name: string }>(
+    `SELECT m.group_id AS "groupId",u.id,u.username AS name
+     FROM group_members me JOIN group_members m ON m.group_id=me.group_id
+     JOIN users u ON u.id=m.user_id WHERE me.user_id=$1`,
+    [user]
+  );
+  return {
+    folders,
+    items: place(folders, own, shared, group),
+    /** Los nombres de quienes están ahora en cada grupo. */
+    members: new Map(members.rows.map(m => [`${m.groupId} ${m.id}`, m.name])),
+  };
 }
 
 /** Lo que ocupará la copia, para enseñarlo antes de bajarla. */
@@ -202,7 +214,7 @@ export async function collect(
   try {
     const manifest = (json = await Spool.open());
     return await readOnly(db, async client => {
-      const { folders, items } = await index(client, user, limit);
+      const { folders, items, members } = await index(client, user, limit);
       const images = (await findImages(client, user, now, items, limit)).map(
         ({ bytes: _bytes, ...image }) => image
       );
@@ -233,7 +245,11 @@ export async function collect(
             const { id, title, color, author, shared, folderIds, pinned, created, updated } = item;
             const properties = { id, title, color, author, shared, pinned, created, updated };
             const content = contents.get(id) ?? '';
-            const linked = linkedBody(content, link => byId.get(link));
+            const linked = linkedBody(
+              content,
+              link => byId.get(link),
+              person => members.get(`${item.groupId} ${person}`)
+            );
             const { body, rest } = placedImages(linked, item.path, item.images);
             const file = noteFile(
               { ...properties, folders: folderIds?.map(folder => folderNames.get(folder)!) },

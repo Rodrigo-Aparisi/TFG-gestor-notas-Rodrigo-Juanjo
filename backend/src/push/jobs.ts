@@ -9,13 +9,21 @@ import {
   ReminderContent,
   SharedContent,
   ProposalContent,
+  TaskContent,
   TemplateContent,
 } from './content';
 import { PushTarget } from './transport';
 
 export interface PushJob {
   id: string;
-  kind: 'reminder' | 'digest' | 'shared_new' | 'shared_changed' | 'template' | 'proposals';
+  kind:
+    | 'reminder'
+    | 'digest'
+    | 'shared_new'
+    | 'shared_changed'
+    | 'template'
+    | 'proposals'
+    | 'task_assigned';
   user_id: string;
   reminder_id: string | null;
   note_id: string | null;
@@ -212,6 +220,24 @@ export function createPushJobs(db: Pool, clock: () => Date = () => sessionClock.
                SELECT 1 FROM shared_notes x WHERE x.note_id=n.id AND x.shared_with_id=j.user_id))
              ELSE EXISTS(SELECT 1 FROM group_members m WHERE m.group_id=g.group_id AND m.user_id=j.user_id)
            END`,
+        held(job)
+      );
+      return result.rows[0] || null;
+    },
+
+    /** Las que le quedan ahora en esa nota: si ya no le toca ninguna, o salió del grupo, nada. */
+    async readTasks(job: PushJob): Promise<(TaskContent & { showTitle: boolean }) | null> {
+      const result = await db.query<TaskContent & { showTitle: boolean }>(
+        `SELECT n.id AS "noteId",n.title,u.username AS actor,g.name AS "group",
+           s.show_title AS "showTitle",t.count
+         FROM push_jobs j JOIN push_settings s ON s.user_id=j.user_id
+         JOIN group_notes n ON n.id=j.group_note_id
+         JOIN user_groups g ON g.id=n.group_id
+         JOIN group_members m ON m.group_id=g.id AND m.user_id=j.user_id
+         LEFT JOIN users u ON u.id=j.actor_id
+         CROSS JOIN LATERAL (SELECT count(*)::int AS count FROM group_tasks x
+           WHERE x.group_note_id=n.id AND x.user_id=j.user_id AND NOT x.done) t
+         WHERE ${HELD} AND s.tasks AND t.count>0`,
         held(job)
       );
       return result.rows[0] || null;

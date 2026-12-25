@@ -9,6 +9,7 @@ import {
   PushNotice,
   reminderNotice,
   sharedNotice,
+  taskNotice,
   templateNotice,
 } from './content';
 import { PushDevice, PushJob, PushJobs, pushJobs } from './jobs';
@@ -138,6 +139,10 @@ async function otherNotice(jobs: PushJobs, job: PushJob): Promise<PushNotice | n
   if (job.kind === 'proposals') {
     const proposal = await jobs.readProposal(job);
     return proposal && proposalNotice(proposal, proposal.showTitle);
+  }
+  if (job.kind === 'task_assigned') {
+    const tasks = await jobs.readTasks(job);
+    return tasks && taskNotice(tasks, tasks.showTitle);
   }
   const shared = await jobs.readShared(job);
   return shared && job.kind !== 'reminder'

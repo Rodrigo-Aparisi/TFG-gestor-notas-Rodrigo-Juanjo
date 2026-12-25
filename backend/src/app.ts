@@ -13,6 +13,7 @@ import userGroupRoutes from './routes/userGroupsRoutes';
 import accountRoutes from './routes/accountRoutes';
 import pushRoutes from './routes/pushRoutes';
 import proposalRoutes from './proposals/route';
+import taskRoutes from './tasks/route';
 import templateRoutes from './routes/templateRoutes';
 import reminderRoutes from './routes/reminderRoutes';
 import contactRoutes from './routes/contact';
@@ -142,6 +143,7 @@ export function createApp(
   app.use('/api/push', pushRoutes);
   app.use('/api/templates', templateRoutes);
   app.use('/api/proposals', proposalRoutes);
+  app.use('/api/tasks', taskRoutes);
   app.use('/api/contact', contactRoutes);
   app.use('/api/password', passwordRoutes);
 

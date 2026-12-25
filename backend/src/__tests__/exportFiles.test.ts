@@ -47,6 +47,7 @@ it('una nota sin título se llama como su primera línea con texto', () => {
   expect(name(`Ver [[${id}]]`)).toBe('Ver Receta');
   expect(name(`![[img:${id}]]\nPlano ![[img:${id}]]`)).toBe('Plano');
   expect(name(' \n')).toBe('Nota vacía');
+  expect(name(`- [ ] Pan [[@${id}|2027-01-02]]`)).toBe('Pan @alguien');
 });
 
 it('los enlaces van por ruta y los que apuntan fuera de la copia se dicen', () => {
@@ -56,6 +57,15 @@ it('los enlaces van por ruta y los que apuntan fuera de la copia se dicen', () =
   );
   expect(linkedBody(`[[${id}]] y [[otra cosa]]`, () => undefined)).toBe(
     'nota que no está en esta copia y [[otra cosa]]'
+  );
+});
+
+it('de una tarea se dice de quién es y para cuándo, y de quien no se sabe el nombre, nada', () => {
+  const other = id.replace('a', 'b');
+  const text = `- [ ] Pan [[@${id.toUpperCase()}|2027-01-02]]\n- [ ] Vino [[@${other}]]`;
+  const nameOf = (key: string) => (key === id ? 'marta' : undefined);
+  expect(linkedBody(text, () => undefined, nameOf)).toBe(
+    '- [ ] Pan @marta (2027-01-02)\n- [ ] Vino @alguien'
   );
 });
 

@@ -73,6 +73,7 @@ it('activar deja los ajustes de serie y dice cuál es este aparato', async () =>
     digest: true,
     sharedNew: true,
     sharedChanged: false,
+    tasks: true,
     showTitle: true,
   });
   expect(state.devices).toMatchObject([

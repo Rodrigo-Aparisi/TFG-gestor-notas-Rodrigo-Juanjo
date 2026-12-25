@@ -29,6 +29,7 @@ export const pushSettingsSchema = z
     digest: z.boolean(),
     sharedNew: z.boolean(),
     sharedChanged: z.boolean(),
+    tasks: z.boolean(),
     showTitle: z.boolean(),
   })
   .partial()
