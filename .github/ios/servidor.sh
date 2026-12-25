@@ -8,7 +8,9 @@ export NODE_ENV=development PORT=3001 ALLOWED_ORIGINS=capacitor://localhost APP_
 JWT_SECRET=$(openssl rand -hex 32)
 export JWT_SECRET
 node dist/migrate.js
-nohup node dist/index.js >"$SERVIDOR_LOG" 2>&1 &
+adaptador=()
+[ -e /proc/self/fd ] || adaptador=(--require "$PWD/../.github/ios/proc-en-mac.cjs")
+nohup node ${adaptador[@]+"${adaptador[@]}"} dist/index.js >"$SERVIDOR_LOG" 2>&1 &
 api=http://localhost:3001/api
 for _ in $(seq 30); do curl -fsS "$api/health" >/dev/null 2>&1 && break; sleep 1; done
 curl -fsS "$api/health" >/dev/null

@@ -43,11 +43,14 @@ final class RecorridoTests: XCTestCase {
         capture("recorrido-5-menu")
         web("Papelera").tap()
         settle("recorrido-6-papelera")
-        for (index, screen) in ["Semana", "Plantillas", "En este dispositivo", "Mi cuenta"].enumerated() {
-            openMenu()
-            let title = screen == "Mi cuenta" ? "Configuración" : screen
-            visit(screen, shows: title, capture: "recorrido-\(index + 7)-\(screen.filter(\.isLetter).lowercased())")
-        }
+        openMenu()
+        visit("Semana", shows: "Semana", capture: "recorrido-7-semana")
+        openMenu()
+        visit("Plantillas Las tuyas y la de cada día", shows: "Plantillas", capture: "recorrido-8-plantillas")
+        openMenu()
+        visit("En este dispositivo", shows: "En este dispositivo", capture: "recorrido-9-dispositivo")
+        openMenu()
+        visit("Mi cuenta", shows: "Configuración", capture: "recorrido-10-cuenta")
         visit("Notas", shows: "Nueva nota", capture: "recorrido-11-notas")
         XCUIDevice.shared.orientation = .landscapeLeft
         settle("recorrido-12-tumbado")

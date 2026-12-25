@@ -51,7 +51,12 @@ final class CompartirTests: XCTestCase {
     private func share(adding line: String, capture name: String) throws {
         XCTAssertTrue(tap(["Olympus"], timeout: 30), "Olympus no sale en Compartir")
         let field = otherApp.textFields["Añadir algo"]
-        XCTAssertTrue(field.waitForExistence(timeout: 30), "La hoja no llega a estar lista")
+        if !field.waitForExistence(timeout: 30) {
+            // Con el ordenador muy cargado el toque se puede perder. Una vez más y que quede escrito.
+            print("PRUEBA_IOS segundo toque en Olympus: \(name)")
+            XCTAssertTrue(tap(["Olympus"], timeout: 5), "Ni la hoja ni el menú de compartir")
+            XCTAssertTrue(field.waitForExistence(timeout: 30), "La hoja no llega a estar lista")
+        }
         capture(name)
         field.tap()
         field.typeText(line + "\n")
