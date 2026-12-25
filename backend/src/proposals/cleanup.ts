@@ -17,8 +17,8 @@ export async function dropWaiting(
 }
 
 /**
- * Lo mismo al salir de un grupo o al poder editar ya sus notas. Quien llama tiene el grupo bloqueado,
- * igual que quien propone y quien decide.
+ * Lo mismo al salir de un grupo. Poder editar ya sus notas no quita las que esperan: en un grupo se
+ * sigue pudiendo proponer. Quien llama tiene el grupo bloqueado, igual que quien propone y decide.
  */
 export async function dropWaitingInGroup(
   c: PoolClient,

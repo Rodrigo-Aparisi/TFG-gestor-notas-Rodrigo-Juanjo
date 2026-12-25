@@ -17,7 +17,6 @@ import { projectSharedNote, sharedNoteColumns } from '../utils/sharedNoteProject
 import type { PersonProposal } from '../validation/schemas/proposal.schema';
 import { MAX_PER_HOUR, MAX_WAITING, WAITING_DAYS } from './ask';
 import { NoteChangedError } from './decide';
-import { editableBy } from './groupNotes';
 import { DONE_DAYS, MAX_DONE } from './list';
 
 const HOUR_MS = 3_600_000;
@@ -29,10 +28,10 @@ interface SeenNote {
   title: string;
   content: string | null;
   version: number;
-  can_edit: boolean;
 }
 
 interface SharedNote extends SeenNote {
+  can_edit: boolean;
   include_images: boolean;
 }
 
@@ -57,7 +56,7 @@ async function seenGroupNote(
   userId: string
 ): Promise<SeenNote & { group_id: string }> {
   const { rows } = await c.query<SeenNote & { group_id: string }>(
-    `SELECT n.id,n.title,n.content,n.version,n.group_id,n.id IN (${editableBy('$2')}) AS can_edit
+    `SELECT n.id,n.title,n.content,n.version,n.group_id
     FROM group_notes n JOIN group_members m ON m.group_id=n.group_id
     WHERE n.id=$1 AND m.user_id=$2`,
     [noteId, userId]
@@ -137,9 +136,6 @@ async function saveChange(
   { note, column, owner, shown }: Place,
   { version, title, content, reason }: PersonProposal
 ): Promise<string> {
-  if (note.can_edit) {
-    throw new ConflictError('Ya puedes editar esta nota: cámbiala tú', 'CAN_EDIT');
-  }
   if (note.version !== version) {
     throw new NoteChangedError(shown);
   }
@@ -186,6 +182,9 @@ export async function sendProposal(
     await lockPrincipals(c, owner ? [userId, owner] : [userId]);
     await lockNote(c, noteId);
     const note = await seenNote(c, noteId, userId);
+    if (note.can_edit) {
+      throw new ConflictError('Ya puedes editar esta nota: cámbiala tú', 'CAN_EDIT');
+    }
     const shown = projectSharedNote({ ...note, content: note.content ?? '' });
     const saved = await saveChange(
       c,
@@ -200,7 +199,10 @@ export async function sendProposal(
   return id;
 }
 
-/** Lo mismo en una nota de grupo, un miembro que solo puede leerla. Decide quien puede editarla. */
+/**
+ * Lo mismo en una nota de grupo, cualquier miembro, también quien puede editarla. Decide otra persona
+ * que pueda editarla: si no hay ninguna, no se guarda.
+ */
 export async function sendGroupProposal(
   userId: string,
   noteId: string,
@@ -208,10 +210,16 @@ export async function sendGroupProposal(
 ): Promise<string> {
   const id = await withTransaction(async c => {
     const { group_id } = await seenGroupNote(c, noteId, userId);
-    const told = await c.query<{ user_id: string }>(TOLD_IN_GROUP, [noteId]);
+    const told = await c.query<{ user_id: string }>(TOLD_IN_GROUP, [noteId, userId]);
     await lockPrincipals(c, [userId, ...told.rows.map(row => row.user_id)], [group_id]);
     await c.query('SELECT 1 FROM group_notes WHERE id=$1 FOR UPDATE', [noteId]);
     const note = await seenGroupNote(c, noteId, userId);
+    if (!(await c.query(TOLD_IN_GROUP, [noteId, userId])).rowCount) {
+      throw new ConflictError(
+        'Nadie más puede decidir sobre esta nota: cámbiala tú',
+        'NO_ONE_TO_DECIDE'
+      );
+    }
     const { title, content, version } = note;
     const shown = { id: noteId, title, content: content ?? '', version };
     const saved = await saveChange(
@@ -220,7 +228,7 @@ export async function sendGroupProposal(
       { note, column: 'group_note_id', owner: null, shown },
       change
     );
-    await enqueueGroupProposal(c, saved, noteId);
+    await enqueueGroupProposal(c, saved, noteId, userId);
     return saved;
   });
   wakePushWorker();
@@ -230,7 +238,7 @@ export async function sendGroupProposal(
 /**
  * Lo que ha propuesto una persona. Los textos solo mientras espera y ella sigue viendo la nota: lo
  * que el dueño dejó escrito al aceptar se ve en la nota, no aquí. En un grupo, `owner` es quien creó
- * la nota (vacío si salió) y, una vez decidida, quien decidió.
+ * la nota (vacío si salió o si es quien propone) y, una vez decidida, quien decidió.
  */
 export async function listMine(userId: string, id: string | null = null) {
   const now = sessionClock.now();
@@ -252,7 +260,7 @@ export async function listMine(userId: string, id: string | null = null) {
         WHERE id=p.note_id AND is_deleted IS FALSE AND EXISTS(SELECT 1 FROM shared_notes s
           WHERE s.note_id=notes.id AND s.shared_with_id=$1 AND s.owner_id=notes.user_id)
       UNION ALL SELECT e.id,e.title,e.content,e.version,e.group_id,(SELECT u.username FROM users u
-          JOIN group_members c ON c.user_id=u.id WHERE u.id=e.user_id AND c.group_id=e.group_id)
+          JOIN group_members c ON c.user_id=u.id WHERE u.id=e.user_id AND u.id<>$1 AND c.group_id=e.group_id)
         FROM group_notes e JOIN group_members m ON m.group_id=e.group_id AND m.user_id=$1
         WHERE e.id=p.group_note_id) n ON true
     LEFT JOIN user_groups ug ON ug.id=n.group_id

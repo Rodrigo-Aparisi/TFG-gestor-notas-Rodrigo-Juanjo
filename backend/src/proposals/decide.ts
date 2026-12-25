@@ -371,7 +371,7 @@ export async function acceptIn(
   return outcome;
 }
 
-/** En un grupo se guarda quién decidió; en una cuenta ya se sabe. */
+/** En un grupo se guarda quién decidió o deshizo; en una cuenta ya se sabe. */
 const deciderOf = (p: Proposal) => (p.group_note_id ? p.user_id : null);
 
 /** A la persona que propuso se le dice cómo quedó. Un asistente lo pregunta él. */
@@ -403,8 +403,8 @@ export async function rejectProposal(userId: string, id: string): Promise<void> 
   wakePushWorker();
 }
 
-const markUndone = (c: PoolClient, id: string) =>
-  c.query("UPDATE proposals SET state='undone' WHERE id=$1", [id]);
+const markUndone = (c: PoolClient, id: string, undoneBy: string | null = null) =>
+  c.query("UPDATE proposals SET state='undone',decider_id=$2 WHERE id=$1", [id, undoneBy]);
 
 /** La nota tal como la dejó la propuesta. Si alguien la tocó después, no se deshace. */
 async function untouchedNote(c: PoolClient, p: Proposal): Promise<NoteNow> {
@@ -453,7 +453,7 @@ async function undoChange(c: PoolClient, userId: string, id: string): Promise<vo
     { title, content, version: note.version, separate: true },
     { restoredFrom: before?.saved_at }
   );
-  await markUndone(c, id);
+  await markUndone(c, id, deciderOf(p));
 }
 
 async function undoReminder(c: PoolClient, userId: string, id: string): Promise<void> {

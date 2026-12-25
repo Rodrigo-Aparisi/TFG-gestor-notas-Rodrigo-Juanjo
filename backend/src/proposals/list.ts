@@ -30,7 +30,7 @@ export interface ListedProposal {
   /** La nota como está ahora. Su texto solo viene en los cambios que esperan. */
   note: (Omit<NoteNow, 'content'> & { content: string | null; trashed: boolean }) | null;
   folder: { id: number; name: string } | null;
-  /** El grupo de la nota, si es de uno, y quién decidió: allí puede hacerlo más de una persona. */
+  /** El grupo de la nota, si es de uno, y quién decidió si no fue quien la lee. */
   group: { id: string; name: string } | null;
   decider: string | null;
   reminder: { id: string | null; dateTime: Date; hasTime: boolean } | null;
@@ -50,7 +50,7 @@ const LISTED = `SELECT p.id,p.kind,p.state,p.decided_by AS "decidedBy",p.reason,
     'trashed',n.trashed) END AS note,
   CASE WHEN g.id IS NOT NULL THEN jsonb_build_object('id',g.id,'name',g.name) END AS folder,
   CASE WHEN ug.id IS NOT NULL THEN jsonb_build_object('id',ug.id,'name',ug.name) END AS "group",
-  CASE WHEN ug.id IS NOT NULL AND p.state<>'waiting'
+  CASE WHEN ug.id IS NOT NULL AND p.state<>'waiting' AND p.decider_id IS DISTINCT FROM $1
     THEN COALESCE(d.username,'Cuenta eliminada') END AS decider,
   p.remind_at,p.has_time,p.reminder_id,
   p.created_at AS "createdAt",p.expires_at AS "expiresAt",p.decided_at AS "decidedAt",

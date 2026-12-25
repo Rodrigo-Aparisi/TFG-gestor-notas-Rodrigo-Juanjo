@@ -72,7 +72,6 @@ export async function transferGroup(
       target,
     ]);
     await c.query('UPDATE user_groups SET owner_id=$1 WHERE id=$2', [target, group]);
-    await dropWaitingInGroup(c, group, target);
   });
 }
 /** Salida y cesión bajo los mismos bloqueos de usuarios y grupo. */
@@ -116,7 +115,6 @@ export async function leaveGroup(
           successor.id,
         ]);
         await c.query('UPDATE user_groups SET owner_id=$1 WHERE id=$2', [successor.id, group]);
-        await dropWaitingInGroup(c, group, successor.id);
       } else if (successor) {
         throw new ForbiddenError('Solo el propietario puede ceder el grupo');
       }
@@ -157,9 +155,6 @@ export async function changeMember(
         target,
         wanted,
       ]);
-      if (wanted === 'admin') {
-        await dropWaitingInGroup(c, group, target);
-      }
     } else {
       if (
         target !== actor &&

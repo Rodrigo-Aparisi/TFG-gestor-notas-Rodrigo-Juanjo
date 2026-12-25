@@ -1,5 +1,5 @@
--- Quien solo puede leer una nota compartida o de grupo propone un cambio, y lo decide su dueño o quien
--- puede editarla en el grupo. La tabla de propuestas ya guardaba a la persona y la nota de grupo
+-- Quien solo puede leer una nota compartida propone un cambio y lo decide su dueño; en un grupo lo
+-- propone cualquier miembro y lo decide otra persona que pueda editar la nota. La tabla de propuestas ya guardaba a la persona y la nota de grupo
 -- (026); aquí va lo que faltaba. Un servidor anterior sigue funcionando con esto aplicado: no ve las
 -- propuestas de personas.
 

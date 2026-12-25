@@ -129,8 +129,38 @@ describe('quién puede proponer', () => {
     expect(await sql('SELECT 1 FROM proposals')).toEqual([]);
   });
 
-  it.each(['Autora', 'Admin', 'Duena'])('%s ya puede editar: que la cambie', async who => {
-    expect((await send({}, 409, who)).error.code).toBe('CAN_EDIT');
+  it.each([
+    ['quien creó la nota', 'Autora', 'Admin'],
+    ['un administrador', 'Admin', 'Autora'],
+    ['la dueña', 'Duena', 'Admin'],
+  ])('%s también propone, y la decide otra persona', async (_name, who, other) => {
+    const id = await sent({}, who);
+    await decide(id, 'accept', { version: 1 }, 404, who);
+    await decide(id, 'reject', {}, 404, who);
+    expect(await listed(who)).toEqual({ waiting: [], done: [] });
+    expect(await noteNow()).toEqual(UNTOUCHED);
+    expect((await listed(other)).waiting).toEqual([expect.objectContaining({ id, name: who })]);
+    await decide(id, 'accept', { version: 1 }, 200, other);
+    await decide(id, 'undo', {}, 404, who);
+    expect((await noteNow()).content).toBe('Pan y leche');
+    expect(await mine(who)).toEqual([expect.objectContaining({ id, owner: other })]);
+  });
+
+  it('a quien creó la nota no se le dice que decide ella', async () => {
+    await sent({}, 'Autora');
+    expect((await mine('Autora'))[0]).toMatchObject({ owner: null, group: { name: 'Familia' } });
+  });
+
+  it('si nadie más puede decidirla, no se guarda y se dice', async () => {
+    await sql('UPDATE group_notes SET user_id=$1', [s.ids.Duena]);
+    await sql("UPDATE group_members SET role='member' WHERE user_id=$1", [s.ids.Admin]);
+    const { error } = await send({}, 409, 'Duena');
+    expect([error.code, error.message]).toEqual([
+      'NO_ONE_TO_DECIDE',
+      'Nadie más puede decidir sobre esta nota: cámbiala tú',
+    ]);
+    expect(await sql('SELECT 1 FROM proposals')).toEqual([]);
+    await sent();
   });
 
   it('proponer no deja editar por otro camino ni decidir la propia', async () => {
@@ -217,7 +247,8 @@ describe('la decide quien puede editar la nota', () => {
       }),
     ]);
     const { proposal } = await decide(id, 'accept', { version: 1 }, 200, who);
-    expect(proposal).toMatchObject({ state: 'accepted', undoable: true, decider: who });
+    // Quien decidió no lee su propio nombre.
+    expect(proposal).toMatchObject({ state: 'accepted', undoable: true, decider: null });
     expect(await noteNow()).toEqual({ title: 'Compra', content: 'Pan y leche', version: 2 });
     const { versions } = await call('Autora', 'get', url(`notes/${note}/history`));
     expect(versions[0]).toMatchObject({ origin: 'proposal', author: who, proposedBy: 'Marta' });
@@ -248,6 +279,7 @@ describe('la decide quien puede editar la nota', () => {
     expect(await noteNow()).toEqual({ title: 'Compra', content: 'Pan', version: 3 });
     const { versions } = await call('Autora', 'get', url(`notes/${note}/history`));
     expect(versions[0]).toMatchObject({ origin: 'restore', author: 'Duena' });
+    expect((await listed('Admin')).done[0]).toMatchObject({ state: 'undone', decider: 'Duena' });
   });
 
   it('con la nota cambiada no pisa nada: hace falta el texto que se ve', async () => {
@@ -275,15 +307,11 @@ describe('la decide quien puede editar la nota', () => {
 
   it('ascender no deja decidir ni deshacer lo que una propuso', async () => {
     const id = await sent();
-    await decide(id, 'accept', { version: 1 });
     await sql("UPDATE group_members SET role='admin' WHERE user_id=$1", [s.ids.Marta]);
-    await decide(id, 'undo', {}, 404, 'Marta');
-    // Aunque una hubiera quedado esperando.
-    await sql(
-      "UPDATE proposals SET state='waiting',decided_at=NULL,decided_by=NULL,decider_id=NULL"
-    );
-    await decide(id, 'accept', { version: 2 }, 404, 'Marta');
+    await decide(id, 'accept', { version: 1 }, 404, 'Marta');
     await decide(id, 'reject', {}, 404, 'Marta');
+    await decide(id, 'accept', { version: 1 });
+    await decide(id, 'undo', {}, 404, 'Marta');
     expect(await listed('Marta')).toEqual({ waiting: [], done: [] });
   });
 
@@ -301,6 +329,15 @@ describe('lo que espera se va cuando deja de tener sentido', () => {
   it.each<[string, () => Promise<unknown>]>([
     ['salir', () => call('Marta', 'post', url('leave'))],
     ['ser expulsada', () => call('Admin', 'delete', url(`members/${s.ids.Marta}`))],
+    ['borrar su cuenta', () => deleteAccount('Marta')],
+  ])('%s: solo las de esa persona', async (_name, act) => {
+    await join('Fuera');
+    const [gone, stays] = [await sent(), await sent({}, 'Fuera')];
+    await act();
+    expect([await kept(gone), await kept(stays)]).toEqual([undefined, { state: 'waiting' }]);
+  });
+
+  it.each<[string, () => Promise<unknown>]>([
     ['ascender a administradora', () => role('admin')],
     [
       'recibir el grupo',
@@ -316,17 +353,15 @@ describe('lo que espera se va cuando deja de tener sentido', () => {
           body: { successorId: s.ids.Marta, password: PASSWORD },
         }),
     ],
-    ['borrar su cuenta', () => deleteAccount('Marta')],
-  ])('%s: solo las de esa persona', async (_name, act) => {
-    await join('Fuera');
-    const [gone, stays] = [await sent(), await sent({}, 'Fuera')];
+  ])('%s: la suya sigue esperando', async (_name, act) => {
+    const id = await sent();
     await act();
-    expect([await kept(gone), await kept(stays)]).toEqual([undefined, { state: 'waiting' }]);
+    expect(await kept(id)).toEqual({ state: 'waiting' });
+    await decide(id, 'accept', { version: 1 }, 200, 'Admin');
   });
 
-  it('seguir de miembro, y lo de otros grupos, se queda', async () => {
+  it('salir de otro grupo no toca las de este', async () => {
     const id = await sent();
-    await role('member');
     const other = await newGroup('Otro', s.ids.Duena);
     await sql("INSERT INTO group_members(group_id,user_id,role) VALUES($1,$2,'member')", [
       other,
@@ -410,7 +445,6 @@ describe('a la vez', () => {
   it.each([
     ['salir', leave],
     ['ser expulsada', expel],
-    ['ascender', promote],
   ])('%s mientras se acepta: gana uno de los dos', async (_name, other) => {
     const first = await sent();
     const [accepted, moved] = await inOrder(accept(first), other());
@@ -424,6 +458,21 @@ describe('a la vez', () => {
     expect((await inOrder(other(), accept(second)))[1]).toBe(404);
     expect(await kept(second)).toBeUndefined();
     expect(await noteNow()).toEqual(UNTOUCHED);
+  });
+
+  it.each([true, false])('ascender mientras se acepta no estorba (antes: %s)', async first => {
+    const id = await sent();
+    const both = [promote(), accept(id)];
+    expect(await inOrder(...(first ? both : both.reverse()))).toEqual([200, 200]);
+    expect((await noteNow()).version).toBe(2);
+  });
+
+  it('perder a la única otra persona que decide mientras se propone: no se guarda', async () => {
+    await sql('UPDATE group_notes SET user_id=$1', [s.ids.Duena]);
+    const demote = raw('Duena', 'put', url(`members/${s.ids.Admin}/role`), { role: 'member' });
+    const propose = raw('Duena', 'post', `/api/proposals/group/${note}`, change());
+    expect(await inOrder(demote, propose)).toEqual([200, 409]);
+    expect(await sql('SELECT 1 FROM proposals')).toEqual([]);
   });
 
   it('perder el permiso de decidir mientras se acepta: no se guarda', async () => {
@@ -518,6 +567,18 @@ describe('los avisos', () => {
       'Admin: Marta propone un cambio en una nota / Tócalo para verlo y decidir.',
       'Duena: Marta propone un cambio en una nota / Tócalo para verlo y decidir.',
     ]);
+  });
+
+  const TOLD = (who: string, by: string) =>
+    `${who}: ${by} propone un cambio en una nota / Tócalo para verlo y decidir.`;
+  it('nunca a quien propone: si creó la nota, a quienes administran', async () => {
+    await sent({}, 'Autora');
+    expect(await said()).toEqual([TOLD('Admin', 'Autora'), TOLD('Duena', 'Autora')]);
+    await sent({}, 'Admin');
+    expect(await said()).toEqual([TOLD('Autora', 'Admin')]);
+    await call('Autora', 'post', url('leave'));
+    await sent({}, 'Admin');
+    expect(await said()).toEqual([TOLD('Duena', 'Admin')]);
   });
 
   it('retirada, decidida o sin permiso ya para decidir: no se envía', async () => {
