@@ -23,6 +23,7 @@
 		0A5C0014302700000000A001 /* IncomingShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A5C0004302700000000A001 /* IncomingShare.swift */; };
 		0A5C0015302700000000A001 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A5C0005302700000000A001 /* ShareViewController.swift */; };
 		0A5C0016302700000000A001 /* CompartirTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A5C0008302700000000A001 /* CompartirTests.swift */; };
+		0A5C0018302700000000A001 /* RecorridoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A5C000B302700000000A001 /* RecorridoTests.swift */; };
 		0A5C0017302700000000A001 /* Compartir.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0A5C0009302700000000A001 /* Compartir.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -76,6 +77,7 @@
 		0A5C0005302700000000A001 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
 		0A5C0006302700000000A001 /* Compartir.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Compartir.entitlements; sourceTree = "<group>"; };
 		0A5C0008302700000000A001 /* CompartirTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompartirTests.swift; sourceTree = "<group>"; };
+		0A5C000B302700000000A001 /* RecorridoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecorridoTests.swift; sourceTree = "<group>"; };
 		0A5C0007302700000000A001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		0A5C0009302700000000A001 /* Compartir.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Compartir.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		0A5C000A302700000000A001 /* Pruebas.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = Pruebas.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -170,6 +172,7 @@
 			isa = PBXGroup;
 			children = (
 				0A5C0008302700000000A001 /* CompartirTests.swift */,
+				0A5C000B302700000000A001 /* RecorridoTests.swift */,
 			);
 			path = Pruebas;
 			sourceTree = "<group>";
@@ -340,6 +343,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				0A5C0016302700000000A001 /* CompartirTests.swift in Sources */,
+				0A5C0018302700000000A001 /* RecorridoTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

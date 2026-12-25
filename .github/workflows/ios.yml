@@ -25,7 +25,7 @@ jobs:
   simulador:
     name: Compilar y capturar
     runs-on: xcode-27
-    timeout-minutes: 50
+    timeout-minutes: 60
     env:
       DISPOSITIVO: iPhone 17
       APP_ID: net.dynv6.olympuscribe
@@ -149,8 +149,8 @@ jobs:
           xcrun simctl addmedia "$UDID" "$RUNNER_TEMP/foto.heic"
           TEST_RUNNER_PAGINA=http://localhost:8099/ TEST_RUNNER_CAPTURAS="$RUNNER_TEMP/compartir" \
             xcodebuild test-without-building -project frontend/ios/App/App.xcodeproj -scheme App \
-            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/derivados" -parallel-testing-enabled NO |
-            tee "$RUNNER_TEMP/pruebas.log" | tail -n 60
+            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/derivados" -parallel-testing-enabled NO \
+            -only-testing:Pruebas/CompartirTests | tee "$RUNNER_TEMP/pruebas.log" | tail -n 60
           # Lo que cuenta es lo que ha llegado al servidor. La prueba cierra la app al acabar, puede que con la foto a
           # medio subir: al abrirla otra vez tiene que terminar sola.
           nohup xcrun simctl launch --console-pty "$UDID" "$APP_ID" > "$RUNNER_TEMP/app-compartir.log" 2>&1 &
@@ -172,6 +172,24 @@ jobs:
           grep -q 'Tarta de queso.*http://localhost:8099/.*Para el domingo.* fotos=0$' "$RUNNER_TEMP/bandeja.txt"
           grep -q 'Foto de prueba.* fotos=1$' "$RUNNER_TEMP/bandeja.txt"
           test "$(wc -l < "$RUNNER_TEMP/bandeja.txt")" -eq 2
+      # Un paseo por todas las pantallas, con una nota escrita a mano que tiene que acabar en el servidor.
+      - name: Recorrer la app
+        if: ${{ !cancelled() && env.UDID }}
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/compartir"
+          TEST_RUNNER_CAPTURAS="$RUNNER_TEMP/compartir" \
+            xcodebuild test-without-building -project frontend/ios/App/App.xcodeproj -scheme App \
+            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/derivados" -parallel-testing-enabled NO \
+            -only-testing:Pruebas/RecorridoTests | tee "$RUNNER_TEMP/recorrido.log" | tail -n 60
+          for _ in $(seq 30); do
+            escritas=$("$(brew --prefix postgresql@16)/bin/psql" -h 127.0.0.1 -p "$DB_PORT" -U "$DB_USER" "$DB_NAME" -At \
+              -c "SELECT count(*) FROM notes WHERE concat_ws(' ', title, content) LIKE '%Olympus 2026%'")
+            test "$escritas" -gt 0 && break
+            sleep 2
+          done
+          echo "Notas escritas a mano en el servidor: $escritas"
+          test "$escritas" -eq 1
       - name: Abrir sin conexión
         if: ${{ !cancelled() && env.UDID }}
         run: |
@@ -205,6 +223,7 @@ jobs:
             ${{ runner.temp }}/adjuntos.txt
             ${{ runner.temp }}/app-compartir.log
             ${{ runner.temp }}/pruebas.log
+            ${{ runner.temp }}/recorrido.log
             ${{ runner.temp }}/xcodebuild.log
             ${{ runner.temp }}/app.log
             ${{ runner.temp }}/app-sin-conexion.log
