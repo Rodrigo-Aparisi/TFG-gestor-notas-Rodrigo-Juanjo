@@ -12,6 +12,7 @@
 
 .read-keys-list li {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
@@ -20,6 +21,7 @@
 }
 
 .read-keys-list li > div {
+  flex: 1 1 200px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -177,4 +179,27 @@
 
 .read-key-form .field-error {
   margin: 0;
+}
+
+.read-key-level {
+  align-items: flex-start;
+  padding: 8px 0;
+}
+
+.read-key-level input {
+  margin-top: 4px;
+}
+
+.read-key-level small {
+  display: block;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.read-key-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
 }
