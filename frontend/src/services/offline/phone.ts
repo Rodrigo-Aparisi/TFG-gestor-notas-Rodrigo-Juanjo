@@ -87,8 +87,9 @@ function listKeeper(store: PhoneStore, check: Check) {
     if (pulled < kept + LISTS_EVERY) return;
     kept = pulled;
     for (const [key, load] of Object.entries(lists)) {
+      const keep = store.keeper(key);
       void check(load)()
-        .then(value => (store.isOpen ? store.set(key, value) : undefined))
+        .then(value => (store.isOpen ? keep(value) : undefined))
         .catch(error => {
           // A la próxima bajada se vuelve a intentar.
           kept = 0;
@@ -331,8 +332,9 @@ export async function cached<T, S = T>(
 ): Promise<T> {
   const { store, sync } = await phone.ready();
   if (!store || !sync) return request();
+  const keep = pick || !store.isOpen ? undefined : store.keeper<T>(key);
   const fresh = request().then(value => {
-    if (!pick && store.isOpen) void store.set(key, value).catch(() => undefined);
+    if (store.isOpen) void keep?.(value).catch(() => undefined);
     return value;
   });
   let timer: ReturnType<typeof setTimeout> | undefined;

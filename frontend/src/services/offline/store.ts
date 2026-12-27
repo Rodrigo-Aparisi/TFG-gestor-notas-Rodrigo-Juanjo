@@ -57,6 +57,8 @@ const newEntry = (id: string, base: Base, at: number): Pending => ({
 
 const TABLES = ['notes', 'queue', 'photos'] as const;
 const CHANNEL = 'olympus-offline';
+/** Cuántas veces se ha cambiado aquí algo guardado, para no pisarlo con una respuesta anterior. */
+const editsOf = (key: string) => `${key}.edits`;
 
 /**
  * Las notas de una cuenta guardadas en este teléfono: la copia de lo que hay en el servidor y,
@@ -655,6 +657,31 @@ export class PhoneStore {
   async set(key: string, value: unknown) {
     await this.db.run(['kv'], 'readwrite', async tx => {
       tx.kv.put(value, key);
+    });
+  }
+  /**
+   * Se llama al pedir algo al servidor; lo que devuelve guarda la respuesta, salvo que lo guardado
+   * se cambiara aquí (`edit`) después de pedirla.
+   */
+  keeper<T>(key: string) {
+    // El disco atiende por orden, también entre ventanas.
+    const before = this.get<number>(editsOf(key));
+    before.catch(() => undefined);
+    return async (value: T) => {
+      const edits = await before;
+      await this.db.run(['kv'], 'readwrite', async tx => {
+        if ((await ask<number | undefined>(tx.kv.get(editsOf(key)))) === edits)
+          tx.kv.put(value, key);
+      });
+    };
+  }
+  /** Cambia algo guardado, si lo hay, sin perder otro cambio que llegue a la vez. */
+  async edit<T>(key: string, change: (saved: T) => T) {
+    await this.db.run(['kv'], 'readwrite', async tx => {
+      const edits = await ask<number | undefined>(tx.kv.get(editsOf(key)));
+      const saved = await ask<T | undefined>(tx.kv.get(key));
+      tx.kv.put((edits ?? 0) + 1, editsOf(key));
+      if (saved !== undefined) tx.kv.put(change(saved), key);
     });
   }
 

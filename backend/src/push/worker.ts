@@ -117,6 +117,10 @@ export async function runPushJob(deps: Partial<PushDeps> = {}): Promise<boolean>
     // último que cabe en su plazo.
     const giveUp = !failed || job.attempts >= EMAIL_AFTER_ATTEMPTS || jobs.lastTry(job);
     if (!sent && !reminder.sendEmail && giveUp) {
+      if (!(await jobs.stillDue(job))) {
+        await jobs.release(job);
+        return true;
+      }
       const mailed = await email.sendReminderEmail(
         job.user_id,
         reminder.title,

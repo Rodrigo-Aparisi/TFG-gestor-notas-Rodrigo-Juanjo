@@ -135,4 +135,25 @@ describe('con copia en el teléfono', () => {
     expect(await kept()).toEqual([]);
     expect(names()).toEqual([]);
   });
+
+  it('dos cambios a la vez quedan los dos en ella', async () => {
+    save.mockImplementation(async (id: string, body: object) => ({ ...template(id, ''), ...body }));
+    const add = (id: string, name: string) => {
+      const fresh = template(id, name, { version: 0 });
+      return now.save(fresh, fresh);
+    };
+    await act(async () => void (await Promise.all([add('c', 'Cena'), add('d', 'Deporte')])));
+    expect(await kept()).toEqual(['Cena', 'Deporte', 'Viaje']);
+  });
+
+  it('una lista pedida por otro lado antes del cambio no lo pisa', async () => {
+    const store = phone.state().store!;
+    const keepOld = store.keeper('templates');
+    (templateService.remove as Mock).mockResolvedValue(undefined);
+    await act(() => now.remove('v'));
+    await keepOld({ templates: [template('v', 'Viaje')] });
+    expect(await kept()).toEqual([]);
+    await store.keeper('templates')({ templates: [template('x', 'Nueva')] });
+    expect(await kept()).toEqual(['Nueva']);
+  });
 });

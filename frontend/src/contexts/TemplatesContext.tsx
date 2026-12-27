@@ -84,8 +84,10 @@ export function TemplatesProvider({
       try {
         const { store } = await phone.ready();
         if (!store?.isOpen || store.account !== account) return;
-        const saved = await store.get<{ templates: NoteTemplate[] }>('templates');
-        if (saved) await store.set('templates', { ...saved, templates: next(saved.templates) });
+        await store.edit<{ templates: NoteTemplate[] }>('templates', saved => ({
+          ...saved,
+          templates: next(saved.templates),
+        }));
       } catch {
         // Está guardado en el servidor; la copia se pondrá al día al volver a pedirlas.
       }
