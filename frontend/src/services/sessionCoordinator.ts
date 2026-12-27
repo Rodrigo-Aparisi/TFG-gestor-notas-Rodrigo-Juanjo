@@ -1,4 +1,4 @@
-import { sessionClosedError } from './tokenStore';
+import { refreshTimeoutError, sessionClosedError } from './tokenStore';
 export interface RefreshPorts {
   store: {
     get(): string | null;
@@ -14,6 +14,11 @@ export interface RefreshPorts {
   conflict?: (error: unknown) => boolean;
   conflictWait?: (signal: AbortSignal) => Promise<void>;
 }
+/**
+ * Lo que se espera a renovar. Bastante más que el margen de 5 s del servidor: una recarga que llega
+ * detrás de un guardado lento recibe la llave nueva cuando ese guardado termina, y cortarla la pierde.
+ */
+const PATIENCE = 15_000;
 export function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const abort = () => reject(signal.reason);
@@ -43,11 +48,7 @@ export function createSessionCoordinator(ports: RefreshPorts) {
       const controller = new AbortController();
       const signal = controller.signal;
       const unsubscribe = ports.store.subscribeClose(() => controller.abort(sessionClosedError()));
-      const timer = setTimeout(() => {
-        const error = new Error('No se pudo renovar la sesión a tiempo');
-        error.name = 'RefreshTimeoutError';
-        controller.abort(error);
-      }, 5000);
+      const timer = setTimeout(() => controller.abort(refreshTimeoutError()), PATIENCE);
       const check = () => {
         if (ports.store.epoch() !== epoch || ports.version?.() !== version)
           throw sessionClosedError();

@@ -243,7 +243,7 @@ No se usan librerías de estado externas.
 
 ### 4.4 Capa de servicios
 
-- `services/api.ts`: instancia de axios con `baseURL = VITE_API_URL`, `withCredentials` y `X-Requested-With`. Añade el token de acceso y, ante un 401, hace un único refresh coordinado (`sessionCoordinator`); si falla, cierra la sesión y avisa a `SessionGuard`.
+- `services/api.ts`: instancia de axios con `baseURL = VITE_API_URL`, `withCredentials` y `X-Requested-With`. Añade el token de acceso y, ante un 401, hace un único refresh coordinado (`sessionCoordinator`, 15 s de plazo); si falla, cierra la sesión y avisa a `SessionGuard`. Agotar el plazo no la cierra: solo el servidor dice que ha terminado. Mientras no contesta, sin copia en el teléfono, `AuthContext` oculta lo privado y vuelve a preguntar.
 - `services/tokenStore.ts`: el token de acceso vive solo en memoria.
 - `localStorage` guarda datos no secretos, como el usuario o la vista elegida.
 
