@@ -46,7 +46,6 @@ const Notes: React.FC = () => {
   /** Una nota a la que se le pone carpeta ya está ordenada: sale de la bandeja. */
   const addToFolder = useCallback(
     async (groupId: string, noteId: string) => {
-      if (groupId === INBOX) return tray.current.setInbox(noteId, true);
       const added = await handleAddNoteToGroup(groupId, noteId);
       if (added && tray.current.has(noteId)) await tray.current.setInbox(noteId, false);
       return added;

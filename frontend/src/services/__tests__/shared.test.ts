@@ -2,6 +2,7 @@ import toast from 'react-hot-toast';
 import type { Note } from '../../types';
 import * as capture from '../capture';
 import { shared } from '../shared';
+import { tokenStore } from '../tokenStore';
 import { fakeCaches, share } from './fakeCaches';
 
 const receive = vi.spyOn(capture, 'receive');
@@ -103,6 +104,51 @@ describe('lo que otra app comparte', () => {
     await shared.drain('ana');
     expect(told).toHaveBeenCalledTimes(2);
     expect(await ids()).toEqual(['mal']);
+  });
+
+  it('si la sesión cambia mientras se leen las fotos, sigue esperando', async () => {
+    await share('a', { photos: [new Blob(['f'])], accepted: true });
+    const photos = vi.spyOn(shared, 'photos').mockImplementationOnce(async () => {
+      tokenStore.clear();
+      return [new Blob(['f'])];
+    });
+    await expect(shared.save('a', 'ana')).rejects.toThrow();
+    photos.mockRestore();
+    expect(receive).not.toHaveBeenCalled();
+    expect(await ids()).toEqual(['a']);
+  });
+
+  it('si la sesión cambia a mitad, lo que queda no se guarda en la otra', async () => {
+    await share('a', { text: 'pan', at: 1, accepted: true });
+    await share('b', { text: 'leche', at: 2, accepted: true });
+    receive.mockImplementationOnce(async ({ id }) => {
+      tokenStore.clear();
+      return made(id!);
+    });
+    await shared.drain('ana').catch(() => 0);
+    expect(receive).toHaveBeenCalledTimes(1);
+    expect(await ids()).toEqual(['b']);
+  });
+
+  it.each([0, 1])('si el borrado se corta en el paso %s, se acaba la próxima vez', async step => {
+    await share('a', { text: 'pan', photos: [new Blob(['f']), new Blob(['g'])], accepted: true });
+    const { open } = caches;
+    let done = 0;
+    caches.open = async name => {
+      const cache = await open(name);
+      const { delete: remove } = cache;
+      cache.delete = async key => {
+        if (done++ === step) throw new Error('cerrada');
+        return remove(key);
+      };
+      return cache;
+    };
+    await expect(shared.save('a', 'ana')).rejects.toThrow('cerrada');
+    caches.open = open;
+    expect(await ids()).toEqual([]);
+    await shared.drain('ana');
+    expect(await (await caches.open('olympus-shared')).keys()).toEqual([]);
+    expect(receive).toHaveBeenCalledTimes(1);
   });
 
   it('mirar si hay algo no deja una caché vacía en el teléfono', async () => {

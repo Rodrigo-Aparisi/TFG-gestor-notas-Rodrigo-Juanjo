@@ -1,5 +1,5 @@
 import { useNoteDrafts } from './useNoteDrafts';
-import { waitingFolder } from './useNoteFolders';
+import { waitingFolder, waitingInbox } from './useNoteFolders';
 import { useBackOnline, usePhone } from './usePhone';
 import { useKeepFresh } from './useKeepFresh';
 import { draftStore, DraftFields, isNewNoteId } from '../services/draftStore';
@@ -67,6 +67,7 @@ const keepLastWords = () => {
             fields,
             base: NOTHING,
             folder: waitingFolder(id),
+            inbox: waitingInbox(id),
             born: newNote.birth(id),
           }
         : { id, fields, base: baseOf({ title: title ?? '', content: content ?? '', version }) },
@@ -259,7 +260,14 @@ export function useNotes(onCreated?: (newId: string, note: Note, queued: boolean
       let ownId = newNote.apartId(id) ?? uuid;
       const born = newNote.birth(id);
       const queue = async () => {
-        const note = await copy!.save(ownId, text, NOTHING, waitingFolder(id), born);
+        const note = await copy!.save(
+          ownId,
+          text,
+          NOTHING,
+          waitingFolder(id),
+          born,
+          waitingInbox(id)
+        );
         newNote.created(id);
         void sync?.request();
         if (epoch === draftStore.epoch()) onCreated?.(id, note, true);
@@ -273,6 +281,7 @@ export function useNotes(onCreated?: (newId: string, note: Note, queued: boolean
             id: ownId,
             ...text,
             ...born,
+            ...(waitingInbox(id) && { inbox: true }),
             attachmentIds,
           })) as { note: SavedNote; existed?: boolean };
         let created = await create();

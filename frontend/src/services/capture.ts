@@ -2,6 +2,7 @@ import { Note } from '../types';
 import { noteService } from './api';
 import { attachments } from './attachments';
 import { phone } from './offline/phone';
+import { sameSession } from './sessionLifecycle';
 
 /** Lo que llega de fuera: pegado, compartido desde otra app o escrito deprisa. */
 export interface Captured {
@@ -105,6 +106,7 @@ const nth = (id: string, index: number): string => {
  * no, y sube solo; sin copia va directo al servidor. Lo que no cabe en una nota sigue en otra.
  */
 export async function receive(captured: Captured, now = new Date()): Promise<Note[]> {
+  const check = sameSession();
   const id = captured.id ?? crypto.randomUUID();
   const text = compose(captured, now);
   const files = await Promise.all((captured.files ?? []).map(fitPhoto));
@@ -115,6 +117,8 @@ export async function receive(captured: Captured, now = new Date()): Promise<Not
     Math.ceil(files.length / PHOTOS)
   );
   const { store, sync } = await phone.ready();
+  // Preparar las fotos tarda: si mientras ha entrado otra cuenta, esto no es suyo.
+  check();
   const saved: Note[] = [];
   for (let part = 0; part < parts; part++) {
     const own = nth(id, part);
@@ -131,8 +135,11 @@ export async function receive(captured: Captured, now = new Date()): Promise<Not
     } else {
       // Las fotos van antes: la nota nace con ellas o no nace.
       const attachmentIds: string[] = [];
-      for (const photo of photos)
+      for (const photo of photos) {
+        check();
         attachmentIds.push((await attachments.upload({ kind: 'personal' }, photo)).id);
+      }
+      check();
       const { note } = await noteService.createNote({
         id: own,
         ...words,
