@@ -170,6 +170,9 @@ export function createSessionService(db: Pool, clock: () => Date = () => session
         return grant(c, u, s, raw, now);
       }),
     rotate: async (raw: string) => {
+      // El margen de repetición se mide al llegar la petición: lo que espere aquí dentro (un
+      // bloqueo, un guardado lento) no puede convertir una recarga normal en una sesión cerrada.
+      const arrived = clock();
       const result = await tx(async c => {
         const found = await locate(c, raw);
         if (!found) {
@@ -203,7 +206,7 @@ export function createSessionService(db: Pool, clock: () => Date = () => session
           if (
             successor &&
             !successor.consumed_at &&
-            now.getTime() - r.consumed_at.getTime() <= 5000
+            arrived.getTime() - r.consumed_at.getTime() <= 5000
           ) {
             // La página pudo irse antes de recibir la llave nueva (dos recargas seguidas, mala
             // cobertura): se le entrega otra vez la misma, y dos peticiones a la vez acaban igual.
