@@ -33,11 +33,13 @@ function draftOf(written: string, entry: ZipEntry, files: ZipFiles): DraftNote {
   const link = (whole: string, bang: string, label: string, target: string): string => {
     if (/^([a-z][a-z0-9+.-]*:|\/\/|#)/i.test(target)) return whole;
     const path = decode(target);
-    const found = files.find(entry, path) ?? files.find(entry, target);
+    const repeated = files.repeated(entry, path);
+    // Repetido no es que falte: probar con el nombre sin descifrar podría traer otra foto.
+    const found = files.find(entry, path) ?? (repeated ? undefined : files.find(entry, target));
     const type = extension(path).toLowerCase();
     if (type === 'md' || type === 'csv') return label;
     if (!bang && !found) return whole;
-    const missing = files.repeated(entry, path)
+    const missing = repeated
       ? 'está repetido en varias partes y no se sabe cuál es'
       : 'no viene en el archivo';
     const reason = refusal(type) ?? (found ? undefined : missing);

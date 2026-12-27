@@ -47,6 +47,21 @@ describe('Notion', () => {
     ]);
   });
 
+  it('un nombre con espacios que está en dos partes no se cambia por otro escrito casi igual', async () => {
+    const other = Uint8Array.from([...PNG, 0]);
+    const { notes } = await readImportFile(
+      zip({
+        'Part-1.zip': zipBytes({ [`${ROOT}A ${id(1)}.md`]: '# A\n\n![foto](my%20photo.png)' }),
+        'Part-2.zip': zipBytes({ [`${ROOT}my photo.png`]: PNG, [`${ROOT}my%20photo.png`]: PNG }),
+        'Part-3.zip': zipBytes({ [`${ROOT}my photo.png`]: other }),
+      })
+    );
+    expect(notes[0].parts[0].images).toEqual([]);
+    expect(notes[0].leftOut).toEqual([
+      { name: 'my photo.png', reason: 'está repetido en varias partes y no se sabe cuál es' },
+    ]);
+  });
+
   it('con la misma ruta en dos partes, cada página trae la foto de la suya', async () => {
     const other = Uint8Array.from([...PNG, 0]);
     const page = (n: number, name = 'foto') => `# ${n}\n\n![foto](${name}.png)`;
