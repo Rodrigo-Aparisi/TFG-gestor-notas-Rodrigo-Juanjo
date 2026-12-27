@@ -281,6 +281,28 @@ describe('la decide el dueño', () => {
   });
 });
 
+describe('la lista de quien propone', () => {
+  it('salen todas las que esperan, y además las cincuenta últimas decididas', async () => {
+    await sql(
+      `WITH n AS (INSERT INTO notes(title,content,user_id)
+        SELECT 'n','b',$1 FROM generate_series(1,55) RETURNING id)
+      INSERT INTO proposals(user_id,author_id,kind,note_id,title,content,base_title,base_content,
+        base_version,created_at,expires_at)
+      SELECT $1,$2,'change',id,'t','c','n','b',1,now()-interval '2 days',now()+interval '1 day' FROM n`,
+      [s.ids.Owner, s.ids.Reader]
+    );
+    await sql(
+      `INSERT INTO proposals(user_id,author_id,kind,note_id,title,content,base_title,base_content,
+        base_version,created_at,expires_at,state,decided_by,decided_at)
+      SELECT $1,$2,'change',$3,'t','c','b','b',1,now()-interval '1 day',now()+interval '1 day',
+        'rejected','person',now() FROM generate_series(1,52)`,
+      [s.ids.Owner, s.ids.Reader, s.note]
+    );
+    const states = (await mine()).map((one: { state: string }) => one.state);
+    expect(states).toEqual([...Array(55).fill('waiting'), ...Array(50).fill('rejected')]);
+  });
+});
+
 describe('lo que espera se va cuando deja de tener sentido', () => {
   const permission = () => `/api/notes/${s.note}/permissions/${s.ids.Reader}`;
   it.each<[string, () => Promise<unknown>]>([
