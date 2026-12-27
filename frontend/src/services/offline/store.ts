@@ -85,6 +85,8 @@ export class PhoneStore {
   complete = false;
   /** Cuándo se bajó por última vez. */
   pulledAt?: number;
+  /** Abierta en esta ventana o con texto sin guardar: aunque ya no esté en el servidor, no se quita de delante. */
+  inUse: (id: string) => boolean = () => false;
 
   private constructor(private db: PhoneDb) {}
 
@@ -137,13 +139,21 @@ export class PhoneStore {
       Promise.all([ask<Copy[]>(tx.notes.getAll()), ask<Pending[]>(tx.queue.getAll())])
     );
     if (!this.live) return;
-    this.copies = new Map(copies.map(copy => [copy.id, copy]));
+    const inUse = Array.from(this.copies).filter(([id]) => this.inUse(id));
+    this.copies = new Map([...inUse, ...copies.map(copy => [copy.id, copy] as const)]);
     this.queue = new Map(queue.map(entry => [entry.id, entry]));
     this.emit();
   }
 
-  /** Cambia las notas `ids` de una vez. Al volver, el cambio ya está en el disco. */
-  private async change<T>(ids: string[], work: (tx: Tx) => Promise<T>): Promise<T> {
+  /**
+   * Cambia las notas `ids` de una vez. Al volver, el cambio ya está en el disco. Las de `keep` que no
+   * estén en el disco siguen en la lista de esta ventana.
+   */
+  private async change<T>(
+    ids: string[],
+    work: (tx: Tx) => Promise<T>,
+    keep: (id: string) => boolean = () => false
+  ): Promise<T> {
     const [result, rows] = await this.db.run(TABLES, 'readwrite', async tx => {
       const value = await work(tx);
       const after = await Promise.all(
@@ -157,7 +167,7 @@ export class PhoneStore {
     });
     for (const { id, copy, entry } of rows) {
       if (copy) this.copies.set(id, copy);
-      else this.copies.delete(id);
+      else if (!keep(id)) this.copies.delete(id);
       if (entry) this.queue.set(id, entry);
       else this.queue.delete(id);
       this.touched?.add(id);
@@ -736,33 +746,42 @@ export class PhoneStore {
   }
 
   /** Baja la lista entera. Lo que cambie aquí mientras llega no se pisa, y lo que esté en uso no se quita. */
-  async pull(fetch: () => Promise<Note[]>, inUse: (id: string) => boolean = () => false) {
+  async pull(fetch: () => Promise<Note[]>) {
     const touched = new Set<string>();
     this.touched = touched;
+    const saved = (tx: Tx) => ask<Copy[]>(tx.notes.getAll());
+    const byId = (copies: Copy[]) => new Map(copies.map(copy => [copy.id, copy]));
     try {
+      // `touched` solo sabe de esta ventana; lo que guarden las demás se ve comparando con esto.
+      const start = byId(await this.db.run(TABLES, 'readonly', saved));
       const list = await fetch();
       this.complete = true;
       const news = new Map(list.map(note => [note.id, note]));
-      const ids = Array.from(new Set([...Array.from(this.copies.keys()), ...news.keys()])).filter(
-        id => !touched.has(id)
-      );
-      await this.change(ids, async tx => {
-        const [copies, queue] = await Promise.all([
-          ask<Copy[]>(tx.notes.getAll()),
-          ask<IDBValidKey[]>(tx.queue.getAllKeys()),
-        ]);
-        const known = new Map(copies.map(copy => [copy.id, copy]));
-        const waiting = new Set(queue);
-        for (const id of ids) {
-          const note = news.get(id);
-          // Con algo por subir, la copia se queda: la pasada verá que ya no está y lo dirá.
-          if (note) {
+      const ids = Array.from(
+        new Set([...this.copies.keys(), ...start.keys(), ...news.keys()])
+      ).filter(id => !touched.has(id));
+      await this.change(
+        ids,
+        async tx => {
+          const [copies, queue] = await Promise.all([
+            saved(tx),
+            ask<IDBValidKey[]>(tx.queue.getAllKeys()),
+          ]);
+          const known = byId(copies);
+          const waiting = new Set(queue);
+          for (const id of ids) {
             const before = known.get(id);
-            const copy = this.merge(before, note);
-            if (copy && JSON.stringify(copy) !== JSON.stringify(before)) tx.notes.put(copy);
-          } else if (!waiting.has(id) && !inUse(id)) tx.notes.delete(id);
-        }
-      });
+            if (JSON.stringify(before) !== JSON.stringify(start.get(id))) continue;
+            const note = news.get(id);
+            // Con algo por subir, la copia se queda: la pasada verá que ya no está y lo dirá.
+            if (note) {
+              const copy = this.merge(before, note);
+              if (copy && JSON.stringify(copy) !== JSON.stringify(before)) tx.notes.put(copy);
+            } else if (!waiting.has(id) && !this.inUse(id)) tx.notes.delete(id);
+          }
+        },
+        this.inUse
+      );
       this.pulledAt = Date.now();
       await this.set('pulled', this.pulledAt);
     } finally {

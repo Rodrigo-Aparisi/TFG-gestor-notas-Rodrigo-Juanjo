@@ -878,6 +878,50 @@ describe('bajar', () => {
     await full();
     expect(store.notes()).toMatchObject([{ title: 'Abierta', content: 'escrito después' }]);
   });
+
+  describe('con otra ventana', () => {
+    let second: PhoneStore;
+    beforeEach(async () => {
+      server.put('a', 'A');
+      server.put('b', 'B');
+      await full();
+      second = await PhoneStore.open('ana');
+    });
+    afterEach(() => second.close());
+
+    it('no pisa lo que guarda la otra mientras llega la lista', async () => {
+      await store.pull(async () => {
+        const notes = await server.list();
+        await second.learn({ id: 'a', is_pinned: true });
+        await second.forget(['b']);
+        return notes;
+      });
+      expect(store.notes()).toMatchObject([{ id: 'a', is_pinned: true }]);
+      await second.reload();
+      expect(second.notes()).toMatchObject([{ id: 'a', is_pinned: true }]);
+    });
+
+    it('si la otra quita una nota abierta aquí, sigue hasta cerrarla', async () => {
+      vi.mocked(events.inUse).mockImplementation(id => id === 'a');
+      const without = async () => [];
+      await second.pull(without);
+      expect(second.notes()).toEqual([]);
+      await store.reload();
+      expect(titles()).toEqual(['A']);
+      await store.pull(without);
+      expect(titles()).toEqual(['A']);
+      vi.mocked(events.inUse).mockReturnValue(false);
+      await store.pull(without);
+      expect(titles()).toEqual([]);
+    });
+
+    it('si se tira en la otra, aquí se cierra aunque esté abierta', async () => {
+      vi.mocked(events.inUse).mockReturnValue(true);
+      await second.trash(['a']);
+      await store.reload();
+      expect(titles()).toEqual(['B']);
+    });
+  });
 });
 
 /** Números al azar pero siempre los mismos: un fallo se puede repetir. */

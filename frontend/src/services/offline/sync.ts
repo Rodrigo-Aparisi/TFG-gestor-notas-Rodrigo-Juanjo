@@ -337,6 +337,7 @@ export class Sync {
     server: Server,
     private events: SyncEvents = {}
   ) {
+    store.inUse = id => !!events.inUse?.(id);
     // Hay conexión desde la primera respuesta, no desde que acaba la pasada.
     this.server = heard(server, () => {
       if (this.live && !this.state.reachable) this.set({ reachable: true });
@@ -453,10 +454,7 @@ export class Sync {
     if (this.wantsPull) {
       this.wantsPull = false;
       try {
-        await this.store.pull(
-          () => call(() => this.server.list()),
-          id => !!this.events.inUse?.(id)
-        );
+        await this.store.pull(() => call(() => this.server.list()));
       } catch (error) {
         this.wantsPull = true;
         if (error instanceof Failed) return true;
