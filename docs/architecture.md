@@ -411,7 +411,7 @@ Los `.env` reales no se versionan.
 
 | Tarea                               | Frecuencia           |
 | ----------------------------------- | -------------------- |
-| Limpieza de sesiones y de resets    | Cada 24 h            |
+| Limpieza de sesiones, resets y retos de passkeys | Al arrancar y cada hora |
 | Purga de la papelera (más de 30 días) | Cada día a las 3:00 |
 | Worker de correo                    | Cada 60 s            |
 | Worker de adjuntos                  | Continuo             |

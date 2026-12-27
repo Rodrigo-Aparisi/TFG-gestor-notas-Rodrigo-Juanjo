@@ -9,6 +9,9 @@ CREATE TABLE IF NOT EXISTS passkeys (
   device_type text NOT NULL CHECK (device_type IN ('singleDevice','multiDevice')),
   backed_up boolean NOT NULL,
   name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 60),
+  -- La de la cuenta al añadirla. Si ya no coincide, la contraseña cambió después (quizá con una
+  -- versión del programa que no sabía de passkeys) y no vale.
+  auth_version integer NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   last_used_at timestamptz
 );
