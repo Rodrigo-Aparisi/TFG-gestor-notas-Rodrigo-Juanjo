@@ -183,6 +183,25 @@ it('lo escrito a mano no se pierde con un choque: se enseña al lado del texto d
   expect(sent()[1]).toEqual({ version: 4, title: 'Compra', content: 'lo mío' });
 });
 
+it('un choque que llega después de salir no pisa lo escrito al volver a entrar', async () => {
+  await open(proposal({}));
+  await userEvent.click(button('Escribirlo a mano'));
+  await userEvent.type(screen.getByLabelText('Texto'), ' uno');
+  let fail = (_error: unknown) => {};
+  post.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+  await userEvent.click(button('Aceptar'));
+  const back = () => userEvent.click(screen.getByRole('link', { name: 'Volver a las propuestas' }));
+  await back();
+  await userEvent.click(await screen.findByRole('link', { name: /Compra/ }));
+  await userEvent.type(await screen.findByLabelText('Texto'), ' y dos');
+  await back();
+  await act(async () => fail(refusal('NOTE_CONFLICT', newer)));
+  await userEvent.click(await screen.findByRole('link', { name: /Compra/ }));
+  expect(await screen.findByLabelText('Texto')).toHaveValue(
+    text('leche entera', 'pan', 'huevos uno y dos')
+  );
+});
+
 it('sin conexión no se decide nada, se dice y no se pierde lo escrito', async () => {
   await open(aNote());
   await userEvent.click(button('Cambiar'));
