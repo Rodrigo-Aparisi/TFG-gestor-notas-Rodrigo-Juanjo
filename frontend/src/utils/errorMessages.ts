@@ -33,6 +33,8 @@ export const CODE_MESSAGES: Record<string, string> = {
   PROPOSAL_NOT_FOUND:
     'Esta propuesta ya no está: ha caducado o se ha quitado la llave de su asistente.',
   PROPOSAL_DECIDED: 'Esta propuesta ya se había decidido en otro sitio.',
+  PROPOSAL_FOLDER_CHANGED:
+    'La carpeta que veías ya no está. No se ha guardado nada: si sigues, la nota entra sin carpeta.',
   PROPOSAL_NOT_UNDOABLE: 'Ya no se puede deshacer: ha cambiado después.',
   PROPOSAL_OUT_OF_REACH:
     'Ese asistente ya no llega a esa nota o carpeta, así que no se puede aceptar.',

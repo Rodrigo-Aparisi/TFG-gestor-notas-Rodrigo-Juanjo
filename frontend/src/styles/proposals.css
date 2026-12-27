@@ -250,6 +250,10 @@ a.proposal-card:hover {
   flex: 1 1 140px;
 }
 
+.propose-fields {
+  display: contents;
+}
+
 .proposal-field {
   display: block;
   margin-bottom: 14px;

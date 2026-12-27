@@ -68,7 +68,7 @@ it('dos Aceptar a la vez hacen una sola cosa', async () => {
   const note = await askNote(key, { content: 'nueva' });
   const change = await askChange(key, { id, version: 1, content: 'pan' });
   for (const [asked, body] of [
-    [note, {}],
+    [note, { folderId: null }],
     [change, { version: 1 }],
   ] as const) {
     const answers = await together(asked.id, () => [
@@ -179,7 +179,7 @@ it('borrar la carpeta mientras se acepta no deja la nota suelta ni se bloquean',
   const asked = await askNote(key, { content: 'x', folderId: folder });
   const answer = await overlap(
     c => c.query('DELETE FROM note_groups WHERE id=$1', [folder]),
-    async () => await decide(asked.id, 'accept')
+    async () => await decide(asked.id, 'accept', { folderId: folder })
   );
   expect(answer.status).toBe(409);
   expect(await withText('x')).toEqual([]);

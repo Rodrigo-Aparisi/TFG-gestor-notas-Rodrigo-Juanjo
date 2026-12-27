@@ -167,6 +167,12 @@ async function acceptNote(
   if (!reach?.seen && (!reach?.all || p.folder_id !== null)) {
     throw unreachable();
   }
+  if (by === 'person' && final.folderId !== p.folder_id) {
+    throw new ConflictError(
+      'La carpeta de la propuesta ya no es la que se veía',
+      'PROPOSAL_FOLDER_CHANGED'
+    );
+  }
   const note = (
     await c.query<NoteNow>(
       'INSERT INTO notes(title,content,user_id) VALUES($1,$2,$3) RETURNING id,title,content,version',
