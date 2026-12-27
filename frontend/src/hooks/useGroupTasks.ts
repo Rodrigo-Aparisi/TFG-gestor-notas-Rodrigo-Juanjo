@@ -38,8 +38,12 @@ export function useGroupTasks() {
   const load = useCallback(async (): Promise<void> => {
     const mine = ++request.current;
     const epoch = tokenStore.epoch();
-    await queue.current;
-    const seen = changes.current;
+    // Se pide sin ninguna marca a medias, tampoco las hechas mientras se esperaba.
+    let seen: number;
+    do {
+      seen = changes.current;
+      await queue.current;
+    } while (seen !== changes.current);
     try {
       const fresh = await tasksService.mine();
       if (mine !== request.current || epoch !== tokenStore.epoch()) return;
