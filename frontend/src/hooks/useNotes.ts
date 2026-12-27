@@ -267,24 +267,30 @@ export function useNotes(onCreated?: (newId: string, note: Note, queued: boolean
       if (copy && !attachmentIds.length) return queue();
       let note: Note;
       try {
-        const create = async (ownId?: string) =>
+        const create = async (ownId: string) =>
           (await noteService.createNote({
-            ...(ownId && { id: ownId }),
+            id: ownId,
             ...text,
             ...born,
             attachmentIds,
           })) as { note: SavedNote; existed?: boolean };
-        // La nota de un día lleva siempre su id: es el mismo en todos los aparatos.
-        let created = await create(copy || born?.diaryDay ? uuid : undefined);
-        // Ese día ya se escribió en otro sitio, o está en la papelera: esto va en una nota aparte.
-        if (
-          born?.diaryDay &&
-          created.existed &&
-          (created.note.is_deleted ||
-            !sameText(baseOf({ title: '', content: '', ...created.note }), text))
-        )
-          created = await create(crypto.randomUUID());
+        const created = await create(uuid);
         note = created.note as Note;
+        if (created.existed) {
+          const differs = !sameText(baseOf({ title: '', content: '', ...created.note }), text);
+          // Está en la papelera, o ya se escribió en ella en otro sitio: esto va en una nota aparte.
+          if (note.is_deleted || (differs && (born?.diaryDay || note.version !== 1))) {
+            note = (await create(crypto.randomUUID())).note as Note;
+          } else {
+            // Se creó y se perdió la respuesta: lo escrito y las imágenes de después aún no están.
+            if (differs)
+              note = (await noteService.updateNote(uuid, { ...text, version: note.version })).note;
+            for (const image of attachmentIds) {
+              const items = await attachments.add({ kind: 'personal', id: uuid }, image);
+              note = { ...note, attachments: items, images: items.map(item => item.url) };
+            }
+          }
+        }
       } catch (error) {
         // Sin conexión la imagen no puede ir, pero el texto no se pierde.
         if (copy?.isOpen && unanswered(error) && (text.title + text.content).trim()) return queue();

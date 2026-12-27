@@ -249,6 +249,21 @@ describe('crear rápido', () => {
       });
     });
 
+    it('la x sigue valiendo al pasar la medianoche', async () => {
+      await show();
+      await write('Leer Mañana');
+      await userEvent.click(button('Dejar la fecha como texto'));
+      vi.setSystemTime(new Date(2030, 0, 10, 0, 5));
+      act(() => void document.dispatchEvent(new Event('visibilitychange')));
+      expect(screen.queryByRole('button', { name: 'Dejar la fecha como texto' })).toBeNull();
+    });
+
+    it('enseña la hora que se va a guardar la noche en que se adelanta el reloj', async () => {
+      await show('/reminders?date=2030-03-31');
+      await write('Tren a las 02:30');
+      expect(button('Día: dom 31 mar, 03:30')).toBeVisible();
+    });
+
     it('borrar la fecha dejada como texto olvida la x', async () => {
       await show();
       await write('Ver mañana');

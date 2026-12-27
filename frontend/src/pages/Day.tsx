@@ -54,6 +54,8 @@ export default function Day() {
   // Aquí y no en cada día, para no volver a pedir las notas al cambiar de uno a otro.
   const own = useNotes();
   const ready = useRef(false);
+  // Lo que se está apuntando, por dirección: a medianoche `/day` pasa a otra nota, y no se pierde.
+  const [jots, setJots] = useState<Record<string, string>>({});
   if (asked !== undefined && !isDay(asked)) return <Navigate to="/day" replace />;
 
   const day = asked ?? today;
@@ -69,6 +71,8 @@ export default function Day() {
         account={user.id}
         templates={templates ?? []}
         own={own}
+        jot={jots[asked ?? ''] ?? ''}
+        onJot={value => setJots(now => ({ ...now, [asked ?? '']: value }))}
       />
     );
   return (
@@ -120,6 +124,9 @@ interface DayNoteProps {
   account: string;
   templates: NoteTemplate[];
   own: ReturnType<typeof useNotes>;
+  /** Lo escrito en la línea de apuntar, aún sin añadir. */
+  jot: string;
+  onJot: (value: string) => void;
 }
 
 function DayNote(props: DayNoteProps) {
@@ -133,7 +140,15 @@ function DayNote(props: DayNoteProps) {
   );
 }
 
-function DayEditor({ day, today, templates, own, draftId }: DayNoteProps & { draftId: string }) {
+function DayEditor({
+  day,
+  today,
+  templates,
+  own,
+  jot,
+  onJot,
+  draftId,
+}: DayNoteProps & { draftId: string }) {
   const navigate = useNavigate();
   const open = useOpenOwnNote();
   const { groups } = useFolders();
@@ -216,7 +231,10 @@ function DayEditor({ day, today, templates, own, draftId }: DayNoteProps & { dra
           </>
         )
       : undefined,
-    foot: day > today ? undefined : text => <JotBar today={isToday} text={text} />,
+    foot:
+      day > today
+        ? undefined
+        : text => <JotBar today={isToday} text={text} value={jot} onChange={onJot} />,
     unborn: unborn ? 'Se crea cuando escribas' : undefined,
     menuHeading: (
       <>

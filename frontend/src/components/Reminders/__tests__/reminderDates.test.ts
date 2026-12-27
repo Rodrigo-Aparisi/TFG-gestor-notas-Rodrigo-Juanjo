@@ -152,4 +152,12 @@ describe('la hora efectiva', () => {
         later
       );
   });
+
+  it('un día antes es a la misma hora de Madrid, también al cambiar la hora', () => {
+    for (const [day, before] of [
+      ['2026-03-29', '2026-03-28'],
+      ['2026-10-25', '2026-10-24'],
+    ])
+      expect(noticeAt(at(day, '18:00', { noticeBefore: 1440 }))).toEqual(atTime(before, '18:00'));
+  });
 });

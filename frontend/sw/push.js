@@ -41,7 +41,7 @@ async function send({ token, action, until }) {
   try {
     const response = await fetch('/api/push/act', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
       body: JSON.stringify({ token, action, until }),
       redirect: 'error',
       signal: AbortSignal.timeout(15_000),
