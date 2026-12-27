@@ -3,7 +3,7 @@ import { attachmentRepository } from '../attachments/runtime';
 import { ConflictError, NotFoundError } from '../errors/AppError';
 import { lockPrincipals } from '../services/groupLocks';
 import { saveNoteText } from '../services/noteHistory';
-import { readTasks } from './read';
+import { MAX_TEXT, readTasks } from './read';
 
 const MAX_LISTED = 500;
 
@@ -44,12 +44,13 @@ export interface TaskCheck {
 
 /**
  * Marca o desmarca una tarea en el texto de su nota. Quien la tiene asignada puede aunque no pueda
- * editar la nota, y por eso aquí no se cambia nada más que su casilla.
+ * editar la nota, y por eso aquí no se cambia nada más que su casilla. `current` dice si la versión
+ * que tenía delante era la de la nota: solo entonces valen las líneas de sus otras tareas.
  */
 export async function checkTask(
   userId: string,
   { groupNoteId, version, line, text, due, done }: TaskCheck
-): Promise<{ version: number; line: number; done: boolean }> {
+): Promise<{ version: number; line: number; done: boolean; current: boolean }> {
   return attachmentRepository().tx(async c => {
     const missing = () => new NotFoundError('Nota no encontrada');
     const [where] = (
@@ -74,12 +75,14 @@ export async function checkTask(
       throw missing();
     }
 
-    // Con la nota cambiada, la línea ya no dice nada: tiene que haber una sola igual.
+    // Con la nota cambiada, la línea ya no dice nada: tiene que haber una sola igual. Si el texto
+    // llegó al tope (con uno menos si acababa en medio emoji), puede haber cambiado lo que no se ve.
+    const current = note.version === version;
     const same = readTasks(note.content).filter(
       task => task.userId === userId && task.text === text && task.due === due
     );
-    const here = note.version === version ? same.filter(task => task.line === line) : same;
-    if (here.length !== 1) {
+    const here = current ? same.filter(task => task.line === line) : same;
+    if (here.length !== 1 || (!current && text.length >= MAX_TEXT - 1)) {
       throw new ConflictError('La nota ha cambiado y esa tarea ya no está igual', 'TASK_CHANGED');
     }
     const [task] = here;
@@ -90,6 +93,11 @@ export async function checkTask(
         content: lines.join('\n'),
       });
     }
-    return { version: note.version + (task.done === done ? 0 : 1), line: task.line, done };
+    return {
+      version: note.version + (task.done === done ? 0 : 1),
+      line: task.line,
+      done,
+      current,
+    };
   });
 }

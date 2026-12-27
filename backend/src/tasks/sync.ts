@@ -111,7 +111,10 @@ async function rememberGone(c: PoolClient, note: string, removed: NoteTask[]) {
   ).rows;
 }
 
-/** Espera un minuto por si llegan más. `SKIP LOCKED`, por lo mismo que en `enqueueShared`. */
+/**
+ * Espera un minuto por si llegan más. `SKIP LOCKED`, por lo mismo que en `enqueueShared`: si esa
+ * persona inicia sesión en ese instante, puede quedarse sin el aviso; la tarea la ve igual.
+ */
 async function enqueueAssigned(c: PoolClient, note: string, actor: string, people: string[]) {
   const now = sessionClock.now();
   await c.query(

@@ -18,13 +18,13 @@ export const tasksService = {
   mine: async (): Promise<GroupTask[]> =>
     (await api.get<{ tasks: GroupTask[] }>('/tasks')).data.tasks,
 
-  /** La marca o la desmarca en su nota. */
+  /** La marca o la desmarca en su nota, y dice si la versión que se tenía era la de ahora. */
   check: async (
     { groupNoteId, version, line, text, due }: GroupTask,
     done: boolean
-  ): Promise<{ version: number; line: number }> =>
+  ): Promise<{ version: number; line: number; current: boolean }> =>
     (
-      await api.post<{ version: number; line: number }>('/tasks/check', {
+      await api.post<{ version: number; line: number; current: boolean }>('/tasks/check', {
         groupNoteId,
         version,
         line,

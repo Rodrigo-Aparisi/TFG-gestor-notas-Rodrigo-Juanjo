@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { tasksService, type GroupTask } from '../services/tasks';
 import { isSessionClosedError, tokenStore } from '../services/tokenStore';
-import { getFriendlyErrorMessage } from '../utils/errorMessages';
+import { getErrorStatus, getFriendlyErrorMessage } from '../utils/errorMessages';
 import { useBackOnline } from './usePhone';
 
 export interface ShownTask extends GroupTask {
@@ -38,8 +38,12 @@ export function useGroupTasks() {
   const load = useCallback(async (): Promise<void> => {
     const mine = ++request.current;
     const epoch = tokenStore.epoch();
-    await queue.current;
-    const seen = changes.current;
+    // Se pide sin ninguna marca a medias, tampoco las hechas mientras se esperaba.
+    let seen: number;
+    do {
+      seen = changes.current;
+      await queue.current;
+    } while (seen !== changes.current);
     try {
       const fresh = await tasksService.mine();
       if (mine !== request.current || epoch !== tokenStore.epoch()) return;
@@ -80,20 +84,25 @@ export function useGroupTasks() {
         const task = latest.current.find(one => one.key === key);
         if (!task || task.saved === done || epoch !== tokenStore.epoch()) return;
         try {
-          const { version, line } = await tasksService.check(task, done);
+          const { version, line, current } = await tasksService.check(task, done);
           put(
             latest.current.map(one => {
               if (one.key === key) return { ...one, version, line, saved: done };
               // Si solo ha cambiado esta marca, las demás de esa nota siguen en su línea.
-              return one.groupNoteId === task.groupNoteId &&
-                one.version === task.version &&
-                version === task.version + 1
+              return current && one.groupNoteId === task.groupNoteId && one.version === task.version
                 ? { ...one, version }
                 : one;
             })
           );
+          if (!current) void load();
         } catch (error) {
-          put(latest.current.map(one => (one.key === key ? { ...one, done: one.saved } : one)));
+          // Una ya hecha no vuelve en la lista: si en su nota ya no está, aquí tampoco.
+          const gone = task.saved && [404, 409].includes(getErrorStatus(error) ?? 0);
+          put(
+            latest.current
+              .filter(one => !gone || one.key !== key)
+              .map(one => (one.key === key ? { ...one, done: one.saved } : one))
+          );
           if (isSessionClosedError(error)) return;
           toast.error(getFriendlyErrorMessage(error, 'No se pudo marcar la tarea'));
           void load();

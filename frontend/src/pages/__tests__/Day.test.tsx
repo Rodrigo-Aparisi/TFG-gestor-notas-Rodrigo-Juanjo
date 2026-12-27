@@ -323,6 +323,35 @@ describe('la página del día', () => {
       expect(screen.queryByRole('checkbox', { name: 'Completar: Pan' })).toBeNull();
     });
 
+    it('si la nota ya había cambiado, las demás se vuelven a leer antes de marcarlas', async () => {
+      api.tasks = [task('Pan', null), task('Sal', null, { line: 3 })];
+      api.taskMoved = true;
+      await start('off');
+      await show();
+      await list();
+      api.tasks = [task('Sal', null, { line: 5, version: 9 })];
+      fireEvent.click(box('Pan'));
+      await waitFor(() => expect(api.checked).toHaveLength(1));
+      await act(() => new Promise(resolve => setTimeout(resolve, 50)));
+      expect(box('Pan')).toBeChecked();
+      fireEvent.click(box('Sal'));
+      await waitFor(() => expect(api.checked[1]).toMatchObject({ version: 9, line: 5 }));
+    });
+
+    it('una ya hecha que no se puede desmarcar porque ya no está se va', async () => {
+      api.tasks = [task('Pan', null)];
+      await start('off');
+      await show();
+      await list();
+      fireEvent.click(box('Pan'));
+      await waitFor(() => expect(api.checked).toHaveLength(1));
+      api.tasks = [];
+      api.taskChanged = true;
+      fireEvent.click(box('Pan'));
+      expect(await screen.findByText(/ha cambiado/)).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByRole('list', { name: 'Te toca' })).toBeNull());
+    });
+
     it('sin tareas, si no se pueden leer o en otro día, no hay bloque', async () => {
       api.tasks = [task('Pan', null)];
       api.broken = 'get tasks';

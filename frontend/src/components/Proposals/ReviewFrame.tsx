@@ -13,6 +13,7 @@ export function ReviewFrame({
   accept,
   body,
   onConflict,
+  onFolderGone,
   children,
 }: {
   proposal: Proposal;
@@ -21,12 +22,23 @@ export function ReviewFrame({
   /** Lo que se acepta, o nada si como está no se puede aceptar. */
   body: Accepted | undefined;
   onConflict?: (note: NoteNow) => void;
+  onFolderGone?: () => void;
   children: React.ReactNode;
 }) {
   const offline = useOffline();
-  const decision = useDecision(proposal, onConflict);
+  const decision = useDecision(proposal, onConflict, onFolderGone);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
+  const pressed = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (decision.busy) return;
+    // El botón pulsado se desactiva mientras se guarda y el navegador le quita el foco.
+    if (pressed.current && document.activeElement === document.body) {
+      pressed.current.focus();
+      if (document.activeElement === document.body) heading.current?.focus();
+    }
+    pressed.current = null;
+  }, [decision.busy]);
   const stopped = offline || decision.busy || decision.over;
   return (
     <section className="proposal-review" aria-busy={decision.busy}>
@@ -47,14 +59,19 @@ export function ReviewFrame({
           {proposal.reason ?? 'No ha dicho por qué.'}
         </p>
       </div>
-      {children}
+      <fieldset className="propose-fields" disabled={decision.busy}>
+        {children}
+      </fieldset>
       <div className="proposal-foot">
         {decision.error && <p role="alert">{decision.error}</p>}
         <button
           type="button"
           className="btn"
           disabled={stopped}
-          onClick={() => void decision.reject()}
+          onClick={event => {
+            pressed.current = event.currentTarget;
+            void decision.reject();
+          }}
         >
           Rechazar
         </button>
@@ -62,7 +79,10 @@ export function ReviewFrame({
           type="button"
           className="btn btn-primary"
           disabled={stopped || !body}
-          onClick={() => body && void decision.accept(body)}
+          onClick={event => {
+            pressed.current = event.currentTarget;
+            if (body) void decision.accept(body);
+          }}
         >
           {accept}
         </button>

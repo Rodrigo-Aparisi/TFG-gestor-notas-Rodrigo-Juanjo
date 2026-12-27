@@ -238,7 +238,8 @@ export async function sendGroupProposal(
 /**
  * Lo que ha propuesto una persona. Los textos solo mientras espera y ella sigue viendo la nota: lo
  * que el dueño dejó escrito al aceptar se ve en la nota, no aquí. En un grupo, `owner` es quien creó
- * la nota (vacío si salió o si es quien propone) y, una vez decidida, quien decidió.
+ * la nota (vacío si salió o si es quien propone) y, una vez decidida, quien decidió. El tope es solo
+ * de las decididas: las que esperan salen todas, delante.
  */
 export async function listMine(userId: string, id: string | null = null) {
   const now = sessionClock.now();
@@ -269,7 +270,8 @@ export async function listMine(userId: string, id: string | null = null) {
       AND CASE p.state WHEN 'waiting' THEN p.expires_at>$2
         WHEN 'undone' THEN false ELSE p.decided_at>$3 END
     ORDER BY p.state='waiting' DESC,COALESCE(p.decided_at,p.created_at) DESC,p.id
-    LIMIT ${MAX_DONE}`,
+    LIMIT ${MAX_DONE}+(SELECT count(*) FROM proposals
+      WHERE author_id=$1 AND state='waiting' AND expires_at>$2)`,
     [userId, now, new Date(+now - DONE_DAYS * DAY_MS), id]
   );
   return rows;
