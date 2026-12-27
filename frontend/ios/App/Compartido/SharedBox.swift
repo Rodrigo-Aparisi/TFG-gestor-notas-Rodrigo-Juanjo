@@ -52,7 +52,8 @@ enum SharedBox {
 
     static func draft() throws -> URL {
         let draft = try folder("drafts").appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try files.createDirectory(at: draft, withIntermediateDirectories: true)
+        // Sin crear `drafts` otra vez: si `clear` se la acaba de llevar, esto era de antes de cerrar la sesión.
+        try files.createDirectory(at: draft, withIntermediateDirectories: false)
         return draft
     }
 
@@ -91,11 +92,24 @@ enum SharedBox {
         ] as CFDictionary)
     }
 
+    /// Guardado es tener el `record.json` escrito. Si luego falla el moverlo, `recoverDrafts` lo acaba o ya lo
+    /// ha acabado, y pedir que se comparta otra vez lo duplicaría. Solo se pierde si se ha cerrado la sesión.
     static func save(_ record: SharedRecord, draft: URL) throws {
+        let drafts = draft.deletingLastPathComponent()
+        let before = try number(of: drafts)
         // De una vez: si `record.json` está, el borrador está completo y `recoverDrafts` puede acabarlo.
         try JSONEncoder().encode(record).write(
             to: draft.appendingPathComponent(recordName), options: .atomic)
-        try files.moveItem(at: draft, to: place(record.id))
+        do {
+            try files.moveItem(at: draft, to: place(record.id))
+        } catch {
+            guard try number(of: drafts) == before else { throw error }
+        }
+    }
+
+    /// Distingue la carpeta de otra creada después con el mismo nombre, como hace `clear`.
+    private static func number(of folder: URL) throws -> Int? {
+        (try files.attributesOfItem(atPath: folder.path)[.systemFileNumber] as? NSNumber)?.intValue
     }
 
     static func discard(_ draft: URL) {

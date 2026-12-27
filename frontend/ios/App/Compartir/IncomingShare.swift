@@ -16,12 +16,15 @@ final class IncomingShare: ObservableObject {
     @Published private(set) var preview: CGImage?
     /// Sin cuenta se guarda igual, pero hay que entrar para que llegue.
     let signedIn = SharedBox.owner != nil
-    private var draft: URL?
+    /// Se crea al abrir la hoja: si la sesión se cierra después, el borrador se va con ella.
+    private let draft = try? SharedBox.draft()
 
     func load(_ items: [NSExtensionItem]) async {
+        guard let draft else {
+            state = .failed
+            return
+        }
         do {
-            let draft = try SharedBox.draft()
-            self.draft = draft
             var texts: [String] = []
             for provider in items.flatMap({ $0.attachments ?? [] }) {
                 if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
