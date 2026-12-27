@@ -169,3 +169,68 @@ it('una nota compartida se exporta con lo que se ve, aunque no esté guardado', 
   act(() => result.current.shared.handleExportSharedNote('pdf', 's'));
   expect(exportAsPDF).toHaveBeenCalledWith('Viaje', 'Hoy', expect.anything());
 });
+
+describe('una nota nueva cuya respuesta se perdió', () => {
+  const sent = () => vi.mocked(noteService.createNote).mock.calls.map(([body]) => body);
+  const retry = async (again: object, fields: object, id = newNoteId()) => {
+    const { result } = renderHook(() => useNotes(), { wrapper });
+    await act(settle);
+    const blank = { id, title: '', content: '' } as Note;
+    vi.mocked(noteService.createNote).mockRejectedValueOnce(new Error('Network Error'));
+    act(() => result.current.drafts.setField(blank, 'content', 'Uno'));
+    await act(async () => void (await result.current.drafts.commit(blank)));
+    vi.mocked(noteService.createNote).mockResolvedValueOnce(again as never);
+    act(() => {
+      for (const [field, value] of Object.entries(fields))
+        result.current.drafts.setField(blank, field as 'content', value as string);
+    });
+    await act(async () => void (await result.current.drafts.retry(blank)));
+    return id.slice('new:'.length);
+  };
+  const there = (id: string, more: object = {}) => ({
+    existed: true,
+    note: { id, title: '', content: 'Uno', version: 1, ...more },
+  });
+
+  it('se repite con el mismo id, y lo escrito después entra como un cambio', async () => {
+    const id = newNoteId();
+    const uuid = id.slice('new:'.length);
+    vi.mocked(noteService.updateNote).mockResolvedValue({
+      note: { id: uuid, title: '', content: 'Uno y dos', version: 2 },
+    } as never);
+    await retry(there(uuid), { content: 'Uno y dos' }, id);
+    expect(sent()).toEqual([
+      expect.objectContaining({ id: uuid, content: 'Uno' }),
+      expect.objectContaining({ id: uuid }),
+    ]);
+    expect(noteService.updateNote).toHaveBeenCalledExactlyOnceWith(uuid, {
+      title: '',
+      content: 'Uno y dos',
+      version: 1,
+    });
+  });
+
+  it('si se ha cambiado en otro aparato, lo escrito va en una nota aparte', async () => {
+    const id = newNoteId();
+    const uuid = id.slice('new:'.length);
+    vi.mocked(noteService.createNote).mockResolvedValue({
+      note: { id: 'otra', title: '', content: 'Uno y dos', version: 1 },
+    } as never);
+    await retry(there(uuid, { content: 'Otra cosa', version: 2 }), { content: 'Uno y dos' }, id);
+    expect(sent()).toHaveLength(3);
+    expect((sent()[2] as { id: string }).id).not.toBe(uuid);
+    expect(noteService.updateNote).not.toHaveBeenCalled();
+  });
+
+  it('si ya está en la papelera, lo escrito va en una nota aparte', async () => {
+    const id = newNoteId();
+    const uuid = id.slice('new:'.length);
+    vi.mocked(noteService.createNote).mockResolvedValue({
+      note: { id: 'otra', title: '', content: 'Uno y dos', version: 1 },
+    } as never);
+    await retry(there(uuid, { is_deleted: true }), { content: 'Uno y dos' }, id);
+    expect(sent()).toHaveLength(3);
+    expect((sent()[2] as { id: string }).id).not.toBe(uuid);
+    expect(noteService.updateNote).not.toHaveBeenCalled();
+  });
+});

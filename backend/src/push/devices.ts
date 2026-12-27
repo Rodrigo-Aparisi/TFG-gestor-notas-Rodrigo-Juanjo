@@ -122,6 +122,9 @@ export function createPushDevices(
         if (!session.rowCount) {
           throw new UnauthorizedError('Vuelve a iniciar sesión para activar los avisos');
         }
+        // Dos cuentas a la vez con el mismo aparato: sin turno, ninguna ve la fila de la otra y
+        // quedaría a nombre de una con la sesión de la otra.
+        await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [device.endpoint]);
         // El mismo navegador con otra cuenta: los avisos de la anterior dejan de sonar en él.
         await c.query('DELETE FROM push_devices WHERE endpoint=$1 AND user_id<>$2', [
           device.endpoint,

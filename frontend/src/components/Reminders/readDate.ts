@@ -13,6 +13,8 @@ export interface WrittenDate {
   day: string | null;
   /** null: todo el día. */
   time: string | null;
+  /** Las palabras de la fecha: «manana a las 9». */
+  words: string;
 }
 
 const NUMBERS: Record<string, number> = Object.fromEntries(
@@ -50,8 +52,8 @@ const NOT_A_DATE = new RegExp(
   START + '(?:de|por|la|esta|una|a|media|cada|todo|toda|sobre|entre|en|con|contra) $',
   'u'
 );
-/** «Hasta mañana»: un plazo, no el día. */
-const LIMIT = new RegExp(START + '(?:desde|hasta) $', 'u');
+/** «Hasta mañana», «entre hoy y mañana»: un plazo, no el día. */
+const LIMIT = new RegExp(START + '(?:desde|hasta|entre) $', 'u');
 
 /** Otra fecha que no se sabe leer: con ella, lo entendido puede estar mal. */
 const UNREAD = word(
@@ -107,8 +109,8 @@ const COUNTED = /^ (?!(?:antes|despues|tras)(?!\p{L}))\p{L}{2,}[aeo]s(?!\p{L})/u
 const readTime = (match: string[], rest: string, before: string): Found<string> => {
   const [, , written, digits, sign, spoken, half, part, noon] = match;
   if (MORE_TIME.test(rest) || FROM_TIME.test(before)) return DOUBT;
-  // «A las 2 horas de comer»
-  if (match[0].endsWith('horas') && /^ (?:de|antes|despues) /.test(rest)) return DOUBT;
+  // «A las 2 horas de comer», «a las 2 h de comer»
+  if (/h(?:oras|\.)?$/.test(match[0]) && /^ (?:de|antes|despues) /.test(rest)) return DOUBT;
   const said = part ?? noon;
   if (half && said) return DOUBT;
   if (!digits && !spoken && !half && !said && COUNTED.test(rest)) return DOUBT;
@@ -165,7 +167,8 @@ const dayRules = (today: string): DayRule[] => {
     [
       `el (?:${DAY} )?(?:dia )?(\\d{1,2}) de ${MONTH}(?: del? (\\d{4}))?`,
       ([, , weekday, day, name, written], rest) => {
-        if (MORE_DAYS.test(rest)) return DOUBT;
+        // «El 15 de enero de 28»: un año a medias.
+        if (MORE_DAYS.test(rest) || /^ del? \d/.test(rest)) return DOUBT;
         const number = MONTH_NAMES.indexOf(name) + 1;
         // Hasta ocho años, por el 29 de febrero.
         const years = written ? [Number(written)] : Array.from({ length: 9 }, (_, i) => year + i);
@@ -257,12 +260,14 @@ export const readDate = (text: string, now: Date): WrittenDate | null => {
 
   let title = '';
   let from = 0;
-  for (const [start, end] of cuts.sort(([one], [other]) => one - other)) {
+  cuts.sort(([one], [other]) => one - other);
+  for (const [start, end] of cuts) {
     title = join(title, written.slice(from, start), from === 0);
     from = end;
   }
   title = join(title, written.slice(from), false).replace(/\s+/g, ' ').trim();
   if (!/[^\s\p{P}]/u.test(title)) return null;
   if (/^\s*\p{Lu}/u.test(written)) title = title[0].toLocaleUpperCase('es') + title.slice(1);
-  return { title, day: days[0] ?? null, time: times[0] ?? null };
+  const words = cuts.map(([start, end]) => plain(written.slice(start, end))).join(' ');
+  return { title, day: days[0] ?? null, time: times[0] ?? null, words };
 };

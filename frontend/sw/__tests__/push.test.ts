@@ -148,6 +148,10 @@ describe('los botones', () => {
     await app.push(reminder);
     await app.click('done');
     expect(sent(app.fetch)).toEqual([{ token: 'llave', action: 'done' }]);
+    // Sin esta cabecera el servidor rechaza cualquier cambio (`requireXRequestedWith`).
+    expect(app.fetch.mock.calls[0][1].headers).toMatchObject({
+      'X-Requested-With': 'XMLHttpRequest',
+    });
     expect(app.shown()).toEqual([]);
     expect(window.postMessage).toHaveBeenCalledWith({ type: 'reminders-changed' });
     expect(await app.upload()).toEqual({ sent: 0, waiting: 0 });

@@ -57,6 +57,7 @@ it.each([
   ['Pastilla mañana a las 9 antes de comer', 'Pastilla antes de comer', '2026-12-26', '09:00'],
   ['Tren mañana a las 21 h.', 'Tren', '2026-12-26', '21:00'],
   ['Tren mañana a las 14 horas', 'Tren', '2026-12-26', '14:00'],
+  ['Tren mañana a las 5 h de la tarde', 'Tren', '2026-12-26', '17:00'],
   // Al recortar solo se limpia junto al corte
   ['Instalar .NET mañana', 'Instalar .NET', '2026-12-26', null],
   ['Llamar mañana :)', 'Llamar :)', '2026-12-26', null],
@@ -154,6 +155,16 @@ it.each([
   'Pagar el 5 de abril y mayo',
   'Pastilla por las noches a las 9',
   'Pastilla a diario a las 9',
+  'Elegir entre hoy y mañana',
+  'Entre mañana y el lunes llamar',
+  'Ir entre el lunes y el martes',
+  // El año a medias
+  'Dentista el 15 de enero de 28',
+  'Dentista el 15 de enero del 28 a las 9',
+  // Una duración, no una hora
+  'Llamar a las 2 h de llegar',
+  'Pastilla a las 2h. después de comer',
+  'Pastilla a las 2h antes de comer',
   // Un número que no es el día
   'Terminar el 5 capítulo',
   'Pagar el 20 euros',

@@ -126,6 +126,17 @@ describe.each(['on', 'off'] as const)('la nota del día, con la copia del teléf
     expect(stored()).toHaveLength(1);
   });
 
+  it('lo que se estaba apuntando sigue ahí al volver después de medianoche', async () => {
+    await start(mode);
+    await show();
+    await written();
+    fireEvent.change(screen.getByLabelText('Apuntar algo'), { target: { value: 'A medias' } });
+    vi.setSystemTime(new Date('2026-12-24T23:10:00Z'));
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(await screen.findByText('Viernes 25 de diciembre', { exact: false })).toBeVisible();
+    expect(await screen.findByLabelText('Apuntar algo')).toHaveValue('A medias');
+  });
+
   it('si ese día está en la papelera, escribir otra vez no la toca', async () => {
     const id = await diaryNoteId('ana', TODAY);
     Object.assign(wrote(TODAY, 'la vieja', id), { is_deleted: true });
