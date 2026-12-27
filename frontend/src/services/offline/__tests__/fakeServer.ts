@@ -27,6 +27,8 @@ export class FakeServer implements Server {
   /** Fallos de las próximas peticiones, en orden; `undefined` es que va bien. */
   faults: (Fault | undefined)[] = [];
   shared = new Set<string>();
+  /** Dos cambios seguidos se juntan en una versión del historial, salvo que se pida aparte. */
+  joins = false;
   /** Fotos subidas que aún no están en su nota. */
   uploads = new Map<string, Blob>();
   private clock = Date.parse('2026-12-24T10:00:00Z');
@@ -112,15 +114,17 @@ export class FakeServer implements Server {
       if (diaryDay) made.diary_day = taken ? null : diaryDay;
       return { note: plain(made) };
     });
-  update = (id: string, change: Text & { version: number }) =>
+  update = (id: string, change: Text & { version: number; separate?: boolean }) =>
     this.request('update', () => {
       // Como el de verdad: una versión 0 no pasa la validación.
       if (change.version < 1) throw failure(400);
       const row = this.rows.get(id);
       if (!row || row.is_deleted) throw failure(404);
       if (row.version !== change.version) throw failure(409, 'NOTE_CONFLICT', { note: plain(row) });
-      if (row.title !== change.title || row.content !== change.content)
+      if (row.title !== change.title || row.content !== change.content) {
+        if (this.joins && !change.separate && row.history.length > 1) row.history.pop();
         this.put(id, change.title, change.content);
+      }
       return plain(row);
     });
   trash = (id: string, confirmShared: boolean) =>

@@ -323,6 +323,91 @@ describe('cambió en dos sitios', () => {
   });
 });
 
+describe('dos ventanas sin conexión', () => {
+  let second: PhoneStore;
+  const history = (id: string) => server.rows.get(id)!.history.map(text => text.content);
+  const settle = async () => {
+    await store.reload();
+    await up();
+  };
+  beforeEach(async () => {
+    server.joins = true;
+    server.put('a', 'A', 'uno');
+    await full();
+    second = await PhoneStore.open('ana');
+  });
+  afterEach(() => second.close());
+
+  it('lo de la primera sube antes y queda en el historial', async () => {
+    const base = baseOf(store.note('a')!);
+    await store.save('a', { content: 'uno y dos' }, base);
+    await second.save('a', { content: 'uno y tres' }, base);
+    await second.save('a', { content: 'uno y tres más' }, base);
+    await store.save('a', { content: 'uno y cuatro' }, base);
+    expect(store.note('a')!.content).toBe('uno y cuatro');
+    await restart();
+    await settle();
+    expect(history('a')).toEqual(['uno', 'uno y dos', 'uno y tres más', 'uno y cuatro']);
+    expect(store.pending()).toEqual([]);
+  });
+
+  it('también con una nota nueva, y con una que ya no está en el servidor', async () => {
+    await store.save('n', { title: 'N', content: 'uno' }, NEW);
+    await second.save('n', { title: 'N', content: 'dos' }, NEW);
+    const base = baseOf(store.note('a')!);
+    await store.save('a', { content: 'mío' }, base);
+    await second.save('a', { content: 'suyo' }, base);
+    server.rows.delete('a');
+    await settle();
+    expect(history('n')).toEqual(['uno', 'dos']);
+    const [, moved] = vi.mocked(events.moved).mock.calls[0];
+    expect(history(moved)).toEqual(['mío', 'suyo']);
+    expect(store.pending()).toEqual([]);
+  });
+
+  it('si lo de la primera ya había subido, no se junta con lo de la segunda', async () => {
+    const base = baseOf(store.note('a')!);
+    await store.save('a', { content: 'uno y dos' }, base);
+    await up();
+    await second.save('a', { content: 'uno y tres' }, base);
+    await settle();
+    expect(history('a')).toEqual(['uno', 'uno y dos', 'uno y tres']);
+  });
+
+  it.each([
+    ['both', ['uno', 'ordenador'], 'ordenador'],
+    ['mine', ['uno', 'ordenador', 'uno y dos', 'uno y tres'], 'uno y tres'],
+    ['other', ['uno', 'ordenador', 'uno y dos', 'uno y tres', 'ordenador'], 'ordenador'],
+  ] as const)(
+    'si además cambió en el ordenador, elegir %s conserva todo',
+    async (choice, all, now) => {
+      const base = baseOf(store.note('a')!);
+      await store.save('a', { content: 'uno y dos' }, base);
+      await second.save('a', { content: 'uno y tres' }, base);
+      server.put('a', 'A', 'ordenador');
+      await settle();
+      expect(store.entry('a')?.other?.content).toBe('ordenador');
+      await store.choose('a', choice, 'b');
+      await up();
+      expect(history('a')).toEqual(all);
+      expect(store.note('a')!.content).toBe(now);
+      if (choice === 'both') expect(history('b')).toEqual(['uno y dos', 'uno y tres']);
+      expect(store.pending()).toEqual([]);
+    }
+  );
+
+  it('una sola ventana que guarda muchas veces no llena el historial', async () => {
+    const base = baseOf(store.note('a')!);
+    for (const content of ['uno y', 'uno y d', 'uno y do'])
+      await store.save('a', { content }, base);
+    await up();
+    await store.save('a', { content: 'uno y dos' }, base);
+    await up();
+    expect(history('a')).toEqual(['uno', 'uno y dos']);
+    expect(store.pending()).toEqual([]);
+  });
+});
+
 describe('papelera', () => {
   it('se tira sin conexión y se deshace sin que el servidor lo note', async () => {
     server.put('a', 'A');
@@ -365,6 +450,31 @@ describe('papelera', () => {
     expect(texts).toContain('uno y dos');
     expect(server.titles()).toEqual([]);
     expect(store.pending()).toEqual([]);
+  });
+
+  it('lo que otro aparato cambió mientras se tiraba queda en el historial', async () => {
+    server.joins = true;
+    server.put('a', 'Base');
+    await full();
+    await write('a', 'Teléfono');
+    const update = server.update;
+    server.update = async (id, change) => {
+      server.update = update;
+      const note = await update(id, change);
+      await write('a', 'Teléfono 2');
+      await store.learn({ ...server.put('a', 'Ordenador') });
+      await store.trash(['a']);
+      return note;
+    };
+    await up();
+    const { history, is_deleted } = server.rows.get('a')!;
+    expect(is_deleted).toBe(true);
+    expect(history.map(text => text.title)).toEqual([
+      'Base',
+      'Teléfono',
+      'Ordenador',
+      'Teléfono 2',
+    ]);
   });
 
   it('una nueva que el servidor no acepta se puede tirar', async () => {
@@ -478,6 +588,20 @@ describe('bandeja', () => {
     expect(inbox()).toEqual(['Idea']);
     expect(store.pending()).toEqual([]);
   });
+});
+
+it('cerrar la app al saber que la nota ya existía no pierde lo escrito después', async () => {
+  server.faults = ['after'];
+  await write('n', 'Uno');
+  await up();
+  server.put('n', 'Ordenador');
+  await write('n', 'Dos');
+  vi.spyOn(store, 'clash').mockRejectedValueOnce(new Error('cerrada'));
+  await up();
+  await restart();
+  await up();
+  expect(titles()).toEqual(['Dos']);
+  expect(store.entry('n')?.other?.title).toBe('Ordenador');
 });
 
 describe('fotos', () => {

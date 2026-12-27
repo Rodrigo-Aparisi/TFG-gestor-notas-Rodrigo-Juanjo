@@ -4,7 +4,7 @@ import { type Attachment, attachmentMessage } from '../attachments';
 import { isSessionClosedError } from '../tokenStore';
 import type { Pending, Text } from './db';
 import { unanswered } from './phoneSession';
-import { type PhoneStore, sameText, type SavedNote } from './store';
+import { type PhoneStore, sameText, type SavedNote, sending } from './store';
 
 /** Lo que la pasada necesita del servidor. */
 export interface Server {
@@ -68,12 +68,15 @@ async function call<T>(request: () => Promise<T>): Promise<T> {
   }
 }
 
-const sending = (entry: Pending): Text => ({ title: entry.title, content: entry.content });
 /** Espera a que se decida en la app: no se sube sola. */
 const blocked = (entry: Pending) => !!entry.error || (!!entry.other && !entry.trash);
 /** Tiene texto que enviar, o enviado sin que se sepa si llegó. */
 const hasText = (entry: Pending) =>
-  !sameText(entry, entry.base) || !!entry.then || !!entry.separate || entry.sent.length > 0;
+  !sameText(entry, entry.base) ||
+  !!entry.then ||
+  !!entry.before?.length ||
+  !!entry.separate ||
+  entry.sent.length > 0;
 /** Lo siguiente que le toca es subir una foto. */
 const photoNext = (entry: Pending) =>
   !!entry.photos?.length &&
@@ -102,7 +105,8 @@ async function step(store: PhoneStore, server: Server, id: string, events: SyncE
     if (next.trashed && !next.trash) return next;
     if (next.create) return { ...next, sent: next.sent.length ? next.sent : [sending(next)] };
     if ((next.folder || next.inbox !== undefined) && !next.trash) return next;
-    if (hasText(next)) return { ...next, sent: [...without(next.sent, next), sending(next)] };
+    if (hasText(next))
+      return { ...next, sent: [...without(next.sent, sending(next)), sending(next)] };
     return next.trash && !next.photos?.length ? { ...next, trashed: true } : next;
   });
   if (!entry) return;
@@ -139,14 +143,7 @@ async function step(store: PhoneStore, server: Server, id: string, events: SyncE
       const base = other ? entry.base : { ...text, version: 1 };
       await gone(store, id, { ...entry, base, sent: [] }, events);
     } else if (existed && !sameText(note as Note, text)) {
-      await store.update(id, now => ({
-        ...now,
-        // Un id al azar solo existe si este texto ya llegó y después cambió. El de un día puede
-        // haberlo creado otro aparato: ahí este texto no ha llegado nunca y no se da por subido.
-        base: entry.born?.diaryDay ? now.base : { ...text, version: 1 },
-        sent: without(now.sent, text),
-      }));
-      await store.clash(id, note);
+      await store.clash(id, note, text);
     } else {
       await store.confirm(id, note, text);
       if (entry.born) events.born?.(entry.born);
@@ -192,7 +189,7 @@ async function step(store: PhoneStore, server: Server, id: string, events: SyncE
         server.update(id, {
           ...text,
           version: entry.base.version,
-          ...(entry.separate || entry.then ? { separate: true } : {}),
+          ...(entry.separate || entry.then || entry.before ? { separate: true } : {}),
         })
       );
       await store.confirm(id, note, text);
@@ -265,7 +262,8 @@ async function sendPhoto(store: PhoneStore, server: Server, entry: Pending, even
 /** La nota ya no está en el servidor. Lo que no llegó a subir sigue en otra, aunque sea para tirarla. */
 async function gone(store: PhoneStore, id: string, sent: Pending, events: SyncEvents) {
   const entry = store.entry(id) ?? sent;
-  if (!entry.then && !entry.photos?.length && sameText(entry, sent.base)) return store.drop(id);
+  const more = entry.then || entry.before?.length || entry.photos?.length;
+  if (!more && sameText(entry, sent.base)) return store.drop(id);
   const newId = await store.renew(id);
   if (newId) events.moved?.(id, newId);
 }
@@ -456,7 +454,7 @@ export class Sync {
     if (entry?.create && entry.trash) return this.store.drop(id);
     await this.store.update(id, entry => ({
       ...entry,
-      sent: entry.create ? [] : without(entry.sent, entry),
+      sent: entry.create ? [] : without(entry.sent, sending(entry)),
       trashed: undefined,
       error: message,
     }));

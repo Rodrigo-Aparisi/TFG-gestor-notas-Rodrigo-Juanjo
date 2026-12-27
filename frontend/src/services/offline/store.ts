@@ -30,6 +30,8 @@ export const baseOf = (note: Text & { version?: number }): Base => ({
 });
 /** Lo que se ve: tras elegir la del ordenador, su texto, aunque antes suba el de aquí. */
 export const shown = (entry: Pending): Text => textOf(entry.then ?? entry);
+/** El texto que toca enviar: el de otra ventana, si lo hay, va antes. */
+export const sending = (entry: Pending): Text => textOf(entry.before?.[0] ?? entry);
 const isEmpty = (text: Text) => !text.title.trim() && !text.content.trim();
 
 /** Si ya no queda nada que decirle al servidor. */
@@ -41,6 +43,7 @@ const settled = (entry: Pending) =>
   entry.inbox === undefined &&
   !entry.photos?.length &&
   !entry.then &&
+  !entry.before?.length &&
   !entry.other &&
   !entry.separate &&
   !entry.sent.length &&
@@ -70,6 +73,8 @@ export class PhoneStore {
   private channel?: BroadcastChannel;
   /** Notas que han cambiado mientras se bajaba la lista: lo bajado ya no vale para ellas. */
   private touched?: Set<string>;
+  /** Lo último que ha guardado esta ventana en cada nota. */
+  private own = new Map<string, Text>();
   private live = true;
   private shownNotes?: Note[];
   /** Si la lista del servidor se ha bajado entera alguna vez: sin eso, faltan notas. */
@@ -253,9 +258,19 @@ export class PhoneStore {
         // que se viera al escribir. Se crea igual, y el servidor contesta que ya existe.
         if (base.version === 0 && (!copy || born?.diaryDay)) entry.create = true;
       }
-      const text = { ...shown(entry), ...fields };
+      const seen = shown(entry);
+      const text = { ...seen, ...fields };
       const next: Pending = { ...entry, changed: at, error: undefined };
-      if (entry.then) next.then = text;
+      const mine = this.own.get(id);
+      this.own.set(id, text);
+      if (![base, text, mine].some(one => one && sameText(one, seen)) && !isEmpty(seen)) {
+        // Lo ha escrito otra ventana y aquí no se había visto: no se pisa, va antes. Si ya es lo
+        // que tiene el servidor, basta con que lo de aquí no se junte con ello en el historial.
+        const texts = entry.then ? [textOf(entry), seen] : [seen];
+        const known = sameText(entry, entry.base) && !entry.then && !entry.sent.length;
+        next.before = [...(entry.before ?? []), ...(known ? [] : texts)];
+        Object.assign(next, text, { then: undefined });
+      } else if (entry.then) next.then = text;
       else Object.assign(next, text);
       if (folder) next.folder = folder;
       if (born && next.create) next.born = born;
@@ -361,7 +376,7 @@ export class PhoneStore {
           (await ask<Pending | undefined>(tx.queue.get(id))) ??
           (copy && newEntry(id, baseOf(copy.note), at));
         if (!entry) continue;
-        const nothing = isEmpty(shown(entry)) && !entry.photos?.length;
+        const nothing = isEmpty(shown(entry)) && !entry.before && !entry.photos?.length;
         if (entry.create && !entry.sent.length && nothing) tx.queue.delete(id);
         else
           tx.queue.put({
@@ -400,6 +415,7 @@ export class PhoneStore {
         tx.queue.put({
           ...newEntry(copyId, { title: '', content: '', version: 0 }, at),
           ...textOf(entry),
+          before: entry.before,
           create: true,
           folder,
         });
@@ -410,6 +426,7 @@ export class PhoneStore {
           sent: [],
           separate: undefined,
           then: undefined,
+          before: undefined,
         });
         return;
       }
@@ -454,7 +471,8 @@ export class PhoneStore {
     await this.change([id], async tx => {
       const entry = await ask<Pending | undefined>(tx.queue.get(id));
       if (entry && !entry.trash) return;
-      if (entry && (entry.then || entry.photos?.length || !sameText(entry, entry.base))) return;
+      if (entry && (entry.then || entry.before?.length || entry.photos?.length)) return;
+      if (entry && !sameText(entry, entry.base)) return;
       tx.notes.delete(id);
       this.erase(tx, entry);
     });
@@ -476,6 +494,7 @@ export class PhoneStore {
       tx.queue.put({
         ...newEntry(newId, { title: '', content: '', version: 0 }, entry.since),
         ...shown(entry),
+        before: entry.before,
         create: true,
         trash: entry.trash,
         folder: entry.folder,
@@ -512,8 +531,12 @@ export class PhoneStore {
       else merged.mine = from ?? merged.note.version ?? 1;
       tx.notes.put(merged);
       if (!entry) return;
-      const wrote = !entry.then && !sameText(entry, sent);
-      if (newer && wrote && !entry.trash && !sameText(entry, merged.note)) {
+      const waiting = !!entry.before?.length;
+      const before =
+        waiting && sameText(sending(entry), sent) ? entry.before!.slice(1) : entry.before;
+      const wrote = waiting || (!entry.then && !sameText(entry, sent));
+      const covers = newer && wrote && !sameText(entry, merged.note);
+      if (covers && !entry.trash && !entry.then) {
         tx.queue.put({
           ...entry,
           create: undefined,
@@ -521,6 +544,7 @@ export class PhoneStore {
           separate: undefined,
           error: undefined,
           sent: [],
+          before,
           other: merged.note,
         });
         return;
@@ -529,15 +553,17 @@ export class PhoneStore {
         ...entry,
         create: undefined,
         born: undefined,
-        separate: undefined,
+        // Va a la papelera sin preguntar: lo del otro aparato no puede perderse del historial.
+        separate: covers || (waiting && entry.separate) || undefined,
         other: undefined,
         error: undefined,
         base: baseOf(merged.note),
         sent: [],
+        before: waiting ? before : undefined,
       };
       // Se ha creado ya en su sitio; si se ha ordenado mientras tanto, falta decirlo.
       if (entry.create && saved.inbox === entry.inbox) next.inbox = undefined;
-      if (entry.then && sameText(entry, sent)) {
+      if (entry.then && !waiting && sameText(entry, sent)) {
         Object.assign(next, textOf(entry.then), { then: undefined });
         // Lo elegido queda en su propia versión, sin juntarse con la que se acaba de guardar.
         next.separate = sameText(next, next.base) ? undefined : true;
@@ -552,13 +578,24 @@ export class PhoneStore {
   /**
    * El servidor tiene otra versión. Solo se pregunta si de verdad la ha cambiado alguien y aquí
    * hay algo distinto que perder; el texto que quede debajo sigue en el historial de la nota.
+   * `created`: al repetir el alta con ese texto, la nota ya existía.
    */
-  async clash(id: string, saved: SavedNote) {
+  async clash(id: string, saved: SavedNote, created?: Text) {
     await this.change([id], async tx => {
       const copy = await ask<Copy | undefined>(tx.notes.get(id));
       const entry = await ask<Pending | undefined>(tx.queue.get(id));
       const merged = this.merge(copy, saved);
       if (!merged) return;
+      if (entry && created) {
+        entry.sent = entry.sent.filter(text => !sameText(text, created));
+        // Un id al azar solo existe si este texto ya llegó y después cambió. El de un día puede
+        // haberlo creado otro aparato: ahí este texto no ha llegado nunca y no se da por subido.
+        if (!entry.born?.diaryDay) {
+          entry.base = { ...created, version: 1 };
+          if (entry.before?.length && sameText(sending(entry), created))
+            entry.before = entry.before.slice(1);
+        }
+      }
       const { note } = merged;
       const own = !!entry && [entry.base, ...entry.sent].some(text => sameText(text, note));
       if (own) merged.mine = Math.min(merged.mine, copy?.mine ?? entry.base.version);
@@ -572,7 +609,8 @@ export class PhoneStore {
         born: undefined,
         other: undefined,
       };
-      if (!entry.then && !entry.sent.length && sameText(entry, entry.base)) {
+      const untouched = !entry.then && !entry.before?.length && !entry.sent.length;
+      if (untouched && sameText(entry, entry.base)) {
         // Aquí no se había cambiado el texto: vale el del servidor.
         this.write(tx, { ...next, ...textOf(note), separate: undefined });
       } else if (own || sameText(shown(entry), note) || sameText(entry, note)) {

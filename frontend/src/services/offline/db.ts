@@ -20,6 +20,11 @@ export interface Pending extends Text {
   base: Text & { version: number };
   /** Textos enviados sin respuesta: el servidor puede haberlos guardado. */
   sent: Text[];
+  /**
+   * Lo que escribió antes otra ventana sin haber visto esto: sube primero, cada texto a su versión
+   * del historial. Vacío, ya ha subido y falta que lo de aquí no se junte con ello.
+   */
+  before?: Text[];
   /** Al elegir en un choque, cada texto queda en su propia versión del historial. */
   separate?: boolean;
   /** El texto elegido, que sube después de dejar el de este teléfono en el historial. */
