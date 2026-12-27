@@ -19,13 +19,15 @@ const content = z
 
 /**
  * Lo que la persona tiene delante al aceptar. Sin textos se guarda lo propuesto; con ellos, lo que
- * haya dejado escrito. En un cambio, `version` es la de la nota que está viendo.
+ * haya dejado escrito. En un cambio, `version` es la de la nota que está viendo; en una nota nueva,
+ * `folderId` es la carpeta que ve, o null si no ve ninguna.
  */
 export const acceptProposalBody = z
   .object({
     version: z.number().int().positive().optional(),
     title: title.optional(),
     content: content.optional(),
+    folderId: z.number().int().positive().nullable().optional(),
     dateTime: z.iso.datetime({ offset: true, message: 'Formato de fecha inválido' }).optional(),
     hasTime: z.boolean().optional(),
   })

@@ -42,7 +42,11 @@ export function useUndo() {
 }
 
 /** Aceptar o rechazar la que se está mirando. Si falla, la pantalla se queda como estaba. */
-export function useDecision(proposal: Proposal, onConflict?: (note: NoteNow) => void) {
+export function useDecision(
+  proposal: Proposal,
+  onConflict?: (note: NoteNow) => void,
+  onFolderGone?: () => void
+) {
   const navigate = useNavigate();
   const { refresh } = useUndo();
   const [busy, setBusy] = useState(false);
@@ -74,6 +78,10 @@ export function useDecision(proposal: Proposal, onConflict?: (note: NoteNow) => 
         const code = getErrorCode(failure);
         if (code === 'PROPOSAL_DECIDED' || code === 'PROPOSAL_NOT_FOUND') {
           setOver(true);
+          refresh();
+        }
+        if (code === 'PROPOSAL_FOLDER_CHANGED') {
+          onFolderGone?.();
           refresh();
         }
         setError(getRequestErrorMessage(failure, 'No se ha podido guardar. Inténtalo de nuevo.'));

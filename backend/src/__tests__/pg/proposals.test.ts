@@ -171,7 +171,7 @@ it('propone: nada se guarda hasta que la persona acepta, y luego se puede deshac
   });
   expect((await noteOf(id)).content).toBe('leche');
 
-  const made = (await web('post', `/${fresh.id}/accept`)).proposal;
+  const made = (await web('post', `/${fresh.id}/accept`, { body: { folderId: folder } })).proposal;
   expect(made).toMatchObject({ undoable: true, note: { title: 'Ideas' } });
   expect(await sql('SELECT note_id FROM note_group_items WHERE group_id=$1', [folder])).toEqual([
     { note_id: made.note.id },
@@ -189,6 +189,22 @@ it('propone: nada se guarda hasta que la persona acepta, y luego se puede deshac
 
   const { propuestas } = await ask(client, 'mis_propuestas');
   expect(propuestas.map((p: { estado: string }) => p.estado)).toEqual(Array(3).fill('deshecha'));
+});
+
+it('si la carpeta que se veía ya no está, la nota no entra hasta verla sin carpeta', async () => {
+  const folder = await f.addFolder('Casa');
+  const { client } = await assistant('propone');
+  const { id } = await ask(client, 'proponer_nota', { texto: 'sin sitio', carpeta: folder });
+  await sql('DELETE FROM note_groups WHERE id=$1', [folder]);
+  for (const body of [{ folderId: folder }, {}]) {
+    const { error } = await web('post', `/${id}/accept`, { body, status: 409 });
+    expect(error.code).toBe('PROPOSAL_FOLDER_CHANGED');
+  }
+  expect(await withText('sin sitio')).toEqual([]);
+  const { waiting } = await web('get');
+  expect(waiting).toMatchObject([{ id, folder: null }]);
+  await web('post', `/${id}/accept`, { body: { folderId: null } });
+  expect(await withText('sin sitio')).toHaveLength(1);
 });
 
 it('rechazar no toca nada y no se puede deshacer ni aceptar después', async () => {
@@ -422,7 +438,7 @@ it('las propuestas mueren con su llave, con la caducidad y a los treinta días d
   const { client, keyId } = await assistant('propone');
   const waiting = await ask(client, 'proponer_nota', { texto: 'uno' });
   const decided = await ask(client, 'proponer_nota', { texto: 'dos' });
-  await web('post', `/${decided.id}/accept`);
+  await web('post', `/${decided.id}/accept`, { body: { folderId: null } });
   await pruneProposals(f.db.pool, f.now());
   const left = () => sql('SELECT id FROM proposals');
   await sql("UPDATE proposals SET decided_at=decided_at+interval '1 minute'");

@@ -1,7 +1,7 @@
 import type { MyProposal, OfGroup, Proposal } from '../../services/proposals';
 import { ChangeLine, placeChange } from '../../utils/changeLines';
-import { noteExcerpt, noteTitle } from '../../utils/noteTitle';
-import { dayOf, longDay, timeOf } from '../Reminders/reminderDates';
+import { dayTitle, noteExcerpt, noteTitle } from '../../utils/noteTitle';
+import { dayOf, timeOf } from '../Reminders/reminderDates';
 
 export const KIND = {
   change: 'Cambio en una nota',
@@ -26,7 +26,7 @@ export const noteLink = ({ group }: OfGroup, id: string, page: 'notes' | 'groups
 export function whenText({ reminder }: Proposal): string {
   if (!reminder) return '';
   const at = new Date(reminder.dateTime);
-  const day = longDay(dayOf(at));
+  const day = dayTitle(dayOf(at));
   return reminder.hasTime ? `${day}, a las ${timeOf(at)}` : `${day}, todo el día`;
 }
 

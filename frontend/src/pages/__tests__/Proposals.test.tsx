@@ -294,7 +294,42 @@ it('sin conexión no se decide nada, se dice y no se pierde lo escrito', async (
   expect(await screen.findByRole('alert')).toHaveTextContent('No hay conexión');
   expect(screen.getByLabelText('Título')).toHaveValue('Ideas de hoy');
   await userEvent.click(button('Guardar la nota'));
-  expect(sent()[1]).toEqual({ title: 'Ideas de hoy', content: 'una\ndos' });
+  expect(sent()[1]).toEqual({ title: 'Ideas de hoy', content: 'una\ndos', folderId: null });
+});
+
+it('si la carpeta que se ve ya no está, no se guarda y la pantalla se pone al día', async () => {
+  await open(aNote({ folder: { id: 7, name: 'Casa' } }));
+  post.mockRejectedValueOnce(refusal('PROPOSAL_FOLDER_CHANGED'));
+  await userEvent.click(button('Guardar la nota'));
+  expect(sent()[1]).toEqual({ folderId: 7 });
+  expect(await screen.findByRole('alert')).toHaveTextContent('La carpeta que veías ya no está');
+  expect(screen.queryByText('Casa')).toBeNull();
+  expect(screen.getByText('Sin carpeta')).toBeInTheDocument();
+  await userEvent.click(button('Guardar la nota'));
+  expect(sent()[1]).toEqual({ folderId: null });
+});
+
+it.each([
+  ['un cambio', proposal({}), 'Escribirlo a mano', 'Texto', 'Aceptar'],
+  ['una nota', aNote(), 'Cambiar', 'Texto', 'Guardar la nota'],
+  ['un recordatorio', aReminder('2030-03-01T09:00:00.000Z'), 'Cambiar', 'Descripción', 'Ponerlo'],
+])('mientras se acepta %s no se puede escribir', async (_what, one, edit, label, accept) => {
+  await open(one);
+  await userEvent.click(button(edit));
+  await userEvent.type(screen.getByLabelText(label), ' mío');
+  const written = (screen.getByLabelText(label) as HTMLTextAreaElement).value;
+  let fail = (_error: unknown) => {};
+  post.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+  await userEvent.click(button(accept));
+  expect(screen.getByLabelText(label)).toBeDisabled();
+  await userEvent.type(screen.getByLabelText(label), ' perdido');
+  // El navegador quita el foco de lo que se desactiva; jsdom, no.
+  act(() => (document.activeElement as HTMLElement).blur());
+  await act(async () => fail(one.kind === 'change' ? refusal('NOTE_CONFLICT', newer) : offline()));
+  expect(await screen.findByRole('alert')).toBeInTheDocument();
+  expect(screen.getByLabelText(label)).toBeEnabled();
+  expect(screen.getByLabelText(label)).toHaveValue(written);
+  expect(screen.getByRole('button', { name: /^(Aceptar|Guardar|Ponerlo)/ })).toHaveFocus();
 });
 
 it('si ya se decidió en otro sitio lo dice y no deja insistir', async () => {
@@ -308,7 +343,7 @@ it('si ya se decidió en otro sitio lo dice y no deja insistir', async () => {
 
 it('un recordatorio se acepta tal cual o con otro día', async () => {
   await open(aReminder('2030-03-01T09:00:00.000Z'));
-  expect(screen.getByText(/10:00/)).toBeInTheDocument();
+  expect(screen.getByText('Viernes 1 de marzo de 2030, a las 10:00')).toBeInTheDocument();
   post.mockRejectedValueOnce(offline());
   await userEvent.click(button('Ponerlo'));
   expect(sent()[1]).toEqual({});
