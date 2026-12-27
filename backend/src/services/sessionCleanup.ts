@@ -107,7 +107,7 @@ export async function cleanupResets(
 ): Promise<number> {
   return runBatches(() => cleanupResetBatch(db, clock, limit), limit, maxBatches);
 }
-/** Sin bloquear cuentas: un reto caducado ya no lo usa nadie. */
+/** Sin bloquear cuentas ni esperar: el reto que otro está gastando o borrando se salta. */
 export async function cleanupPasskeyChallenges(
   db: Pool,
   clock: () => Date = () => sessionClock.now(),
@@ -118,7 +118,8 @@ export async function cleanupPasskeyChallenges(
     (
       await db.query(
         `DELETE FROM passkey_challenges WHERE digest IN (
-           SELECT digest FROM passkey_challenges WHERE expires_at<=$1 ORDER BY expires_at LIMIT $2
+           SELECT digest FROM passkey_challenges WHERE expires_at<=$1
+            ORDER BY expires_at LIMIT $2 FOR UPDATE SKIP LOCKED
          ) AND expires_at<=$1`,
         [clock(), limit]
       )

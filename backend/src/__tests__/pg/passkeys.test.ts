@@ -1,5 +1,6 @@
 import bcrypt from 'bcrypt';
 import { createPasskeyService } from '../../passkeys/service';
+import { finalizeLegacy } from '../../scripts/finalizeB';
 import { cleanupPasskeyChallenges } from '../../services/sessionCleanup';
 import { AccessClaims, readAccess } from '../../services/sessionCredentials';
 import { createSessionService } from '../../services/sessions';
@@ -334,6 +335,20 @@ describe('contraseña y cuenta', () => {
     const entered = await passkeys.enter(device.enter(await passkeys.enterOptions()));
     expect(readAccess(entered.token, now).id).toBe(a.claims.id);
   });
+  it('restaurar una copia cierra las sesiones y conserva solo las passkeys que valían', async () => {
+    const a = await account('ana');
+    const b = await account('berta');
+    const { device } = await withPasskey(a);
+    const { device: old } = await withPasskey(b);
+    await db.pool.query('UPDATE users SET auth_version=auth_version+1 WHERE id=$1', [b.claims.id]);
+    await finalizeLegacy(db.pool);
+    expect(await live()).toBe(0);
+    const entered = await passkeys.enter(device.enter(await passkeys.enterOptions()));
+    expect(readAccess(entered.token, now).id).toBe(a.claims.id);
+    await expect(passkeys.enter(old.enter(await passkeys.enterOptions()))).rejects.toMatchObject(
+      NO_ENTRY
+    );
+  });
   it('nadie cambia ni quita la passkey de otra cuenta', async () => {
     const a = await account('ana');
     const b = await account('berta');
@@ -358,6 +373,25 @@ describe('contraseña y cuenta', () => {
     now = new Date(+now + 100_000);
     expect(await cleanupPasskeyChallenges(db.pool, () => now)).toBe(1);
     expect(await count('passkey_challenges')).toBe(1);
+  });
+  it('la limpieza no espera a un reto que otro está gastando', async () => {
+    for (let i = 0; i < 5; i += 1) {
+      await passkeys.enterOptions();
+    }
+    now = new Date(+now + 300_000);
+    const c = await db.pool.connect();
+    let cleaned: Promise<number>;
+    try {
+      await c.query('BEGIN');
+      await c.query('SELECT 1 FROM passkey_challenges ORDER BY expires_at LIMIT 1 FOR UPDATE');
+      cleaned = cleanupPasskeyChallenges(db.pool, () => now, 2, 5);
+      const late = new Promise(resolve => setTimeout(resolve, 2000, 'espera'));
+      expect(await Promise.race([cleaned, late])).toBe(4);
+    } finally {
+      await c.query('ROLLBACK');
+      c.release();
+    }
+    await cleaned;
   });
   it('la limpieza va por lotes y tiene tope', async () => {
     for (let i = 0; i < 5; i += 1) {
