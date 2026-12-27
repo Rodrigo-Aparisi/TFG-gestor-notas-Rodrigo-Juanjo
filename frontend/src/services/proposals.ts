@@ -42,9 +42,13 @@ export interface Proposal {
   undoable: boolean;
 }
 
-/** Lo que la persona ha dejado en pantalla. En un cambio, la versión que tiene delante. */
+/**
+ * Lo que la persona ha dejado en pantalla. En un cambio, la versión que tiene delante; en una nota
+ * nueva, la carpeta que ve.
+ */
 export interface Accepted extends Partial<NoteText> {
   version?: number;
+  folderId?: number | null;
   dateTime?: string;
   hasTime?: boolean;
 }
