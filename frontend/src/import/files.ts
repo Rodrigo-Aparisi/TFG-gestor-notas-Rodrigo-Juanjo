@@ -33,6 +33,7 @@ export class ZipFiles {
 
 export const imageFrom = (entry: ZipEntry): SourceImage => ({
   name: baseName(entry.path),
+  identity: async () => entry.identity,
   read: () => entry.read(MAX_IMAGE_BYTES),
 });
 

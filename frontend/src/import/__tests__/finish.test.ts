@@ -15,7 +15,11 @@ const draft = (over: Partial<DraftNote> = {}): DraftNote => ({
   leftOut: [],
   ...over,
 });
-const image = (n: number) => ({ name: `${n}.png`, read: async () => new Uint8Array() });
+const image = (n: number) => ({
+  name: `${n}.png`,
+  identity: async () => `${n}`,
+  read: async () => new Uint8Array(),
+});
 
 describe('finish', () => {
   it('una nota de 50.001 caracteres son dos, sin perder ninguno', async () => {
@@ -78,8 +82,36 @@ describe('finish', () => {
     expect(new Set(Object.values(keys(one))).size).toBe(2);
     expect(keys(one)).toEqual(keys(two));
     expect(one.fingerprint).toBe(two.fingerprint);
-    // La misma nota dos veces en el archivo es una sola.
-    expect((await finish('keep', [a, { ...a }], [])).notes).toHaveLength(1);
+  });
+
+  it('la misma nota dos veces en el archivo es una sola, y lo dice', async () => {
+    const a = draft({ images: [image(1)] });
+    const { notes, leftOut } = await finish('keep', [a, { ...a, images: [image(1)] }], []);
+    expect(notes).toHaveLength(1);
+    expect(leftOut).toEqual([{ name: 'Título', reason: 'estaba repetida' }]);
+  });
+
+  it('con la misma clave y el mismo texto, otras imágenes son otra nota', async () => {
+    const all = [[1], [2], [2, 1], []].map(ids => draft({ images: ids.map(image) }));
+    const one = await finish('keep', all, []);
+    const two = await finish('keep', [...all].reverse(), []);
+    const keys = ({ notes }: typeof one) =>
+      Object.fromEntries(
+        notes.map(({ parts }) => [parts[0].images.map(i => i.name).join(), parts[0].key])
+      );
+    expect(one.leftOut).toEqual([]);
+    expect(new Set(Object.values(keys(one))).size).toBe(4);
+    expect(keys(one)).toEqual(keys(two));
+    expect(one.fingerprint).toBe(two.fingerprint);
+  });
+
+  it('otras imágenes, u otro orden, son otro archivo, pero la nota conserva su clave', async () => {
+    const read = (ids: number[], text = 'b') =>
+      finish('keep', [draft({ text: 'a' }), draft({ text, images: ids.map(image) })], []);
+    const files = await Promise.all([[1], [2, 1], [1, 2], []].map(ids => read(ids)));
+    expect(new Set(files.map(f => f.fingerprint)).size).toBe(4);
+    expect(new Set(files.map(f => f.notes.map(n => n.parts[0].key).join())).size).toBe(1);
+    expect((await read([2, 1])).fingerprint).toBe(files[1].fingerprint);
   });
 
   it('más de 5000 notas no se empiezan a traer', async () => {

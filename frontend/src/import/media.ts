@@ -1,3 +1,4 @@
+import { digest } from './finish';
 import { EntryError, MAX_IMAGE_BYTES, SourceImage } from './types';
 
 const IMAGES = /^(image\/)?(png|jpe?g|gif|webp)$/i;
@@ -18,6 +19,7 @@ export function refusal(type: string): string | undefined {
 /** Una imagen escrita en base64 en el propio archivo. Se descifra al enviarla. */
 export const imageFromBase64 = (name: string, data: Blob): SourceImage => ({
   name,
+  identity: async () => digest((await data.text()).replace(/\s+/g, '')),
   async read() {
     if (data.size > MAX_IMAGE_BYTES * 1.5) throw new EntryError('es demasiado grande');
     let text: string;

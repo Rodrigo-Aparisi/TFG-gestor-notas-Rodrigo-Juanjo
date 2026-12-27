@@ -6,9 +6,11 @@ export interface LeftOut {
   reason: string;
 }
 
-/** Una imagen del archivo elegido. No se lee hasta que toca enviarla. */
+/** Una imagen del archivo elegido. No se descifra ni se descomprime hasta que toca enviarla. */
 export interface SourceImage {
   name: string;
+  /** Lo que la distingue de otra: sale de su contenido, no de su nombre. */
+  identity(): Promise<string>;
   read(): Promise<Uint8Array>;
 }
 

@@ -147,10 +147,10 @@ export const importNotes = (userId: string, importId: string, notes: ImportedNot
     return out;
   });
 
-/** Como entró: ni el texto, ni fijada, ni compartida, ni con aviso, ni movida, ni otras imágenes. */
+/** Como entró: ni el texto, ni fijada, ni compartida nunca, ni con aviso, ni movida, ni otras imágenes. */
 const UNTOUCHED = `n.version=i.version AND n.updated_at=i.updated_at
   AND n.is_pinned IS NOT DISTINCT FROM i.is_pinned AND n.inbox IS NOT TRUE AND n.diary_day IS NULL
-  AND NOT EXISTS (SELECT 1 FROM shared_notes s WHERE s.note_id=n.id)
+  AND NOT i.was_shared AND NOT EXISTS (SELECT 1 FROM shared_notes s WHERE s.note_id=n.id)
   AND NOT EXISTS (SELECT 1 FROM reminders r WHERE r.note_id=n.id)
   AND NOT EXISTS (
     SELECT 1 FROM note_group_items g WHERE g.note_id=n.id AND g.group_id IS DISTINCT FROM $2

@@ -22,5 +22,7 @@ CREATE TABLE import_notes (
   is_pinned boolean NOT NULL,
   -- Las imágenes que ya se pusieron: la que se quite después no vuelve al repetir.
   images uuid[] NOT NULL DEFAULT '{}',
+  -- Si se compartió alguna vez, aunque ya no lo esté.
+  was_shared boolean NOT NULL DEFAULT false,
   PRIMARY KEY (import_id, note_id)
 );

@@ -129,4 +129,15 @@ describe('readImportFile', () => {
     Object.defineProperty(huge, 'size', { value: 200 * 1024 * 1024 + 1 });
     await expect(readImportFile(huge)).rejects.toThrow('200 MB');
   });
+
+  it('las mismas imágenes en otro orden no siguen la importación anterior', async () => {
+    const one = resource('image/png', 'foto.png');
+    const two = resource('image/png', 'foto.png', btoa(String.fromCharCode(...PNG, 0)));
+    const prints = [one + two, one + two, two + one].map(
+      async more => (await read(enex(note('a', more)))).fingerprint
+    );
+    const [first, same, swapped] = await Promise.all(prints);
+    expect(same).toBe(first);
+    expect(swapped).not.toBe(first);
+  });
 });
