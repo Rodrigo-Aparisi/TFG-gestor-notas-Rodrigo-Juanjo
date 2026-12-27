@@ -49,6 +49,10 @@ const settled = (entry: Pending) =>
   !entry.sent.length &&
   sameText(entry, entry.base);
 
+/** Lo que falta decir de la bandeja al quedar creada: si ya se dijo, otro aparato pudo ordenarla. */
+const inboxLeft = (entry: Pending, saved: SavedNote) =>
+  entry.create && (entry.inboxSent || saved.inbox === entry.inbox) ? undefined : entry.inbox;
+
 const newEntry = (id: string, base: Base, at: number): Pending => ({
   id,
   base,
@@ -88,8 +92,8 @@ export class PhoneStore {
     const store = new PhoneStore(new PhoneDb(account));
     await store.reload();
     // Se cerró la app a mitad de un guardado: se termina ahora.
-    for (const { id, fields, base, folder, born } of leftBehind(account))
-      await store.save(id, fields, base, folder, born).catch(() => undefined);
+    for (const { id, fields, base, folder, born, inbox } of leftBehind(account))
+      await store.save(id, fields, base, folder, born, inbox).catch(() => undefined);
     store.pulledAt = await store.get<number>('pulled');
     store.complete = !!store.pulledAt;
     if (typeof BroadcastChannel !== 'undefined') {
@@ -242,9 +246,10 @@ export class PhoneStore {
     fields: Partial<Text>,
     base: Base,
     folder?: string,
-    born?: NoteBirth
+    born?: NoteBirth,
+    inbox?: boolean
   ): Promise<Note> {
-    noteDown(this.account, { id, fields, base, folder, born });
+    noteDown(this.account, { id, fields, base, folder, born, inbox });
     const saved = await this.change([id], async tx => {
       const at = Date.now();
       const copy = await ask<Copy | undefined>(tx.notes.get(id));
@@ -256,7 +261,10 @@ export class PhoneStore {
         entry = newEntry(id, own ? baseOf(copy.note) : base, at);
         // La de un día tiene siempre el mismo id: puede haber bajado ya, hecha en otro aparato, sin
         // que se viera al escribir. Se crea igual, y el servidor contesta que ya existe.
-        if (base.version === 0 && (!copy || born?.diaryDay)) entry.create = true;
+        if (base.version === 0 && (!copy || born?.diaryDay)) {
+          entry.create = true;
+          if (inbox) entry.inbox = true;
+        }
       }
       const seen = shown(entry);
       const text = { ...seen, ...fields };
@@ -320,7 +328,7 @@ export class PhoneStore {
       for (const id of ids) {
         const entry = await this.entryOf(tx, id);
         if (!entry) continue;
-        const next: Pending = { ...entry, inbox, error: undefined };
+        const next: Pending = { ...entry, inbox, inboxSent: undefined, error: undefined };
         if (folder !== undefined) next.folder = folder ?? undefined;
         tx.queue.put(next);
       }
@@ -341,6 +349,56 @@ export class PhoneStore {
       return true;
     });
   }
+
+  /**
+   * Junta una nota con otra de una vez: `targetId` recibe el texto y las fotos, y `id` va a la
+   * papelera cuando eso haya subido. `seen` es el texto que tenía delante quien las junta; si ya es
+   * otro, no se toca nada.
+   */
+  async join(
+    id: string,
+    targetId: string,
+    seen: Text,
+    added: string,
+    photos: SavedPhoto[] = []
+  ): Promise<boolean> {
+    return this.change([id, targetId], async tx => {
+      const source = await this.entryOf(tx, id);
+      const target = await this.entryOf(tx, targetId);
+      if (!source || !target || source.trash || target.trash) return false;
+      const text = shown(target);
+      if (!sameText(text, seen)) return false;
+      const changed = Date.now();
+      const joined = { ...text, content: text.content + added };
+      photos.forEach(photo => tx.photos.put(photo));
+      this.write(tx, {
+        ...target,
+        ...(target.then ? { then: joined } : joined),
+        photos: photos.length
+          ? [...(target.photos ?? []), ...photos.map(photo => photo.id)]
+          : target.photos,
+        error: undefined,
+        changed,
+      });
+      tx.queue.put({
+        ...source,
+        trash: true,
+        confirmShared: undefined,
+        after: [targetId],
+        error: undefined,
+        changed,
+      });
+      return true;
+    });
+  }
+
+  /** Las que se han juntado con esta y esperan a que suba. */
+  private joinedTo(id: string): string[] {
+    return this.pending()
+      .filter(entry => entry.after?.includes(id))
+      .map(entry => entry.id);
+  }
+
   async photo(id: string): Promise<SavedPhoto | undefined> {
     return this.db.run(['photos'], 'readonly', tx =>
       ask<SavedPhoto | undefined>(tx.photos.get(id))
@@ -396,7 +454,13 @@ export class PhoneStore {
       const left: string[] = [];
       for (const id of ids) {
         const entry = await ask<Pending | undefined>(tx.queue.get(id));
-        if (entry?.trash) this.write(tx, { ...entry, trash: undefined, confirmShared: undefined });
+        if (entry?.trash)
+          this.write(tx, {
+            ...entry,
+            trash: undefined,
+            confirmShared: undefined,
+            after: undefined,
+          });
         else if (!entry) left.push(id);
       }
       return left;
@@ -405,7 +469,8 @@ export class PhoneStore {
 
   /** Lo que se hace con una nota que cambió en dos sitios. Vale al momento, también sin red. */
   async choose(id: string, choice: Choice, copyId: string = crypto.randomUUID(), folder?: string) {
-    await this.change([id, copyId], async tx => {
+    const joined = this.joinedTo(id);
+    await this.change([id, copyId, ...joined], async tx => {
       const entry = await ask<Pending | undefined>(tx.queue.get(id));
       if (!entry?.other) return;
       const at = Date.now();
@@ -419,6 +484,11 @@ export class PhoneStore {
           create: true,
           folder,
         });
+        // Lo juntado puede ir en cualquiera de las dos.
+        for (const source of joined) {
+          const kept = await ask<Pending | undefined>(tx.queue.get(source));
+          if (kept?.after) tx.queue.put({ ...kept, after: [...kept.after, copyId] });
+        }
         this.write(tx, {
           ...rest,
           ...textOf(other),
@@ -480,7 +550,8 @@ export class PhoneStore {
 
   /** Ya no existe donde estaba, pero aquí hay texto sin subir: sigue como nota nueva. */
   async renew(id: string, newId: string = crypto.randomUUID()): Promise<string | undefined> {
-    return this.change([id, newId], async tx => {
+    const joined = this.joinedTo(id);
+    return this.change([id, newId, ...joined], async tx => {
       const entry = await ask<Pending | undefined>(tx.queue.get(id));
       const copy = await ask<Copy | undefined>(tx.notes.get(id));
       tx.notes.delete(id);
@@ -497,6 +568,7 @@ export class PhoneStore {
         before: entry.before,
         create: true,
         trash: entry.trash,
+        after: entry.after,
         folder: entry.folder,
         born: entry.create
           ? entry.born
@@ -507,6 +579,11 @@ export class PhoneStore {
         photos: entry.photos,
         changed: entry.changed,
       });
+      for (const source of joined) {
+        const kept = await ask<Pending | undefined>(tx.queue.get(source));
+        const after = kept?.after?.map(one => (one === id ? newId : one));
+        if (kept && after) tx.queue.put({ ...kept, after });
+      }
       return newId;
     });
   }
@@ -545,6 +622,8 @@ export class PhoneStore {
           error: undefined,
           sent: [],
           before,
+          inbox: inboxLeft(entry, saved),
+          inboxSent: undefined,
           other: merged.note,
         });
         return;
@@ -560,9 +639,9 @@ export class PhoneStore {
         base: baseOf(merged.note),
         sent: [],
         before: waiting ? before : undefined,
+        inbox: inboxLeft(entry, saved),
+        inboxSent: undefined,
       };
-      // Se ha creado ya en su sitio; si se ha ordenado mientras tanto, falta decirlo.
-      if (entry.create && saved.inbox === entry.inbox) next.inbox = undefined;
       if (entry.then && !waiting && sameText(entry, sent)) {
         Object.assign(next, textOf(entry.then), { then: undefined });
         // Lo elegido queda en su propia versión, sin juntarse con la que se acaba de guardar.
@@ -607,6 +686,8 @@ export class PhoneStore {
         sent: [],
         create: undefined,
         born: undefined,
+        inbox: inboxLeft(entry, saved),
+        inboxSent: undefined,
         other: undefined,
       };
       const untouched = !entry.then && !entry.before?.length && !entry.sent.length;
@@ -622,7 +703,9 @@ export class PhoneStore {
       } else if (entry.trash) {
         this.write(tx, { ...next, separate: true });
       } else {
-        tx.queue.put({ ...entry, sent: [], create: undefined, born: undefined, other: note });
+        const { inbox, inboxSent } = next;
+        const known = { create: undefined, born: undefined, inbox, inboxSent };
+        tx.queue.put({ ...entry, ...known, sent: [], other: note });
       }
     });
   }

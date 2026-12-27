@@ -252,6 +252,56 @@ it('una foto capturada sin conexión se junta con otra nota y llega con ella', a
   expect(api.server.rows.get('f')?.is_deleted ?? true).toBe(true);
 });
 
+it('juntada sin conexión, la captura no se tira hasta que la otra nota ha subido', async () => {
+  await start('on');
+  await show();
+  await screen.findByRole('button', { name: 'Panadería' });
+  await cut();
+  await press('Juntar: Panadería');
+  await pick(/Compra/);
+  await screen.findByText('Añadido a Compra');
+  api.broken = 'put notes/a';
+  await back();
+  expect(api.server.text('a')).toBe('Compra|pan de centeno');
+  expect(api.server.rows.get('x')!.is_deleted).toBe(false);
+  api.broken = '';
+  await back();
+  await waitFor(() => expect(api.server.rows.get('x')!.is_deleted).toBe(true));
+  expect(api.server.text('a')).toContain('temprano');
+});
+
+it('si la app se cierra al juntar, no quedan el texto juntado y la captura a la vez', async () => {
+  await start('on');
+  await show();
+  await screen.findByRole('button', { name: 'Panadería' });
+  await cut();
+  const store = phone.state().store!;
+  vi.spyOn(store, 'trash').mockRejectedValue(new Error('cerrada'));
+  await press('Juntar: Panadería');
+  await pick(/Compra/);
+  await waitFor(() => expect(store.note('a')!.content).toContain('temprano'));
+  await act(async () => new Promise(resolve => setTimeout(resolve, 20)));
+  expect(store.note('x')).toBeUndefined();
+});
+
+it('pegar otra vez lo que no se supo si llegó no lo duplica', async () => {
+  await start('off');
+  const readText = vi.fn().mockResolvedValue('Llamar al taller');
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText } });
+  await show();
+  await screen.findByRole('button', { name: 'Panadería' });
+  api.server.faults = ['after'];
+  await press('Pegar');
+  await waitFor(() => expect(api.server.rows.size).toBe(4));
+  expect(screen.queryByText('Pegado en la bandeja')).toBeNull();
+  await press('Pegar');
+  expect(await screen.findByText('Pegado en la bandeja')).toBeInTheDocument();
+  expect(api.server.rows.size).toBe(4);
+  // Ya se sabe que llegó: pegar lo mismo a propósito sí lo repite.
+  await press('Pegar');
+  await waitFor(() => expect(api.server.rows.size).toBe(5));
+});
+
 it('dice cuántas capturas han subido', async () => {
   await start('on');
   await show();

@@ -77,6 +77,20 @@ const hasText = (entry: Pending) =>
   !!entry.before?.length ||
   !!entry.separate ||
   entry.sent.length > 0;
+/** Se ha juntado con otra que aún no ha subido entera: si se tirara ya, se podría perder. */
+const waits = (store: PhoneStore, entry: Pending) =>
+  !!entry.trash &&
+  !!entry.after?.some(id => {
+    const target = store.entry(id);
+    return (
+      !!target &&
+      (!!target.create ||
+        hasText(target) ||
+        !!target.photos?.length ||
+        !!target.other ||
+        !!target.error)
+    );
+  });
 /** Lo siguiente que le toca es subir una foto. */
 const photoNext = (entry: Pending) =>
   !!entry.photos?.length &&
@@ -103,7 +117,11 @@ async function step(store: PhoneStore, server: Server, id: string, events: SyncE
           }
         : before;
     if (next.trashed && !next.trash) return next;
-    if (next.create) return { ...next, sent: next.sent.length ? next.sent : [sending(next)] };
+    if (next.create) {
+      if (next.sent.length) return next;
+      const inboxSent = next.inbox !== undefined || undefined;
+      return { ...next, sent: [sending(next)], inboxSent };
+    }
     if ((next.folder || next.inbox !== undefined) && !next.trash) return next;
     if (hasText(next))
       return { ...next, sent: [...without(next.sent, sending(next)), sending(next)] };
@@ -214,6 +232,7 @@ async function step(store: PhoneStore, server: Server, id: string, events: SyncE
           trash: undefined,
           trashed: undefined,
           confirmShared: undefined,
+          after: undefined,
         }));
         events.shared?.(id);
         return;
@@ -407,7 +426,10 @@ export class Sync {
         .pending()
         .filter(
           entry =>
-            !blocked(entry) && !failed.has(entry.id) && (steps.get(entry.id) ?? 0) < MAX_STEPS
+            !blocked(entry) &&
+            !waits(this.store, entry) &&
+            !failed.has(entry.id) &&
+            (steps.get(entry.id) ?? 0) < MAX_STEPS
         );
       // Las fotos van al final: una que pesa no hace esperar a lo escrito en otras notas.
       const next = ready.find(entry => !photoNext(entry)) ?? (photos ? ready[0] : undefined);

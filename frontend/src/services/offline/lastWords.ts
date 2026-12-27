@@ -13,6 +13,7 @@ export interface LastWords {
   base: Text & { version: number };
   folder?: string;
   born?: NoteBirth;
+  inbox?: boolean;
 }
 
 const prefixOf = (account: string) => `olympus.phone-last.${account}.`;

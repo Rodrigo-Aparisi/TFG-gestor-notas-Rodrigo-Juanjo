@@ -569,6 +569,34 @@ describe('bandeja', () => {
     expect(store.pending()).toEqual([]);
   });
 
+  it.each([false, true])(
+    'repetir la creación no deshace que otro aparato ya la ordenara (y la escribiera: %s)',
+    async wrote => {
+      server.faults = ['after'];
+      await store.capture('n', { title: 'Idea', content: '' });
+      await up();
+      if (wrote) server.put('n', 'Idea', 'desde el ordenador');
+      server.rows.get('n')!.inbox = false;
+      await up();
+      await full();
+      expect(server.rows.get('n')!.inbox).toBe(false);
+      expect(inbox()).toEqual([]);
+      expect(store.pending()).toEqual([]);
+    }
+  );
+
+  it('una nota rápida a medio guardar vuelve a la bandeja', async () => {
+    localStorage.setItem(
+      'olympus.phone-last.ana.n',
+      JSON.stringify({ id: 'n', fields: { title: '', content: 'pan' }, base: NEW, inbox: true })
+    );
+    await restart();
+    expect(inbox()).toEqual(['']);
+    await up();
+    expect(server.rows.get('n')).toMatchObject({ content: 'pan', inbox: true });
+    expect(server.calls).not.toContain('inbox');
+  });
+
   it('deshacer mientras sube gana al cambio que va de camino', async () => {
     await store.capture('n', { title: 'Idea', content: '' });
     await up();
@@ -587,6 +615,68 @@ describe('bandeja', () => {
     expect(server.rows.get('n')!.inbox).toBe(true);
     expect(inbox()).toEqual(['Idea']);
     expect(store.pending()).toEqual([]);
+  });
+});
+
+describe('juntar', () => {
+  const seen = (id: string) => ({
+    title: store.note(id)!.title,
+    content: store.note(id)!.content!,
+  });
+  const photo = (id: string) => ({ id, blob: new Blob(['foto'], { type: 'image/png' }) });
+  beforeEach(async () => {
+    server.put('a', 'Compra', 'pan');
+    server.put('x', 'Tienda', 'abre pronto');
+    await full();
+  });
+
+  it('el origen va a la papelera después que el texto y las fotos', async () => {
+    expect(await store.join('x', 'a', seen('a'), '\nabre pronto', [photo('f')])).toBe(true);
+    expect(store.note('x')).toBeUndefined();
+    await restart();
+    await up();
+    expect(server.text('a')).toBe('Compra|pan\nabre pronto');
+    expect(server.rows.get('a')!.images).toHaveLength(1);
+    expect(server.rows.get('x')!.is_deleted).toBe(true);
+    expect(server.calls.at(-1)).toBe('trash');
+    expect(store.pending()).toEqual([]);
+  });
+
+  it.each([
+    ['el texto', ['before']],
+    ['la foto', [undefined, 422]],
+  ] as const)('si no llega %s, el origen no se tira', async (_, faults) => {
+    server.faults = [...faults];
+    await store.join('x', 'a', seen('a'), '\nabre pronto', [photo('f')]);
+    await up();
+    expect(server.rows.get('x')!.is_deleted).toBe(false);
+    expect(server.calls).not.toContain('trash');
+  });
+
+  it('si el destino ha cambiado, no se toca ninguna', async () => {
+    const before = seen('a');
+    await write('a', 'Compra', 'pan y leche');
+    expect(await store.join('x', 'a', before, '\nabre pronto')).toBe(false);
+    expect(store.note('x')).toBeDefined();
+    expect(store.note('a')!.content).toBe('pan y leche');
+  });
+
+  it('si el destino se borró en otro sitio, lo suyo sube igual antes de tirar el origen', async () => {
+    await store.join('x', 'a', seen('a'), '\nabre pronto');
+    server.rows.delete('a');
+    await up();
+    await full();
+    const texts = Array.from(server.rows.values()).filter(row => !row.is_deleted);
+    expect(texts.map(row => row.content)).toEqual(['pan\nabre pronto']);
+    expect(store.pending()).toEqual([]);
+  });
+
+  it('al deshacer, el origen ya no espera a nadie', async () => {
+    server.online = false;
+    await store.join('x', 'a', seen('a'), '\nabre pronto');
+    await store.untrash(['x']);
+    expect(store.note('x')).toBeDefined();
+    expect(store.entry('x')?.after).toBeUndefined();
   });
 });
 
