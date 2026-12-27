@@ -7,18 +7,17 @@ import { isSessionClosedError } from '../../services/tokenStore';
 import type { ReminderInput } from '../../types';
 import { getFriendlyErrorMessage } from '../../utils/errorMessages';
 import { DayPill } from './DayPill';
-import { readDate, WrittenDate } from './readDate';
-import { addDays, atTime, dayName } from './reminderDates';
+import { readDate } from './readDate';
+import { addDays, atTime, dayName, dayOf, timeOf } from './reminderDates';
 import { ReminderDraft, usualNotice } from './reminderForm';
 
 export interface QuickDraft {
   title: string;
   /** null: el que enseña la página. */
   day: string | null;
-  /** La fecha escrita que se ha dejado como texto, hasta que se borre o se escriba otra. */
+  /** Las palabras de la fecha que se ha dejado como texto, hasta que se borre o se escriba otra. */
   refused?: string;
 }
-const keyOf = ({ day, time }: WrittenDate) => `${day} ${time}`;
 export const EMPTY_DRAFT: QuickDraft = { title: '', day: null };
 
 interface QuickAddProps {
@@ -49,13 +48,15 @@ export function QuickAdd({
   const [saving, setSaving] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const found = readDate(draft.title, now);
-  const read = found && keyOf(found) !== draft.refused ? found : null;
+  const read = found && found.words !== draft.refused ? found : null;
   const title = read?.title ?? draft.title.trim();
   const time = read?.time ?? null;
   // Una hora sin día es la próxima vez que sea esa hora, o la del día que se está mirando.
   const next = time && day === today && atTime(today, time) <= now ? addDays(today, 1) : day;
   const chosen = draft.day ?? read?.day ?? next;
-  const when = dayName(chosen, today) + (time ? `, ${time}` : '');
+  // Lo que se va a guardar: la noche en que se adelanta el reloj, las 02:30 son las 03:30.
+  const at = atTime(chosen, time ?? undefined);
+  const when = dayName(dayOf(at), today) + (time ? `, ${timeOf(at)}` : '');
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -66,7 +67,7 @@ export function QuickAdd({
       const { notice, via } = usualNotice({ day: chosen, time }, devices, new Date());
       await onSave({
         title,
-        dateTime: atTime(chosen, time ?? undefined),
+        dateTime: at,
         hasTime: time !== null,
         sendEmail: via.email,
         sendPush: via.push,
@@ -114,7 +115,7 @@ export function QuickAdd({
           className="round-button"
           aria-label="Dejar la fecha como texto"
           onClick={() => {
-            onChange({ ...draft, refused: keyOf(read) });
+            onChange({ ...draft, refused: read.words });
             input.current?.focus();
           }}
         >

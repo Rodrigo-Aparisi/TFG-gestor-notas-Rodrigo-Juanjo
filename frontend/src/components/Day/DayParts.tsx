@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, type FormEvent } from 'react';
 import toast from 'react-hot-toast';
 import { FaArrowRight, FaBell } from 'react-icons/fa';
 import { Link } from 'react-router-dom';
@@ -102,19 +102,28 @@ export function LeftOver({ before, day, text }: { before: Note; day: string; tex
 }
 
 /** Una línea al final de los apuntes sin ir hasta allí. Hoy lleva la hora. */
-export function JotBar({ today, text }: { today: boolean; text: PageText }) {
-  const [value, setValue] = useState('');
+export function JotBar({
+  today,
+  text,
+  value,
+  onChange,
+}: {
+  today: boolean;
+  text: PageText;
+  value: string;
+  onChange: (value: string) => void;
+}) {
   const add = (event: FormEvent) => {
     event.preventDefault();
     if (!value.trim()) return;
     text.change(jot(text.content, value, today ? new Date() : undefined));
-    setValue('');
+    onChange('');
   };
   return (
     <form className="day-jot" onSubmit={add}>
       <input
         value={value}
-        onChange={event => setValue(event.target.value)}
+        onChange={event => onChange(event.target.value)}
         aria-label="Apuntar algo"
         placeholder={today ? 'Apuntar algo...' : 'Añadir a este día...'}
         autoComplete="off"
