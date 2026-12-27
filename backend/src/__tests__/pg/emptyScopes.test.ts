@@ -90,3 +90,46 @@ it('025 quita solo los ámbitos sin dueño y sin registro de imágenes', async (
     await db.drop();
   }
 });
+
+it('025 espera a una imagen que se está guardando y conserva su ámbito', async () => {
+  const db = await createEmptyDb();
+  const options = { connection: db.connection, manifestPath: MANIFEST_PATH };
+  try {
+    await runMigrations({ ...options, migrationsDir: migrationsUntil('024') });
+    await withClient(db.connection, async c => {
+      const { id } = (
+        await c.query("INSERT INTO attachment_scopes(kind) VALUES('personal') RETURNING id")
+      ).rows[0];
+      await c.query('BEGIN');
+      await c.query('SELECT singleton FROM attachment_budget WHERE singleton FOR UPDATE');
+      await c.query(
+        `INSERT INTO attachments(scope_id,state,created_at,updated_at)
+          VALUES($1,'deleted',now(),now())`,
+        [id]
+      );
+      const migrated = runMigrations({ ...options, migrationsDir: migrationsUntil('025') }).then(
+        () => 'bien',
+        String
+      );
+      await withClient(db.connection, async watcher => {
+        for (let i = 0; i < 100; i += 1) {
+          const { n } = (
+            await watcher.query(
+              "SELECT count(*)::int n FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'"
+            )
+          ).rows[0];
+          if (n) {
+            return;
+          }
+          await new Promise(resolve => setTimeout(resolve, 20));
+        }
+        throw new Error('no_se_observo_el_bloqueo');
+      });
+      await c.query('COMMIT');
+      expect(await migrated).toBe('bien');
+      expect((await c.query('SELECT id FROM attachment_scopes')).rows).toEqual([{ id }]);
+    });
+  } finally {
+    await db.drop();
+  }
+});
