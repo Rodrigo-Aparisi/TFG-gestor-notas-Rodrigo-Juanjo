@@ -37,7 +37,10 @@ function draftOf(written: string, entry: ZipEntry, files: ZipFiles): DraftNote {
     const type = extension(path).toLowerCase();
     if (type === 'md' || type === 'csv') return label;
     if (!bang && !found) return whole;
-    const reason = refusal(type) ?? (found ? undefined : 'no viene en el archivo');
+    const missing = files.repeated(entry, path)
+      ? 'está repetido en varias partes y no se sabe cuál es'
+      : 'no viene en el archivo';
+    const reason = refusal(type) ?? (found ? undefined : missing);
     if (reason) leftOut.push({ name: baseName(path), reason });
     else if (found) images.push(imageFrom(found));
     return bang ? '' : label;

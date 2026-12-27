@@ -10,6 +10,8 @@ const READ = 1024 * 1024;
 export interface ZipEntry {
   /** La ruta dentro del zip. Solo es un nombre: aquí no se escribe nada en ningún disco. */
   path: string;
+  /** El zip que lo lleva: Notion parte lo que exporta, y dos partes pueden repetir una ruta. */
+  part: Blob;
   time: Date | undefined;
   /** La suma de control y el tamaño que apunta el zip: cambian si cambia el contenido. */
   identity: string;
@@ -149,6 +151,7 @@ function entryOf(file: Blob, record: Record, budget: Budget): ZipEntry {
   let counted = 0;
   return {
     path: record.path,
+    part: file,
     time: record.time,
     identity: record.identity,
     async read(max) {
