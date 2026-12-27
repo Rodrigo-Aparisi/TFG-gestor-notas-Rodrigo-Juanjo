@@ -49,6 +49,19 @@ describe('openZip', () => {
     await expect(entries[1].read(1000)).rejects.toThrow('ocupa demasiado');
   });
 
+  it('lo que ocupan los zips de dentro gasta del mismo total', async () => {
+    const part = (letter: string) => zipBytes({ [`${letter}.md`]: letter.repeat(600) }, 0);
+    const file = zip({ 'Parte 1.zip': part('a'), 'Parte 2.zip': part('b') });
+    await expect(openZip(file, { total: 1000 })).rejects.toThrow('ocupa demasiado');
+    // Una exportación en partes que cabe se abre y se lee entera.
+    const { entries, leftOut } = await openZip(file, { total: 3000 });
+    expect(await Promise.all(entries.map(e => text(e)))).toEqual([
+      'a'.repeat(600),
+      'b'.repeat(600),
+    ]);
+    expect(leftOut).toEqual([]);
+  });
+
   it('rechaza lo que no es un zip, el que está cortado y el que trae demasiados archivos', async () => {
     await expect(openZip(new Blob(['hola']))).rejects.toThrow('no es un zip');
     const cut = zipBytes({ 'a.md': 'hola' }).slice(0, -30);

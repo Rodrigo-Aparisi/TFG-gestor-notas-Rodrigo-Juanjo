@@ -60,6 +60,8 @@ export class NoteSharingController {
             'INSERT INTO shared_notes(note_id,owner_id,shared_with_id,can_edit,include_images) VALUES($1,$2,$3,$4,$5)',
             [noteId, ownerId, recipientUserId, canEdit, includeImages]
           );
+          // Deshacer una importación no se lleva una nota que se compartió, aunque ya no lo esté.
+          await client.query('UPDATE import_notes SET was_shared=true WHERE note_id=$1', [noteId]);
           const target = { kind: 'personal', id: noteId } as const;
           await enqueueShared(client, 'shared_new', target, ownerId, { only: recipientUserId });
         }

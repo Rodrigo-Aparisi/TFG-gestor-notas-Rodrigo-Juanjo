@@ -47,6 +47,36 @@ describe('Notion', () => {
     ]);
   });
 
+  it('con la misma ruta en dos partes, cada página trae la foto de la suya', async () => {
+    const other = Uint8Array.from([...PNG, 0]);
+    const page = (n: number, name = 'foto') => `# ${n}\n\n![foto](${name}.png)`;
+    const { notes } = await readImportFile(
+      zip({
+        'Part-1.zip': zipBytes({
+          [`${ROOT}A ${id(1)}.md`]: page(1),
+          [`${ROOT}foto.png`]: PNG,
+          [`${ROOT}sola.png`]: PNG,
+        }),
+        'Part-2.zip': zipBytes({
+          [`${ROOT}B ${id(2)}.md`]: page(2),
+          [`${ROOT}foto.png`]: other,
+        }),
+        // Su foto está en otra parte: vale si solo hay una con esa ruta, y si no, no se adivina.
+        'Part-3.zip': zipBytes({
+          [`${ROOT}C ${id(3)}.md`]: page(3),
+          [`${ROOT}D ${id(4)}.md`]: page(4, 'sola'),
+        }),
+      })
+    );
+    const sizes = notes.map(({ parts }) =>
+      Promise.all(parts[0].images.map(async image => (await image.read()).byteLength))
+    );
+    expect(await Promise.all(sizes)).toEqual([[PNG.length], [other.length], [], [PNG.length]]);
+    expect(notes[2].leftOut).toEqual([
+      { name: 'foto.png', reason: 'está repetido en varias partes y no se sabe cuál es' },
+    ]);
+  });
+
   it('una exportación en HTML explica cómo pedir la buena', async () => {
     await expect(read({ [`${ROOT}A ${id(1)}.html`]: '<p>a</p>' })).rejects.toThrow('Markdown');
   });

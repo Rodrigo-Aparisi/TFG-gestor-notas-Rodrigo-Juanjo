@@ -51,6 +51,7 @@ const adapter: AxiosAdapter = async (config: InternalAxiosRequestConfig) => {
 
 const picture = (name: string, bytes: Uint8Array | Error = PNG): SourceImage => ({
   name,
+  identity: async () => name,
   read: async () => {
     if (bytes instanceof Error) throw bytes;
     return bytes;

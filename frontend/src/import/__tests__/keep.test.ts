@@ -101,4 +101,28 @@ describe('Google Keep', () => {
     });
     expect(notes.map(n => n.trashed)).toEqual([true, false]);
   });
+
+  it('una exportación más nueva con otras fotos no sigue la importación anterior', async () => {
+    const other = Uint8Array.from([...PNG, 0]);
+    const photo = (name: string) => ({ filePath: name, mimetype: 'image/png' });
+    const old = {
+      [`${DIR}Una.json`]: note({ attachments: [photo('a.png')] }),
+      [`${DIR}a.png`]: PNG,
+      [`${DIR}Dos.json`]: note({ title: 'Dos', createdTimestampUsec: 1690514572858001 }),
+    };
+    const first = await read(old);
+    // El mismo contenido con los archivos en otro orden es el mismo archivo.
+    const same = await read(Object.fromEntries(Object.entries(old).reverse()));
+    expect(same.fingerprint).toBe(first.fingerprint);
+    const newer = await read({
+      ...old,
+      [`${DIR}Una.json`]: note({ attachments: [photo('b.png'), photo('a.png')] }),
+      [`${DIR}b.png`]: other,
+    });
+    expect(newer.fingerprint).not.toBe(first.fingerprint);
+    expect(newer.notes[0].parts[0].key).toBe(first.notes[0].parts[0].key);
+    // Con el mismo nombre pero otra foto dentro, tampoco.
+    const changed = await read({ ...old, [`${DIR}a.png`]: other });
+    expect(changed.fingerprint).not.toBe(first.fingerprint);
+  });
 });

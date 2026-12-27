@@ -10,7 +10,11 @@ const READ = 1024 * 1024;
 export interface ZipEntry {
   /** La ruta dentro del zip. Solo es un nombre: aquí no se escribe nada en ningún disco. */
   path: string;
+  /** El zip que lo lleva: Notion parte lo que exporta, y dos partes pueden repetir una ruta. */
+  part: Blob;
   time: Date | undefined;
+  /** La suma de control y el tamaño que apunta el zip: cambian si cambia el contenido. */
+  identity: string;
   /** Su contenido. Falla si de verdad ocupa más de `max`, diga lo que diga el zip. */
   read(max: number): Promise<Uint8Array<ArrayBuffer>>;
 }
@@ -53,6 +57,7 @@ interface Record {
   packed: number;
   at: number;
   time: Date | undefined;
+  identity: string;
 }
 
 /** El índice del zip, que está al final. */
@@ -87,6 +92,7 @@ async function readIndex(file: Blob, budget: Budget): Promise<Record[]> {
         packed: index.getUint32(p + 20, true),
         at: index.getUint32(p + 42, true),
         time: zipTime(index.getUint16(p + 14, true), index.getUint16(p + 12, true)),
+        identity: `${index.getUint32(p + 16, true)}:${index.getUint32(p + 24, true)}`,
       });
     p = next;
   }
@@ -134,13 +140,20 @@ async function unpack(data: Blob, method: number, spend: (bytes: number) => void
 }
 
 const tooBig = () => new EntryError('es demasiado grande');
+/** Gasta del total, que es uno para todo el archivo. */
+function spend(budget: Budget, bytes: number) {
+  budget.bytes -= bytes;
+  if (budget.bytes < 0) throw new ImportFileError('Lo que lleva dentro el zip ocupa demasiado.');
+}
 
 function entryOf(file: Blob, record: Record, budget: Budget): ZipEntry {
   // Releer un archivo (para reintentar un envío) no vuelve a gastar del total.
   let counted = 0;
   return {
     path: record.path,
+    part: file,
     time: record.time,
+    identity: record.identity,
     async read(max) {
       const data = await packed(file, record);
       if (record.method === 0 && data.size > max) throw tooBig();
@@ -149,11 +162,10 @@ function entryOf(file: Blob, record: Record, budget: Budget): ZipEntry {
         size += bytes;
         if (size > max) throw tooBig();
         if (size > counted) {
-          budget.bytes -= size - counted;
+          const more = size - counted;
           counted = size;
+          spend(budget, more);
         }
-        if (budget.bytes < 0)
-          throw new ImportFileError('Lo que lleva dentro el zip ocupa demasiado.');
       });
       const whole = new Uint8Array(size);
       let at = 0;
@@ -186,15 +198,10 @@ export async function openZip(
       } else {
         try {
           const data = await packed(from, record);
-          let left = total;
           const inner =
             record.method === 0
               ? data
-              : new Blob(
-                  await unpack(data, record.method, bytes => {
-                    if ((left -= bytes) < 0) throw tooBig();
-                  })
-                );
+              : new Blob(await unpack(data, record.method, bytes => spend(budget, bytes)));
           await add(inner, false);
         } catch (e) {
           if (!(e instanceof EntryError)) throw e;

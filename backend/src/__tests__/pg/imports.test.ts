@@ -249,6 +249,19 @@ it('deshacer manda a la papelera lo que nadie tocó y dice cuántas deja', async
   expect(new Set(states(await send(next.id, some(7)).expect(200)))).toEqual(new Set(['exists']));
 });
 
+it('deshacer deja la nota que se compartió, aunque luego se dejara de compartir', async () => {
+  const { id } = await open();
+  const [shared] = idsOf(await send(id, some(2)));
+  const url = `/api/notes/${shared}/permissions`;
+  const who = { recipientUserId: f.ids.Stranger, canEdit: false, includeImages: false };
+  await request(f.app).post(url).set(f.headers.Owner).send(who).expect(200);
+  await request(f.app).delete(`${url}/${f.ids.Stranger}`).set(f.headers.Owner).expect(204);
+  expect(await sql('SELECT 1 FROM shared_notes WHERE note_id=$1', [shared])).toHaveLength(0);
+  expect((await post(`/${id}/undo`).expect(200)).body).toEqual({ trashed: 1, kept: 1 });
+  const [note] = await sql('SELECT is_deleted FROM notes WHERE id=$1', [shared]);
+  expect(note.is_deleted).toBe(false);
+});
+
 it('deshacer mientras se importa: lo que llega después no entra', async () => {
   const { id } = await open();
   await send(id, some(5)).expect(200);

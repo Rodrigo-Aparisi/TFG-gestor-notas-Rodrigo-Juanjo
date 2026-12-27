@@ -7,6 +7,7 @@ import {
   NotePart,
   ReadFile,
   ReadyNote,
+  SourceImage,
 } from './types';
 
 const MAX_TITLE = 200;
@@ -17,6 +18,13 @@ const MAX_IMAGES = 10;
 export async function digest(text: string): Promise<string> {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(hash, 0, 16)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** La huella de unas imágenes y de su orden. De una en una: pueden pesar mucho. */
+async function digestOf(images: SourceImage[]): Promise<string> {
+  const all: string[] = [];
+  for (const image of images) all.push(await image.identity());
+  return all.length ? digest(all.join('\0')) : '';
 }
 
 /** Sin partir por la mitad un emoji. */
@@ -81,8 +89,8 @@ export async function finish(
       `El archivo trae más de ${MAX_NOTES} notas. Expórtalas en varias partes.`
     );
   const leftOut = [...fileLeftOut];
-  const groups = new Map<string, { draft: DraftNote; print: string }[]>();
-  const prints = new Map<DraftNote, string>();
+  const groups = new Map<string, { draft: DraftNote; print: string; images: string }[]>();
+  const kept = new Map<DraftNote, string>();
   for (const original of drafts) {
     const clean = (text: string) => text.replace(/\0/g, '');
     const draft = {
@@ -97,18 +105,27 @@ export async function finish(
     }
     const print = await digest(`${draft.title}\0${draft.text}`);
     const same = groups.get(draft.key) ?? [];
-    if (same.some(other => other.print === print)) continue;
-    prints.set(draft, print);
-    groups.set(draft.key, [...same, { draft, print }]);
+    const images = await digestOf(draft.images);
+    if (same.some(other => other.print === print && other.images === images)) {
+      leftOut.push({ name: nameOf(draft), reason: 'estaba repetida' }, ...draft.leftOut);
+      continue;
+    }
+    kept.set(draft, images);
+    groups.set(draft.key, [...same, { draft, print, images }]);
   }
 
   // Con la misma clave, la primera por su huella se la queda: no depende del orden del archivo.
   const keys = new Map<DraftNote, string>();
   for (const [key, same] of groups) {
-    same.sort((a, b) => (a.print < b.print ? -1 : 1));
-    same.forEach(({ draft, print }, i) => keys.set(draft, i ? `${key}:${print}` : key));
+    const order = (note: (typeof same)[number]) => note.print + note.images;
+    same.sort((a, b) => (order(a) < order(b) ? -1 : 1));
+    for (const [i, { draft, print, images }] of same.entries()) {
+      // Las imágenes solo entran en la clave si el texto no basta: así cambia lo menos posible.
+      const own = print === same[i - 1]?.print ? await digest(`${print}\0${images}`) : print;
+      keys.set(draft, i ? `${key}:${own}` : key);
+    }
   }
-  const notes: ReadyNote[] = [...prints.keys()].map(draft => ({
+  const notes: ReadyNote[] = [...kept.keys()].map(draft => ({
     name: nameOf(draft),
     trashed: draft.trashed,
     labels: draft.labels ?? [],
@@ -117,8 +134,11 @@ export async function finish(
   }));
   return {
     source,
-    // Con todas las claves, también las de la papelera: marcar o no una opción no la cambia.
-    fingerprint: await digest([source, ...[...keys.values()].sort()].join('\0')),
+    // Con todas las notas, también las de la papelera: marcar o no una opción no la cambia. Y con
+    // sus imágenes, que el servidor reconoce por su puesto en la nota.
+    fingerprint: await digest(
+      [source, ...[...keys].map(([draft, key]) => `${key}\0${kept.get(draft)}`).sort()].join('\0')
+    ),
     notes,
     leftOut,
   };

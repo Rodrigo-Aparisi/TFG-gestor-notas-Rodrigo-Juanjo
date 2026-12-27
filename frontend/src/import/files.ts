@@ -4,19 +4,36 @@ import { cleanPath, ZipEntry } from './zip';
 
 /** Los archivos del zip por su ruta, y cuáles se han usado ya. */
 export class ZipFiles {
-  private readonly byPath = new Map<string, ZipEntry>();
+  private readonly byPath = new Map<string, ZipEntry[]>();
   private readonly used = new Set<ZipEntry>();
 
   constructor(readonly entries: ZipEntry[]) {
-    for (const entry of entries)
-      if (!this.byPath.has(entry.path)) this.byPath.set(entry.path, entry);
+    for (const entry of entries) {
+      const same = this.byPath.get(entry.path);
+      if (same) same.push(entry);
+      else this.byPath.set(entry.path, [entry]);
+    }
   }
 
-  /** El archivo que nombra una nota, desde la carpeta de esa nota. */
+  /** Lo que hay en esa ruta: lo de la parte de la nota o, si ahí no está, lo distinto de las demás. */
+  private at(from: ZipEntry, path: string): ZipEntry[] {
+    const all = this.byPath.get(cleanPath(`${from.path}/../${path}`)) ?? [];
+    const own = all.find(entry => entry.part === from.part);
+    if (own) return [own];
+    return all.filter((entry, i) => all.findIndex(e => e.identity === entry.identity) === i);
+  }
+
+  /** El archivo que nombra una nota, desde la carpeta de esa nota. Si podría ser más de uno, ninguno. */
   find(from: ZipEntry, path: string): ZipEntry | undefined {
-    const entry = this.byPath.get(cleanPath(`${from.path}/../${path}`));
-    if (entry) this.used.add(entry);
-    return entry;
+    const found = this.at(from, path);
+    if (found.length !== 1) return undefined;
+    this.used.add(found[0]);
+    return found[0];
+  }
+
+  /** Otras partes traen archivos distintos con esa ruta. */
+  repeated(from: ZipEntry, path: string): boolean {
+    return this.at(from, path).length > 1;
   }
 
   use(entry: ZipEntry | undefined) {
@@ -33,6 +50,7 @@ export class ZipFiles {
 
 export const imageFrom = (entry: ZipEntry): SourceImage => ({
   name: baseName(entry.path),
+  identity: async () => entry.identity,
   read: () => entry.read(MAX_IMAGE_BYTES),
 });
 
