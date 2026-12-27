@@ -137,7 +137,7 @@ TFG-gestor-notas-Rodrigo-Juanjo/
 - **Sesiones** (`services/sessions.ts`, `services/sessionCredentials.ts`):
   - Token de acceso: JWT HS256 de 10 minutos, en `Authorization: Bearer`. El cliente lo guarda solo en memoria.
   - Refresh token: opaco, en cookie `HttpOnly`, `Secure`, `SameSite=Strict` limitada a `/api/auth`. En la base de datos solo se guarda su resumen SHA-256.
-  - Cada refresh rota el token. Reutilizar uno ya gastado revoca la sesión (con una gracia de 5 s en la que se responde 409).
+  - Cada refresh rota el token. Reutilizar uno ya gastado revoca la sesión (con una gracia de 5 s, medida al llegar la petición, en la que se entrega otra vez la misma llave nueva).
   - La sesión dura 7 días. El logout la revoca; cambiar la contraseña revoca todas.
 - **Middleware** (`middleware/auth.ts`): verifica el JWT y comprueba en la base de datos que la sesión sigue viva.
 - **Imágenes**: cookie `media_token` de 5 minutos, limitada a `/api/media`.

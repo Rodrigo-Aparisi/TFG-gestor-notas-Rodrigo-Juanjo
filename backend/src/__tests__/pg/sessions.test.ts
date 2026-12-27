@@ -39,14 +39,15 @@ async function blocked(n: number) {
   }
   throw new Error('no_se_observo_el_bloqueo');
 }
-async function race<T>(work: () => Promise<T>): Promise<T> {
+async function race<T>(work: () => Promise<T>, waiting = 2, meanwhile?: () => void): Promise<T> {
   const c = await db.pool.connect();
   try {
     await c.query('BEGIN');
     await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [id]);
     const result = work();
     try {
-      await blocked(2);
+      await blocked(waiting);
+      meanwhile?.();
     } finally {
       await c.query('COMMIT');
     }
@@ -162,6 +163,21 @@ it('dos renovaciones a la vez reciben la misma llave', async () => {
       )
     ).rows[0].n
   ).toBe(1);
+});
+it('lo que la petición espera dentro del servidor no gasta el margen', async () => {
+  const a = await login(),
+    b = await svc.rotate(a.refresh);
+  now = new Date(now.getTime() + 3000);
+  const again = await race(
+    () => svc.rotate(a.refresh),
+    1,
+    () => {
+      now = new Date(now.getTime() + 3000);
+    }
+  );
+  expect(again.refresh).toBe(b.refresh);
+  // La misma llave, si llega ya fuera del margen, sigue siendo una repetición.
+  await expect(svc.rotate(a.refresh)).rejects.toMatchObject({ statusCode: 401 });
 });
 it('un error SQL revierte consumo y sucesor', async () => {
   const a = await login();
