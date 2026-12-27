@@ -110,28 +110,31 @@ export function createPushJobs(db: Pool, clock: () => Date = () => sessionClock.
 
     /**
      * Apunta el envío ANTES de hacerlo. Si el servicio lo acepta y la respuesta se pierde, el aviso
-     * llega igual y la llave de sus botones tiene que valer.
+     * llega igual y la llave de sus botones tiene que valer. `null`: la reserva ya no es nuestra
+     * (lo pospusieron, por ejemplo) y no hay que mandarlo.
      */
     async startDelivery(
       job: PushJob,
       deviceId: string,
       reminder?: { id: string; at: Date; tokenDigest: string }
-    ): Promise<string> {
-      const now = clock();
+    ): Promise<string | null> {
+      const [id, lease, now] = [job.id, job.lease_token, clock()];
       const result = await db.query<{ id: string }>(
         `INSERT INTO push_deliveries(job_id,device_id,reminder_id,token_digest,reminder_at,send_at,expires_at)
-         VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+         SELECT j.id,$4,$5,$6,$7,j.send_at,$8 FROM push_jobs j
+         WHERE ${HELD} AND j.sent_at IS NULL RETURNING id`,
         [
-          job.id,
+          id,
+          lease,
+          now,
           deviceId,
           reminder?.id ?? null,
           reminder?.tokenDigest ?? null,
           reminder?.at ?? null,
-          job.send_at,
           new Date(+now + DELIVERY_DAYS * 86_400_000),
         ]
       );
-      return result.rows[0].id;
+      return result.rows[0]?.id ?? null;
     },
     async delivered(id: string): Promise<void> {
       await db.query('UPDATE push_deliveries SET sent_at=$2 WHERE id=$1', [id, clock()]);
@@ -220,6 +223,22 @@ export function createPushJobs(db: Pool, clock: () => Date = () => sessionClock.
         held(job)
       );
       return result.rows[0] || null;
+    },
+
+    /**
+     * Quita los avisos sin enviar de una nota que ya no se repite a esa hora: si se quedaran,
+     * ocuparían el sitio del de hoy a la hora nueva. Con `job`, solo ese, que está reservado.
+     */
+    async dropOldTemplates(job?: PushJob): Promise<boolean> {
+      const result = await db.query(
+        `DELETE FROM push_jobs j USING note_templates t
+         WHERE j.kind='template' AND t.id=j.template_id AND j.sent_at IS NULL
+           AND (t.repeat_since<=j.send_at) IS NOT TRUE
+           AND CASE WHEN $1::uuid IS NULL THEN j.lease_until IS NULL OR j.lease_until<=$3
+             ELSE j.id=$1 AND j.lease_token=$2 END`,
+        [job?.id ?? null, job?.lease_token ?? null, clock()]
+      );
+      return Boolean(result.rowCount);
     },
 
     /**

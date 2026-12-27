@@ -51,9 +51,9 @@ const make = (over: Partial<Parameters<ReminderService['create']>[1]> = {}) =>
   });
 
 const jobs = () => createPushJobs(db.pool, () => now);
-const work = () =>
+const work = (queue = jobs()) =>
   runPushJob({
-    jobs: jobs(),
+    jobs: queue,
     enabled: () => true,
     send: async ({ endpoint }, payload) => {
       const to = endpoint.split('/').pop() as string;
@@ -154,6 +154,25 @@ describe('recordatorios', () => {
     await make({ sendEmail: true });
     await workAt(at('17:00'));
     expect(mails).toEqual([]);
+  });
+
+  it('si lo posponen justo antes de enviarlo, no sale ni por aviso ni por correo hasta su hora', async () => {
+    await device('movil');
+    const { id } = await make();
+    now = at('17:00');
+    const queue = jobs();
+    await work({
+      ...queue,
+      devices: async job => {
+        const found = await queue.devices(job);
+        await service.snooze(user, id, at('18:00'));
+        return found;
+      },
+    });
+    expect([sent, mails]).toEqual([[], []]);
+    expect((await one('SELECT count(*)::int n FROM push_deliveries')).n).toBe(0);
+    expect(await workAt(at('17:30'))).toEqual([]);
+    expect(await workAt(at('18:00'))).toEqual(['movil']);
   });
 
   it('no enseña el título si se pidió ocultarlo', async () => {
@@ -316,10 +335,27 @@ describe('notas que se repiten', () => {
       at('07:01'),
     ]);
     expect(await workAt(at('07:02'))).toEqual([]);
+    // El que no llegó a salir no ocupa el sitio del de hoy a la hora nueva.
+    expect(await morning(at('17:00'))).toHaveLength(1);
     expect(await morning(at('17:00', 16))).toHaveLength(1);
     now = at('17:00', 17);
     expect(await jobs().enqueueTemplates()).toBe(1);
     await db.pool.query('DELETE FROM note_templates WHERE id=$1', [id]);
     expect(await workAt(at('17:01', 17))).toEqual([]);
+  });
+
+  it('el que espera un reintento con la hora vieja deja sitio al de la hora nueva', async () => {
+    await device('movil');
+    await template("'daily',NULL,'08:00'");
+    answers = { movil: 'failed' };
+    expect(await morning(at('07:00'))).toHaveLength(1);
+    await db.pool.query("UPDATE note_templates SET repeat_time='08:01',repeat_since=$1", [
+      new Date(+at('07:00') + 1000),
+    ]);
+    // El reintento del viejo no toca hasta las 08:01 y pico: el nuevo ya tiene que estar.
+    await db.pool.query('UPDATE push_jobs SET next_attempt_at=$1', [at('07:05')]);
+    answers = {};
+    expect(await morning(at('07:01'))).toHaveLength(1);
+    expect(await morning(at('07:05'))).toEqual([]);
   });
 });
