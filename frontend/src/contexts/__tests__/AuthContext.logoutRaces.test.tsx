@@ -179,6 +179,35 @@ describe('logout while a token refresh is in flight', () => {
     expect(requestsTo('/auth/logout')).toHaveLength(1);
   });
 
+  it('keeps the session when the startup refresh gets no answer in time, and closes it when the server refuses', async () => {
+    vi.useFakeTimers();
+    const answer = mockTransport;
+    mockTransport = async config => {
+      if (config.url !== 'notes') return answer(config);
+      sent.push(config);
+      throw unauthorized(config);
+    };
+    renderWithSession();
+    await waitFor(() => expect(requestsTo('/auth/refresh')).toHaveLength(1));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15000);
+    });
+
+    // Que tarde no dice que la sesión haya acabado: eso solo lo dice el servidor.
+    expect(screen.getByTestId('authenticated')).toHaveTextContent('yes');
+    expect(localStorage.getItem('user')).not.toBeNull();
+
+    let failed: unknown;
+    await act(async () => {
+      const request = api.get('notes').catch(error => (failed = error));
+      await vi.advanceTimersByTimeAsync(0);
+      refreshReplies[1].reject();
+      await request;
+    });
+    expect((failed as AxiosError).response?.status).toBe(401);
+    expect(localStorage.getItem('user')).toBeNull();
+  });
+
   it('sends the access token it has, and a 401 on logout does not start a refresh', async () => {
     mockTransport = async config => {
       sent.push(config);

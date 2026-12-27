@@ -68,13 +68,29 @@ it('rechaza todos los pendientes cuando falla la red', async () => {
   expect(results.map(r => r.status)).toEqual(['rejected', 'rejected', 'rejected']);
   expect(f.request).toHaveBeenCalledTimes(1);
 });
+// Revisión de Codex (P13): si el servidor tarda en guardar la primera renovación, la segunda recarga
+// espera detrás. Cortarla a los 5 s, el margen del servidor, perdía la llave que iba a entregar.
+it('una renovación que tarda más que el margen del servidor se acepta', async () => {
+  const f = fixture();
+  const reply = deferred<string>();
+  f.request.mockReturnValue(reply.promise);
+  const result = createSessionCoordinator(f)
+    .refresh()
+    .catch(error => error);
+  await vi.advanceTimersByTimeAsync(10000);
+  reply.resolve('lento');
+  await vi.advanceTimersByTimeAsync(0);
+  expect(await result).toBe('lento');
+  expect(f.store.get()).toBe('lento');
+  expect(f.request.mock.calls[0][0].aborted).toBe(false);
+});
 it('el plazo incluye la espera del lock y no deja pendientes', async () => {
   const f = fixture();
   const exclusive = vi.fn<NonNullable<RefreshPorts['exclusive']>>();
   exclusive.mockReturnValue(new Promise<string>(() => {}));
   const c = createSessionCoordinator({ ...f, exclusive });
   const result = c.refresh().catch(error => error);
-  await vi.advanceTimersByTimeAsync(5000);
+  await vi.advanceTimersByTimeAsync(15000);
   expect((await result).name).toBe('RefreshTimeoutError');
   expect(f.request).not.toHaveBeenCalled();
 });
@@ -176,7 +192,7 @@ it('logout durante la espera de conflicto rechaza todo sin reintentar', async ()
   expect(f.request).toHaveBeenCalledTimes(1);
   expect(f.store.get()).toBeNull();
 });
-it('la espera de conflicto consume el mismo presupuesto de cinco segundos', async () => {
+it('la espera de conflicto consume el mismo presupuesto', async () => {
   const f = fixture();
   f.request.mockRejectedValueOnce(409);
   const wait = vi.fn<NonNullable<RefreshPorts['conflictWait']>>();
@@ -184,7 +200,7 @@ it('la espera de conflicto consume el mismo presupuesto de cinco segundos', asyn
   const p = createSessionCoordinator({ ...f, conflict: e => e === 409, conflictWait: wait })
     .refresh()
     .catch(e => e);
-  await vi.advanceTimersByTimeAsync(5000);
+  await vi.advanceTimersByTimeAsync(15000);
   expect((await p).name).toBe('RefreshTimeoutError');
   expect(f.request).toHaveBeenCalledTimes(1);
 });

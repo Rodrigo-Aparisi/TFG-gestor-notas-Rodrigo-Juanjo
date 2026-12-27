@@ -1,14 +1,16 @@
 import { getErrorStatus } from '../../utils/errorMessages';
-import { isSessionClosedError } from '../tokenStore';
+import { isRefreshTimeout, isSessionClosedError } from '../tokenStore';
 
 /** Si esta ventana trabaja con la copia del teléfono. Lo cambia solo `phone.ts`. */
 export const phoneSession = { active: false };
 
 /**
- * Si no poder renovar la sesión la da por terminada. Con copia en el teléfono, solo cuando lo dice
- * el servidor: quedarse sin cobertura no puede sacar a nadie de sus notas.
+ * Si no poder renovar la sesión la da por terminada. Que el servidor tarde no la termina nunca. Con
+ * copia en el teléfono, solo cuando lo dice él: quedarse sin cobertura no puede sacar a nadie de sus
+ * notas.
  */
 export const endsSession = (error: unknown): boolean => {
+  if (isRefreshTimeout(error)) return false;
   if (!phoneSession.active) return true;
   const status = getErrorStatus(error);
   return status === 401 || status === 403;
