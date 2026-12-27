@@ -317,6 +317,23 @@ describe('contraseña y cuenta', () => {
       ).toBe(0);
     }
   );
+  it('una passkey que sobrevive a un cambio de contraseña no vale, no se ve y deja sitio', async () => {
+    const a = await account('ana');
+    const { device } = await withPasskey(a);
+    // Lo que deja una versión anterior del programa: cambia la contraseña y no toca las passkeys.
+    await db.pool.query('UPDATE users SET auth_version=auth_version+1 WHERE id=$1', [a.claims.id]);
+    await expect(passkeys.enter(device.enter(await passkeys.enterOptions()))).rejects.toMatchObject(
+      NO_ENTRY
+    );
+    expect(await passkeys.list(a.claims.id)).toEqual([]);
+    const again = readAccess((await sessions.login(a.email, PASSWORD)).token, now);
+    const options = await passkeys.addOptions(requester(again), PASSWORD);
+    expect(options.excludeCredentials).toEqual([]);
+    await passkeys.add(requester(again), { name: 'Nueva', response: device.add(options) });
+    expect(await count('passkeys')).toBe(1);
+    const entered = await passkeys.enter(device.enter(await passkeys.enterOptions()));
+    expect(readAccess(entered.token, now).id).toBe(a.claims.id);
+  });
   it('nadie cambia ni quita la passkey de otra cuenta', async () => {
     const a = await account('ana');
     const b = await account('berta');
@@ -341,5 +358,13 @@ describe('contraseña y cuenta', () => {
     now = new Date(+now + 100_000);
     expect(await cleanupPasskeyChallenges(db.pool, () => now)).toBe(1);
     expect(await count('passkey_challenges')).toBe(1);
+  });
+  it('la limpieza va por lotes y tiene tope', async () => {
+    for (let i = 0; i < 5; i += 1) {
+      await passkeys.enterOptions();
+    }
+    now = new Date(+now + 300_000);
+    expect(await cleanupPasskeyChallenges(db.pool, () => now, 2, 2)).toBe(4);
+    expect(await cleanupPasskeyChallenges(db.pool, () => now, 2, 2)).toBe(1);
   });
 });

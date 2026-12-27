@@ -85,11 +85,12 @@ async function main(): Promise<void> {
     }
   }
 
-  // Ejecutar cada día
+  // Al arrancar y cada hora: si solo fuera cada día, reiniciar a menudo la dejaría sin hacer.
   const tokenRuns = trackRuns();
+  void tokenRuns.run(cleanupExpiredTokens);
   const cleanupIntervalId = setInterval(
     () => void tokenRuns.run(cleanupExpiredTokens),
-    24 * 60 * 60 * 1000
+    60 * 60 * 1000
   );
   // Las tareas que el apagado para y espera; todas menos la primera arrancan con el servidor.
   const tasks: ScheduledTask[] = [

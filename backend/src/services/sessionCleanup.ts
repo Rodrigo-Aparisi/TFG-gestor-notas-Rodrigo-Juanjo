@@ -107,11 +107,21 @@ export async function cleanupResets(
 ): Promise<number> {
   return runBatches(() => cleanupResetBatch(db, clock, limit), limit, maxBatches);
 }
-/** De una vez y sin bloquear cuentas: un reto caducado ya no lo usa nadie. */
+/** Sin bloquear cuentas: un reto caducado ya no lo usa nadie. */
 export async function cleanupPasskeyChallenges(
   db: Pool,
-  clock: () => Date = () => sessionClock.now()
+  clock: () => Date = () => sessionClock.now(),
+  limit = 100,
+  maxBatches = 20
 ): Promise<number> {
-  const r = await db.query('DELETE FROM passkey_challenges WHERE expires_at<=$1', [clock()]);
-  return r.rowCount ?? 0;
+  const work = async () =>
+    (
+      await db.query(
+        `DELETE FROM passkey_challenges WHERE digest IN (
+           SELECT digest FROM passkey_challenges WHERE expires_at<=$1 ORDER BY expires_at LIMIT $2
+         ) AND expires_at<=$1`,
+        [clock(), limit]
+      )
+    ).rowCount ?? 0;
+  return runBatches(work, limit, maxBatches);
 }

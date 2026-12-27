@@ -42,6 +42,7 @@ interface StoredPasskey {
   credential_id: string;
   public_key: Buffer;
   counter: string;
+  auth_version: number;
 }
 interface Challenge {
   purpose: 'add' | 'enter';
@@ -135,7 +136,12 @@ export function createPasskeyService(db: Pool, clock: () => Date = () => session
     }
     return user;
   }
-  async function heldWithRoom(c: PoolClient, userId: string) {
+  /** Con la cuenta bloqueada. De paso quita las que un cambio de contraseña dejó sin valor. */
+  async function heldWithRoom(c: PoolClient, userId: string, authVersion: number) {
+    await c.query('DELETE FROM passkeys WHERE user_id=$1 AND auth_version<>$2', [
+      userId,
+      authVersion,
+    ]);
     const held = await c.query<{ credential_id: string; transports: string[] }>(
       'SELECT credential_id,transports FROM passkeys WHERE user_id=$1',
       [userId]
@@ -153,7 +159,9 @@ export function createPasskeyService(db: Pool, clock: () => Date = () => session
     list: async (userId: string): Promise<Passkey[]> =>
       (
         await db.query<Passkey>(
-          `SELECT ${COLUMNS} FROM passkeys WHERE user_id=$1 ORDER BY created_at DESC,id`,
+          `SELECT ${COLUMNS} FROM passkeys WHERE user_id=$1
+           AND auth_version=(SELECT auth_version FROM users WHERE id=$1)
+           ORDER BY created_at DESC,id`,
           [userId]
         )
       ).rows,
@@ -162,7 +170,7 @@ export function createPasskeyService(db: Pool, clock: () => Date = () => session
       tx(async c => {
         const user = await lockOwner(c, who);
         await reauthenticate(who.id, user.password, password);
-        const held = await heldWithRoom(c, who.id);
+        const held = await heldWithRoom(c, who.id, who.authVersion);
         const challenge = bytes(randomBytes(32));
         await saveChallenge(c, challenge, who);
         return generateRegistrationOptions({
@@ -191,7 +199,7 @@ export function createPasskeyService(db: Pool, clock: () => Date = () => session
       }
       return tx(async c => {
         await lockOwner(c, who);
-        await heldWithRoom(c, who.id);
+        await heldWithRoom(c, who.id, who.authVersion);
         const check = await verifyRegistrationResponse({
           response,
           expectedChallenge: challenge,
@@ -207,8 +215,8 @@ export function createPasskeyService(db: Pool, clock: () => Date = () => session
         const now = clock();
         const added = await c.query<Passkey>(
           `INSERT INTO passkeys(user_id,credential_id,public_key,counter,transports,device_type,
-            backed_up,name,created_at)
-          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (credential_id) DO NOTHING
+            backed_up,name,auth_version,created_at)
+          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (credential_id) DO NOTHING
           RETURNING ${COLUMNS}`,
           [
             who.id,
@@ -219,6 +227,7 @@ export function createPasskeyService(db: Pool, clock: () => Date = () => session
             credentialDeviceType,
             credentialBackedUp,
             name,
+            who.authVersion,
             now,
           ]
         );
@@ -296,7 +305,7 @@ export function createPasskeyService(db: Pool, clock: () => Date = () => session
             [response.id, owner.user_id]
           )
         ).rows[0];
-        if (!user || !passkey) {
+        if (!user || !passkey || passkey.auth_version !== user.auth_version) {
           throw noEntry('desconocida');
         }
         if (response.response.userHandle !== userHandle(user.id).toString('base64url')) {
