@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { calendarService, noteService } from '../services/api';
 import { Attachment, attachmentMessage, attachments } from '../services/attachments';
-import { PhotoError, PHOTOS, readClipboard, receive } from '../services/capture';
+import { type Captured, PhotoError, PHOTOS, readClipboard, receive } from '../services/capture';
 import { draftStore } from '../services/draftStore';
 import { download } from '../services/offline/images';
 import { onServer, phone } from '../services/offline/phone';
@@ -26,6 +26,23 @@ const NOT_UNDONE = 'No se ha podido deshacer';
 
 /** Un fallo que ya se explica solo. */
 class Told extends Error {}
+
+/** Lo último pegado que falló: pudo llegar, y repetirlo con el mismo id no lo duplica. */
+let unsure: { id: string; captured: Captured; epoch: number } | undefined;
+const sameBytes = async (a: Blob, b: Blob) => {
+  if (a.size !== b.size || a.type !== b.type) return false;
+  const [one, other] = (await Promise.all([a.arrayBuffer(), b.arrayBuffer()])).map(
+    buffer => new Uint8Array(buffer)
+  );
+  return one.every((byte, index) => byte === other[index]);
+};
+const sameCapture = async (a: Captured, b: Captured) => {
+  const [one, other] = [a.files ?? [], b.files ?? []];
+  if (a.text !== b.text || one.length !== other.length) return false;
+  return (await Promise.all(one.map((file, index) => sameBytes(file, other[index])))).every(
+    Boolean
+  );
+};
 
 export interface InboxSource {
   notes: Note[];
@@ -206,6 +223,8 @@ export function useInbox(source: InboxSource) {
         if ((target.images ?? []).length + images.length > PHOTOS)
           throw new Told(`No caben: una nota lleva como mucho ${PHOTOS} fotos`);
         const photos = await Promise.all(images.map(photoOf));
+        // Traerlas puede tardar: con otra cuenta dentro, acabarían en ella.
+        if (!same()) return;
 
         const { store, sync } = phone.state();
         const before = new Set(target.attachments?.map(item => item.id));
@@ -231,35 +250,40 @@ export function useInbox(source: InboxSource) {
           written = false;
         };
 
-        try {
-          if (store) {
-            if (local.length && !(await store.addPhotos(targetId, local)))
-              throw new Told('Esa nota ya no está');
-          } else
+        if (store) {
+          // De una vez: si la app se cierra, no quedan a la vez lo juntado y la captura.
+          const seen = { title: target.title, content: target.content ?? '' };
+          if (!(await store.join(id, targetId, seen, text, local)))
+            throw new Told('Esa nota ha cambiado en otro sitio. Vuelve a intentarlo.');
+          written = true;
+        } else {
+          try {
             for (const photo of photos) {
               const { id: photoId } = await attachments.upload({ kind: 'personal' }, photo);
+              if (!same()) return;
               const items = await attachments.add({ kind: 'personal', id: targetId }, photoId);
+              if (!same()) return;
               added.push(photoId);
               now().setImages(targetId, items);
             }
-          if (text) await write(targetId, content => content + text);
-          written = true;
-        } catch (error) {
-          if (same() && !isSessionClosedError(error))
-            await revert().catch(() => clientLogger.error('No se pudo deshacer a medias'));
-          if (same() && !store) void now().loadNotes();
-          throw getErrorCode(error)?.startsWith('ATTACHMENT')
-            ? new Told(attachmentMessage(error))
-            : error;
-        }
-        if (!same()) return;
+            if (text) await write(targetId, content => content + text);
+            written = true;
+          } catch (error) {
+            if (same() && !isSessionClosedError(error))
+              await revert().catch(() => clientLogger.error('No se pudo deshacer a medias'));
+            if (same()) void now().loadNotes();
+            throw getErrorCode(error)?.startsWith('ATTACHMENT')
+              ? new Told(attachmentMessage(error))
+              : error;
+          }
+          if (!same()) return;
 
-        try {
-          if (store) await store.trash([id]);
-          else await noteService.trashNotes([id]);
-        } catch (error) {
-          if (isSessionClosedError(error)) throw error;
-          throw new Told('La nota se ha juntado, pero la captura sigue en la bandeja');
+          try {
+            await noteService.trashNotes([id]);
+          } catch (error) {
+            if (isSessionClosedError(error)) throw error;
+            throw new Told('La nota se ha juntado, pero la captura sigue en la bandeja');
+          }
         }
         if (!same()) return;
         draftStore.forget(now().drafts.keyOf(id));
@@ -291,7 +315,18 @@ export function useInbox(source: InboxSource) {
       const done = await attempt(async same => {
         const captured = await readClipboard();
         if (!captured || !same()) return;
-        saved = await receive(captured);
+        const epoch = tokenStore.epoch();
+        const last = unsure?.epoch === epoch ? unsure : undefined;
+        const again = !!last && (await sameCapture(last.captured, captured));
+        if (!same()) return;
+        const send = (id: string) => {
+          unsure = { id, captured, epoch };
+          return receive({ ...captured, id });
+        };
+        saved = await send(again ? last.id : crypto.randomUUID());
+        // Llegó y ya se tiró: esto es pegarlo de nuevo.
+        if (again && saved.some(note => note.is_deleted)) saved = await send(crypto.randomUUID());
+        unsure = undefined;
         if (!saved.length || !same()) return;
         const { mode, sync } = phone.state();
         if (mode !== 'on') void now().loadNotes();

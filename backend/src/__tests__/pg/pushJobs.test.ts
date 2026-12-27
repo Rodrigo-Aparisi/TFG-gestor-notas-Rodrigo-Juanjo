@@ -175,6 +175,25 @@ describe('recordatorios', () => {
     expect(await workAt(at('18:00'))).toEqual(['movil']);
   });
 
+  it('sin ningún aparato, si lo posponen justo antes del correo, el viejo no sale', async () => {
+    const { id } = await make();
+    now = at('17:00');
+    const queue = jobs();
+    await work({
+      ...queue,
+      devices: async job => {
+        const found = await queue.devices(job);
+        await service.snooze(user, id, at('18:00'));
+        return found;
+      },
+    });
+    expect(mails).toEqual([]);
+    await workAt(at('17:30'));
+    expect(mails).toEqual([]);
+    await workAt(at('18:00'));
+    expect(mails).toEqual(['Regar']);
+  });
+
   it('no enseña el título si se pidió ocultarlo', async () => {
     await device('movil');
     await setting('show_title=false');
@@ -357,5 +376,20 @@ describe('notas que se repiten', () => {
     answers = {};
     expect(await morning(at('07:01'))).toHaveLength(1);
     expect(await morning(at('07:05'))).toEqual([]);
+  });
+
+  it('si ya llegó a un aparato, cambiar la hora ese día no lo repite', async () => {
+    await device('movil');
+    await device('tableta');
+    await template("'daily',NULL,'08:00'");
+    answers = { tableta: 'failed' };
+    expect(await morning(at('07:00'))).toHaveLength(2);
+    await db.pool.query("UPDATE note_templates SET repeat_time='18:00',repeat_since=$1", [
+      new Date(+at('07:00') + 1000),
+    ]);
+    answers = {};
+    expect(await morning(at('07:05'))).toEqual([]);
+    expect(await morning(at('17:00'))).toEqual([]);
+    expect(await morning(at('17:00', 16))).toHaveLength(2);
   });
 });

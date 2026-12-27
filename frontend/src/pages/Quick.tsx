@@ -4,7 +4,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import SaveStatus from '../components/Notes/SaveStatus';
 import { useFolders } from '../contexts/FoldersContext';
 import { useAutosave } from '../hooks/useAutosave';
-import { useInbox } from '../hooks/useInbox';
 import { INBOX, useNoteFolders } from '../hooks/useNoteFolders';
 import { useNotes } from '../hooks/useNotes';
 import { useOffline } from '../hooks/usePhone';
@@ -36,36 +35,20 @@ function Writer({ list }: { list: boolean }) {
   const [blank] = useState(() => blankNote(id));
   const [text, setText] = useState('');
   const { groups, handleAddNoteToGroup, handleRemoveNoteFromGroup } = useFolders();
-  const setInbox = useRef<(id: string, inbox: boolean) => Promise<boolean>>(null!);
   const { placeCreated } = useNoteFolders({
     openId: id,
     folderId: INBOX,
     groups,
-    add: (groupId, noteId) =>
-      groupId === INBOX ? setInbox.current(noteId, true) : handleAddNoteToGroup(groupId, noteId),
+    add: handleAddNoteToGroup,
     remove: handleRemoveNoteFromGroup,
     onNewFolder: () => undefined,
   });
-  const { notes, drafts, closing, showSaved, loadNotes, setImages, removeImage, handleDeleteNote } =
-    useNotes((newId, note, queued) => {
-      void placeCreated(newId, note, queued).then(() => {
-        // Sin copia en el teléfono, la bandeja que ya esté abierta no se entera sola.
-        if (phone.state().mode !== 'on') notesRestored();
-      });
+  const { notes, drafts, closing } = useNotes((newId, note, queued) => {
+    void placeCreated(newId, note, queued).then(() => {
+      // Sin copia en el teléfono, la bandeja que ya esté abierta no se entera sola.
+      if (phone.state().mode !== 'on') notesRestored();
     });
-  const inbox = useInbox({
-    notes,
-    groups,
-    drafts,
-    showSaved,
-    loadNotes,
-    setImages,
-    removeImage,
-    handleAddNoteToGroup,
-    handleRemoveNoteFromGroup,
-    handleDeleteNote,
   });
-  setInbox.current = inbox.setInbox;
 
   const note = notes.find(item => item.id === drafts.idOf(id)) ?? blank;
   const { save, change } = useAutosave(note, drafts, closing);
