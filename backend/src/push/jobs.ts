@@ -161,6 +161,19 @@ export function createPushJobs(db: Pool, clock: () => Date = () => sessionClock.
       return result.rows[0] || null;
     },
 
+    /** Justo antes del correo: el aviso sigue siendo de este trabajo y el recordatorio, pendiente. */
+    async stillDue(job: PushJob): Promise<boolean> {
+      // Sin mirar el plazo: si venció mientras se intentaba, el correo es lo único que queda.
+      const result = await db.query(
+        `SELECT 1 FROM push_jobs j JOIN (
+           SELECT id FROM reminders WHERE status_id=1 AND ${WANTS_PUSH}
+         ) r ON r.id=j.reminder_id
+         WHERE j.id=$1 AND j.lease_token=$2 AND j.sent_at IS NULL`,
+        [job.id, job.lease_token]
+      );
+      return Boolean(result.rowCount);
+    },
+
     /**
      * Los pendientes de hoy y los atrasados, con la hora a la que se pospusieron si es el caso.
      * `ringsNow`: ese recordatorio ya suena por su cuenta a la hora del resumen.
@@ -227,13 +240,15 @@ export function createPushJobs(db: Pool, clock: () => Date = () => sessionClock.
 
     /**
      * Quita los avisos sin enviar de una nota que ya no se repite a esa hora: si se quedaran,
-     * ocuparían el sitio del de hoy a la hora nueva. Con `job`, solo ese, que está reservado.
+     * ocuparían el sitio del de hoy a la hora nueva. El que ya llegó a algún aparato se queda:
+     * esa nota ya avisó ese día. Con `job`, solo ese, que está reservado.
      */
     async dropOldTemplates(job?: PushJob): Promise<boolean> {
       const result = await db.query(
         `DELETE FROM push_jobs j USING note_templates t
          WHERE j.kind='template' AND t.id=j.template_id AND j.sent_at IS NULL
            AND (t.repeat_since<=j.send_at) IS NOT TRUE
+           AND NOT EXISTS(SELECT 1 FROM push_deliveries p WHERE p.job_id=j.id AND p.sent_at IS NOT NULL)
            AND CASE WHEN $1::uuid IS NULL THEN j.lease_until IS NULL OR j.lease_until<=$3
              ELSE j.id=$1 AND j.lease_token=$2 END`,
         [job?.id ?? null, job?.lease_token ?? null, clock()]

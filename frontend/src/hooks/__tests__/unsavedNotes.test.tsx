@@ -222,6 +222,33 @@ describe('una nota nueva cuya respuesta se perdió', () => {
     expect(noteService.updateNote).not.toHaveBeenCalled();
   });
 
+  it('si también se pierde la respuesta de la nota aparte, no sale otra más', async () => {
+    const id = newNoteId();
+    const uuid = id.slice('new:'.length);
+    const { result } = renderHook(() => useNotes(), { wrapper });
+    await act(settle);
+    const blank = { id, title: '', content: '' } as Note;
+    const taken = there(uuid, { content: 'Otra cosa', version: 2 });
+    vi.mocked(noteService.createNote)
+      .mockResolvedValueOnce(taken as never)
+      .mockRejectedValueOnce(new Error('Network Error'));
+    act(() => result.current.drafts.setField(blank, 'content', 'Uno'));
+    await act(async () => void (await result.current.drafts.commit(blank)));
+    const apart = (sent()[1] as { id: string }).id;
+    vi.mocked(noteService.createNote).mockResolvedValueOnce(there(apart) as never);
+    vi.mocked(noteService.updateNote).mockResolvedValue({
+      note: { id: apart, title: '', content: 'Uno y dos', version: 2 },
+    } as never);
+    act(() => result.current.drafts.setField(blank, 'content', 'Uno y dos'));
+    await act(async () => void (await result.current.drafts.retry(blank)));
+    expect(sent().map(body => (body as { id: string }).id)).toEqual([uuid, apart, apart]);
+    expect(noteService.updateNote).toHaveBeenCalledExactlyOnceWith(apart, {
+      title: '',
+      content: 'Uno y dos',
+      version: 1,
+    });
+  });
+
   it('si ya está en la papelera, lo escrito va en una nota aparte', async () => {
     const id = newNoteId();
     const uuid = id.slice('new:'.length);

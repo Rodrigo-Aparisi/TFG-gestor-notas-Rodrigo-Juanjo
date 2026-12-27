@@ -256,9 +256,10 @@ export function useNotes(onCreated?: (newId: string, note: Note, queued: boolean
       const text = { title: fields.title ?? '', content: fields.content ?? '' };
       // Nace con el id del borrador: si se pierde la respuesta y se repite, no salen dos notas.
       const uuid = uuidOf(id);
+      let ownId = newNote.apartId(id) ?? uuid;
       const born = newNote.birth(id);
       const queue = async () => {
-        const note = await copy!.save(uuid, text, NOTHING, waitingFolder(id), born);
+        const note = await copy!.save(ownId, text, NOTHING, waitingFolder(id), born);
         newNote.created(id);
         void sync?.request();
         if (epoch === draftStore.epoch()) onCreated?.(id, note, true);
@@ -267,28 +268,33 @@ export function useNotes(onCreated?: (newId: string, note: Note, queued: boolean
       if (copy && !attachmentIds.length) return queue();
       let note: Note;
       try {
-        const create = async (ownId: string) =>
+        const create = async () =>
           (await noteService.createNote({
             id: ownId,
             ...text,
             ...born,
             attachmentIds,
           })) as { note: SavedNote; existed?: boolean };
-        const created = await create(uuid);
+        let created = await create();
+        const differs = () => !sameText(baseOf({ title: '', content: '', ...created.note }), text);
+        // Está en la papelera, o ya se escribió en ella en otro sitio: esto va en una nota aparte.
+        // La de un día tiene el mismo id en todos los aparatos; la aparte solo la conoce este.
+        while (
+          created.existed &&
+          (created.note.is_deleted ||
+            (differs() && ((ownId === uuid && born?.diaryDay) || created.note.version !== 1)))
+        ) {
+          ownId = newNote.setApart(id);
+          created = await create();
+        }
         note = created.note as Note;
         if (created.existed) {
-          const differs = !sameText(baseOf({ title: '', content: '', ...created.note }), text);
-          // Está en la papelera, o ya se escribió en ella en otro sitio: esto va en una nota aparte.
-          if (note.is_deleted || (differs && (born?.diaryDay || note.version !== 1))) {
-            note = (await create(crypto.randomUUID())).note as Note;
-          } else {
-            // Se creó y se perdió la respuesta: lo escrito y las imágenes de después aún no están.
-            if (differs)
-              note = (await noteService.updateNote(uuid, { ...text, version: note.version })).note;
-            for (const image of attachmentIds) {
-              const items = await attachments.add({ kind: 'personal', id: uuid }, image);
-              note = { ...note, attachments: items, images: items.map(item => item.url) };
-            }
+          // Se creó y se perdió la respuesta: lo escrito y las imágenes de después aún no están.
+          if (differs())
+            note = (await noteService.updateNote(ownId, { ...text, version: note.version })).note;
+          for (const image of attachmentIds) {
+            const items = await attachments.add({ kind: 'personal', id: ownId }, image);
+            note = { ...note, attachments: items, images: items.map(item => item.url) };
           }
         }
       } catch (error) {
