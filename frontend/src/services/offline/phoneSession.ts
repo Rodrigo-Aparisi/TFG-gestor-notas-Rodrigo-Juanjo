@@ -16,6 +16,10 @@ export const endsSession = (error: unknown): boolean => {
   return status === 401 || status === 403;
 };
 
+/** Si, sin copia en el teléfono, no se sabe si la sesión sigue viva: hay que volver a preguntarlo. */
+export const leavesUnconfirmed = (error: unknown): boolean =>
+  !phoneSession.active && isRefreshTimeout(error);
+
 /** Si la petición no ha llegado a tener respuesta de la aplicación. */
 export const unanswered = (error: unknown): boolean => {
   if (isSessionClosedError(error)) return false;
