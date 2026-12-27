@@ -68,6 +68,11 @@ export function useDecision(
       await work();
     } catch (failure) {
       if (isSessionClosedError(failure)) return;
+      // Ya no se mira: lo que ha pasado sale en la lista, y al volver a entrar puede haber otro texto.
+      if (!here.current) {
+        refresh();
+        return;
+      }
       const note = noteInConflict(failure);
       if (note && onConflict) {
         onConflict(note);
