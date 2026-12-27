@@ -147,7 +147,8 @@ export class PhoneStore {
 
   /**
    * Cambia las notas `ids` de una vez. Al volver, el cambio ya está en el disco. Las de `keep` que no
-   * estén en el disco siguen en la lista de esta ventana.
+   * estén en el disco siguen en la lista de esta ventana. `work` puede añadir a `ids` las que
+   * descubra por el camino.
    */
   private async change<T>(
     ids: string[],
@@ -338,7 +339,9 @@ export class PhoneStore {
       for (const id of ids) {
         const entry = await this.entryOf(tx, id);
         if (!entry) continue;
-        const next: Pending = { ...entry, inbox, inboxSent: undefined, error: undefined };
+        const next: Pending = { ...entry, inbox, error: undefined };
+        // Lo que ya se haya mandado al crearla era lo de antes: esto aún no lo sabe el servidor.
+        next.inboxSent = entry.create ? false : undefined;
         if (folder !== undefined) next.folder = folder ?? undefined;
         tx.queue.put(next);
       }
@@ -402,11 +405,10 @@ export class PhoneStore {
     });
   }
 
-  /** Las que se han juntado con esta y esperan a que suba. */
-  private joinedTo(id: string): string[] {
-    return this.pending()
-      .filter(entry => entry.after?.includes(id))
-      .map(entry => entry.id);
+  /** Las que se han juntado con esta y esperan a que suba, también desde otra ventana. */
+  private async joinedTo(tx: Tx, id: string): Promise<Pending[]> {
+    const all = await ask<Pending[]>(tx.queue.getAll());
+    return all.filter(entry => entry.after?.includes(id));
   }
 
   async photo(id: string): Promise<SavedPhoto | undefined> {
@@ -479,8 +481,8 @@ export class PhoneStore {
 
   /** Lo que se hace con una nota que cambió en dos sitios. Vale al momento, también sin red. */
   async choose(id: string, choice: Choice, copyId: string = crypto.randomUUID(), folder?: string) {
-    const joined = this.joinedTo(id);
-    await this.change([id, copyId, ...joined], async tx => {
+    const ids = [id, copyId];
+    await this.change(ids, async tx => {
       const entry = await ask<Pending | undefined>(tx.queue.get(id));
       if (!entry?.other) return;
       const at = Date.now();
@@ -495,9 +497,9 @@ export class PhoneStore {
           folder,
         });
         // Lo juntado puede ir en cualquiera de las dos.
-        for (const source of joined) {
-          const kept = await ask<Pending | undefined>(tx.queue.get(source));
-          if (kept?.after) tx.queue.put({ ...kept, after: [...kept.after, copyId] });
+        for (const source of await this.joinedTo(tx, id)) {
+          tx.queue.put({ ...source, after: [...source.after!, copyId] });
+          ids.push(source.id);
         }
         this.write(tx, {
           ...rest,
@@ -560,8 +562,8 @@ export class PhoneStore {
 
   /** Ya no existe donde estaba, pero aquí hay texto sin subir: sigue como nota nueva. */
   async renew(id: string, newId: string = crypto.randomUUID()): Promise<string | undefined> {
-    const joined = this.joinedTo(id);
-    return this.change([id, newId, ...joined], async tx => {
+    const ids = [id, newId];
+    return this.change(ids, async tx => {
       const entry = await ask<Pending | undefined>(tx.queue.get(id));
       const copy = await ask<Copy | undefined>(tx.notes.get(id));
       tx.notes.delete(id);
@@ -589,10 +591,9 @@ export class PhoneStore {
         photos: entry.photos,
         changed: entry.changed,
       });
-      for (const source of joined) {
-        const kept = await ask<Pending | undefined>(tx.queue.get(source));
-        const after = kept?.after?.map(one => (one === id ? newId : one));
-        if (kept && after) tx.queue.put({ ...kept, after });
+      for (const source of await this.joinedTo(tx, id)) {
+        tx.queue.put({ ...source, after: source.after!.map(one => (one === id ? newId : one)) });
+        ids.push(source.id);
       }
       return newId;
     });

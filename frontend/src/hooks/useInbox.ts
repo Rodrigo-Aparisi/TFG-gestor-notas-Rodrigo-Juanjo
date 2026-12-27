@@ -223,6 +223,8 @@ export function useInbox(source: InboxSource) {
         if ((target.images ?? []).length + images.length > PHOTOS)
           throw new Told(`No caben: una nota lleva como mucho ${PHOTOS} fotos`);
         const photos = await Promise.all(images.map(photoOf));
+        // Traerlas puede tardar: con otra cuenta dentro, acabarían en ella.
+        if (!same()) return;
 
         const { store, sync } = phone.state();
         const before = new Set(target.attachments?.map(item => item.id));
@@ -258,7 +260,9 @@ export function useInbox(source: InboxSource) {
           try {
             for (const photo of photos) {
               const { id: photoId } = await attachments.upload({ kind: 'personal' }, photo);
+              if (!same()) return;
               const items = await attachments.add({ kind: 'personal', id: targetId }, photoId);
+              if (!same()) return;
               added.push(photoId);
               now().setImages(targetId, items);
             }
@@ -315,11 +319,13 @@ export function useInbox(source: InboxSource) {
         const last = unsure?.epoch === epoch ? unsure : undefined;
         const again = !!last && (await sameCapture(last.captured, captured));
         if (!same()) return;
-        const id = again ? last.id : crypto.randomUUID();
-        unsure = { id, captured, epoch };
-        saved = await receive({ ...captured, id });
+        const send = (id: string) => {
+          unsure = { id, captured, epoch };
+          return receive({ ...captured, id });
+        };
+        saved = await send(again ? last.id : crypto.randomUUID());
         // Llegó y ya se tiró: esto es pegarlo de nuevo.
-        if (again && saved.some(note => note.is_deleted)) saved = await receive(captured);
+        if (again && saved.some(note => note.is_deleted)) saved = await send(crypto.randomUUID());
         unsure = undefined;
         if (!saved.length || !same()) return;
         const { mode, sync } = phone.state();

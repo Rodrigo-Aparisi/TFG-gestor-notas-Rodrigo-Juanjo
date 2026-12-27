@@ -167,7 +167,8 @@ export class FakeServer implements Server {
       if (!items.some(item => item.id === attachment)) {
         if (!this.uploads.delete(attachment)) throw failure(409, 'ATTACHMENT_EXPIRED');
         const url = `/api/media/notes/${id}/attachments/${attachment}`;
-        row.attachments = [...items, { id: attachment, url } as Attachment];
+        const size = { type: 'image/png', width: 1, height: 1 };
+        row.attachments = [...items, { id: attachment, url, ...size } as Attachment];
         row.images = [...(row.images ?? []), url];
       }
       return row.attachments!;

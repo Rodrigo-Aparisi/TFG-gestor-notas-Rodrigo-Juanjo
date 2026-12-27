@@ -585,6 +585,18 @@ describe('bandeja', () => {
     }
   );
 
+  it('tampoco si la primera vez la mandó la versión anterior de la app', async () => {
+    server.faults = ['after'];
+    await store.capture('n', { title: 'Idea', content: '' });
+    await up();
+    // Aquella no apuntaba que ya había dicho lo de la bandeja.
+    await store.update('n', ({ inboxSent: _, ...entry }) => entry);
+    server.rows.get('n')!.inbox = false;
+    await up();
+    expect(server.rows.get('n')!.inbox).toBe(false);
+    expect(store.pending()).toEqual([]);
+  });
+
   it('una nota rápida a medio guardar vuelve a la bandeja', async () => {
     localStorage.setItem(
       'olympus.phone-last.ana.n',
@@ -670,6 +682,26 @@ describe('juntar', () => {
     expect(texts.map(row => row.content)).toEqual(['pan\nabre pronto']);
     expect(store.pending()).toEqual([]);
   });
+
+  it.each(['borrarse', 'cambiar'] as const)(
+    'juntada en otra ventana, sigue esperando al destino que acaba de %s en otro sitio',
+    async what => {
+      await write('a', 'Compra', 'leche');
+      if (what === 'cambiar') await store.clash('a', server.put('a', 'Compra', 'huevos'));
+      const other = await PhoneStore.open('ana');
+      // Esta ventana aún no ha leído lo que acaba de hacer la otra.
+      const reload = vi.spyOn(store, 'reload').mockResolvedValue();
+      expect(await other.join('x', 'a', seen('a'), '\nabre pronto')).toBe(true);
+      if (what === 'borrarse') await store.renew('a', 'b');
+      else await store.choose('a', 'both', 'b');
+      reload.mockRestore();
+      expect(store.entry('x')).toMatchObject({
+        trash: true,
+        after: what === 'borrarse' ? ['b'] : ['a', 'b'],
+      });
+      other.close();
+    }
+  );
 
   it('al deshacer, el origen ya no espera a nadie', async () => {
     server.online = false;

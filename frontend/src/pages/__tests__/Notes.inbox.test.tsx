@@ -197,20 +197,49 @@ it('si la papelera falla al juntar, la captura no se pierde y lo dice', async ()
   expect(api.server.rows.get('x')!.is_deleted).toBe(false);
 });
 
+/** Una captura con foto. Con otro id, la app no se fiaría de la dirección de la foto. */
+const PHOTO = '0b7e1c52-6f0a-4c1e-9a55-3d2f8b1c7e10';
+const capturePhoto = async () => {
+  capture(PHOTO, 'Cartel');
+  await api.server.attachPhoto(PHOTO, await api.server.uploadPhoto(PHOTO, new Blob(['foto'])));
+  api.server.calls = [];
+};
+
 it('si el texto no se guarda, la foto ya añadida se quita y la captura sigue ahí', async () => {
   await start('off');
-  const photo = await api.server.uploadPhoto('x', new Blob(['foto']));
-  await api.server.attachPhoto('x', photo);
+  await capturePhoto();
   vi.spyOn(phone, 'image').mockResolvedValue(new Blob(['foto'], { type: 'image/png' }));
   await show();
   api.broken = 'put notes/a';
-  await press('Juntar: Panadería');
+  await press('Juntar: Cartel');
   await pick(/Compra/);
-  await waitFor(() => expect(api.server.calls).toContain('upload'));
+  await waitFor(() => expect(api.server.calls).toContain('attach'));
   await waitFor(() => expect(api.server.rows.get('a')!.images).toEqual([]));
   expect(api.server.text('a')).toBe('Compra|pan de centeno');
-  expect(api.server.rows.get('x')!.is_deleted).toBe(false);
+  expect(api.server.rows.get(PHOTO)!.is_deleted).toBe(false);
   expect(screen.queryByText('Añadido a Compra')).not.toBeInTheDocument();
+});
+
+it('si al traer la foto ya ha entrado otra cuenta, no se sube en ella', async () => {
+  await start('off');
+  await capturePhoto();
+  let arrive!: (photo: Blob) => void;
+  const image = vi
+    .spyOn(phone, 'image')
+    .mockReturnValue(new Promise(resolve => (arrive = resolve)));
+  await show();
+  await press('Juntar: Cartel');
+  image.mockClear();
+  await pick(/Compra/);
+  await waitFor(() => expect(image).toHaveBeenCalled());
+  const before = api.server.calls.length;
+  await act(async () => {
+    closeSession();
+    tokenStore.set('de otra cuenta');
+    arrive(new Blob(['foto'], { type: 'image/png' }));
+    await new Promise(resolve => setTimeout(resolve, 20));
+  });
+  expect(api.server.calls.slice(before)).not.toContain('upload');
 });
 
 it('sin conexión se ordena igual: se ve en su carpeta, no deja recordar y sube al volver', async () => {
@@ -300,6 +329,26 @@ it('pegar otra vez lo que no se supo si llegó no lo duplica', async () => {
   // Ya se sabe que llegó: pegar lo mismo a propósito sí lo repite.
   await press('Pegar');
   await waitFor(() => expect(api.server.rows.size).toBe(5));
+});
+
+it('si lo que se pega de nuevo tampoco se supo si llegó, no sale otra vez', async () => {
+  await start('off');
+  const readText = vi.fn().mockResolvedValue('Llamar al taller');
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText } });
+  await show();
+  await screen.findByRole('button', { name: 'Panadería' });
+  const known = [...api.server.rows.keys()];
+  api.server.faults = ['after'];
+  await press('Pegar');
+  await waitFor(() => expect(api.server.rows.size).toBe(4));
+  const first = [...api.server.rows.keys()].find(id => !known.includes(id))!;
+  api.server.rows.get(first)!.is_deleted = true;
+  api.server.faults = [undefined, 'after'];
+  await press('Pegar');
+  await waitFor(() => expect(api.server.rows.size).toBe(5));
+  await press('Pegar');
+  expect(await screen.findByText('Pegado en la bandeja')).toBeInTheDocument();
+  expect(api.server.rows.size).toBe(5);
 });
 
 it('dice cuántas capturas han subido', async () => {

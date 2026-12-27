@@ -118,7 +118,11 @@ async function step(store: PhoneStore, server: Server, id: string, events: SyncE
         : before;
     if (next.trashed && !next.trash) return next;
     if (next.create) {
-      if (next.sent.length) return next;
+      if (next.sent.length) {
+        // La versión anterior de la app no apuntaba que ya había dicho lo de la bandeja.
+        const before = next.inbox && next.inboxSent === undefined;
+        return before ? { ...next, inboxSent: true } : next;
+      }
       const inboxSent = next.inbox !== undefined || undefined;
       return { ...next, sent: [sending(next)], inboxSent };
     }
