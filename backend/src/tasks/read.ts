@@ -12,7 +12,7 @@ export interface NoteTask {
 }
 
 export const MAX_TASKS = 200;
-const MAX_TEXT = 500;
+export const MAX_TEXT = 500;
 const TASK = /^[ \t]*[-*+•][ \t]+\[([ xX])\](?:[ \t]+|$)/;
 const PERSON =
   /\[\[@([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:\|([12]\d{3}-\d{2}-\d{2}))?\]\]/gi;

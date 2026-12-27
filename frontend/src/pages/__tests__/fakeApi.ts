@@ -10,9 +10,10 @@ export const api = {
   templates: [] as NoteTemplate[],
   /** Lo que da `GET /tasks`. */
   tasks: [] as object[],
-  /** Lo que se ha marcado en ellas, y si la nota ya no es la que se leyó. */
+  /** Lo que se ha marcado en ellas, y si la nota ya no es la que se leyó: no la encuentra, o sí. */
   checked: [] as Record<string, unknown>[],
   taskChanged: false,
+  taskMoved: false,
   /** Lo que da `GET /reminders/pending`. */
   pending: [] as object[],
   /** La petición que debe fallar, por su método y su ruta. */
@@ -26,6 +27,7 @@ export const api = {
       tasks: [],
       checked: [],
       taskChanged: false,
+      taskMoved: false,
       pending: [],
       broken: '',
     });
@@ -133,7 +135,12 @@ async function route({ method, url: path, data }: InternalAxiosRequestConfig): P
     api.checked.push(body);
     if (api.taskChanged)
       throw { response: { status: 409, data: { error: { code: 'TASK_CHANGED' } } } };
-    return { version: body.version + 1, line: body.line, done: body.done };
+    return {
+      version: body.version + 1,
+      line: body.line,
+      done: body.done,
+      current: !api.taskMoved,
+    };
   }
   if (url === 'reminders/pending') return { reminders: api.pending, more: false };
   if (area === 'reminders') return { reminders: [] };

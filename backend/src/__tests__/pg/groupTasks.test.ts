@@ -171,7 +171,12 @@ describe('Marcar una tarea', () => {
   it('cambia solo la casilla, la puede marcar quien no escribió la nota y queda en el historial', async () => {
     const id = await write(`Menú\r\n  * [ ] **Pan** ${to('Reader', '2027-01-02')}  \r\nfin`);
     const [task] = await tasks('Reader');
-    expect(await check('Reader', task)).toEqual({ version: 2, line: 1, done: true });
+    expect(await check('Reader', task)).toEqual({
+      version: 2,
+      line: 1,
+      done: true,
+      current: true,
+    });
     expect((await note(id)).content).toBe(
       `Menú\r\n  * [x] **Pan** ${to('Reader', '2027-01-02')}  \r\nfin`
     );
@@ -187,7 +192,7 @@ describe('Marcar una tarea', () => {
     const id = await write(`- [ ] Pan ${to('Reader')}`);
     const [task] = await tasks('Reader');
     await rewrite(id, `Título\n- [ ] Vino ${to('Reader')}\n- [ ] Pan ${to('Reader')}`);
-    expect(await check('Reader', task)).toMatchObject({ line: 2 });
+    expect(await check('Reader', task)).toMatchObject({ line: 2, current: false });
     expect((await note(id)).content).toBe(
       `Título\n- [ ] Vino ${to('Reader')}\n- [x] Pan ${to('Reader')}`
     );
@@ -217,6 +222,17 @@ describe('Marcar una tarea', () => {
     const id = await write(`- [ ] ${'a'.repeat(499)}😀 ${to('Reader')}`);
     await check('Reader', (await tasks('Reader'))[0]);
     expect((await note(id)).content).toMatch(/^- \[x\] a/);
+  });
+
+  it('una muy larga que ha cambiado por el final no se toma por la misma', async () => {
+    const long = 'a'.repeat(510);
+    const id = await write(`- [ ] ${long} ${to('Reader')}`);
+    const [task] = await tasks('Reader');
+    const content = `- [ ] ${long} y otra cosa ${to('Reader')}`;
+    await rewrite(id, content);
+    await check('Reader', task, 409);
+    expect((await note(id)).content).toBe(content);
+    await check('Reader', (await tasks('Reader'))[0]);
   });
 
   it('marcar dos veces a la vez la marca una', async () => {
