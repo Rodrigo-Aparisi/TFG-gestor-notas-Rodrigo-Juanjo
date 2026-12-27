@@ -3,7 +3,7 @@ import ImageIO
 import UniformTypeIdentifiers
 
 /// Lo mismo que `Shared` en `src/services/sharedBox.ts`: lo lee la web.
-struct SharedRecord: Encodable {
+struct SharedRecord: Codable {
     let id: String
     let at: Int
     let title: String
@@ -92,7 +92,9 @@ enum SharedBox {
     }
 
     static func save(_ record: SharedRecord, draft: URL) throws {
-        try JSONEncoder().encode(record).write(to: draft.appendingPathComponent(recordName))
+        // De una vez: si `record.json` está, el borrador está completo y `recoverDrafts` puede acabarlo.
+        try JSONEncoder().encode(record).write(
+            to: draft.appendingPathComponent(recordName), options: .atomic)
         try files.moveItem(at: draft, to: place(record.id))
     }
 
@@ -103,7 +105,8 @@ enum SharedBox {
     // MARK: Lo que hace la app
 
     static func list() throws -> [(record: String, photos: [URL])] {
-        try discardOldDrafts()
+        emptyTrash()
+        try recoverDrafts()
         return try files.contentsOfDirectory(at: folder("shared"), includingPropertiesForKeys: nil)
             .compactMap { item in
                 guard let record = try? String(
@@ -124,10 +127,21 @@ enum SharedBox {
         if files.fileExists(atPath: item.path) { try files.removeItem(at: item) }
     }
 
-    /// Se cierra la sesión: no queda nada, tampoco de quién era.
+    /// Se cierra la sesión: no queda nada, tampoco de quién era. La extensión es otro proceso y puede estar
+    /// guardando ahora: cada carpeta se aparta de golpe, y los borradores primero. Así, lo empezado antes
+    /// de cerrar o ya está en `shared` y se va con ella, o se queda sin borrador y no se guarda.
     static func clear() throws {
         owner = nil
-        for name in ["shared", "drafts"] { try files.removeItem(at: folder(name)) }
+        defer { emptyTrash() }
+        for name in ["drafts", "shared"] {
+            try files.moveItem(
+                at: folder(name), to: folder("trash").appendingPathComponent(UUID().uuidString))
+        }
+    }
+
+    /// También al abrir la app: pudo cerrarse antes de terminar de borrar.
+    private static func emptyTrash() {
+        if let trash = try? folder("trash") { try? files.removeItem(at: trash) }
     }
 
     private static func photos(in item: URL) -> [URL] {
@@ -136,12 +150,22 @@ enum SharedBox {
             .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
     }
 
-    /// Lo que se quedó a medias al cerrar la hoja. Con margen: puede haber una abierta ahora.
-    private static func discardOldDrafts() throws {
+    /// Lo que se quedó a medias al cerrar la hoja, con margen porque puede haber una abierta ahora. Si ya
+    /// tenía su `record.json`, la persona lo guardó y solo faltaba moverlo: se termina. Lo demás se tira.
+    private static func recoverDrafts() throws {
         let drafts = try files.contentsOfDirectory(
             at: folder("drafts"), includingPropertiesForKeys: [.creationDateKey])
         for draft in drafts {
-            let made = try draft.resourceValues(forKeys: [.creationDateKey]).creationDate ?? .distantPast
+            let file = draft.appendingPathComponent(recordName)
+            if let data = try? Data(contentsOf: file),
+               let record = try? JSONDecoder().decode(SharedRecord.self, from: data) {
+                let saved = Date(timeIntervalSince1970: Double(record.at) / 1000)
+                // Si no se puede mover ahora, se queda para la próxima vez.
+                if saved.timeIntervalSinceNow < -60 { try? files.moveItem(at: draft, to: place(record.id)) }
+                continue
+            }
+            // La extensión pudo moverlo mientras tanto: entonces no hay nada que tirar.
+            guard let made = try? draft.resourceValues(forKeys: [.creationDateKey]).creationDate else { continue }
             if made.timeIntervalSinceNow < -3600 { discard(draft) }
         }
     }

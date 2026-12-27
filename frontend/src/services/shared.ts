@@ -2,6 +2,7 @@ import toast from 'react-hot-toast';
 import type { Note } from '../types';
 import { getErrorStatus, getFriendlyErrorMessage } from '../utils/errorMessages';
 import { PhotoError, receive } from './capture';
+import { isNativeApp } from './nativeApp';
 import { installed } from './offline/phone';
 import { unanswered } from './offline/phoneSession';
 import { Shared, sharedBox } from './sharedBox';
@@ -130,7 +131,8 @@ export const shared = {
         const done = await shared.save(id, account).then(
           notes => !!notes?.length,
           error => {
-            if (error instanceof PhotoError) return withoutPhotos(record, error);
+            // En el iPhone la extensión ya dejó fotos que valen: si falla el reducirlas, otro día saldrá.
+            if (error instanceof PhotoError && !isNativeApp()) return withoutPhotos(record, error);
             throw error;
           }
         );
@@ -138,7 +140,11 @@ export const shared = {
       } catch (error) {
         if (!passing(error) && !told.has(id)) {
           told.add(id);
-          toast.error(getFriendlyErrorMessage(error, 'No se ha podido guardar lo compartido'));
+          toast.error(
+            error instanceof PhotoError
+              ? `${error.message}. Sigue en este iPhone y se volverá a intentar.`
+              : getFriendlyErrorMessage(error, 'No se ha podido guardar lo compartido')
+          );
         }
       }
     }

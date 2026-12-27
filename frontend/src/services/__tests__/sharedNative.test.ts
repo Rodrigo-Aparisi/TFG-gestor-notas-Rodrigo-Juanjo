@@ -1,3 +1,4 @@
+import toast from 'react-hot-toast';
 import type { Note } from '../../types';
 import * as capture from '../capture';
 import { shared, type Shared } from '../shared';
@@ -68,6 +69,24 @@ describe('lo compartido en el iPhone', () => {
     expect(await shared.drain('ana')).toBe(0);
     expect(receive).not.toHaveBeenCalled();
     expect(box.has('a')).toBe(true);
+  });
+
+  it('si una foto no se puede preparar, no se borra ninguna: se dice una vez y se reintenta', async () => {
+    const told = vi.spyOn(toast, 'error').mockReturnValue('');
+    const { box } = iphone([{ id: 'grande', title: 'Pan', photos: 2 }]);
+    vi.stubGlobal('fetch', async (url: string) => new Response(url));
+    receive.mockImplementation(async ({ id, files }) => {
+      if (files) throw new capture.PhotoError('No se pudo preparar la foto');
+      return [{ id } as Note];
+    });
+    expect(await shared.drain('ana')).toBe(0);
+    expect(await shared.drain('ana')).toBe(0);
+    expect(box.has('grande')).toBe(true);
+    expect(told.mock.calls).toEqual([[expect.stringMatching(/Sigue en este iPhone/)]]);
+    receive.mockImplementation(async ({ id }) => [{ id } as Note]);
+    expect(await shared.drain('ana')).toBe(1);
+    expect(receive.mock.lastCall?.[0].files).toHaveLength(2);
+    expect(box.size).toBe(0);
   });
 
   it('lo de una cuenta no entra en la bandeja de otra', async () => {
