@@ -71,7 +71,7 @@
   font-size: 1.25rem;
 }
 
-.auth-panel .btn-primary {
+.auth-panel :is(.btn-primary, .passkey-button) {
   width: 100%;
   min-height: 44px;
 }

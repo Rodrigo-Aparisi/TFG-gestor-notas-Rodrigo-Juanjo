@@ -83,9 +83,9 @@ export function NoteReminders({ noteId, data, onOpen, onNew }: NoteRemindersProp
           submitLabel="Añadir"
           onChange={setQuick}
           onSave={input => data.create({ ...input, noteId })}
-          onMore={() => {
+          onMore={fields => {
             setQuick(EMPTY_DRAFT);
-            onNew({ title: quick.title.trim(), day: quick.day ?? today });
+            onNew(fields);
           }}
         />
       )}

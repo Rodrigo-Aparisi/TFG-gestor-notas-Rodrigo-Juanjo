@@ -35,6 +35,7 @@ const settings = {
   digest: true,
   sharedNew: true,
   sharedChanged: false,
+  tasks: true,
   showTitle: true,
 };
 let state: PushState;
@@ -124,6 +125,8 @@ describe('los ajustes', () => {
     show();
     await userEvent.click(screen.getByRole('switch', { name: /Cambios en notas/, checked: false }));
     expect(service.configure).toHaveBeenCalledWith({ sharedChanged: true });
+    await userEvent.click(screen.getByRole('switch', { name: /Tareas para ti/, checked: true }));
+    expect(service.configure).toHaveBeenCalledWith({ tasks: false });
     expect(screen.getByText('Último uso, ayer')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /^Quitar/ })).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: 'Quitar Windows, Edge' }));

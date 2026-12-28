@@ -37,6 +37,21 @@ export async function runEmailJob(
       ) {
         throw new Error('correo_no_enviado');
       }
+    } else if (job.kind !== 'password_reset') {
+      const account = await jobs.readAccount(job);
+      if (!account) {
+        await jobs.releaseEmailJob(job);
+        return true;
+      }
+      const sent =
+        job.kind === 'email_changed'
+          ? await sender.sendEmailChangedEmail(account.email)
+          : job.kind === 'passkey_added'
+            ? await sender.sendPasskeyAddedEmail(account.email, account.username)
+            : await sender.sendSecondStepEmail(job.kind, account.email, account.username);
+      if (!sent) {
+        throw new Error('correo_no_enviado');
+      }
     } else {
       if (!(await jobs.isCurrent(job))) {
         await jobs.releaseEmailJob(job);

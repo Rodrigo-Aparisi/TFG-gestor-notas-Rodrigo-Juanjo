@@ -126,6 +126,17 @@ describe.each(['on', 'off'] as const)('la nota del día, con la copia del teléf
     expect(stored()).toHaveLength(1);
   });
 
+  it('lo que se estaba apuntando sigue ahí al volver después de medianoche', async () => {
+    await start(mode);
+    await show();
+    await written();
+    fireEvent.change(screen.getByLabelText('Apuntar algo'), { target: { value: 'A medias' } });
+    vi.setSystemTime(new Date('2026-12-24T23:10:00Z'));
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(await screen.findByText('Viernes 25 de diciembre', { exact: false })).toBeVisible();
+    expect(await screen.findByLabelText('Apuntar algo')).toHaveValue('A medias');
+  });
+
   it('si ese día está en la papelera, escribir otra vez no la toca', async () => {
     const id = await diaryNoteId('ana', TODAY);
     Object.assign(wrote(TODAY, 'la vieja', id), { is_deleted: true });
@@ -248,6 +259,125 @@ describe('la página del día', () => {
     await waitFor(() => expect(where()).toBe('/day/2026-12-10'));
     expect(await written()).toBe('aquel jueves');
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  describe('lo que te toca en tus grupos', () => {
+    const task = (text: string, due: string | null, more: object = {}) => ({
+      groupNoteId: 'gn',
+      line: 2,
+      version: 4,
+      text,
+      due,
+      title: 'Cena del viernes',
+      group: { id: 'g', name: 'Casa' },
+      ...more,
+    });
+    const list = () => screen.findByRole('list', { name: 'Te toca' });
+    const box = (name: string) => screen.getByRole('checkbox', { name: `Completar: ${name}` });
+
+    it('salen lo de hoy, lo pasado y lo que no tiene día; lo de después, plegado', async () => {
+      api.tasks = [
+        task('Comprar **pan**', '2026-12-24'),
+        task('Pagar la luz', '2026-12-22', { line: 3 }),
+        task('Llamar', null, { line: 4, title: '' }),
+        task('Turrón', '2026-12-30', { line: 5 }),
+      ];
+      await start('off');
+      await show();
+      const rows = within(await list()).getAllByRole('listitem');
+      expect(rows.map(row => row.textContent)).toEqual([
+        'Comprar panCena del viernes, grupo CasaHoy',
+        'Pagar la luzCena del viernes, grupo Casamar 22 dic',
+        'LlamarGrupo Casa',
+      ]);
+      expect(within(rows[0]!).getByRole('link')).toHaveAttribute('href', '/groups?group=g&note=gn');
+      fireEvent.click(screen.getByRole('button', { name: '1 más adelante' }));
+      expect(screen.getByRole('link', { name: /Turrón/ })).toBeInTheDocument();
+    });
+
+    it('marcarla la tacha, y se puede desmarcar con lo que ha contestado el servidor', async () => {
+      api.tasks = [task('Pan', null), task('Sal', null, { line: 3 })];
+      await start('off');
+      await show();
+      await list();
+      fireEvent.click(box('Pan'));
+      await waitFor(() => expect(box('Pan')).toBeChecked());
+      await waitFor(() => expect(api.checked).toHaveLength(1));
+      expect(api.checked[0]).toEqual({
+        groupNoteId: 'gn',
+        version: 4,
+        line: 2,
+        text: 'Pan',
+        due: null,
+        done: true,
+      });
+      // La nota ha subido de versión: la otra tarea suya también.
+      await waitFor(() => expect(box('Sal')).toBeEnabled());
+      fireEvent.click(box('Pan'));
+      await waitFor(() => expect(box('Pan')).not.toBeChecked());
+      expect(api.checked[1]).toMatchObject({ version: 5, done: false });
+      await waitFor(() => expect(box('Sal')).toBeEnabled());
+      fireEvent.click(box('Sal'));
+      await waitFor(() => expect(api.checked[2]).toMatchObject({ version: 6, line: 3 }));
+    });
+
+    it('si la nota ha cambiado lo dice y vuelve a leer la lista', async () => {
+      api.tasks = [task('Pan', null)];
+      api.taskChanged = true;
+      await start('off');
+      await show();
+      await list();
+      api.tasks = [task('Pan integral', null, { version: 9 })];
+      fireEvent.click(box('Pan'));
+      expect(await screen.findByText(/ha cambiado/)).toBeInTheDocument();
+      await waitFor(() => expect(box('Pan integral')).not.toBeChecked());
+      expect(screen.queryByRole('checkbox', { name: 'Completar: Pan' })).toBeNull();
+    });
+
+    it('si la nota ya había cambiado, las demás se vuelven a leer antes de marcarlas', async () => {
+      api.tasks = [task('Pan', null), task('Sal', null, { line: 3 })];
+      api.taskMoved = true;
+      await start('off');
+      await show();
+      await list();
+      api.tasks = [task('Sal', null, { line: 5, version: 9 })];
+      fireEvent.click(box('Pan'));
+      await waitFor(() => expect(api.checked).toHaveLength(1));
+      await act(() => new Promise(resolve => setTimeout(resolve, 50)));
+      expect(box('Pan')).toBeChecked();
+      fireEvent.click(box('Sal'));
+      await waitFor(() => expect(api.checked[1]).toMatchObject({ version: 9, line: 5 }));
+    });
+
+    it('una ya hecha que no se puede desmarcar porque ya no está se va', async () => {
+      api.tasks = [task('Pan', null)];
+      await start('off');
+      await show();
+      await list();
+      fireEvent.click(box('Pan'));
+      await waitFor(() => expect(api.checked).toHaveLength(1));
+      api.tasks = [];
+      api.taskChanged = true;
+      fireEvent.click(box('Pan'));
+      expect(await screen.findByText(/ha cambiado/)).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByRole('list', { name: 'Te toca' })).toBeNull());
+    });
+
+    it('sin tareas, si no se pueden leer o en otro día, no hay bloque', async () => {
+      api.tasks = [task('Pan', null)];
+      api.broken = 'get tasks';
+      await start('off');
+      const view = await show();
+      await written();
+      await new Promise(resolve => setTimeout(resolve, 50));
+      expect(screen.queryByRole('list', { name: 'Te toca' })).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+      view.unmount();
+      api.broken = '';
+      await show('/day/2026-12-23');
+      await new Promise(resolve => setTimeout(resolve, 50));
+      expect(screen.queryByRole('list', { name: 'Te toca' })).toBeNull();
+    });
   });
 
   it('enseña los recordatorios de hoy, las notas de hoy y lo de hace un año', async () => {

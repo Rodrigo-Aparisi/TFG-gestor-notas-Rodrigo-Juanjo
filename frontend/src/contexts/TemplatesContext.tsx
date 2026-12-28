@@ -9,7 +9,7 @@ import React, {
 } from 'react';
 import { useBackOnline } from '../hooks/usePhone';
 import { templateService } from '../services/api';
-import { cached } from '../services/offline/phone';
+import { cached, phone } from '../services/offline/phone';
 import { tokenStore } from '../services/tokenStore';
 import type { NoteTemplate, TemplateText } from '../types';
 
@@ -48,7 +48,14 @@ export function TemplatesProvider({
     for (;;) {
       const before = changes.current;
       try {
-        const { templates } = await cached('templates', () => templateService.list());
+        // Una lista pedida antes de un cambio no llega tampoco a la copia del teléfono.
+        const { templates } = await cached('templates', async () => {
+          for (;;) {
+            const asked = changes.current;
+            const list = await templateService.list();
+            if (asked === changes.current) return list;
+          }
+        });
         if (!last()) return;
         if (before !== changes.current) continue;
         setLoaded({ account, templates });
@@ -68,11 +75,22 @@ export function TemplatesProvider({
   useBackOnline(() => void reload());
 
   const change = useCallback(
-    (next: (templates: NoteTemplate[]) => NoteTemplate[]) => {
+    async (next: (templates: NoteTemplate[]) => NoteTemplate[]) => {
       changes.current += 1;
       setLoaded(now =>
         now?.account === account ? { ...now, templates: next(now.templates) } : now
       );
+      // Y en la copia del teléfono, por si lo siguiente es abrirlas sin conexión.
+      try {
+        const { store } = await phone.ready();
+        if (!store?.isOpen || store.account !== account) return;
+        await store.edit<{ templates: NoteTemplate[] }>('templates', saved => ({
+          ...saved,
+          templates: next(saved.templates),
+        }));
+      } catch {
+        // Está guardado en el servidor; la copia se pondrá al día al volver a pedirlas.
+      }
     },
     [account]
   );
@@ -83,7 +101,7 @@ export function TemplatesProvider({
         ...(isDiary && { isDiary }),
         ...(version && { version }),
       });
-      change(templates => {
+      await change(templates => {
         const others = templates.filter(template => template.id !== saved.id);
         return [...others, saved].sort(
           (a, b) => Number(b.isDiary) - Number(a.isDiary) || a.name.localeCompare(b.name, 'es')
@@ -96,7 +114,7 @@ export function TemplatesProvider({
   const remove = useCallback<Templates['remove']>(
     async id => {
       await templateService.remove(id);
-      change(templates => templates.filter(template => template.id !== id));
+      await change(templates => templates.filter(template => template.id !== id));
     },
     [change]
   );

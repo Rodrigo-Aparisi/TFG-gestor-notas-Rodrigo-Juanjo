@@ -32,6 +32,7 @@ self.addEventListener('push', event => {
     ];
   // Hace lo mismo que tocar el aviso, pero dice qué va a pasar.
   else if (message.kind === 'template') options.actions = [{ action: 'start', title: 'Empezar' }];
+  else if (message.kind === 'proposal') options.actions = [{ action: 'see', title: 'Verla' }];
   event.waitUntil(show(title, options));
 });
 
@@ -40,7 +41,7 @@ async function send({ token, action, until }) {
   try {
     const response = await fetch('/api/push/act', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
       body: JSON.stringify({ token, action, until }),
       redirect: 'error',
       signal: AbortSignal.timeout(15_000),

@@ -22,21 +22,35 @@ import {
   WidgetType,
 } from '@codemirror/view';
 import { useNoteLinks } from '../../hooks/useNoteLinks';
+import { usePeople } from '../../hooks/usePeople';
 import { NoteLink, readLink } from '../../services/noteLinks';
+import { Person, readPerson } from '../../services/people';
 import { phone } from '../../services/offline/phone';
 import { loadMediaImage } from '../../utils/loadMediaImage';
-import { emphasis, imagesIn, linksIn, linkTo, parseLine, plain } from '../../utils/noteMarkdown';
 import {
+  emphasis,
+  imagesIn,
+  linksIn,
+  linkTo,
+  parseLine,
+  peopleIn,
+  plain,
+} from '../../utils/noteMarkdown';
+import {
+  asksPerson,
+  assignTask,
   continueList,
   leaveList,
   ListKind,
   nextHeading,
+  personOfLine,
   TextEdit,
   toggleList,
   toggleMark,
   toggleTask,
 } from '../../utils/noteList';
 import { holesIn } from '../../utils/templates';
+import { personClass, personText } from './personLook';
 import '../../styles/noteLinks.css';
 
 export interface NoteTextHandle {
@@ -46,6 +60,10 @@ export interface NoteTextHandle {
   bold: () => void;
   /** Enlaza otra nota donde está el cursor. Si se acaba de escribir `[[`, ocupa su sitio. */
   link: (id: string) => void;
+  /** Dice quién hace la tarea donde está el cursor; `null`, nadie. */
+  person: (id: string | null, due?: string | null) => void;
+  /** Quién la hace ahora. */
+  assigned: () => { id: string; due: string | null } | null;
   /** Pone un texto donde está el cursor. */
   insert: (text: string) => void;
 }
@@ -64,6 +82,8 @@ interface NoteTextProps {
   onOpenLink: (id: string) => void;
   /** Se ha escrito `[[`: quien escribe quiere enlazar una nota. */
   onWantLink?: () => void;
+  /** Se ha escrito `@` en una casilla: quien escribe quiere decir quién la hace. */
+  onWantPerson?: () => void;
   /** Es de una plantilla: sus huecos se ven por su nombre. El título es una sola línea sin formato. */
   template?: 'title' | 'content';
 }
@@ -72,7 +92,7 @@ interface NoteTextProps {
 const LONG_LINE = 20_000;
 /** El texto llega de fuera: no lo ha escrito nadie aquí. */
 const fromOutside = Annotation.define<boolean>();
-/** Ha cambiado el nombre o el estado de alguna nota enlazada. */
+/** Ha cambiado el nombre o el estado de alguna nota enlazada, o el de alguna persona. */
 const linksChanged = StateEffect.define<null>();
 const openLink = Facet.define<(id: string) => void>();
 /** De id a dirección. */
@@ -259,6 +279,24 @@ const loading = new WeakMap<HTMLElement, AbortController>();
 
 const hidden = Decoration.replace({});
 const bullet = Decoration.replace({ widget: new Bullet() });
+class PersonName extends WidgetType {
+  /** Con el texto ya hecho: "mañana" deja de serlo aunque la marca no cambie. */
+  readonly text: string;
+  constructor(readonly person: Person & { due: string | null }) {
+    super();
+    this.text = personText(person);
+  }
+  eq({ person, text }: PersonName) {
+    return text === this.text && person.known === this.person.known;
+  }
+  toDOM() {
+    const name = document.createElement('span');
+    name.className = personClass(this.person);
+    name.textContent = this.text;
+    return name;
+  }
+}
+
 const lineLook = (className: string) => Decoration.line({ class: className });
 const looks = {
   heading: [1, 2, 3].map(level => lineLook(`note-heading note-heading-${level}`)),
@@ -315,6 +353,13 @@ function decorate(view: EditorView): { all: DecorationSet; marks: DecorationSet 
       for (const { from, to, id } of linksIn(line.text))
         mark(
           Decoration.replace({ widget: new LinkName(readLink(id)) }).range(
+            line.from + from,
+            line.from + to
+          )
+        );
+      for (const { from, to, id, due } of peopleIn(line.text))
+        mark(
+          Decoration.replace({ widget: new PersonName({ ...readPerson(id), due }) }).range(
             line.from + from,
             line.from + to
           )
@@ -411,11 +456,15 @@ const oneLine = [
   ),
 ];
 
-const wantsLink = ({ docChanged, state, transactions }: ViewUpdate) => {
+/** Lo que se pide al escribir: enlazar una nota con `[[`, o a quién le toca con `@`. */
+const wants = ({ docChanged, state, transactions }: ViewUpdate): 'link' | 'person' | null => {
   if (!docChanged || !transactions.some(transaction => transaction.isUserEvent('input.type')))
-    return false;
+    return null;
   const { empty, head } = state.selection.main;
-  return empty && state.sliceDoc(Math.max(0, head - 2), head) === '[[';
+  if (!empty) return null;
+  if (state.sliceDoc(Math.max(0, head - 2), head) === '[[') return 'link';
+  const line = state.doc.lineAt(head);
+  return asksPerson(line.text, head - line.from) ? 'person' : null;
 };
 
 /** El texto de la nota: se escribe Markdown y se ve con formato. Guarda exactamente lo escrito. */
@@ -431,6 +480,7 @@ export const NoteText = forwardRef<NoteTextHandle, NoteTextProps>(
       imagesHidden = false,
       onOpenLink,
       onWantLink,
+      onWantPerson,
       template,
     },
     ref
@@ -438,8 +488,8 @@ export const NoteText = forwardRef<NoteTextHandle, NoteTextProps>(
     const place = useRef<HTMLDivElement>(null);
     const view = useRef<EditorView>();
     const modes = useRef(new Compartment()).current;
-    const calls = useRef({ onChange, onBlur, onOpenLink, onWantLink });
-    calls.current = { onChange, onBlur, onOpenLink, onWantLink };
+    const calls = useRef({ onChange, onBlur, onOpenLink, onWantLink, onWantPerson });
+    calls.current = { onChange, onBlur, onOpenLink, onWantLink, onWantPerson };
     // La lista llega nueva en cada pintado: solo cuenta si cambia lo que dice.
     const listed = JSON.stringify(images.map(({ id, url }) => [id.toLowerCase(), url]));
     const shown = useMemo(() => new Map(JSON.parse(listed) as [string, string][]), [listed]);
@@ -486,7 +536,9 @@ export const NoteText = forwardRef<NoteTextHandle, NoteTextProps>(
                 !update.transactions.every(transaction => transaction.annotation(fromOutside))
               )
                 calls.current.onChange(update.state.doc.toString());
-              if (wantsLink(update)) calls.current.onWantLink?.();
+              const wanted = wants(update);
+              if (wanted === 'link') calls.current.onWantLink?.();
+              if (wanted === 'person') calls.current.onWantPerson?.();
             }),
             EditorView.domEventHandlers({ blur: () => calls.current.onBlur() }),
           ],
@@ -505,9 +557,10 @@ export const NoteText = forwardRef<NoteTextHandle, NoteTextProps>(
     }, [modes, readOnly, autofocus, shown, imagesHidden, initial]);
 
     const links = useNoteLinks();
+    const names = usePeople();
     useLayoutEffect(() => {
       view.current?.dispatch({ effects: linksChanged.of(null) });
-    }, [links]);
+    }, [links, names]);
 
     // Una versión recuperada o traída de otro aparato: se cambia solo lo distinto, y el cursor aguanta.
     useLayoutEffect(() => {
@@ -544,6 +597,11 @@ export const NoteText = forwardRef<NoteTextHandle, NoteTextProps>(
             const end = from + added.length;
             return { from, to, insert: added, select: [end, end] };
           }),
+        person: (id, due) => run((text, _, to) => assignTask(text, to, id, due)),
+        assigned: () => {
+          const { doc, selection } = view.current?.state ?? {};
+          return doc && selection ? personOfLine(doc.toString(), selection.main.head) : null;
+        },
         link: id =>
           run((text, _, to) => {
             const from = text.slice(0, to).endsWith('[[') ? to - 2 : to;

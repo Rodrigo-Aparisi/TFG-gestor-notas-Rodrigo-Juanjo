@@ -1,11 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { authService } from '../services/auth';
+import { EntryError } from '../services/entryError';
+import { canUsePasskeys, passkeysOn } from '../services/passkeySupport';
 import { returnPath } from '../services/returnPath';
 import { sessionVersion } from '../services/sessionLifecycle';
 import { useAuth } from '../contexts/AuthContext';
 import { AiOutlineEye, AiOutlineEyeInvisible } from 'react-icons/ai';
 import { hasMinLength } from '../utils/password';
+import { SecondStepEntry } from '../components/Auth/SecondStepEntry';
 import PasswordStrengthIndicator from '../components/Auth/PasswordStrengthIndicator';
 import '../styles/auth.css';
 
@@ -77,14 +80,25 @@ const Login: React.FC = () => {
   const [formMode, setFormMode] = useState<'login' | 'register'>(() =>
     new URLSearchParams(location.search).get('mode') === 'register' ? 'register' : 'login'
   );
+  // Con la contraseña aceptada, lo que deja terminar con el código
+  const [ticket, setTicket] = useState<string>();
   const submitting = useRef(false);
   const [busy, setBusy] = useState(false);
   // Irse de esta pantalla cancela la entrada que esté en curso
   const leave = useRef(new AbortController());
   useEffect(() => {
-    const controller = new AbortController();
-    leave.current = controller;
-    return () => controller.abort();
+    leave.current = new AbortController();
+    return () => leave.current.abort();
+  }, []);
+
+  const [withPasskey, setWithPasskey] = useState(false);
+  useEffect(() => {
+    if (!canUsePasskeys()) return;
+    let active = true;
+    void passkeysOn().then(on => active && setWithPasskey(on));
+    return () => {
+      active = false;
+    };
   }, []);
 
   const switchToRegister = (e: React.MouseEvent) => {
@@ -115,9 +129,11 @@ const Login: React.FC = () => {
     });
   };
 
-  const enter = async (credentials: LoginData) => {
-    const { signal } = leave.current;
-    const response = await authService.login(credentials, signal);
+  const enter = async (
+    open: (signal: AbortSignal) => ReturnType<typeof authService.enterWithPasskey>,
+    { signal } = leave.current
+  ) => {
+    const response = await open(signal);
     if (signal.aborted) return;
     if (response && response.token && response.user) {
       // Sincronizar AuthContext (fuente de verdad) tras el login.
@@ -127,17 +143,23 @@ const Login: React.FC = () => {
     }
   };
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitLogin = async (open: Parameters<typeof enter>[0]) => {
     if (submitting.current) return;
     setError('');
 
     submitting.current = true;
     setBusy(true);
+    const attempt = leave.current;
     try {
-      await enter(loginData);
+      await enter(open, attempt);
     } catch (error: unknown) {
-      if (leave.current.signal.aborted) return;
+      if (attempt.signal.aborted) return;
+      if (error instanceof EntryError && error.ticket) {
+        setTicket(error.ticket);
+        setLoginData(now => ({ ...now, password: '' }));
+        return;
+      }
+      if (error instanceof EntryError && error.code === 'SECOND_STEP_EXPIRED') setTicket(undefined);
       console.error('Error en el login:');
       const errorMessage = error instanceof Error ? error.message : 'Error en el inicio de sesión';
       setError(errorMessage);
@@ -145,6 +167,11 @@ const Login: React.FC = () => {
       submitting.current = false;
       setBusy(false);
     }
+  };
+
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    void submitLogin(signal => authService.login(loginData, signal));
   };
 
   const handleRegister = async (e: React.FormEvent) => {
@@ -169,7 +196,7 @@ const Login: React.FC = () => {
         // Si otra pestaña ha iniciado sesión mientras tanto, no se pisa
         if (sessionVersion() === session) {
           try {
-            await enter({ email, password });
+            await enter(signal => authService.login({ email, password }, signal));
             return;
           } catch {
             if (leave.current.signal.aborted) return;
@@ -212,6 +239,27 @@ const Login: React.FC = () => {
       {error}
     </div>
   );
+
+  if (ticket)
+    return (
+      <div className="login-container">
+        <div className="wrapper auth-panel">
+          <SecondStepEntry
+            busy={busy}
+            error={errorMessage}
+            onSubmit={code =>
+              submitLogin(signal => authService.finishSecondStep(ticket, code, signal))
+            }
+            onBack={() => {
+              leave.current.abort();
+              leave.current = new AbortController();
+              setTicket(undefined);
+              setError('');
+            }}
+          />
+        </div>
+      </div>
+    );
 
   return (
     <div className="login-container">
@@ -257,6 +305,16 @@ const Login: React.FC = () => {
             <button type="submit" disabled={busy} aria-busy={busy} className="btn btn-primary">
               Iniciar Sesión
             </button>
+            {withPasskey && (
+              <button
+                type="button"
+                disabled={busy}
+                className="btn passkey-button"
+                onClick={() => void submitLogin(authService.enterWithPasskey)}
+              >
+                Entrar con passkey
+              </button>
+            )}
 
             <div className="linkTxt">
               <p>

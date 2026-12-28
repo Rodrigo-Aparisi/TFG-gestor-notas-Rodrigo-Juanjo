@@ -137,7 +137,7 @@ TFG-gestor-notas-Rodrigo-Juanjo/
 - **Sesiones** (`services/sessions.ts`, `services/sessionCredentials.ts`):
   - Token de acceso: JWT HS256 de 10 minutos, en `Authorization: Bearer`. El cliente lo guarda solo en memoria.
   - Refresh token: opaco, en cookie `HttpOnly`, `Secure`, `SameSite=Strict` limitada a `/api/auth`. En la base de datos solo se guarda su resumen SHA-256.
-  - Cada refresh rota el token. Reutilizar uno ya gastado revoca la sesión (con una gracia de 5 s en la que se responde 409).
+  - Cada refresh rota el token. Reutilizar uno ya gastado revoca la sesión (con una gracia de 5 s, medida al llegar la petición, en la que se entrega otra vez la misma llave nueva).
   - La sesión dura 7 días. El logout la revoca; cambiar la contraseña revoca todas.
 - **Middleware** (`middleware/auth.ts`): verifica el JWT y comprueba en la base de datos que la sesión sigue viva.
 - **Imágenes**: cookie `media_token` de 5 minutos, limitada a `/api/media`.
@@ -243,7 +243,7 @@ No se usan librerías de estado externas.
 
 ### 4.4 Capa de servicios
 
-- `services/api.ts`: instancia de axios con `baseURL = VITE_API_URL`, `withCredentials` y `X-Requested-With`. Añade el token de acceso y, ante un 401, hace un único refresh coordinado (`sessionCoordinator`); si falla, cierra la sesión y avisa a `SessionGuard`.
+- `services/api.ts`: instancia de axios con `baseURL = VITE_API_URL`, `withCredentials` y `X-Requested-With`. Añade el token de acceso y, ante un 401, hace un único refresh coordinado (`sessionCoordinator`, 15 s de plazo); si falla, cierra la sesión y avisa a `SessionGuard`. Agotar el plazo no la cierra: solo el servidor dice que ha terminado. Mientras no contesta, sin copia en el teléfono, `AuthContext` oculta lo privado y vuelve a preguntar.
 - `services/tokenStore.ts`: el token de acceso vive solo en memoria.
 - `localStorage` guarda datos no secretos, como el usuario o la vista elegida.
 
@@ -411,7 +411,7 @@ Los `.env` reales no se versionan.
 
 | Tarea                               | Frecuencia           |
 | ----------------------------------- | -------------------- |
-| Limpieza de sesiones y de resets    | Cada 24 h            |
+| Limpieza de sesiones, resets y retos de passkeys | Al arrancar y cada hora |
 | Purga de la papelera (más de 30 días) | Cada día a las 3:00 |
 | Worker de correo                    | Cada 60 s            |
 | Worker de adjuntos                  | Continuo             |

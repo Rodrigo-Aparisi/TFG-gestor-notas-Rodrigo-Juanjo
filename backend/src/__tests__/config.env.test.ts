@@ -145,6 +145,26 @@ describe('validateEnv: variables del arranque (K-11, K-20, K-88)', () => {
     expect(env.API_URL).toBeUndefined();
   });
 
+  it('PASSKEY_RP_ID es un dominio del que cuelgan todos los orígenes', () => {
+    const env = (id: string, origins: string) =>
+      validateEnv({ ...base, PASSKEY_RP_ID: id, ALLOWED_ORIGINS: origins });
+    expect(env('', 'https://a.test').PASSKEY_RP_ID).toBeUndefined();
+    expect(env('a.test', 'https://a.test,https://notas.a.test').PASSKEY_RP_ID).toBe('a.test');
+    expect(env('localhost', 'https://localhost:18443').PASSKEY_RP_ID).toBe('localhost');
+    expect(() => env('https://a.test', 'https://a.test')).toThrow(/PASSKEY_RP_ID/);
+    expect(() => env('a.test', 'https://a.test,https://b.test')).toThrow(/PASSKEY_RP_ID/);
+    expect(() => env('a.test', 'https://nota.test')).toThrow(/PASSKEY_RP_ID/);
+  });
+
+  it('SECOND_STEP_KEY son 64 cifras hexadecimales o nada', () => {
+    const key = (value: string) => validateEnv({ ...base, SECOND_STEP_KEY: value }).SECOND_STEP_KEY;
+    expect(key('')).toBeUndefined();
+    expect(key('0f'.repeat(32))).toBe('0f'.repeat(32));
+    for (const bad of ['0f'.repeat(31), '0F'.repeat(32), 'contraseña']) {
+      expect(() => key(bad)).toThrow(/SECOND_STEP_KEY/);
+    }
+  });
+
   it('requires API_URL to be an absolute http(s) URL', () => {
     expect(() => validateEnv({ ...base, API_URL: '/api' })).toThrow(
       'API_URL must be an absolute http(s) URL'

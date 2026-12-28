@@ -21,6 +21,7 @@ const KINDS: [keyof Settings, string, string][] = [
     'Cambios en notas compartidas',
     'Uno por nota, juntando los cambios de una hora',
   ],
+  ['tasks', 'Tareas para ti', 'Cuando alguien te asigna una en un grupo'],
   ['showTitle', 'Enseñar el título', 'Si lo apagas, el aviso solo dice que tienes algo'],
 ];
 

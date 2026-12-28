@@ -96,6 +96,23 @@ describe('lo compartido en el iPhone', () => {
     expect(box.has('a')).toBe(true);
   });
 
+  it('si se cierra a medio borrar, no vuelve: la próxima vez se acaba de borrar', async () => {
+    const { box, nativePromise } = iphone([{ id: 'a', text: 'pan', photos: 1 }]);
+    const works = nativePromise.getMockImplementation()!;
+    nativePromise.mockImplementation(async (plugin, method, options) => {
+      if (method === 'drop') throw new Error('la app se ha cerrado');
+      return works(plugin, method, options);
+    });
+    await expect(shared.drop('a')).rejects.toThrow();
+    expect(box.get('a')).toMatchObject({ dropped: true, text: '' });
+    expect(await shared.list()).toEqual([]);
+
+    nativePromise.mockImplementation(works);
+    expect(await shared.drain('ana')).toBe(0);
+    expect(receive).not.toHaveBeenCalled();
+    expect(box.size).toBe(0);
+  });
+
   it('la extensión sabe de quién es el teléfono, y al cerrar sesión no queda nada', async () => {
     const { box, nativePromise } = iphone([{ id: 'a', text: 'pan' }]);
     expect(shared.available()).toBe(true);

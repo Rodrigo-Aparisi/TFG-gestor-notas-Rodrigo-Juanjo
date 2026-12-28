@@ -1,6 +1,7 @@
 import { PoolClient } from 'pg';
 import { NotFoundError } from '../errors/AppError';
 import { enqueueShared } from '../push/shared';
+import { syncTasks } from '../tasks/sync';
 
 /**
  * Historial de las notas. La versión más reciente es siempre igual al texto actual, así que guardar
@@ -8,7 +9,7 @@ import { enqueueShared } from '../push/shared';
  */
 export type NoteTarget = { kind: 'personal' | 'group'; id: string };
 type Text = { title: string; content: string };
-type Origin = 'start' | 'edit' | 'restore' | 'before_format';
+type Origin = 'start' | 'edit' | 'restore' | 'before_format' | 'proposal';
 interface VersionRow extends Text {
   id: string;
   author_id: string | null;
@@ -25,6 +26,11 @@ export interface TextChange {
   /** No juntar con la versión anterior: quien elige entre dos textos conserva los dos. */
   separate?: boolean;
 }
+/**
+ * El asistente que escribió el texto, y si entró por el nivel de su llave sin preguntar. O la
+ * persona: solo su id, para que al borrar su cuenta no quede su nombre.
+ */
+export type ProposedBy = { name: string; byLevel: boolean } | { person: string };
 
 export const JOIN_MS = 10 * 60_000;
 export const BIG_LOSS = 100;
@@ -92,12 +98,20 @@ async function insertVersion(
   c: PoolClient,
   target: NoteTarget,
   text: Text,
-  row: { origin: Origin; author: string | null; peak: number | null; restoredFrom?: Date }
+  row: {
+    origin: Origin;
+    author: string | null;
+    peak: number | null;
+    restoredFrom?: Date;
+    proposal?: ProposedBy;
+  }
 ): Promise<void> {
+  const by = row.proposal;
+  const [assistant, person] = by && 'person' in by ? [undefined, by.person] : [by, null];
   await c.query(
     `INSERT INTO note_versions(${tables[target.kind].key},title,content,origin,author_id,peak_length,
-      restored_from,started_at,saved_at)
-    VALUES($1,$2,$3,$4,$5,$6,$7,clock_timestamp(),clock_timestamp())`,
+      restored_from,proposed_by,by_level,proposer_id,started_at,saved_at)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,clock_timestamp(),clock_timestamp())`,
     [
       target.id,
       text.title,
@@ -106,6 +120,9 @@ async function insertVersion(
       row.author,
       row.peak,
       row.restoredFrom ?? null,
+      assistant?.name ?? null,
+      assistant?.byLevel ?? false,
+      person,
     ]
   );
 }
@@ -123,10 +140,15 @@ export async function startHistory(
   c: PoolClient,
   target: NoteTarget,
   author: string,
-  note: { title: string; content: string | null }
+  note: { title: string; content: string | null },
+  proposal?: ProposedBy
 ): Promise<void> {
   const text = { title: note.title, content: note.content ?? '' };
-  await insertVersion(c, target, text, { origin: 'edit', author, peak: whole(text).length });
+  const origin = proposal ? 'proposal' : 'edit';
+  await insertVersion(c, target, text, { origin, author, peak: whole(text).length, proposal });
+  if (target.kind === 'group') {
+    await syncTasks(c, target.id, author, note.content);
+  }
 }
 
 /** Bloquea la nota y, si algo la cambió sin apuntarlo, apunta su texto antes de seguir. */
@@ -155,7 +177,7 @@ export async function saveNoteText(
   target: NoteTarget,
   author: string,
   change: TextChange,
-  restoredFrom?: Date
+  how: { restoredFrom?: Date; proposal?: ProposedBy } = {}
 ): Promise<'saved' | 'unchanged' | 'conflict'> {
   const { note, last } = await lockWithHistory(c, target);
   if (change.version !== undefined && change.version !== note.version) {
@@ -170,11 +192,16 @@ export async function saveNoteText(
     `UPDATE ${tables[target.kind].note} SET title=$2,content=$3,version=version+1 WHERE id=$1`,
     [target.id, title, content]
   );
-  await enqueueShared(c, 'shared_changed', target, author);
+  // A quien lo propuso ya se le dice que se lo han aceptado.
+  const proposer = how.proposal && 'person' in how.proposal ? how.proposal.person : null;
+  await enqueueShared(c, 'shared_changed', target, author, { skip: proposer });
+  if (target.kind === 'group') {
+    await syncTasks(c, target.id, author, content);
+  }
   const text = { title, content: content ?? '' };
-  if (restoredFrom) {
-    const peak = whole(text).length;
-    await insertVersion(c, target, text, { origin: 'restore', author, peak, restoredFrom });
+  if (how.restoredFrom || how.proposal) {
+    const origin = how.proposal ? 'proposal' : 'restore';
+    await insertVersion(c, target, text, { origin, author, peak: whole(text).length, ...how });
     return 'saved';
   }
   const plan = planVersion(last, { ...text, author }, new Date());
@@ -191,15 +218,18 @@ export async function saveNoteText(
 }
 
 const summary = `v.id,v.origin,v.restored_from AS "restoredFrom",v.saved_at AS "savedAt",
+  CASE WHEN v.origin='proposal' THEN COALESCE(v.proposed_by,w.username,'Cuenta eliminada')
+    END AS "proposedBy",v.by_level AS "byLevel",
   CASE WHEN u.id IS NOT NULL THEN u.username
-    WHEN v.origin IN ('edit','restore') THEN 'Cuenta eliminada' END AS author`;
+    WHEN v.origin IN ('edit','restore','proposal') THEN 'Cuenta eliminada' END AS author`;
+const people = 'LEFT JOIN users u ON u.id=v.author_id LEFT JOIN users w ON w.id=v.proposer_id';
 
 /** Las versiones de una nota, de la más nueva a la más antigua y sin sus textos. */
 export async function listVersions(c: PoolClient, target: NoteTarget) {
   const { note } = await lockWithHistory(c, target);
   const versions = (
     await c.query(
-      `SELECT ${summary} FROM note_versions v LEFT JOIN users u ON u.id=v.author_id
+      `SELECT ${summary} FROM note_versions v ${people}
       WHERE v.${tables[target.kind].key}=$1 ORDER BY v.id DESC`,
       [target.id]
     )
@@ -211,7 +241,7 @@ export async function listVersions(c: PoolClient, target: NoteTarget) {
 export async function readVersion(c: PoolClient, target: NoteTarget, id: string) {
   const rows = (
     await c.query(
-      `SELECT ${summary},v.title,v.content FROM note_versions v LEFT JOIN users u ON u.id=v.author_id
+      `SELECT ${summary},v.title,v.content FROM note_versions v ${people}
       WHERE v.${tables[target.kind].key}=$1 AND v.id<=$2 ORDER BY v.id DESC LIMIT 2`,
       [target.id, id]
     )
@@ -234,7 +264,15 @@ export async function restoreVersion(
   const { last } = await lockWithHistory(c, target);
   const chosen = await readVersion(c, target, id);
   const { title, content, savedAt } = chosen.version;
-  const outcome = await saveNoteText(c, target, author, { title, content, version }, savedAt);
+  const outcome = await saveNoteText(
+    c,
+    target,
+    author,
+    { title, content, version },
+    {
+      restoredFrom: savedAt,
+    }
+  );
   return { conflict: outcome === 'conflict', replaced: last.id };
 }
 

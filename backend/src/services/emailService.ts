@@ -1,3 +1,4 @@
+import { SecondStepNotice } from '../secondStep/check';
 import nodemailer, { Transporter } from 'nodemailer';
 import ejs from 'ejs';
 import path from 'path';
@@ -38,6 +39,73 @@ function getTransporter(): Transporter {
   transporter ??= nodemailer.createTransport(buildTransportOptions());
   return transporter;
 }
+
+interface SecurityNotice {
+  title: string;
+  greeting: string;
+  lines: string[];
+  link: { label: string; path: string };
+}
+async function sendSecurityNotice(to: string, notice: SecurityNotice): Promise<boolean> {
+  try {
+    const { title, greeting, lines } = notice;
+    const subject = `${title} - Olympus Scribe`;
+    const link = new URL(notice.link.path, getAppUrl()).toString();
+    const html = `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin: 0; background-color: #f9f9f9; color: #333; font-family: Arial, sans-serif; line-height: 1.6;">
+<div style="max-width: 600px; margin: 0 auto; padding: 20px; background-color: #ffffff;">
+  <h1 style="color: #6b5200; font-size: 24px;">${escapeHtml(title)}</h1>
+  <p>${escapeHtml(greeting)}</p>
+${lines.map(line => `  <p>${escapeHtml(line)}</p>`).join('\n')}
+  <p><a href="${escapeHtml(link)}" style="color: #6b5200;">${escapeHtml(notice.link.label)}</a></p>
+  <p>Saludos,<br>Olympus Scribe</p>
+</div>
+</body>
+</html>`;
+    const text = [title, greeting, ...lines, link, 'Saludos,\nOlympus Scribe'].join('\n\n');
+    await getTransporter().sendMail({
+      from: `"Olympus Scribe" <${mailFrom()}>`,
+      to,
+      subject,
+      text,
+      html,
+    });
+    return true;
+  } catch {
+    throw new Error('No se pudo enviar el aviso de seguridad');
+  }
+}
+
+const SECOND_STEP_NOTICES: Record<SecondStepNotice, { title: string; lines: string[] }> = {
+  second_step_on: {
+    title: 'Segundo paso encendido',
+    lines: [
+      'Desde ahora, para entrar con tu contraseña hace falta también un código de tu aplicación.',
+      'Guarda los códigos de rescate: son la forma de entrar si pierdes el móvil.',
+      'Si no has sido tú, entra con una passkey si la tienes, o escríbenos con el formulario de contacto, al final de la página de inicio.',
+    ],
+  },
+  second_step_off: {
+    title: 'Segundo paso apagado',
+    lines: [
+      'Tu cuenta ha dejado de pedir un código al entrar con la contraseña.',
+      'Si no has sido tú, cambia la contraseña cuanto antes y vuelve a encenderlo.',
+    ],
+  },
+  second_step_blocked: {
+    title: 'Alguien está fallando tu código',
+    lines: [
+      'Alguien ha escrito bien tu contraseña y ha fallado el código demasiadas veces. No ha entrado. Durante un rato solo valen los códigos de rescate y las passkeys.',
+      'Si no has sido tú, cambia la contraseña cuanto antes.',
+    ],
+  },
+};
 
 export const emailService = {
   // Función existente para recordatorios
@@ -203,5 +271,44 @@ export const emailService = {
     } catch (error) {
       throw new Error('No se pudo enviar la recuperación');
     }
+  },
+
+  // Aviso de seguridad: alguien con la contraseña ha añadido una passkey a la cuenta
+  async sendPasskeyAddedEmail(email: string, username: string): Promise<boolean> {
+    return sendSecurityNotice(email, {
+      title: 'Nueva passkey en tu cuenta',
+      greeting: `Hola ${username},`,
+      lines: [
+        'Se ha añadido una passkey a tu cuenta. Con ella se entra sin contraseña.',
+        'Si no has sido tú, cambia la contraseña cuanto antes: al cambiarla se quitan todas las passkeys y se cierran las demás sesiones.',
+      ],
+      link: { label: 'Abrir Ajustes', path: '/settings' },
+    });
+  },
+
+  async sendSecondStepEmail(
+    kind: SecondStepNotice,
+    email: string,
+    username: string
+  ): Promise<boolean> {
+    return sendSecurityNotice(email, {
+      ...SECOND_STEP_NOTICES[kind],
+      greeting: `Hola ${username},`,
+      link: { label: 'Abrir Ajustes', path: '/settings' },
+    });
+  },
+
+  // A la dirección que la cuenta acaba de dejar. Sin el nombre (lo elige quien ha hecho el cambio)
+  // ni la dirección nueva.
+  async sendEmailChangedEmail(email: string): Promise<boolean> {
+    return sendSecurityNotice(email, {
+      title: 'Tu cuenta ya no usa este correo',
+      greeting: 'Hola,',
+      lines: [
+        'La cuenta que usaba este correo ha cambiado a otro. Desde ahora se entra con el nuevo.',
+        'Si no has sido tú, escríbenos con el formulario de contacto, al final de la página de inicio.',
+      ],
+      link: { label: 'Ir a la página de inicio', path: '/' },
+    });
   },
 };

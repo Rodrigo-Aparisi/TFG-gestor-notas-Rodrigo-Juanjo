@@ -124,6 +124,8 @@ it('edición 23505 produce el mismo conflicto cerrado', async () => {
 });
 it('login consulta la clave SQL y no transforma la contraseña', async () => {
   q.mockResolvedValueOnce({ rows: [oldUser] })
+    // Sin segundo paso
+    .mockResolvedValueOnce({ rows: [] })
     .mockResolvedValueOnce({ rows: [live] })
     .mockResolvedValueOnce({ rows: [] })
     .mockResolvedValueOnce({ rows: [] });

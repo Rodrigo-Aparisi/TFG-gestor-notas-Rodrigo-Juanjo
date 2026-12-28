@@ -286,6 +286,7 @@ export interface PushSettings {
   digest: boolean;
   sharedNew: boolean;
   sharedChanged: boolean;
+  tasks: boolean;
   showTitle: boolean;
 }
 export interface PushDevice {

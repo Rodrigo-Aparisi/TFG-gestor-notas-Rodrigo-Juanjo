@@ -3,6 +3,7 @@ import { attachments } from '../attachments';
 import { noteService } from '../api';
 import { compose, fitPhoto, readClipboard, receive } from '../capture';
 import { phone } from '../offline/phone';
+import { tokenStore } from '../tokenStore';
 
 const NOW = new Date(2026, 11, 24, 12);
 const ID = '11111111-1111-4111-8111-1111111111ff';
@@ -70,6 +71,27 @@ describe('guardar en la bandeja', () => {
     expect(calls.map(note => note.content.length)).toEqual([50_000, 1, 50_000, 1]);
     expect((calls[1] as { id?: string }).id).toBe('11111111-1111-4111-8111-111111111200');
     expect((calls[3] as { id?: string }).id).toBe((calls[1] as { id?: string }).id);
+  });
+
+  it('si la sesión cambia mientras se prepara, no se guarda en la otra cuenta', async () => {
+    const store = { capture: vi.fn(), note: vi.fn() };
+    let open = (_: unknown) => undefined as void;
+    vi.spyOn(phone, 'ready').mockReturnValue(new Promise(done => (open = done as never)));
+    const saving = receive({ id: ID, text: 'Hola' }, NOW);
+    await Promise.resolve();
+    tokenStore.clear();
+    open({ store });
+    await expect(saving).rejects.toThrow();
+    expect(store.capture).not.toHaveBeenCalled();
+  });
+
+  it('si cambia mientras suben las fotos, la nota no nace en la otra cuenta', async () => {
+    vi.spyOn(attachments, 'upload').mockImplementation(async () => {
+      tokenStore.clear();
+      return { id: 'a1' } as never;
+    });
+    await expect(receive({ id: ID, files: [png()] }, NOW)).rejects.toThrow();
+    expect(noteService.createNote).not.toHaveBeenCalled();
   });
 
   it('si no hay nada, no crea nada', async () => {

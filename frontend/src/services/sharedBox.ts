@@ -12,6 +12,8 @@ export interface Shared {
   accepted?: boolean;
   /** La cuenta que lo intentó guardar. No puede acabar en la bandeja de otra. */
   account?: string;
+  /** Ya no se guarda: solo queda acabar de borrar sus fotos. */
+  dropped?: boolean;
 }
 
 /** Dónde espera lo compartido hasta que está en la bandeja. */
@@ -63,10 +65,10 @@ const cacheBox: SharedBox = {
   async drop(id) {
     const cache = await stored();
     if (!cache) return;
-    // El registro, primero: sin él, una foto suelta no es nada que se pueda guardar.
-    await cache.delete(place(id));
     for (const { url } of await cache.keys())
       if (new URL(url).pathname.startsWith(`${place(id)}/`)) await cache.delete(url);
+    // El registro, lo último: ya dice que se está borrando (`shared.drop`).
+    await cache.delete(place(id));
   },
   clear: () => caches.delete(CACHE),
   owner: () => undefined,

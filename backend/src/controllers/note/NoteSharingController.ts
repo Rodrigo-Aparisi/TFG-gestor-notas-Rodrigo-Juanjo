@@ -2,6 +2,7 @@ import { withTransaction } from '../../utils/db';
 import { lockAccounts, lockNote } from '../../utils/noteLocks';
 import { noteConflict, saveNoteText } from '../../services/noteHistory';
 import { enqueueShared } from '../../push/shared';
+import { dropWaiting } from '../../proposals/cleanup';
 import { wakePushWorker } from '../../push/worker';
 import { searchUsersQuery } from '../../validation/schemas/operations.schema';
 import { BodyRequest, queryInput } from '../../middleware/validate';
@@ -59,8 +60,13 @@ export class NoteSharingController {
             'INSERT INTO shared_notes(note_id,owner_id,shared_with_id,can_edit,include_images) VALUES($1,$2,$3,$4,$5)',
             [noteId, ownerId, recipientUserId, canEdit, includeImages]
           );
+          // Deshacer una importación no se lleva una nota que se compartió, aunque ya no lo esté.
+          await client.query('UPDATE import_notes SET was_shared=true WHERE note_id=$1', [noteId]);
           const target = { kind: 'personal', id: noteId } as const;
-          await enqueueShared(client, 'shared_new', target, ownerId, recipientUserId);
+          await enqueueShared(client, 'shared_new', target, ownerId, { only: recipientUserId });
+        }
+        if (canEdit) {
+          await dropWaiting(client, [noteId], recipientUserId);
         }
       });
       wakePushWorker();
@@ -130,6 +136,9 @@ export class NoteSharingController {
         WHERE note_id=$1 AND owner_id=$2 AND shared_with_id=$3`,
           [req.params.id, req.user!.id, recipientUserId, ...values]
         );
+        if (canEdit) {
+          await dropWaiting(client, [req.params.id], recipientUserId);
+        }
       });
       res.json({ message: 'Permisos actualizados exitosamente' });
     } catch (error) {
@@ -250,6 +259,7 @@ export class NoteSharingController {
           req.params.id,
           req.params.recipientUserId,
         ]);
+        await dropWaiting(client, [req.params.id], req.params.recipientUserId);
       });
       res.status(204).end();
     } catch (error) {
@@ -264,6 +274,7 @@ export class NoteSharingController {
           'DELETE FROM shared_notes WHERE note_id=$1 AND shared_with_id=$2 AND owner_id<>$2',
           [req.params.id, req.user!.id]
         );
+        await dropWaiting(client, [req.params.id], req.user!.id);
       });
       res.status(204).end();
     } catch (error) {

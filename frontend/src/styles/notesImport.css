@@ -1,0 +1,120 @@
+.notes-import-text {
+  margin: 0.5rem 0 1rem;
+  color: var(--color-muted);
+  line-height: 1.5;
+}
+
+.notes-import-button,
+.notes-import button {
+  min-height: 44px;
+}
+
+.notes-import h4 {
+  margin: 1.5rem 0 0;
+  font-weight: 600;
+}
+
+.notes-import-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 1rem;
+  padding-left: 1.25rem;
+  line-height: 1.5;
+  list-style: disc;
+}
+
+.notes-import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 1rem;
+}
+
+.notes-import-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.notes-import-option input {
+  flex-shrink: 0;
+  accent-color: var(--color-gold);
+}
+
+.notes-import progress {
+  display: block;
+  width: 100%;
+  margin: 0.75rem 0;
+  accent-color: var(--color-gold);
+}
+
+.notes-import p > .btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 1rem 0;
+}
+
+.notes-import-error {
+  margin-top: 0.75rem;
+  color: var(--color-danger);
+}
+
+/* Lo que se queda fuera puede ser muy largo */
+.notes-import-missing {
+  margin: 1rem 0;
+}
+
+.notes-import-missing summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+}
+
+.notes-import-missing ul {
+  max-height: 260px;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  overflow-y: auto;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.notes-import-missing li + li {
+  margin-top: 8px;
+}
+
+.notes-import-past {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notes-import-past li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.notes-import-past li > button {
+  flex-shrink: 0;
+}
+
+.notes-import-past li > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.notes-import-past p {
+  margin: 4px 0 0;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}

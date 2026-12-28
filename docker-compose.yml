@@ -121,6 +121,8 @@ services:
       EMAIL_APP_PASSWORD: ${EMAIL_APP_PASSWORD:-}
       PUSH_PUBLIC_KEY: ${PUSH_PUBLIC_KEY:-}
       PUSH_PRIVATE_KEY: ${PUSH_PRIVATE_KEY:-}
+      PASSKEY_RP_ID: ${PASSKEY_RP_ID:-}
+      SECOND_STEP_KEY: ${SECOND_STEP_KEY:-}
       # Máximo de peticiones de cada limitador por ventana; vacío: el de hoy (spec A 3.4)
       RATE_LIMIT_LOGIN_MAX: ${RATE_LIMIT_LOGIN_MAX:-}
       RATE_LIMIT_PASSWORD_RESET_MAX: ${RATE_LIMIT_PASSWORD_RESET_MAX:-}

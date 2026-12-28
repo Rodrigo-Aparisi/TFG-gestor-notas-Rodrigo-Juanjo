@@ -8,13 +8,17 @@ import { Request, Response, NextFunction } from 'express';
 import { validate } from '../middleware/validate';
 import { updateUserSchema } from '../validation/schemas/user.schema';
 import { asyncHandler } from '../middleware/errorHandler';
+import { accountPasskeys } from '../passkeys/route';
 import readKeyRoutes from '../readKeys/route';
+import { accountSecondStep } from '../secondStep/route';
 
 const router = Router();
 
 // Todas las rutas requieren autenticación
 router.use(authenticateToken);
 router.use('/read-keys', readKeyRoutes);
+router.use('/passkeys', accountPasskeys);
+router.use('/second-step', accountSecondStep);
 router.post(
   '/deletion-preview',
   checkBody(op.deleteAccountBody),

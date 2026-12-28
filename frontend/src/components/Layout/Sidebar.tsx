@@ -9,6 +9,7 @@ import {
   FaMobileAlt,
   FaPlus,
   FaStickyNote,
+  FaMagic,
   FaTrash,
   FaUsers,
   FaInbox,
@@ -19,6 +20,7 @@ import { usePush } from '../../hooks/usePush';
 import { installed } from '../../services/offline/phone';
 import { useAuth } from '../../contexts/AuthContext';
 import { useFolders } from '../../contexts/FoldersContext';
+import { useProposals } from '../../contexts/ProposalsContext';
 import { useProfileImage } from '../../hooks/useProfileImage';
 import { FolderMenu, ownFolders } from '../Notes/FolderMenu';
 import { FoldersStatus } from '../Notes/FoldersStatus';
@@ -32,6 +34,7 @@ export function Sidebar({ page, onNewNote, onHoldNew, week }: BarProps) {
   const { groups, activeGroup, newFolder } = useFolders();
   const { profileImageUrl, imageLoaded, imageError } = useProfileImage();
   const { mode } = usePhone();
+  const { waiting = [], done, mine = [] } = useProposals();
   const { status } = usePush();
   const pushHere = !['unknown', 'unavailable', 'unsupported'].includes(status);
   const own = ownFolders(groups);
@@ -123,6 +126,22 @@ export function Sidebar({ page, onNewNote, onHoldNew, week }: BarProps) {
           <FaCalendarWeek aria-hidden />
           <span className="nav-name">Semana</span>
         </Link>
+        {waiting.length + done.length + mine.length > 0 && (
+          <Link
+            to="/proposals"
+            className="nav-item"
+            aria-current={current(page === '/proposals')}
+            aria-label={
+              waiting.length
+                ? `Propuestas, ${waiting.length} ${waiting.length === 1 ? 'espera' : 'esperan'}`
+                : undefined
+            }
+          >
+            <FaMagic aria-hidden />
+            <span className="nav-name">Propuestas</span>
+            {waiting.length > 0 && <b className="nav-waiting">{waiting.length}</b>}
+          </Link>
+        )}
         <Link to="/trash" className="nav-item" aria-current={current(page === '/trash')}>
           <FaTrash aria-hidden />
           <span className="nav-name">Papelera</span>

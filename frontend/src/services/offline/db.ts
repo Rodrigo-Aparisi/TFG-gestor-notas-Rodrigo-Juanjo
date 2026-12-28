@@ -20,6 +20,11 @@ export interface Pending extends Text {
   base: Text & { version: number };
   /** Textos enviados sin respuesta: el servidor puede haberlos guardado. */
   sent: Text[];
+  /**
+   * Lo que escribió antes otra ventana sin haber visto esto: sube primero, cada texto a su versión
+   * del historial. Vacío, ya ha subido y falta que lo de aquí no se junte con ello.
+   */
+  before?: Text[];
   /** Al elegir en un choque, cada texto queda en su propia versión del historial. */
   separate?: boolean;
   /** El texto elegido, que sube después de dejar el de este teléfono en el historial. */
@@ -31,6 +36,8 @@ export interface Pending extends Text {
   trashed?: boolean;
   /** Quien la recibe dejará de verla, y se ha aceptado. */
   confirmShared?: boolean;
+  /** Se ha juntado con estas notas: no se tira hasta que el servidor tenga lo suyo en ellas. */
+  after?: string[];
   /** El servidor no la acepta: se dice y no se repite hasta que cambie. */
   error?: string;
   /** Carpeta en la que entra al crearse. */
@@ -39,6 +46,8 @@ export interface Pending extends Text {
   born?: NoteBirth;
   /** Si tiene que estar en la bandeja. Sin valor, no hay nada que decir. */
   inbox?: boolean;
+  /** La creación ya enviada decía si va en la bandeja. */
+  inboxSent?: boolean;
   /** Fotos que esperan en este teléfono, en el orden en que se ven. */
   photos?: string[];
   since: number;

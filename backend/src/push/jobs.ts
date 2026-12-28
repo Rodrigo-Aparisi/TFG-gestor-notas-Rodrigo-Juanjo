@@ -2,19 +2,35 @@ import { randomUUID } from 'crypto';
 import { Pool } from 'pg';
 import { logger } from '../config/logger';
 import { pool } from '../database';
+import { decidedBy } from '../proposals/groupNotes';
 import { WANTS_PUSH } from '../reminders/jobs';
 import { sessionClock } from '../services/sessionCredentials';
-import { DigestItem, ReminderContent, SharedContent, TemplateContent } from './content';
+import {
+  DigestItem,
+  ReminderContent,
+  SharedContent,
+  ProposalContent,
+  TaskContent,
+  TemplateContent,
+} from './content';
 import { PushTarget } from './transport';
 
 export interface PushJob {
   id: string;
-  kind: 'reminder' | 'digest' | 'shared_new' | 'shared_changed' | 'template';
+  kind:
+    | 'reminder'
+    | 'digest'
+    | 'shared_new'
+    | 'shared_changed'
+    | 'template'
+    | 'proposals'
+    | 'task_assigned';
   user_id: string;
   reminder_id: string | null;
   note_id: string | null;
   group_note_id: string | null;
   template_id: string | null;
+  proposal_id: string | null;
   send_at: Date;
   deadline_at: Date;
   attempts: number;
@@ -110,28 +126,31 @@ export function createPushJobs(db: Pool, clock: () => Date = () => sessionClock.
 
     /**
      * Apunta el envío ANTES de hacerlo. Si el servicio lo acepta y la respuesta se pierde, el aviso
-     * llega igual y la llave de sus botones tiene que valer.
+     * llega igual y la llave de sus botones tiene que valer. `null`: la reserva ya no es nuestra
+     * (lo pospusieron, por ejemplo) y no hay que mandarlo.
      */
     async startDelivery(
       job: PushJob,
       deviceId: string,
       reminder?: { id: string; at: Date; tokenDigest: string }
-    ): Promise<string> {
-      const now = clock();
+    ): Promise<string | null> {
+      const [id, lease, now] = [job.id, job.lease_token, clock()];
       const result = await db.query<{ id: string }>(
         `INSERT INTO push_deliveries(job_id,device_id,reminder_id,token_digest,reminder_at,send_at,expires_at)
-         VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+         SELECT j.id,$4,$5,$6,$7,j.send_at,$8 FROM push_jobs j
+         WHERE ${HELD} AND j.sent_at IS NULL RETURNING id`,
         [
-          job.id,
+          id,
+          lease,
+          now,
           deviceId,
           reminder?.id ?? null,
           reminder?.tokenDigest ?? null,
           reminder?.at ?? null,
-          job.send_at,
           new Date(+now + DELIVERY_DAYS * 86_400_000),
         ]
       );
-      return result.rows[0].id;
+      return result.rows[0]?.id ?? null;
     },
     async delivered(id: string): Promise<void> {
       await db.query('UPDATE push_deliveries SET sent_at=$2 WHERE id=$1', [id, clock()]);
@@ -156,6 +175,19 @@ export function createPushJobs(db: Pool, clock: () => Date = () => sessionClock.
         held(job)
       );
       return result.rows[0] || null;
+    },
+
+    /** Justo antes del correo: el aviso sigue siendo de este trabajo y el recordatorio, pendiente. */
+    async stillDue(job: PushJob): Promise<boolean> {
+      // Sin mirar el plazo: si venció mientras se intentaba, el correo es lo único que queda.
+      const result = await db.query(
+        `SELECT 1 FROM push_jobs j JOIN (
+           SELECT id FROM reminders WHERE status_id=1 AND ${WANTS_PUSH}
+         ) r ON r.id=j.reminder_id
+         WHERE j.id=$1 AND j.lease_token=$2 AND j.sent_at IS NULL`,
+        [job.id, job.lease_token]
+      );
+      return Boolean(result.rowCount);
     },
 
     /**
@@ -210,6 +242,24 @@ export function createPushJobs(db: Pool, clock: () => Date = () => sessionClock.
       return result.rows[0] || null;
     },
 
+    /** Las que le quedan ahora en esa nota: si ya no le toca ninguna, o salió del grupo, nada. */
+    async readTasks(job: PushJob): Promise<(TaskContent & { showTitle: boolean }) | null> {
+      const result = await db.query<TaskContent & { showTitle: boolean }>(
+        `SELECT n.id AS "noteId",n.title,u.username AS actor,g.name AS "group",
+           s.show_title AS "showTitle",t.count
+         FROM push_jobs j JOIN push_settings s ON s.user_id=j.user_id
+         JOIN group_notes n ON n.id=j.group_note_id
+         JOIN user_groups g ON g.id=n.group_id
+         JOIN group_members m ON m.group_id=g.id AND m.user_id=j.user_id
+         LEFT JOIN users u ON u.id=j.actor_id
+         CROSS JOIN LATERAL (SELECT count(*)::int AS count FROM group_tasks x
+           WHERE x.group_note_id=n.id AND x.user_id=j.user_id AND NOT x.done) t
+         WHERE ${HELD} AND s.tasks AND t.count>0`,
+        held(job)
+      );
+      return result.rows[0] || null;
+    },
+
     /** Si entre tanto dejó de repetirse, o cambió de día u hora, este aviso ya no toca. */
     async readTemplate(job: PushJob): Promise<(TemplateContent & { showTitle: boolean }) | null> {
       const result = await db.query<TemplateContent & { showTitle: boolean }>(
@@ -220,6 +270,48 @@ export function createPushJobs(db: Pool, clock: () => Date = () => sessionClock.
         held(job)
       );
       return result.rows[0] || null;
+    },
+
+    /**
+     * Lo que ya decidió la persona, o caducó, no se avisa. Lo hecho sin preguntar, siempre. A quien
+     * propuso, cómo quedó: entonces el nombre es el de quien decidió. En un grupo, quien ya no puede
+     * decidirla tampoco recibe el aviso.
+     */
+    async readProposal(job: PushJob): Promise<(ProposalContent & { showTitle: boolean }) | null> {
+      const result = await db.query<ProposalContent & { showTitle: boolean }>(
+        `SELECT p.id,p.kind,p.state='accepted' AS done,s.show_title AS "showTitle",
+           COALESCE(CASE WHEN j.user_id=p.user_id THEN p.key_name END,w.username,'Alguien') AS name,
+           CASE WHEN j.user_id=p.author_id THEN 'answer' WHEN p.author_id IS NULL THEN 'assistant'
+             ELSE 'person' END AS "from"
+         FROM push_jobs j JOIN push_settings s ON s.user_id=j.user_id
+         JOIN proposals p ON p.id=j.proposal_id 
+           AND (j.user_id=p.author_id OR ${decidedBy('j.user_id')})
+         LEFT JOIN users w ON w.id=CASE WHEN j.user_id=p.author_id 
+           THEN COALESCE(p.decider_id,p.user_id) ELSE p.author_id END
+         WHERE ${HELD} AND CASE WHEN j.user_id=p.author_id THEN p.state IN ('accepted','rejected')
+           ELSE (p.state='waiting' AND p.expires_at>$3)
+             OR (p.state='accepted' AND p.decided_by='level') END`,
+        held(job)
+      );
+      return result.rows[0] || null;
+    },
+
+    /**
+     * Quita los avisos sin enviar de una nota que ya no se repite a esa hora: si se quedaran,
+     * ocuparían el sitio del de hoy a la hora nueva. El que ya llegó a algún aparato se queda:
+     * esa nota ya avisó ese día. Con `job`, solo ese, que está reservado.
+     */
+    async dropOldTemplates(job?: PushJob): Promise<boolean> {
+      const result = await db.query(
+        `DELETE FROM push_jobs j USING note_templates t
+         WHERE j.kind='template' AND t.id=j.template_id AND j.sent_at IS NULL
+           AND (t.repeat_since<=j.send_at) IS NOT TRUE
+           AND NOT EXISTS(SELECT 1 FROM push_deliveries p WHERE p.job_id=j.id AND p.sent_at IS NOT NULL)
+           AND CASE WHEN $1::uuid IS NULL THEN j.lease_until IS NULL OR j.lease_until<=$3
+             ELSE j.id=$1 AND j.lease_token=$2 END`,
+        [job?.id ?? null, job?.lease_token ?? null, clock()]
+      );
+      return Boolean(result.rowCount);
     },
 
     /**
@@ -275,12 +367,16 @@ export function createPushJobs(db: Pool, clock: () => Date = () => sessionClock.
 
     /**
      * Quita lo que ya no va a salir y lo viejo. Los trabajos de recordatorio no se tocan: su fila es
-     * la que dice si ese aviso ya salió. Los demás guardan 30 días que esa nota ya avisó.
+     * la que dice si ese aviso ya salió. Los demás guardan 30 días que esa nota ya avisó. El de una
+     * nota que se repite, vencido pero que ya llegó a algún aparato, se queda mientras dure esa
+     * entrega: sin él, moverla a una hora posterior del mismo día la avisaría otra vez.
      */
     async cleanUp(now = clock()): Promise<void> {
       await db.query(
-        `DELETE FROM push_jobs WHERE kind<>'reminder' AND (lease_until IS NULL OR lease_until<=$1)
-           AND ((sent_at IS NULL AND deadline_at<=$1) OR created_at<$1::timestamptz-interval '30 days')`,
+        `DELETE FROM push_jobs j WHERE kind<>'reminder' AND (lease_until IS NULL OR lease_until<=$1)
+           AND ((sent_at IS NULL AND deadline_at<=$1 AND NOT (kind='template' AND EXISTS(
+               SELECT 1 FROM push_deliveries p WHERE p.job_id=j.id AND p.sent_at IS NOT NULL)))
+             OR created_at<$1::timestamptz-interval '30 days')`,
         [now]
       );
       await db.query('DELETE FROM push_deliveries WHERE expires_at<=$1', [now]);

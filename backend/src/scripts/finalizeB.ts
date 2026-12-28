@@ -35,6 +35,10 @@ export async function finalizeLegacy(pool: Pool): Promise<void> {
     await c.query(
       'UPDATE notes SET images=ARRAY[]::text[] WHERE cardinality(images)>0; UPDATE group_notes SET images=ARRAY[]::text[] WHERE cardinality(images)>0; UPDATE users SET profile_image=NULL WHERE profile_image IS NOT NULL'
     );
+    // Una passkey vale si coincide con su cuenta: las que valían suben con ella, las demás se quedan atrás.
+    await c.query(
+      'UPDATE passkeys p SET auth_version=u.auth_version+1 FROM users u WHERE u.id=p.user_id AND p.auth_version=u.auth_version'
+    );
     await c.query(
       'UPDATE users SET auth_version=auth_version+1; UPDATE auth_sessions SET revoked_at=coalesce(revoked_at,now()); UPDATE auth_reset_digests SET invalidated_at=coalesce(invalidated_at,now())'
     );

@@ -27,6 +27,20 @@ export const CODE_MESSAGES: Record<string, string> = {
   REMINDER_NOT_CURRENT:
     'La serie ya ha pasado a la siguiente vez. Para cambiar la repetición, abre la siguiente.',
   REMINDER_CHANGED: 'No se ha deshecho: la fecha se ha vuelto a cambiar después.',
+  REMINDER_IN_PAST: 'Esa fecha ya ha pasado. Elige otra.',
+  REMINDER_TEXT:
+    'El recordatorio necesita un título, y ni el título ni la descripción pueden ser tan largos.',
+  PROPOSAL_NOT_FOUND:
+    'Esta propuesta ya no está: ha caducado, la han retirado o quien la hizo ya no tiene acceso.',
+  PROPOSAL_DECIDED: 'Esta propuesta ya se había decidido en otro sitio.',
+  PROPOSAL_FOLDER_CHANGED:
+    'La carpeta que veías ya no está. No se ha guardado nada: si sigues, la nota entra sin carpeta.',
+  PROPOSAL_NOT_UNDOABLE: 'Ya no se puede deshacer: ha cambiado después.',
+  PROPOSAL_OUT_OF_REACH:
+    'Quien lo propuso ya no llega a esa nota o carpeta, así que no se puede aceptar.',
+  NOTE_IN_TRASH: 'Esa nota está en la papelera. Recupérala antes de seguir.',
+  VERSION_REQUIRED: 'Falta saber qué texto tenías delante. Vuelve a abrir la propuesta.',
+  NOTE_EMPTY: 'La nota no puede quedar vacía.',
   FOLDER_NAME_TAKEN: 'Ya tienes una carpeta con ese nombre.',
   FOLDER_NOT_FOUND: 'Esa carpeta ya no está. Elige otra.',
   DIARY_FOLDER: 'La carpeta Diario es solo para las notas del día.',
@@ -34,6 +48,9 @@ export const CODE_MESSAGES: Record<string, string> = {
   TEMPLATE_GONE: 'Esta plantilla se ha quitado en otro sitio.',
   DIARY_TEMPLATE: 'La nota del día siempre tiene una plantilla. Puedes dejarla en blanco.',
   TOO_MANY_TEMPLATES: 'Ya tienes 100 plantillas. Quita alguna para añadir otra.',
+  TASK_CHANGED: 'La nota ha cambiado y esa tarea ya no está igual.',
+  IMPORT_UNDONE:
+    'Esta importación se ha deshecho en otro sitio. Elige otra vez el archivo para empezar otra.',
   PASSWORD_UNCHANGED: 'La contraseña nueva debe ser distinta de la actual.',
   USER_EXISTS: 'Ese usuario o correo ya está registrado.',
   USER_NOT_FOUND: 'No existe una cuenta con ese correo.',

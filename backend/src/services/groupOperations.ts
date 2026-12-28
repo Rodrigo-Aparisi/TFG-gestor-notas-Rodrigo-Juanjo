@@ -1,6 +1,7 @@
 import bcrypt from 'bcrypt';
 import { PoolClient } from 'pg';
 import { attachmentRepository } from '../attachments/runtime';
+import { dropWaitingInGroup } from '../proposals/cleanup';
 import { lockPrincipals } from './groupLocks';
 import { checkPassword } from './passwordAttempts';
 import { TextChange, saveNoteText } from './noteHistory';
@@ -118,6 +119,7 @@ export async function leaveGroup(
         throw new ForbiddenError('Solo el propietario puede ceder el grupo');
       }
       await c.query('DELETE FROM group_members WHERE group_id=$1 AND user_id=$2', [group, actor]);
+      await dropWaitingInGroup(c, group, actor);
     }
   );
 }
@@ -162,6 +164,7 @@ export async function changeMember(
         throw new ForbiddenError('No puedes eliminar a este miembro');
       }
       await c.query('DELETE FROM group_members WHERE group_id=$1 AND user_id=$2', [group, target]);
+      await dropWaitingInGroup(c, group, target);
       return null;
     }
     return (

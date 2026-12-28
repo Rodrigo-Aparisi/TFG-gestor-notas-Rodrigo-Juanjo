@@ -11,6 +11,7 @@ import GroupModal from './GroupModal';
 import { LocalIcon } from '../LocalIcon';
 import { InstallNotice } from '../Phone/Install';
 import { PhoneStrip } from '../Phone/PhoneStrip';
+import { ProposalsStrip } from '../Proposals/ProposalsStrip';
 import { installed, phone } from '../../services/offline/phone';
 import type { InboxActions } from '../../hooks/useInbox';
 import { NoteView } from '../../hooks/useNoteView';
@@ -145,6 +146,7 @@ const NotesContent: React.FC<NotesContentProps> = ({
 
       <InstallNotice />
       <PhoneStrip />
+      <ProposalsStrip />
       {activeGroup === 'main' && count > 0 && (
         <Link to="/notes?group=inbox" className="phone-strip">
           <FaInbox aria-hidden />

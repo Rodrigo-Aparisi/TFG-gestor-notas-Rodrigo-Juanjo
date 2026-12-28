@@ -227,7 +227,7 @@ test -z "$(docker volume ls -q --filter label=com.docker.compose.project=olympus
 
 Esperado: código 0 y ningún volumen del proyecto. Seguir ahora «Restauración en volúmenes limpios» con la pareja previa al corte, en el árbol de B corregido. El migrador debe contener 75164fe, que admite los CHECK varchar IN reparsados por pg_restore. No editar el dump para simular una adopción válida. Mantener el tráfico público cerrado durante la restauración, nueva invalidación de sesiones y reset, reconciliación de revocaciones, migraciones y comprobación sintética autorizada. No reabrir estáticos públicos ni tokens antiguos. Si la copia es posterior a 006, invalidar también auth_sessions y auth_reset_digests antes de arrancar la API; el ledger impide volver a ejecutar 006 como método de invalidación.
 
-Después de restaurar, con API y workers parados, ejecutar primero el runner de B corregido. Ejecutar después `node dist/scripts/backfillAttachments.js --decisiones /run/b15/decisiones.json` y `node dist/scripts/finalizeB.js` con `B_ATTACHMENTS_CUTOVER=writes-stopped`, y `node dist/scripts/verifyB.js --decisiones /run/b15/decisiones.json`. El archivo privado aprobado se monta en /run/b15/decisiones.json fuera del repositorio, sin symlinks, con permisos 0600; es el mismo en ambos comandos y declara explícitamente un array vacío si no hay decisiones. Estos ejecutables existen en la imagen backend; el ensayo local comprueba su ejecución real. El finalizador incrementa auth_version, revoca auth_sessions e invalida auth_reset_digests, sin consultar tablas retiradas por 011. Nunca usar la reejecución del ledger como sustituto de esa invalidación. Si una copia anterior a 006 bloquea en identidad, propiedad o adjuntos, mantener mantenimiento y resolver localmente antes de continuar. Esta guía no autoriza consultar ni modificar producción.
+Después de restaurar, con API y workers parados, ejecutar primero el runner de B corregido. Ejecutar después `node dist/scripts/backfillAttachments.js --decisiones /run/b15/decisiones.json` y `node dist/scripts/finalizeB.js` con `B_ATTACHMENTS_CUTOVER=writes-stopped`, y `node dist/scripts/verifyB.js --decisiones /run/b15/decisiones.json`. El archivo privado aprobado se monta en /run/b15/decisiones.json fuera del repositorio, sin symlinks, con permisos 0600; es el mismo en ambos comandos y declara explícitamente un array vacío si no hay decisiones. Estos ejecutables existen en la imagen backend; el ensayo local comprueba su ejecución real. El finalizador incrementa auth_version, revoca auth_sessions e invalida auth_reset_digests (las passkeys que valían en la copia siguen valiendo, como las contraseñas), sin consultar tablas retiradas por 011. Nunca usar la reejecución del ledger como sustituto de esa invalidación. Si una copia anterior a 006 bloquea en identidad, propiedad o adjuntos, mantener mantenimiento y resolver localmente antes de continuar. Esta guía no autoriza consultar ni modificar producción.
 
 ### Restauración en volúmenes limpios
 
@@ -273,7 +273,7 @@ nombres de los árboles, `~/olympus-scribe.next` si aún no.
 4. Lo restaurado coincide con la copia: las órdenes de `recuentos.txt` y `ficheros.txt` de la copia consistente,
    corridas ahora, dan lo mismo que los ficheros guardados.
 
-5. Después de restaurar, con API y workers parados, ejecutar primero el runner de B corregido. Ejecutar después `node dist/scripts/backfillAttachments.js --decisiones /run/b15/decisiones.json` y `node dist/scripts/finalizeB.js` con `B_ATTACHMENTS_CUTOVER=writes-stopped`, y `node dist/scripts/verifyB.js --decisiones /run/b15/decisiones.json`. El archivo privado aprobado se monta en /run/b15/decisiones.json fuera del repositorio, sin symlinks, con permisos 0600; es el mismo en ambos comandos y declara explícitamente un array vacío si no hay decisiones. Estos ejecutables existen en la imagen backend; el ensayo local comprueba su ejecución real. El finalizador incrementa auth_version, revoca auth_sessions e invalida auth_reset_digests, sin consultar tablas retiradas por 011. Nunca usar la reejecución del ledger como sustituto de esa invalidación. Si una copia anterior a 006 bloquea en identidad, propiedad o adjuntos, mantener mantenimiento y resolver localmente antes de continuar. Esta guía no autoriza consultar ni modificar producción.
+5. Después de restaurar, con API y workers parados, ejecutar primero el runner de B corregido. Ejecutar después `node dist/scripts/backfillAttachments.js --decisiones /run/b15/decisiones.json` y `node dist/scripts/finalizeB.js` con `B_ATTACHMENTS_CUTOVER=writes-stopped`, y `node dist/scripts/verifyB.js --decisiones /run/b15/decisiones.json`. El archivo privado aprobado se monta en /run/b15/decisiones.json fuera del repositorio, sin symlinks, con permisos 0600; es el mismo en ambos comandos y declara explícitamente un array vacío si no hay decisiones. Estos ejecutables existen en la imagen backend; el ensayo local comprueba su ejecución real. El finalizador incrementa auth_version, revoca auth_sessions e invalida auth_reset_digests (las passkeys que valían en la copia siguen valiendo, como las contraseñas), sin consultar tablas retiradas por 011. Nunca usar la reejecución del ledger como sustituto de esa invalidación. Si una copia anterior a 006 bloquea en identidad, propiedad o adjuntos, mantener mantenimiento y resolver localmente antes de continuar. Esta guía no autoriza consultar ni modificar producción.
 
 6. La pila entera y sus comprobaciones. Antes, la entrada de tráfico del servidor (el Caddy de producción) tiene que
    estar cerrada, como manda la spec B 8: si no lo está, no se sigue, porque `up` publica el backend y el frontend en
@@ -291,6 +291,27 @@ nombres de los árboles, `~/olympus-scribe.next` si aún no.
 
 Una copia tomada antes de un corte de B trae los tokens y permisos de entonces: antes de servir tráfico hay que
 seguir la spec B 8. Aquí no se reabre nada.
+
+## Segundo paso con código
+
+Con `SECOND_STEP_KEY` vacía nadie puede encenderlo y Ajustes no lo ofrece. La clave cifra los secretos de los códigos:
+son 64 cifras hexadecimales (`openssl rand -hex 32`), se crea en el servidor, vive en su `.env` y no se imprime ni se
+versiona.
+
+- **La copia de seguridad la necesita.** El `.env` se guarda aparte de la base. Con una copia de la base y sin su
+  clave, los códigos de la aplicación dejan de valer; los de rescate siguen sirviendo.
+- **No se cambia ni se borra** mientras alguien lo tenga encendido, por lo mismo.
+- **No se vuelve a una versión anterior a la migración 031** mientras alguien lo tenga encendido: esa versión no lo
+  conoce y dejaría entrar solo con la contraseña.
+
+Para quien ha perdido el móvil, las passkeys y los códigos de rescate, lo quita a mano quien administra el servidor,
+después de comprobar por otra vía quién lo pide:
+
+```bash
+docker compose -p olympus-scribe exec -T backend node dist/scripts/removeSecondStep.js <correo de la cuenta>
+```
+
+Responde `segundo_paso_quitado` o `no_lo_tenia_encendido`. La contraseña no cambia.
 
 ## La ruta de los ficheros subidos: `/app/uploads`
 

@@ -39,14 +39,15 @@ async function blocked(n: number) {
   }
   throw new Error('no_se_observo_el_bloqueo');
 }
-async function race<T>(work: () => Promise<T>): Promise<T> {
+async function race<T>(work: () => Promise<T>, waiting = 2, meanwhile?: () => void): Promise<T> {
   const c = await db.pool.connect();
   try {
     await c.query('BEGIN');
     await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [id]);
     const result = work();
     try {
-      await blocked(2);
+      await blocked(waiting);
+      meanwhile?.();
     } finally {
       await c.query('COMMIT');
     }
@@ -85,15 +86,16 @@ it('rota, conserva el consumido y enlaza su sucesor en la misma familia', async 
   expect(old.successor_digest).toBe(digest(b.refresh));
 });
 it.each([0, 4999, 5000])(
-  'repetición a %i ms: conflicto sin sucesor ni revocación',
+  'repetición a %i ms: entrega otra vez la misma llave, sin crear otra ni revocar',
   async elapsed => {
-    const a = await login();
-    await svc.rotate(a.refresh);
+    const a = await login(),
+      b = await svc.rotate(a.refresh);
     now = new Date(now.getTime() + elapsed);
-    await expect(svc.rotate(a.refresh)).rejects.toMatchObject({
-      statusCode: 409,
-      code: 'REFRESH_CONFLICT',
-    });
+    const again = await svc.rotate(a.refresh);
+    expect(again.refresh).toBe(b.refresh);
+    expect(again.sessionId).toBe(a.sessionId);
+    expect(again.expiresAt).toEqual(a.expiresAt);
+    await expect(svc.authorize(readAccess(again.token, now))).resolves.toHaveProperty('id', id);
     expect(
       (await db.pool.query('SELECT count(*)::int n FROM auth_refresh_digests')).rows[0].n
     ).toBe(2);
@@ -102,6 +104,41 @@ it.each([0, 4999, 5000])(
     ).toBeNull();
   }
 );
+it('repetir no alarga el margen: cuenta desde que se gastó la llave', async () => {
+  const a = await login();
+  await svc.rotate(a.refresh);
+  now = new Date(now.getTime() + 4000);
+  await svc.rotate(a.refresh);
+  now = new Date(now.getTime() + 1001);
+  await expect(svc.rotate(a.refresh)).rejects.toMatchObject({ statusCode: 401 });
+});
+it('con la llave nueva ya usada, repetir la vieja revoca aunque no hayan pasado 5 s', async () => {
+  const a = await login(),
+    b = await svc.rotate(a.refresh),
+    c = await svc.rotate(b.refresh);
+  await expect(svc.rotate(a.refresh)).rejects.toMatchObject({ statusCode: 401 });
+  await expect(svc.rotate(c.refresh)).rejects.toMatchObject({ statusCode: 401 });
+});
+it('una llave emitida al azar, antes del cambio, sigue dando conflicto y no revoca', async () => {
+  const a = await login(),
+    old = digest('llave-al-azar-de-la-version-anterior');
+  await db.pool.query(
+    'INSERT INTO auth_refresh_digests(digest,session_id,expires_at,created_at,consumed_at) VALUES($1,$2,$3,$4,$4)',
+    [old, a.sessionId, a.expiresAt, now]
+  );
+  await db.pool.query(
+    'UPDATE auth_refresh_digests SET consumed_at=$2,successor_digest=$3 WHERE digest=$1',
+    [digest(a.refresh), now, old]
+  );
+  await db.pool.query('UPDATE auth_refresh_digests SET consumed_at=NULL WHERE digest=$1', [old]);
+  await expect(svc.rotate(a.refresh)).rejects.toMatchObject({
+    statusCode: 409,
+    code: 'REFRESH_CONFLICT',
+  });
+  expect(
+    (await db.pool.query('SELECT revoked_at FROM auth_sessions')).rows[0].revoked_at
+  ).toBeNull();
+});
 it('a 5001 ms confirma revocación aunque la respuesta sea un error', async () => {
   const a = await login(),
     b = await svc.rotate(a.refresh);
@@ -113,15 +150,12 @@ it('a 5001 ms confirma revocación aunque la respuesta sea un error', async () =
     now
   );
 });
-it('dos renovaciones bloqueadas producen un éxito y un conflicto', async () => {
+it('dos renovaciones a la vez reciben la misma llave', async () => {
   const a = await login();
-  const results = await race(() =>
-    Promise.allSettled([svc.rotate(a.refresh), svc.rotate(a.refresh)])
+  const [first, second] = await race(() =>
+    Promise.all([svc.rotate(a.refresh), svc.rotate(a.refresh)])
   );
-  expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1);
-  expect(results.find(r => r.status === 'rejected')).toMatchObject({
-    reason: { code: 'REFRESH_CONFLICT' },
-  });
+  expect(first.refresh).toBe(second.refresh);
   expect(
     (
       await db.pool.query(
@@ -129,6 +163,21 @@ it('dos renovaciones bloqueadas producen un éxito y un conflicto', async () => 
       )
     ).rows[0].n
   ).toBe(1);
+});
+it('lo que la petición espera dentro del servidor no gasta el margen', async () => {
+  const a = await login(),
+    b = await svc.rotate(a.refresh);
+  now = new Date(now.getTime() + 3000);
+  const again = await race(
+    () => svc.rotate(a.refresh),
+    1,
+    () => {
+      now = new Date(now.getTime() + 3000);
+    }
+  );
+  expect(again.refresh).toBe(b.refresh);
+  // La misma llave, si llega ya fuera del margen, sigue siendo una repetición.
+  await expect(svc.rotate(a.refresh)).rejects.toMatchObject({ statusCode: 401 });
 });
 it('un error SQL revierte consumo y sucesor', async () => {
   const a = await login();
@@ -147,7 +196,7 @@ it('un error SQL revierte consumo y sucesor', async () => {
 it('la respuesta perdida no convierte la tolerancia en acceso permanente', async () => {
   const a = await login();
   await svc.rotate(a.refresh);
-  await expect(svc.rotate(a.refresh)).rejects.toMatchObject({ code: 'REFRESH_CONFLICT' });
+  await svc.rotate(a.refresh);
   now = new Date(now.getTime() + 5001);
   await expect(svc.rotate(a.refresh)).rejects.toMatchObject({ statusCode: 401 });
 });
@@ -289,6 +338,24 @@ it('solo identidad no revoca y una petición con versión antigua no cambia cont
       newPassword: 'Otra123',
     })
   ).rejects.toMatchObject({ statusCode: 401 });
+});
+it('cambiar el correo avisa a la dirección antigua, una vez al día por dirección', async () => {
+  const a = await login();
+  const old = (await db.pool.query('SELECT email FROM users')).rows[0].email;
+  const change = (email: string) =>
+    svc.updateAccount(readAccess(a.token, now), { currentPassword: password, email });
+  const queued = async () =>
+    (await db.pool.query("SELECT to_email FROM email_jobs WHERE kind='email_changed' ORDER BY id"))
+      .rows;
+  await change(old.toUpperCase());
+  expect(await queued()).toEqual([]);
+  await change('nuevo@example.test');
+  expect(await queued()).toEqual([{ to_email: old.toUpperCase() }]);
+  await change(old);
+  await change('nuevo@example.test');
+  expect((await queued()).map(row => row.to_email).sort()).toEqual(
+    [old.toUpperCase(), 'nuevo@example.test'].sort()
+  );
 });
 it('un digest anterior al último consumido revoca incluso dentro de 5000 ms', async () => {
   const a = await login();

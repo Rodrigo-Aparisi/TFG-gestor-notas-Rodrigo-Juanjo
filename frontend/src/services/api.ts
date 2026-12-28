@@ -15,9 +15,14 @@ import type {
   TemplateText,
   User,
 } from '../types';
-import { authEvents, emitSessionExpired, PRIVATE_SESSION_CLOSED_EVENT } from '../utils/authEvents';
+import {
+  authEvents,
+  emitSessionExpired,
+  emitSessionUnconfirmed,
+  PRIVATE_SESSION_CLOSED_EVENT,
+} from '../utils/authEvents';
 import { isSessionClosedError, sessionClosedError, tokenStore } from './tokenStore';
-import { endsSession } from './offline/phoneSession';
+import { endsSession, leavesUnconfirmed } from './offline/phoneSession';
 import { sessionVersion, synchronizeSession } from './sessionLifecycle';
 
 export interface NotePermission {
@@ -81,6 +86,7 @@ api.interceptors.request.use((config: SessionRequest) => {
     config.data &&
     typeof config.data === 'object' &&
     !(config.data instanceof FormData) &&
+    !(config.data instanceof Blob) &&
     /(?:^|\/)(?:notes|user-groups)(?:\/|$)/.test(config.url || '')
   ) {
     const data = { ...config.data };
@@ -145,6 +151,7 @@ api.interceptors.response.use(
     } catch (refreshError) {
       if (isSessionClosedError(refreshError) || outdated(original)) throw sessionClosedError();
       // Sin respuesta que mirar, quien ha hecho la petición la trata como lo que es: sin conexión.
+      if (leavesUnconfirmed(refreshError)) emitSessionUnconfirmed();
       if (!endsSession(refreshError))
         throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, original);
       authService.logout();

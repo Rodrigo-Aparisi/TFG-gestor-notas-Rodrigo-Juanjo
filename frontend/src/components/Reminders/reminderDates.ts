@@ -51,7 +51,7 @@ export const isDay = (text: string | null): text is string =>
 export const WEEKDAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 /** Las iniciales de la semana, con la X del miércoles. */
 export const LETTERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-const MONTHS = [
+export const MONTHS = [
   'enero',
   'febrero',
   'marzo',
@@ -156,6 +156,9 @@ export const noticeAt = (
 ): Date => {
   const { dateTime, hasTime } = dueOf(reminder);
   if (hasTime && !(reminder.hasTime && dateTime === reminder.dateTime)) return dateTime;
+  // Un día antes es a la misma hora de Madrid, como lo calcula el servidor: no siempre son 24 horas.
+  if (hasTime && reminder.noticeBefore === 1440)
+    return atTime(addDays(dayOf(dateTime), -1), timeOf(dateTime));
   return hasTime
     ? new Date(+dateTime - (reminder.noticeBefore ?? 60) * 60_000)
     : atTime(addDays(dayOf(dateTime), -(reminder.noticeBefore ?? 1)), '09:00');

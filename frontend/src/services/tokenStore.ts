@@ -50,6 +50,18 @@ export const sessionClosedError = (): Error => {
 export const isSessionClosedError = (error: unknown): boolean =>
   error instanceof Error && error.name === SESSION_CLOSED;
 
+const REFRESH_TIMEOUT = 'RefreshTimeoutError';
+
+// El servidor no ha contestado a tiempo: no dice si la sesión sigue viva o no.
+export const refreshTimeoutError = (): Error => {
+  const error = new Error('No se pudo renovar la sesión a tiempo');
+  error.name = REFRESH_TIMEOUT;
+  return error;
+};
+
+export const isRefreshTimeout = (error: unknown): boolean =>
+  error instanceof Error && error.name === REFRESH_TIMEOUT;
+
 // Logouts en curso (petición y limpieza local). El login los espera antes de enviar
 // credenciales, también los que empiecen mientras espera: así ni la limpieza ni la respuesta de
 // un logout (que borra la cookie del refresh token) caen sobre la sesión nueva. Cada logout está

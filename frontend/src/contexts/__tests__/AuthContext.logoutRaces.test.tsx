@@ -179,6 +179,72 @@ describe('logout while a token refresh is in flight', () => {
     expect(requestsTo('/auth/logout')).toHaveLength(1);
   });
 
+  const Private = () => (
+    <PrivateRoute>
+      <p>Página protegida</p>
+    </PrivateRoute>
+  );
+  const timeOut = () =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(15000);
+    });
+
+  it('keeps the session but shows nothing private while the startup refresh gets no answer', async () => {
+    vi.useFakeTimers();
+    renderWithSession(<Private />);
+    await waitFor(() => expect(requestsTo('/auth/refresh')).toHaveLength(1));
+    await timeOut();
+
+    // Que tarde no dice que la sesión haya acabado, pero tampoco que siga viva.
+    expect(screen.getByTestId('authenticated')).toHaveTextContent('yes');
+    expect(localStorage.getItem('user')).not.toBeNull();
+    expect(screen.getByText('Cargando...')).toBeInTheDocument();
+    expect(screen.queryByText('Página protegida')).toBeNull();
+
+    // Se vuelve a preguntar hasta que el servidor conteste.
+    await timeOut();
+    expect(requestsTo('/auth/refresh')).toHaveLength(3);
+    await act(async () => refreshReplies[2].resolve({ token: 'at-last' }));
+    expect(screen.getByText('Página protegida')).toBeInTheDocument();
+    expect(tokenStore.get()).toBe('at-last');
+  });
+
+  it.each([
+    ['comes back when the server renews the session', true],
+    ['closes when the server refuses the session', false],
+  ])('hides what is private when a refresh in use gets no answer, and %s', async (_end, alive) => {
+    vi.useFakeTimers();
+    const answer = mockTransport;
+    mockTransport = async config => {
+      if (config.url !== 'notes') return answer(config);
+      sent.push(config);
+      throw unauthorized(config);
+    };
+    const sessionExpired = vi.fn();
+    authEvents.addEventListener(SESSION_EXPIRED_EVENT, sessionExpired);
+    renderWithSession(<Private />);
+    await waitFor(() => expect(refreshReplies).toHaveLength(1));
+    await act(async () => refreshReplies[0].resolve({ token: 'boot-token' }));
+    expect(screen.getByText('Página protegida')).toBeInTheDocument();
+
+    const failed = api.get('notes').catch(error => error);
+    await timeOut();
+    expect(((await failed) as AxiosError).code).toBe(AxiosError.ERR_NETWORK);
+    expect(localStorage.getItem('user')).not.toBeNull();
+    expect(screen.queryByText('Página protegida')).toBeNull();
+    expect(screen.getByText('Cargando...')).toBeInTheDocument();
+
+    expect(refreshReplies).toHaveLength(3);
+    await act(async () =>
+      alive ? refreshReplies[2].resolve({ token: 'renewed' }) : refreshReplies[2].reject()
+    );
+    if (alive) expect(screen.getByText('Página protegida')).toBeInTheDocument();
+    else expect(screen.getByText('Redirigido a /login')).toBeInTheDocument();
+    expect(localStorage.getItem('user') !== null).toBe(alive);
+    expect(sessionExpired).toHaveBeenCalledTimes(alive ? 0 : 1);
+    authEvents.removeEventListener(SESSION_EXPIRED_EVENT, sessionExpired);
+  });
+
   it('sends the access token it has, and a 401 on logout does not start a refresh', async () => {
     mockTransport = async config => {
       sent.push(config);

@@ -368,7 +368,7 @@ describe('el editor', () => {
     await screen.findByRole('link', { name: /Compra/ });
     press('Nueva');
     await screen.findByRole('dialog', { name: 'Nombre de la plantilla' });
-    expect(screen.getByLabelText('Nombre')).toHaveFocus();
+    await waitFor(() => expect(screen.getByLabelText('Nombre')).toHaveFocus());
     write('Nombre', '  ');
     press('Hecho');
     expect(screen.getByRole('alert')).toHaveTextContent('Ponle un nombre');

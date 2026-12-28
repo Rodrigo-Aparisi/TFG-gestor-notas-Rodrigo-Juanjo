@@ -15,7 +15,33 @@ export const viaText = ({ sendPush, sendEmail }: Pick<Reminder, 'sendPush' | 'se
         ? 'Correo'
         : '';
 
-/** El círculo que completa. Mientras se guarda ya se ve cambiado. */
+/** El círculo que completa. */
+export function Tick({
+  name,
+  done,
+  onToggle,
+}: {
+  name: string;
+  done: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      className="reminder-check"
+      aria-checked={done}
+      aria-label={`Completar: ${name}`}
+      onClick={onToggle}
+    >
+      <span>
+        <FaCheck aria-hidden />
+      </span>
+    </button>
+  );
+}
+
+/** El de un recordatorio. Mientras se guarda ya se ve cambiado. */
 export function Check({
   reminder,
   busy,
@@ -25,20 +51,7 @@ export function Check({
   busy: boolean;
   onToggle: () => void;
 }) {
-  return (
-    <button
-      type="button"
-      role="checkbox"
-      className="reminder-check"
-      aria-checked={isPending(reminder) === busy}
-      aria-label={`Completar: ${reminder.title}`}
-      onClick={onToggle}
-    >
-      <span>
-        <FaCheck aria-hidden />
-      </span>
-    </button>
-  );
+  return <Tick name={reminder.title} done={isPending(reminder) === busy} onToggle={onToggle} />;
 }
 
 export interface RowActions {

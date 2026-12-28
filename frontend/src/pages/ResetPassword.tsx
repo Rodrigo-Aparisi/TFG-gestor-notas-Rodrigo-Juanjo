@@ -3,6 +3,7 @@ import React, { useState, useEffect, startTransition } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate, Link } from 'react-router-dom';
 import api from '../services/api';
+import { passkeysOn } from '../services/passkeySupport';
 import { closeSession } from '../services/sessionLifecycle';
 import { getResetToken, clearResetToken } from '../services/resetToken';
 import { hasMinLength } from '../utils/password';
@@ -30,6 +31,15 @@ const ResetPassword: React.FC = () => {
   const [message, setMessage] = useState('');
   const [isValidToken, setIsValidToken] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
+
+  const [withPasskeys, setWithPasskeys] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void passkeysOn().then(on => active && setWithPasskeys(on));
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Verificar validez del token al cargar
   useEffect(() => {
@@ -171,6 +181,7 @@ const ResetPassword: React.FC = () => {
             id="newPassword"
             type="password"
             placeholder="Ingresa tu nueva contraseña"
+            aria-describedby={withPasskeys ? 'reset-passkeys-warning' : undefined}
             {...register('newPassword', {
               required: 'La contraseña es requerida',
               validate: {
@@ -187,6 +198,12 @@ const ResetPassword: React.FC = () => {
           />
           {errors.newPassword && <span className="error">{errors.newPassword.message}</span>}
           <PasswordStrengthIndicator password={newPassword} show={newPassword.length > 0} />
+          {withPasskeys && (
+            <p id="reset-passkeys-warning">
+              Al cambiarla se quitarán las passkeys de tu cuenta. Podrás añadirlas otra vez en
+              Ajustes.
+            </p>
+          )}
         </div>
 
         <div className="form-group">

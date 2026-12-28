@@ -107,3 +107,54 @@ export async function cleanupResets(
 ): Promise<number> {
   return runBatches(() => cleanupResetBatch(db, clock, limit), limit, maxBatches);
 }
+/** Sin bloquear cuentas ni esperar: el reto que otro está gastando o borrando se salta. */
+export async function cleanupPasskeyChallenges(
+  db: Pool,
+  clock: () => Date = () => sessionClock.now(),
+  limit = 100,
+  maxBatches = 20
+): Promise<number> {
+  const work = async () =>
+    (
+      await db.query(
+        `DELETE FROM passkey_challenges WHERE digest IN (
+           SELECT digest FROM passkey_challenges WHERE expires_at<=$1
+            ORDER BY expires_at LIMIT $2 FOR UPDATE SKIP LOCKED
+         ) AND expires_at<=$1`,
+        [clock(), limit]
+      )
+    ).rowCount ?? 0;
+  return runBatches(work, limit, maxBatches);
+}
+
+/** Entradas que se quedaron en el código, y encendidos del segundo paso que nadie confirmó. */
+export async function cleanupSecondStepTickets(
+  db: Pool,
+  clock: () => Date = () => sessionClock.now(),
+  limit = 100,
+  maxBatches = 20
+): Promise<number> {
+  const setups = async () =>
+    (
+      await db.query(
+        `DELETE FROM second_steps WHERE user_id IN (
+           SELECT user_id FROM second_steps WHERE enabled_at IS NULL AND setup_expires_at<=$1
+            ORDER BY setup_expires_at LIMIT $2 FOR UPDATE SKIP LOCKED
+         ) AND enabled_at IS NULL AND setup_expires_at<=$1`,
+        [clock(), limit]
+      )
+    ).rowCount ?? 0;
+  const tickets = async () =>
+    (
+      await db.query(
+        `DELETE FROM second_step_tickets WHERE digest IN (
+           SELECT digest FROM second_step_tickets WHERE expires_at<=$1
+            ORDER BY expires_at LIMIT $2 FOR UPDATE SKIP LOCKED
+         ) AND expires_at<=$1`,
+        [clock(), limit]
+      )
+    ).rowCount ?? 0;
+  return (
+    (await runBatches(setups, limit, maxBatches)) + (await runBatches(tickets, limit, maxBatches))
+  );
+}

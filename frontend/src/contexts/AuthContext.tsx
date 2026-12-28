@@ -7,11 +7,17 @@ import { authService } from '../services/auth';
 import { phone } from '../services/offline/phone';
 import { push } from '../services/push';
 import { shared } from '../services/shared';
-import { endsSession, phoneSession } from '../services/offline/phoneSession';
+import { endsSession, leavesUnconfirmed, phoneSession } from '../services/offline/phoneSession';
 import { shown } from '../services/offline/store';
 import { tokenStore, isSessionClosedError, trackLogout } from '../services/tokenStore';
 import { beginLogout, closeSession, sessionVersion } from '../services/sessionLifecycle';
-import { authEvents, PRIVATE_SESSION_CLOSED_EVENT, TOKEN_UPDATED_EVENT } from '../utils/authEvents';
+import {
+  authEvents,
+  emitSessionExpired,
+  PRIVATE_SESSION_CLOSED_EVENT,
+  SESSION_UNCONFIRMED_EVENT,
+  TOKEN_UPDATED_EVENT,
+} from '../utils/authEvents';
 interface AuthContextType {
   user: User | null;
   token: string | null;
@@ -222,27 +228,43 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
   useEffect(() => {
     let cancelled = false;
-    const epoch = tokenStore.epoch();
-    const version = sessionVersion();
-    const current = () =>
-      !cancelled && epoch === tokenStore.epoch() && version === sessionVersion();
-    const bootstrap = async () => {
-      if (!localStorage.getItem('user')) {
-        setLoading(false);
-        return;
+    let checking = false;
+    // Pregunta al servidor hasta que diga si la sesión sigue viva. Cada intento tiene su plazo.
+    const check = async (starting: boolean) => {
+      if (checking) return;
+      checking = true;
+      const epoch = tokenStore.epoch();
+      const version = sessionVersion();
+      const current = () =>
+        !cancelled && epoch === tokenStore.epoch() && version === sessionVersion();
+      let unconfirmed = true;
+      while (unconfirmed && current()) {
+        try {
+          const value = await authService.refreshAccessToken();
+          unconfirmed = false;
+          if (current()) setTokenState(value);
+        } catch (error) {
+          unconfirmed = leavesUnconfirmed(error);
+          if (current() && !isSessionClosedError(error) && endsSession(error)) {
+            closeSession();
+            if (!starting) emitSessionExpired();
+          }
+        }
       }
-      try {
-        const value = await authService.refreshAccessToken();
-        if (current()) setTokenState(value);
-      } catch (error) {
-        if (current() && !isSessionClosedError(error) && endsSession(error)) closeSession();
-      } finally {
-        if (current()) setLoading(false);
-      }
+      checking = false;
+      if (current()) setLoading(false);
     };
-    void bootstrap();
+    const suspend = () => {
+      if (!localStorage.getItem('user')) return;
+      setLoading(true);
+      void check(false);
+    };
+    authEvents.addEventListener(SESSION_UNCONFIRMED_EVENT, suspend);
+    if (localStorage.getItem('user')) void check(true);
+    else setLoading(false);
     return () => {
       cancelled = true;
+      authEvents.removeEventListener(SESSION_UNCONFIRMED_EVENT, suspend);
     };
   }, []);
   return (

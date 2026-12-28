@@ -84,6 +84,16 @@ export function escapeLikeValue(value: string): string {
   return value.replace(/[%_\\]/g, '\\$&');
 }
 
+const ACCENTS = '[\\u0300-\\u036f]';
+
+/** Un texto sin mayúsculas ni tildes, para buscar como busca la web. */
+export const plain = (text: string): string =>
+  text.toLowerCase().normalize('NFD').replace(new RegExp(ACCENTS, 'g'), '');
+
+/** Lo mismo, dentro de una consulta. `expression` es SQL nuestro, nunca un valor de fuera. */
+export const plainSql = (expression: string): string =>
+  `regexp_replace(normalize(lower(${expression}),NFD),'${ACCENTS}','','g')`;
+
 /**
  * Construye la cláusula SET de un UPDATE parcial de forma segura.
  *

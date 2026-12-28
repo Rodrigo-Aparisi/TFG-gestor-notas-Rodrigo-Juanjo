@@ -152,6 +152,42 @@ describe('crear y leer', () => {
     expect(await found('\\')).toEqual(['C:\\fotos']);
   });
 
+  it('la búsqueda pide todas las palabras, en cualquier orden y entre título y descripción', async () => {
+    await make({ title: 'Viaje en avión', description: 'Con Ana' });
+    await make({ title: 'Viaje en tren' });
+    const found = async (text: string) => (await service.search(user, text)).map(r => r.title);
+    expect(await found('ana  avión viaje')).toEqual(['Viaje en avión']);
+    expect(await found('tren viaje')).toEqual(['Viaje en tren']);
+    expect(await found('viaje barco')).toEqual([]);
+  });
+
+  it('la búsqueda no distingue acentos y mira también los pasos y el nombre de la nota', async () => {
+    const note = async (title: string, content: string) =>
+      (
+        await db.pool.query<{ id: string }>(
+          'INSERT INTO notes(user_id,title,content) VALUES($1,$2,$3) RETURNING id',
+          [user, title, content]
+        )
+      ).rows[0].id;
+    await make({
+      title: 'Médico',
+      steps: [{ id: 'a', text: 'Llevar la radiografía', done: false }],
+    });
+    await make({ title: 'Repasar', noteId: await note('Física', 'Óptica') });
+    await make({ title: 'Leer', noteId: await note('', '\n\nCanción de cuna\nLetra') });
+    const found = async (text: string) => (await service.search(user, text)).map(r => r.title);
+    expect(await found('medico')).toEqual(['Médico']);
+    expect(await found('MÉDICO radiografia')).toEqual(['Médico']);
+    expect(await found('fisica')).toEqual(['Repasar']);
+    expect(await found('cancion')).toEqual(['Leer']);
+    expect(await found('optica')).toEqual([]);
+    expect(await found('done')).toEqual([]);
+    await db.pool.query('UPDATE notes SET is_deleted=true,deleted_at=now() WHERE user_id=$1', [
+      user,
+    ]);
+    expect(await found('fisica')).toEqual([]);
+  });
+
   it('los completados se leen por páginas, sin repetir ni saltar', async () => {
     for (const title of ['a', 'b', 'c']) {
       await service.setStatus(user, (await make({ title })).id, 2);

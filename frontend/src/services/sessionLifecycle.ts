@@ -1,7 +1,15 @@
-import { logoutsSettled, tokenStore } from './tokenStore';
+import { logoutsSettled, sessionClosedError, tokenStore } from './tokenStore';
 const VERSION = 'olympus.session.version';
 const LOGOUT = 'olympus.session.logout.';
 export const sessionVersion = (): string => localStorage.getItem(VERSION) || 'legacy';
+/** Ata un trabajo a la sesión de ahora: lo que devuelve falla si ya se ha cerrado o es otra. */
+export function sameSession(): () => void {
+  const version = sessionVersion();
+  const epoch = tokenStore.epoch();
+  return () => {
+    if (version !== sessionVersion() || epoch !== tokenStore.epoch()) throw sessionClosedError();
+  };
+}
 let localVersion = sessionVersion();
 export const localSessionVersion = (): string => localVersion;
 export function synchronizeSession(): boolean {

@@ -182,6 +182,8 @@ describe.each(['on', 'off'] as const)('capturar, con la copia del teléfono en %
     await inboxShown();
     await waitFor(() => expect(only()).toMatchObject({ content: 'llamar a Marta', inbox: true }));
     expect(await screen.findByText('llamar a Marta')).toBeInTheDocument();
+    // Nace en ella: marcarla después dejaría un rato en el que cerrarse la app la saca.
+    expect(api.server.calls).not.toContain('inbox');
   });
 
   it('la lista rápida se vuelve casillas', async () => {
@@ -205,6 +207,21 @@ describe.each(['on', 'off'] as const)('capturar, con la copia del teléfono en %
     await inboxShown();
     expect(await screen.findByText('Todo ordenado')).toBeInTheDocument();
     expect([...api.server.rows.keys()]).toEqual(['a', 'b']);
+  });
+});
+
+it('lo que se apunta de la nota rápida al cerrarse la app dice que es de la bandeja', async () => {
+  localStorage.setItem('olympus.phone.ana', 'on');
+  phone.activate('ana');
+  await phone.ready();
+  await show('/quick');
+  fireEvent.change(screen.getByLabelText('Texto'), { target: { value: 'llamar' } });
+  window.dispatchEvent(new Event('pagehide'));
+  const kept = Object.keys(localStorage).filter(key => key.startsWith('olympus.phone-last.ana.'));
+  expect(kept).toHaveLength(1);
+  expect(JSON.parse(localStorage.getItem(kept[0])!)).toMatchObject({
+    fields: { content: 'llamar' },
+    inbox: true,
   });
 });
 

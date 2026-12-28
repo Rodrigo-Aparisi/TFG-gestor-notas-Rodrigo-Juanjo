@@ -236,3 +236,49 @@ test('en el móvil, "atrás" cierra el recordatorio y avisa si hay algo sin guar
   await expect(editor).toHaveCount(0);
   await expect(page.getByText('Llevar la tarjeta')).toHaveCount(0);
 });
+
+test('en el móvil, la fecha escrita se entiende, se ve entera y se puede quitar', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  await loginUI(page, await createUser(request));
+  await page.goto('/reminders');
+  const field = page.getByRole('textbox', { name: 'Nuevo recordatorio' });
+  const more = page.getByRole('button', { name: 'Más opciones' });
+  const asText = page.getByRole('button', { name: 'Dejar la fecha como texto' });
+
+  const day = page.getByRole('button', { name: 'Día: Mañana, 09:00' });
+  await field.fill('Llamar al taller mañana a las 9');
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 640 });
+    const [fieldBox, dayBox, moreBox, textBox] = await Promise.all(
+      [field, day, more, asText].map(async one => (await one.boundingBox())!)
+    );
+    // La fecha y su x bajan a otra línea, y lo escrito conserva casi media pantalla
+    expect(fieldBox.width).toBeGreaterThan(width * 0.45);
+    expect(moreBox.y).toBeLessThan(dayBox.y);
+    expect(dayBox.y).toBeGreaterThanOrEqual(fieldBox.y + fieldBox.height);
+    expect(textBox.x).toBeGreaterThan(dayBox.x + dayBox.width);
+    expect(Math.min(textBox.width, textBox.height)).toBeGreaterThanOrEqual(44);
+    // El mes que se abre cabe en la pantalla
+    await day.click();
+    const month = (await page.getByRole('dialog', { name: 'Elegir día' }).boundingBox())!;
+    expect(month.x).toBeGreaterThanOrEqual(0);
+    expect(month.x + month.width).toBeLessThanOrEqual(width);
+    await page.keyboard.press('Escape');
+  }
+
+  await asText.click();
+  await expect(field).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Día: Hoy' })).toBeVisible();
+
+  await field.fill('Llamar al taller mañana a las 10');
+  const created = saved(page, 'POST');
+  await page.keyboard.press('Enter');
+  const reminder = (await (await created).json()).reminder;
+  expect(reminder).toMatchObject({ title: 'Llamar al taller', hasTime: true });
+  expect(madridDate(new Date(reminder.dateTime))).toBe(madridDate(inDays(1)));
+  expect(madridTime(new Date(reminder.dateTime))).toBe('10:00');
+  await expect(row(page, 'Llamar al taller')).toBeVisible();
+});
