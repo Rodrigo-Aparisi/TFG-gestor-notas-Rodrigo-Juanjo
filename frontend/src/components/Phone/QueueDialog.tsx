@@ -2,6 +2,7 @@ import React from 'react';
 import { usePhone } from '../../hooks/usePhone';
 import { useOpenOwnNote } from '../../hooks/useOpenNote';
 import type { Pending } from '../../services/offline/db';
+import { REOPEN_APP } from '../../utils/errorMessages';
 import { noteTitle } from '../../utils/noteTitle';
 import Dialog from '../Dialog';
 import { isClash } from './uploads';
@@ -27,8 +28,8 @@ export function QueueDialog({ onClose }: { onClose: () => void }) {
         <p>No queda nada por subir.</p>
       ) : progress?.locked ? (
         <p>
-          Está guardado en este dispositivo. Subirá cuando el iPhone deje usar tu sesión. Si tarda,
-          cierra la app y vuelve a abrirla.
+          Está guardado en este dispositivo. Subirá cuando el iPhone deje usar tu sesión.{' '}
+          {REOPEN_APP}
         </p>
       ) : !progress?.reachable ? (
         <p>

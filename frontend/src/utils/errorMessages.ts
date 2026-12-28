@@ -68,7 +68,9 @@ export const CODE_MESSAGES: Record<string, string> = {
 };
 
 export const NO_CONNECTION = 'No hay conexión. Comprueba tu internet e inténtalo de nuevo.';
-export const REOPEN_APP = 'Cierra la app y vuelve a abrirla.';
+/** Una propuesta, una plantilla o una nota compartida a medias solo están en memoria: cerrar las pierde. */
+export const REOPEN_APP =
+  'Si sigue así, copia lo que tengas sin guardar, cierra la app y vuelve a abrirla.';
 export const SESSION_LOCKED = `Este iPhone no deja usar ahora tu sesión guardada. ${REOPEN_APP}`;
 /** Una foto que ahora no se puede traer, según lo que falle. */
 export const photoLater = (locked: boolean) =>

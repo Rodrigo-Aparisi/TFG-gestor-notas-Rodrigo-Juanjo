@@ -14,6 +14,7 @@ import { cached, onServer, phone } from '../../../services/offline/phone';
 import { PhoneStore } from '../../../services/offline/store';
 import { closeSession } from '../../../services/sessionLifecycle';
 import { NoteReminders } from '../../Notes/NoteReminders';
+import { ProposeChange } from '../../Proposals/ProposeChange';
 import { SaveAsTemplate } from '../../Templates/SaveAsTemplate';
 import { OfflineStrip } from '../OfflineStrip';
 import { PhoneStrip } from '../PhoneStrip';
@@ -90,7 +91,7 @@ it('con el llavero cerrado los avisos hablan de la sesión, no de la conexión',
   expect(screen.getAllByText(TITLE)).toHaveLength(2);
   fireEvent.click(strip);
   expect(screen.getByRole('dialog')).toHaveTextContent(
-    'Está guardado en este dispositivo. Subirá cuando el iPhone deje usar tu sesión. Si tarda, cierra la app y vuelve a abrirla.'
+    'Está guardado en este dispositivo. Subirá cuando el iPhone deje usar tu sesión. Si sigue así, copia lo que tengas sin guardar, cierra la app y vuelve a abrirla.'
   );
   // Quien lo lee ya lo ha desbloqueado: pedírselo no le sirve.
   expect(document.body).not.toHaveTextContent(/conexión|desbloqu/i);
@@ -113,6 +114,27 @@ it.each([
   await open(screens);
   expect(await screen.findByText(/no deja usar ahora tu sesión guardada/)).toBeInTheDocument();
   expect(document.body).not.toHaveTextContent(/conexión/i);
+});
+
+it('una propuesta a medias solo está en memoria: antes de cerrar la app manda copiarla', async () => {
+  const from = { title: 'Compra', content: 'pan', reason: '' };
+  const draft = { ...from, content: 'pan y leche', version: 1, from };
+  const nothing = () => undefined;
+  await open(
+    <ProposeChange
+      place="shared"
+      noteId="n1"
+      owner="Ana"
+      draft={draft}
+      proposing={{ change: nothing, close: nothing, leave: nothing } as never}
+    />
+  );
+  expect(await screen.findByText(/Lo escrito sigue aquí/)).toHaveTextContent(
+    'Lo escrito sigue aquí. Este iPhone no deja usar ahora tu sesión guardada. Si sigue así, copia lo que tengas sin guardar, cierra la app y vuelve a abrirla.'
+  );
+  // Tampoco la franja de arriba, que se ve en todas las pantallas.
+  for (const advice of screen.getAllByText(/cierra la app/i))
+    expect(advice).toHaveTextContent(/copia lo que tengas sin guardar, cierra la app/);
 });
 
 it('lo que solo se puede hacer en el servidor falla con esa causa', async () => {

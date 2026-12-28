@@ -153,7 +153,7 @@ export function ProposeChange({
         )}
       </div>
       <div className="proposal-foot">
-        {offline && <p role="status">{whyNot} Lo escrito sigue aquí.</p>}
+        {offline && <p role="status">Lo escrito sigue aquí. {whyNot}</p>}
         {error && <p role="alert">{error}</p>}
         <button type="button" className="btn" disabled={busy} onClick={() => void leave()}>
           Cancelar

@@ -99,7 +99,7 @@ describe('getFriendlyErrorMessage', () => {
   it('si el iPhone no deja usar la sesión guardada lo dice, y no habla de internet', () => {
     const e = new AxiosError('La parte nativa no ha podido con la sesión', 'KEYCHAIN');
     expect(getFriendlyErrorMessage(e, 'Error al guardar')).toBe(
-      'Este iPhone no deja usar ahora tu sesión guardada. Cierra la app y vuelve a abrirla.'
+      'Este iPhone no deja usar ahora tu sesión guardada. Si sigue así, copia lo que tengas sin guardar, cierra la app y vuelve a abrirla.'
     );
   });
 
