@@ -29,7 +29,12 @@ const Trash: React.FC = () => {
   // Crear una versión simplificada de NotesGrid para la papelera
   const TrashNotesGrid = () => {
     if (trashNotes.length === 0) {
-      return <div className="no-notes">No hay notas en la papelera</div>;
+      return (
+        <div className="no-notes">
+          <p>No hay notas en la papelera</p>
+          <p>Lo que borres se queda aquí 30 días, por si lo quieres de vuelta.</p>
+        </div>
+      );
     }
 
     return (
@@ -73,6 +78,9 @@ const Trash: React.FC = () => {
     );
   };
 
+  // Vacía y ya cargada: sobran el aviso en rojo y un botón que no hace nada.
+  const empty = !isLoading && !trashError && trashNotes.length === 0;
+
   return (
     <div className="notes-layout">
       {/* Contenido principal */}
@@ -80,22 +88,24 @@ const Trash: React.FC = () => {
         {/* Encabezado de la papelera */}
         <h1 className="active-group-header">Papelera</h1>
 
-        <div className="trash-notice">
-          <div>
-            <p className="trash-notice-expiry">
-              Las notas que lleven más de 30 días en la papelera se eliminarán automáticamente.
-            </p>
-            <p>Al restaurar, la nota será privada. Tendrás que compartirla de nuevo.</p>
+        {!empty && (
+          <div className="trash-notice">
+            <div>
+              <p className="trash-notice-expiry">
+                Las notas que lleven más de 30 días en la papelera se eliminarán automáticamente.
+              </p>
+              <p>Al restaurar, la nota será privada. Tendrás que compartirla de nuevo.</p>
+            </div>
+            <button
+              onClick={handleEmptyTrash}
+              className="trash-button trash-button-danger btn-danger"
+              disabled={trashNotes.length === 0}
+            >
+              <FaTrash />
+              Vaciar papelera
+            </button>
           </div>
-          <button
-            onClick={handleEmptyTrash}
-            className="trash-button trash-button-danger btn-danger"
-            disabled={trashNotes.length === 0}
-          >
-            <FaTrash />
-            Vaciar papelera
-          </button>
-        </div>
+        )}
 
         {/* Grid de notas en papelera */}
         {isLoading ? (
