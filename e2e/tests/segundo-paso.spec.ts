@@ -103,7 +103,10 @@ for (const [name, viewport] of Object.entries({
     await off.getByLabel('Código de rescate').fill(rescue[2]);
     await off.getByRole('button', { name: 'Apagar el segundo paso' }).click();
     await expect(section.getByRole('button', { name: 'Encender el segundo paso' })).toBeVisible();
+    // `loginUI` cambia de página: si la salida no ha llegado al servidor, la sesión sigue abierta
+    const out = page.waitForResponse(r => r.url().endsWith('/api/auth/logout'));
     await logoutUI(page);
+    expect((await out).status()).toBe(200);
     await loginUI(page, user);
     await expect(page).toHaveURL(/\/notes$/);
   });
