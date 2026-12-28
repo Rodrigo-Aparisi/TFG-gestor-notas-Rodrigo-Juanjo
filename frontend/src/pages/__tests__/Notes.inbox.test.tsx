@@ -101,13 +101,16 @@ describe.each(['on', 'off'] as const)('la bandeja, con la copia del teléfono en
 
   it('no se mezcla con Todas, pero avisa y la búsqueda la encuentra', async () => {
     await show('/notes');
-    const strip = await screen.findByRole('link', { name: /1 cosa en la bandeja/ });
+    const notice = () => screen.queryByRole('link', { name: /1 cosa en la bandeja/ });
+    await waitFor(() => expect(notice()).toBeInTheDocument());
     expect(cards().sort()).toEqual(['a', 'b']);
     fireEvent.change(screen.getByLabelText('Buscar en notas'), { target: { value: 'temprano' } });
     const found = await screen.findByRole('region', { name: 'En la bandeja' });
     expect(within(found).getByRole('button', { name: 'Panadería' })).toBeInTheDocument();
+    // Mientras se busca, el aviso no se pone delante de lo encontrado; al borrar vuelve.
+    expect(notice()).toBeNull();
     fireEvent.change(screen.getByLabelText('Buscar en notas'), { target: { value: '' } });
-    fireEvent.click(strip);
+    fireEvent.click(notice()!);
     expect(await screen.findByRole('heading', { name: 'Bandeja' })).toBeInTheDocument();
     expect(cards()).toEqual(['x']);
     expect(screen.getByTestId('where').textContent).toBe('?group=inbox');

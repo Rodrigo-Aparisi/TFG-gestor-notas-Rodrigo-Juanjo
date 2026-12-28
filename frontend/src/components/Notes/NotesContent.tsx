@@ -146,9 +146,10 @@ const NotesContent: React.FC<NotesContentProps> = ({
 
       <InstallNotice />
       <PhoneStrip />
-      <ProposalsStrip />
-      {activeGroup === 'main' && count > 0 && (
-        <Link to="/notes?group=inbox" className="phone-strip">
+      {/* Mientras se busca, los avisos no se ponen delante de lo encontrado */}
+      {!filters.searchText && <ProposalsStrip />}
+      {activeGroup === 'main' && count > 0 && !filters.searchText && (
+        <Link to="/notes?group=inbox" className="phone-strip inbox-strip">
           <FaInbox aria-hidden />
           <span>{count === 1 ? '1 cosa' : `${count} cosas`} en la bandeja</span>
           <b>Ordenar</b>

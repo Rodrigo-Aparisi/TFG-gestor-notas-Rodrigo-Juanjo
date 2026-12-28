@@ -13,9 +13,12 @@ export function FolderStrip({ captured = 0 }: { captured?: number }) {
   // La carpeta abierta, a la vista aunque esté al final de la tira.
   useEffect(() => {
     const chosen = strip.current?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (strip.current && chosen)
-      strip.current.scrollLeft =
-        chosen.offsetLeft - (strip.current.clientWidth - chosen.offsetWidth) / 2;
+    if (!strip.current || !chosen) return;
+    // Si la elegida ya se ve entera desde el principio, la fila no se mueve: no se corta la primera.
+    const fits = chosen.offsetLeft + chosen.offsetWidth <= strip.current.clientWidth;
+    strip.current.scrollLeft = fits
+      ? 0
+      : chosen.offsetLeft - (strip.current.clientWidth - chosen.offsetWidth) / 2;
   }, [activeGroup, own.length]);
 
   return (

@@ -94,3 +94,37 @@
     min-height: 44px;
   }
 }
+
+/* En el teléfono todo va en una fila, para que la primera nota quede más arriba: del orden queda la flecha */
+@media (max-width: 560px) {
+  :where(.notes-layout) .note-sort-container,
+  :where(.notes-layout) .sort-buttons {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  :where(.notes-layout) .search-container {
+    flex: 1 1 0;
+  }
+
+  :where(.notes-layout) .search-input:placeholder-shown {
+    padding-right: 8px;
+    text-overflow: ellipsis;
+  }
+
+  :where(.notes-layout) .sort-name {
+    display: none;
+  }
+
+  :where(.notes-layout) .sort-buttons :is(.action-menu-button, .date-filter-button, .view-button) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+
+  :where(.notes-layout) .sort-buttons .date-filter-container {
+    display: flex;
+  }
+}
