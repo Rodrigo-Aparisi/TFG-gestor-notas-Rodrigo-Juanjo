@@ -56,6 +56,15 @@ final class RecorridoTests: XCTestCase {
         settle("recorrido-12-tumbado")
     }
 
+    /// El flujo la corre aparte: deja la app fuera de la cuenta.
+    func testCerrarSesion() {
+        openMenu()
+        web("Cerrar sesión").tap()
+        XCTAssertTrue(olympus.webViews.secureTextFields.firstMatch.waitForExistence(timeout: 30), "No sale el formulario")
+        XCTAssertFalse(web("Nueva nota").exists, "Siguen las notas a la vista")
+        capture("sesion-cerrada")
+    }
+
     /// El botón dice también dónde estás: "Más: Papelera".
     private func openMenu() {
         let more = matching(NSPredicate(format: "label == 'Más' OR label BEGINSWITH 'Más: '"))

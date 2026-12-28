@@ -22,10 +22,12 @@ pide() { curl -fsS -H 'Content-Type: application/json' -H 'X-Requested-With: XML
 pide "$api/auth/register" -o /dev/null \
   -d "{\"username\":\"$PRUEBA_USUARIO\",\"email\":\"$PRUEBA_CORREO\",\"password\":\"$PRUEBA_CLAVE\"}"
 llave=$(pide "$api/auth/login" -d "{\"email\":\"$PRUEBA_CORREO\",\"password\":\"$PRUEBA_CLAVE\"}" | jq -er .token)
-pide "$api/notes" -o /dev/null -H "Authorization: Bearer $llave" \
-  -d "{\"title\":\"$PRUEBA_NOTA\",\"content\":\"Escrita en el servidor y leída desde la app.\"}"
-# Si el servidor no puede guardar imágenes, mejor saberlo aquí que tras media hora de simulador.
-curl -sS --fail-with-body "$api/notes/upload-image" -H 'X-Requested-With: XMLHttpRequest' \
+nota=$(pide "$api/notes" -H "Authorization: Bearer $llave" \
+  -d "{\"title\":\"$PRUEBA_NOTA\",\"content\":\"Escrita en el servidor y leída desde la app.\"}" | jq -er .note.id)
+# La nota lleva una foto, para ver que la app también la enseña. Y si el servidor no puede guardarlas, mejor saberlo
+# aquí que tras media hora de simulador.
+foto=$(curl -sS --fail-with-body "$api/notes/upload-image" -H 'X-Requested-With: XMLHttpRequest' \
   -H 'Origin: capacitor://localhost' -H "Authorization: Bearer $llave" \
-  -F 'image=@../frontend/public/sandalias_aladas.png;type=image/png' >/dev/null
+  -F 'image=@../frontend/public/sandalias_aladas.png;type=image/png' | jq -er .attachment.id)
+pide "$api/notes/$nota/attachments" -o /dev/null -H "Authorization: Bearer $llave" -d "{\"attachmentId\":\"$foto\"}"
 echo "Servidor listo"

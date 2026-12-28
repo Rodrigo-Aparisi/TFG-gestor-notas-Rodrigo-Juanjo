@@ -5,6 +5,7 @@ import Capacitor
 final class OlympusViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(SharedInboxPlugin())
+        bridge?.registerPluginInstance(AppSessionPlugin())
     }
 }
 

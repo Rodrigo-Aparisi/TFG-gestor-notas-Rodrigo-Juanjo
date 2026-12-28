@@ -18,6 +18,8 @@
 		9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E846302683BC004C1ED7 /* CapacitorView.swift */; };
 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
 		0A5C0011302700000000A001 /* SharedInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A5C0001302700000000A001 /* SharedInbox.swift */; };
+		0A5C0011302700000000C001 /* AppSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A5C0001302700000000C001 /* AppSession.swift */; };
+		0A5C0011302700000000C002 /* SessionKeeper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A5C0001302700000000C002 /* SessionKeeper.swift */; };
 		0A5C0012302700000000A001 /* SharedBox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A5C0003302700000000A001 /* SharedBox.swift */; };
 		0A5C0013302700000000A001 /* SharedBox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A5C0003302700000000A001 /* SharedBox.swift */; };
 		0A5C0014302700000000A001 /* IncomingShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A5C0004302700000000A001 /* IncomingShare.swift */; };
@@ -71,6 +73,8 @@
 		9575E846302683BC004C1ED7 /* CapacitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacitorView.swift; sourceTree = "<group>"; };
 		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		0A5C0001302700000000A001 /* SharedInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedInbox.swift; sourceTree = "<group>"; };
+		0A5C0001302700000000C001 /* AppSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSession.swift; sourceTree = "<group>"; };
+		0A5C0001302700000000C002 /* SessionKeeper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionKeeper.swift; sourceTree = "<group>"; };
 		0A5C0002302700000000A001 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		0A5C0003302700000000A001 /* SharedBox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedBox.swift; sourceTree = "<group>"; };
 		0A5C0004302700000000A001 /* IncomingShare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IncomingShare.swift; sourceTree = "<group>"; };
@@ -139,6 +143,8 @@
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				9575E848302683D5004C1ED7 /* SceneDelegate.swift */,
 				0A5C0001302700000000A001 /* SharedInbox.swift */,
+				0A5C0001302700000000C001 /* AppSession.swift */,
+				0A5C0001302700000000C002 /* SessionKeeper.swift */,
 				0A5C0002302700000000A001 /* App.entitlements */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
@@ -325,6 +331,8 @@
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
 				0A5C0012302700000000A001 /* SharedBox.swift in Sources */,
 				0A5C0011302700000000A001 /* SharedInbox.swift in Sources */,
+				0A5C0011302700000000C001 /* AppSession.swift in Sources */,
+				0A5C0011302700000000C002 /* SessionKeeper.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

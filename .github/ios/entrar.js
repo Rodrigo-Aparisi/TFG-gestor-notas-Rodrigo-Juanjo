@@ -27,6 +27,7 @@
   };
   let enviado = false;
   let vista = false;
+  let foto = false;
   let abierta = false;
   let sinConexion = false;
   // Antes de que nada saque el teclado: abrir una nota ya puede hacerlo.
@@ -35,7 +36,8 @@
     const form = document.querySelector('.form-box.login');
     const correo = form?.querySelector('input[name="email"]');
     const clave = form?.querySelector('input[name="password"]');
-    if (!enviado && correo && clave) {
+    // Si en esta misma apertura ya se han visto las notas, es que alguien ha cerrado la sesión: no se vuelve a entrar.
+    if (!enviado && !vista && correo && clave) {
       enviado = true;
       escribe(correo, '__CORREO__');
       escribe(clave, '__CLAVE__');
@@ -58,6 +60,12 @@
         localStorage.setItem('prueba-ios', 'hecha');
         setTimeout(() => document.querySelector('.note-open').click(), 20000);
       }
+    }
+    // La foto de la nota la trae la web con la llave de la sesión: el servidor no la da a cualquiera.
+    const miniatura = document.querySelector('img.note-thumb.loaded');
+    if (!foto && vista && miniatura?.naturalWidth) {
+      foto = true;
+      di(`foto vista ${new URL(miniatura.src).protocol}`);
     }
     // La segunda vez que se abre la app el servidor está apagado: la nota sale de la copia del teléfono.
     if (vista && !sinConexion && document.body.innerText.includes('Sin conexión')) {
