@@ -367,12 +367,16 @@ export function createPushJobs(db: Pool, clock: () => Date = () => sessionClock.
 
     /**
      * Quita lo que ya no va a salir y lo viejo. Los trabajos de recordatorio no se tocan: su fila es
-     * la que dice si ese aviso ya salió. Los demás guardan 30 días que esa nota ya avisó.
+     * la que dice si ese aviso ya salió. Los demás guardan 30 días que esa nota ya avisó. El de una
+     * nota que se repite, vencido pero que ya llegó a algún aparato, se queda mientras dure esa
+     * entrega: sin él, moverla a una hora posterior del mismo día la avisaría otra vez.
      */
     async cleanUp(now = clock()): Promise<void> {
       await db.query(
-        `DELETE FROM push_jobs WHERE kind<>'reminder' AND (lease_until IS NULL OR lease_until<=$1)
-           AND ((sent_at IS NULL AND deadline_at<=$1) OR created_at<$1::timestamptz-interval '30 days')`,
+        `DELETE FROM push_jobs j WHERE kind<>'reminder' AND (lease_until IS NULL OR lease_until<=$1)
+           AND ((sent_at IS NULL AND deadline_at<=$1 AND NOT (kind='template' AND EXISTS(
+               SELECT 1 FROM push_deliveries p WHERE p.job_id=j.id AND p.sent_at IS NOT NULL)))
+             OR created_at<$1::timestamptz-interval '30 days')`,
         [now]
       );
       await db.query('DELETE FROM push_deliveries WHERE expires_at<=$1', [now]);

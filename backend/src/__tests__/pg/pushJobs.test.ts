@@ -392,4 +392,20 @@ describe('notas que se repiten', () => {
     expect(await morning(at('17:00'))).toEqual([]);
     expect(await morning(at('17:00', 16))).toHaveLength(2);
   });
+
+  it('si ya llegó a un aparato, la limpieza del vencido tampoco deja repetirlo a otra hora', async () => {
+    await device('movil');
+    await device('tableta');
+    await template("'daily',NULL,'08:00'");
+    answers = { tableta: 'failed' };
+    expect(await morning(at('07:00'))).toHaveLength(2);
+    // A las doce horas vence con la tableta sin recibirlo, y la ronda limpia.
+    expect(await morning(at('19:01'))).toEqual([]);
+    await db.pool.query("UPDATE note_templates SET repeat_time='21:00',repeat_since=$1", [
+      at('19:05'),
+    ]);
+    answers = {};
+    expect(await morning(at('20:00'))).toEqual([]);
+    expect(await morning(at('20:00', 16))).toHaveLength(2);
+  });
 });
