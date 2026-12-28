@@ -95,7 +95,7 @@ it('enseña las que esperan y lo hecho, y de la lista se pasa a cada una', async
   show();
   const waiting = await screen.findByRole('list', { name: 'Esperan' });
   expect(within(waiting).getAllByRole('listitem')).toHaveLength(2);
-  expect(waiting).toHaveTextContent('Entran 2 líneas, sale 1');
+  expect(waiting).toHaveTextContent('Añade 2 líneas, quita 1');
   expect(screen.getByRole('list', { name: 'Hecho hace poco' })).toHaveTextContent('Lo hizo Claude');
   await userEvent.click(within(waiting).getByRole('link', { name: /Ideas/ }));
   expect(await screen.findByRole('heading', { name: 'Ideas' })).toHaveFocus();
@@ -107,7 +107,7 @@ it('la de otra persona dice quién es, en la lista y al mirarla', async () => {
   lists.waiting = [proposal({ by: 'person', name: 'Marta', reason: null })];
   show();
   const waiting = await screen.findByRole('list', { name: 'Esperan' });
-  expect(waiting).toHaveTextContent('Marta propone: Entran 2 líneas');
+  expect(waiting).toHaveTextContent('Marta propone: Añade 2 líneas');
   await userEvent.click(within(waiting).getByRole('link'));
   expect(await screen.findByText(/^Marta, /)).toBeInTheDocument();
   expect(screen.queryByText(/asistente/)).toBeNull();

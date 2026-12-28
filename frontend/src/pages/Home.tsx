@@ -372,24 +372,38 @@ const Home: React.FC = () => {
 
       {/* Get Started Section */}
       <section className="get-started-section" ref={getStartedRef}>
-        <h2>¿Listo para empezar?</h2>
-        <p>Crea tu cuenta y empieza a organizar tus notas</p>
-        <div className="action-buttons">
-          <button
-            className="primary-button btn-primary"
-            onClick={() => navigate('/login')}
-            aria-label="Iniciar sesión en la aplicación"
-          >
-            Iniciar Sesión
-          </button>
-          <button
-            className="secondary-button"
-            onClick={() => navigate('/login?mode=register')}
-            aria-label="Registrarse en la aplicación"
-          >
-            Registrarse
-          </button>
-        </div>
+        {authService.isAuthenticated() ? (
+          <>
+            <h2>Tus notas te esperan</h2>
+            <p>Ya has iniciado sesión en este dispositivo</p>
+            <div className="action-buttons">
+              <button className="primary-button btn-primary" onClick={() => navigate('/notes')}>
+                Ir a mis notas
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <h2>¿Listo para empezar?</h2>
+            <p>Crea tu cuenta y empieza a organizar tus notas</p>
+            <div className="action-buttons">
+              <button
+                className="primary-button btn-primary"
+                onClick={() => navigate('/login')}
+                aria-label="Iniciar sesión en la aplicación"
+              >
+                Iniciar Sesión
+              </button>
+              <button
+                className="secondary-button"
+                onClick={() => navigate('/login?mode=register')}
+                aria-label="Registrarse en la aplicación"
+              >
+                Registrarse
+              </button>
+            </div>
+          </>
+        )}
       </section>
     </div>
   );

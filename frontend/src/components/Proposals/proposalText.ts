@@ -51,8 +51,8 @@ export function proposalSummary(proposal: Proposal): string {
   if (!lines) return 'Cambia casi todo el texto';
   const [come, go] = [count(lines, 'in'), count(lines, 'out')];
   const parts = [
-    come && `${come === 1 ? 'entra' : 'entran'} ${come} ${come === 1 ? 'línea' : 'líneas'}`,
-    go && `${go === 1 ? 'sale' : 'salen'} ${go}${come ? '' : go === 1 ? ' línea' : ' líneas'}`,
+    come && `añade ${come} ${come === 1 ? 'línea' : 'líneas'}`,
+    go && `quita ${go}${come ? '' : go === 1 ? ' línea' : ' líneas'}`,
     title !== base.title && title !== note?.title && 'cambia el título',
   ].filter(Boolean);
   return upperFirst(parts.join(', ') || 'la nota ya está así');
