@@ -347,6 +347,18 @@
     display: none;
   }
 
+  /* El borde derecho se apaga mientras quedan secciones por ver: la tira sigue hacia ese lado. */
+  :where(.settings-page) .settings-sidebar::after {
+    content: '';
+    position: sticky;
+    right: -1rem;
+    flex: none;
+    width: 3rem;
+    margin-right: -1rem;
+    background: linear-gradient(to right, transparent, var(--color-page) 70%);
+    pointer-events: none;
+  }
+
   :where(.settings-page) .settings-menu-button {
     flex: none;
     min-height: 44px;

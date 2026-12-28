@@ -184,10 +184,17 @@ const Settings = () => {
         if (seen.length) setActiveSection(seen[seen.length - 1]);
       });
     };
+    // Si la persona mueve la página por su cuenta, la sección elegida deja de mandar.
+    const free = () => {
+      chosenUntil.current = 0;
+    };
+    const moves = ['wheel', 'touchmove', 'keydown'] as const;
     window.addEventListener('scroll', mark, { capture: true, passive: true });
+    moves.forEach(name => window.addEventListener(name, free, { passive: true }));
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener('scroll', mark, { capture: true });
+      moves.forEach(name => window.removeEventListener(name, free));
     };
   }, [menuIds]);
 

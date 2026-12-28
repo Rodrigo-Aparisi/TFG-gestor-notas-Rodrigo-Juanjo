@@ -127,4 +127,11 @@
   :where(.notes-layout) .sort-buttons .date-filter-container {
     display: flex;
   }
+
+  /* Mientras se busca, lo escrito tiene que caber: el orden y la vista vuelven al borrar. */
+  :where(.notes-layout)
+    .note-sort-container:has(.search-input:not(:placeholder-shown))
+    :is(.sort-dropdown, .view-button) {
+    display: none;
+  }
 }

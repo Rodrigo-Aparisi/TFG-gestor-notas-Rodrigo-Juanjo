@@ -325,8 +325,10 @@ function decorate(view: EditorView): { all: DecorationSet; marks: DecorationSet 
   // Las pistas son para quien va a escribir una nota: al poner el cursor se quitan.
   const hints = !part && !state.readOnly;
   // Un apartado sigue sin nada si hasta el título siguiente (o el final) solo hay líneas vacías.
+  // Mira como mucho 200 líneas: una nota con miles de líneas vacías no se repasa entera al escribir.
   const emptyPart = (number: number) => {
-    for (let at = number; at <= state.doc.lines; at++) {
+    const last = Math.min(state.doc.lines, number + 200);
+    for (let at = number; at <= last; at++) {
       const text = state.doc.line(at).text;
       if (text.trim()) return parseLine(text).kind === 'heading';
     }

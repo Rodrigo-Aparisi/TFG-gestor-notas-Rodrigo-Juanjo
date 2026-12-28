@@ -32,7 +32,7 @@ const Trash: React.FC = () => {
       return (
         <div className="no-notes">
           <p>No hay notas en la papelera</p>
-          <p>Lo que borres se queda aquí 30 días, por si lo quieres de vuelta.</p>
+          <p>Tus notas borradas se quedan aquí 30 días, por si las quieres de vuelta.</p>
         </div>
       );
     }
