@@ -69,18 +69,28 @@ final class CompartirTests: XCTestCase {
     private func assertArrived(capture name: String) {
         let notice = olympus.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS '1 captura guardada en la bandeja'")).firstMatch
-        dismissSystemAlert()
-        XCTAssertTrue(notice.waitForExistence(timeout: 60), "No ha llegado a la bandeja")
+        // El aviso dura 4 segundos: se mira desde el principio, también mientras se quita un cartel de Fotos.
+        let limit = Date(timeIntervalSinceNow: 60)
+        var arrived = notice.exists
+        while !arrived && Date() < limit {
+            if refuseAlert.exists { refuseAlert.tap() }
+            arrived = notice.waitForExistence(timeout: 1)
+        }
+        XCTAssertTrue(arrived, "No ha llegado a la bandeja")
         capture(name)
+        dismissSystemAlert()
         // Que dé tiempo a mandarlo al servidor antes de que la prueba cierre la app.
         Thread.sleep(forTimeInterval: 8)
     }
 
     /// Fotos pide permiso para avisar cuando le parece, y su cartel puede salir encima de Olympus.
-    private func dismissSystemAlert() {
-        let refuse = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons
+    private var refuseAlert: XCUIElement {
+        XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons
             .matching(NSPredicate(format: "label IN %@", ["Don’t Allow", "Don't Allow", "No permitir"])).firstMatch
-        if refuse.waitForExistence(timeout: 3) { refuse.tap() }
+    }
+
+    private func dismissSystemAlert() {
+        if refuseAlert.waitForExistence(timeout: 3) { refuseAlert.tap() }
     }
 
     private func element(_ label: String, in place: XCUIElement) -> XCUIElement {
