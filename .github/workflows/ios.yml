@@ -52,6 +52,12 @@ jobs:
         run: |
           xcodebuild -version
           xcrun simctl list devices available
+      # Lo primero, porque tarda poco: lo compartido por una cuenta no puede acabar en otra.
+      - name: Lo compartido no cambia de cuenta
+        timeout-minutes: 5
+        run: |
+          swiftc -o "$RUNNER_TEMP/cuentas" frontend/ios/App/Compartido/SharedBox.swift .github/ios/cuentas/main.swift
+          "$RUNNER_TEMP/cuentas"
       - name: Dependencias
         working-directory: frontend
         run: npm ci
