@@ -8,14 +8,15 @@ import { MediaKind, uuid, visibleAttachments } from '../media/registry';
 import { openCanonical } from '../media/files';
 import { Router } from 'express';
 import exportRoutes from '../export/route';
-import { checkMediaSession } from '../media/session';
+import { checkAppMediaSession, checkMediaSession } from '../media/session';
 const router = Router();
-router.use(checkMediaSession());
+// Exportar pide la cookie: el token de la app solo abre imágenes sueltas.
+router.use('/export', checkMediaSession(), uploadsLimiter, exportRoutes);
+router.use(checkAppMediaSession());
 router.use(uploadsLimiter);
 router.get('/session', (_req, res) => {
   res.status(204).end();
 });
-router.use('/export', exportRoutes);
 for (const kind of ['notes', 'group-notes', 'profiles', 'pending'] as MediaKind[]) {
   router.get(`/${kind}/:contextId/attachments/:attachmentId`, async (req, res) => {
     let file: Awaited<ReturnType<typeof openCanonical>> | undefined;

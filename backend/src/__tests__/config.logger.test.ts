@@ -49,6 +49,20 @@ describe('logger redactSensitive format', () => {
     spy.mockRestore();
   });
 
+  it('redacts the app session key (refresh)', () => {
+    jest.resetModules();
+    const { logger } = jest.requireActual('../config/logger');
+
+    const spy = jest.spyOn(logger.transports[0], 'write').mockImplementation(() => true);
+
+    logger.error('request failed', { body: { refresh: 'llave-de-la-app' } });
+
+    expect(spy).toHaveBeenCalled();
+    expect(JSON.stringify(spy.mock.calls[0][0])).not.toContain('llave-de-la-app');
+
+    spy.mockRestore();
+  });
+
   it('redacts sensitive fields in nested objects', () => {
     jest.resetModules();
     const { logger } = jest.requireActual('../config/logger');

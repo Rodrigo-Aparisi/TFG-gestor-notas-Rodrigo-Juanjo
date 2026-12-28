@@ -65,17 +65,42 @@ export const register = async (
   }
 };
 
+/** Lo que se cuenta de una entrada. La llave de renovar no va aquí: la web la lleva en su cookie. */
+export const enteredBody = (opened: OpenedSession) => ({
+  success: true,
+  message: 'Login exitoso',
+  token: opened.token,
+  user: { ...opened.user, profile_image: getProfileImageUrl(opened.user.profile_image) },
+  settings: opened.settings,
+});
+
 /** La respuesta de una entrada, venga de la contraseña o de una passkey. */
 export function sendSession(res: Response, opened: OpenedSession): void {
   setSessionCookies(res, opened.refresh, opened.media, opened.expiresAt, opened.issuedAt);
   log.auth('Login exitoso');
-  res.json({
-    success: true,
-    message: 'Login exitoso',
-    token: opened.token,
-    user: { ...opened.user, profile_image: getProfileImageUrl(opened.user.profile_image) },
-    settings: opened.settings,
-  });
+  res.json(enteredBody(opened));
+}
+
+/** La contraseña es buena pero falta el código: nada de cookies ni token todavía. */
+export function askSecondStep(res: Response, error: SecondStepRequiredError): void {
+  const { message, code, ticket, expiresIn } = error;
+  res.set('Cache-Control', 'no-store');
+  res
+    .status(error.statusCode)
+    .json({ success: false, error: { message, code }, ticket, expiresIn });
+}
+
+export function noteFailedLogin(error: unknown): void {
+  if ((error as { code?: string })?.code === 'INVALID_CREDENTIALS') {
+    log.security('Intento de login fallido', { reason: 'credentials_invalid' });
+  }
+}
+
+export function answerRefreshError(res: Response, error: unknown, next: NextFunction): void {
+  if ((error as { code?: string })?.code === 'REFRESH_CONFLICT') {
+    res.setHeader('Retry-After', '1');
+  }
+  next(error);
 }
 
 export const login = async (
@@ -91,17 +116,10 @@ export const login = async (
     sendSession(res, await sessions.login(email, password));
   } catch (error) {
     if (error instanceof SecondStepRequiredError) {
-      // La contraseña es buena pero falta el código: nada de cookies ni token todavía.
-      const { message, code, ticket, expiresIn } = error;
-      res.set('Cache-Control', 'no-store');
-      res
-        .status(error.statusCode)
-        .json({ success: false, error: { message, code }, ticket, expiresIn });
+      askSecondStep(res, error);
       return;
     }
-    if ((error as { code?: string })?.code === 'INVALID_CREDENTIALS') {
-      log.security('Intento de login fallido', { reason: 'credentials_invalid' });
-    }
+    noteFailedLogin(error);
     next(error);
   }
 };
@@ -119,10 +137,7 @@ export const refreshAccessToken = async (
     setSessionCookies(res, result.refresh, result.media, result.expiresAt, result.issuedAt);
     res.json({ success: true, message: 'Token renovado exitosamente', token: result.token });
   } catch (error) {
-    if ((error as { code?: string })?.code === 'REFRESH_CONFLICT') {
-      res.setHeader('Retry-After', '1');
-    }
-    next(error);
+    answerRefreshError(res, error, next);
   }
 };
 export const logout = async (req: Request, res: Response, next: NextFunction): Promise<void> => {

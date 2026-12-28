@@ -5,6 +5,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import authRoutes from './routes/auth';
+import appSessionRoutes from './routes/appSession';
 import mediaRoutes from './routes/media';
 import { mediaResponses } from './media/responses';
 import notesRoutes from './routes/noteRoutes';
@@ -83,6 +84,9 @@ export function createApp(
       res.set('Cache-Control', 'private, no-store').status(404).end();
     }
   );
+
+  // Antes de CORS: la llama la parte nativa de la app de iPhone y ninguna página debe poder leerla.
+  app.use('/api/auth/app', appSessionRoutes);
 
   // CORS: always active; allowed origins controlled via ALLOWED_ORIGINS env var
   const allowedOrigins = csrfOrigins();

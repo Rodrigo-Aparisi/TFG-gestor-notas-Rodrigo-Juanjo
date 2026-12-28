@@ -26,6 +26,22 @@ export function csrfOrigins(): string[] {
       return s;
     });
 }
+/** Para las rutas que solo usa la app de iPhone, sea cual sea el método. */
+export function requireAppOrigin(req: Request, res: Response, next: NextFunction): void {
+  if (!fromApp(req)) {
+    originDenied(res);
+    return;
+  }
+  next();
+}
+export const fromApp = (req: Request): boolean =>
+  req.headers.origin === IOS_APP_ORIGIN && csrfOrigins().includes(IOS_APP_ORIGIN);
+function originDenied(res: Response): void {
+  res.status(403).json({
+    error: { message: 'Origen no permitido', code: 'CSRF_ORIGIN_DENIED' },
+    code: 'CSRF_ORIGIN_DENIED',
+  });
+}
 export function requireXRequestedWith(req: Request, res: Response, next: NextFunction): void {
   if (SAFE_METHODS.has(req.method)) {
     next();
@@ -43,10 +59,7 @@ export function requireXRequestedWith(req: Request, res: Response, next: NextFun
   }
   const origin = req.headers.origin;
   if (typeof origin !== 'string' || !csrfOrigins().includes(origin)) {
-    res.status(403).json({
-      error: { message: 'Origen no permitido', code: 'CSRF_ORIGIN_DENIED' },
-      code: 'CSRF_ORIGIN_DENIED',
-    });
+    originDenied(res);
     return;
   }
   next();

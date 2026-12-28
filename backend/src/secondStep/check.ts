@@ -115,12 +115,13 @@ export async function lockSecondStep(
 export async function issueTicket(
   c: PoolClient,
   user: { id: string; auth_version: number },
-  now: Date
+  now: Date,
+  app: boolean
 ): Promise<string> {
   const ticket = opaque();
   await c.query(
-    'INSERT INTO second_step_tickets(digest,user_id,auth_version,expires_at) VALUES($1,$2,$3,$4)',
-    [digest(ticket), user.id, user.auth_version, new Date(now.getTime() + TICKET_MS)]
+    'INSERT INTO second_step_tickets(digest,user_id,auth_version,expires_at,app) VALUES($1,$2,$3,$4,$5)',
+    [digest(ticket), user.id, user.auth_version, new Date(now.getTime() + TICKET_MS), app]
   );
   return ticket;
 }

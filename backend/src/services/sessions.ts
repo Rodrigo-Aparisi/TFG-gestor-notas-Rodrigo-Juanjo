@@ -41,6 +41,8 @@ export interface UserRow {
 }
 interface SessionRow extends SessionIdentity {
   revoked_at: Date | null;
+  /** La abrió la app de iPhone: su llave solo vale en las rutas de la app. */
+  app: boolean;
 }
 interface RefreshRow {
   digest: string;
@@ -61,6 +63,12 @@ export interface SessionOwner {
   sessionId: string;
   authVersion: number;
 }
+/**
+ * Cuánto tiempo se vuelve a dar la misma llave nueva a quien no la recibió. A un teléfono se le corta
+ * la red, o le cierran la app, a mitad de una renovación, y vuelve minutos después.
+ */
+const WEB_REPEAT_MS = 5000;
+const APP_REPEAT_MS = 10 * 60_000;
 const denied = () => new UnauthorizedError('Sesión no válida', 'SESSION_REVOKED');
 const ticketGone = () =>
   new UnauthorizedError(
@@ -157,13 +165,18 @@ async function grant(c: PoolClient, u: UserRow, s: SessionRow, refresh: string, 
 }
 export type OpenedSession = Awaited<ReturnType<typeof grant>>;
 /** Abre la sesión de quien ya ha demostrado quién es. El llamante tiene bloqueada la cuenta. */
-export async function openSession(c: PoolClient, u: UserRow, now: Date): Promise<OpenedSession> {
+export async function openSession(
+  c: PoolClient,
+  u: UserRow,
+  now: Date,
+  app = false
+): Promise<OpenedSession> {
   const expires = new Date(now.getTime() + 604800000),
     raw = opaque();
   const s = (
     await c.query<SessionRow>(
-      'INSERT INTO auth_sessions(id,user_id,auth_version,created_at,expires_at) VALUES($1,$2,$3,$4,$5) RETURNING *',
-      [randomUUID(), u.id, u.auth_version, now, expires]
+      'INSERT INTO auth_sessions(id,user_id,auth_version,created_at,expires_at,app) VALUES($1,$2,$3,$4,$5,$6) RETURNING *',
+      [randomUUID(), u.id, u.auth_version, now, expires, app]
     )
   ).rows[0];
   await c.query(
@@ -197,19 +210,19 @@ export function createSessionService(db: Pool, clock: () => Date = () => session
       s && u && !s.revoked_at && s.expires_at > now && s.auth_version === u.auth_version
     );
   }
-  async function locate(c: PoolClient, raw: string) {
+  async function locate(c: PoolClient, raw: string, app: boolean) {
     if (!/^[A-Za-z0-9_-]{43}$/.test(raw)) {
       return undefined;
     }
     return (
       await c.query<{ user_id: string; session_id: string }>(
-        'SELECT s.user_id,r.session_id FROM auth_refresh_digests r JOIN auth_sessions s ON s.id=r.session_id WHERE r.digest=$1',
-        [digest(raw)]
+        'SELECT s.user_id,r.session_id FROM auth_refresh_digests r JOIN auth_sessions s ON s.id=r.session_id WHERE r.digest=$1 AND s.app=$2',
+        [digest(raw), app]
       )
     ).rows[0];
   }
   const service = {
-    login: async (email: string, password: string): Promise<OpenedSession> => {
+    login: async (email: string, password: string, app = false): Promise<OpenedSession> => {
       const result = await tx(async c => {
         const u = (
           await c.query<UserRow>(
@@ -223,9 +236,9 @@ export function createSessionService(db: Pool, clock: () => Date = () => session
         }
         const now = clock();
         if (await lockSecondStep(c, u.id)) {
-          return { ticket: await issueTicket(c, u, now) };
+          return { ticket: await issueTicket(c, u, now, app) };
         }
-        return { opened: await openSession(c, u, now) };
+        return { opened: await openSession(c, u, now, app) };
       });
       // Después de COMMIT: lanzarlo dentro borraría el vale.
       if (result.ticket !== undefined) {
@@ -234,12 +247,12 @@ export function createSessionService(db: Pool, clock: () => Date = () => session
       return result.opened;
     },
     /** El segundo paso: el vale que dejó la contraseña y un código. */
-    finishLogin: async (ticket: string, code: string): Promise<OpenedSession> => {
+    finishLogin: async (ticket: string, code: string, app = false): Promise<OpenedSession> => {
       const result = await tx(async c => {
         const held = (
           await c.query<{ user_id: string }>(
-            'SELECT user_id FROM second_step_tickets WHERE digest=$1',
-            [digest(ticket)]
+            'SELECT user_id FROM second_step_tickets WHERE digest=$1 AND app=$2',
+            [digest(ticket), app]
           )
         ).rows[0];
         if (!held) {
@@ -265,7 +278,7 @@ export function createSessionService(db: Pool, clock: () => Date = () => session
         }
         if (checked) {
           await c.query('DELETE FROM second_step_tickets WHERE digest=$1', [digest(ticket)]);
-          return { opened: await openSession(c, u, now) };
+          return { opened: await openSession(c, u, now, app) };
         }
         if (t.attempts + 1 >= TICKET_ATTEMPTS) {
           await c.query('DELETE FROM second_step_tickets WHERE digest=$1', [digest(ticket)]);
@@ -282,12 +295,12 @@ export function createSessionService(db: Pool, clock: () => Date = () => session
       }
       return result.opened;
     },
-    rotate: async (raw: string) => {
+    rotate: async (raw: string, app = false) => {
       // El margen de repetición se mide al llegar la petición: lo que espere aquí dentro (un
       // bloqueo, un guardado lento) no puede convertir una recarga normal en una sesión cerrada.
       const arrived = clock();
       const result = await tx(async c => {
-        const found = await locate(c, raw);
+        const found = await locate(c, raw, app);
         if (!found) {
           throw denied();
         }
@@ -319,7 +332,7 @@ export function createSessionService(db: Pool, clock: () => Date = () => session
           if (
             successor &&
             !successor.consumed_at &&
-            arrived.getTime() - r.consumed_at.getTime() <= 5000
+            arrived.getTime() - r.consumed_at.getTime() <= (app ? APP_REPEAT_MS : WEB_REPEAT_MS)
           ) {
             // La página pudo irse antes de recibir la llave nueva (dos recargas seguidas, mala
             // cobertura): se le entrega otra vez la misma, y dos peticiones a la vez acaban igual.
@@ -369,7 +382,7 @@ export function createSessionService(db: Pool, clock: () => Date = () => session
           authVersion: p.ver,
         };
       }),
-    logout: async (raw?: string, bearer?: string) => {
+    logout: async (raw?: string, bearer?: string, app = false) => {
       let access: AccessClaims | undefined;
       if (bearer) {
         try {
@@ -382,7 +395,7 @@ export function createSessionService(db: Pool, clock: () => Date = () => session
         return;
       }
       await tx(async c => {
-        const cookie = raw ? await locate(c, raw) : undefined;
+        const cookie = raw ? await locate(c, raw, app) : undefined;
         const candidates = [
           cookie,
           access ? { user_id: access.id, session_id: access.sid } : undefined,

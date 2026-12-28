@@ -22,6 +22,7 @@ const SENSITIVE_KEYS = [
   'token',
   'accesstoken',
   'refreshtoken',
+  'refresh',
   'authorization',
   'jwt_secret',
   'email_app_password',
