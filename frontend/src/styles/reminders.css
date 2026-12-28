@@ -172,6 +172,26 @@
   text-align: center;
 }
 
+.empty-reminders > svg {
+  display: block;
+  margin: 0 auto 10px;
+  color: var(--color-field);
+  font-size: 1.75rem;
+}
+
+.empty-reminders > p {
+  margin: 0;
+}
+
+.empty-reminders > p:first-of-type {
+  color: var(--color-ink);
+}
+
+.empty-reminders > .quiet-text {
+  margin-top: 4px;
+  font-size: 0.9rem;
+}
+
 /* Lista */
 .reminders-columns {
   display: grid;
@@ -812,6 +832,11 @@
 
   .reminder-search input {
     min-height: 44px;
+  }
+
+  /* Vacío no hay botón de borrar: el sitio es para que "Buscar..." se lea entero */
+  .reminder-search input:placeholder-shown {
+    padding-right: 8px;
   }
 
   .week-nav {
