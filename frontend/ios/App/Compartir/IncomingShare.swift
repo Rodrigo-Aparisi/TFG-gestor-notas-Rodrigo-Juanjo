@@ -14,8 +14,10 @@ final class IncomingShare: ObservableObject {
     @Published private(set) var url = ""
     @Published private(set) var photos = 0
     @Published private(set) var preview: CGImage?
+    /// De quién es lo compartido: quien estaba dentro al abrir la hoja, no al guardar. Va antes que el borrador.
+    private let account = SharedBox.owner
     /// Sin cuenta se guarda igual, pero hay que entrar para que llegue.
-    let signedIn = SharedBox.owner != nil
+    var signedIn: Bool { account != nil }
     /// Se crea al abrir la hoja: si la sesión se cierra después, el borrador se va con ella.
     private let draft = try? SharedBox.draft()
 
@@ -66,7 +68,7 @@ final class IncomingShare: ObservableObject {
             id: UUID().uuidString.lowercased(),
             at: Int(Date().timeIntervalSince1970 * 1000),
             title: title, text: words, url: url, photos: photos,
-            accepted: true, account: SharedBox.owner)
+            accepted: true, account: account)
         do {
             try SharedBox.save(record, draft: draft)
             state = .saved
