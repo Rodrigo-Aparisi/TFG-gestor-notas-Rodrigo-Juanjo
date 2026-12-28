@@ -237,6 +237,11 @@
   font-size: 26px;
 }
 
+/* "Cerrar sesión" va aparte de las opciones: sin este hueco tocaba la caja de arriba */
+.phone-page > .phone-wide {
+  margin-top: 24px;
+}
+
 .phone-group {
   border: 1px solid var(--color-line);
   border-radius: 10px;

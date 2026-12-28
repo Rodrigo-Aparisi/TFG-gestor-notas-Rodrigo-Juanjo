@@ -25,6 +25,8 @@ interface QuickAddProps {
   day: string;
   today: string;
   wide: boolean;
+  /** Otro texto de ayuda, donde el de siempre no cabe. */
+  placeholder?: string;
   submitLabel?: string;
   onChange: (draft: QuickDraft) => void;
   onSave: (input: ReminderInput) => Promise<unknown>;
@@ -38,6 +40,7 @@ export function QuickAdd({
   day,
   today,
   wide,
+  placeholder,
   submitLabel = 'Guardar',
   onChange,
   onSave,
@@ -88,7 +91,7 @@ export function QuickAdd({
       <input
         ref={input}
         aria-label="Nuevo recordatorio"
-        placeholder={wide ? 'Nuevo recordatorio...' : 'Añadir...'}
+        placeholder={placeholder ?? (wide ? 'Nuevo recordatorio...' : 'Añadir...')}
         enterKeyHint="done"
         maxLength={200}
         value={draft.title}
