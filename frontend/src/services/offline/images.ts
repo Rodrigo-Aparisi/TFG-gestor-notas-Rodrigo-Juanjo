@@ -1,5 +1,6 @@
 import type { Note } from '../../types';
 import { isPhotoUrl } from '../../utils/localPhoto';
+import { mediaFetch } from '../mediaFetch';
 import { recoverMedia } from '../mediaRecovery';
 import type { PhoneStore } from './store';
 
@@ -12,7 +13,7 @@ type Got = Blob | 'gone' | 'stop';
 /** Una imagen del servidor. `gone` si esa no se puede tener; `stop` si no merece seguir ahora. */
 export async function download(url: string, again = true): Promise<Got> {
   try {
-    const response = await fetch(url, { credentials: 'same-origin' });
+    const response = await mediaFetch(url);
     if (response.status === 401 && again && (await recoverMedia())) return download(url, false);
     if (response.status === 403 || response.status === 404) return 'gone';
     if (!response.ok) return 'stop';

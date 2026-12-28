@@ -1,6 +1,6 @@
 import { acceptMedia } from '../utils/mediaDescriptor';
 import { isRefreshConflict, waitRefreshConflict } from './refreshConflict';
-import axios from 'axios';
+import axios, { AxiosRequestConfig, AxiosResponse } from 'axios';
 import { startAuthentication } from '@simplewebauthn/browser';
 import { User } from '../types';
 import { tokenStore, sessionClosedError, isSessionClosedError, trackLogout } from './tokenStore';
@@ -16,6 +16,7 @@ import {
   synchronizeSession,
   waitForSessionLogouts,
 } from './sessionLifecycle';
+import { askApp, isAppRoute } from './appSession';
 import { ceremony } from './passkeySupport';
 import { EntryError } from './entryError';
 import {
@@ -35,6 +36,17 @@ api.interceptors.response.use(response => {
   response.data = acceptMedia(response.data);
   return response;
 });
+
+/** Abrir, renovar y cerrar la sesión. En la app de iPhone lo hace la parte nativa. */
+async function ask<T>(
+  path: string,
+  body: object,
+  config: AxiosRequestConfig
+): Promise<AxiosResponse<T>> {
+  if (!isAppRoute(path)) return api.post<T>(path, body, config);
+  const response = await askApp<T>(path, body, config.signal as AbortSignal | undefined);
+  return { ...response, data: acceptMedia(response.data) as T };
+}
 
 let channel: ChannelPort | undefined;
 try {
@@ -63,7 +75,7 @@ const refresh = createSessionCoordinator({
   request: async signal => {
     const epoch = tokenStore.epoch(),
       version = sessionVersion();
-    const response = await api.post<{ token: string }>('/auth/refresh', {}, { signal });
+    const response = await ask<{ token: string }>('/auth/refresh', {}, { signal });
     if (epoch !== tokenStore.epoch() || version !== sessionVersion()) throw sessionClosedError();
     markMediaCookies();
     return response.data.token;
@@ -101,7 +113,7 @@ async function enter(path: string, body: object, signal?: AbortSignal): Promise<
   const epoch = tokenStore.epoch();
   const version = sessionVersion();
   const request = new AbortController();
-  const sent = api.post<AuthResponse>(path, body, { signal: request.signal });
+  const sent = ask<AuthResponse>(path, body, { signal: request.signal });
   const onCancel = () => {
     const limit = setTimeout(() => request.abort(), 3000);
     trackLogout(
@@ -183,7 +195,7 @@ export const authService = {
   // e invalida el access token si se envía. Esta instancia no tiene el interceptor de 401 de
   // api.ts: un fallo aquí no lanza otro refresh ni otro session-expired. `signal` la cancela.
   revokeSession: async (accessToken: string | null, signal?: AbortSignal): Promise<void> => {
-    await api.post(
+    await ask(
       '/auth/logout',
       {},
       {

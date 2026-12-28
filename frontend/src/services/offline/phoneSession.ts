@@ -1,4 +1,5 @@
 import { getErrorStatus } from '../../utils/errorMessages';
+import { isNativeApp } from '../nativeApp';
 import { isRefreshTimeout, isSessionClosedError } from '../tokenStore';
 
 /** Si esta ventana trabaja con la copia del teléfono. Lo cambia solo `phone.ts`. */
@@ -7,12 +8,13 @@ export const phoneSession = { active: false };
 /**
  * Si no poder renovar la sesión la da por terminada. Que el servidor tarde no la termina nunca. Con
  * copia en el teléfono, solo cuando lo dice él: quedarse sin cobertura no puede sacar a nadie de sus
- * notas.
+ * notas. En la app de iPhone, con copia o sin ella, solo un 401: es lo único que tira la llave.
  */
 export const endsSession = (error: unknown): boolean => {
   if (isRefreshTimeout(error)) return false;
-  if (!phoneSession.active) return true;
   const status = getErrorStatus(error);
+  if (isNativeApp()) return status === 401;
+  if (!phoneSession.active) return true;
   return status === 401 || status === 403;
 };
 

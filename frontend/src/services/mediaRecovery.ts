@@ -1,5 +1,6 @@
 import { getErrorCode } from '../utils/errorMessages';
 import { authService } from './auth';
+import { mediaFetch } from './mediaFetch';
 import { tokenStore } from './tokenStore';
 import { mediaCookieRevision } from './sessionLifecycle';
 interface Ports {
@@ -40,8 +41,7 @@ export const recoverMedia = createMediaRecovery({
     const unsubscribe = tokenStore.subscribeClose(() => abort.abort());
     const timer = setTimeout(() => abort.abort(), 5000);
     try {
-      const r = await fetch('/api/media/session', {
-        credentials: 'same-origin',
+      const r = await mediaFetch('/api/media/session', {
         cache: 'no-store',
         signal: abort.signal,
       });

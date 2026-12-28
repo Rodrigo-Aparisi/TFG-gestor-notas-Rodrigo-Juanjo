@@ -1,3 +1,4 @@
+import { closeAppSession } from './appSession';
 import { logoutsSettled, sessionClosedError, tokenStore } from './tokenStore';
 const VERSION = 'olympus.session.version';
 const LOGOUT = 'olympus.session.logout.';
@@ -29,11 +30,15 @@ export function beginSession(): void {
   localStorage.removeItem('user');
   tokenStore.clear();
 }
-export const closeSession = beginSession;
+/** El cierre que decide este dispositivo. `beginLogout` no pasa por aquí: su aviso ya tira la llave. */
+export function closeSession(): void {
+  beginSession();
+  closeAppSession();
+}
 export function beginLogout(): () => void {
   const key = LOGOUT + crypto.randomUUID();
   localStorage.setItem(key, String(Date.now() + 3000));
-  closeSession();
+  beginSession();
   return () => localStorage.removeItem(key);
 }
 export async function waitForSessionLogouts(): Promise<void> {

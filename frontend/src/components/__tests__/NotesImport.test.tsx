@@ -14,6 +14,9 @@ vi.mock('../../services/imports', () => ({
 const fetchGroups = vi.fn();
 vi.mock('../../contexts/FoldersContext', () => ({ useFolders: () => ({ fetchGroups }) }));
 
+// El panel se carga aparte: con el equipo ocupado, la primera vez tarda más que la espera de la prueba.
+beforeAll(() => import('../ImportPanel'));
+
 const { list, open, notes, image, undo } = imports as unknown as Record<string, Mock>;
 const past = {
   id: 'imp',
