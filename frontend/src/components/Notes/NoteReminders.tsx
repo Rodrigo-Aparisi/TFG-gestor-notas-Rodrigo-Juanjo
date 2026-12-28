@@ -3,7 +3,7 @@ import { useFolders } from '../../contexts/FoldersContext';
 import { useKeepFocus } from '../../hooks/useKeepFocus';
 import type { NoteRemindersData } from '../../hooks/useNoteReminders';
 import { useNow } from '../../hooks/useNow';
-import { useOffline } from '../../hooks/usePhone';
+import { useOffline, useWhyNot } from '../../hooks/usePhone';
 import type { ReminderDraft } from '../Reminders/reminderForm';
 import { EMPTY_DRAFT, QuickAdd } from '../Reminders/QuickAdd';
 import { dayOf } from '../Reminders/reminderDates';
@@ -29,6 +29,7 @@ export function NoteReminders({ noteId, data, onOpen, onNew }: NoteRemindersProp
   useKeepFocus(root, '.reminder-check, .quick-add > input');
   const { reminders, failed } = data;
   const offline = useOffline();
+  const whyNot = useWhyNot('Para añadir recordatorios hace falta conexión.');
 
   return (
     <section
@@ -73,7 +74,7 @@ export function NoteReminders({ noteId, data, onOpen, onNew }: NoteRemindersProp
       )}
       {/* Lo que ya se estuviera escribiendo no desaparece al perder la conexión. */}
       {offline && !quick.title.trim() ? (
-        <p className="note-reminders-offline">Para añadir recordatorios hace falta conexión.</p>
+        <p className="note-reminders-offline">{whyNot}</p>
       ) : (
         <QuickAdd
           draft={quick}

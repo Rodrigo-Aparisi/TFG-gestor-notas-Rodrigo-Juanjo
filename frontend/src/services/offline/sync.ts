@@ -372,15 +372,18 @@ export class Sync {
     this.listeners.clear();
   }
 
-  /** Se sabe por otra petición que no se llega al servidor, y si es por el llavero del iPhone. */
-  lost(locked = false) {
+  /**
+   * Se sabe por otra petición que no se llega al servidor, y si es por el llavero del iPhone. Sin
+   * `locked` no se sabe la causa: se queda la que hubiera.
+   */
+  lost(locked?: boolean) {
     if (!this.live) return;
     if (!this.state.reachable) {
-      if (locked !== !!this.state.locked) this.set({ locked });
+      if (locked !== undefined && locked !== !!this.state.locked) this.set({ locked });
       return;
     }
     this.wantsPull = true;
-    this.set({ reachable: false, locked });
+    this.set({ reachable: false, locked: !!locked });
     this.later();
   }
 
@@ -409,6 +412,8 @@ export class Sync {
       } while (this.again && !retry && this.live);
       this.failures = retry ? this.failures : 0;
       if (!retry) this.set({ reachable: true, locked: false });
+      // El servidor ha contestado que falla: la sesión sí se ha podido usar.
+      else if (this.state.locked) this.set({ locked: false });
     } catch (error) {
       if (error instanceof NoSession) return;
       retry = true;

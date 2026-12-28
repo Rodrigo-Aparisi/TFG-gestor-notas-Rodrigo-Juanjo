@@ -26,6 +26,7 @@ import { usePeople } from '../../hooks/usePeople';
 import { NoteLink, readLink } from '../../services/noteLinks';
 import { Person, readPerson } from '../../services/people';
 import { phone } from '../../services/offline/phone';
+import { photoLater } from '../../utils/errorMessages';
 import { loadMediaImage } from '../../utils/loadMediaImage';
 import {
   emphasis,
@@ -244,7 +245,9 @@ class Picture extends WidgetType {
         if (!shown) {
           image.remove();
           say(
-            phone.offline() ? 'La foto se verá con conexión' : 'No se ha podido cargar la imagen'
+            phone.offline()
+              ? photoLater(!!phone.state().sync?.state.locked)
+              : 'No se ha podido cargar la imagen'
           );
         }
         view.requestMeasure();

@@ -332,7 +332,7 @@ export function useInbox(source: InboxSource) {
         if (mode !== 'on') void now().loadNotes();
         toast.success(
           sync?.state.reachable === false
-            ? `Pegado. Subirá al ${sync.state.locked ? 'desbloquear el iPhone' : 'volver la conexión'}`
+            ? `Pegado. Subirá ${sync.state.locked ? 'cuando el iPhone deje usar tu sesión' : 'al volver la conexión'}`
             : 'Pegado en la bandeja'
         );
       }, 'No se ha podido pegar');

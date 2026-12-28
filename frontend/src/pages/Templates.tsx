@@ -6,7 +6,7 @@ import { HolesSheet } from '../components/Templates/HolesSheet';
 import { TemplateEditor } from '../components/Templates/TemplateEditor';
 import { useFolders } from '../contexts/FoldersContext';
 import { useTemplates } from '../contexts/TemplatesContext';
-import { useOffline } from '../hooks/usePhone';
+import { useOffline, useWhyNot } from '../hooks/usePhone';
 import { folderOf, useStartNote } from '../hooks/useStartNote';
 import { templateEdits } from '../services/templateEdits';
 import type { NoteTemplate, TemplateText } from '../types';
@@ -32,6 +32,7 @@ function TemplateList({ templates }: { templates: NoteTemplate[] }) {
   const { groups } = useFolders();
   const navigate = useNavigate();
   const offline = useOffline();
+  const whyNot = useWhyNot('Sin conexión puedes usar tus plantillas, pero no cambiarlas.');
   const start = useStartNote();
   const [asking, setAsking] = useState<NoteTemplate | null>(null);
   const [busy, setBusy] = useState(false);
@@ -77,9 +78,7 @@ function TemplateList({ templates }: { templates: NoteTemplate[] }) {
           Nueva
         </button>
       </div>
-      {offline && (
-        <p className="quiet-text">Sin conexión puedes usar tus plantillas, pero no cambiarlas.</p>
-      )}
+      {offline && <p className="quiet-text">{whyNot}</p>}
       <ul className="template-list">
         {own.map(template => (
           <li key={template.id}>

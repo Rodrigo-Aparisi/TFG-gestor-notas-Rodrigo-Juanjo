@@ -68,8 +68,11 @@ export const CODE_MESSAGES: Record<string, string> = {
 };
 
 export const NO_CONNECTION = 'No hay conexión. Comprueba tu internet e inténtalo de nuevo.';
-const SESSION_LOCKED =
-  'Este iPhone no deja usar ahora tu sesión guardada. Desbloquéalo y vuelve a abrir la app.';
+export const REOPEN_APP = 'Cierra la app y vuelve a abrirla.';
+export const SESSION_LOCKED = `Este iPhone no deja usar ahora tu sesión guardada. ${REOPEN_APP}`;
+/** Una foto que ahora no se puede traer, según lo que falle. */
+export const photoLater = (locked: boolean) =>
+  `La foto se verá ${locked ? 'cuando el iPhone deje usar tu sesión' : 'con conexión'}`;
 const SLOW_SERVER = 'El servidor tarda demasiado en responder. Inténtalo de nuevo.';
 const DEFAULT_FALLBACK = 'Ha ocurrido un error. Inténtalo de nuevo.';
 

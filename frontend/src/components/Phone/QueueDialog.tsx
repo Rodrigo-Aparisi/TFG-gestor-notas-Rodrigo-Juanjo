@@ -27,8 +27,8 @@ export function QueueDialog({ onClose }: { onClose: () => void }) {
         <p>No queda nada por subir.</p>
       ) : progress?.locked ? (
         <p>
-          Está guardado en este dispositivo. Desbloquea el iPhone y vuelve a abrir la app para que
-          suba.
+          Está guardado en este dispositivo. Subirá cuando el iPhone deje usar tu sesión. Si tarda,
+          cierra la app y vuelve a abrirla.
         </p>
       ) : !progress?.reachable ? (
         <p>

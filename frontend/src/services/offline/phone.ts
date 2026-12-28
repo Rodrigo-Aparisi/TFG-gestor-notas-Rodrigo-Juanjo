@@ -341,8 +341,9 @@ export async function cached<T, S = T>(
     return value;
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Error('Sin respuesta');
   const slow = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error('Sin respuesta')), PATIENCE);
+    timer = setTimeout(() => reject(late), PATIENCE);
   });
   try {
     return await Promise.race([fresh, slow]);
@@ -351,7 +352,8 @@ export async function cached<T, S = T>(
     const saved = await store.get<T | S>(key).catch(() => undefined);
     if (saved === undefined) return fresh;
     fresh.catch(() => undefined);
-    sync.lost(keychainFailed(error));
+    // Que tarde no dice por qué.
+    sync.lost(error === late ? undefined : keychainFailed(error));
     return pick ? pick(saved as S) : (saved as T);
   } finally {
     clearTimeout(timer);

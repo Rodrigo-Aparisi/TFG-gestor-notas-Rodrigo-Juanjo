@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { FaExclamationTriangle } from 'react-icons/fa';
 import { useProposals } from '../../contexts/ProposalsContext';
-import { useOffline } from '../../hooks/usePhone';
+import { useOffline, useWhyNot } from '../../hooks/usePhone';
 import { noteInConflict, proposalService } from '../../services/proposals';
 import { isSessionClosedError } from '../../services/tokenStore';
 import { getRequestErrorMessage } from '../../utils/errorMessages';
@@ -71,6 +71,7 @@ export function ProposeChange({
 }) {
   const { reload } = useProposals();
   const offline = useOffline();
+  const whyNot = useWhyNot('Sin conexión no se puede enviar.');
   const nowId = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -152,7 +153,7 @@ export function ProposeChange({
         )}
       </div>
       <div className="proposal-foot">
-        {offline && <p role="status">Sin conexión no se puede enviar. Lo escrito sigue aquí.</p>}
+        {offline && <p role="status">{whyNot} Lo escrito sigue aquí.</p>}
         {error && <p role="alert">{error}</p>}
         <button type="button" className="btn" disabled={busy} onClick={() => void leave()}>
           Cancelar

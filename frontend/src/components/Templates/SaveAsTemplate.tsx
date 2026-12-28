@@ -2,7 +2,7 @@ import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { FaStickyNote } from 'react-icons/fa';
 import { useTemplates } from '../../contexts/TemplatesContext';
-import { useOffline } from '../../hooks/usePhone';
+import { useOffline, useWhyNot } from '../../hooks/usePhone';
 import { getFriendlyErrorMessage } from '../../utils/errorMessages';
 import { clip, nameLinks, withoutImages } from '../../utils/noteMarkdown';
 import { noteTitle } from '../../utils/noteTitle';
@@ -21,6 +21,7 @@ export function SaveAsTemplate({
 }) {
   const { save } = useTemplates();
   const offline = useOffline();
+  const whyNot = useWhyNot('Para guardarla hace falta conexión.');
   const [busy, setBusy] = useState(false);
   const title = note.title.trim();
   const content = asTemplate(withoutImages(note.content));
@@ -59,7 +60,7 @@ export function SaveAsTemplate({
           <p className="template-lines">{lines}</p>
         </div>
       </div>
-      {offline && <p className="quiet-text">Para guardarla hace falta conexión.</p>}
+      {offline && <p className="quiet-text">{whyNot}</p>}
     </TextSheet>
   );
 }

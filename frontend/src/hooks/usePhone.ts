@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { phone } from '../services/offline/phone';
+import { SESSION_LOCKED } from '../utils/errorMessages';
 
 const idle = () => () => undefined;
 
@@ -22,6 +23,10 @@ export function useOffline(): boolean {
 
 /** Si lo que falla no es la conexión: el iPhone no deja usar ahora la sesión guardada. */
 export const useLocked = (): boolean => !!usePhone().progress?.locked;
+
+/** Por qué algo no se puede hacer ahora: `offlineText`, salvo que lo que falle sea la sesión. */
+export const useWhyNot = (offlineText: string): string =>
+  useLocked() ? SESSION_LOCKED : offlineText;
 
 /** Llama a `again` cuando vuelve la conexión, para traer lo que no se pudo cargar sin ella. */
 export function useBackOnline(again: () => void) {

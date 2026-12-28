@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { usePhone } from '../hooks/usePhone';
+import { useLocked, usePhone } from '../hooks/usePhone';
 import { useAuth } from '../contexts/AuthContext';
 import { tokenStore } from '../services/tokenStore';
 import { phone } from '../services/offline/phone';
 import { isPhotoUrl } from '../utils/localPhoto';
 import { viewableUrl } from '../utils/mediaDescriptor';
 import { loadMediaImage } from '../utils/loadMediaImage';
+import { photoLater } from '../utils/errorMessages';
 function PrivateImageContent({
   src,
   alt,
@@ -13,6 +14,7 @@ function PrivateImageContent({
   offline,
   ...props
 }: React.ImgHTMLAttributes<HTMLImageElement> & { src: string; offline: boolean }) {
+  const locked = useLocked();
   const ref = useRef<HTMLImageElement>(null);
   const [state, setState] = useState<'loading' | 'loaded' | 'error'>('loading');
   const [tries, setTries] = useState(0);
@@ -36,7 +38,7 @@ function PrivateImageContent({
   if (state === 'error')
     return (
       <span role="img" aria-label={alt}>
-        {offline ? 'La foto se verá con conexión' : 'Imagen no disponible'}
+        {offline ? photoLater(locked) : 'Imagen no disponible'}
       </span>
     );
   return (

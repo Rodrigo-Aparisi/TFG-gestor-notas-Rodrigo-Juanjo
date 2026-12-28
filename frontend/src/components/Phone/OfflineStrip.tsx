@@ -1,6 +1,7 @@
 import React from 'react';
 import { FaMobileAlt } from 'react-icons/fa';
 import { useLocked, useOffline } from '../../hooks/usePhone';
+import { REOPEN_APP } from '../../utils/errorMessages';
 import { LOCKED } from './uploads';
 import '../../styles/phone.css';
 
@@ -21,7 +22,7 @@ export function OfflineStrip({
           <FaMobileAlt aria-hidden="true" />
           <span>
             {locked ? LOCKED : title}
-            <small>{locked ? 'Desbloquéalo y vuelve a abrir la app.' : detail}</small>
+            <small>{locked ? REOPEN_APP : detail}</small>
           </span>
         </div>
       )}

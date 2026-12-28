@@ -178,8 +178,8 @@ function Arrival({ id }: { id: string }) {
   );
   const here = (
     <Status icon={<FaMobileAlt />} title="Guardado en este dispositivo">
-      Subirá solo al {locked ? 'desbloquear el iPhone' : 'volver la conexión'}. Ya puedes volver a
-      lo que hacías.
+      Subirá solo {locked ? 'cuando el iPhone deje usar tu sesión' : 'al volver la conexión'}. Ya
+      puedes volver a lo que hacías.
     </Status>
   );
 

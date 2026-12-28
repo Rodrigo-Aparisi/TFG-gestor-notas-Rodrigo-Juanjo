@@ -3,7 +3,7 @@ import toast from 'react-hot-toast';
 import { FaRedo } from 'react-icons/fa';
 import { useFolders } from '../../contexts/FoldersContext';
 import { useTemplates } from '../../contexts/TemplatesContext';
-import { useOffline } from '../../hooks/usePhone';
+import { useOffline, useWhyNot } from '../../hooks/usePhone';
 import { useTemplateEditing } from '../../hooks/useTemplateEditing';
 import type { EditView, TemplateEdit } from '../../services/templateEdits';
 import { undoToast } from '../../services/undoToast';
@@ -90,6 +90,7 @@ export function TemplateEditor({
   const { save, remove, reload } = useTemplates();
   const { groups } = useFolders();
   const offline = useOffline();
+  const whyNot = useWhyNot('Sin conexión puedes usar tus plantillas, pero no cambiarlas.');
   const [sheet, setSheet] = useState<Sheet | null>(naming ? 'name' : null);
   const [removing, setRemoving] = useState(false);
   const title = useRef<NoteTextHandle>(null);
@@ -192,11 +193,7 @@ export function TemplateEditor({
       </div>
 
       <div className="note-editor-body">
-        {offline && (
-          <p className="template-warning">
-            Sin conexión puedes usar tus plantillas, pero no cambiarlas.
-          </p>
-        )}
+        {offline && <p className="template-warning">{whyNot}</p>}
         <EditStatus
           view={{ state, error }}
           edit={edit}

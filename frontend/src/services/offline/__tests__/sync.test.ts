@@ -1054,6 +1054,10 @@ it('si el iPhone no deja usar la sesión, no lo confunde con quedarse sin conexi
   // También si se sabe por otra petición mientras tanto.
   sync.lost(true);
   expect(sync.state).toMatchObject({ reachable: false, locked: true });
+  // Si el servidor contesta, aunque sea que ha fallado, la sesión ya se pudo usar.
+  read.mockRejectedValue(Object.assign(new Error('No'), { response: { status: 500, data: {} } }));
+  await full();
+  expect(sync.state.locked).toBe(false);
   read.mockRestore();
   await full();
   expect(sync.state).toMatchObject({ reachable: true, locked: false });

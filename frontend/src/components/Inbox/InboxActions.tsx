@@ -2,7 +2,7 @@ import { ReactNode, useMemo, useState } from 'react';
 import { FaBell, FaCompressAlt, FaFolder, FaTrash } from 'react-icons/fa';
 import { useNotesContext } from '../../contexts/NotesContext';
 import type { InboxActions as Actions } from '../../hooks/useInbox';
-import { useOffline } from '../../hooks/usePhone';
+import { useOffline, useWhyNot } from '../../hooks/usePhone';
 import type { Note } from '../../types';
 import { topics } from '../../utils/joinNotes';
 import { noteExcerpt, noteSearchText, noteTitle } from '../../utils/noteTitle';
@@ -125,6 +125,7 @@ export function InboxActions({ note, actions }: { note: Note; actions: Actions }
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [busy, setBusy] = useState(false);
   const offline = useOffline();
+  const whyNot = useWhyNot('Necesita conexión');
   const own = useMemo(() => choosableFolders(groups), [groups]);
   const name = noteTitle(note);
 
@@ -142,7 +143,7 @@ export function InboxActions({ note, actions }: { note: Note; actions: Actions }
       type="button"
       disabled={busy || off}
       aria-label={`${label}: ${name}`}
-      title={off ? 'Necesita conexión' : undefined}
+      title={off ? whyNot : undefined}
       onClick={onClick}
     >
       {icon}
