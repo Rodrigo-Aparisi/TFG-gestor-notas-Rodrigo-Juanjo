@@ -15,11 +15,17 @@ func record(_ account: String?) -> SharedRecord {
 }
 
 func saves(_ record: SharedRecord, _ draft: URL) -> Bool {
+    (try? SharedBox.save(record, draft: draft)) != nil
+}
+
+/// Se rechaza por ser de otra cuenta, no por cualquier otro fallo, y sus fotos no se quedan en el teléfono.
+func refuses(_ record: SharedRecord, _ draft: URL) throws -> Bool {
+    try Data("foto".utf8).write(to: draft.appendingPathComponent("0.jpg"))
     do {
         try SharedBox.save(record, draft: draft)
-        return true
-    } catch {
         return false
+    } catch SharedBoxError.otherAccount {
+        return !FileManager.default.fileExists(atPath: draft.path)
     }
 }
 
@@ -36,22 +42,19 @@ try SharedBox.clear()
 _ = try SharedBox.list()
 let late = try SharedBox.draft()
 SharedBox.owner = "berta"
-check(!saves(record("ana"), late), "lo abierto por Ana no se guarda con Berta dentro")
+check(try refuses(record("ana"), late), "lo abierto por Ana no se guarda con Berta dentro, y se borra")
 check(try SharedBox.list().isEmpty, "y a Berta no le llega nada")
-SharedBox.discard(late)
 
 // La sesión cerrada, sin que entre nadie más, tampoco vale.
 SharedBox.owner = "ana"
 let orphan = try SharedBox.draft()
 SharedBox.owner = nil
-check(!saves(record("ana"), orphan), "lo abierto por Ana no se guarda con la sesión cerrada")
-SharedBox.discard(orphan)
+check(try refuses(record("ana"), orphan), "lo abierto por Ana no se guarda con la sesión cerrada, y se borra")
 
 // Sin cuenta al abrir la hoja: se guarda si sigue sin haberla, no si ha entrado alguien entretanto.
 check(saves(record(nil), try SharedBox.draft()), "sin cuenta se guarda igual")
 let nobody = try SharedBox.draft()
 SharedBox.owner = "berta"
-check(!saves(record(nil), nobody), "lo abierto sin cuenta no pasa a quien entre después")
-SharedBox.discard(nobody)
+check(try refuses(record(nil), nobody), "lo abierto sin cuenta no pasa a quien entre después, y se borra")
 
 try SharedBox.clear()
