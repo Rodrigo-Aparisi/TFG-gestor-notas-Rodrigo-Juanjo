@@ -5,6 +5,7 @@ import { PhotoError, receive } from './capture';
 import { isNativeApp } from './nativeApp';
 import { installed } from './offline/phone';
 import { unanswered } from './offline/phoneSession';
+import { sameSession } from './sessionLifecycle';
 import { Shared, sharedBox } from './sharedBox';
 import { isSessionClosedError } from './tokenStore';
 
@@ -30,19 +31,38 @@ const viewing = () =>
 const running = new Map<string, Promise<Note[] | undefined>>();
 const told = new Set<string>();
 
-async function store(id: string, account: string): Promise<Note[] | undefined> {
+/** Todo lo que hay, también lo que quedó a medio borrar. */
+async function all(): Promise<Shared[]> {
+  if (!shared.available()) return [];
+  return (await sharedBox().records()).sort((a, b) => a.at - b.at);
+}
+
+/** Lo apuntado con ese id, si no se está borrando. */
+async function find(id: string): Promise<Shared | undefined> {
+  const record = await sharedBox().read(id);
+  return record?.dropped ? undefined : record;
+}
+
+async function store(id: string, account: string, check: () => void): Promise<Note[] | undefined> {
   const record = await shared.read(id, account);
   if (!record) return undefined;
   await sharedBox().write({ ...record, accepted: true, account });
   const { title, text, url } = record;
-  const notes = await receive({ id, title, text, url, files: await shared.photos(record) });
+  const files = await shared.photos(record);
+  check();
+  const notes = await receive({ id, title, text, url, files });
   await shared.drop(id);
   return notes;
 }
 
 /** Una foto no sirve: se guarda lo demás, si lo hay. Dice si lo había. */
-async function withoutPhotos({ id, title, text, url }: Shared, error: PhotoError) {
+async function withoutPhotos(
+  { id, title, text, url }: Shared,
+  error: PhotoError,
+  check: () => void
+) {
   const rest = !!(title || text || url);
+  check();
   if (rest) await receive({ id, title, text, url });
   await shared.drop(id);
   toast.error(
@@ -68,14 +88,13 @@ export const shared = {
   },
 
   async list(): Promise<Shared[]> {
-    if (!shared.available()) return [];
-    return (await sharedBox().records()).sort((a, b) => a.at - b.at);
+    return (await all()).filter(record => !record.dropped);
   },
 
   /** Lo compartido, si sigue esperando y no es de otra cuenta. */
   async read(id: string, account: string): Promise<Shared | undefined> {
     if (!shared.available()) return undefined;
-    const record = await sharedBox().read(id);
+    const record = await find(id);
     return record?.account && record.account !== account ? undefined : record;
   },
 
@@ -83,7 +102,7 @@ export const shared = {
 
   async accept(id: string): Promise<void> {
     if (!shared.available()) return;
-    const record = await sharedBox().read(id);
+    const record = await find(id);
     if (!record || record.accepted) return;
     // Con la sesión caducada también se sabe de quién es: puede entrar después otra persona.
     const account = record.account ?? localStorage.getItem(OWNER) ?? undefined;
@@ -91,16 +110,21 @@ export const shared = {
   },
 
   /** A la bandeja. `undefined` si ya no estaba. La pantalla y `drain` comparten el mismo intento. */
-  save(id: string, account: string): Promise<Note[] | undefined> {
+  save(id: string, account: string, check = sameSession()): Promise<Note[] | undefined> {
     const current = running.get(id);
     if (current) return current;
-    const job = store(id, account).finally(() => running.delete(id));
+    const job = store(id, account, check).finally(() => running.delete(id));
     running.set(id, job);
     return job;
   },
 
   async drop(id: string): Promise<void> {
-    if (shared.available()) await sharedBox().drop(id);
+    if (!shared.available()) return;
+    const record = await sharedBox().read(id);
+    // El registro se queda hasta el final, sin su texto: si esto se corta, `drain` sabe qué falta.
+    if (record && !record.dropped)
+      await sharedBox().write({ ...record, title: '', text: '', url: '', dropped: true });
+    await sharedBox().drop(id);
   },
 
   /** Lo que esta cuenta ha compartido y aún no se ha guardado. */
@@ -117,9 +141,16 @@ export const shared = {
 
   /** Guarda lo que quedó esperando, menos lo que se está viendo. Dice cuántas cosas ha guardado. */
   async drain(account: string): Promise<number> {
+    const check = sameSession();
     let saved = 0;
-    for (const record of await shared.list()) {
-      const { id, at, accepted, account: owner } = record;
+    for (const record of await all()) {
+      // Con otra sesión, lo que queda ya no es de quien llamó.
+      check();
+      const { id, at, accepted, account: owner, dropped } = record;
+      if (dropped) {
+        await shared.drop(id).catch(() => undefined);
+        continue;
+      }
       if (id === viewing()) continue;
       if (!accepted) {
         // Nadie dijo que sí: puede haberlo mandado otra web.
@@ -128,11 +159,12 @@ export const shared = {
       }
       if (owner && owner !== account) continue;
       try {
-        const done = await shared.save(id, account).then(
+        const done = await shared.save(id, account, check).then(
           notes => !!notes?.length,
           error => {
             // En el iPhone la extensión ya dejó fotos que valen: si falla el reducirlas, otro día saldrá.
-            if (error instanceof PhotoError && !isNativeApp()) return withoutPhotos(record, error);
+            if (error instanceof PhotoError && !isNativeApp())
+              return withoutPhotos(record, error, check);
             throw error;
           }
         );

@@ -73,6 +73,7 @@ it('activar deja los ajustes de serie y dice cuál es este aparato', async () =>
     digest: true,
     sharedNew: true,
     sharedChanged: false,
+    tasks: true,
     showTitle: true,
   });
   expect(state.devices).toMatchObject([
@@ -95,6 +96,19 @@ it('con otra cuenta en el mismo teléfono, la anterior deja de sonar en él', as
   await svc.register(user, (await login()).id, phone('movil'));
   await svc.register(berta, (await login('berta')).id, phone('movil'));
   expect([await names(user), await names(berta)]).toEqual([[], ['movil']]);
+});
+
+it('dos cuentas a la vez en el mismo teléfono: queda una, con su propia sesión', async () => {
+  const berta = await account('berta');
+  const [ana, bertas] = [(await login()).id, (await login('berta')).id];
+  for (let turn = 0; turn < 10; turn++) {
+    const device = phone(`movil-${turn}`);
+    await Promise.all([svc.register(user, ana, device), svc.register(berta, bertas, device)]);
+  }
+  expect(
+    await rows(`SELECT d.name FROM push_devices d JOIN auth_sessions s ON s.id=d.session_id
+      WHERE s.user_id<>d.user_id`)
+  ).toEqual([]);
 });
 
 it('no se activa con una sesión cerrada, ajena o sin llaves en el servidor', async () => {

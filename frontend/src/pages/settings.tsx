@@ -9,6 +9,8 @@ import { useAuth } from '../contexts/AuthContext';
 import PasswordStrengthIndicator from '../components/Auth/PasswordStrengthIndicator';
 import { AccountDeletion } from '../components/AccountDeletion';
 import { NotesExport } from '../components/NotesExport';
+import { NotesImport } from '../components/NotesImport';
+import { Passkeys } from '../components/Passkeys';
 import { ReadKeys } from '../components/ReadKeys';
 import { FieldError } from '../components/FieldError';
 import { accountService } from '../services/accountService';
@@ -93,13 +95,18 @@ const Settings = () => {
     }
   };
 
+  // Sin definir mientras no se sepa si el servidor tiene passkeys
+  const [passkeyCount, setPasskeyCount] = useState<number>();
+
   // Menú lateral y tabs
   const subMenus: Record<string, { key: string; label: string }[]> = {
     cuenta: [
       { key: 'informacion', label: 'Información de la cuenta' },
       { key: 'email', label: 'Email' },
       { key: 'contrasena', label: 'Contraseña' },
+      ...(passkeyCount === undefined ? [] : [{ key: 'acceso', label: 'Acceso' }]),
       { key: 'notas', label: 'Tus notas' },
+      { key: 'importar', label: 'Traer notas' },
       { key: 'asistente', label: 'Conectar otros programas' },
       { key: 'eliminar', label: 'Eliminar cuenta' },
     ],
@@ -137,6 +144,8 @@ const Settings = () => {
     newPassword: '',
     confirmNewPassword: '',
   });
+
+  const passkeysWarning = isEditing && !!userData.newPassword && !!passkeyCount;
 
   const userId = user?.id;
   useEffect(() => {
@@ -515,6 +524,9 @@ const Settings = () => {
                         name="newPassword"
                         value={userData.newPassword}
                         {...errorProps('newPassword')}
+                        {...(passkeysWarning && {
+                          'aria-describedby': `${fieldErrors.newPassword ? 'account-newPassword-error ' : ''}account-passkeys-warning`,
+                        })}
                         onChange={handleChange}
                         disabled={!isEditing}
                       />
@@ -536,6 +548,11 @@ const Settings = () => {
                       </button>
                     </div>
                     <FieldError id="account-newPassword-error" text={fieldErrors.newPassword} />
+                    {passkeysWarning && (
+                      <small id="account-passkeys-warning" className="warning-text">
+                        Al cambiar la contraseña se quitarán tus passkeys
+                      </small>
+                    )}
                     <PasswordStrengthIndicator
                       password={userData.newPassword}
                       show={userData.newPassword.length > 0}
@@ -615,8 +632,14 @@ const Settings = () => {
               )}
             </form>
 
+            {user && <Passkeys key={user.id} onCount={setPasskeyCount} />}
+
             <div id="cuenta-notas" className="account-section">
               <NotesExport />
+            </div>
+
+            <div id="cuenta-importar" className="account-section">
+              {user && <NotesImport key={user.id} />}
             </div>
 
             <div id="cuenta-asistente" className="account-section">

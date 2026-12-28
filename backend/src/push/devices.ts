@@ -20,6 +20,7 @@ export interface PushSettings {
   digest: boolean;
   sharedNew: boolean;
   sharedChanged: boolean;
+  tasks: boolean;
   showTitle: boolean;
 }
 export interface PushDeviceInput extends PushTarget {
@@ -46,6 +47,7 @@ const COLUMNS: Record<keyof PushSettings, string> = {
   digest: 'digest',
   sharedNew: 'shared_new',
   sharedChanged: 'shared_changed',
+  tasks: 'tasks',
   showTitle: 'show_title',
 };
 
@@ -82,7 +84,7 @@ export function createPushDevices(
     async state(userId: string, sessionId: string | undefined): Promise<PushState> {
       const settings = await db.query<PushSettings>(
         `SELECT reminders,digest,shared_new AS "sharedNew",shared_changed AS "sharedChanged",
-           show_title AS "showTitle" FROM push_settings WHERE user_id=$1`,
+           tasks,show_title AS "showTitle" FROM push_settings WHERE user_id=$1`,
         [userId]
       );
       const devices = await db.query<PushState['devices'][number]>(
@@ -122,6 +124,9 @@ export function createPushDevices(
         if (!session.rowCount) {
           throw new UnauthorizedError('Vuelve a iniciar sesión para activar los avisos');
         }
+        // Dos cuentas a la vez con el mismo aparato: sin turno, ninguna ve la fila de la otra y
+        // quedaría a nombre de una con la sesión de la otra.
+        await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [device.endpoint]);
         // El mismo navegador con otra cuenta: los avisos de la anterior dejan de sonar en él.
         await c.query('DELETE FROM push_devices WHERE endpoint=$1 AND user_id<>$2', [
           device.endpoint,

@@ -5,7 +5,7 @@ import { useLocation } from 'react-router-dom';
 import { CatchUp } from '../components/Reminders/CatchUp';
 import { lateGroups } from '../components/Reminders/late';
 import { Month } from '../components/Reminders/Month';
-import { plain } from '../components/Reminders/plain';
+import { matcher } from '../components/Reminders/plain';
 import { EMPTY_DRAFT, QuickAdd } from '../components/Reminders/QuickAdd';
 import {
   addDays,
@@ -39,17 +39,15 @@ import { PushOffer } from '../components/Phone/PushOffer';
 import { noteTitle } from '../utils/noteTitle';
 import '../styles/reminders.css';
 
-const contains = (reminder: Reminder, query: string) =>
-  plain(
-    [
-      reminder.title,
-      reminder.description,
-      ...reminder.steps.map(step => step.text),
-      reminder.note && !reminder.note.isDeleted && noteTitle(reminder.note),
-    ]
-      .filter(Boolean)
-      .join('\n')
-  ).includes(query);
+const textOf = (reminder: Reminder) =>
+  [
+    reminder.title,
+    reminder.description,
+    ...reminder.steps.map(step => step.text),
+    reminder.note && !reminder.note.isDeleted && noteTitle(reminder.note),
+  ]
+    .filter(Boolean)
+    .join('\n');
 
 export default function Reminders() {
   const now = useNow();
@@ -65,7 +63,7 @@ export default function Reminders() {
   const [day, setDay] = useState(asked);
   const [weekDay, setWeekDay] = useState(asked);
   const [search, setSearch] = useState('');
-  const query = plain(search.trim());
+  const query = search.trim();
   const links = useNoteLinks();
   const offline = useOffline();
   const lookedAt = weekDay ?? today;
@@ -163,7 +161,11 @@ export default function Reminders() {
     [reminders]
   );
   const found = useMemo(
-    () => (query ? reminders.filter(reminder => contains(reminder, query)) : reminders),
+    () => {
+      if (!query) return reminders;
+      const matches = matcher(query);
+      return reminders.filter(reminder => matches(textOf(reminder)));
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- se busca también por el nombre de la nota
     [reminders, query, links]
   );
@@ -305,9 +307,7 @@ export default function Reminders() {
                 wide={wide}
                 onChange={setQuick}
                 onSave={input => create({ ...input, ...inFolder })}
-                onMore={() =>
-                  openNew({ title: quick.title.trim(), day: quick.day ?? addDay }, true)
-                }
+                onMore={fields => openNew(fields, true)}
               />
             )}
             <RemindersList

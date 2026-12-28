@@ -397,3 +397,15 @@ it('lleva las plantillas aparte, con sus huecos y lo que rellenan', async () => 
   });
   expect(JSON.stringify(zip.json)).not.toContain('Secreta');
 });
+
+it('en las notas de grupo, las tareas llevan el nombre de quien sigue en el grupo', async () => {
+  const content = `- [ ] Pan [[@${f.ids.Owner}]]\n- [ ] Vino [[@${f.ids.Stranger}]]`;
+  await sql('UPDATE group_notes SET content=$2 WHERE id=$1', [f.groupNote, content]);
+  const zip = await download('Owner');
+  const text = zip.text('Grupos/Grupo sintético/Sintética.md');
+  const [{ username }] = await sql('SELECT username FROM users WHERE id=$1', [f.ids.Owner]);
+  expect(text).toContain(`- [ ] Pan @${username}\n- [ ] Vino @alguien`);
+  expect(text).not.toContain(f.ids.Stranger);
+  // En el manifiesto queda como estaba, para poder volver a traerla.
+  expect(zip.json.notes.find((n: { id: string }) => n.id === f.groupNote).content).toBe(content);
+});

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { linkNotes } from '../../../services/noteLinkSource';
 import { noteLinks } from '../../../services/noteLinks';
+import { people } from '../../../services/people';
 import type { Note } from '../../../types';
 import {
   noteCursor,
@@ -22,6 +23,7 @@ const show = (first: string, readOnly = false, images: { id: string; url: string
   const onChange = vi.fn();
   const onOpenLink = vi.fn();
   const onWantLink = vi.fn();
+  const onWantPerson = vi.fn();
   const handle = createRef<NoteTextHandle>();
   let fromServer: (value: string) => void = () => undefined;
   let withImages: (list: typeof images) => void = () => undefined;
@@ -44,6 +46,7 @@ const show = (first: string, readOnly = false, images: { id: string; url: string
         images={list}
         onOpenLink={onOpenLink}
         onWantLink={onWantLink}
+        onWantPerson={onWantPerson}
       />
     );
   };
@@ -54,6 +57,7 @@ const show = (first: string, readOnly = false, images: { id: string; url: string
     onChange,
     onOpenLink,
     onWantLink,
+    onWantPerson,
     handle: () => handle.current!,
     receive,
     attach,
@@ -315,5 +319,40 @@ describe('en una plantilla', () => {
   it('en una nota normal las llaves se quedan como están', () => {
     const { container } = show('{{fecha}}');
     expect(container.querySelector('.cm-line')).toHaveTextContent('{{fecha}}');
+  });
+});
+
+describe('una persona en una tarea', () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  afterEach(() => act(() => people.clear()));
+
+  it('se ve por su nombre, que cambia solo, y la marca no se toca', () => {
+    people.set([{ id, name: 'ana' }]);
+    const { container, onChange } = show(`- [ ] Pan [[@${id}]]`);
+    const person = () => container.querySelector('.note-person')?.textContent;
+    expect(person()).toBe('@ana');
+    act(() => people.set([{ id, name: 'anabel' }]));
+    expect(person()).toBe('@anabel');
+    act(() => people.clear());
+    expect(person()).toBe('@alguien');
+    expect(noteValue()).toBe(`- [ ] Pan [[@${id}]]`);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('al escribir @ en una casilla se pide a quién, y no en un correo ni en otra línea', () => {
+    const { onWantPerson, handle } = show('- [ ] Pan \nPan ');
+    selectInNote(10);
+    typeInNote('a');
+    typeInNote('@');
+    expect(onWantPerson).not.toHaveBeenCalled();
+    typeInNote(' ');
+    typeInNote('@');
+    expect(onWantPerson).toHaveBeenCalledTimes(1);
+    act(() => handle().person(id, '2027-01-02'));
+    expect(noteValue()).toBe(`- [ ] Pan a@ [[@${id}|2027-01-02]]\nPan `);
+    expect(handle().assigned()).toEqual({ id, due: '2027-01-02' });
+    selectInNote(noteValue().length);
+    typeInNote('@');
+    expect(onWantPerson).toHaveBeenCalledTimes(1);
   });
 });

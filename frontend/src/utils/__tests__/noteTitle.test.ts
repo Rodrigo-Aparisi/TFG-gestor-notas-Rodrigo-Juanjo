@@ -63,6 +63,25 @@ it('se busca tanto por lo que se lee como por lo que se escribió', () => {
   expect([found('ley 39'), found('**ley'), found('[ ]'), found('ley 40')]).toEqual([1, 1, 1, 0]);
 });
 
+it('se busca sin que importen los acentos ni el orden de las palabras', () => {
+  const notes = [{ id: 'a', title: 'Camión', content: 'La canción del verano' } as Note];
+  const found = (searchText: string) =>
+    filterNotes(notes, { ...initialNoteFilters, searchText }).length;
+  expect(['camion', 'CANCIÓN', 'verano  camion', 'canción del'].map(found)).toEqual([1, 1, 1, 1]);
+  // Tienen que estar todas las palabras.
+  expect(found('camión invierno')).toBe(0);
+});
+
+it('si solo se escriben signos, se buscan tal cual', () => {
+  const notes = ['- [ ] pan', '- [x] leche', '2^3'].map(
+    (content, i) => ({ id: `${i}`, title: '', content }) as Note
+  );
+  const found = (searchText: string) =>
+    filterNotes(notes, { ...initialNoteFilters, searchText }).map(note => note.content);
+  expect(found('[ ]')).toEqual(['- [ ] pan']);
+  expect(found('^')).toEqual(['2^3']);
+});
+
 it('al imprimir una nota sin título, la primera línea no sale dos veces', () => {
   const doc = document.implementation.createHTMLDocument('');
   buildPrintDocument(doc, '', 'Banco\nlunes', {});

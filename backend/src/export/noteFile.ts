@@ -1,3 +1,4 @@
+import { namePeople } from '../tasks/read';
 import type { Template } from '../templates/service';
 
 /** Los datos de una nota que van en las propiedades del principio de su archivo. */
@@ -21,6 +22,10 @@ export const IMAGE = /!\[\[img:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\]\]
 export const NOT_INCLUDED = 'nota que no está en esta copia';
 const EMPTY_NOTE = 'Nota vacía';
 
+/** Las personas por su nombre. De quien no se sabe, "alguien": su nombre no se da por tener su id. */
+const people = (text: string, nameOf: (id: string) => string | undefined = () => undefined) =>
+  namePeople(text, (id, due) => `@${nameOf(id) ?? 'alguien'}${due ? ` (${due})` : ''}`);
+
 /** El título o, si no tiene, su primera línea con texto. `titleOf` da el título de las que enlaza. */
 export function noteName(
   note: { title: string; content: string },
@@ -31,7 +36,7 @@ export function noteName(
     return title;
   }
   for (const line of note.content.split('\n')) {
-    const text = line
+    const text = namePeople(line, () => '@alguien')
       .replace(IMAGE, '')
       .slice(0, 1000)
       .replace(/^(?:#{1,3}|[ \t]*[-*+•](?:[ \t]+\[[ xX]\])?)(?:[ \t]+|$)/, '')
@@ -48,9 +53,10 @@ export function noteName(
 /** El cuerpo como está guardado, con los enlaces por ruta: así funcionan en Obsidian. */
 export const linkedBody = (
   content: string,
-  linkOf: (id: string) => { path: string; name: string } | undefined
+  linkOf: (id: string) => { path: string; name: string } | undefined,
+  nameOf?: (id: string) => string | undefined
 ): string =>
-  content.replace(LINK, (_, id: string) => {
+  people(content, nameOf).replace(LINK, (_, id: string) => {
     const link = linkOf(id.toLowerCase());
     if (!link) {
       return NOT_INCLUDED;

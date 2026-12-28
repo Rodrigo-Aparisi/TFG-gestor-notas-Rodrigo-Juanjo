@@ -1,0 +1,357 @@
+/* Propuestas de un asistente o de otra persona */
+.proposals-page {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+.proposals-page h1 {
+  margin-bottom: 16px;
+  font-size: 26px;
+  overflow-wrap: anywhere;
+}
+
+.proposals-page h1:focus {
+  outline: none;
+}
+
+.proposals-page h2 {
+  margin: 28px 0 12px;
+  font-size: 18px;
+}
+
+.proposal-count {
+  margin-left: 10px;
+  color: var(--color-gold);
+  font-size: 18px;
+}
+
+.proposal-hint,
+.proposal-failed p {
+  margin: 12px 0;
+  color: var(--color-muted);
+}
+
+.proposal-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.proposal-card {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-card);
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+a.proposal-card:hover {
+  border-color: var(--color-gold);
+}
+
+.proposal-kind {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-muted);
+}
+
+.proposal-kind svg {
+  flex-shrink: 0;
+  color: var(--color-gold);
+}
+
+.proposal-kind span {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.proposal-summary {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--color-muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.proposal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.proposal-actions:not(:empty) {
+  margin-top: 8px;
+}
+
+.proposals-page .btn {
+  min-height: 44px;
+}
+
+/* Mirar una */
+.proposal-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: 8px;
+  color: var(--color-muted);
+}
+
+.proposal-box {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-card);
+}
+
+.proposal-box svg {
+  flex-shrink: 0;
+  margin-top: 4px;
+  color: var(--color-gold);
+}
+
+.proposal-box p {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.proposal-box b {
+  display: block;
+}
+
+.proposal-warning {
+  border-color: var(--color-danger);
+}
+
+.proposal-warning svg {
+  color: var(--color-danger);
+}
+
+.change-lines {
+  margin: 8px 0 16px;
+}
+
+.change-same,
+.change-text {
+  min-height: 1.5em;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.change-same {
+  padding: 4px 12px 4px 34px;
+}
+
+.change-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  margin: 3px 0;
+  padding: 6px 12px;
+  border: 1px solid currentcolor;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+}
+
+.change-line svg {
+  flex-shrink: 0;
+}
+
+.change-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.change-in {
+  color: var(--color-ok);
+}
+
+.change-out {
+  color: var(--color-danger);
+}
+
+.change-out[aria-pressed='true'] .change-text {
+  text-decoration: line-through;
+}
+
+.change-line[aria-pressed='false'] {
+  border-style: dashed;
+  border-color: var(--color-line);
+  color: var(--color-muted);
+}
+
+.change-fold {
+  width: 100%;
+  min-height: 44px;
+  color: var(--color-gold);
+}
+
+.proposal-text,
+.proposal-now {
+  margin-bottom: 16px;
+  padding: 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-panel);
+  overflow-wrap: anywhere;
+}
+
+.proposal-text,
+.proposal-now div {
+  white-space: pre-wrap;
+}
+
+.proposal-now h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.proposal-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  min-height: 48px;
+  margin: 8px 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.proposal-row span {
+  color: var(--color-muted);
+}
+
+.proposal-row a {
+  color: var(--color-gold);
+}
+
+.proposal-when {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+.proposal-when > label {
+  flex: 1 1 140px;
+}
+
+/* Solo agrupa para desactivarlos a la vez mientras se envía. */
+.propose-fields {
+  display: contents;
+}
+
+.proposal-field {
+  display: block;
+  margin-bottom: 14px;
+  color: var(--color-muted);
+}
+
+.proposal-field input,
+.proposal-field textarea {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-field);
+  border-radius: 8px;
+  background: var(--color-page);
+  color: var(--color-ink);
+  font-size: 16px;
+  color-scheme: dark;
+}
+
+.proposal-field textarea {
+  resize: vertical;
+}
+
+.proposal-foot {
+  position: sticky;
+  bottom: var(--bottom-bar);
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-line);
+  background: var(--color-page);
+}
+
+.proposal-foot p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-danger);
+}
+
+/* Proponer un cambio desde la nota de otra persona */
+.propose {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.propose-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.propose-body h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.propose-body h2:focus {
+  outline: none;
+}
+
+.propose .proposal-foot {
+  position: static;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  background: var(--color-card);
+}
+
+.propose .btn,
+.propose-bar .btn {
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+
+.propose-bar {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-line);
+}
+
+.propose-bar p {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}

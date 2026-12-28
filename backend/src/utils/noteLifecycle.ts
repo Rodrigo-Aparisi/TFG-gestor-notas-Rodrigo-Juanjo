@@ -1,5 +1,6 @@
 import { PoolClient } from 'pg';
 import { purgeTargets } from '../attachments/purge';
+import { dropWaiting } from '../proposals/cleanup';
 import { lockPrincipals } from '../services/groupLocks';
 import { lockStorage } from '../attachments/repository';
 import { sessionClock } from '../services/sessionCredentials';
@@ -78,6 +79,7 @@ export async function mutateOwnedNotes(
       await client.query('DELETE FROM notes WHERE id=ANY($1::uuid[])', [permanent]);
     }
     if (active.length) {
+      await dropWaiting(client, active);
       await client.query(
         'UPDATE notes SET is_deleted=true,deleted_at=NOW() WHERE id=ANY($1::uuid[])',
         [active]

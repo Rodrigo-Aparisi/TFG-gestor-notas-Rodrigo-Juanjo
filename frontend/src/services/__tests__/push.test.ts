@@ -17,6 +17,7 @@ const settings = {
   digest: true,
   sharedNew: true,
   sharedChanged: false,
+  tasks: true,
   showTitle: true,
 };
 const device = (id: string) => ({

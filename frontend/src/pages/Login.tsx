@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { authService } from '../services/auth';
+import { canUsePasskeys, passkeysOn } from '../services/passkeySupport';
 import { returnPath } from '../services/returnPath';
 import { sessionVersion } from '../services/sessionLifecycle';
 import { useAuth } from '../contexts/AuthContext';
@@ -87,6 +88,16 @@ const Login: React.FC = () => {
     return () => controller.abort();
   }, []);
 
+  const [withPasskey, setWithPasskey] = useState(false);
+  useEffect(() => {
+    if (!canUsePasskeys()) return;
+    let active = true;
+    void passkeysOn().then(on => active && setWithPasskey(on));
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const switchToRegister = (e: React.MouseEvent) => {
     e.preventDefault();
     setFormMode('register');
@@ -115,9 +126,12 @@ const Login: React.FC = () => {
     });
   };
 
-  const enter = async (credentials: LoginData) => {
+  /** Sin datos, con una passkey. */
+  const enter = async (credentials?: LoginData) => {
     const { signal } = leave.current;
-    const response = await authService.login(credentials, signal);
+    const response = credentials
+      ? await authService.login(credentials, signal)
+      : await authService.enterWithPasskey(signal);
     if (signal.aborted) return;
     if (response && response.token && response.user) {
       // Sincronizar AuthContext (fuente de verdad) tras el login.
@@ -127,15 +141,14 @@ const Login: React.FC = () => {
     }
   };
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitLogin = async (credentials?: LoginData) => {
     if (submitting.current) return;
     setError('');
 
     submitting.current = true;
     setBusy(true);
     try {
-      await enter(loginData);
+      await enter(credentials);
     } catch (error: unknown) {
       if (leave.current.signal.aborted) return;
       console.error('Error en el login:');
@@ -145,6 +158,11 @@ const Login: React.FC = () => {
       submitting.current = false;
       setBusy(false);
     }
+  };
+
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    void submitLogin(loginData);
   };
 
   const handleRegister = async (e: React.FormEvent) => {
@@ -257,6 +275,16 @@ const Login: React.FC = () => {
             <button type="submit" disabled={busy} aria-busy={busy} className="btn btn-primary">
               Iniciar Sesión
             </button>
+            {withPasskey && (
+              <button
+                type="button"
+                disabled={busy}
+                className="btn passkey-button"
+                onClick={() => void submitLogin()}
+              >
+                Entrar con passkey
+              </button>
+            )}
 
             <div className="linkTxt">
               <p>

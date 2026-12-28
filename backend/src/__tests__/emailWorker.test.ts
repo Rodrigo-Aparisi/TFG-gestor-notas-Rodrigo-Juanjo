@@ -104,10 +104,15 @@ function failedAttempt(kind: EmailJob['kind'], attempts: number) {
     date_time: now,
     has_time: true,
   });
+  jest
+    .spyOn(jobs, 'readAccount')
+    .mockResolvedValue({ email: privateValues[0], username: 'Nombre privado' });
   const send = jest.fn().mockRejectedValue(smtpError);
   const sender = {
     sendReminderEmail: send,
     sendPasswordResetEmail: send,
+    sendPasskeyAddedEmail: send,
+    sendEmailChangedEmail: send,
     sendContactEmail: jest.fn(),
   };
   const resets = {
@@ -119,7 +124,7 @@ function failedAttempt(kind: EmailJob['kind'], attempts: number) {
       expiresAt: job.deadline_at,
     }),
   };
-  return { job, query, send, run: () => runEmailJob(jobs, sender, resets) };
+  return { job, query, send, resets, run: () => runEmailJob(jobs, sender, resets) };
 }
 
 function expectFailureLog(job: EmailJob, retryPending: boolean | null) {
@@ -140,6 +145,10 @@ it.each([
   ['reminder', 4, false, 'false'],
   ['password_reset', 2, true, 'rechazo'],
   ['password_reset', 6, false, 'false'],
+  ['passkey_added', 1, true, 'rechazo'],
+  ['passkey_added', 6, false, 'false'],
+  ['email_changed', 1, true, 'rechazo'],
+  ['email_changed', 6, false, 'false'],
 ] as const)(
   'registra una vez %s, intento %s, reintento %s y fallo %s',
   async (kind, attempt, retryPending, failure) => {
@@ -176,4 +185,24 @@ it('un envío correcto no registra un fallo', async () => {
   f.query.mockResolvedValue({ rows: [{ next_attempt_at: null }] });
   await expect(f.run()).resolves.toBe(true);
   expect(logger.error).not.toHaveBeenCalled();
+});
+
+it('el aviso de una passkey añadida sale con su propio correo y no emite un enlace de contraseña', async () => {
+  const f = failedAttempt('passkey_added', 1);
+  f.query.mockResolvedValue({ rows: [{ next_attempt_at: null }] });
+  f.send.mockResolvedValue(true);
+  await f.run();
+  expect(f.send).toHaveBeenCalledTimes(1);
+  expect(f.send).toHaveBeenCalledWith(privateValues[0], 'Nombre privado');
+  expect(f.resets.issueForUser).not.toHaveBeenCalled();
+});
+
+it('el aviso de cambio de correo sale con su propio correo y no emite un enlace de contraseña', async () => {
+  const f = failedAttempt('email_changed', 1);
+  f.query.mockResolvedValue({ rows: [{ next_attempt_at: null }] });
+  f.send.mockResolvedValue(true);
+  await f.run();
+  expect(f.send).toHaveBeenCalledTimes(1);
+  expect(f.send).toHaveBeenCalledWith(privateValues[0]);
+  expect(f.resets.issueForUser).not.toHaveBeenCalled();
 });

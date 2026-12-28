@@ -44,6 +44,8 @@ for (const [name, viewport] of Object.entries({
     await dialog.getByLabel('Viajes').check();
     await dialog.getByLabel('Tu contraseña de Olympus').fill(user.password);
     await page.screenshot({ path: `test-results/llaves-formulario-${name}.png` });
+    // El formulario se desplaza: el botón queda al final
+    await dialog.getByRole('button', { name: 'Crear llave' }).scrollIntoViewIfNeeded();
     await expectInsideOf(page, '.read-key-form button', '[role="dialog"]');
     expect(await lowContrastTexts(page, '.read-key-form')).toEqual([]);
     expect(await offStyle(page)).toEqual([]);
@@ -58,7 +60,9 @@ for (const [name, viewport] of Object.entries({
     await expectInsideOf(page, '#cuenta-asistente button', '#cuenta-asistente');
     await expectInsideOf(page, '#cuenta-asistente textarea', '#cuenta-asistente');
     expect(await lowContrastTexts(page, '#cuenta-asistente')).toEqual([]);
-    expect(await offStyle(page)).toEqual([]);
+    // En el móvil el ratón queda sobre el botón de la barra, y su color cambia poco a poco
+    await page.mouse.move(0, 0);
+    await expect.poll(() => offStyle(page)).toEqual([]);
 
     const answer = await search(request, token);
     expect(answer.status()).toBe(200);

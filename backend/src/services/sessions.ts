@@ -16,12 +16,13 @@ import {
   SessionIdentity,
   digest,
   opaque,
+  successorOf,
   mint,
   readAccess,
   sessionClock,
 } from './sessionCredentials';
 const dummyPasswordHash = bcrypt.hash('b15-cuenta-inexistente', 10);
-interface UserRow {
+export interface UserRow {
   id: string;
   username: string;
   email: string;
@@ -65,6 +66,9 @@ export async function revokeUserCredentials(
   ]);
   // Quien cambia la contraseña porque alguien entró no quiere dejarle una llave de lectura.
   await c.query('DELETE FROM read_keys WHERE user_id=$1', [userId]);
+  // Tampoco una passkey que pudo añadir quien entró, ni una a medio añadir.
+  await c.query('DELETE FROM passkeys WHERE user_id=$1', [userId]);
+  await c.query('DELETE FROM passkey_challenges WHERE user_id=$1', [userId]);
   // Y sus aparatos dejan de recibir avisos: quien cambia la contraseña echa a todos.
   await c.query('DELETE FROM push_devices WHERE user_id=$1', [userId]);
   await c.query(
@@ -72,62 +76,83 @@ export async function revokeUserCredentials(
     [userId, now]
   );
 }
-export function createSessionService(db: Pool, clock: () => Date = () => sessionClock.now()) {
-  async function database<T>(work: () => Promise<T>): Promise<T> {
-    try {
-      return await work();
-    } catch (error) {
-      if (error instanceof AppError || (error as { code?: string })?.code === '23505') {
-        throw error;
-      }
-      throw new ServiceUnavailableError('Servicio temporalmente no disponible', 'AUTH_UNAVAILABLE');
+async function database<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof AppError || (error as { code?: string })?.code === '23505') {
+      throw error;
     }
+    throw new ServiceUnavailableError('Servicio temporalmente no disponible', 'AUTH_UNAVAILABLE');
   }
-  async function tx<T>(work: (c: PoolClient) => Promise<T>): Promise<T> {
-    return database(async () => {
-      const c = await db.connect();
-      try {
-        await c.query('BEGIN');
-        const result = await work(c);
-        await c.query('COMMIT');
-        return result;
-      } catch (error) {
-        await c.query('ROLLBACK').catch(() => {});
-        throw error;
-      } finally {
-        c.release();
-      }
-    });
-  }
-  const publicUser = (u: UserRow) => ({
-    id: u.id,
-    username: u.username,
-    email: u.email,
-    profile_image: u.profile_image,
-    created_at: u.created_at,
+}
+export async function authTransaction<T>(
+  db: Pool,
+  work: (c: PoolClient) => Promise<T>
+): Promise<T> {
+  return database(async () => {
+    const c = await db.connect();
+    try {
+      await c.query('BEGIN');
+      const result = await work(c);
+      await c.query('COMMIT');
+      return result;
+    } catch (error) {
+      await c.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      c.release();
+    }
   });
+}
+const publicUser = (u: UserRow) => ({
+  id: u.id,
+  username: u.username,
+  email: u.email,
+  profile_image: u.profile_image,
+  created_at: u.created_at,
+});
+async function grant(c: PoolClient, u: UserRow, s: SessionRow, refresh: string, now: Date) {
+  const settings = (
+    await c.query(
+      'SELECT theme, notifications_enabled, language FROM settings WHERE user_id = $1',
+      [u.id]
+    )
+  ).rows[0] || { theme: 'dark', notifications_enabled: true, language: 'es' };
+  return {
+    token: mint(s, now, 'access'),
+    media: mint(s, now, 'media'),
+    refresh,
+    expiresAt: s.expires_at,
+    issuedAt: now,
+    sessionId: s.id,
+    user: publicUser(u),
+    settings,
+  };
+}
+export type OpenedSession = Awaited<ReturnType<typeof grant>>;
+/** Abre la sesión de quien ya ha demostrado quién es. El llamante tiene bloqueada la cuenta. */
+export async function openSession(c: PoolClient, u: UserRow, now: Date): Promise<OpenedSession> {
+  const expires = new Date(now.getTime() + 604800000),
+    raw = opaque();
+  const s = (
+    await c.query<SessionRow>(
+      'INSERT INTO auth_sessions(id,user_id,auth_version,created_at,expires_at) VALUES($1,$2,$3,$4,$5) RETURNING *',
+      [randomUUID(), u.id, u.auth_version, now, expires]
+    )
+  ).rows[0];
+  await c.query(
+    'INSERT INTO auth_refresh_digests(digest,session_id,expires_at,created_at) VALUES($1,$2,$3,$4)',
+    [digest(raw), s.id, expires, now]
+  );
+  return grant(c, u, s, raw, now);
+}
+export function createSessionService(db: Pool, clock: () => Date = () => sessionClock.now()) {
+  const tx = <T>(work: (c: PoolClient) => Promise<T>) => authTransaction(db, work);
   function valid(s: SessionRow | undefined, u: UserRow | undefined, now: Date): s is SessionRow {
     return Boolean(
       s && u && !s.revoked_at && s.expires_at > now && s.auth_version === u.auth_version
     );
-  }
-  async function grant(c: PoolClient, u: UserRow, s: SessionRow, refresh: string, now: Date) {
-    const settings = (
-      await c.query(
-        'SELECT theme, notifications_enabled, language FROM settings WHERE user_id = $1',
-        [u.id]
-      )
-    ).rows[0] || { theme: 'dark', notifications_enabled: true, language: 'es' };
-    return {
-      token: mint(s, now, 'access'),
-      media: mint(s, now, 'media'),
-      refresh,
-      expiresAt: s.expires_at,
-      issuedAt: now,
-      sessionId: s.id,
-      user: publicUser(u),
-      settings,
-    };
   }
   async function locate(c: PoolClient, raw: string) {
     if (!/^[A-Za-z0-9_-]{43}$/.test(raw)) {
@@ -153,22 +178,12 @@ export function createSessionService(db: Pool, clock: () => Date = () => session
         if (!u || !matches) {
           throw new UnauthorizedError('Credenciales no válidas', 'INVALID_CREDENTIALS');
         }
-        const now = clock(),
-          expires = new Date(now.getTime() + 604800000),
-          raw = opaque();
-        const s = (
-          await c.query<SessionRow>(
-            'INSERT INTO auth_sessions(id,user_id,auth_version,created_at,expires_at) VALUES($1,$2,$3,$4,$5) RETURNING *',
-            [randomUUID(), u.id, u.auth_version, now, expires]
-          )
-        ).rows[0];
-        await c.query(
-          'INSERT INTO auth_refresh_digests(digest,session_id,expires_at,created_at) VALUES($1,$2,$3,$4)',
-          [digest(raw), s.id, expires, now]
-        );
-        return grant(c, u, s, raw, now);
+        return openSession(c, u, clock());
       }),
     rotate: async (raw: string) => {
+      // El margen de repetición se mide al llegar la petición: lo que espere aquí dentro (un
+      // bloqueo, un guardado lento) no puede convertir una recarga normal en una sesión cerrada.
+      const arrived = clock();
       const result = await tx(async c => {
         const found = await locate(c, raw);
         if (!found) {
@@ -202,8 +217,15 @@ export function createSessionService(db: Pool, clock: () => Date = () => session
           if (
             successor &&
             !successor.consumed_at &&
-            now.getTime() - r.consumed_at.getTime() <= 5000
+            arrived.getTime() - r.consumed_at.getTime() <= 5000
           ) {
+            // La página pudo irse antes de recibir la llave nueva (dos recargas seguidas, mala
+            // cobertura): se le entrega otra vez la misma, y dos peticiones a la vez acaban igual.
+            const again = successorOf(raw, s.id);
+            if (digest(again) === successor.digest) {
+              return { value: await grant(c, u, s, again, now) };
+            }
+            // Llave emitida antes de este cambio, o con otro secreto: no se puede repetir.
             return { error: new ConflictError('Renovación en curso', 'REFRESH_CONFLICT') };
           }
           await c.query('UPDATE auth_sessions SET revoked_at=$2 WHERE id=$1', [s.id, now]);
@@ -211,7 +233,7 @@ export function createSessionService(db: Pool, clock: () => Date = () => session
           await c.query('DELETE FROM push_devices WHERE session_id=$1', [s.id]);
           return { error: denied() };
         }
-        const next = opaque(),
+        const next = successorOf(raw, s.id),
           nextDigest = digest(next);
         await c.query(
           'UPDATE auth_refresh_digests SET consumed_at=$2,successor_digest=$3 WHERE digest=$1',
@@ -322,6 +344,17 @@ export function createSessionService(db: Pool, clock: () => Date = () => session
             [input.username ?? u.username, input.email ?? u.email, hash, changed ? 1 : 0, u.id]
           )
         ).rows[0];
+        // Quien deja de poder entrar con su dirección se entera en ella. Una al día por dirección:
+        // cambiar de correo una y otra vez no sirve para llenar el buzón de nadie.
+        await c.query(
+          `INSERT INTO email_jobs(kind,user_id,to_email,send_at,deadline_at,next_attempt_at,created_at)
+           SELECT 'email_changed',id,$2,$3,$3::timestamptz + interval '1 day',$3,$3
+           FROM users WHERE id=$1 AND email_key<>lower(btrim($2)) AND NOT EXISTS (
+             SELECT 1 FROM email_jobs
+             WHERE kind='email_changed' AND lower(btrim(to_email))=lower(btrim($2))
+               AND created_at>$3::timestamptz - interval '1 day')`,
+          [u.id, u.email, now]
+        );
         if (changed) {
           await revokeUserCredentials(c, u.id, now);
         }

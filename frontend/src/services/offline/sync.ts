@@ -4,7 +4,7 @@ import { type Attachment, attachmentMessage } from '../attachments';
 import { isSessionClosedError } from '../tokenStore';
 import type { Pending, Text } from './db';
 import { unanswered } from './phoneSession';
-import { type PhoneStore, sameText, type SavedNote } from './store';
+import { type PhoneStore, sameText, type SavedNote, sending } from './store';
 
 /** Lo que la pasada necesita del servidor. */
 export interface Server {
@@ -68,12 +68,29 @@ async function call<T>(request: () => Promise<T>): Promise<T> {
   }
 }
 
-const sending = (entry: Pending): Text => ({ title: entry.title, content: entry.content });
 /** Espera a que se decida en la app: no se sube sola. */
 const blocked = (entry: Pending) => !!entry.error || (!!entry.other && !entry.trash);
 /** Tiene texto que enviar, o enviado sin que se sepa si llegó. */
 const hasText = (entry: Pending) =>
-  !sameText(entry, entry.base) || !!entry.then || !!entry.separate || entry.sent.length > 0;
+  !sameText(entry, entry.base) ||
+  !!entry.then ||
+  !!entry.before?.length ||
+  !!entry.separate ||
+  entry.sent.length > 0;
+/** Se ha juntado con otra que aún no ha subido entera: si se tirara ya, se podría perder. */
+const waits = (store: PhoneStore, entry: Pending) =>
+  !!entry.trash &&
+  !!entry.after?.some(id => {
+    const target = store.entry(id);
+    return (
+      !!target &&
+      (!!target.create ||
+        hasText(target) ||
+        !!target.photos?.length ||
+        !!target.other ||
+        !!target.error)
+    );
+  });
 /** Lo siguiente que le toca es subir una foto. */
 const photoNext = (entry: Pending) =>
   !!entry.photos?.length &&
@@ -100,9 +117,18 @@ async function step(store: PhoneStore, server: Server, id: string, events: SyncE
           }
         : before;
     if (next.trashed && !next.trash) return next;
-    if (next.create) return { ...next, sent: next.sent.length ? next.sent : [sending(next)] };
+    if (next.create) {
+      if (next.sent.length) {
+        // La versión anterior de la app no apuntaba que ya había dicho lo de la bandeja.
+        const before = next.inbox && next.inboxSent === undefined;
+        return before ? { ...next, inboxSent: true } : next;
+      }
+      const inboxSent = next.inbox !== undefined || undefined;
+      return { ...next, sent: [sending(next)], inboxSent };
+    }
     if ((next.folder || next.inbox !== undefined) && !next.trash) return next;
-    if (hasText(next)) return { ...next, sent: [...without(next.sent, next), sending(next)] };
+    if (hasText(next))
+      return { ...next, sent: [...without(next.sent, sending(next)), sending(next)] };
     return next.trash && !next.photos?.length ? { ...next, trashed: true } : next;
   });
   if (!entry) return;
@@ -139,14 +165,7 @@ async function step(store: PhoneStore, server: Server, id: string, events: SyncE
       const base = other ? entry.base : { ...text, version: 1 };
       await gone(store, id, { ...entry, base, sent: [] }, events);
     } else if (existed && !sameText(note as Note, text)) {
-      await store.update(id, now => ({
-        ...now,
-        // Un id al azar solo existe si este texto ya llegó y después cambió. El de un día puede
-        // haberlo creado otro aparato: ahí este texto no ha llegado nunca y no se da por subido.
-        base: entry.born?.diaryDay ? now.base : { ...text, version: 1 },
-        sent: without(now.sent, text),
-      }));
-      await store.clash(id, note);
+      await store.clash(id, note, text);
     } else {
       await store.confirm(id, note, text);
       if (entry.born) events.born?.(entry.born);
@@ -192,7 +211,7 @@ async function step(store: PhoneStore, server: Server, id: string, events: SyncE
         server.update(id, {
           ...text,
           version: entry.base.version,
-          ...(entry.separate || entry.then ? { separate: true } : {}),
+          ...(entry.separate || entry.then || entry.before ? { separate: true } : {}),
         })
       );
       await store.confirm(id, note, text);
@@ -217,6 +236,7 @@ async function step(store: PhoneStore, server: Server, id: string, events: SyncE
           trash: undefined,
           trashed: undefined,
           confirmShared: undefined,
+          after: undefined,
         }));
         events.shared?.(id);
         return;
@@ -265,7 +285,8 @@ async function sendPhoto(store: PhoneStore, server: Server, entry: Pending, even
 /** La nota ya no está en el servidor. Lo que no llegó a subir sigue en otra, aunque sea para tirarla. */
 async function gone(store: PhoneStore, id: string, sent: Pending, events: SyncEvents) {
   const entry = store.entry(id) ?? sent;
-  if (!entry.then && !entry.photos?.length && sameText(entry, sent.base)) return store.drop(id);
+  const more = entry.then || entry.before?.length || entry.photos?.length;
+  if (!more && sameText(entry, sent.base)) return store.drop(id);
   const newId = await store.renew(id);
   if (newId) events.moved?.(id, newId);
 }
@@ -320,6 +341,7 @@ export class Sync {
     server: Server,
     private events: SyncEvents = {}
   ) {
+    store.inUse = id => !!events.inUse?.(id);
     // Hay conexión desde la primera respuesta, no desde que acaba la pasada.
     this.server = heard(server, () => {
       if (this.live && !this.state.reachable) this.set({ reachable: true });
@@ -409,7 +431,10 @@ export class Sync {
         .pending()
         .filter(
           entry =>
-            !blocked(entry) && !failed.has(entry.id) && (steps.get(entry.id) ?? 0) < MAX_STEPS
+            !blocked(entry) &&
+            !waits(this.store, entry) &&
+            !failed.has(entry.id) &&
+            (steps.get(entry.id) ?? 0) < MAX_STEPS
         );
       // Las fotos van al final: una que pesa no hace esperar a lo escrito en otras notas.
       const next = ready.find(entry => !photoNext(entry)) ?? (photos ? ready[0] : undefined);
@@ -433,10 +458,7 @@ export class Sync {
     if (this.wantsPull) {
       this.wantsPull = false;
       try {
-        await this.store.pull(
-          () => call(() => this.server.list()),
-          id => !!this.events.inUse?.(id)
-        );
+        await this.store.pull(() => call(() => this.server.list()));
       } catch (error) {
         this.wantsPull = true;
         if (error instanceof Failed) return true;
@@ -456,7 +478,7 @@ export class Sync {
     if (entry?.create && entry.trash) return this.store.drop(id);
     await this.store.update(id, entry => ({
       ...entry,
-      sent: entry.create ? [] : without(entry.sent, entry),
+      sent: entry.create ? [] : without(entry.sent, sending(entry)),
       trashed: undefined,
       error: message,
     }));

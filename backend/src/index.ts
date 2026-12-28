@@ -55,7 +55,8 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const { cleanupSessions, cleanupResets } = await import('./services/sessionCleanup');
+  const { cleanupSessions, cleanupResets, cleanupPasskeyChallenges } =
+    await import('./services/sessionCleanup');
   const { createApp } = await import('./app');
   const { setupTrashCleanup } = await import('./utils/cleanupTasks');
   const { startEmailWorker } = await import('./email/worker');
@@ -77,13 +78,19 @@ async function main(): Promise<void> {
     } catch {
       logger.error('Error al limpiar tokens de restablecimiento');
     }
+    try {
+      await cleanupPasskeyChallenges(pool);
+    } catch {
+      logger.error('Error al limpiar retos de passkeys');
+    }
   }
 
-  // Ejecutar cada día
+  // Al arrancar y cada hora: si solo fuera cada día, reiniciar a menudo la dejaría sin hacer.
   const tokenRuns = trackRuns();
+  void tokenRuns.run(cleanupExpiredTokens);
   const cleanupIntervalId = setInterval(
     () => void tokenRuns.run(cleanupExpiredTokens),
-    24 * 60 * 60 * 1000
+    60 * 60 * 1000
   );
   // Las tareas que el apagado para y espera; todas menos la primera arrancan con el servidor.
   const tasks: ScheduledTask[] = [

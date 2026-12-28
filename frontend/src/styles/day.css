@@ -133,6 +133,11 @@
   text-decoration: none;
 }
 
+.day-reminders a small {
+  display: block;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
 .day-reminders .is-done a {
   color: var(--color-muted);
   text-decoration: line-through;
@@ -193,6 +198,22 @@
   color: var(--color-muted);
   font-size: 0.875rem;
   font-weight: 600;
+}
+
+.day-tasks .day-label {
+  margin-top: 0;
+}
+.day-tasks .day-reminders {
+  margin-bottom: 16px;
+}
+.day-later {
+  min-height: 44px;
+  margin-bottom: 8px;
+  padding: 0 4px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-muted);
+  font-weight: 400;
 }
 
 .day-notes ul {

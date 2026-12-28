@@ -1,8 +1,12 @@
 import { z } from 'zod';
 
-/** La de un asistente solo lee. La de Obsidian también cambia notas y las manda a la papelera. */
+/** La de un asistente lee, y según su nivel propone o escribe. La de Obsidian también cambia notas y las manda a la papelera. */
 export const KEY_PURPOSES = ['asistente', 'obsidian'] as const;
 export type KeyPurpose = (typeof KEY_PURPOSES)[number];
+
+/** De menos a más: leer, proponer, crear lo nuevo sin preguntar, y cambiar también las notas. */
+export const KEY_AUTONOMY = ['lee', 'propone', 'apunta', 'escribe'] as const;
+export type KeyAutonomy = (typeof KEY_AUTONOMY)[number];
 
 export const readKeyBody = z
   .object({
@@ -20,6 +24,7 @@ export const readKeyBody = z
       .refine(ids => new Set(ids).size === ids.length, 'Carpetas repetidas')
       .default([]),
     reminders: z.boolean().default(false),
+    autonomy: z.enum(KEY_AUTONOMY).default('lee'),
     password: z.string().min(1, 'La contraseña actual es obligatoria'),
   })
   .strict()
@@ -30,5 +35,15 @@ export const readKeyBody = z
   .refine(key => key.purpose !== 'obsidian' || !key.reminders, {
     message: 'La llave de Obsidian no lleva recordatorios',
     path: ['reminders'],
+  })
+  .refine(key => key.purpose !== 'obsidian' || key.autonomy === 'lee', {
+    message: 'La llave de Obsidian no tiene niveles de permiso',
+    path: ['autonomy'],
   });
 export type ReadKeyInput = z.output<typeof readKeyBody>;
+
+/** La contraseña solo hace falta para subir el nivel. */
+export const keyAutonomyBody = z
+  .object({ autonomy: z.enum(KEY_AUTONOMY), password: z.string().min(1).optional() })
+  .strict();
+export type KeyAutonomyInput = z.output<typeof keyAutonomyBody>;

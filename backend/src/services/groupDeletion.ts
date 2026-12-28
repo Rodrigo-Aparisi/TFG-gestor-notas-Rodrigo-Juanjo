@@ -1,6 +1,6 @@
 import { groupTransaction, reauthenticate } from './groupOperations';
 import { ForbiddenError, BadRequestError } from '../errors/AppError';
-import { lockStorage } from '../attachments/repository';
+import { dropEmptyScopes, lockStorage } from '../attachments/repository';
 import { purgeTargets } from '../attachments/purge';
 import { sessionClock } from './sessionCredentials';
 export async function deleteGroupSafely(
@@ -28,5 +28,6 @@ export async function deleteGroupSafely(
     await purgeTargets(c, sessionClock.now(), { group: ids }, scopes);
     await c.query('DELETE FROM group_notes WHERE group_id=$1', [group]);
     await c.query('DELETE FROM user_groups WHERE id=$1', [group]);
+    await dropEmptyScopes(c, scopes);
   });
 }

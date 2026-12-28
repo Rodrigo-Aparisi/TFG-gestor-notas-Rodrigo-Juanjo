@@ -16,6 +16,7 @@ import { returnPath } from './services/returnPath';
 import { clearResetToken } from './services/resetToken';
 import { authEvents, SESSION_EXPIRED_EVENT } from './utils/authEvents';
 import { FoldersProvider } from './contexts/FoldersContext';
+import { ProposalsProvider } from './contexts/ProposalsContext';
 import { TemplatesProvider } from './contexts/TemplatesContext';
 import Header from './components/Layout/Header';
 import Navigation from './components/Layout/Navigation';
@@ -36,6 +37,7 @@ const Home = lazyPage(() => import('./pages/Home'));
 const Login = lazyPage(() => import('./pages/Login'));
 const Notes = lazyPage(() => import('./pages/Notes'));
 const Trash = lazyPage(() => import('./pages/Trash'));
+const Proposals = lazyPage(() => import('./pages/Proposals'));
 const Capture = lazyPage(() => import('./pages/Capture'));
 const Quick = lazyPage(() => import('./pages/Quick'));
 const Day = lazyPage(() => import('./pages/Day'));
@@ -102,13 +104,16 @@ function ScrollToTopOnNavigation() {
 function Shell({ children }: { children: React.ReactNode }) {
   const { user, isAuthenticated, loading } = useAuth();
   // Hasta que el arranque confirma la sesión no se piden las carpetas.
+  const account = loading ? null : (user?.id ?? null);
   return (
-    <FoldersProvider account={loading ? null : (user?.id ?? null)}>
-      <TemplatesProvider account={loading ? null : (user?.id ?? null)}>
-        <div className={`app ${isAuthenticated ? 'app-signed' : ''}`}>
-          {isAuthenticated ? <Navigation /> : <Header />}
-          {children}
-        </div>
+    <FoldersProvider account={account}>
+      <TemplatesProvider account={account}>
+        <ProposalsProvider account={account}>
+          <div className={`app ${isAuthenticated ? 'app-signed' : ''}`}>
+            {isAuthenticated ? <Navigation /> : <Header />}
+            {children}
+          </div>
+        </ProposalsProvider>
       </TemplatesProvider>
     </FoldersProvider>
   );
@@ -236,6 +241,15 @@ function App() {
                       element={
                         <PrivateRoute>
                           <Trash />
+                        </PrivateRoute>
+                      }
+                    />
+
+                    <Route
+                      path="/proposals"
+                      element={
+                        <PrivateRoute>
+                          <Proposals />
                         </PrivateRoute>
                       }
                     />

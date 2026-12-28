@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import {
   claudeCommand,
+  LEVELS,
   OBSIDIAN_PROGRAM,
   obsidianCommand,
   readAddress,
@@ -11,6 +12,7 @@ import { isSessionClosedError } from '../services/tokenStore';
 import { confirmDialog } from '../utils/confirmDialog';
 import { getErrorStatus, getRequestErrorMessage } from '../utils/errorMessages';
 import Dialog from './Dialog';
+import { KeyLevelDialog } from './KeyLevel';
 import { ReadKeyForm } from './ReadKeyForm';
 import '../styles/readKeys.css';
 
@@ -27,6 +29,9 @@ function scope({ allNotes, folders, reminders }: ReadKey): string {
       : 'Ninguna nota: ya no existen sus carpetas';
   return reminders ? `${notes}. También tus recordatorios.` : `${notes}.`;
 }
+
+const levelOf = (key: ReadKey) =>
+  (LEVELS.find(level => level.id === key.autonomy) ?? LEVELS[0]).name.toLowerCase();
 
 /** Un texto para pegar en otro programa. Si el navegador no deja copiar, queda seleccionado. */
 function CopyRow({ label, button, text }: { label: string; button: string; text: string }) {
@@ -102,6 +107,7 @@ export function ReadKeys() {
   const [keys, setKeys] = useState<ReadKey[] | null>(null);
   const [creating, setCreating] = useState(false);
   const [fresh, setFresh] = useState<{ key: ReadKey; token: string } | null>(null);
+  const [leveling, setLeveling] = useState<ReadKey | null>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const live = useRef(true);
@@ -132,7 +138,7 @@ export function ReadKeys() {
       message:
         key.purpose === 'obsidian'
           ? 'La bóveda dejará de sincronizarse al momento. Sus archivos y tus notas se quedan como están. No se puede recuperar la llave.'
-          : 'Lo que la use dejará de leer tus notas al momento. No se puede recuperar.',
+          : 'Lo que la use dejará de leer tus notas al momento, y lo que tenga propuesto sin aceptar se pierde. No se puede recuperar.',
       confirmText: 'Quitar llave',
       danger: true,
     });
@@ -160,9 +166,9 @@ export function ReadKeys() {
     <>
       <h3>Conectar otros programas</h3>
       <p className="read-keys-text">
-        <strong>Un asistente</strong>, como Claude, puede buscar y leer tus notas. No puede
-        cambiarlas ni borrarlas, y no ve la papelera, las imágenes ni lo que otros comparten
-        contigo.
+        <strong>Un asistente</strong>, como Claude, puede buscar y leer tus notas. Si le das
+        permiso, también te propone notas, cambios y recordatorios. No borra nada, y no ve la
+        papelera, las imágenes ni lo que otros comparten contigo.
       </p>
       <p className="read-keys-text">
         <strong>Obsidian</strong> trabaja con tus notas como archivos de una carpeta: lo que
@@ -180,7 +186,8 @@ export function ReadKeys() {
           </h4>
           <p>
             Cópiala ahora: no se puede volver a ver. Quien la tenga puede{' '}
-            {fresh.key.purpose === 'obsidian' ? 'leer y cambiar' : 'leer'} lo que has elegido.
+            {fresh.key.purpose === 'obsidian' ? 'leer y cambiar' : 'leer'} lo que has elegido
+            {['apunta', 'escribe'].includes(fresh.key.autonomy) && ' y escribir sin preguntarte'}.
           </p>
           {fresh.key.purpose === 'obsidian' ? (
             <ObsidianSteps token={fresh.token} />
@@ -220,7 +227,7 @@ export function ReadKeys() {
                 <p>
                   {key.purpose === 'obsidian'
                     ? 'Para Obsidian: lee y cambia.'
-                    : 'Para un asistente: solo lee.'}{' '}
+                    : `Para un asistente: ${levelOf(key)}.`}{' '}
                   {scope(key)}
                 </p>
                 <p className={key.expired ? 'read-key-expired' : undefined}>
@@ -228,6 +235,19 @@ export function ReadKeys() {
                   {key.lastUsedAt ? `Último uso: ${moment(key.lastUsedAt)}.` : 'Sin usar.'}
                 </p>
               </div>
+              {key.purpose === 'asistente' && !key.expired && (
+                <button
+                  type="button"
+                  className="btn"
+                  aria-label={`Cambiar el nivel de ${key.name}`}
+                  onClick={() => {
+                    setMessage('');
+                    setLeveling(key);
+                  }}
+                >
+                  Nivel
+                </button>
+              )}
               <button
                 type="button"
                 className="btn"
@@ -264,6 +284,18 @@ export function ReadKeys() {
             </button>
           )}
         </p>
+      )}
+
+      {leveling && (
+        <KeyLevelDialog
+          keyNow={leveling}
+          onClose={() => setLeveling(null)}
+          onChanged={changed => {
+            setKeys(now => now?.map(k => (k.id === changed.id ? changed : k)) ?? null);
+            setLeveling(null);
+            setMessage(`Llave «${changed.name}»: ${levelOf(changed)}.`);
+          }}
+        />
       )}
 
       {creating && (

@@ -4,7 +4,7 @@ import { PushOptions } from './transport';
 
 /** Lo que recibe el service worker. `token` solo va en los recordatorios: vale para sus botones. */
 export interface PushMessage {
-  kind: 'reminder' | 'digest' | 'shared' | 'template' | 'test';
+  kind: 'reminder' | 'digest' | 'shared' | 'template' | 'proposal' | 'task' | 'test';
   tag: string;
   title: string;
   body: string;
@@ -177,6 +177,82 @@ export const templateNotice = ({ id, name }: TemplateContent, showTitle: boolean
   },
   options: { ttl: DAY_S, urgency: 'normal', topic: id.replace(/-/g, '') },
 });
+
+export interface ProposalContent {
+  id: string;
+  kind: 'note' | 'change' | 'reminder';
+  /** `answer`: a quien propuso, cómo quedó lo suyo. */
+  from: 'assistant' | 'person' | 'answer';
+  /** El nombre de la llave, el de quien propone o, en una respuesta, el del dueño. */
+  name: string;
+  /** Aceptada. De un asistente, que ya está hecho sin preguntar. */
+  done: boolean;
+}
+const PROPOSED = {
+  note: ['propone una nota nueva', 'ha apuntado una nota'],
+  change: ['propone un cambio en una nota', 'ha cambiado una nota'],
+  reminder: ['propone un recordatorio', 'ha puesto un recordatorio'],
+} as const;
+
+/** Quién y qué clase de cosa. Nunca el título ni el texto: eso se ve al entrar. */
+export function proposalNotice(
+  { id, kind, from, name, done }: ProposalContent,
+  showTitle: boolean
+): PushNotice {
+  const { says, what, hidden } =
+    from === 'answer'
+      ? {
+          says: done ? 'ha aceptado tu propuesta' : 'no ha aceptado tu propuesta',
+          what: 'Tócalo para verlo.',
+          hidden: 'Han respondido a tu propuesta',
+        }
+      : {
+          says: PROPOSED[kind][done ? 1 : 0],
+          what: done ? 'Tócalo para verlo o deshacerlo.' : 'Tócalo para verlo y decidir.',
+          hidden: `${from === 'person' ? 'Alguien' : 'Un asistente'} ${done ? 'ha hecho algo' : 'te propone algo'}`,
+        };
+  return {
+    message: {
+      kind: 'proposal',
+      tag: `propuesta-${id}`,
+      title: showTitle ? `${clip(name)} ${says}` : hidden,
+      body: showTitle ? what : HIDDEN,
+      url: '/proposals',
+    },
+    options: { ttl: DAY_S, urgency: 'normal', topic: id.replace(/-/g, '') },
+  };
+}
+
+export interface TaskContent {
+  noteId: string;
+  title: string | null;
+  /** `null`: cuenta borrada o varias personas. */
+  actor: string | null;
+  group: string;
+  /** Las que le quedan sin hacer en esa nota. */
+  count: number;
+}
+/** Quién, dónde y en qué nota. Lo que hay que hacer se ve al entrar. */
+export function taskNotice(
+  { noteId, title, actor, group, count }: TaskContent,
+  showTitle: boolean
+): PushNotice {
+  const who = clip(actor, 60);
+  const what = `${count === 1 ? 'una tarea' : 'tareas'} en ${clip(group, 60)}`;
+  return {
+    message: {
+      kind: 'task',
+      tag: `tareas-${noteId}`,
+      title: showTitle
+        ? `${who ? `${who} te ha` : 'Te han'} asignado ${what}`
+        : 'Tienes una tarea nueva',
+      body: showTitle ? titled(title, 200) : HIDDEN,
+      url: '/day',
+    },
+    // El de la nota cambiada usa su id entero, y uno no debe tapar al otro. Caben 32 caracteres.
+    options: { ttl: DAY_S, urgency: 'normal', topic: `t${noteId.replace(/-/g, '').slice(1)}` },
+  };
+}
 
 export const testNotice: PushNotice = {
   message: {

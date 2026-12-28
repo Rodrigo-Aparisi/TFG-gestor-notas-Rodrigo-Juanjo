@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  assignTask,
   continueList,
   leaveList,
   nextHeading,
+  personOfLine,
   TextEdit,
   toggleList,
   toggleMark,
@@ -112,5 +114,43 @@ describe('negrita y cursiva', () => {
   });
   it('una negrita que corta una cursiva la abarca entera', () => {
     expect(run('*a|b* c|d', bold)).toBe('***a|b* c|**d');
+  });
+});
+
+describe('la persona de una tarea', () => {
+  const ana = '11111111-1111-4111-8111-111111111111';
+  const luis = '22222222-2222-4222-8222-222222222222';
+  const give = (marked: string, id: string | null, due: string | null = null) =>
+    run(marked, (text, from) => assignTask(text, from, id, due));
+
+  it('ocupa el sitio de la @ recién escrita, o el final de la línea', () => {
+    expect(give('- [ ] Pan @|', ana)).toBe(`- [ ] Pan [[@${ana}]]|`);
+    expect(give('- [ ] @| pan', ana)).toBe(`- [ ] [[@${ana}]]| pan`);
+    expect(give('- [ ] P|an\n- [ ] Sal', ana, '2027-01-02')).toBe(
+      `- [ ] Pan [[@${ana}|2027-01-02]]|\n- [ ] Sal`
+    );
+    expect(give('- [ ] a@|', ana)).toBe(`- [ ] a@ [[@${ana}]]|`);
+  });
+
+  it('es una sola: la nueva sustituye a la que hubiera, y nadie la quita', () => {
+    expect(give(`- [x] Pan [[@${ana}]] y sal @|`, luis)).toBe(`- [x] Pan [[@${luis}]]| y sal`);
+    expect(give(`- [ ] Pan [[@${ana}]] y sal|`, null)).toBe('- [ ] Pan| y sal');
+    expect(give('- [ ] Pan|', null)).toBe('- [ ] Pan|');
+  });
+
+  it('una línea que no es una casilla pasa a serlo', () => {
+    expect(give('  Pan|', ana)).toBe(`  - [ ] Pan [[@${ana}]]|`);
+    expect(give('- Pan|', ana)).toBe(`- [ ] Pan [[@${ana}]]|`);
+    // También con el cursor al principio, o en medio de la viñeta.
+    for (const line of ['|- Pan', '-| Pan', '|# Pan', '|1. Pan', '|Pan']) {
+      expect(give(line, ana)).toBe(`- [ ] Pan [[@${ana}]]|`);
+    }
+    expect(give('|  Pan', ana)).toBe(`  - [ ] Pan [[@${ana}]]|`);
+  });
+
+  it('se sabe de quién es la línea del cursor', () => {
+    const text = `- [ ] Pan [[@${ana}|2027-01-02]]\nLuego [[@${luis}]]`;
+    expect(personOfLine(text, 3)).toEqual({ id: ana, due: '2027-01-02' });
+    expect(personOfLine(text, text.length)).toBeNull();
   });
 });

@@ -1,6 +1,8 @@
 import { PoolClient } from 'pg';
 import { IMAGE, LINK, noteName } from '../export/noteFile';
+import { namePeople } from '../tasks/read';
 import { FOLDER_SEEN, KeyScope, NOTE_SEEN } from '../noteAccess';
+import { plainSql } from '../utils/queryHelpers';
 
 /** Lo que se lee en lugar de un enlace: el id de una nota que la llave no ve tampoco se da. */
 const UNSEEN = 'nota que esta llave no ve';
@@ -21,9 +23,6 @@ const FOLDERS_OF_NOTE = `COALESCE((SELECT json_agg(x.name ORDER BY x.position,x.
   SELECT g.name,g.position,g.id FROM note_group_items i JOIN note_groups g ON g.id=i.group_id
   WHERE i.note_id=n.id AND ${FOLDER_SEEN} ORDER BY g.position,g.id LIMIT 20) x),'[]')`;
 
-/** Sin mayúsculas ni tildes, como busca la web. */
-const plain = (text: string) =>
-  `regexp_replace(normalize(lower(${text}),NFD),'[\\u0300-\\u036f]','','g')`;
 /** Las fechas de las notas se guardan en la zona de la base; se enseñan en la de Madrid. */
 const moment = (column: string) => `to_char(${column}::timestamptz ${MADRID},'YYYY-MM-DD HH24:MI')`;
 
@@ -98,7 +97,9 @@ const START = 2000;
 
 /** Un trozo de nota sin los ids de sus enlaces, tampoco los que el corte dejó a medias. */
 function fragmentOf(n: { fragment: string | null; before: boolean; after: boolean }): string {
-  let text = (n.fragment ?? '').replace(IMAGE, PICTURE).replace(LINK, ELSEWHERE);
+  let text = namePeople(n.fragment ?? '', () => '@alguien')
+    .replace(IMAGE, PICTURE)
+    .replace(LINK, ELSEWHERE);
   if (n.before) {
     text = text.replace(CUT_START, '');
   }
@@ -144,7 +145,7 @@ export async function searchNotes(
     Position & NoteFound & { start: string; before: boolean; after: boolean }
   >(
     `WITH words AS MATERIALIZED (
-      SELECT ${plain('w')} AS w,o FROM unnest($3::text[]) WITH ORDINALITY u(w,o)),
+      SELECT ${plainSql('w')} AS w,o FROM unnest($3::text[]) WITH ORDINALITY u(w,o)),
     found AS MATERIALIZED (
       SELECT v.id,v.at FROM (
         SELECT n.id,n.title,n.content,COALESCE(n.created_at,'epoch'::timestamp) AS at
@@ -157,7 +158,7 @@ export async function searchNotes(
         ORDER BY 4 DESC,n.id DESC OFFSET 0) v
       WHERE cardinality($3::text[])=0 OR NOT EXISTS (
         SELECT 1 FROM words, LATERAL (
-          SELECT ${plain("v.title||E'\\n'||COALESCE(v.content,'')")} AS t OFFSET 0) h
+          SELECT ${plainSql("v.title||E'\\n'||COALESCE(v.content,'')")} AS t OFFSET 0) h
         WHERE strpos(h.t,words.w)=0)
       ORDER BY v.at DESC,v.id DESC LIMIT ${PAGE + 1})
     SELECT n.id,n.title,to_char(found.at,'YYYY-MM-DD HH24:MI:SS.US') AS at,
@@ -167,7 +168,7 @@ export async function searchNotes(
       ${moment('n.created_at')} AS created,${moment('n.updated_at')} AS changed
     FROM found JOIN notes n ON n.id=found.id
     CROSS JOIN LATERAL (SELECT GREATEST(1,COALESCE((
-      SELECT min(s.p) FROM (SELECT strpos(${plain("COALESCE(n.content,'')")},w) AS p FROM words) s
+      SELECT min(s.p) FROM (SELECT strpos(${plainSql("COALESCE(n.content,'')")},w) AS p FROM words) s
       WHERE s.p>0),1)-${LEAD}) AS first) p
     ORDER BY found.at DESC,found.id DESC`,
     [
@@ -199,6 +200,7 @@ export interface NoteRead {
   id: string;
   title: string;
   content: string;
+  version: number;
   folders: string[];
   images: number;
   created: string | null;
@@ -210,7 +212,7 @@ export interface NoteRead {
 export async function readNote(db: Db, scope: KeyScope, id: string): Promise<NoteRead> {
   const note = (
     await db.query<Omit<NoteRead, 'links'>>(
-      `SELECT n.id,n.title,COALESCE(n.content,'') AS content,${FOLDERS_OF_NOTE} AS folders,
+      `SELECT n.id,n.title,COALESCE(n.content,'') AS content,n.version,${FOLDERS_OF_NOTE} AS folders,
       ${IMAGES} AS images,${moment('n.created_at')} AS created,${moment('n.updated_at')} AS changed
       FROM notes n WHERE ${NOTE_SEEN} AND n.id=$3`,
       [scope.keyId, scope.userId, id]

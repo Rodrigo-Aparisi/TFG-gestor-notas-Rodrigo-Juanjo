@@ -15,12 +15,14 @@ const waiting = new Map<string, string>();
 export const startIn = (newId: string, folder: string | null) => {
   waiting.set(newId, folder ?? 'main');
 };
-/** La bandeja no es una carpeta: en `add` se marca la nota, también si está en la cola. */
+/** La bandeja no es una carpeta: la nota se crea ya marcada, con `waitingInbox`. */
 export const INBOX = 'inbox';
 export const waitingFolder = (newId: string): string | undefined => {
   const folder = waiting.get(newId);
   return folder === 'main' || folder === INBOX ? undefined : folder;
 };
+/** Si esa nota tiene que nacer en la bandeja. */
+export const waitingInbox = (newId: string) => waiting.get(newId) === INBOX || undefined;
 /** La carpeta en la que entrará al subir una nota creada en este teléfono. */
 export const queuedFolder = (noteId: string) => phone.state().store?.entry(noteId)?.folder;
 
@@ -57,15 +59,13 @@ export function useNoteFolders({ openId, folderId, groups, add, remove, onNewFol
   const placeCreated = async (newId: string, note: Note, queued = false) => {
     const folder = waiting.get(newId);
     if (!folder || folder === 'main') return;
-    const placed = (queued && folder !== INBOX) || (await latest.current.add(folder, note.id));
+    const placed = queued || folder === INBOX || (await latest.current.add(folder, note.id));
     waiting.delete(newId);
     refresh();
     if (placed) return;
     const name = nameOf(folder);
     toast.error(
-      folder === INBOX
-        ? 'La nota se ha guardado, pero no ha entrado en la bandeja'
-        : `La nota se ha guardado, pero no ha entrado en la carpeta${name ? ` ${name}` : ''}`
+      `La nota se ha guardado, pero no ha entrado en la carpeta${name ? ` ${name}` : ''}`
     );
   };
 

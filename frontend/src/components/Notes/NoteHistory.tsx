@@ -1,23 +1,15 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { draftStore } from '../../services/draftStore';
-import {
-  noteHistory,
-  NoteVersion,
-  NoteVersions,
-  VersionDetail,
-  VersionText,
-} from '../../services/noteHistory';
-import { useNoteLinks } from '../../hooks/useNoteLinks';
+import { noteHistory, NoteVersion, NoteVersions, VersionDetail } from '../../services/noteHistory';
 import { isSessionClosedError } from '../../services/tokenStore';
 import { undoToast } from '../../services/undoToast';
 import { NoteConflictError } from '../../utils/apiError';
 import { getFriendlyErrorMessage } from '../../utils/errorMessages';
-import { nameImages, nameLinks } from '../../utils/noteMarkdown';
-import { textDiff } from '../../utils/textDiff';
-import { FormattedText } from '../FormattedText';
 import { LocalIcon } from '../LocalIcon';
+import { GONE, personName } from '../Proposals/proposalText';
 import { dayName, dayOf, timeOf } from '../Reminders/reminderDates';
+import { ChangedText } from './ChangedText';
 import '../../styles/noteHistory.css';
 
 interface NoteHistoryProps<T> {
@@ -28,6 +20,8 @@ interface NoteHistoryProps<T> {
   /** Guarda lo que quede por guardar, para que el historial lo tenga. */
   flush: () => Promise<void>;
   onNote: (note: T) => void;
+  /** En un grupo, quién mira: otra persona pudo aceptar la propuesta. */
+  me?: string;
   onBack: () => void;
 }
 
@@ -43,13 +37,20 @@ const momentOf = (moment: string, other: string): string => {
     ? timeOf(date)
     : `${dayName(day, today()).toLowerCase()} a las ${timeOf(date)}`;
 };
-const reasonOf = (version: NoteVersion, before?: NoteVersion): string => {
+const reasonOf = (version: NoteVersion, before?: NoteVersion, me?: string): string => {
   if (version.origin === 'before_format') return 'Antes de pasar a texto con formato';
   if (version.origin === 'start') {
     if (before?.origin === 'before_format') return 'Al pasar a texto con formato';
     return before ? 'Cambio de autor desconocido' : 'Como estaba al empezar el historial';
   }
-  const author = version.author ?? 'Cuenta eliminada';
+  if (version.origin === 'proposal') {
+    const by = personName(version.proposedBy ?? 'un asistente');
+    if (version.byLevel) return `La escribió ${by}`;
+    const mine = !me || version.author === me;
+    const who = mine ? 'la aceptaste tú' : `la aceptó ${personName(version.author ?? GONE)}`;
+    return `Propuesta de ${by}, ${who}`;
+  }
+  const author = version.author ?? GONE;
   return version.restoredFrom
     ? `${author}, recuperada la de ${momentOf(version.restoredFrom, version.savedAt)}`
     : author;
@@ -64,43 +65,13 @@ const byDay = (versions: NoteVersion[]) => {
   return days;
 };
 
-/** Los cambios se marcan sobre lo que se lee: un enlace, con el nombre de su nota. */
-const marked = (changes: ReturnType<typeof textDiff>) =>
-  changes?.map(({ added, removed, value }, index) => {
-    if (added) return <ins key={index}>{value}</ins>;
-    if (removed) return <del key={index}>{value}</del>;
-    return <React.Fragment key={index}>{value}</React.Fragment>;
-  });
-
-/** Para comparar dos versiones: con nombres en lugar de ids. */
-const readable = (content: string) => nameLinks(nameImages(content));
-
-function Text({ now, before }: { now: VersionText; before: VersionText | null }) {
-  const title = useMemo(() => before && marked(textDiff(before.title, now.title)), [before, now]);
-  const links = useNoteLinks();
-  const content = useMemo(
-    () => before && marked(textDiff(readable(before.content), readable(now.content))),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- los nombres cambian con `links`
-    [before, now, links]
-  );
-  return (
-    <>
-      {before && !(title && content) && (
-        <p className="history-note">Hay demasiados cambios para marcarlos: así quedó el texto.</p>
-      )}
-      {(now.title || before?.title) && <p className="history-title">{title ?? now.title}</p>}
-      <div className="history-content">{content ?? <FormattedText text={now.content} />}</div>
-      {!before && !now.title && !now.content && <p className="history-note">Nota vacía</p>}
-    </>
-  );
-}
-
 /** Las versiones de una nota: cómo estaba, qué cambió y volver a una de ellas. */
 export function NoteHistory<T extends { version?: number }>({
   path,
   blocked,
   flush,
   onNote,
+  me,
   onBack,
 }: NoteHistoryProps<T>) {
   const root = useRef<HTMLDivElement>(null);
@@ -278,7 +249,9 @@ export function NoteHistory<T extends { version?: number }>({
                         {timeOf(new Date(version.savedAt))}
                         {version.id === current && ', la de ahora'}
                       </span>
-                      <small>{reasonOf(version, versions[versions.indexOf(version) + 1])}</small>
+                      <small>
+                        {reasonOf(version, versions[versions.indexOf(version) + 1], me)}
+                      </small>
                     </button>
                   </li>
                 ))}
@@ -339,7 +312,9 @@ export function NoteHistory<T extends { version?: number }>({
               </button>
             </div>
           )}
-          {detail && <Text now={detail.version} before={showChanges ? detail.previous : null} />}
+          {detail && (
+            <ChangedText now={detail.version} before={showChanges ? detail.previous : null} />
+          )}
         </div>
         {detail && (
           <p className="history-foot">

@@ -1,0 +1,223 @@
+[
+  {
+    "name": "con persona y fecha",
+    "content": "- [ ] Comprar pan [[@11111111-1111-4111-8111-aaaaaaaaaaaa|2027-01-02]]",
+    "tasks": [
+      {
+        "line": 0,
+        "userId": "11111111-1111-4111-8111-aaaaaaaaaaaa",
+        "due": "2027-01-02",
+        "done": false,
+        "text": "Comprar pan"
+      }
+    ]
+  },
+  {
+    "name": "sin fecha",
+    "content": "- [ ] Comprar pan [[@11111111-1111-4111-8111-aaaaaaaaaaaa]]",
+    "tasks": [
+      {
+        "line": 0,
+        "userId": "11111111-1111-4111-8111-aaaaaaaaaaaa",
+        "due": null,
+        "done": false,
+        "text": "Comprar pan"
+      }
+    ]
+  },
+  {
+    "name": "hecha",
+    "content": "- [x] Pan [[@11111111-1111-4111-8111-aaaaaaaaaaaa]]\n- [X] Vino [[@11111111-1111-4111-8111-aaaaaaaaaaaa]]",
+    "tasks": [
+      {
+        "line": 0,
+        "userId": "11111111-1111-4111-8111-aaaaaaaaaaaa",
+        "due": null,
+        "done": true,
+        "text": "Pan"
+      },
+      {
+        "line": 1,
+        "userId": "11111111-1111-4111-8111-aaaaaaaaaaaa",
+        "due": null,
+        "done": true,
+        "text": "Vino"
+      }
+    ]
+  },
+  {
+    "name": "cuenta la línea en la que está",
+    "content": "Cena\n\n- [ ] Nada\n  * [ ] Vino [[@11111111-1111-4111-8111-aaaaaaaaaaaa]]",
+    "tasks": [
+      {
+        "line": 3,
+        "userId": "11111111-1111-4111-8111-aaaaaaaaaaaa",
+        "due": null,
+        "done": false,
+        "text": "Vino"
+      }
+    ]
+  },
+  {
+    "name": "todas las viñetas valen",
+    "content": "+ [ ] a [[@11111111-1111-4111-8111-aaaaaaaaaaaa]]\n• [ ] b [[@11111111-1111-4111-8111-aaaaaaaaaaaa]]\n* [ ] c [[@11111111-1111-4111-8111-aaaaaaaaaaaa]]",
+    "tasks": [
+      {
+        "line": 0,
+        "userId": "11111111-1111-4111-8111-aaaaaaaaaaaa",
+        "due": null,
+        "done": false,
+        "text": "a"
+      },
+      {
+        "line": 1,
+        "userId": "11111111-1111-4111-8111-aaaaaaaaaaaa",
+        "due": null,
+        "done": false,
+        "text": "b"
+      },
+      {
+        "line": 2,
+        "userId": "11111111-1111-4111-8111-aaaaaaaaaaaa",
+        "due": null,
+        "done": false,
+        "text": "c"
+      }
+    ]
+  },
+  {
+    "name": "solo en casillas",
+    "content": "Hola [[@11111111-1111-4111-8111-aaaaaaaaaaaa]]\n- viñeta [[@11111111-1111-4111-8111-aaaaaaaaaaaa]]\n1. [ ] número [[@11111111-1111-4111-8111-aaaaaaaaaaaa]]\n# [ ] título [[@11111111-1111-4111-8111-aaaaaaaaaaaa]]",
+    "tasks": []
+  },
+  {
+    "name": "cuenta la primera persona",
+    "content": "- [ ] Mesa [[@22222222-2222-4222-8222-bbbbbbbbbbbb|2027-01-03]] y [[@11111111-1111-4111-8111-aaaaaaaaaaaa]]",
+    "tasks": [
+      {
+        "line": 0,
+        "userId": "22222222-2222-4222-8222-bbbbbbbbbbbb",
+        "due": "2027-01-03",
+        "done": false,
+        "text": "Mesa y"
+      }
+    ]
+  },
+  {
+    "name": "en medio de la frase",
+    "content": "- [ ] Pedir a [[@11111111-1111-4111-8111-aaaaaaaaaaaa]] las sillas",
+    "tasks": [
+      {
+        "line": 0,
+        "userId": "11111111-1111-4111-8111-aaaaaaaaaaaa",
+        "due": null,
+        "done": false,
+        "text": "Pedir a las sillas"
+      }
+    ]
+  },
+  {
+    "name": "un día que no existe es sin fecha",
+    "content": "- [ ] Pan [[@11111111-1111-4111-8111-aaaaaaaaaaaa|2027-02-31]]\n- [ ] Vino [[@11111111-1111-4111-8111-aaaaaaaaaaaa|2027-13-01]]",
+    "tasks": [
+      {
+        "line": 0,
+        "userId": "11111111-1111-4111-8111-aaaaaaaaaaaa",
+        "due": null,
+        "done": false,
+        "text": "Pan"
+      },
+      {
+        "line": 1,
+        "userId": "11111111-1111-4111-8111-aaaaaaaaaaaa",
+        "due": null,
+        "done": false,
+        "text": "Vino"
+      }
+    ]
+  },
+  {
+    "name": "29 de febrero solo en bisiesto",
+    "content": "- [ ] a [[@11111111-1111-4111-8111-aaaaaaaaaaaa|2028-02-29]]\n- [ ] b [[@11111111-1111-4111-8111-aaaaaaaaaaaa|2027-02-29]]",
+    "tasks": [
+      {
+        "line": 0,
+        "userId": "11111111-1111-4111-8111-aaaaaaaaaaaa",
+        "due": "2028-02-29",
+        "done": false,
+        "text": "a"
+      },
+      {
+        "line": 1,
+        "userId": "11111111-1111-4111-8111-aaaaaaaaaaaa",
+        "due": null,
+        "done": false,
+        "text": "b"
+      }
+    ]
+  },
+  {
+    "name": "lo que no es una marca se queda",
+    "content": "- [ ] a [[@11111111-1111-4111-8111-aaaaaaaaaaaa|mañana]]\n- [ ] b [[@marta]]\n- [ ] c [[11111111-1111-4111-8111-aaaaaaaaaaaa]]\n- [ ] d @Marta",
+    "tasks": []
+  },
+  {
+    "name": "mayúsculas en el id",
+    "content": "- [ ] Pan [[@11111111-1111-4111-8111-AAAAAAAAAAAA]]",
+    "tasks": [
+      {
+        "line": 0,
+        "userId": "11111111-1111-4111-8111-aaaaaaaaaaaa",
+        "due": null,
+        "done": false,
+        "text": "Pan"
+      }
+    ]
+  },
+  {
+    "name": "saltos de línea de Windows",
+    "content": "- [ ] Pan [[@11111111-1111-4111-8111-aaaaaaaaaaaa]]\r\n- [x] Vino [[@11111111-1111-4111-8111-aaaaaaaaaaaa]]\r\n",
+    "tasks": [
+      {
+        "line": 0,
+        "userId": "11111111-1111-4111-8111-aaaaaaaaaaaa",
+        "due": null,
+        "done": false,
+        "text": "Pan"
+      },
+      {
+        "line": 1,
+        "userId": "11111111-1111-4111-8111-aaaaaaaaaaaa",
+        "due": null,
+        "done": true,
+        "text": "Vino"
+      }
+    ]
+  },
+  {
+    "name": "guarda la negrita y los enlaces",
+    "content": "- [ ] **Pan** de [[22222222-2222-4222-8222-bbbbbbbbbbbb]] [[@11111111-1111-4111-8111-aaaaaaaaaaaa]]",
+    "tasks": [
+      {
+        "line": 0,
+        "userId": "11111111-1111-4111-8111-aaaaaaaaaaaa",
+        "due": null,
+        "done": false,
+        "text": "**Pan** de [[22222222-2222-4222-8222-bbbbbbbbbbbb]]"
+      }
+    ]
+  },
+  {
+    "name": "solo la persona",
+    "content": "- [ ] [[@11111111-1111-4111-8111-aaaaaaaaaaaa]]",
+    "tasks": [
+      {
+        "line": 0,
+        "userId": "11111111-1111-4111-8111-aaaaaaaaaaaa",
+        "due": null,
+        "done": false,
+        "text": ""
+      }
+    ]
+  }
+]

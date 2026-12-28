@@ -1,9 +1,10 @@
 import { LocalIcon } from '../LocalIcon';
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Note, SortType, SortDirection } from '../../types';
 import { noteService } from '../../services/api';
 import { ActionMenu } from '../ActionMenu';
 import { noteSearchText, noteTitle } from '../../utils/noteTitle';
+import { matcher } from '../Reminders/plain';
 import '../../styles/noteSort.css';
 import DateFilter from './DateFilter';
 export type NoteFilters = {
@@ -25,10 +26,10 @@ const writtenName = ({ title, content }: Note) => noteTitle({ title, content });
 
 export function filterNotes(notes: Note[], filters: NoteFilters): Note[] {
   const { sortType, sortDirection, searchText, startDate, endDate } = filters;
-  const query = searchText.trim().toLowerCase();
+  const matches = searchText.trim() ? matcher(searchText) : null;
   return notes
     .filter(note => {
-      if (query && !noteSearchText(note).toLowerCase().includes(query)) return false;
+      if (matches && !matches(noteSearchText(note))) return false;
       if (!startDate) return true;
       const date = new Date(note.created_at);
       if (!endDate) return date.toDateString() === startDate.toDateString();
@@ -49,7 +50,6 @@ export function filterNotes(notes: Note[], filters: NoteFilters): Note[] {
 }
 interface NoteSortProps {
   notes: Note[];
-  onNotesFiltered?: (notes: Note[]) => void;
   filters?: NoteFilters;
   onFiltersChange?: React.Dispatch<React.SetStateAction<NoteFilters>>;
   /** Más botones al final de la fila. */
@@ -57,7 +57,6 @@ interface NoteSortProps {
 }
 const NoteSort: React.FC<NoteSortProps> = ({
   notes,
-  onNotesFiltered,
   filters: controlled,
   onFiltersChange,
   children,
@@ -86,10 +85,6 @@ const NoteSort: React.FC<NoteSortProps> = ({
       live = false;
     };
   }, [setFilters]);
-  const filtered = useMemo(() => filterNotes(notes, filters), [notes, filters]);
-  useEffect(() => {
-    onNotesFiltered?.(filtered);
-  }, [filtered, onNotesFiltered]);
   const handleSort = async (type: SortType) => {
     // Por título se empieza por la A; por fecha o fijadas, por lo más reciente.
     const first = type === 'title' ? 'asc' : 'desc';

@@ -40,3 +40,17 @@ button.note-link:focus-visible {
   color: var(--color-muted);
   font-style: italic;
 }
+
+/* Quién hace una tarea, dentro de su texto */
+.note-person {
+  padding: 1px 6px;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  color: var(--color-gold);
+  overflow-wrap: anywhere;
+}
+
+.note-person.unknown {
+  color: var(--color-muted);
+  font-style: italic;
+}

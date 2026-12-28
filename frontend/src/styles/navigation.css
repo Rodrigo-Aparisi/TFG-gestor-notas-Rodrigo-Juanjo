@@ -137,6 +137,11 @@
   color: var(--color-gold);
 }
 
+.nav-waiting {
+  margin-left: auto;
+  color: var(--color-gold);
+}
+
 .nav-item[aria-current='page'] > svg,
 .nav-item[aria-expanded='true'] > svg {
   color: inherit;

@@ -28,6 +28,7 @@ import CreateGroupModal from '../components/UserGroups/CreateGroupModal';
 import AddMemberModal from '../components/UserGroups/AddMemberModal';
 import GroupEditor from '../components/UserGroups/GroupEditor';
 import { GroupOwnershipControls } from '../components/UserGroups/GroupOwnershipControls';
+import { ProposalsStrip } from '../components/Proposals/ProposalsStrip';
 import GroupTabs from '../components/UserGroups/GroupTabs';
 import api from '../services/api';
 import { cancelPrint, exportAsPDF } from '../utils/exportHelpers';
@@ -519,6 +520,7 @@ const Groups: React.FC = () => {
 
             {activeTab === 'notes' ? (
               <>
+                <ProposalsStrip group={selectedGroup.id} />
                 <div className="create-note-area">
                   <button
                     type="button"
@@ -589,6 +591,7 @@ const Groups: React.FC = () => {
           note={opened}
           editorKey={openNote.key}
           groupName={selectedGroup.name}
+          members={selectedGroup.members}
           drafts={drafts}
           closing={closing}
           onClose={openNote.close}

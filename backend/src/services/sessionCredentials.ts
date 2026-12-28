@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from 'crypto';
+import { createHash, createHmac, randomBytes, randomUUID } from 'crypto';
 import jwt from 'jsonwebtoken';
 import { CookieOptions, Response } from 'express';
 import { UnauthorizedError } from '../errors/AppError';
@@ -17,6 +17,15 @@ export interface AccessClaims {
 }
 export const opaque = (): string => randomBytes(32).toString('base64url');
 export const digest = (token: string): string => createHash('sha256').update(token).digest('hex');
+/**
+ * La llave que sigue a otra. Sale siempre igual de la anterior y del secreto del servidor: así, si la
+ * respuesta se pierde por el camino, se puede volver a entregar la misma sin haberla guardado. Quien
+ * solo lea la base de datos no puede calcularla, porque ahí está el digest y no la llave.
+ */
+export const successorOf = (raw: string, sessionId: string): string =>
+  createHmac('sha256', process.env.JWT_SECRET!)
+    .update(`olympus-refresh-successor-v1:${sessionId}:${raw}`)
+    .digest('base64url');
 export function mint(s: SessionIdentity, now: Date, purpose: 'access' | 'media'): string {
   const iat = Math.floor(now.getTime() / 1000);
   const exp = Math.min(

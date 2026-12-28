@@ -132,6 +132,38 @@ for (const mode of ['red', 'respuesta perdida']) {
     expect(refreshes).toBeLessThanOrEqual(2);
   });
 }
+test('recargar antes de recibir la llave nueva no echa a nadie', async ({
+  page,
+  context,
+  request,
+}) => {
+  const user = await createUser(request);
+  await loginUI(page, user);
+  await expect(newNoteButton(page)).toBeVisible();
+  const served = latch();
+  const statuses: number[] = [];
+  await context.route('**/api/auth/refresh', async route => {
+    if (statuses.length > 0) {
+      const response = await route.fetch();
+      statuses.push(response.status());
+      await route.fulfill({ response });
+      return;
+    }
+    // El servidor gasta la llave, pero la página se va sin la respuesta: el navegador sigue con la
+    // cookie vieja. `route.fetch` guarda las cookies que recibe, así que hay que reponerla.
+    const before = await context.cookies();
+    statuses.push((await route.fetch()).status());
+    await context.addCookies(before);
+    served.release();
+  });
+  await page.reload({ waitUntil: 'commit' });
+  await served.promise;
+  await page.reload();
+  // La pantalla de notas se pinta antes de que acabe la renovación: primero su respuesta.
+  await expect.poll(() => statuses).toEqual([200, 200]);
+  await expect(newNoteButton(page)).toBeVisible();
+  await expect(page).toHaveURL(/\/notes/);
+});
 test('un segundo 401 no vuelve a renovar ni a repetir cada original', async ({
   page,
   context,

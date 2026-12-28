@@ -9,11 +9,14 @@ import {
   nameImages,
   nameLinks,
   parseLine,
+  peopleIn,
+  personTo,
   plain,
   plainLine,
   segments,
   withoutImages,
 } from '../noteMarkdown';
+import taskMarks from './taskMarks.json';
 
 const shown = (text: string) =>
   segments(text)
@@ -163,5 +166,49 @@ describe('imágenes', () => {
     const text = `12345${image}678`;
     for (let max = 5; max < 5 + image.length; max++) expect(clip(text, max)).toBe('12345');
     expect(clip(text, 5 + image.length)).toBe(`12345${image}`);
+  });
+});
+
+describe('personas', () => {
+  const id = '11111111-1111-4111-8111-aaaaaaaaaaaa';
+  const read = (who: string) => ({ id: who, name: 'Marta', known: true });
+
+  // Los mismos casos que lee el servidor en taskMarks.test.ts.
+  it.each(taskMarks)('$name', ({ content, tasks }) => {
+    const found = content.split('\n').flatMap((whole, line) => {
+      const { kind, text, checked } = parseLine(whole);
+      const [person] = peopleIn(text);
+      return kind === 'task' && person
+        ? [{ line, userId: person.id, due: person.due, done: checked }]
+        : [];
+    });
+    expect(found).toEqual(
+      tasks.map(({ line, userId, due, done }) => ({ line, userId, due, done }))
+    );
+  });
+
+  it('la marca lleva el día solo si lo tiene', () => {
+    expect(personTo(id)).toBe(`[[@${id}]]`);
+    expect(personTo(id, '2027-01-02')).toBe(`[[@${id}|2027-01-02]]`);
+  });
+
+  it('en el texto es un trozo aparte, con su nombre y su día', () => {
+    expect(segments(`**Pan** ${personTo(id, '2027-01-02')} ya`, undefined, read)).toMatchObject([
+      { text: 'Pan', bold: true },
+      { text: ' ' },
+      { text: '@Marta', person: { id, name: 'Marta', known: true, due: '2027-01-02' } },
+      { text: ' ya' },
+    ]);
+  });
+
+  it('quien no está en el grupo no tiene nombre', () => {
+    expect(plain(`Pan ${personTo(id)}`)).toBe('Pan @alguien');
+    expect(nameLinks(`Pan ${personTo(id)}`)).toBe('Pan @alguien');
+  });
+
+  it('recortar no deja una a medias', () => {
+    const mark = personTo(id, '2027-01-02');
+    for (let max = 5; max < 5 + mark.length; max++)
+      expect(clip(`12345${mark}6`, max)).toBe('12345');
   });
 });

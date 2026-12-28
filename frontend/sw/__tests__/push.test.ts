@@ -115,6 +115,21 @@ describe('enseñar', () => {
     expect(app.fetch).not.toHaveBeenCalled();
   });
 
+  it('una propuesta lleva "Verla", que abre la página donde se decide', async () => {
+    const app = start();
+    await app.push({
+      kind: 'proposal',
+      tag: 'propuesta-p1',
+      title: 'Claude propone una nota',
+      body: 'Receta de lentejas',
+      url: '/proposals',
+    });
+    expect(app.shown()[0].options.actions).toEqual([{ action: 'see', title: 'Verla' }]);
+    await app.click('see');
+    expect(app.clients.openWindow).toHaveBeenCalledWith('/proposals');
+    expect(app.fetch).not.toHaveBeenCalled();
+  });
+
   it('uno que no se entiende también se enseña: el sistema lo exige', async () => {
     const app = start();
     await app.garbage();
@@ -148,6 +163,10 @@ describe('los botones', () => {
     await app.push(reminder);
     await app.click('done');
     expect(sent(app.fetch)).toEqual([{ token: 'llave', action: 'done' }]);
+    // Sin esta cabecera el servidor rechaza cualquier cambio (`requireXRequestedWith`).
+    expect(app.fetch.mock.calls[0][1].headers).toMatchObject({
+      'X-Requested-With': 'XMLHttpRequest',
+    });
     expect(app.shown()).toEqual([]);
     expect(window.postMessage).toHaveBeenCalledWith({ type: 'reminders-changed' });
     expect(await app.upload()).toEqual({ sent: 0, waiting: 0 });

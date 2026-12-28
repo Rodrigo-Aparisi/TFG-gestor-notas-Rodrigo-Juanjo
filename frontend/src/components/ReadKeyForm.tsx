@@ -1,8 +1,9 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { KeyFolder, KeyPurpose, ReadKey, readKeys } from '../services/readKeys';
+import { Autonomy, KeyFolder, KeyPurpose, ReadKey, readKeys } from '../services/readKeys';
 import { isSessionClosedError } from '../services/tokenStore';
 import { getErrorCode, getRequestErrorMessage } from '../utils/errorMessages';
 import { FieldError } from './FieldError';
+import { LevelOptions } from './KeyLevel';
 
 /** Para qué es la llave, qué notas alcanza y cuánto dura. Pide la contraseña porque abre las notas a otro programa. */
 export function ReadKeyForm({
@@ -17,6 +18,7 @@ export function ReadKeyForm({
   const [folders, setFolders] = useState<KeyFolder[] | null>(null);
   const [chosen, setChosen] = useState<number[]>([]);
   const [reminders, setReminders] = useState(false);
+  const [autonomy, setAutonomy] = useState<Autonomy>('lee');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -54,6 +56,7 @@ export function ReadKeyForm({
         allNotes,
         folderIds: allNotes ? [] : chosen,
         reminders: !obsidian && reminders,
+        autonomy: obsidian ? 'lee' : autonomy,
         password,
       });
       if (live.current) onCreated(created);
@@ -78,7 +81,7 @@ export function ReadKeyForm({
             checked={!obsidian}
             onChange={() => setPurpose('asistente')}
           />
-          Un asistente, como Claude: solo lee
+          Un asistente, como Claude
         </label>
         <label className="read-key-option">
           <input
@@ -162,6 +165,8 @@ export function ReadKeyForm({
           También todos mis recordatorios
         </label>
       )}
+
+      {!obsidian && <LevelOptions value={autonomy} onChange={setAutonomy} />}
 
       <label className="read-key-field">
         Caduca en

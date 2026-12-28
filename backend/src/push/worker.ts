@@ -3,7 +3,15 @@ import { emailService } from '../services/emailService';
 import { digest, opaque } from '../services/sessionCredentials';
 import { createQueue } from '../utils/queueWorker';
 import { ScheduledTask, trackRuns } from '../utils/shutdown';
-import { digestNotice, PushNotice, reminderNotice, sharedNotice, templateNotice } from './content';
+import {
+  digestNotice,
+  proposalNotice,
+  PushNotice,
+  reminderNotice,
+  sharedNotice,
+  taskNotice,
+  templateNotice,
+} from './content';
 import { PushDevice, PushJob, PushJobs, pushJobs } from './jobs';
 import { pushKeys, PushSender, sendPush } from './transport';
 
@@ -37,7 +45,10 @@ export async function runPushJob(deps: Partial<PushDeps> = {}): Promise<boolean>
     return false;
   }
 
-  /** Lo manda a la vez a cada aparato. `failed`: queda alguno al que volver a intentarlo. */
+  /**
+   * Lo manda a la vez a cada aparato. `failed`: queda alguno al que volver a intentarlo.
+   * `lost`: mientras tanto el aviso cambió de hora o ya no toca, y lo que falta no se manda.
+   */
   const deliver = async (
     devices: PushDevice[],
     notice: (token: string) => PushNotice,
@@ -55,6 +66,9 @@ export async function runPushJob(deps: Partial<PushDeps> = {}): Promise<boolean>
             device.id,
             reminder && { ...reminder, tokenDigest: digest(token) }
           );
+          if (!id) {
+            return 'lost';
+          }
           const { message, options } = notice(token);
           const outcome = await send(device, JSON.stringify(message), options);
           if (outcome === 'sent') {
@@ -68,14 +82,25 @@ export async function runPushJob(deps: Partial<PushDeps> = {}): Promise<boolean>
         }
       })
     );
-    return { sent: outcomes.includes('sent'), failed: outcomes.includes('failed') };
+    return {
+      sent: outcomes.includes('sent'),
+      failed: outcomes.includes('failed'),
+      lost: outcomes.includes('lost'),
+    };
   };
 
   try {
     if (job.kind !== 'reminder') {
       const notice = await otherNotice(jobs, job);
+      if (!notice && job.kind === 'template' && (await jobs.dropOldTemplates(job))) {
+        return true;
+      }
       const result =
         notice && enabled() ? await deliver(await jobs.devices(job), () => notice) : null;
+      if (result?.lost) {
+        await jobs.release(job);
+        return true;
+      }
       // Sin nada que decir, o sin nadie a quien decírselo, el trabajo está terminado.
       await jobs.finish(job, !result?.failed);
       return true;
@@ -86,16 +111,24 @@ export async function runPushJob(deps: Partial<PushDeps> = {}): Promise<boolean>
       return true;
     }
     const devices = reminder.allowed && enabled() ? await jobs.devices(job) : [];
-    const { sent, failed } = await deliver(
+    const { sent, failed, lost } = await deliver(
       devices,
       token => reminderNotice(reminder, reminder.showTitle, token),
       { id: reminder.id, at: reminder.at }
     );
+    if (lost) {
+      await jobs.release(job);
+      return true;
+    }
     // Un recordatorio no se pierde: si no hay ningún aparato que lo reciba y no iba ya por correo,
     // sale por correo. Con el servicio de avisos caído, tras unos minutos de intentos o en el
     // último que cabe en su plazo.
     const giveUp = !failed || job.attempts >= EMAIL_AFTER_ATTEMPTS || jobs.lastTry(job);
     if (!sent && !reminder.sendEmail && giveUp) {
+      if (!(await jobs.stillDue(job))) {
+        await jobs.release(job);
+        return true;
+      }
       const mailed = await email.sendReminderEmail(
         job.user_id,
         reminder.title,
@@ -128,6 +161,14 @@ async function otherNotice(jobs: PushJobs, job: PushJob): Promise<PushNotice | n
     const template = await jobs.readTemplate(job);
     return template && templateNotice(template, template.showTitle);
   }
+  if (job.kind === 'proposals') {
+    const proposal = await jobs.readProposal(job);
+    return proposal && proposalNotice(proposal, proposal.showTitle);
+  }
+  if (job.kind === 'task_assigned') {
+    const tasks = await jobs.readTasks(job);
+    return tasks && taskNotice(tasks, tasks.showTitle);
+  }
   const shared = await jobs.readShared(job);
   return shared && job.kind !== 'reminder'
     ? sharedNotice(job.kind, shared, shared.showTitle)
@@ -143,6 +184,7 @@ export function startPushWorker({
 
 /** Cada minuto: pone en la cola los resúmenes y las notas que se repiten cuando tocan, y quita lo viejo. */
 export async function runPushRounds(jobs: PushJobs = pushJobs): Promise<void> {
+  await jobs.dropOldTemplates();
   if ((await jobs.enqueueDigests()) + (await jobs.enqueueTemplates()) > 0) {
     wakePushWorker();
   }

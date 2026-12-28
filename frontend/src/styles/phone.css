@@ -30,6 +30,12 @@
   font-weight: 400;
 }
 
+.phone-strip-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .phone-strip > b {
   color: var(--color-gold);
   font-weight: 600;

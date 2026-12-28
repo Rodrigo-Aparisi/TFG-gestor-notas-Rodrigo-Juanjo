@@ -2,12 +2,14 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import toast from 'react-hot-toast';
 import { CloseNote, DraftNote, isNewNoteId } from '../../services/draftStore';
 import { imagesIn } from '../../utils/noteMarkdown';
+import type { GroupMember } from '../../types';
 import { useAutosave } from '../../hooks/useAutosave';
 import { NoteDrafts } from '../../hooks/useNoteDrafts';
 import Dialog from '../Dialog';
 import { ActionMenu, ActionMenuItem } from '../ActionMenu';
 import { LocalIcon } from '../LocalIcon';
 import { NoteTitle } from '../NoteTitle';
+import { AssignTask } from './AssignTask';
 import type { NoteHistory } from './NoteHistory';
 import NoteImage from './NoteImage';
 import { NoteSearch } from './NoteSearch';
@@ -62,13 +64,15 @@ interface NoteEditorProps<T extends DraftNote> {
   onOpenLink: (id: string) => void;
   /** Solo desde las notas propias: quien lea la de otra persona no podría abrir el enlace. */
   canLink?: boolean;
+  /** Entre quiénes se reparten las tareas; sin ellos no se asignan. */
+  members?: Pick<GroupMember, 'user_id' | 'username'>[];
   /** Lo que va debajo del texto: quién la cita y sus recordatorios. */
   below?: React.ReactNode;
   pinned?: boolean;
   onTogglePin?: () => void;
   onShare?: () => void;
   /** Dónde está el historial de la nota y qué hacer con la que sale de recuperar una versión. */
-  history?: { path: string; onNote: (note: T) => void };
+  history?: { path: string; onNote: (note: T) => void; me?: string };
   /** Carpetas con casilla: en cuáles está la nota. */
   folderMenu?: ActionMenuItem[];
   menu?: ActionMenuItem[];
@@ -97,6 +101,7 @@ export function NoteEditor<T extends DraftNote>({
   uploading = false,
   onOpenLink,
   canLink = false,
+  members,
   below,
   pinned = false,
   onTogglePin,
@@ -109,6 +114,7 @@ export function NoteEditor<T extends DraftNote>({
 }: NoteEditorProps<T>) {
   const text = useRef<NoteTextHandle>(null);
   const [linking, setLinking] = useState(false);
+  const [assigning, setAssigning] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const content = drafts.valueOf(note, 'content') ?? '';
@@ -275,6 +281,7 @@ export function NoteEditor<T extends DraftNote>({
           imagesHidden={imagesHidden}
           onOpenLink={onOpenLink}
           onWantLink={canLink ? () => setLinking(true) : undefined}
+          onWantPerson={members ? () => setAssigning(true) : undefined}
         />
         {loose.length > 0 && (
           <div className="note-editor-images">
@@ -337,6 +344,17 @@ export function NoteEditor<T extends DraftNote>({
           >
             <LocalIcon className="fas fa-check-square" />
           </button>
+          {members && (
+            <button
+              type="button"
+              className="note-tool"
+              aria-label="Asignar a alguien"
+              title="Asignar a alguien"
+              onClick={() => setAssigning(true)}
+            >
+              <LocalIcon className="fas fa-user" />
+            </button>
+          )}
           {canLink && (
             <button
               type="button"
@@ -389,10 +407,23 @@ export function NoteEditor<T extends DraftNote>({
           blocked={['error', 'conflict'].includes(drafts.state(note.id))}
           flush={save}
           onNote={history.onNote}
+          me={history.me}
           onBack={() => setHistory(null)}
         />
       )}
       {editor}
+      {assigning && members && (
+        <AssignTask
+          members={members}
+          now={text.current?.assigned() ?? null}
+          returnFocus={() => root.current?.querySelector('[data-note-content]') ?? null}
+          onClose={() => setAssigning(false)}
+          onPick={(id, due) => {
+            setAssigning(false);
+            text.current?.person(id, due);
+          }}
+        />
+      )}
       {linking && (
         <Dialog
           title="Enlazar nota"
