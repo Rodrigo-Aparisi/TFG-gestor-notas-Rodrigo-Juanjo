@@ -180,6 +180,15 @@ export function createSecondStepService(db: Pool, clock: () => Date = () => sess
           now,
           window,
         ]);
+        // Las demás sesiones se abrieron solo con la contraseña: se cierran y dejan de recibir avisos.
+        await c.query(
+          'UPDATE auth_sessions SET revoked_at=$3 WHERE user_id=$1 AND id<>$2 AND revoked_at IS NULL',
+          [who.id, who.sessionId, now]
+        );
+        await c.query(
+          'DELETE FROM push_devices WHERE user_id=$1 AND session_id IS DISTINCT FROM $2',
+          [who.id, who.sessionId]
+        );
         await queueNotice(c, 'second_step_on', who.id, now);
       }),
 

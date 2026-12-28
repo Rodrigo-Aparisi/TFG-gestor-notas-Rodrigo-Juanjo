@@ -174,6 +174,7 @@ export function SecondStepSetup({ setup, onDone }: { setup: Setup; onDone: () =>
           {error}
         </p>
       )}
+      <p>Al encenderlo se cierra tu sesión en los demás aparatos. Tendrás que volver a entrar.</p>
       <button type="submit" className="btn btn-primary" disabled={!ready || busy} aria-busy={busy}>
         Encender
       </button>

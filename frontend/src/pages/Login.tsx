@@ -87,9 +87,8 @@ const Login: React.FC = () => {
   // Irse de esta pantalla cancela la entrada que esté en curso
   const leave = useRef(new AbortController());
   useEffect(() => {
-    const controller = new AbortController();
-    leave.current = controller;
-    return () => controller.abort();
+    leave.current = new AbortController();
+    return () => leave.current.abort();
   }, []);
 
   const [withPasskey, setWithPasskey] = useState(false);
@@ -131,9 +130,9 @@ const Login: React.FC = () => {
   };
 
   const enter = async (
-    open: (signal: AbortSignal) => ReturnType<typeof authService.enterWithPasskey>
+    open: (signal: AbortSignal) => ReturnType<typeof authService.enterWithPasskey>,
+    { signal } = leave.current
   ) => {
-    const { signal } = leave.current;
     const response = await open(signal);
     if (signal.aborted) return;
     if (response && response.token && response.user) {
@@ -150,10 +149,11 @@ const Login: React.FC = () => {
 
     submitting.current = true;
     setBusy(true);
+    const attempt = leave.current;
     try {
-      await enter(open);
+      await enter(open, attempt);
     } catch (error: unknown) {
-      if (leave.current.signal.aborted) return;
+      if (attempt.signal.aborted) return;
       if (error instanceof EntryError && error.ticket) {
         setTicket(error.ticket);
         setLoginData(now => ({ ...now, password: '' }));
@@ -251,6 +251,8 @@ const Login: React.FC = () => {
               submitLogin(signal => authService.finishSecondStep(ticket, code, signal))
             }
             onBack={() => {
+              leave.current.abort();
+              leave.current = new AbortController();
               setTicket(undefined);
               setError('');
             }}

@@ -16,6 +16,7 @@ import {
   UnauthorizedError,
 } from '../errors/AppError';
 import { csrfOrigins } from '../middleware/csrf';
+import { lockSecondStep } from '../secondStep/check';
 import { requireSecondStep } from '../secondStep/service';
 import { reauthenticate } from '../services/groupOperations';
 import { digest, sessionClock } from '../services/sessionCredentials';
@@ -51,6 +52,7 @@ interface Challenge {
   user_id: string | null;
   session_id: string | null;
   expires_at: Date;
+  second_step_at: Date | null;
 }
 
 const COLUMNS = 'id,name,created_at AS "createdAt",last_used_at AS "lastUsedAt"';
@@ -80,8 +82,8 @@ export function createPasskeyService(db: Pool, clock: () => Date = () => session
 
   async function saveChallenge(c: PoolClient, value: Uint8Array, owner?: SessionOwner) {
     await c.query(
-      `INSERT INTO passkey_challenges(digest,purpose,user_id,session_id,expires_at)
-      VALUES($1,$2,$3,$4,$5)`,
+      `INSERT INTO passkey_challenges(digest,purpose,user_id,session_id,expires_at,second_step_at)
+      VALUES($1,$2,$3,$4,$5,(SELECT enabled_at FROM second_steps WHERE user_id=$3))`,
       [
         digest(Buffer.from(value).toString('base64url')),
         owner ? 'add' : 'enter',
@@ -93,13 +95,13 @@ export function createPasskeyService(db: Pool, clock: () => Date = () => session
   }
   /**
    * Gasta el reto antes de mirar la firma y en su propia transacción: aunque lo demás falle, no
-   * vuelve a valer. Devuelve el reto en claro si servía para esto.
+   * vuelve a valer. Devuelve el reto, también en claro, si servía para esto.
    */
   async function spendChallenge(
     clientDataJSON: string,
     purpose: Challenge['purpose'],
     owner?: SessionOwner
-  ): Promise<string | null> {
+  ): Promise<(Challenge & { value: string }) | null> {
     let value: unknown;
     try {
       value = JSON.parse(Buffer.from(clientDataJSON, 'base64url').toString())?.challenge;
@@ -121,7 +123,7 @@ export function createPasskeyService(db: Pool, clock: () => Date = () => session
       spent.user_id === (owner?.id ?? null) &&
       spent.session_id === (owner?.sessionId ?? null) &&
       spent.expires_at > clock()
-      ? value
+      ? { ...spent, value }
       : null;
   }
   /** Con la cuenta bloqueada. De paso quita las que un cambio de contraseña dejó sin valor. */
@@ -197,10 +199,15 @@ export function createPasskeyService(db: Pool, clock: () => Date = () => session
       }
       return tx(async c => {
         await lockSessionOwner(c, who, clock());
+        // Quien empezó antes de encender el segundo paso no dio el código: tiene que volver a empezar.
+        const step = await lockSecondStep(c, who.id);
+        if (step && step.enabled_at?.getTime() !== challenge.second_step_at?.getTime()) {
+          throw rejected();
+        }
         await heldWithRoom(c, who.id, who.authVersion);
         const check = await verifyRegistrationResponse({
           response,
-          expectedChallenge: challenge,
+          expectedChallenge: challenge.value,
           expectedOrigin: csrfOrigins(),
           expectedRPID: domain(),
           requireUserVerification: true,
@@ -311,7 +318,7 @@ export function createPasskeyService(db: Pool, clock: () => Date = () => session
         }
         const check = await verifyAuthenticationResponse({
           response,
-          expectedChallenge: challenge,
+          expectedChallenge: challenge.value,
           expectedOrigin: csrfOrigins(),
           expectedRPID: domain(),
           requireUserVerification: true,

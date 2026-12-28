@@ -35,6 +35,9 @@ CREATE TABLE IF NOT EXISTS second_step_tickets (
 CREATE INDEX IF NOT EXISTS second_step_tickets_caducidad ON second_step_tickets(expires_at);
 CREATE INDEX IF NOT EXISTS second_step_tickets_usuario ON second_step_tickets(user_id);
 
+-- Con qué segundo paso se autorizó añadir una passkey. Si entre medias se enciende, ya no vale.
+ALTER TABLE passkey_challenges ADD COLUMN IF NOT EXISTS second_step_at timestamptz;
+
 ALTER TABLE email_jobs DROP CONSTRAINT IF EXISTS email_jobs_kind_check;
 ALTER TABLE email_jobs ADD CONSTRAINT email_jobs_kind_check
   CHECK (kind IN ('reminder','password_reset','passkey_added','email_changed',

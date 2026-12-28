@@ -365,6 +365,27 @@ describe('con el segundo paso encendido', () => {
     await vi.waitFor(() => expect(session.setToken).toHaveBeenCalledWith('t'));
   });
 
+  it('Volver cancela el código que se estaba comprobando: no entra después', async () => {
+    const container = await askCode();
+    let finish!: (data: typeof ana) => void;
+    vi.mocked(authService.finishSecondStep).mockReturnValueOnce(
+      new Promise(resolve => {
+        finish = resolve;
+      })
+    );
+    send('Código de tu aplicación', '111111');
+    await vi.waitFor(() => expect(authService.finishSecondStep).toHaveBeenCalled());
+    const signal = vi.mocked(authService.finishSecondStep).mock.lastCall![2]!;
+    fireEvent.click(screen.getByRole('button', { name: 'Volver' }));
+    expect(signal.aborted).toBe(true);
+    await act(async () => finish(ana));
+    expect(session.setToken).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).toBeNull();
+    // Y se puede volver a empezar
+    fireEvent.submit(container.querySelector('.form-box.login form')!);
+    expect(await screen.findByRole('heading', { name: 'Segundo paso' })).toBeInTheDocument();
+  });
+
   it('si caduca, vuelve a la contraseña con el aviso y sin ella escrita', async () => {
     const container = await askCode();
     vi.mocked(authService.finishSecondStep).mockRejectedValueOnce(

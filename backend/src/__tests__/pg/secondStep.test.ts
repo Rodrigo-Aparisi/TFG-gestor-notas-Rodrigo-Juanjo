@@ -51,8 +51,9 @@ async function account(name = 'ana') {
     email,
     await bcrypt.hash(PASSWORD, 4),
   ]);
-  const claims = readAccess((await sessions.login(email, PASSWORD)).token, now);
-  return { email, claims, who: requester(claims) };
+  const { token, refresh } = await sessions.login(email, PASSWORD);
+  const claims = readAccess(token, now);
+  return { email, claims, refresh, who: requester(claims) };
 }
 /** Una cuenta con el segundo paso encendido y la ventana siguiente ya empezada. */
 async function protectedAccount(name = 'ana') {
@@ -123,6 +124,22 @@ describe('encenderlo', () => {
     await expect(
       steps.confirm(a.who, appCode(second.secret, now, 1), second.rescueCodes[0])
     ).rejects.toMatchObject(on);
+  });
+
+  it('cierra las demás sesiones, abiertas solo con la contraseña, y deja la que lo enciende', async () => {
+    const a = await account();
+    const other = await sessions.login(a.email, PASSWORD);
+    const { sid } = readAccess(other.token, now);
+    await db.pool.query(
+      `INSERT INTO push_devices(user_id,session_id,kind,name,endpoint,p256dh,auth)
+       VALUES($1,$2,'web','Otro','https://push.example.test/otro','p','a')`,
+      [a.who.id, sid]
+    );
+    const setup = await steps.start(a.who, PASSWORD);
+    await steps.confirm(a.who, appCode(setup.secret, now), setup.rescueCodes[0]);
+    await expect(sessions.rotate(other.refresh)).rejects.toMatchObject({ statusCode: 401 });
+    expect(await count('push_devices')).toBe(0);
+    await expect(sessions.rotate(a.refresh)).resolves.toMatchObject({ token: expect.any(String) });
   });
 
   it('sin clave en el servidor no se ofrece ni se puede empezar', async () => {
@@ -310,10 +327,22 @@ describe('con la sesión abierta', () => {
       passkeys.addOptions(a.who, PASSWORD, wrongCode(a.secret, now))
     ).rejects.toMatchObject({ code: 'SECOND_STEP_WRONG' });
     expect(await count('passkey_challenges')).toBe(0);
-    await expect(
-      passkeys.addOptions(a.who, PASSWORD, appCode(a.secret, now))
-    ).resolves.toMatchObject({ challenge: expect.any(String) });
+    const options = await passkeys.addOptions(a.who, PASSWORD, appCode(a.secret, now));
+    const response = createAuthenticator().add(options);
+    await expect(passkeys.add(a.who, { name: 'Móvil', response })).resolves.toBeTruthy();
   });
+});
+
+it('una passkey empezada antes de encenderlo no se termina después sin el código', async () => {
+  const a = await account();
+  const device = createAuthenticator();
+  const response = device.add(await passkeys.addOptions(a.who, PASSWORD));
+  const setup = await steps.start(a.who, PASSWORD);
+  await steps.confirm(a.who, appCode(setup.secret, now), setup.rescueCodes[0]);
+  await expect(passkeys.add(a.who, { name: 'Portátil', response })).rejects.toMatchObject({
+    code: 'PASSKEY_REJECTED',
+  });
+  expect(await count('passkeys')).toBe(0);
 });
 
 it('quien administra el servidor puede quitarlo, y la persona recibe el aviso', async () => {
