@@ -95,11 +95,14 @@ enum SharedBox {
     /// Guardado es tener el `record.json` escrito. Si luego falla el moverlo, `recoverDrafts` lo acaba o ya lo
     /// ha acabado, y pedir que se comparta otra vez lo duplicaría. Solo se pierde si se ha cerrado la sesión.
     ///
-    /// `record.account` es la cuenta que abrió la hoja. Si ya no es la que está dentro, no se guarda: el borrador
-    /// pudo nacer justo después de que `clear` vaciara la carpeta. Y si cambia después de mirarlo aquí, lo guardado
+    /// `record.account` es la cuenta que abrió la hoja. Si ya no es la que está dentro, no se guarda y se borra: el
+    /// borrador pudo nacer justo después de que `clear` vaciara la carpeta. Y si cambia después de mirarlo aquí, lo guardado
     /// sigue a nombre de quien lo compartió, y la web no se lo enseña a otra cuenta.
     static func save(_ record: SharedRecord, draft: URL) throws {
-        guard record.account == owner else { throw SharedBoxError.otherAccount }
+        guard record.account == owner else {
+            discard(draft)
+            throw SharedBoxError.otherAccount
+        }
         let drafts = draft.deletingLastPathComponent()
         let before = try number(of: drafts)
         // De una vez: si `record.json` está, el borrador está completo y `recoverDrafts` puede acabarlo.
