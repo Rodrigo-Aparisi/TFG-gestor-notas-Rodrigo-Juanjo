@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import Login from '../Login';
 import { authService } from '../../services/auth';
+import { EntryError } from '../../services/entryError';
 import { canUsePasskeys, passkeysOn } from '../../services/passkeySupport';
 import { beginSession } from '../../services/sessionLifecycle';
 const session = vi.hoisted(() => ({ setToken: vi.fn(), setUser: vi.fn() }));
@@ -15,6 +16,7 @@ vi.mock('../../services/auth', () => ({
     login: vi.fn(),
     register: vi.fn(),
     enterWithPasskey: vi.fn(),
+    finishSecondStep: vi.fn(),
   },
 }));
 vi.mock('../../services/passkeySupport', () => ({
@@ -298,5 +300,81 @@ describe('entrar con passkey', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'No se ha podido entrar con la passkey'
     );
+  });
+});
+
+describe('con el segundo paso encendido', () => {
+  const ana = {
+    token: 't',
+    user: { id: 'u', username: 'Ana', email: 'ana@example.test' },
+  } as Awaited<ReturnType<typeof authService.login>>;
+  const askCode = async () => {
+    vi.mocked(authService.login).mockRejectedValue(
+      new EntryError('Hace falta el código', 'SECOND_STEP_REQUIRED', 'vale')
+    );
+    const { container } = render(
+      <MemoryRouter>
+        <Login />
+      </MemoryRouter>
+    );
+    const form = container.querySelector('.form-box.login form')!;
+    fireEvent.change(form.querySelector('[name=email]')!, {
+      target: { value: 'ana@example.test' },
+    });
+    fireEvent.change(form.querySelector('[name=password]')!, { target: { value: 'Clave1234' } });
+    fireEvent.submit(form);
+    expect(await screen.findByRole('heading', { name: 'Segundo paso' })).toBeInTheDocument();
+    return container;
+  };
+  const send = (label: string, code: string) => {
+    fireEvent.change(screen.getByLabelText(label), { target: { value: code } });
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+  };
+
+  it('pide el código sin dar sesión, y con él entra', async () => {
+    await askCode();
+    expect(session.setToken).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).toBeNull();
+    const field = screen.getByLabelText('Código de tu aplicación');
+    expect(field).toHaveFocus();
+    expect(field).toHaveAttribute('inputmode', 'numeric');
+
+    vi.mocked(authService.finishSecondStep).mockRejectedValueOnce(
+      new EntryError('El código no es correcto', 'SECOND_STEP_WRONG')
+    );
+    send('Código de tu aplicación', '111111');
+    expect(await screen.findByRole('alert')).toHaveTextContent('El código no es correcto');
+    expect(field).toHaveValue('');
+
+    vi.mocked(authService.finishSecondStep).mockResolvedValueOnce(ana);
+    send('Código de tu aplicación', '222222');
+    await vi.waitFor(() => expect(session.setToken).toHaveBeenCalledWith('t'));
+    expect(authService.finishSecondStep).toHaveBeenLastCalledWith(
+      'vale',
+      '222222',
+      expect.any(AbortSignal)
+    );
+  });
+
+  it('el de rescate se escribe con el teclado de letras', async () => {
+    await askCode();
+    fireEvent.click(screen.getByRole('button', { name: 'Usar un código de rescate' }));
+    expect(screen.getByLabelText('Código de rescate')).toHaveAttribute('inputmode', 'text');
+    vi.mocked(authService.finishSecondStep).mockResolvedValueOnce(ana);
+    send('Código de rescate', 'AAAA-BBBB-CCCC-DDDD');
+    await vi.waitFor(() => expect(session.setToken).toHaveBeenCalledWith('t'));
+  });
+
+  it('si caduca, vuelve a la contraseña con el aviso y sin ella escrita', async () => {
+    const container = await askCode();
+    vi.mocked(authService.finishSecondStep).mockRejectedValueOnce(
+      new EntryError('Ha pasado demasiado tiempo', 'SECOND_STEP_EXPIRED')
+    );
+    send('Código de tu aplicación', '111111');
+    await vi.waitFor(() =>
+      expect(container.querySelector('.form-box.login [name=password]')).toHaveValue('')
+    );
+    expect(container.querySelector('.form-box.login [name=email]')).toHaveValue('ana@example.test');
+    expect(screen.getByRole('alert')).toHaveTextContent('Ha pasado demasiado tiempo');
   });
 });

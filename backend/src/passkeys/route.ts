@@ -2,6 +2,7 @@ import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simp
 import { Request, RequestHandler, Router } from 'express';
 import { sendSession } from '../controllers/auth.controller';
 import { wakeEmailWorker } from '../email/worker';
+import { SessionOwner } from '../services/sessions';
 import { asyncHandler } from '../middleware/errorHandler';
 import { passkeyLimiter, strictApiLimiter } from '../middleware/rateLimiter';
 import { validate, validateParams } from '../middleware/validate';
@@ -10,9 +11,10 @@ import {
   passkeyAddBody,
   passkeyEnterBody,
   passkeyNameBody,
+  passkeyOptionsBody,
   passkeyPasswordBody,
 } from '../validation/schemas/passkey.schema';
-import { passkeyDomain, PasskeyOwner, passkeys } from './service';
+import { passkeyDomain, passkeys } from './service';
 
 /** Sin dominio de passkeys, estas rutas no existen. */
 const onlyWithDomain: RequestHandler = (_req, res, next) => {
@@ -23,7 +25,7 @@ const onlyWithDomain: RequestHandler = (_req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
   next();
 };
-const owner = (req: Request): PasskeyOwner => {
+const owner = (req: Request): SessionOwner => {
   const { id, sessionId, authVersion } = req.user!;
   return { id, sessionId: sessionId!, authVersion: authVersion! };
 };
@@ -63,9 +65,9 @@ accountPasskeys.get(
 accountPasskeys.post(
   '/options',
   strictApiLimiter,
-  validate(passkeyPasswordBody),
+  validate(passkeyOptionsBody),
   asyncHandler(async (req, res) => {
-    res.json(await passkeys.addOptions(owner(req), req.body.password));
+    res.json(await passkeys.addOptions(owner(req), req.body.password, req.body.code));
   })
 );
 accountPasskeys.post(

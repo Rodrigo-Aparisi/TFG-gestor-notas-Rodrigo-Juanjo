@@ -2,11 +2,12 @@ import { randomUUID } from 'crypto';
 import { Pool } from 'pg';
 import { pool } from '../database';
 import { logger } from '../config/logger';
+import { SecondStepNotice } from '../secondStep/check';
 import { sessionClock } from '../services/sessionCredentials';
 
 export interface EmailJob {
   id: string;
-  kind: 'reminder' | 'password_reset' | 'passkey_added' | 'email_changed';
+  kind: 'reminder' | 'password_reset' | 'passkey_added' | 'email_changed' | SecondStepNotice;
   user_id: string;
   reminder_id: string | null;
   send_at: Date;

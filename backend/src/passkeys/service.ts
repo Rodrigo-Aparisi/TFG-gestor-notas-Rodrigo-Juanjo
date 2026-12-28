@@ -16,9 +16,17 @@ import {
   UnauthorizedError,
 } from '../errors/AppError';
 import { csrfOrigins } from '../middleware/csrf';
+import { requireSecondStep } from '../secondStep/service';
 import { reauthenticate } from '../services/groupOperations';
 import { digest, sessionClock } from '../services/sessionCredentials';
-import { authTransaction, OpenedSession, openSession, UserRow } from '../services/sessions';
+import {
+  authTransaction,
+  lockSessionOwner,
+  OpenedSession,
+  openSession,
+  SessionOwner,
+  UserRow,
+} from '../services/sessions';
 
 export const MAX_PASSKEYS = 10;
 const CHALLENGE_MS = 300_000;
@@ -30,12 +38,6 @@ export interface Passkey {
   name: string;
   createdAt: Date;
   lastUsedAt: Date | null;
-}
-/** La sesión desde la que se pide el cambio. */
-export interface PasskeyOwner {
-  id: string;
-  sessionId: string;
-  authVersion: number;
 }
 interface StoredPasskey {
   id: string;
@@ -76,7 +78,7 @@ function noEntry(reason: 'reto' | 'desconocida' | 'firma' | 'contador'): Unautho
 export function createPasskeyService(db: Pool, clock: () => Date = () => sessionClock.now()) {
   const tx = <T>(work: (c: PoolClient) => Promise<T>) => authTransaction(db, work);
 
-  async function saveChallenge(c: PoolClient, value: Uint8Array, owner?: PasskeyOwner) {
+  async function saveChallenge(c: PoolClient, value: Uint8Array, owner?: SessionOwner) {
     await c.query(
       `INSERT INTO passkey_challenges(digest,purpose,user_id,session_id,expires_at)
       VALUES($1,$2,$3,$4,$5)`,
@@ -96,7 +98,7 @@ export function createPasskeyService(db: Pool, clock: () => Date = () => session
   async function spendChallenge(
     clientDataJSON: string,
     purpose: Challenge['purpose'],
-    owner?: PasskeyOwner
+    owner?: SessionOwner
   ): Promise<string | null> {
     let value: unknown;
     try {
@@ -121,20 +123,6 @@ export function createPasskeyService(db: Pool, clock: () => Date = () => session
       spent.expires_at > clock()
       ? value
       : null;
-  }
-  /** Bloquea la cuenta y comprueba que la sesión que pide el cambio sigue abierta. */
-  async function lockOwner(c: PoolClient, who: PasskeyOwner): Promise<UserRow> {
-    const user = (await c.query<UserRow>('SELECT * FROM users WHERE id=$1 FOR UPDATE', [who.id]))
-      .rows[0];
-    const open = await c.query(
-      `SELECT 1 FROM auth_sessions WHERE id=$1 AND user_id=$2 AND auth_version=$3
-      AND revoked_at IS NULL AND expires_at>$4`,
-      [who.sessionId, who.id, who.authVersion, clock()]
-    );
-    if (!user || user.auth_version !== who.authVersion || !open.rowCount) {
-      throw new UnauthorizedError('Sesión no válida', 'SESSION_REVOKED');
-    }
-    return user;
   }
   /** Con la cuenta bloqueada. De paso quita las que un cambio de contraseña dejó sin valor. */
   async function heldWithRoom(c: PoolClient, userId: string, authVersion: number) {
@@ -166,14 +154,18 @@ export function createPasskeyService(db: Pool, clock: () => Date = () => session
         )
       ).rows,
 
-    addOptions: async (who: PasskeyOwner, password: string) =>
-      tx(async c => {
-        const user = await lockOwner(c, who);
+    addOptions: async (who: SessionOwner, password: string, code?: string) => {
+      const asked = await tx(async c => {
+        const user = await lockSessionOwner(c, who, clock());
         await reauthenticate(who.id, user.password, password);
         const held = await heldWithRoom(c, who.id, who.authVersion);
+        const error = await requireSecondStep(c, who.id, code, clock());
+        if (error) {
+          return { error };
+        }
         const challenge = bytes(randomBytes(32));
         await saveChallenge(c, challenge, who);
-        return generateRegistrationOptions({
+        const options = await generateRegistrationOptions({
           rpName: 'Olympus Scribe',
           rpID: domain(),
           userID: bytes(userHandle(user.id)),
@@ -186,10 +178,16 @@ export function createPasskeyService(db: Pool, clock: () => Date = () => session
           authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
           excludeCredentials: held.map(p => ({ id: p.credential_id, transports: p.transports })),
         });
-      }),
+        return { options };
+      });
+      if (asked.error) {
+        throw asked.error;
+      }
+      return asked.options;
+    },
 
     add: async (
-      who: PasskeyOwner,
+      who: SessionOwner,
       input: { name: string; response: RegistrationResponseJSON }
     ): Promise<Passkey> => {
       const { name, response } = input;
@@ -198,7 +196,7 @@ export function createPasskeyService(db: Pool, clock: () => Date = () => session
         throw rejected();
       }
       return tx(async c => {
-        await lockOwner(c, who);
+        await lockSessionOwner(c, who, clock());
         await heldWithRoom(c, who.id, who.authVersion);
         const check = await verifyRegistrationResponse({
           response,
@@ -254,9 +252,9 @@ export function createPasskeyService(db: Pool, clock: () => Date = () => session
       return renamed.rows[0];
     },
 
-    remove: async (who: PasskeyOwner, id: string, password: string): Promise<void> =>
+    remove: async (who: SessionOwner, id: string, password: string): Promise<void> =>
       tx(async c => {
-        const user = await lockOwner(c, who);
+        const user = await lockSessionOwner(c, who, clock());
         await reauthenticate(who.id, user.password, password);
         const removed = await c.query('DELETE FROM passkeys WHERE id=$1 AND user_id=$2', [
           id,

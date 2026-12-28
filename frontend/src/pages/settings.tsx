@@ -11,6 +11,7 @@ import { AccountDeletion } from '../components/AccountDeletion';
 import { NotesExport } from '../components/NotesExport';
 import { NotesImport } from '../components/NotesImport';
 import { Passkeys } from '../components/Passkeys';
+import { SecondStep } from '../components/SecondStep';
 import { ReadKeys } from '../components/ReadKeys';
 import { FieldError } from '../components/FieldError';
 import { accountService } from '../services/accountService';
@@ -633,6 +634,7 @@ const Settings = () => {
             </form>
 
             {user && <Passkeys key={user.id} onCount={setPasskeyCount} />}
+            {user && <SecondStep key={`paso-${user.id}`} />}
 
             <div id="cuenta-notas" className="account-section">
               <NotesExport />

@@ -195,3 +195,25 @@ it('donde no se pueden usar, se ven y se quitan pero no se añaden', async () =>
   expect(await screen.findByRole('button', { name: /^Quitar/ })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Añadir una passkey' })).toBeNull();
 });
+
+it('con el segundo paso encendido, pide también el código', async () => {
+  const user = userEvent.setup();
+  show();
+  await user.click(await screen.findByRole('button', { name: 'Añadir una passkey' }));
+  const dialog = within(screen.getByRole('dialog'));
+  await user.type(dialog.getByLabelText(PASSWORD), 'buena');
+  post.mockRejectedValueOnce(failure(403, 'SECOND_STEP_CODE_NEEDED', 'Escribe también el código'));
+  await user.click(dialog.getByRole('button', { name: 'Añadir passkey' }));
+  const code = await dialog.findByLabelText('Código de tu aplicación');
+  await waitFor(() => expect(code).toHaveFocus());
+  expect(code).toHaveAccessibleDescription('Escribe también el código');
+  post.mockRejectedValueOnce(failure(403, 'SECOND_STEP_WRONG', 'El código no es correcto'));
+  await user.type(code, '123456');
+  await user.click(dialog.getByRole('button', { name: 'Añadir passkey' }));
+  await waitFor(() => expect(code).toHaveAccessibleDescription('El código no es correcto'));
+  expect(post.mock.lastCall).toEqual([
+    '/account/passkeys/options',
+    { password: 'buena', code: '123456' },
+    expect.anything(),
+  ]);
+});

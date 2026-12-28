@@ -14,8 +14,17 @@ export const passkeys = {
   list: async (): Promise<Passkey[] | undefined> =>
     (await api.get('/account/passkeys')).data.passkeys,
   /** `null` si la persona no quiso crearla. */
-  add: async (name: string, password: string, signal: AbortSignal): Promise<Passkey | null> => {
-    const { data } = await api.post('/account/passkeys/options', { password }, { signal });
+  add: async (
+    name: string,
+    password: string,
+    signal: AbortSignal,
+    code?: string
+  ): Promise<Passkey | null> => {
+    const { data } = await api.post(
+      '/account/passkeys/options',
+      { password, ...(code && { code }) },
+      { signal }
+    );
     const response = await ceremony(() => startRegistration({ optionsJSON: data }), signal);
     if (!response || signal.aborted) return null;
     return (await api.post('/account/passkeys', { name, response })).data;

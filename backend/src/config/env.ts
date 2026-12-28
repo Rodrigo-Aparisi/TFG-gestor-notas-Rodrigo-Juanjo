@@ -112,6 +112,13 @@ const passkeyShape = {
   ),
 };
 
+/** Cifra los secretos del segundo paso. Sin ella no se puede encender; perderla los inutiliza. */
+const secondStepShape = {
+  SECOND_STEP_KEY: optionalText(
+    z.string().regex(/^[0-9a-f]{64}$/, 'SECOND_STEP_KEY must be 64 lowercase hex characters')
+  ),
+};
+
 /** Máximo de peticiones de un limitador (spec A 3.4): entero positivo; vacío o ausente, el de hoy. */
 const maxVar = (def: number) =>
   optionalText(z.coerce.number().int().positive()).transform(value => value ?? def);
@@ -155,6 +162,7 @@ const envShape = {
   ...mailShape,
   ...pushShape,
   ...passkeyShape,
+  ...secondStepShape,
   ...rateLimitShape,
 };
 

@@ -113,6 +113,7 @@ function failedAttempt(kind: EmailJob['kind'], attempts: number) {
     sendPasswordResetEmail: send,
     sendPasskeyAddedEmail: send,
     sendEmailChangedEmail: send,
+    sendSecondStepEmail: send,
     sendContactEmail: jest.fn(),
   };
   const resets = {
@@ -149,6 +150,7 @@ it.each([
   ['passkey_added', 6, false, 'false'],
   ['email_changed', 1, true, 'rechazo'],
   ['email_changed', 6, false, 'false'],
+  ['second_step_on', 1, true, 'rechazo'],
 ] as const)(
   'registra una vez %s, intento %s, reintento %s y fallo %s',
   async (kind, attempt, retryPending, failure) => {
@@ -206,3 +208,16 @@ it('el aviso de cambio de correo sale con su propio correo y no emite un enlace 
   expect(f.send).toHaveBeenCalledWith(privateValues[0]);
   expect(f.resets.issueForUser).not.toHaveBeenCalled();
 });
+
+it.each(['second_step_on', 'second_step_off', 'second_step_blocked'] as const)(
+  'el aviso %s sale con su propio correo y no emite un enlace de contraseña',
+  async kind => {
+    const f = failedAttempt(kind, 1);
+    f.query.mockResolvedValue({ rows: [{ next_attempt_at: null }] });
+    f.send.mockResolvedValue(true);
+    await f.run();
+    expect(f.send).toHaveBeenCalledTimes(1);
+    expect(f.send).toHaveBeenCalledWith(kind, privateValues[0], 'Nombre privado');
+    expect(f.resets.issueForUser).not.toHaveBeenCalled();
+  }
+);

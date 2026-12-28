@@ -211,3 +211,29 @@
   justify-content: flex-end;
   gap: 10px;
 }
+
+/* Segundo paso */
+.second-step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.second-step-switch {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.second-step-qr {
+  display: block;
+  width: min(100%, 220px);
+  border-radius: 8px;
+}

@@ -1,3 +1,4 @@
+import { SecondStepNotice } from '../secondStep/check';
 import nodemailer, { Transporter } from 'nodemailer';
 import ejs from 'ejs';
 import path from 'path';
@@ -80,6 +81,31 @@ ${lines.map(line => `  <p>${escapeHtml(line)}</p>`).join('\n')}
     throw new Error('No se pudo enviar el aviso de seguridad');
   }
 }
+
+const SECOND_STEP_NOTICES: Record<SecondStepNotice, { title: string; lines: string[] }> = {
+  second_step_on: {
+    title: 'Segundo paso encendido',
+    lines: [
+      'Desde ahora, para entrar con tu contraseña hace falta también un código de tu aplicación.',
+      'Guarda los códigos de rescate: son la forma de entrar si pierdes el móvil.',
+      'Si no has sido tú, entra con una passkey si la tienes, o escríbenos con el formulario de contacto, al final de la página de inicio.',
+    ],
+  },
+  second_step_off: {
+    title: 'Segundo paso apagado',
+    lines: [
+      'Tu cuenta ha dejado de pedir un código al entrar con la contraseña.',
+      'Si no has sido tú, cambia la contraseña cuanto antes y vuelve a encenderlo.',
+    ],
+  },
+  second_step_blocked: {
+    title: 'Alguien está fallando tu código',
+    lines: [
+      'Alguien ha escrito bien tu contraseña y ha fallado el código demasiadas veces. No ha entrado. Durante un rato solo valen los códigos de rescate y las passkeys.',
+      'Si no has sido tú, cambia la contraseña cuanto antes.',
+    ],
+  },
+};
 
 export const emailService = {
   // Función existente para recordatorios
@@ -256,6 +282,18 @@ export const emailService = {
         'Se ha añadido una passkey a tu cuenta. Con ella se entra sin contraseña.',
         'Si no has sido tú, cambia la contraseña cuanto antes: al cambiarla se quitan todas las passkeys y se cierran las demás sesiones.',
       ],
+      link: { label: 'Abrir Ajustes', path: '/settings' },
+    });
+  },
+
+  async sendSecondStepEmail(
+    kind: SecondStepNotice,
+    email: string,
+    username: string
+  ): Promise<boolean> {
+    return sendSecurityNotice(email, {
+      ...SECOND_STEP_NOTICES[kind],
+      greeting: `Hola ${username},`,
       link: { label: 'Abrir Ajustes', path: '/settings' },
     });
   },

@@ -1,3 +1,4 @@
+import { SecondStepRequiredError } from '../secondStep/check';
 import { OpenedSession, sessions } from '../services/sessions';
 import { setSessionCookies, clearSessionCookies } from '../services/sessionCredentials';
 import { BodyRequest } from '../middleware/validate';
@@ -89,6 +90,15 @@ export const login = async (
     }
     sendSession(res, await sessions.login(email, password));
   } catch (error) {
+    if (error instanceof SecondStepRequiredError) {
+      // La contraseña es buena pero falta el código: nada de cookies ni token todavía.
+      const { message, code, ticket, expiresIn } = error;
+      res.set('Cache-Control', 'no-store');
+      res
+        .status(error.statusCode)
+        .json({ success: false, error: { message, code }, ticket, expiresIn });
+      return;
+    }
     if ((error as { code?: string })?.code === 'INVALID_CREDENTIALS') {
       log.security('Intento de login fallido', { reason: 'credentials_invalid' });
     }

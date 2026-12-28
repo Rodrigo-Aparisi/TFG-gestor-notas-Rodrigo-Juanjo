@@ -134,8 +134,8 @@ export function Passkeys({ onCount }: { onCount: (count: number) => void }) {
             withPassword
             action="Añadir passkey"
             failure="No se ha podido crear la passkey en este navegador."
-            onSubmit={async (name, password, signal) => {
-              const added = await passkeys.add(name, password, signal);
+            onSubmit={async (name, password, signal, code) => {
+              const added = await passkeys.add(name, password, signal, code);
               if (added) finish(`Passkey «${added.name}» añadida.`, now => [added, ...now]);
               return !!added;
             }}

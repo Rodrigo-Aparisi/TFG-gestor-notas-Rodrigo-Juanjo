@@ -17,7 +17,12 @@ import {
   waitForSessionLogouts,
 } from './sessionLifecycle';
 import { ceremony } from './passkeySupport';
-import { getFriendlyErrorMessage, getRequestErrorMessage } from '../utils/errorMessages';
+import { EntryError } from './entryError';
+import {
+  getErrorCode,
+  getFriendlyErrorMessage,
+  getRequestErrorMessage,
+} from '../utils/errorMessages';
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
@@ -85,7 +90,7 @@ interface AuthResponse {
   user: User;
 }
 
-// La única forma de abrir una sesión, con contraseña o con passkey.
+// La única forma de abrir una sesión: con contraseña, con el segundo paso o con passkey.
 // `signal` la cancela: quien se va de la pantalla no debe quedar dentro. La petición sigue
 // hasta 3 s porque el servidor puede haberla aceptado ya: entonces se cierra esa sesión, y la
 // siguiente entrada espera a que termine para que el cierre no caiga sobre ella.
@@ -125,7 +130,12 @@ async function enter(path: string, body: object, signal?: AbortSignal): Promise<
   } catch (error: unknown) {
     if (isSessionClosedError(error)) throw error;
     if (signal?.aborted) throw sessionClosedError();
-    throw new Error(getFriendlyErrorMessage(error, 'Error en el inicio de sesión'));
+    const ticket = (error as { response?: { data?: { ticket?: unknown } } }).response?.data?.ticket;
+    throw new EntryError(
+      getFriendlyErrorMessage(error, 'Error en el inicio de sesión'),
+      getErrorCode(error),
+      typeof ticket === 'string' ? ticket : undefined
+    );
   } finally {
     signal?.removeEventListener('abort', onCancel);
   }
@@ -139,6 +149,10 @@ export const authService = {
 
   login: (credentials: LoginCredentials, signal?: AbortSignal): Promise<AuthResponse> =>
     enter('/auth/login', credentials, signal),
+
+  /** Termina la entrada que `login` dejó a medias con un `EntryError` con `ticket`. */
+  finishSecondStep: (ticket: string, code: string, signal?: AbortSignal): Promise<AuthResponse> =>
+    enter('/auth/second-step', { ticket, code }, signal),
 
   /** `null` si la persona no quiso usar la passkey. */
   enterWithPasskey: async (signal?: AbortSignal): Promise<AuthResponse | null> => {

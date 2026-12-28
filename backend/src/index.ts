@@ -55,7 +55,7 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const { cleanupSessions, cleanupResets, cleanupPasskeyChallenges } =
+  const { cleanupSessions, cleanupResets, cleanupPasskeyChallenges, cleanupSecondStepTickets } =
     await import('./services/sessionCleanup');
   const { createApp } = await import('./app');
   const { setupTrashCleanup } = await import('./utils/cleanupTasks');
@@ -82,6 +82,11 @@ async function main(): Promise<void> {
       await cleanupPasskeyChallenges(pool);
     } catch {
       logger.error('Error al limpiar retos de passkeys');
+    }
+    try {
+      await cleanupSecondStepTickets(pool);
+    } catch {
+      logger.error('Error al limpiar entradas a medias del segundo paso');
     }
   }
 

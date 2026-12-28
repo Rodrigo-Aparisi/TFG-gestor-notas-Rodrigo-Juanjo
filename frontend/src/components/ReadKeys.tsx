@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   claudeCommand,
   LEVELS,
@@ -11,6 +11,7 @@ import {
 import { isSessionClosedError } from '../services/tokenStore';
 import { confirmDialog } from '../utils/confirmDialog';
 import { getErrorStatus, getRequestErrorMessage } from '../utils/errorMessages';
+import { CopyRow } from './CopyRow';
 import Dialog from './Dialog';
 import { KeyLevelDialog } from './KeyLevel';
 import { ReadKeyForm } from './ReadKeyForm';
@@ -32,41 +33,6 @@ function scope({ allNotes, folders, reminders }: ReadKey): string {
 
 const levelOf = (key: ReadKey) =>
   (LEVELS.find(level => level.id === key.autonomy) ?? LEVELS[0]).name.toLowerCase();
-
-/** Un texto para pegar en otro programa. Si el navegador no deja copiar, queda seleccionado. */
-function CopyRow({ label, button, text }: { label: string; button: string; text: string }) {
-  const id = useId();
-  const field = useRef<HTMLTextAreaElement>(null);
-  const [result, setResult] = useState('');
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setResult('Copiado.');
-    } catch {
-      field.current?.focus();
-      field.current?.select();
-      setResult('Está seleccionado: cópialo con el teclado o el menú.');
-    }
-  };
-  return (
-    <div className="read-key-copy">
-      <label htmlFor={id}>{label}</label>
-      <textarea
-        id={id}
-        ref={field}
-        readOnly
-        rows={Math.min(5, Math.ceil(text.length / 44))}
-        value={text}
-        spellCheck={false}
-        onFocus={e => e.target.select()}
-      />
-      <button type="button" className="btn" onClick={() => void copy()}>
-        {button}
-      </button>
-      <span role="status">{result}</span>
-    </div>
-  );
-}
 
 /** Lo que hay que hacer con una llave de Obsidian mientras todavía se puede copiar. */
 const ObsidianSteps = ({ token }: { token: string }) => (

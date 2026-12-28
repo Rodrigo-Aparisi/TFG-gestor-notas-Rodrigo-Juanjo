@@ -292,6 +292,27 @@ nombres de los árboles, `~/olympus-scribe.next` si aún no.
 Una copia tomada antes de un corte de B trae los tokens y permisos de entonces: antes de servir tráfico hay que
 seguir la spec B 8. Aquí no se reabre nada.
 
+## Segundo paso con código
+
+Con `SECOND_STEP_KEY` vacía nadie puede encenderlo y Ajustes no lo ofrece. La clave cifra los secretos de los códigos:
+son 64 cifras hexadecimales (`openssl rand -hex 32`), se crea en el servidor, vive en su `.env` y no se imprime ni se
+versiona.
+
+- **La copia de seguridad la necesita.** El `.env` se guarda aparte de la base. Con una copia de la base y sin su
+  clave, los códigos de la aplicación dejan de valer; los de rescate siguen sirviendo.
+- **No se cambia ni se borra** mientras alguien lo tenga encendido, por lo mismo.
+- **No se vuelve a una versión anterior a la migración 031** mientras alguien lo tenga encendido: esa versión no lo
+  conoce y dejaría entrar solo con la contraseña.
+
+Para quien ha perdido el móvil, las passkeys y los códigos de rescate, lo quita a mano quien administra el servidor,
+después de comprobar por otra vía quién lo pide:
+
+```bash
+docker compose -p olympus-scribe exec -T backend node dist/scripts/removeSecondStep.js <correo de la cuenta>
+```
+
+Responde `segundo_paso_quitado` o `no_lo_tenia_encendido`. La contraseña no cambia.
+
 ## La ruta de los ficheros subidos: `/app/uploads`
 
 Dentro del contenedor del backend, los ficheros subidos viven en `/app/uploads` (`UPLOADS_DIR`), que es el volumen

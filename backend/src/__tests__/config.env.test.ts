@@ -156,6 +156,15 @@ describe('validateEnv: variables del arranque (K-11, K-20, K-88)', () => {
     expect(() => env('a.test', 'https://nota.test')).toThrow(/PASSKEY_RP_ID/);
   });
 
+  it('SECOND_STEP_KEY son 64 cifras hexadecimales o nada', () => {
+    const key = (value: string) => validateEnv({ ...base, SECOND_STEP_KEY: value }).SECOND_STEP_KEY;
+    expect(key('')).toBeUndefined();
+    expect(key('0f'.repeat(32))).toBe('0f'.repeat(32));
+    for (const bad of ['0f'.repeat(31), '0F'.repeat(32), 'contraseña']) {
+      expect(() => key(bad)).toThrow(/SECOND_STEP_KEY/);
+    }
+  });
+
   it('requires API_URL to be an absolute http(s) URL', () => {
     expect(() => validateEnv({ ...base, API_URL: '/api' })).toThrow(
       'API_URL must be an absolute http(s) URL'

@@ -1,4 +1,4 @@
-import { AxiosResponse, InternalAxiosRequestConfig } from 'axios';
+import { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { authService } from '../auth';
 import { closeSession } from '../sessionLifecycle';
 import { tokenStore } from '../tokenStore';
@@ -110,4 +110,29 @@ it('una entrada cancelada que no responde no bloquea la siguiente', async () => 
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('con el segundo paso, la contraseña deja un vale y no una sesión; el código la abre', async () => {
+  transport = async config => {
+    if (config.url === '/auth/second-step') {
+      expect(JSON.parse(config.data)).toEqual({ ticket: 'vale', code: '123456' });
+      return accepted(config);
+    }
+    throw new AxiosError('403', undefined, config, undefined, {
+      ...accepted(config),
+      status: 403,
+      data: {
+        success: false,
+        error: { code: 'SECOND_STEP_REQUIRED', message: 'Hace falta el código' },
+        ticket: 'vale',
+      },
+    });
+  };
+  await expect(authService.login(credentials)).rejects.toMatchObject({
+    code: 'SECOND_STEP_REQUIRED',
+    ticket: 'vale',
+  });
+  expect(tokenStore.get()).toBeNull();
+  await authService.finishSecondStep('vale', '123456', new AbortController().signal);
+  expect(tokenStore.get()).toBe('t');
 });

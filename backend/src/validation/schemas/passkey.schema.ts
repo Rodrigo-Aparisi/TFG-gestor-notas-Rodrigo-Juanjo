@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { secondStepCode } from './secondStep.schema';
 
 const name = z
   .string()
@@ -23,6 +24,8 @@ const credential = {
 export const passkeyPasswordBody = z
   .object({ password: z.string().min(1, 'La contraseña actual es obligatoria') })
   .strict();
+/** Añadir una pide además el código si la cuenta tiene encendido el segundo paso. */
+export const passkeyOptionsBody = passkeyPasswordBody.extend({ code: secondStepCode.optional() });
 export const passkeyNameBody = z.object({ name }).strict();
 export const passkeyAddBody = z
   .object({
