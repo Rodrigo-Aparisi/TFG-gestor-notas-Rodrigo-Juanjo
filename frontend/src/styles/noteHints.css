@@ -1,0 +1,32 @@
+/* Lo que una nota enseña sin que esté escrito: las pistas de lo vacío y el dibujo de las casillas. */
+
+/* Una casilla sin texto y un apartado sin nada dicen para qué son */
+.note-editor-text .cm-editor .note-hint.note-item::after,
+.note-editor-text .cm-editor .note-hint:not(.note-item)::before {
+  color: var(--color-field);
+  content: attr(data-hint);
+  pointer-events: none;
+}
+
+/* La casilla de una nota es la misma que la de un recordatorio, cuadrada */
+.note-editor-text .cm-editor .note-task {
+  border: 2px solid var(--color-gold);
+  border-radius: 5px;
+  appearance: none;
+  background: transparent center / 80% no-repeat;
+}
+
+/* La de una línea sin escribir es tan tenue como su pista */
+.note-editor-text .cm-editor .note-hint .note-task:not(:hover) {
+  border-color: var(--color-field);
+}
+
+.note-editor-text .cm-editor .note-task:checked {
+  border-color: var(--color-gold);
+  background-color: var(--color-gold);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%23161513' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.note-editor-text .cm-editor .note-task:disabled {
+  opacity: 0.6;
+}

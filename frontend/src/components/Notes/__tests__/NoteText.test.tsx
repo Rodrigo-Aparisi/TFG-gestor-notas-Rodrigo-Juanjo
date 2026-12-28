@@ -159,6 +159,21 @@ it('sin permiso se lee con formato, pero ni el teclado ni las casillas cambian n
   expect(onChange).not.toHaveBeenCalled();
 });
 
+it('una casilla sin texto y un apartado sin nada dicen para qué son, sin entrar en el texto', () => {
+  const { container } = show('## Hoy\n- [ ] \n\n## Apuntes\n');
+  const hints = () =>
+    [...container.querySelectorAll('.note-hint')].map(line => line.getAttribute('data-hint'));
+  expect(hints()).toEqual(['Una tarea', 'Escribe aquí']);
+  expect(noteValue()).toBe('## Hoy\n- [ ] \n\n## Apuntes\n');
+});
+
+it('lo ya escrito y lo que solo se lee no llevan pistas', () => {
+  const written = show('## Hoy\n- [ ] pan\n\n## Apuntes\nalgo');
+  expect(written.container.querySelector('.note-hint')).toBeNull();
+  const read = show('## Hoy\n- [ ] \n\n## Apuntes\n', true);
+  expect(read.container.querySelector('.note-hint')).toBeNull();
+});
+
 it('si se pierde el permiso con la nota abierta, las casillas dejan de poder tocarse', () => {
   const props = {
     value: '- [ ] pan',
