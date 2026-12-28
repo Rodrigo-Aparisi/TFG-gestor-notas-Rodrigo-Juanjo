@@ -11,10 +11,12 @@ func check(_ ok: Bool, _ what: String) {
 final class FakeStore: KeyStore {
     var key: String?
     var locked = false
+    /// Deja leer pero no borrar.
+    var stuck = false
     private func open() throws { if locked { throw SessionKeeper.Failure.keychain } }
     func read() throws -> String? { try open(); return key }
     func save(_ new: String) throws { try open(); key = new }
-    func wipe() throws { try open(); key = nil }
+    func wipe() throws { try open(); if stuck { throw SessionKeeper.Failure.keychain }; key = nil }
 }
 
 final class FakeServer {
@@ -207,13 +209,33 @@ do {
     revoked.offline()
 }
 do {
-    let (_, store, _, mark) = try phone("A")
-    let folder = mark.deletingLastPathComponent().appendingPathComponent("fija-\(UUID().uuidString)")
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let fixed = folder.appendingPathComponent("marca")
-    try Data().write(to: fixed)
-    try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
-    let stuck = SessionKeeper(store: store, mark: fixed, send: FakeServer().send)
-    try stuck.close()
-    check(FileManager.default.fileExists(atPath: fixed.path) && store.key == nil, "se borra aunque la marca no se deje quitar")
+    // Una carpeta donde la marca no se puede quitar.
+    func fixedMark() throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("fija-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let mark = folder.appendingPathComponent("marca")
+        try Data().write(to: mark)
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
+        return mark
+    }
+    let (_, store, server, _) = try phone("A")
+    let mark = try fixedMark()
+    let keeper = SessionKeeper(store: store, mark: mark, send: server.send)
+    try keeper.close()
+    check(FileManager.default.fileExists(atPath: mark.path) && store.key == nil, "se borra aunque la marca no se deje quitar")
+    // Ni la marca ni la llave se dejan quitar: al volver a abrir no se sabría, así que la anula el servidor.
+    for leave in ["salir", "cerrar"] {
+        store.key = "B"
+        store.stuck = true
+        if leave == "salir" {
+            check(await failure(keeper.logout()) == .keychain, "\(leave) sin poder borrar nada no dice que sí")
+        } else {
+            var failed = false
+            do { try keeper.close() } catch { failed = true }
+            check(failed, "\(leave) sin poder borrar nada no dice que sí")
+        }
+        let revoked = await server.next(.logout)
+        check(revoked.body["refresh"] == "B", "\(leave) anula en el servidor la llave que se queda en el teléfono")
+        revoked.fails(200, ["success": true])
+    }
 }

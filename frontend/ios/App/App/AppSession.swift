@@ -11,18 +11,28 @@ final class AppSessionPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise)
     }
 
-    private lazy var keeper: SessionKeeper = {
+    private var ready: SessionKeeper?
+
+    /// Si falla no se guarda nada: la siguiente llamada lo vuelve a intentar.
+    private func keeper() throws -> SessionKeeper {
+        if let ready { return ready }
         // La dirección va dentro de la app (`capacitor.config.ts`): la web no puede mandar la llave a otro sitio.
         guard let server = getConfig().getString("server").flatMap(URL.init(string:)),
             let folder = try? FileManager.default.url(
                 for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-        else { fatalError("Falta plugins.AppSession.server o no hay dónde apuntar") }
-        return SessionKeeper(
+        else { throw SessionKeeper.Failure.keychain }
+        let made = SessionKeeper(
             store: Keychain(), mark: folder.appendingPathComponent("llavero-listo"), send: SessionServer(server).send)
-    }()
+        ready = made
+        return made
+    }
 
     /// Al fallar cruza solo un código: el error de iOS puede llevar la petición dentro.
-    private func answer(_ call: CAPPluginCall, _ asked: Task<SessionKeeper.Answer, Error>) {
+    private func answer(
+        _ call: CAPPluginCall, _ ask: (SessionKeeper) -> Task<SessionKeeper.Answer, Error>
+    ) {
+        let asked: Task<SessionKeeper.Answer, Error>
+        do { asked = ask(try keeper()) } catch { return fail(call, error) }
         Task {
             await awake {
                 do {
@@ -47,21 +57,21 @@ final class AppSessionPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func login(_ call: CAPPluginCall) {
         let body = ["email": call.getString("email", ""), "password": call.getString("password", "")]
-        answer(call, keeper.enter(.login, body))
+        answer(call) { $0.enter(.login, body) }
     }
 
     @objc func secondStep(_ call: CAPPluginCall) {
         let body = ["ticket": call.getString("ticket", ""), "code": call.getString("code", "")]
-        answer(call, keeper.enter(.secondStep, body))
+        answer(call) { $0.enter(.secondStep, body) }
     }
 
-    @objc func refresh(_ call: CAPPluginCall) { answer(call, keeper.refresh()) }
+    @objc func refresh(_ call: CAPPluginCall) { answer(call) { $0.refresh() } }
 
-    @objc func logout(_ call: CAPPluginCall) { answer(call, keeper.logout()) }
+    @objc func logout(_ call: CAPPluginCall) { answer(call) { $0.logout() } }
 
     @objc func close(_ call: CAPPluginCall) {
         do {
-            try keeper.close()
+            try keeper().close()
             call.resolve()
         } catch {
             fail(call, error)

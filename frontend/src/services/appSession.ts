@@ -72,6 +72,10 @@ export async function askApp<T>(
   }
 }
 
+/** Si la parte nativa no ha podido usar el llavero: al salir, la llave puede seguir en el teléfono. */
+export const keychainFailed = (error: unknown): boolean =>
+  (error as { code?: unknown } | undefined)?.code === 'KEYCHAIN';
+
 /** Tira la llave guardada. Si ahora no se puede, la parte nativa lo hace antes de volver a usarla. */
 export function closeAppSession(): void {
   if (isNativeApp()) void call('close').catch(() => undefined);

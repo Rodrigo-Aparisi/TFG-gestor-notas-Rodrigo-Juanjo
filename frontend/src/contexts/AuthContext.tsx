@@ -1,5 +1,7 @@
 import { draftStore } from '../services/draftStore';
 import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
+import toast from 'react-hot-toast';
+import { keychainFailed } from '../services/appSession';
 import { cancelPendingConfirm, confirmDialog } from '../utils/confirmDialog';
 import { noteTitle } from '../utils/noteTitle';
 import { User } from '../types';
@@ -215,8 +217,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             }, 3000);
           }),
         ]);
-      } catch {
-        // La limpieza local ya se hizo, incluso si el servidor falla.
+      } catch (error) {
+        // La limpieza local ya se hizo, incluso si el servidor falla. Solo falta la llave del iPhone.
+        if (keychainFailed(error)) {
+          toast.error(
+            'No se ha podido borrar del todo la sesión de este iPhone. Entra y vuelve a salir para terminarla.'
+          );
+        }
       } finally {
         clearTimeout(timer);
         finish();

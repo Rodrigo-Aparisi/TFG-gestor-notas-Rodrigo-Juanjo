@@ -80,23 +80,19 @@ final class SessionKeeper: @unchecked Sendable {
 
     /// Contesta cuando la llave ya no está en el teléfono. Al servidor se le dice aparte: puede no haber red.
     func logout() -> Task<Answer, Error> {
-        let done = lock.withLock {
-            next()
-            let key = try? current()
-            return Result { try drop(); return key }
-        }
+        let (key, dropped) = lock.withLock { end() }
         return Task {
-            if let key = try done.get() { revoke(key) }
+            if let key { revoke(key) }
+            try dropped.get()
             return Answer(status: 200, data: ["success": true])
         }
     }
 
     /// La web ha terminado la sesión por su cuenta, como al cambiar la contraseña.
     func close() throws {
-        try lock.withLock {
-            next()
-            try drop()
-        }
+        let (key, dropped) = lock.withLock { end() }
+        if case .failure = dropped, let key { revoke(key) }
+        try dropped.get()
     }
 
     private func askAgain(_ key: String, _ mine: Int) async throws -> Answer {
@@ -138,6 +134,13 @@ final class SessionKeeper: @unchecked Sendable {
     private func next() {
         turn += 1
         renewing = nil
+    }
+
+    /// Si no se deja borrar, devuelve también la llave: solo el servidor puede ya dejarla sin valor.
+    private func end() -> (String?, Result<Void, Error>) {
+        next()
+        let key = try? current()
+        return (key, Result { try drop() })
     }
 
     private func current() throws -> String? {
