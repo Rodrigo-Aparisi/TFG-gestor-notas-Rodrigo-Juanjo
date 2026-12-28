@@ -238,7 +238,7 @@
 }
 
 /* "Cerrar sesión" va aparte de las opciones: sin este hueco tocaba la caja de arriba */
-.phone-page > .push-settings + .phone-wide {
+.phone-leave {
   margin-top: 24px;
 }
 
