@@ -116,6 +116,7 @@ const Settings = () => {
   // La sección que se está leyendo: la marca el menú al pulsar y al pasar la página.
   const [activeSection, setActiveSection] = useState<string>('cuenta-informacion');
   const menuRef = useRef<HTMLElement>(null);
+  const chosenUntil = useRef(0);
 
   const [isEditing, setIsEditing] = useState<boolean>(false);
   const formRef = useRef<HTMLFormElement>(null);
@@ -160,6 +161,8 @@ const Settings = () => {
   const menuIds = menu.map(item => item.id).join(' ');
 
   const scrollToSection = (id: string) => {
+    // La elegida manda mientras la página llega: al final de la página no cabe arriba y se marcaría la última.
+    chosenUntil.current = Date.now() + 1000;
     setActiveSection(id);
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
   };
@@ -172,7 +175,7 @@ const Settings = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const page = menuRef.current?.parentElement;
-        if (!page) return;
+        if (!page || Date.now() < chosenUntil.current) return;
         const end = page.getBoundingClientRect().bottom <= window.innerHeight + 4;
         const seen = ids.filter(id => {
           const top = document.getElementById(id)?.getBoundingClientRect().top;

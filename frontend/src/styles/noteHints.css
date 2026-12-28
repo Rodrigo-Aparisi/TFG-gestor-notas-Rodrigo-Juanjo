@@ -3,7 +3,7 @@
 /* Una casilla sin texto y un apartado sin nada dicen para qué son */
 .note-editor-text .cm-editor .note-hint.note-item::after,
 .note-editor-text .cm-editor .note-hint:not(.note-item)::before {
-  color: var(--color-field);
+  color: var(--color-muted);
   content: attr(data-hint);
   pointer-events: none;
 }

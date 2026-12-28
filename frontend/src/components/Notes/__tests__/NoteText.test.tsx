@@ -170,6 +170,8 @@ it('una casilla sin texto y un apartado sin nada dicen para qué son, sin entrar
 it('lo ya escrito y lo que solo se lee no llevan pistas', () => {
   const written = show('## Hoy\n- [ ] pan\n\n## Apuntes\nalgo');
   expect(written.container.querySelector('.note-hint')).toBeNull();
+  const spaced = show('## Apuntes\n\n\nalgo más abajo');
+  expect(spaced.container.querySelector('.note-hint')).toBeNull();
   const read = show('## Hoy\n- [ ] \n\n## Apuntes\n', true);
   expect(read.container.querySelector('.note-hint')).toBeNull();
 });

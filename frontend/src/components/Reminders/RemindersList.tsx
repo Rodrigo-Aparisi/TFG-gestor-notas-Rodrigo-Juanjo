@@ -145,6 +145,7 @@ export function RemindersList({
   data,
   reminders,
   searching,
+  canAdd,
   day,
   onClearDay,
   onCatchUp,
@@ -154,6 +155,8 @@ export function RemindersList({
   /** Los que cumplen la búsqueda. */
   reminders: Reminder[];
   searching: boolean;
+  /** Si arriba está la línea para escribir uno (sin conexión no sale). */
+  canAdd: boolean;
   /** Solo los de este día. */
   day: string | null;
   onClearDay: () => void;
@@ -206,7 +209,7 @@ export function RemindersList({
         <div role="status" className="empty-reminders">
           <FaRegBell aria-hidden />
           <p>No hay recordatorios para mostrar</p>
-          <p className="quiet-text">Escribe arriba lo primero que quieras recordar.</p>
+          {canAdd && <p className="quiet-text">Escribe arriba lo primero que quieras recordar.</p>}
         </div>
       ) : (
         <>

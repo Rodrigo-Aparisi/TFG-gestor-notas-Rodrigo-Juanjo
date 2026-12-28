@@ -324,7 +324,14 @@ function decorate(view: EditorView): { all: DecorationSet; marks: DecorationSet 
   const part = state.facet(templatePart)[0];
   // Las pistas son para quien va a escribir una nota: al poner el cursor se quitan.
   const hints = !part && !state.readOnly;
-  const blank = (number: number) => number > state.doc.lines || !state.doc.line(number).text.trim();
+  // Un apartado sigue sin nada si hasta el título siguiente (o el final) solo hay líneas vacías.
+  const emptyPart = (number: number) => {
+    for (let at = number; at <= state.doc.lines; at++) {
+      const text = state.doc.line(at).text;
+      if (text.trim()) return parseLine(text).kind === 'heading';
+    }
+    return true;
+  };
   let done = -1;
   for (const visible of view.visibleRanges) {
     for (let at = visible.from; at <= visible.to; ) {
@@ -344,7 +351,7 @@ function decorate(view: EditorView): { all: DecorationSet; marks: DecorationSet 
         if (kind === 'task' && !text.trim()) all.push(looks.emptyTask.range(line.from));
         // La línea vacía de debajo de un título, si el apartado sigue sin nada.
         const above = line.number > 1 && !line.text && state.doc.line(line.number - 1).text;
-        if (above && parseLine(above).kind === 'heading' && blank(line.number + 1))
+        if (above && parseLine(above).kind === 'heading' && emptyPart(line.number + 1))
           all.push(looks.emptyPart.range(line.from));
       }
       if (kind === 'heading') {
