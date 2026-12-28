@@ -96,6 +96,13 @@ describe('getFriendlyErrorMessage', () => {
     );
   });
 
+  it('si el iPhone no deja usar la sesión guardada lo dice, y no habla de internet', () => {
+    const e = new AxiosError('La parte nativa no ha podido con la sesión', 'KEYCHAIN');
+    expect(getFriendlyErrorMessage(e, 'Error al guardar')).toBe(
+      'Este iPhone no deja usar ahora tu sesión guardada. Desbloquéalo y vuelve a abrir la app.'
+    );
+  });
+
   it('si el servidor no contesta a tiempo lo dice', () => {
     const e = new AxiosError('timeout of 1000ms exceeded', AxiosError.ECONNABORTED);
     expect(getFriendlyErrorMessage(e, 'Error al guardar')).toBe(

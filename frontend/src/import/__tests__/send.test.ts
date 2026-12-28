@@ -6,7 +6,10 @@ import { Progress, sendNotes } from '../send';
 import { EntryError, NotePart, ReadyNote, SourceImage } from '../types';
 import { PNG } from './zips';
 
-type Answer = { status: number; code?: string; headers?: Record<string, string> } | 'sin red';
+type Answer =
+  | { status: number; code?: string; headers?: Record<string, string> }
+  | 'sin red'
+  | 'sin llavero';
 
 /** Un servidor de mentira que guarda lo que le llega y falla cuando se le dice. */
 const server = {
@@ -22,6 +25,7 @@ const adapter: AxiosAdapter = async (config: InternalAxiosRequestConfig) => {
   if (planned >= 0) {
     const [{ answer }] = server.answers.splice(planned, 1);
     if (answer === 'sin red') throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, config);
+    if (answer === 'sin llavero') throw new AxiosError('No', 'KEYCHAIN', config);
     const { status, code, headers = {} } = answer;
     const response = { status, data: { error: { code } }, statusText: '', headers, config };
     throw new AxiosError('fallo', AxiosError.ERR_BAD_RESPONSE, config, null, response);
@@ -133,6 +137,12 @@ it('si se va la conexión o el servidor pide esperar, sigue solo', async () => {
   expect(sent).toMatchObject({ notes: 1, images: 1 });
   expect(server.batches).toEqual([['a']]);
   expect(waits).toEqual([1, 3, 1]);
+});
+
+it('si el iPhone no deja usar la sesión un momento, también sigue solo', async () => {
+  server.answers = [{ url: /notes$/, answer: 'sin llavero' }];
+  expect(await send(ready(part('a')))).toMatchObject({ notes: 1 });
+  expect(waits).toEqual([1]);
 });
 
 it('si no vuelve, se para con el fallo; al repetir termina sin duplicar', async () => {

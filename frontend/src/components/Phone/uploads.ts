@@ -5,6 +5,9 @@ import type { Pending } from '../../services/offline/db';
 /** Subir suele tardar un instante: solo se cuenta si pasa de aquí. */
 const SLOW_MS = 1000;
 
+/** Título de los avisos cuando lo que falla es el llavero del iPhone y no la conexión. */
+export const LOCKED = 'El iPhone no deja usar tu sesión';
+
 /** Cambió en dos sitios y hay que elegir. Lo que se tira no pregunta nada. */
 export const isClash = (entry: Pending | undefined): boolean => !!entry?.other && !entry.trash;
 

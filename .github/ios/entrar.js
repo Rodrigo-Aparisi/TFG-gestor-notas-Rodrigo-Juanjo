@@ -19,12 +19,22 @@
         di(`foto ${metodo} ${ruta} estado=${this.status} ms=${Date.now() - inicio}`)
       );
     }
+    // La lista de notas solo se la da el servidor a una sesión que vale. La nota de la pantalla no lo prueba: puede
+    // salir de la copia del teléfono.
+    if (/\/api\/notes(\?|$)/.test(url) && String(metodo).toUpperCase() === 'GET') {
+      this.addEventListener('loadend', () => {
+        if (this.status !== 200 || contesta) return;
+        contesta = true;
+        di('servidor contesta a la sesion');
+      });
+    }
     return abre.call(this, metodo, url, ...resto);
   };
   const escribe = (campo, valor) => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(campo, valor);
     campo.dispatchEvent(new Event('input', { bubbles: true }));
   };
+  let contesta = false;
   let enviado = false;
   let vista = false;
   let foto = false;

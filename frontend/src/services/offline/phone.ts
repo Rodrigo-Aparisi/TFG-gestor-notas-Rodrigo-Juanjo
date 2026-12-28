@@ -1,6 +1,7 @@
 import { AxiosError } from 'axios';
 import { clientLogger } from '../../utils/clientLogger';
 import { photoIdOf } from '../../utils/localPhoto';
+import { keychainFailed } from '../appSession';
 import { isNativeApp } from '../nativeApp';
 import { sessionVersion } from '../sessionLifecycle';
 import { sessionClosedError, tokenStore } from '../tokenStore';
@@ -297,7 +298,7 @@ export async function onServer(...ids: string[]): Promise<void> {
   if (!waiting()) return;
   throw sync.state.reachable
     ? new Error('La nota no ha podido subir')
-    : new AxiosError('Sin conexión', AxiosError.ERR_NETWORK);
+    : new AxiosError('Sin conexión', sync.state.locked ? 'KEYCHAIN' : AxiosError.ERR_NETWORK);
 }
 
 /** Una lectura que no se guarda en el teléfono: si se pierde la conexión, `empty`. */
@@ -350,7 +351,7 @@ export async function cached<T, S = T>(
     const saved = await store.get<T | S>(key).catch(() => undefined);
     if (saved === undefined) return fresh;
     fresh.catch(() => undefined);
-    sync.lost();
+    sync.lost(keychainFailed(error));
     return pick ? pick(saved as S) : (saved as T);
   } finally {
     clearTimeout(timer);

@@ -32,7 +32,7 @@ import { cancelPrint, exportAsPDF as exportAsPDFHelper } from '../utils/exportHe
 import { nameLinks, withoutImages } from '../utils/noteMarkdown';
 import { noteTitle } from '../utils/noteTitle';
 import { toApiError } from '../utils/apiError';
-import { getErrorCode, getFriendlyErrorMessage, NO_CONNECTION } from '../utils/errorMessages';
+import { getErrorCode, getFriendlyErrorMessage, noAnswerMessage } from '../utils/errorMessages';
 import { photoIdOf } from '../utils/localPhoto';
 import { withSaved } from '../utils/savedNote';
 import { clientLogger } from '../utils/clientLogger';
@@ -77,7 +77,7 @@ const keepLastWords = () => {
 };
 
 const imageError = (error: unknown) =>
-  phone.state().store && unanswered(error) ? NO_CONNECTION : attachmentMessage(error);
+  phone.state().store && unanswered(error) ? noAnswerMessage(error) : attachmentMessage(error);
 
 /**
  * Las notas de la cuenta. Con copia en el teléfono, la lista es la suya y los cambios de texto y la
@@ -579,7 +579,8 @@ export function useNotes(onCreated?: (newId: string, note: Note, queued: boolean
       await noteService.toggleMark(id);
       await phone.state().store?.learn({ id, is_marked: marked });
     } catch (error) {
-      if (phone.state().store && unanswered(error)) toast.error(NO_CONNECTION, { id: 'marks' });
+      if (phone.state().store && unanswered(error))
+        toast.error(noAnswerMessage(error), { id: 'marks' });
       clientLogger.error('Error al marcar/desmarcar nota');
       // Restaurar el estado anterior en caso de error
       setMarkedNotes(prev => {

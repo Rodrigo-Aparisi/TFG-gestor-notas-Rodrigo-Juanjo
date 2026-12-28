@@ -220,8 +220,9 @@ jobs:
             grep -a 'PRUEBA_IOS' "$1" || true
           }
           consulta() { "$(brew --prefix postgresql@16)/bin/psql" -h 127.0.0.1 -p "$DB_PORT" -U "$DB_USER" "$DB_NAME" -At -c "$1"; }
-          # La nota y la foto pueden salir de la copia del teléfono: que la llave vale lo dice el servidor. Cada
-          # renovación gasta una, y tiene que ser de una sesión que ya estaba.
+          # La nota y la foto pueden salir de la copia del teléfono: que la llave vale lo dice el servidor al dar la
+          # lista de notas. La llave corta no se guarda, así que tras cerrar la app eso pide una renovación acabada. Las
+          # llaves gastadas solo se enseñan: el servidor gasta la vieja antes de que la app guarde la nueva.
           sesiones() { consulta 'SELECT count(*) FROM auth_sessions WHERE app'; }
           gastadas() {
             consulta 'SELECT count(*) FROM auth_refresh_digests r JOIN auth_sessions s ON s.id = r.session_id
@@ -232,14 +233,13 @@ jobs:
           habia=$(sesiones) antes=$(gastadas)
           abre "$RUNNER_TEMP/app-volver.log"
           for _ in $(seq 15); do
-            despues=$(gastadas)
-            test "$despues" -gt "$antes" && break
+            grep -aq 'PRUEBA_IOS servidor contesta' "$RUNNER_TEMP/app-volver.log" && break
             sleep 2
           done
-          echo "Sesiones de la app: $habia, luego $(sesiones). Llaves gastadas: $antes, luego $despues"
+          echo "Sesiones de la app: $habia, luego $(sesiones). Llaves gastadas: $antes, luego $(gastadas)"
           test "$habia" -gt 0
           test "$(sesiones)" -eq "$habia"
-          test "$despues" -gt "$antes"
+          grep -aq 'PRUEBA_IOS servidor contesta' "$RUNNER_TEMP/app-volver.log"
           xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/captura-volver.png"
           grep -aq 'PRUEBA_IOS nota vista' "$RUNNER_TEMP/app-volver.log"
           grep -aq 'PRUEBA_IOS foto vista blob:' "$RUNNER_TEMP/app-volver.log"

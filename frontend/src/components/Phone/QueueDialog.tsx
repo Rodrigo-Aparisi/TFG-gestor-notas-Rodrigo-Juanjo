@@ -25,6 +25,11 @@ export function QueueDialog({ onClose }: { onClose: () => void }) {
     <Dialog title={entries.length ? 'Por subir' : 'Todo al día'} onClose={onClose} sheet>
       {!entries.length ? (
         <p>No queda nada por subir.</p>
+      ) : progress?.locked ? (
+        <p>
+          Está guardado en este dispositivo. Desbloquea el iPhone y vuelve a abrir la app para que
+          suba.
+        </p>
       ) : !progress?.reachable ? (
         <p>
           Está guardado en este dispositivo. Subirá solo al volver la conexión, aunque cierres la

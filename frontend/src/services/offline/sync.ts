@@ -1,5 +1,6 @@
 import type { Note, NoteBirth } from '../../types';
 import { getErrorCode, getErrorStatus, getFriendlyErrorMessage } from '../../utils/errorMessages';
+import { keychainFailed } from '../appSession';
 import { type Attachment, attachmentMessage } from '../attachments';
 import { isSessionClosedError } from '../tokenStore';
 import type { Pending, Text } from './db';
@@ -40,13 +41,19 @@ export interface SyncEvents {
 export interface SyncState {
   /** Si la última petición llegó al servidor. */
   reachable: boolean;
+  /** No llegó porque el iPhone no deja usar ahora la sesión guardada, no por la conexión. */
+  locked?: boolean;
   running: boolean;
   /** La nota que se está subiendo ahora. */
   uploading?: string;
 }
 
 /** No se ha podido hablar con el servidor: se para y se prueba más tarde. */
-class Unreachable extends Error {}
+class Unreachable extends Error {
+  constructor(readonly locked = false) {
+    super();
+  }
+}
 /** La sesión ya no vale: no se sigue hasta que haya otra. */
 class NoSession extends Error {}
 /** El servidor ha fallado con esta nota; las demás siguen. */
@@ -62,7 +69,7 @@ async function call<T>(request: () => Promise<T>): Promise<T> {
     if (isSessionClosedError(error) || status === 401) throw new NoSession();
     // Si falla solo el almacén de imágenes, hay conexión: lo demás puede seguir subiendo.
     const images = getErrorCode(error)?.startsWith('ATTACHMENT_');
-    if (unanswered(error) && !images) throw new Unreachable();
+    if (unanswered(error) && !images) throw new Unreachable(keychainFailed(error));
     if (status !== undefined && status >= 500) throw new Failed();
     throw error;
   }
@@ -344,7 +351,7 @@ export class Sync {
     store.inUse = id => !!events.inUse?.(id);
     // Hay conexión desde la primera respuesta, no desde que acaba la pasada.
     this.server = heard(server, () => {
-      if (this.live && !this.state.reachable) this.set({ reachable: true });
+      if (this.live && !this.state.reachable) this.set({ reachable: true, locked: false });
     });
   }
 
@@ -365,11 +372,15 @@ export class Sync {
     this.listeners.clear();
   }
 
-  /** Se sabe por otra petición que no hay conexión. */
-  lost() {
-    if (!this.state.reachable || !this.live) return;
+  /** Se sabe por otra petición que no se llega al servidor, y si es por el llavero del iPhone. */
+  lost(locked = false) {
+    if (!this.live) return;
+    if (!this.state.reachable) {
+      if (locked !== !!this.state.locked) this.set({ locked });
+      return;
+    }
     this.wantsPull = true;
-    this.set({ reachable: false });
+    this.set({ reachable: false, locked });
     this.later();
   }
 
@@ -397,14 +408,14 @@ export class Sync {
         retry = await exclusive(() => this.pass());
       } while (this.again && !retry && this.live);
       this.failures = retry ? this.failures : 0;
-      if (!retry) this.set({ reachable: true });
+      if (!retry) this.set({ reachable: true, locked: false });
     } catch (error) {
       if (error instanceof NoSession) return;
       retry = true;
       if (error instanceof Unreachable) {
         // Al volver, también hay que ver qué ha cambiado en otros sitios.
         this.wantsPull = true;
-        this.set({ reachable: false });
+        this.set({ reachable: false, locked: error.locked });
       }
     } finally {
       this.set({ running: false, uploading: undefined });

@@ -4,7 +4,7 @@ import { usePhone } from '../../hooks/usePhone';
 import { useOpenOwnNote } from '../../hooks/useOpenNote';
 import { appShell } from '../../services/offline/appShell';
 import { QueueDialog } from './QueueDialog';
-import { changes, isClash, moment, useSlow } from './uploads';
+import { changes, isClash, LOCKED, moment, useSlow } from './uploads';
 import '../../styles/phone.css';
 
 interface Strip {
@@ -33,7 +33,7 @@ export function PhoneStrip() {
     if (!online)
       return {
         Icon: FaMobileAlt,
-        title: 'Sin conexión',
+        title: progress?.locked ? LOCKED : 'Sin conexión',
         detail: entries.length
           ? `${changes(entries.length)} por subir`
           : store.pulledAt

@@ -11,7 +11,7 @@ import { useAutosave } from '../hooks/useAutosave';
 import { InboxActions, useInbox } from '../hooks/useInbox';
 import { NoteDrafts } from '../hooks/useNoteDrafts';
 import { useNotes } from '../hooks/useNotes';
-import { useOffline } from '../hooks/usePhone';
+import { useLocked, useOffline } from '../hooks/usePhone';
 import { compose, PhotoError } from '../services/capture';
 import type { CloseNote } from '../services/draftStore';
 import { installed, phone } from '../services/offline/phone';
@@ -64,6 +64,7 @@ function Arrival({ id }: { id: string }) {
   const account = useAuth().user?.id ?? '';
   const navigate = useNavigate();
   const offline = useOffline();
+  const locked = useLocked();
   const { groups, handleAddNoteToGroup, handleRemoveNoteFromGroup } = useFolders();
   const {
     notes,
@@ -177,7 +178,8 @@ function Arrival({ id }: { id: string }) {
   );
   const here = (
     <Status icon={<FaMobileAlt />} title="Guardado en este dispositivo">
-      Subirá solo al volver la conexión. Ya puedes volver a lo que hacías.
+      Subirá solo al {locked ? 'desbloquear el iPhone' : 'volver la conexión'}. Ya puedes volver a
+      lo que hacías.
     </Status>
   );
 

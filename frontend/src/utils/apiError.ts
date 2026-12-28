@@ -51,5 +51,7 @@ export function noteSaveError(error: unknown): Error {
   )?.response;
   if (getErrorCode(error) === 'NOTE_CONFLICT' && response?.data?.note)
     return new NoteConflictError(response.data.note, message);
-  return Object.assign(new Error(message), { response });
+  // El código dice por qué no hubo respuesta: la conexión o el llavero del iPhone.
+  const { code } = (error ?? {}) as { code?: unknown };
+  return Object.assign(new Error(message), { response, code });
 }

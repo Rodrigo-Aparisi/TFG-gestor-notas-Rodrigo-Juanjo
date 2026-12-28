@@ -47,12 +47,13 @@ function pause(seconds: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-/** Un corte de conexión o un servidor ocupado: repetir es seguro y suele bastar. */
+/** Un corte de conexión, un servidor ocupado o el llavero del iPhone cerrado: repetir es seguro y suele bastar. */
 function isPassing(error: unknown): boolean {
   const status = getErrorStatus(error);
   if (status !== undefined) return [408, 429, 502, 503, 504].includes(status);
   return (
-    isAxiosError(error) && ['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT'].includes(error.code ?? '')
+    isAxiosError(error) &&
+    ['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT', 'KEYCHAIN'].includes(error.code ?? '')
   );
 }
 

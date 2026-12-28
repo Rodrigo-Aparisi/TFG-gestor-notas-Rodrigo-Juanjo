@@ -1042,3 +1042,19 @@ it('vuelve a haber conexión con la primera respuesta, y recuerda de cuándo es 
   expect(seen).toContain('true 1');
   expect(store.pending()).toHaveLength(0);
 });
+
+it('si el iPhone no deja usar la sesión, no lo confunde con quedarse sin conexión', async () => {
+  const locked = Object.assign(new Error('No'), { code: 'KEYCHAIN' });
+  const read = vi.spyOn(server, 'list').mockRejectedValue(locked);
+  await full();
+  expect(sync.state).toMatchObject({ reachable: false, locked: true });
+  read.mockRejectedValue(new Error('Network Error'));
+  await full();
+  expect(sync.state).toMatchObject({ reachable: false, locked: false });
+  // También si se sabe por otra petición mientras tanto.
+  sync.lost(true);
+  expect(sync.state).toMatchObject({ reachable: false, locked: true });
+  read.mockRestore();
+  await full();
+  expect(sync.state).toMatchObject({ reachable: true, locked: false });
+});

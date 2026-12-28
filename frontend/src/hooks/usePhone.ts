@@ -20,6 +20,9 @@ export function useOffline(): boolean {
   return mode === 'on' && progress?.reachable === false;
 }
 
+/** Si lo que falla no es la conexión: el iPhone no deja usar ahora la sesión guardada. */
+export const useLocked = (): boolean => !!usePhone().progress?.locked;
+
 /** Llama a `again` cuando vuelve la conexión, para traer lo que no se pudo cargar sin ella. */
 export function useBackOnline(again: () => void) {
   const { progress } = usePhone();

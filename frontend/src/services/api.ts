@@ -21,6 +21,7 @@ import {
   emitSessionUnconfirmed,
   PRIVATE_SESSION_CLOSED_EVENT,
 } from '../utils/authEvents';
+import { keychainFailed } from './appSession';
 import { isSessionClosedError, sessionClosedError, tokenStore } from './tokenStore';
 import { endsSession, leavesUnconfirmed } from './offline/phoneSession';
 import { sessionVersion, synchronizeSession } from './sessionLifecycle';
@@ -150,10 +151,13 @@ api.interceptors.response.use(
       return api(original);
     } catch (refreshError) {
       if (isSessionClosedError(refreshError) || outdated(original)) throw sessionClosedError();
-      // Sin respuesta que mirar, quien ha hecho la petición la trata como lo que es: sin conexión.
       if (leavesUnconfirmed(refreshError)) emitSessionUnconfirmed();
+      // Sin respuesta que mirar, quien ha hecho la petición la trata como lo que es: sin conexión. Si es el
+      // llavero del iPhone el que no deja, sale con su causa: la red puede ir bien.
       if (!endsSession(refreshError))
-        throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, original);
+        throw keychainFailed(refreshError)
+          ? new AxiosError((refreshError as Error).message, 'KEYCHAIN', original)
+          : new AxiosError('Network Error', AxiosError.ERR_NETWORK, original);
       authService.logout();
       emitSessionExpired();
       throw error;
