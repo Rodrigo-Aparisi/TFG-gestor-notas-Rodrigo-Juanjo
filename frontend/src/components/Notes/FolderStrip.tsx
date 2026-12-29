@@ -5,6 +5,18 @@ import { useFolders } from '../../contexts/FoldersContext';
 import { ownFolders } from './FolderMenu';
 import { FoldersStatus } from './FoldersStatus';
 
+/**
+ * Dónde dejar la tira para que la carpeta abierta se vea entera. Si ya se ve no se mueve: centrarla
+ * siempre cortaba «Hoy» por la izquierda con la tira recién abierta.
+ */
+export const stripScroll = (
+  chosen: { left: number; width: number },
+  strip: { scrollLeft: number; width: number }
+): number =>
+  chosen.left >= strip.scrollLeft && chosen.left + chosen.width <= strip.scrollLeft + strip.width
+    ? strip.scrollLeft
+    : Math.max(0, chosen.left - (strip.width - chosen.width) / 2);
+
 /** Las carpetas en el móvil: una tira sobre las notas que se desliza con el dedo. */
 export function FolderStrip({ captured = 0 }: { captured?: number }) {
   const { groups, activeGroup, newFolder } = useFolders();
@@ -14,8 +26,10 @@ export function FolderStrip({ captured = 0 }: { captured?: number }) {
   useEffect(() => {
     const chosen = strip.current?.querySelector<HTMLElement>('[aria-current="page"]');
     if (strip.current && chosen)
-      strip.current.scrollLeft =
-        chosen.offsetLeft - (strip.current.clientWidth - chosen.offsetWidth) / 2;
+      strip.current.scrollLeft = stripScroll(
+        { left: chosen.offsetLeft, width: chosen.offsetWidth },
+        { scrollLeft: strip.current.scrollLeft, width: strip.current.clientWidth }
+      );
   }, [activeGroup, own.length]);
 
   return (
