@@ -230,6 +230,18 @@ export class PhoneStore {
     return this.notes().find(note => note.id === id);
   }
 
+  /**
+   * La base con la que se apunta lo escrito fuera de un guardado. Si el servidor ya tiene la nota,
+   * nunca es la de una nota nueva: al volver sin copia, lo apuntado se tomaría por un alta repetida
+   * y se daría por subido.
+   */
+  knownBase(id: string, base: Base): Base {
+    const copy = this.copies.get(id);
+    if (!copy) return base;
+    const own = base.version >= copy.mine && base.version <= (copy.note.version ?? 1);
+    return own ? baseOf(copy.note) : { ...base, version: Math.max(base.version, 1) };
+  }
+
   private over(note: Note | undefined, entry: Pending): Note {
     const changed = new Date(entry.changed).toISOString();
     return {

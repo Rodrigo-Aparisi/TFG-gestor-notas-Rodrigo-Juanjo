@@ -70,7 +70,14 @@ const keepLastWords = () => {
             inbox: waitingInbox(id),
             born: newNote.birth(id),
           }
-        : { id, fields, base: baseOf({ title: title ?? '', content: content ?? '', version }) },
+        : {
+            id,
+            fields,
+            base: copy.knownBase(
+              id,
+              baseOf({ title: title ?? '', content: content ?? '', version })
+            ),
+          },
       true
     );
   }

@@ -88,6 +88,35 @@ describe('cerrar a mitad de un guardado', () => {
     expect(store.note('n')).toMatchObject({ title: 'Nueva', content: 'lo último' });
   });
 
+  it('lo apuntado sobre una nota que ya subió no se toma por un alta al volver sin copia', async () => {
+    await write('n', 'Nueva', 'primera');
+    await up();
+    // Seguía abierta con la base del alta: la sesión se cierra y la copia se vacía.
+    const draft = { title: 'Nueva', content: 'primera', version: 0 };
+    dies('n', { content: 'primera y más' }, store.knownBase('n', draft));
+    await store.keepOnlyPending();
+    await restart();
+    expect(store.pending()).toMatchObject([{ content: 'primera y más' }]);
+    expect(store.pending()[0].create).toBeUndefined();
+    await up();
+    expect(server.text('n')).toBe('Nueva|primera y más');
+  });
+
+  it('y si entre tanto la cambió otro aparato, se pregunta en vez de darla por subida', async () => {
+    await write('n', 'Nueva', 'primera');
+    await up();
+    server.put('n', 'Nueva', 'allí');
+    await full();
+    const draft = { title: 'Nueva', content: 'primera', version: 0 };
+    dies('n', { content: 'primera y más' }, store.knownBase('n', draft));
+    await store.keepOnlyPending();
+    await restart();
+    await up();
+    expect(server.text('n')).toBe('Nueva|allí');
+    expect(store.pending()).toMatchObject([{ content: 'primera y más' }]);
+    expect(store.pending()[0].other).toMatchObject({ content: 'allí' });
+  });
+
   it('borrar la copia también borra lo apuntado', async () => {
     dies('n', { title: 'Nueva' }, NEW);
     store.close();

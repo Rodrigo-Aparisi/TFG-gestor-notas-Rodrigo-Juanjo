@@ -351,6 +351,31 @@ it('si la sesión se cierra sola a media frase, lo escrito espera a que la cuent
   expect(localStorage.getItem(kept[0])).toBeNull();
 });
 
+it('si la sesión se cierra sola con una nota recién subida y más texto a medias, ese texto también sube', async () => {
+  const { unmount } = await show();
+  await cut();
+  newNote();
+  await write('primera');
+  const made = () => Array.from(server.rows.values()).find(row => row.content?.startsWith('prim'));
+  // Sigue escribiendo mientras la nota sube, y la sesión caduca antes de que dé tiempo a guardarlo.
+  writeNote('primera y más');
+  await back();
+  expect(made()?.content).toBe('primera');
+  act(() => closeSession());
+  // La app muere en la página de entrada y la cuenta vuelve a entrar.
+  unmount();
+  draftStore.clear();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  draftStore.activate('ana');
+  tokenStore.set('token');
+  phone.activate('ana');
+  await phone.ready();
+  await act(async () => void (await phone.state().sync!.request()));
+  await settled();
+  expect(phone.state().store!.pending()).toHaveLength(0);
+  expect(made()?.content).toBe('primera y más');
+});
+
 it('lo apuntado al ocultarse la app no reaparece si después se descarta', async () => {
   const kept = () => Object.keys(localStorage).filter(key => key.startsWith('olympus.phone-last.'));
   await show();
