@@ -54,7 +54,9 @@ for (const [name, viewport] of Object.entries({
     const enter = page.getByRole('button', { name: 'Entrar con passkey' });
     await expect(enter).toBeVisible();
     await page.screenshot({ path: `test-results/passkeys-entrada-${name}.png` });
-    expect(await offStyle(page)).toEqual([]);
+    // «Cerrar sesión» deja el ratón encima de «Iniciar sesión», que así tiene el color de estar señalado
+    await page.mouse.move(0, 0);
+    await expect.poll(() => offStyle(page)).toEqual([]);
     await enter.click();
     await expect(page).toHaveURL(/\/notes$/);
 
