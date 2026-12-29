@@ -151,6 +151,17 @@ it('"Comenzar ahora" lleva al registro, o a las notas si ya hay sesión', () => 
     localStorage.removeItem('user');
   }
 });
+it('con sesión, el final lleva a las notas en vez de pedir otra vez la cuenta', () => {
+  localStorage.setItem('user', JSON.stringify({ id: 'u', username: 'Ana' }));
+  try {
+    render(<Home />);
+    expect(screen.queryByRole('button', { name: 'Registrarse en la aplicación' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Ir a mis notas' }));
+    expect(navigate).toHaveBeenLastCalledWith('/notes');
+  } finally {
+    localStorage.removeItem('user');
+  }
+});
 it('H1 carrusel reanuda al salir el ratón', () => {
   vi.useFakeTimers();
   try {

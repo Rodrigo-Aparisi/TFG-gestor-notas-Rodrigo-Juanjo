@@ -1,89 +1,46 @@
+/* La página pasa entera, sin caja alrededor: a un lado el menú, que no se mueve, y al otro las secciones */
 :where(.settings-page) .settings-container {
-  display: flex;
-  background-color: var(--color-page);
-  border: 1px solid var(--color-line);
-  border-radius: 8px;
-  max-width: 900px;
-  margin: 2rem auto;
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 44rem);
+  gap: 3rem;
+  justify-content: center;
+  align-items: start;
+  padding: 2rem 1.5rem 3rem;
   color: var(--color-ink);
-  max-height: 80vh;
-  overflow: hidden;
 }
 
 :where(.settings-page) .settings-sidebar {
-  width: 250px;
-  background-color: var(--color-panel);
-  border-right: 1px solid var(--color-line);
-  padding: 1rem;
-  max-height: 80vh;
-  display: flex;
-  flex-direction: column;
   position: sticky;
-  top: 0;
-  border-top-left-radius: 8px;
-  border-bottom-left-radius: 8px;
-}
-
-:where(.settings-page) .settings-sections {
-  flex: 1;
-  padding: 2rem;
-  overflow-y: auto;
-  height: 100%;
-  max-height: 80vh;
-}
-
-/* Estilo para los botones principales */
-:where(.settings-page) .sidebar-button {
-  background-color: transparent;
-  border: none;
-  padding: 0.5rem 1rem;
-  text-align: left;
-  width: 100%;
-  position: relative;
-  padding-left: 20px;
-}
-
-/* Contenedor del submenú */
-:where(.settings-page) .submenu-container {
+  top: 2rem;
   display: flex;
   flex-direction: column;
-  margin-left: 1.2rem;
-  margin-top: 0;
-  border-left: 1px solid var(--color-line);
+  gap: 2px;
 }
 
-/* Botones del submenú */
-:where(.settings-page) .submenu-button {
+:where(.settings-page) .settings-menu-button {
   background-color: transparent;
   border: none;
-  padding: 0.3rem 0.75rem;
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+  min-height: 40px;
   text-align: left;
+  color: var(--color-muted);
 }
 
-/* Estilos para el botón activo */
-:where(.settings-page) .sidebar-button.active,
-:where(.settings-page) .submenu-button.active {
+:where(.settings-page) .settings-menu-button:hover {
+  color: var(--color-ink);
+  background-color: var(--color-panel);
+}
+
+:where(.settings-page) .settings-menu-button.active {
   color: var(--color-gold);
   background-color: var(--color-chosen);
 }
 
-/* Ícono para expandir/colapsar */
-:where(.settings-page) .sidebar-button:not(.no-arrow)::before {
-  content: '▼';
-  position: absolute;
-  left: 5px;
-  display: inline-block;
-  font-size: 0.7em;
-}
-
-/* Rotar el ícono cuando el menú está colapsado */
-:where(.settings-page) .sidebar-button.collapsed:not(.no-arrow)::before {
-  transform: rotate(-90deg);
-}
-
-/* Botones sin flecha */
-:where(.settings-page) .sidebar-button.no-arrow {
-  padding-left: 1rem;
+/* Cada sección queda bajo el menú al saltar a ella */
+:where(.settings-page) .account-section,
+:where(.settings-page) #privacidad-section {
+  scroll-margin-top: 5rem;
 }
 
 /* Estilos para las secciones y títulos */
@@ -224,27 +181,35 @@
 
 /* Profile Section Styles */
 :where(.settings-page) .profile-section {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 1.25rem;
+  row-gap: 0.5rem;
   align-items: center;
-  gap: 1rem;
-  margin-bottom: 2rem;
-  padding: 2rem;
+  justify-items: start;
+  margin-bottom: 1.5rem;
+  padding: 1.25rem 1.5rem;
   background-color: var(--color-panel);
   border-radius: 8px;
   border: 1px solid var(--color-line);
 }
 
+:where(.settings-page) .profile-section > * {
+  grid-column: 2;
+}
+
 :where(.settings-page) .profile-image-container {
-  width: 150px;
-  height: 150px;
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  width: 88px;
+  height: 88px;
   border-radius: 50%;
   overflow: hidden;
   display: flex;
   justify-content: center;
   align-items: center;
-  background-color: var(--color-panel);
-  border: 2px solid var(--color-line);
+  background-color: var(--color-card);
+  border: 1px solid var(--color-line);
 }
 
 :where(.settings-page) .profile-image {
@@ -258,17 +223,10 @@
   opacity: 1;
 }
 
-:where(.settings-page) .image-upload-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
-  width: 100%;
-  max-width: 300px;
-}
-
-:where(.settings-page) .upload-image-button {
-  width: 100%;
+:where(.settings-page) .upload-image-button,
+:where(.settings-page) .profile-section > button {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
 }
 
 /* Al llevar el foco a un campo, su etiqueta queda a la vista bajo la cabecera fija */
@@ -296,10 +254,11 @@
 }
 
 :where(.settings-page) .privacy-content {
-  background-color: var(--color-card);
+  background-color: var(--color-panel);
+  border: 1px solid var(--color-line);
   border-radius: 8px;
-  padding: 20px;
-  margin-bottom: 20px;
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
 }
 
 :where(.settings-page) .privacy-text {
@@ -364,21 +323,53 @@
   opacity: 0.6;
 }
 
-/* Media Queries */
-@media (max-width: 768px) {
+/* Teléfono y tableta: el menú es una tira que se queda arriba, y las secciones ocupan el ancho */
+@media (max-width: 900px) {
   :where(.settings-page) .settings-container {
-    flex-direction: column;
-    max-height: none;
-    margin: 1rem;
+    display: block;
+    padding: 0 1rem 2rem;
   }
 
   :where(.settings-page) .settings-sidebar {
-    width: 100%;
-    max-height: none;
+    top: 0;
+    z-index: 2;
+    flex-direction: row;
+    gap: 0.5rem;
+    margin: 0 -1rem 0.5rem;
+    padding: 0.75rem 1rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+    background-color: var(--color-page);
+    border-bottom: 1px solid var(--color-line);
   }
 
-  :where(.settings-page) .settings-sections {
-    max-height: none;
+  :where(.settings-page) .settings-sidebar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* El borde derecho se apaga mientras quedan secciones por ver: la tira sigue hacia ese lado. */
+  :where(.settings-page) .settings-sidebar::after {
+    content: '';
+    position: sticky;
+    right: -1rem;
+    flex: none;
+    width: 3rem;
+    margin-right: -1rem;
+    background: linear-gradient(to right, transparent, var(--color-page) 70%);
+    pointer-events: none;
+  }
+
+  :where(.settings-page) .settings-menu-button {
+    flex: none;
+    min-height: 44px;
+    padding: 0.4rem 0.9rem;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  :where(.settings-page) .settings-menu-button.active {
+    border-color: var(--color-gold);
   }
 
   :where(.settings-page) .button-group {
@@ -388,25 +379,21 @@
   :where(.settings-page) .button-group button {
     width: 100%;
   }
-
-  :where(.settings-page) .profile-image-container {
-    width: 120px;
-    height: 120px;
-  }
 }
 
 @media (max-width: 480px) {
-  :where(.settings-page) .settings-sections {
+  :where(.settings-page) .account-section,
+  :where(.settings-page) .privacy-content {
     padding: 1rem;
   }
 
-  :where(.settings-page) .account-section {
+  :where(.settings-page) .profile-section {
     padding: 1rem;
   }
 
   :where(.settings-page) .profile-image-container {
-    width: 100px;
-    height: 100px;
+    width: 72px;
+    height: 72px;
   }
 }
 

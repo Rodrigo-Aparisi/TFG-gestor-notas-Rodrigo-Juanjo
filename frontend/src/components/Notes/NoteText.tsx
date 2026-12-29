@@ -52,6 +52,7 @@ import {
 import { holesIn } from '../../utils/templates';
 import { personClass, personText } from './personLook';
 import '../../styles/noteLinks.css';
+import '../../styles/noteHints.css';
 
 export interface NoteTextHandle {
   focus: () => void;
@@ -302,6 +303,9 @@ const looks = {
   heading: [1, 2, 3].map(level => lineLook(`note-heading note-heading-${level}`)),
   item: lineLook('note-item'),
   done: Decoration.mark({ class: 'note-done' }),
+  // Una casilla o un apartado sin nada dicen para qué son. Es dibujo: no entra en el texto.
+  emptyTask: Decoration.line({ class: 'note-hint', attributes: { 'data-hint': 'Una tarea' } }),
+  emptyPart: Decoration.line({ class: 'note-hint', attributes: { 'data-hint': 'Escribe aquí' } }),
   strong: Decoration.mark({ tagName: 'strong' }),
   em: Decoration.mark({ tagName: 'em' }),
 };
@@ -318,6 +322,18 @@ function decorate(view: EditorView): { all: DecorationSet; marks: DecorationSet 
     marks.push(range);
   };
   const part = state.facet(templatePart)[0];
+  // Las pistas son para quien va a escribir una nota: al poner el cursor se quitan.
+  const hints = !part && !state.readOnly;
+  // Un apartado sigue sin nada si hasta el título siguiente (o el final) solo hay líneas vacías.
+  // Mira como mucho 200 líneas: una nota con miles de líneas vacías no se repasa entera al escribir.
+  const emptyPart = (number: number) => {
+    const last = Math.min(state.doc.lines, number + 200);
+    for (let at = number; at <= last; at++) {
+      const text = state.doc.line(at).text;
+      if (text.trim()) return parseLine(text).kind === 'heading';
+    }
+    return true;
+  };
   let done = -1;
   for (const visible of view.visibleRanges) {
     for (let at = visible.from; at <= visible.to; ) {
@@ -333,6 +349,13 @@ function decorate(view: EditorView): { all: DecorationSet; marks: DecorationSet 
       if (part === 'title') continue;
       const { kind, prefix, indent, text, level = 1, checked } = parseLine(line.text);
       const start = line.from + prefix.length;
+      if (hints && !touched(line.from, line.to)) {
+        if (kind === 'task' && !text.trim()) all.push(looks.emptyTask.range(line.from));
+        // La línea vacía de debajo de un título, si el apartado sigue sin nada.
+        const above = line.number > 1 && !line.text && state.doc.line(line.number - 1).text;
+        if (above && parseLine(above).kind === 'heading' && emptyPart(line.number + 1))
+          all.push(looks.emptyPart.range(line.from));
+      }
       if (kind === 'heading') {
         all.push(looks.heading[level - 1].range(line.from));
         if (!touched(line.from, line.to)) all.push(hidden.range(line.from, start));

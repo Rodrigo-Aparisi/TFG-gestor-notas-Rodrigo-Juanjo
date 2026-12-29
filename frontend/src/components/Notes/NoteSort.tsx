@@ -155,7 +155,7 @@ const NoteSort: React.FC<NoteSortProps> = ({
             chosen={`${getSortTypeText()}, ${sortDirection === 'asc' ? 'ascendente' : 'descendente'}`}
             icon={
               <>
-                {getSortTypeText()}
+                <span className="sort-name">{getSortTypeText()}</span>
                 <LocalIcon className={`fas fa-arrow-${sortDirection === 'asc' ? 'up' : 'down'}`} />
               </>
             }

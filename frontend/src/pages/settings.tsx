@@ -113,9 +113,10 @@ const Settings = () => {
     ],
   };
 
-  const [activeMainTab, setActiveMainTab] = useState<string>('cuenta');
-  const [activeSubTab, setActiveSubTab] = useState<string>('informacion');
-  const [expandedMenu, setExpandedMenu] = useState<string | null>('cuenta');
+  // La sección que se está leyendo: la marca el menú al pulsar y al pasar la página.
+  const [activeSection, setActiveSection] = useState<string>('cuenta-informacion');
+  const menuRef = useRef<HTMLElement>(null);
+  const chosenUntil = useRef(0);
 
   const [isEditing, setIsEditing] = useState<boolean>(false);
   const formRef = useRef<HTMLFormElement>(null);
@@ -153,27 +154,57 @@ const Settings = () => {
     if (!userId) navigate('/login');
   }, [userId, navigate]);
 
-  const handleMainTabClick = (tab: string) => {
-    if (subMenus[tab]) {
-      setExpandedMenu(expandedMenu === tab ? null : tab);
-    } else {
-      setExpandedMenu(null);
-      scrollToSection(`${tab}-section`);
-    }
-    setActiveMainTab(tab);
-  };
-
-  const handleSubTabClick = (mainTab: string, subTab: string) => {
-    setActiveSubTab(subTab);
-    scrollToSection(`${mainTab}-${subTab}`);
-  };
+  const menu = [
+    ...subMenus.cuenta.map(item => ({ id: `cuenta-${item.key}`, label: item.label })),
+    { id: 'privacidad-section', label: 'Privacidad' },
+  ];
+  const menuIds = menu.map(item => item.id).join(' ');
 
   const scrollToSection = (id: string) => {
-    const element = document.getElementById(id);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
-    }
+    // La elegida manda mientras la página llega: al final de la página no cabe arriba y se marcaría la última.
+    chosenUntil.current = Date.now() + 1000;
+    setActiveSection(id);
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
   };
+
+  // Al pasar la página, el menú marca la sección que queda arriba (la última, al llegar al final).
+  useEffect(() => {
+    const ids = menuIds.split(' ');
+    let frame = 0;
+    const mark = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const page = menuRef.current?.parentElement;
+        if (!page || Date.now() < chosenUntil.current) return;
+        const end = page.getBoundingClientRect().bottom <= window.innerHeight + 4;
+        const seen = ids.filter(id => {
+          const top = document.getElementById(id)?.getBoundingClientRect().top;
+          return top !== undefined && (end || top <= 160);
+        });
+        if (seen.length) setActiveSection(seen[seen.length - 1]);
+      });
+    };
+    // Si la persona mueve la página por su cuenta, la sección elegida deja de mandar.
+    const free = () => {
+      chosenUntil.current = 0;
+    };
+    const moves = ['wheel', 'touchmove', 'keydown'] as const;
+    window.addEventListener('scroll', mark, { capture: true, passive: true });
+    moves.forEach(name => window.addEventListener(name, free, { passive: true }));
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', mark, { capture: true });
+      moves.forEach(name => window.removeEventListener(name, free));
+    };
+  }, [menuIds]);
+
+  // En el teléfono el menú es una tira: la sección marcada se trae a la vista sin mover la página.
+  useEffect(() => {
+    const strip = menuRef.current;
+    const chosen = strip?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!strip || !chosen || strip.scrollWidth <= strip.clientWidth) return;
+    strip.scrollLeft = chosen.offsetLeft - (strip.clientWidth - chosen.offsetWidth) / 2;
+  }, [activeSection]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -323,42 +354,21 @@ const Settings = () => {
 
   return (
     <div className="settings-page">
-      <h1 className="sr-only">Configuración</h1>
+      <h1 className="sr-only">Mi cuenta</h1>
       <div className="settings-container">
-        <div className="settings-sidebar">
-          {[
-            { key: 'cuenta', label: 'Cuenta' },
-            { key: 'privacidad', label: 'Privacidad' },
-          ].map(item => (
-            <div key={item.key}>
-              <button
-                type="button"
-                className={`sidebar-button ${
-                  activeMainTab === item.key ? 'active' : ''
-                } ${expandedMenu === item.key ? '' : 'collapsed'} ${
-                  subMenus[item.key] ? '' : 'no-arrow'
-                }`}
-                onClick={() => handleMainTabClick(item.key)}
-              >
-                {item.label}
-              </button>
-              {expandedMenu === item.key && subMenus[item.key] && (
-                <div className="submenu-container">
-                  {subMenus[item.key].map(subitem => (
-                    <button
-                      key={subitem.key}
-                      type="button"
-                      className={`submenu-button ${activeSubTab === subitem.key ? 'active' : ''}`}
-                      onClick={() => handleSubTabClick(item.key, subitem.key)}
-                    >
-                      {subitem.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+        <nav className="settings-sidebar" aria-label="Secciones de tu cuenta" ref={menuRef}>
+          {menu.map(item => (
+            <button
+              key={item.id}
+              type="button"
+              className={`settings-menu-button ${activeSection === item.id ? 'active' : ''}`}
+              aria-current={activeSection === item.id ? 'true' : undefined}
+              onClick={() => scrollToSection(item.id)}
+            >
+              {item.label}
+            </button>
           ))}
-        </div>
+        </nav>
         <div className="settings-sections">
           <section id="cuenta-section">
             <div className="section-header">

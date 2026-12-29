@@ -1,3 +1,4 @@
+import { FaCheckSquare, FaFolder, FaRegBell, FaRegSquare, FaShareAlt } from 'react-icons/fa';
 import { LocalIcon } from '../components/LocalIcon';
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -189,18 +190,35 @@ const Home: React.FC = () => {
             </button>
           </div>
         </div>
-        <div className="hero-image">
-          <div className="floating-note note-1">
-            <LocalIcon className="fas fa-sticky-note" aria-hidden="true" />
-            <span>Ideas</span>
-          </div>
-          <div className="floating-note note-2">
-            <LocalIcon className="fas fa-tasks" aria-hidden="true" />
-            <span>Tareas</span>
-          </div>
-          <div className="floating-note note-3">
-            <LocalIcon className="fas fa-calendar" aria-hidden="true" />
-            <span>Eventos</span>
+        {/* Una nota de muestra, con lo que la aplicación hace de verdad */}
+        <div className="hero-image" aria-hidden="true">
+          <div className="sample-note">
+            <div className="sample-note-top">
+              <span>
+                <FaFolder /> Viajes
+              </span>
+              <span>Hoy</span>
+            </div>
+            <p className="sample-note-title">Fin de semana en Lisboa</p>
+            <ul className="sample-note-tasks">
+              <li className="done">
+                <FaCheckSquare /> Reservar el tren
+              </li>
+              <li>
+                <FaRegSquare /> Comprar las entradas
+              </li>
+              <li>
+                <FaRegSquare /> Mirar dónde cenar
+              </li>
+            </ul>
+            <div className="sample-note-foot">
+              <span>
+                <FaRegBell /> Viernes, 9:00
+              </span>
+              <span>
+                <FaShareAlt /> Compartida con Marta
+              </span>
+            </div>
           </div>
         </div>
       </section>
@@ -211,34 +229,42 @@ const Home: React.FC = () => {
         <div className="features-grid">
           <div className="feature-card">
             <div className="feature-icon">
-              <LocalIcon className="fas fa-lock" aria-hidden="true" />
+              <LocalIcon className="fas fa-calendar-alt" aria-hidden="true" />
             </div>
-            <h3>Seguro</h3>
-            <p>Tus notas son privadas hasta que tú decides compartirlas</p>
+            <div>
+              <h3>Cada día, su página</h3>
+              <p>Abre Hoy y apunta lo del día: tareas, ideas y lo que no quieres olvidar</p>
+            </div>
           </div>
 
           <div className="feature-card">
             <div className="feature-icon">
-              <LocalIcon className="fas fa-sync" aria-hidden="true" />
+              <LocalIcon className="fas fa-check-square" aria-hidden="true" />
             </div>
-            <h3>Sincronizado</h3>
-            <p>Accede a tus notas desde cualquier dispositivo</p>
-          </div>
-
-          <div className="feature-card">
-            <div className="feature-icon">
-              <LocalIcon className="fas fa-palette" aria-hidden="true" />
+            <div>
+              <h3>Tareas y recordatorios</h3>
+              <p>Marca lo que ya está hecho y pon fecha y hora a lo que importa</p>
             </div>
-            <h3>Personalizable</h3>
-            <p>Organiza tus notas como prefieras</p>
           </div>
 
           <div className="feature-card">
             <div className="feature-icon">
               <LocalIcon className="fas fa-share-alt" aria-hidden="true" />
             </div>
-            <h3>Compartible</h3>
-            <p>Comparte notas con quien tú elijas</p>
+            <div>
+              <h3>Privado, y compartido si quieres</h3>
+              <p>Tus notas son privadas hasta que tú decides compartirlas</p>
+            </div>
+          </div>
+
+          <div className="feature-card">
+            <div className="feature-icon">
+              <LocalIcon className="fas fa-sync" aria-hidden="true" />
+            </div>
+            <div>
+              <h3>En el móvil y en el ordenador</h3>
+              <p>Tus notas te esperan en cualquier dispositivo, ordenadas en carpetas</p>
+            </div>
           </div>
         </div>
       </section>
@@ -346,24 +372,38 @@ const Home: React.FC = () => {
 
       {/* Get Started Section */}
       <section className="get-started-section" ref={getStartedRef}>
-        <h2>¿Listo para empezar?</h2>
-        <p>Crea tu cuenta y empieza a organizar tus notas</p>
-        <div className="action-buttons">
-          <button
-            className="primary-button btn-primary"
-            onClick={() => navigate('/login')}
-            aria-label="Iniciar sesión en la aplicación"
-          >
-            Iniciar Sesión
-          </button>
-          <button
-            className="secondary-button"
-            onClick={() => navigate('/login?mode=register')}
-            aria-label="Registrarse en la aplicación"
-          >
-            Registrarse
-          </button>
-        </div>
+        {authService.isAuthenticated() ? (
+          <>
+            <h2>Tus notas te esperan</h2>
+            <p>Ya has iniciado sesión en este dispositivo</p>
+            <div className="action-buttons">
+              <button className="primary-button btn-primary" onClick={() => navigate('/notes')}>
+                Ir a mis notas
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <h2>¿Listo para empezar?</h2>
+            <p>Crea tu cuenta y empieza a organizar tus notas</p>
+            <div className="action-buttons">
+              <button
+                className="primary-button btn-primary"
+                onClick={() => navigate('/login')}
+                aria-label="Iniciar sesión en la aplicación"
+              >
+                Iniciar Sesión
+              </button>
+              <button
+                className="secondary-button"
+                onClick={() => navigate('/login?mode=register')}
+                aria-label="Registrarse en la aplicación"
+              >
+                Registrarse
+              </button>
+            </div>
+          </>
+        )}
       </section>
     </div>
   );

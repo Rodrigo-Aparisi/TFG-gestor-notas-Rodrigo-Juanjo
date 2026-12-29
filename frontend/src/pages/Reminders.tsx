@@ -314,6 +314,7 @@ export default function Reminders() {
               data={data}
               reminders={found}
               searching={!!query}
+              canAdd={view === 'list' && !offline}
               day={view === 'list' ? day : null}
               onClearDay={() => setDay(null)}
               onCatchUp={catchUp}

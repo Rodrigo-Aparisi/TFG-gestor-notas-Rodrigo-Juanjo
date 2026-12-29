@@ -1289,3 +1289,29 @@ body:has(.bulk-actions-menu) {
 .notes-layout:has(.bulk-actions-menu.visible) > .note-editor-panel {
   height: calc(100dvh - var(--header-total) - 90px);
 }
+
+/* El teléfono: la primera nota, cuanto antes. La bandeja ya está en la fila de carpetas, con su número */
+@media (max-width: 560px) {
+  :where(.notes-layout) .notes-main .inbox-strip {
+    display: none;
+  }
+
+  :where(.notes-layout) .notes-main .phone-strip {
+    margin-bottom: 10px;
+  }
+
+  :where(.notes-layout) .notes-main a.phone-strip small {
+    display: none;
+  }
+
+  :where(.notes-layout) .note-tools-container {
+    margin-bottom: 12px;
+  }
+
+  /* El texto de una tarjeta, más pequeño que su nombre */
+  :where(.notes-layout, .groups-layout) .note-excerpt {
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-line-clamp: 7;
+  }
+}

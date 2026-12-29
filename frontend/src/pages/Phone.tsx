@@ -139,7 +139,7 @@ const Phone: React.FC = () => {
         </p>
       )}
       <PushSettings onInstall={() => void install()} />
-      <button type="button" className="phone-wide" onClick={() => void logout()}>
+      <button type="button" className="phone-wide phone-leave" onClick={() => void logout()}>
         Cerrar sesión
       </button>
       {queue && <QueueDialog onClose={() => setQueue(false)} />}

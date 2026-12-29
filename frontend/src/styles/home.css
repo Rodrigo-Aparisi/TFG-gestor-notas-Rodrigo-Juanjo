@@ -80,39 +80,65 @@
 
 .home-container .hero-image {
   flex: 1;
-  position: relative;
-  height: 320px;
+  display: flex;
+  justify-content: center;
 }
 
-.home-container .floating-note {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 1.5rem;
+/* La nota de muestra: una tarjeta como las de la lista de notas */
+.home-container .sample-note {
+  width: min(100%, 360px);
+  padding: 1.25rem 1.25rem 1rem;
   background-color: var(--color-card);
   border: 1px solid var(--color-line);
+  border-left: 3px solid var(--color-gold);
   border-radius: 8px;
+  line-height: 1.4;
 }
 
-.home-container .floating-note i {
-  font-size: 2rem;
+.home-container .sample-note-top,
+.home-container .sample-note-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  color: var(--color-muted);
+  font-size: 0.85rem;
 }
 
-.home-container .note-1 {
-  top: 5%;
-  left: 10%;
+.home-container .sample-note svg {
+  display: inline-block;
+  margin-right: 0.35rem;
+  vertical-align: -0.125em;
 }
 
-.home-container .note-2 {
-  top: 55%;
-  left: 45%;
+.home-container .sample-note-title {
+  margin: 0.6rem 0 0.75rem;
+  font-size: 1.15rem;
+  font-weight: 600;
 }
 
-.home-container .note-3 {
-  top: 15%;
-  right: 5%;
+.home-container .sample-note-tasks {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.home-container .sample-note-tasks li {
+  padding: 0.2rem 0;
+}
+
+.home-container .sample-note-tasks .done {
+  color: var(--color-muted);
+  text-decoration: line-through;
+}
+
+.home-container .sample-note-tasks .done svg {
+  color: var(--color-gold);
+}
+
+.home-container .sample-note-foot {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-line);
 }
 
 /* Características y autores */
@@ -283,10 +309,39 @@
   .home-container .hero-section {
     min-height: 0;
     padding: 2rem 1.5rem;
+    flex-direction: column;
+    align-items: stretch;
   }
 
-  .home-container .hero-image {
-    display: none;
+  .home-container .sample-note {
+    width: 100%;
+  }
+
+  /* En el móvil cada característica es una fila: icono a la izquierda, texto a la derecha */
+  .home-container .features-grid {
+    gap: 0.75rem;
+  }
+
+  .home-container .feature-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1.1rem 1.25rem;
+    text-align: left;
+  }
+
+  .home-container .feature-icon {
+    margin: 0.15rem 0 0;
+    font-size: 1.5rem;
+  }
+
+  .home-container .feature-card h3 {
+    margin-bottom: 0.25rem;
+    font-size: 1.1rem;
+  }
+
+  .home-container .feature-card p {
+    margin: 0;
   }
 
   .home-container .hero-buttons button,

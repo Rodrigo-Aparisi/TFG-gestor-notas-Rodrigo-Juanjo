@@ -228,7 +228,8 @@ const Groups: React.FC = () => {
     const epoch = tokenStore.epoch();
     const accepted = await confirmDialog({
       title: 'Eliminar nota',
-      message: '¿Estás seguro de que deseas eliminar esta nota?',
+      message:
+        'Se borra para todo el grupo y para siempre, con su historial. Las notas de grupo no pasan por la papelera.',
       confirmText: 'Eliminar',
       danger: true,
     });

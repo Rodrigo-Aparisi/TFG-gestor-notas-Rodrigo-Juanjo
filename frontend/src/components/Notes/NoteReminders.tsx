@@ -4,6 +4,7 @@ import { useKeepFocus } from '../../hooks/useKeepFocus';
 import type { NoteRemindersData } from '../../hooks/useNoteReminders';
 import { useNow } from '../../hooks/useNow';
 import { useOffline } from '../../hooks/usePhone';
+import { useWide } from '../../hooks/useWide';
 import type { ReminderDraft } from '../Reminders/reminderForm';
 import { EMPTY_DRAFT, QuickAdd } from '../Reminders/QuickAdd';
 import { dayOf } from '../Reminders/reminderDates';
@@ -25,6 +26,7 @@ export function NoteReminders({ noteId, data, onOpen, onNew }: NoteRemindersProp
   const { groups } = useFolders();
   const folders = useMemo(() => new Map(groups.map(group => [group.id, group])), [groups]);
   const [quick, setQuick] = useState(EMPTY_DRAFT);
+  const wide = useWide();
   const root = useRef<HTMLElement>(null);
   useKeepFocus(root, '.reminder-check, .quick-add > input');
   const { reminders, failed } = data;
@@ -80,6 +82,8 @@ export function NoteReminders({ noteId, data, onOpen, onNew }: NoteRemindersProp
           day={today}
           today={today}
           wide
+          /* En un móvil "Nuevo recordatorio..." no cabía junto al día y los botones */
+          placeholder={wide ? undefined : 'Recordatorio...'}
           submitLabel="Añadir"
           onChange={setQuick}
           onSave={input => data.create({ ...input, noteId })}
