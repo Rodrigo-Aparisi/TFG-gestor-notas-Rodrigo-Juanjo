@@ -131,17 +131,18 @@ it('al abrir con una cuenta guardada cuya sesión ya no vale, la página de entr
 
 it('con copia en el teléfono, abrir con la sesión ya cerrada por el servidor también lo dice', async () => {
   localStorage.setItem('user', JSON.stringify({ id: 'a', username: 'a', email: 'a@example.test' }));
-  vi.mocked(authService.refreshAccessToken).mockRejectedValue(
-    Object.assign(new Error('caducada'), { response: { status: 401 } })
-  );
-  phoneSession.active = true;
-  try {
-    await act(async () => {
-      start('/notes?note=n1');
-    });
-  } finally {
-    phoneSession.active = false;
-  }
+  // La copia de verdad, encendida para esta cuenta: al cerrarse la sesión deja de estar activa.
+  localStorage.setItem('olympus.phone.a', 'on');
+  let withCopy = false;
+  vi.mocked(authService.refreshAccessToken).mockImplementation(async () => {
+    withCopy = phoneSession.active;
+    throw Object.assign(new Error('caducada'), { response: { status: 401 } });
+  });
+  await act(async () => {
+    start('/notes?note=n1');
+  });
+  expect(withCopy).toBe(true);
+  expect(phoneSession.active).toBe(false);
   at('/login');
   expect(screen.getByText(NOTICE)).toBeInTheDocument();
   await enter('a');

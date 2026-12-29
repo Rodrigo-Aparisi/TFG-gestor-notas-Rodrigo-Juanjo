@@ -253,10 +253,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         } catch (error) {
           unconfirmed = leavesUnconfirmed(error);
           if (current() && !isSessionClosedError(error) && endsSession(error)) {
-            closeSession();
             // Al abrir sin copia en el teléfono aún no se ha enseñado nada, y la ruta privada
             // manda a entrar. Con copia las notas ya están en pantalla: hay que decir por qué se van.
-            if (!starting || phoneSession.active) emitSessionExpired();
+            // Se mira antes de cerrar: cerrar la sesión apaga la copia.
+            const shown = phoneSession.active;
+            closeSession();
+            if (!starting || shown) emitSessionExpired();
           }
         }
       }
