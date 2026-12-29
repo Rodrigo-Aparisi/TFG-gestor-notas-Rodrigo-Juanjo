@@ -7,6 +7,7 @@ import PrivateRoute from '../../components/PrivateRoute';
 import Login from '../../pages/Login';
 import { authService } from '../../services/auth';
 import { draftStore } from '../../services/draftStore';
+import { phoneSession } from '../../services/offline/phoneSession';
 import { returnPath } from '../../services/returnPath';
 import { authEvents, SESSION_EXPIRED_EVENT } from '../../utils/authEvents';
 vi.mock('../../services/auth', () => ({
@@ -126,6 +127,25 @@ it('al abrir con una cuenta guardada cuya sesión ya no vale, la página de entr
   });
   at('/login');
   expect(screen.getByText(NOTICE)).toBeInTheDocument();
+});
+
+it('con copia en el teléfono, abrir con la sesión ya cerrada por el servidor también lo dice', async () => {
+  localStorage.setItem('user', JSON.stringify({ id: 'a', username: 'a', email: 'a@example.test' }));
+  vi.mocked(authService.refreshAccessToken).mockRejectedValue(
+    Object.assign(new Error('caducada'), { response: { status: 401 } })
+  );
+  phoneSession.active = true;
+  try {
+    await act(async () => {
+      start('/notes?note=n1');
+    });
+  } finally {
+    phoneSession.active = false;
+  }
+  at('/login');
+  expect(screen.getByText(NOTICE)).toBeInTheDocument();
+  await enter('a');
+  at('/notes?note=n1');
 });
 
 it('cerrar sesión a propósito no recuerda la página', async () => {
