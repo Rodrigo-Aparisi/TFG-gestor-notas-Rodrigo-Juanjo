@@ -10,6 +10,7 @@ import { useLogout } from '../hooks/useLogout';
 import { usePhone } from '../hooks/usePhone';
 import { appShell } from '../services/offline/appShell';
 import { phone } from '../services/offline/phone';
+import { isNativeApp } from '../services/nativeApp';
 import { clientLogger } from '../utils/clientLogger';
 import { confirmDialog } from '../utils/confirmDialog';
 import '../styles/phone.css';
@@ -118,19 +119,22 @@ const Phone: React.FC = () => {
             </div>
           </>
         )}
-        <div className="phone-row">
-          <span>
-            {installed ? 'Instalada' : 'Sin instalar'}
-            <small>
-              {installed ? 'Se abre desde su icono' : 'Ahora la usas dentro del navegador'}
-            </small>
-          </span>
-          {!installed && (
-            <button type="button" onClick={() => void install()}>
-              Instalar
-            </button>
-          )}
-        </div>
+        {/* En la app del iPhone no hay nada que instalar ni que contar de su icono. */}
+        {!isNativeApp() && (
+          <div className="phone-row">
+            <span>
+              {installed ? 'Instalada' : 'Sin instalar'}
+              <small>
+                {installed ? 'Se abre desde su icono' : 'Ahora la usas dentro del navegador'}
+              </small>
+            </span>
+            {!installed && (
+              <button type="button" onClick={() => void install()}>
+                Instalar
+              </button>
+            )}
+          </div>
+        )}
       </div>
       {on && (
         <p className="phone-note">
