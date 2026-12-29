@@ -329,6 +329,28 @@ it('al cerrarse la app se apunta lo escrito aunque no dé tiempo a guardarlo', a
   expect(phone.state().store!.pending()).toMatchObject([{ content: 'a medias', create: true }]);
 });
 
+it('si la sesión se cierra sola a media frase, lo escrito espera a que la cuenta vuelva a entrar', async () => {
+  const { unmount } = await show();
+  await cut();
+  newNote();
+  writeNote('a medias');
+  // Otra petición descubre que la sesión ha caducado antes de que dé tiempo a guardar.
+  act(() => closeSession());
+  const kept = Object.keys(localStorage).filter(key => key.startsWith('olympus.phone-last.ana.'));
+  expect(kept).toHaveLength(1);
+  expect(JSON.parse(localStorage.getItem(kept[0])!).fields.content).toBe('a medias');
+  // La app muere en la página de entrada: de lo escrito solo queda lo apuntado.
+  unmount();
+  draftStore.clear();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  draftStore.activate('ana');
+  tokenStore.set('token');
+  phone.activate('ana');
+  await phone.ready();
+  expect(phone.state().store!.pending()).toMatchObject([{ content: 'a medias', create: true }]);
+  expect(localStorage.getItem(kept[0])).toBeNull();
+});
+
 it('lo apuntado al ocultarse la app no reaparece si después se descarta', async () => {
   const kept = () => Object.keys(localStorage).filter(key => key.startsWith('olympus.phone-last.'));
   await show();

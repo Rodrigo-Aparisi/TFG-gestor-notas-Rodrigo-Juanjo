@@ -107,6 +107,9 @@ const visible = () => {
   if (document.visibilityState === 'visible') pull();
 };
 
+/** Quien tiene algo escrito y sin guardar lo apunta aquí, con la copia aún abierta. */
+const lastCalls = new Set<() => void>();
+
 /** Borra la copia salvo lo que falta por subir, que espera a que la misma cuenta vuelva a entrar. */
 function leavePending(account: string, store: PhoneStore) {
   if (flag(account) !== 'on') {
@@ -259,6 +262,17 @@ export const phone = {
     return true;
   },
 
+  /**
+   * La sesión se va a cerrar sola y la pantalla de entrada tapará lo que se escribía: es la última
+   * ocasión de apuntarlo. Si la app muere antes de volver a entrar, es lo único que queda.
+   */
+  beforeClosing(call: () => void): () => void {
+    lastCalls.add(call);
+    return () => {
+      lastCalls.delete(call);
+    };
+  },
+
   /** Se cierra la sesión a propósito: aquí no queda nada. */
   async logout(): Promise<void> {
     const { account, store } = detach();
@@ -268,6 +282,13 @@ export const phone = {
 
 // La sesión se ha cerrado sin que nadie lo pida aquí.
 tokenStore.subscribeClose(() => {
+  lastCalls.forEach(call => {
+    try {
+      call();
+    } catch {
+      clientLogger.error('No se pudo apuntar lo escrito al cerrarse la sesión');
+    }
+  });
   const before = detach();
   if (before.account && before.store) leavePending(before.account, before.store);
   else if (before.mode === 'opening') rejected.add(before);

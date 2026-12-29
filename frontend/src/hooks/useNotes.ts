@@ -76,6 +76,9 @@ const keepLastWords = () => {
   }
 };
 
+// La sesión que se cierra sola deja la pantalla de entrada encima, igual que si la app se ocultara.
+phone.beforeClosing(keepLastWords);
+
 const imageError = (error: unknown) =>
   phone.state().store && unanswered(error) ? noAnswerMessage(error) : attachmentMessage(error);
 
