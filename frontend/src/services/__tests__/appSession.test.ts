@@ -89,6 +89,16 @@ it('el segundo paso recibe el ticket y termina la entrada por la parte nativa', 
   expect(tokenStore.get()).toBe('dentro');
 });
 
+it('si el iPhone no deja guardar la sesión al entrar, lo dice sin hablar de una sesión guardada', async () => {
+  answers({ login: () => Promise.reject(Object.assign(new Error('x'), { code: 'KEYCHAIN' })) });
+  const error = (await failure(authService.login(credentials))) as EntryError;
+  expect(error).toBeInstanceOf(EntryError);
+  expect(error.message).toBe(
+    'Este iPhone no deja guardar ahora tu sesión. Cierra la app, vuelve a abrirla y prueba otra vez.'
+  );
+  expect(tokenStore.get()).toBeNull();
+});
+
 it.each([
   ['un 403', () => refused(403, 'ORIGIN_DENIED')],
   ['un 503', () => refused(503, 'UNAVAILABLE')],

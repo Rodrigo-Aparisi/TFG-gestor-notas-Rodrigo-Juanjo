@@ -16,13 +16,14 @@ import {
   synchronizeSession,
   waitForSessionLogouts,
 } from './sessionLifecycle';
-import { askApp, isAppRoute } from './appSession';
+import { askApp, isAppRoute, keychainFailed } from './appSession';
 import { ceremony } from './passkeySupport';
 import { EntryError } from './entryError';
 import {
   getErrorCode,
   getFriendlyErrorMessage,
   getRequestErrorMessage,
+  SIGN_IN_LOCKED,
 } from '../utils/errorMessages';
 
 const api = axios.create({
@@ -144,7 +145,9 @@ async function enter(path: string, body: object, signal?: AbortSignal): Promise<
     if (signal?.aborted) throw sessionClosedError();
     const ticket = (error as { response?: { data?: { ticket?: unknown } } }).response?.data?.ticket;
     throw new EntryError(
-      getFriendlyErrorMessage(error, 'Error en el inicio de sesión'),
+      keychainFailed(error)
+        ? SIGN_IN_LOCKED
+        : getFriendlyErrorMessage(error, 'Error en el inicio de sesión'),
       getErrorCode(error),
       typeof ticket === 'string' ? ticket : undefined
     );

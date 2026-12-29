@@ -72,6 +72,9 @@ export const NO_CONNECTION = 'No hay conexión. Comprueba tu internet e inténta
 export const REOPEN_APP =
   'Si sigue así, copia lo que tengas sin guardar, cierra la app y vuelve a abrirla.';
 export const SESSION_LOCKED = `Este iPhone no deja usar ahora tu sesión guardada. ${REOPEN_APP}`;
+/** Al entrar todavía no hay sesión guardada ni nada escrito que copiar: se dice solo lo que pasa. */
+export const SIGN_IN_LOCKED =
+  'Este iPhone no deja guardar ahora tu sesión. Cierra la app, vuelve a abrirla y prueba otra vez.';
 /** Una foto que ahora no se puede traer, según lo que falle. */
 export const photoLater = (locked: boolean) =>
   `La foto se verá ${locked ? 'cuando el iPhone deje usar tu sesión' : 'con conexión'}`;
