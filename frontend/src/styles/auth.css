@@ -115,13 +115,18 @@
   color: var(--color-ok);
 }
 
-.login-container .success-message {
+.login-container :is(.success-message, .session-notice) {
   width: 100%;
   max-width: 440px;
   padding: 0.75rem 1rem;
   background-color: var(--color-panel);
   border: 1px solid var(--color-ok);
   border-radius: 6px;
+}
+
+/* Un aviso, no un éxito ni un fallo: el borde de los campos, que se ve sin alarmar */
+.login-container .session-notice {
+  border-color: var(--color-field);
 }
 
 .auth-panel .loading-indicator {

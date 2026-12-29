@@ -50,6 +50,10 @@ const Login: React.FC = () => {
     if (locationState?.message) setSuccessMessage(locationState.message);
   }, [locationState?.message]);
 
+  // La sesión se cerró sin que la persona lo pidiera (caducó o se cerró desde otro sitio): se le
+  // dice por qué está aquí, y el aviso se queda hasta que entra.
+  const [sessionClosed] = useState(() => returnPath.lostSession());
+
   // Limpiar mensaje de éxito después de 10 segundos
   useEffect(() => {
     if (successMessage) {
@@ -266,6 +270,12 @@ const Login: React.FC = () => {
       {successMessage && (
         <div role="status" className="success-message">
           {successMessage}
+        </div>
+      )}
+
+      {sessionClosed && formMode === 'login' && (
+        <div role="status" className="session-notice">
+          <strong>Tu sesión se ha cerrado.</strong> Entra de nuevo y seguirás donde estabas.
         </div>
       )}
 

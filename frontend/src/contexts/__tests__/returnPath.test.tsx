@@ -101,6 +101,33 @@ it.each([
   at(path);
 });
 
+const NOTICE = 'Tu sesión se ha cerrado.';
+
+it('la sesión cerrada sin pedirlo se explica en la página de entrada, y salir a propósito no', async () => {
+  start('/notes?note=n1');
+  expect(screen.queryByText(NOTICE)).toBeNull();
+  await enter('a');
+  await expire();
+  expect(screen.getByText(NOTICE)).toBeInTheDocument();
+  await enter('a');
+  expect(screen.queryByText(NOTICE)).toBeNull();
+  await act(async () => {
+    fireEvent.click(screen.getByText('Salir'));
+  });
+  at('/login');
+  expect(screen.queryByText(NOTICE)).toBeNull();
+});
+
+it('al abrir con una cuenta guardada cuya sesión ya no vale, la página de entrada lo dice', async () => {
+  localStorage.setItem('user', JSON.stringify({ id: 'a', username: 'a', email: 'a@example.test' }));
+  vi.mocked(authService.refreshAccessToken).mockRejectedValue(new Error('caducada'));
+  await act(async () => {
+    start('/notes?note=n1');
+  });
+  at('/login');
+  expect(screen.getByText(NOTICE)).toBeInTheDocument();
+});
+
 it('cerrar sesión a propósito no recuerda la página', async () => {
   start('/notes?note=n1');
   await enter('a');
