@@ -7,8 +7,10 @@ import PrivateRoute from '../../components/PrivateRoute';
 import Login from '../../pages/Login';
 import { authService } from '../../services/auth';
 import { draftStore } from '../../services/draftStore';
+import { phone } from '../../services/offline/phone';
 import { phoneSession } from '../../services/offline/phoneSession';
 import { returnPath } from '../../services/returnPath';
+import { closeSession } from '../../services/sessionLifecycle';
 import { authEvents, SESSION_EXPIRED_EVENT } from '../../utils/authEvents';
 vi.mock('../../services/auth', () => ({
   authService: {
@@ -59,6 +61,8 @@ const expire = () =>
 const at = (path: string) => expect(document.querySelector('output')!.textContent).toBe(path);
 
 beforeEach(() => {
+  // La copia del teléfono de la prueba anterior no sigue a la siguiente.
+  closeSession();
   localStorage.clear();
   draftStore.clear();
   returnPath.take('');
@@ -143,6 +147,26 @@ it('con copia en el teléfono, abrir con la sesión ya cerrada por el servidor t
   });
   expect(withCopy).toBe(true);
   expect(phoneSession.active).toBe(false);
+  at('/login');
+  expect(screen.getByText(NOTICE)).toBeInTheDocument();
+  await enter('a');
+  at('/notes?note=n1');
+});
+
+it('y también si la copia falla al abrirse antes de que el servidor conteste', async () => {
+  localStorage.setItem('user', JSON.stringify({ id: 'a', username: 'a', email: 'a@example.test' }));
+  localStorage.setItem('olympus.phone.a', 'on');
+  let withCopy: boolean | undefined;
+  vi.mocked(authService.refreshAccessToken).mockImplementation(async () => {
+    // Aquí no hay dónde guardar la copia: se enseña la página y luego la copia falla.
+    await phone.ready();
+    withCopy = phoneSession.active;
+    throw Object.assign(new Error('caducada'), { response: { status: 401 } });
+  });
+  await act(async () => {
+    start('/notes?note=n1');
+  });
+  expect(withCopy).toBe(false);
   at('/login');
   expect(screen.getByText(NOTICE)).toBeInTheDocument();
   await enter('a');

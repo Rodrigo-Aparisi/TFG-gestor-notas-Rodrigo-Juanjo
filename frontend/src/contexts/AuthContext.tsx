@@ -102,8 +102,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [token, setTokenState] = useState<string | null>(() => tokenStore.get());
   const account = useRef(user?.id);
   // Con copia en el teléfono no se espera a la sesión para enseñar las notas.
+  const shownAtStart = useRef(Boolean(localStorage.getItem('user')) && phoneSession.active);
   const [loading, setLoading] = useState(
-    () => Boolean(localStorage.getItem('user')) && !phoneSession.active
+    () => Boolean(localStorage.getItem('user')) && !shownAtStart.current
   );
   const renderEpoch = tokenStore.epoch();
   const renderVersion = sessionVersion();
@@ -253,12 +254,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         } catch (error) {
           unconfirmed = leavesUnconfirmed(error);
           if (current() && !isSessionClosedError(error) && endsSession(error)) {
-            // Al abrir sin copia en el teléfono aún no se ha enseñado nada, y la ruta privada
-            // manda a entrar. Con copia las notas ya están en pantalla: hay que decir por qué se van.
-            // Se mira antes de cerrar: cerrar la sesión apaga la copia.
-            const shown = phoneSession.active;
             closeSession();
-            if (!starting || shown) emitSessionExpired();
+            // Al abrir sin copia en el teléfono aún no se ha enseñado nada, y la ruta privada
+            // manda a entrar. Con copia las notas ya se enseñaron: hay que decir por qué se van.
+            // Cuenta lo que se enseñó al abrir, no la copia de ahora: cerrar la sesión la apaga,
+            // y pudo fallar al abrirse antes de que el servidor contestara.
+            if (!starting || shownAtStart.current) emitSessionExpired();
           }
         }
       }
