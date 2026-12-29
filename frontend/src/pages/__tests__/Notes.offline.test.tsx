@@ -376,6 +376,27 @@ it('si la sesión se cierra sola con una nota recién subida y más texto a medi
   expect(made()?.content).toBe('primera y más');
 });
 
+it('al volver a entrar sin cerrar la app, lo que ya se guardó no sigue diciendo que no se ha guardado', async () => {
+  const { unmount } = await show('/notes?note=a');
+  await waitFor(() => expect(noteValue()).toBe('pan'));
+  writeNote('pan y vino');
+  // La sesión caduca antes de que dé tiempo a guardar: sale la página de entrada.
+  act(() => {
+    closeSession();
+    draftStore.suspend();
+  });
+  unmount();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  draftStore.activate('ana');
+  tokenStore.set('token');
+  phone.activate('ana');
+  await show('/notes?note=a');
+  await waitFor(() => expect(noteValue()).toBe('pan y vino'));
+  await waitFor(() => expect(server.text('a')).toBe('Compra|pan y vino'));
+  expect(screen.queryByText(/No se ha guardado/)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+});
+
 it('lo apuntado al ocultarse la app no reaparece si después se descarta', async () => {
   const kept = () => Object.keys(localStorage).filter(key => key.startsWith('olympus.phone-last.'));
   await show();

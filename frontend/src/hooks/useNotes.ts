@@ -15,7 +15,7 @@ import { cached, onServer, phone } from '../services/offline/phone';
 import { unanswered } from '../services/offline/phoneSession';
 import { newNote } from '../services/newNote';
 import { dropDiscarded, noteDown } from '../services/offline/lastWords';
-import { baseOf, sameText, type SavedNote } from '../services/offline/store';
+import { baseOf, sameText, type PhoneStore, type SavedNote } from '../services/offline/store';
 import { onNotesRestored, undoTrash } from '../services/undoTrash';
 import { Attachment, attachments, attachmentMessage } from '../services/attachments';
 import { isSessionClosedError, tokenStore } from '../services/tokenStore';
@@ -86,6 +86,24 @@ const keepLastWords = () => {
 // La sesión que se cierra sola deja la pantalla de entrada encima, igual que si la app se ocultara.
 phone.beforeClosing(keepLastWords);
 
+/**
+ * Al volver a entrar, lo que se apuntó al cerrarse la sesión ya está en la copia del teléfono: su
+ * borrador deja de decir que no se ha guardado.
+ */
+const settleKept = (copy: PhoneStore) => {
+  for (const { base, fields } of draftStore.unsaved('notes')) {
+    const key = `notes:${base.id}`;
+    if (isNewNoteId(base.id) || draftStore.get(key)?.state !== 'error') continue;
+    const kept = copy.note(base.id);
+    const written = {
+      title: fields.title ?? base.title ?? '',
+      content: fields.content ?? base.content ?? '',
+    };
+    if (kept && sameText(written, { title: kept.title ?? '', content: kept.content ?? '' }))
+      draftStore.discard(key);
+  }
+};
+
 const imageError = (error: unknown) =>
   phone.state().store && unanswered(error) ? noAnswerMessage(error) : attachmentMessage(error);
 
@@ -106,6 +124,9 @@ export function useNotes(onCreated?: (newId: string, note: Note, queued: boolean
     if (!phoneNotes && lastPhoneNotes.current) setNotes(lastPhoneNotes.current);
     lastPhoneNotes.current = phoneNotes;
   }, [phoneNotes]);
+  useEffect(() => {
+    if (store) settleKept(store);
+  }, [store]);
   const [serverTrash, setTrashNotes] = useState<Note[]>([]);
   const [markedNotes, setMarkedNotes] = useState<string[]>([]);
   const trashNotes = useMemo(() => {
