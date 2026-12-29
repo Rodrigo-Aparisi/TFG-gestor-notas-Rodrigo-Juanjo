@@ -134,11 +134,17 @@ test('sin red la app abre, guarda lo escrito aunque se cierre y al volver lo sub
   await context.setOffline(false);
   await expect(again.getByText('Por subir', { exact: true })).toHaveCount(0, { timeout: 45_000 });
   await expect(strip(again)).toHaveCount(0);
+  // La nota nueva sube en dos pasos (el alta y luego el texto): se espera a que llegue todo.
   await expect
-    .poll(async () => (await list(request, headers)).map(note => note.title).sort())
-    .toEqual(['Compra', 'Idea en el metro', 'Viaje']);
+    .poll(async () =>
+      (await list(request, headers)).map(note => `${note.title}: ${note.content}`).sort()
+    )
+    .toEqual([
+      'Compra: Pan\nLeche\nHuevos',
+      'Idea en el metro: Escrita sin red',
+      'Viaje: Billetes de tren',
+    ]);
   const saved = await list(request, headers);
-  expect(saved.find(note => note.title === 'Idea en el metro')?.content).toBe('Escrita sin red');
   expect(saved.find(note => note.id === list1.id)?.content).toBe('Pan\nLeche\nHuevos');
   expect(blocked).toEqual([]);
 });
