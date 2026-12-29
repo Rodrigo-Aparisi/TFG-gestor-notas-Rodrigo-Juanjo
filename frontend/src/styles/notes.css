@@ -890,10 +890,23 @@ body:has(.bulk-actions-menu) {
   font-size: 1.1rem;
 }
 
+/* En el móvil el botón de crear es un «+» sin nombre a la vista: la frase lo nombra así. */
+.no-notes .narrow-only {
+  display: none;
+}
+
 /* Dispositivos móviles (hasta 768px) */
 @media (max-width: 768px) {
   .notes-layout {
     flex-direction: column;
+  }
+
+  .no-notes .wide-only {
+    display: none;
+  }
+
+  .no-notes .narrow-only {
+    display: block;
   }
 
   :where(.notes-layout, .groups-layout) .notes-main {

@@ -75,6 +75,8 @@ export const SESSION_LOCKED = `Este iPhone no deja usar ahora tu sesión guardad
 /** Al entrar todavía no hay sesión guardada ni nada escrito que copiar: se dice solo lo que pasa. */
 export const SIGN_IN_LOCKED =
   'Este iPhone no deja guardar ahora tu sesión. Cierra la app, vuelve a abrirla y prueba otra vez.';
+/** Al entrar con contraseña: «credenciales» no le dice a nadie qué ha escrito mal. */
+export const WRONG_SIGN_IN = 'El correo o la contraseña no coinciden.';
 /** Una foto que ahora no se puede traer, según lo que falle. */
 export const photoLater = (locked: boolean) =>
   `La foto se verá ${locked ? 'cuando el iPhone deje usar tu sesión' : 'con conexión'}`;

@@ -95,6 +95,15 @@
   text-underline-offset: 3px;
 }
 
+/* Con el dedo, cada enlace de la entrada mide lo que pide el iPhone: 44 puntos. */
+@media (pointer: coarse) {
+  .auth-panel :is(.register-link, .login-link, a) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
 .auth-panel .back-to-login {
   margin-top: 1.25rem;
   font-size: 0.9rem;

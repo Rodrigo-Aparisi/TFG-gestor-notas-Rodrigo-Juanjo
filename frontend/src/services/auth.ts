@@ -24,6 +24,7 @@ import {
   getFriendlyErrorMessage,
   getRequestErrorMessage,
   SIGN_IN_LOCKED,
+  WRONG_SIGN_IN,
 } from '../utils/errorMessages';
 
 const api = axios.create({
@@ -107,7 +108,12 @@ interface AuthResponse {
 // `signal` la cancela: quien se va de la pantalla no debe quedar dentro. La petición sigue
 // hasta 3 s porque el servidor puede haberla aceptado ya: entonces se cierra esa sesión, y la
 // siguiente entrada espera a que termine para que el cierre no caiga sobre ella.
-async function enter(path: string, body: object, signal?: AbortSignal): Promise<AuthResponse> {
+async function enter(
+  path: string,
+  body: object,
+  signal?: AbortSignal,
+  words: Record<string, string> = {}
+): Promise<AuthResponse> {
   await waitForSessionLogouts();
   if (signal?.aborted) throw sessionClosedError();
   synchronizeSession();
@@ -144,11 +150,12 @@ async function enter(path: string, body: object, signal?: AbortSignal): Promise<
     if (isSessionClosedError(error)) throw error;
     if (signal?.aborted) throw sessionClosedError();
     const ticket = (error as { response?: { data?: { ticket?: unknown } } }).response?.data?.ticket;
+    const code = getErrorCode(error);
     throw new EntryError(
       keychainFailed(error)
         ? SIGN_IN_LOCKED
-        : getFriendlyErrorMessage(error, 'Error en el inicio de sesión'),
-      getErrorCode(error),
+        : ((code && words[code]) ?? getFriendlyErrorMessage(error, 'Error en el inicio de sesión')),
+      code,
       typeof ticket === 'string' ? ticket : undefined
     );
   } finally {
@@ -163,7 +170,7 @@ export const authService = {
   },
 
   login: (credentials: LoginCredentials, signal?: AbortSignal): Promise<AuthResponse> =>
-    enter('/auth/login', credentials, signal),
+    enter('/auth/login', credentials, signal, { INVALID_CREDENTIALS: WRONG_SIGN_IN }),
 
   /** Termina la entrada que `login` dejó a medias con un `EntryError` con `ticket`. */
   finishSecondStep: (ticket: string, code: string, signal?: AbortSignal): Promise<AuthResponse> =>

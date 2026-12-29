@@ -30,7 +30,8 @@ const NotesGrid: React.FC<NotesGridProps> = ({
     return (
       <div className="no-notes">
         <p>{emptyText ?? 'No hay notas para mostrar'}</p>
-        {!emptyText && <p>Crea la primera con el botón Nueva nota.</p>}
+        {!emptyText && <p className="wide-only">Crea la primera con el botón Nueva nota.</p>}
+        {!emptyText && <p className="narrow-only">Crea la primera con el botón +.</p>}
       </div>
     );
   }

@@ -99,6 +99,15 @@ it('si el iPhone no deja guardar la sesión al entrar, lo dice sin hablar de una
   expect(tokenStore.get()).toBeNull();
 });
 
+it('una contraseña equivocada se dice con palabras de persona, no con «credenciales»', async () => {
+  answers({ login: () => refused(401, 'INVALID_CREDENTIALS') });
+  const error = (await failure(authService.login(credentials))) as EntryError;
+  expect(error).toMatchObject({
+    code: 'INVALID_CREDENTIALS',
+    message: 'El correo o la contraseña no coinciden.',
+  });
+});
+
 it.each([
   ['un 403', () => refused(403, 'ORIGIN_DENIED')],
   ['un 503', () => refused(503, 'UNAVAILABLE')],
